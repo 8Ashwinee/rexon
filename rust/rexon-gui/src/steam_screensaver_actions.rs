@@ -124,6 +124,9 @@ struct ScanResult {
     pictures: Vec<Value>,
     /// Pictures of the Steam game slideshow (art and screenshots).
     steam_pictures: Vec<Value>,
+    /// Live preview of the Rexon bouncing-logo card with «Logos of your games»
+    /// chosen (the Rexon logo when no game logo is found).
+    games_bounce: Option<ss::BounceLook>,
 }
 
 /// Installation or removal.
@@ -242,6 +245,12 @@ fn richest_root(lang: &str) -> Option<(PathBuf, Vec<ss::GameArt>, Vec<ss::ShotFi
         .max_by_key(|(_, g, s)| g.len() + s.len())
 }
 
+/// A live preview with its looks as addresses the markup can open.
+fn live_urls(mut look: ss::BounceLook) -> ss::BounceLook {
+    look.frames = look.frames.iter().map(|f| file_url(f)).collect();
+    look
+}
+
 /// Pictures as items of the shared large view (`RexonImageViewer.qml`).
 fn viewer_items(pictures: &[(String, PathBuf)]) -> Vec<Value> {
     pictures
@@ -321,10 +330,7 @@ impl qobject::SteamScreensaverActions {
                 let mut thumb = String::new();
                 // A bouncing logo is drawn live, as the screensaver moves it: no
                 // snapshot is needed for it (the page still opens full screen).
-                let bounce = ss::bounce_look(e, root.as_deref(), &snap_cache).map(|mut look| {
-                    look.frames = look.frames.iter().map(|f| file_url(f)).collect();
-                    look
-                });
+                let bounce = ss::bounce_look(e, root.as_deref(), &snap_cache).map(live_urls);
                 if bounce.is_some() {
                     live.insert(e.key.clone());
                 }
@@ -439,12 +445,15 @@ impl qobject::SteamScreensaverActions {
         std::thread::spawn(move || {
             let lang = qs::steam_language();
             let mut res = ScanResult::default();
-            if let Some((_, g, s)) = richest_root(lang) {
+            let (g, s) = richest_root(lang).map(|(_, g, s)| (g, s)).unwrap_or_default();
+            if !g.is_empty() || !s.is_empty() {
                 (res.art, res.shots) = ss::planned_counts(&g, &s, &opts);
                 res.pictures = viewer_items(&ss::viewer_pictures(&g, &s, &opts));
                 let all = ss::Options { game_art: true, screenshots: true, ..ss::Options::default() };
                 res.steam_pictures = viewer_items(&ss::viewer_pictures(&g, &s, &all));
             }
+            // The games come from the same collection the page is built from.
+            res.games_bounce = ss::rexon_card_bounce_look(ss::LogoChoice::Games, &g, &opts, &cache()).map(live_urls);
             res.text = ss::found_text(res.art, res.shots);
             let mut job = slot.lock().unwrap();
             // The user has already changed the settings — the old count is not needed.
@@ -576,6 +585,7 @@ impl qobject::SteamScreensaverActions {
                 "busy": false, "serial": s.serial, "done": true,
                 "art": r.art, "shots": r.shots, "text": r.text,
                 "pictures": r.pictures, "steamPictures": r.steam_pictures,
+                "gamesBounce": r.games_bounce,
             }),
         };
         let job = match &j.result {

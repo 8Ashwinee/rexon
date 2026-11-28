@@ -66,6 +66,9 @@ Rectangle {
     /// Steam game slideshow — for the thumbnails and the large view.
     property var pictures: []
     property var steamPictures: []
+    /// Live preview of the Rexon bouncing-logo card with «Logos of your games»
+    /// chosen — from the same scan as the pictures (`gamesBounce`).
+    property var gamesBounce: null
 
     property string mode: "slideshow"
     property string logo: "rexon"
@@ -120,6 +123,19 @@ Rectangle {
     /// The card draws a live bouncing logo (`bounce` from the core).
     function isLive(c) {
         return c !== null && c !== undefined && !!c.bounce;
+    }
+
+    /// What the live card draws: the Rexon bouncing-logo card follows the logo
+    /// choice — the one on screen when it is selected, otherwise the one it
+    /// starts with — so the preview shows what the screensaver will show.
+    function bounceOf(c, logo) {
+        if (!c || c.key !== section.ch.bounceKey || !section.gamesBounce)
+            return c ? c.bounce : null;
+        return logo === "games" ? section.gamesBounce : c.bounce;
+    }
+
+    function logoOf(key) {
+        return key === section.selectedKey ? section.logo : (section.st.bounceOptions.logo || "rexon");
     }
 
     /// Picture of a card: a page snapshot, the first slide-show picture or none
@@ -282,6 +298,9 @@ Rectangle {
                 section.foundText = p.scan.text;
                 section.pictures = p.scan.pictures || [];
                 section.steamPictures = p.scan.steamPictures || [];
+                // A rescan of the same games must not restart the flying logo.
+                if (JSON.stringify(p.scan.gamesBounce || null) !== JSON.stringify(section.gamesBounce))
+                    section.gamesBounce = p.scan.gamesBounce || null;
             }
             if (section.busy && p.job.done) {
                 section.busy = false;
@@ -332,12 +351,26 @@ Rectangle {
         property real dy: 1
         property bool placed: false
         readonly property real box: Math.max(12, Math.min(bl.width, bl.height) * (bl.look ? bl.look.boxShare : 0.26))
-        readonly property real aspect: bl.look && bl.look.aspect > 0 ? bl.look.aspect : 1
+        /// Game logos each have their own shape: the logo bounces with the edges
+        /// of the look on screen.
+        readonly property real aspect: {
+            if (!bl.look)
+                return 1;
+            const each = bl.look.aspects || [];
+            const a = bl.frame < each.length ? each[bl.frame] : bl.look.aspect;
+            return a > 0 ? a : 1;
+        }
         readonly property bool shown: bl.visible && bl.width > 0 && bl.height > 0 && bl.frames.length > 0
                                       && bl.Window.window !== null
                                       && bl.Window.window.visibility !== Window.Minimized
                                       && bl.Window.window.visibility !== Window.Hidden
         clip: true
+        // Another look (the logo choice changed): start it afresh, its first
+        // frame and its size are not those of the previous one.
+        onLookChanged: {
+            bl.frame = 0;
+            bl.placed = false;
+        }
 
         Item {
             id: logo
@@ -493,7 +526,7 @@ Rectangle {
                     Loader {
                         anchors.fill: parent
                         active: section.isLive(section.selected)
-                        sourceComponent: BounceLogo { look: section.selected.bounce }
+                        sourceComponent: BounceLogo { look: section.bounceOf(section.selected, section.logoOf(section.selectedKey)) }
                     }
                     RexonText {
                         anchors.centerIn: parent
@@ -763,7 +796,7 @@ Rectangle {
                 Loader {
                     anchors.fill: parent
                     active: ssCard.live
-                    sourceComponent: BounceLogo { look: ssCard.modelData.bounce }
+                    sourceComponent: BounceLogo { look: section.bounceOf(ssCard.modelData, section.logoOf(ssCard.modelData.key)) }
                 }
             }
         }

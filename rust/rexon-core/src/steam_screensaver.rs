@@ -459,6 +459,12 @@ pub struct Plan {
     pub manifest: Value,
 }
 
+/// Logo files of the games the «Logos of your games» mode bounces through, in
+/// order: the list the page gets as `logos` and the live preview shows.
+pub fn bounce_game_logos<'a>(games: &'a [GameArt], opts: &Options) -> Vec<&'a str> {
+    games.iter().take(opts.max_games).filter_map(|g| g.art.logo.as_deref()).collect()
+}
+
 /// Build the plan from what was found. Frames are interleaved: game art,
 /// screenshot, game art… — until one runs out, then the rest of the other.
 pub fn build_plan(games: &[GameArt], shots: &[ShotFile], opts: &Options, locale: &str) -> Plan {
@@ -480,13 +486,11 @@ pub fn build_plan(games: &[GameArt], shots: &[ShotFile], opts: &Options, locale:
         name
     };
 
+    let logos: Vec<String> =
+        bounce_game_logos(games, opts).into_iter().map(|p| add(&mut copies, Path::new(p), Fit::Logo)).collect();
     let mut art_slides = Vec::new();
-    let mut logos = Vec::new();
     for g in games.iter().take(opts.max_games) {
         let logo = g.art.logo.as_ref().map(|p| add(&mut copies, Path::new(p), Fit::Logo));
-        if let Some(l) = &logo {
-            logos.push(l.clone());
-        }
         if !opts.game_art {
             continue;
         }
@@ -1813,6 +1817,12 @@ pub const BOUNCE_HUES: [u16; 6] = [0, 70, 150, 205, 265, 320];
 pub const BOUNCE_TRAVEL_S: f64 = 12.0;
 /// Side of the box the Rexon logo fits into, as a share of the shorter side.
 pub const BOUNCE_LOGO_BOX: f64 = 0.26;
+/// Box of a game logo in the «Logos of your games» mode, as a share of the
+/// shorter side, and how far past that box the page lets the logo grow (game
+/// logos are wide and thin). The page has the same numbers — the test
+/// `bounce_constants_match_the_page` keeps them equal.
+pub const BOUNCE_GAME_LOGO_BOX: f64 = 0.34;
+pub const BOUNCE_GAME_LOGO_ZOOM: f64 = 1.4;
 /// Size of a tinted copy of the Rexon logo: enough for the large card on HiDPI.
 const BOUNCE_FRAME_PX: u32 = 256;
 
@@ -1842,6 +1852,9 @@ pub struct BounceLook {
     pub box_share: f64,
     /// Width to height of the logo: it bounces with its own edges, not the box's.
     pub aspect: f64,
+    /// Width to height of each look when they differ (game logos), in the order
+    /// of `frames`; empty — every look has `aspect`.
+    pub aspects: Vec<f64>,
     /// Flies at exactly 45°; otherwise at a random angle between 30° and 60°.
     pub diagonal: bool,
     /// Starts with a random look instead of the first one.
@@ -1910,9 +1923,46 @@ pub fn rexon_bounce_look(cache: &Path) -> Option<BounceLook> {
         travel_over_free: false,
         box_share: BOUNCE_LOGO_BOX,
         aspect: f64::from(w) / f64::from(h.max(1)),
+        aspects: Vec::new(),
         diagonal: false,
         random_first: false,
     })
+}
+
+/// The live preview of the «Logos of your games» mode: the same game logos the
+/// page bounces through ([`bounce_game_logos`]), one per hit of an edge,
+/// starting with a random one, sized like the page sizes them. A logo that does
+/// not open is left out, as the page drops it. `None` — no game logo at all:
+/// the page then shows the Rexon logo, and so does the preview.
+pub fn games_bounce_look(games: &[GameArt], opts: &Options) -> Option<BounceLook> {
+    let (frames, aspects): (Vec<String>, Vec<f64>) = bounce_game_logos(games, opts)
+        .into_iter()
+        .filter_map(|p| {
+            let (w, h) = image::image_dimensions(p).ok()?;
+            (w > 0 && h > 0).then(|| (p.to_string(), f64::from(w) / f64::from(h)))
+        })
+        .unzip();
+    let aspect = *aspects.first()?;
+    Some(BounceLook {
+        frames,
+        travel_s: BOUNCE_TRAVEL_S,
+        travel_over_free: false,
+        box_share: BOUNCE_GAME_LOGO_BOX * BOUNCE_GAME_LOGO_ZOOM,
+        aspect,
+        aspects,
+        diagonal: false,
+        random_first: true,
+    })
+}
+
+/// The live preview of the Rexon «Bouncing logo» card for the logo choice on
+/// screen: the game logos when they are chosen and found, otherwise the Rexon
+/// logo — what the full-screen page and the installed screensaver show.
+pub fn rexon_card_bounce_look(logo: LogoChoice, games: &[GameArt], opts: &Options, cache: &Path) -> Option<BounceLook> {
+    match logo {
+        LogoChoice::Games => games_bounce_look(games, opts).or_else(|| rexon_bounce_look(cache)),
+        LogoChoice::Rexon => rexon_bounce_look(cache),
+    }
 }
 
 /// The `<svg …id="logo"…>…</svg>` element of a page.
@@ -2009,6 +2059,7 @@ pub fn steam_bounce_look(root: &Path, cache: &Path) -> Option<BounceLook> {
         travel_over_free: true,
         box_share: (width / STEAM_REFERENCE_SHORT_SIDE).clamp(0.05, 0.9),
         aspect: svg_aspect(svg).unwrap_or(STEAM_BOUNCE_LOGO_ASPECT),
+        aspects: Vec::new(),
         diagonal: true,
         random_first: true,
     })
@@ -2759,6 +2810,61 @@ mod tests {
         assert!(PAGE_JS.contains(&format!("const HUES = [{hues}];")), "HUES of screensaver.js differ from BOUNCE_HUES");
         assert!(PAGE_JS.contains(&format!("Math.min(W, H) / {};", BOUNCE_TRAVEL_S)), "speed of screensaver.js differs");
         assert!(PAGE_JS.contains(&format!(": {})", BOUNCE_LOGO_BOX)), "logo size of screensaver.js differs");
+        assert!(PAGE_JS.contains(&format!("? {BOUNCE_GAME_LOGO_BOX} :")), "game logo box of screensaver.js differs");
+        assert!(PAGE_JS.contains(&format!("? {BOUNCE_GAME_LOGO_ZOOM} :")), "game logo zoom of screensaver.js differs");
+    }
+
+    /// «Logos of your games» chosen: the live preview bounces the game logos the
+    /// page gets, not the Rexon logo; without any game logo it falls back to
+    /// the Rexon logo, as the page does.
+    #[test]
+    fn rexon_card_preview_follows_the_logo_choice() {
+        let root = scratch("bounce-games");
+        let cache = root.join("cache");
+        let logo = |name: &str, w: u32, h: u32| {
+            let p = root.join(name);
+            image::RgbaImage::from_pixel(w, h, image::Rgba([200, 10, 10, 255])).save(&p).unwrap();
+            p.display().to_string()
+        };
+        let game = |id: &str, logo: Option<String>| GameArt {
+            appid: id.into(),
+            title: id.into(),
+            art: Art { hero: Some("hero.jpg".into()), logo, ..Art::default() },
+        };
+        let wide = logo("wide.png", 40, 10);
+        let tall = logo("tall.png", 10, 20);
+        let games = vec![
+            game("1", Some(wide.clone())),
+            game("2", None),
+            game("3", Some(root.join("missing.png").display().to_string())),
+            game("4", Some(tall.clone())),
+        ];
+        let opts = Options { mode: Mode::Bounce, logo: LogoChoice::Games, ..Options::default() };
+        let look = rexon_card_bounce_look(LogoChoice::Games, &games, &opts, &cache).unwrap();
+        assert_eq!(look.frames, vec![wide.clone(), tall.clone()], "game logos, the broken one left out");
+        assert_eq!(look.aspects, vec![4.0, 0.5]);
+        assert_eq!(look.aspect, 4.0);
+        assert!(look.random_first && !look.diagonal && !look.travel_over_free);
+        assert!((look.box_share - BOUNCE_GAME_LOGO_BOX * BOUNCE_GAME_LOGO_ZOOM).abs() < 1e-9);
+        // The same logos, in the same order, as the page gets.
+        let plan = build_plan(&games, &[], &opts, "en");
+        let page: Vec<PathBuf> = plan.manifest["logos"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| plan.copies.iter().find(|c| Some(c.name.as_str()) == n.as_str()).unwrap().src.clone())
+            .collect();
+        let page_files: Vec<String> = page.iter().map(|p| p.display().to_string()).filter(|p| Path::new(p).is_file()).collect();
+        assert_eq!(look.frames, page_files);
+        // The limit of games counts as on the page.
+        let one = Options { max_games: 1, ..opts.clone() };
+        assert_eq!(rexon_card_bounce_look(LogoChoice::Games, &games, &one, &cache).unwrap().frames, vec![wide]);
+        // The Rexon logo chosen, or no game logo found — the Rexon logo.
+        let rexon = rexon_bounce_look(&cache).unwrap();
+        assert_eq!(rexon_card_bounce_look(LogoChoice::Rexon, &games, &opts, &cache).unwrap(), rexon);
+        assert_eq!(rexon_card_bounce_look(LogoChoice::Games, &[game("2", None)], &opts, &cache).unwrap(), rexon);
+        assert_eq!(rexon_card_bounce_look(LogoChoice::Games, &[], &opts, &cache).unwrap(), rexon);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
