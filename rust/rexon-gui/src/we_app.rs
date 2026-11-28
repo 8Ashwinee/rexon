@@ -167,11 +167,15 @@ pub mod qobject {
         /// (`qml_ui/AboutWaywallenPage.qml`): the note, the «Report a Rexon bug»
         /// button and its address (empty — no tracker, no button). Translated
         /// by the Rexon catalogue (`rexon_core::we_util`).
-        #[qproperty(QString, host_badge, cxx_name = "hostBadge", READ = host_badge, CONSTANT)]
+        // They follow the tab's own language switch (`setUiLanguage`), which
+        // changes the vendored pages at once while Rexon's catalog stays until
+        // a restart — hence NOTIFY on the language signal, not CONSTANT.
+        #[qproperty(QString, host_badge, cxx_name = "hostBadge", READ = host_badge,
+                    NOTIFY = ui_language_changed)]
         #[qproperty(QString, host_about_note, cxx_name = "hostAboutNote",
-                    READ = host_about_note, CONSTANT)]
+                    READ = host_about_note, NOTIFY = ui_language_changed)]
         #[qproperty(QString, rexon_issues_label, cxx_name = "rexonIssuesLabel",
-                    READ = rexon_issues_label, CONSTANT)]
+                    READ = rexon_issues_label, NOTIFY = ui_language_changed)]
         #[qproperty(QString, rexon_issues_url, cxx_name = "rexonIssuesUrl",
                     READ = rexon_issues_url, CONSTANT)]
         type App = super::AppRust;
@@ -750,15 +754,18 @@ impl qobject::App {
     }
 
     fn host_badge(&self) -> QString {
-        QString::from(&rexon_core::we_util::host_badge())
+        let [badge, _, _] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        QString::from(&badge)
     }
 
     fn host_about_note(&self) -> QString {
-        QString::from(&rexon_core::we_util::host_about_note())
+        let [_, note, _] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        QString::from(&note)
     }
 
     fn rexon_issues_label(&self) -> QString {
-        QString::from(&rexon_core::we_util::rexon_issues_label())
+        let [_, _, label] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        QString::from(&label)
     }
 
     fn rexon_issues_url(&self) -> QString {

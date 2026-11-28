@@ -584,22 +584,41 @@ mod version_order_tests {
 // `W.App` properties, so they are translated by the Rexon catalogue
 // (`po/*.po`), not by the vendored `.ts`.
 
+/// The label texts (msgids) — one place for both the current language and a
+/// given one. `n_` marks them for the catalog extraction.
+const HOST_BADGE: &str = crate::i18n::n_("built into Rexon");
+const HOST_ABOUT_NOTE: &str = crate::i18n::n_(
+    "This Rexon tab is built on waywallen, a live wallpaper manager by hypengw. \
+     Updates, bug reports and support for waywallen come from its author.",
+);
+const REXON_ISSUES_LABEL: &str = crate::i18n::n_("Report a Rexon bug");
+
 /// Small line under the waywallen logo in the tab rail and on «About».
 pub fn host_badge() -> String {
-    crate::i18n::tr("built into Rexon")
+    crate::i18n::tr(HOST_BADGE)
 }
 
 /// Line at the top of the «About waywallen» page.
 pub fn host_about_note() -> String {
-    crate::i18n::tr(
-        "This Rexon tab is built on waywallen, a live wallpaper manager by hypengw. \
-         Updates, bug reports and support for waywallen come from its author.",
-    )
+    crate::i18n::tr(HOST_ABOUT_NOTE)
 }
 
 /// Label of the «report a Rexon bug» button on the «About waywallen» page.
 pub fn rexon_issues_label() -> String {
-    crate::i18n::tr("Report a Rexon bug")
+    crate::i18n::tr(REXON_ISSUES_LABEL)
+}
+
+/// The three labels above in the language the tab's own setting gives
+/// (`ui_language`: a code or `"system"`): the tab switches its language without
+/// a restart, and these labels must switch with it
+/// ([`crate::i18n::tr_in_setting`]).
+pub fn host_labels_in(setting: &str) -> [String; 3] {
+    let s = Some(setting);
+    [
+        crate::i18n::tr_in_setting(s, HOST_BADGE),
+        crate::i18n::tr_in_setting(s, HOST_ABOUT_NOTE),
+        crate::i18n::tr_in_setting(s, REXON_ISSUES_LABEL),
+    ]
 }
 
 /// Where that button leads: the product tracker
