@@ -357,6 +357,272 @@ QtObject {
     return ok;
 }
 
+// ── a window with a choice ────────────────────────────────────────────────
+
+QString rexon_ext_choose(const QString& title, const QString& text, const QString& spec, const QString& skin)
+{
+    // The same look as the "yes/no" window above; the content is described by
+    // `spec` (see the header), so one window serves any such question.
+    static const char* kQml = R"QML(
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Window
+
+QtObject {
+    id: root
+    property bool finished: false
+    property string result: ""
+    property string dlgTitle: ""
+    property string dlgText: ""
+    property string specText: "{}"
+    property var skin: []
+    property var win: null
+
+    readonly property var spec: {
+        try { return JSON.parse(root.specText); } catch (e) { return ({}); }
+    }
+    readonly property var lines: spec.lines || []
+    readonly property var choice: spec.choice || null
+    readonly property string checkText: spec.check || ""
+    readonly property var buttons: spec.buttons || []
+    readonly property int cancelIndex: spec.cancel !== undefined ? spec.cancel : buttons.length - 1
+    readonly property int focusIndex: spec.focus !== undefined ? spec.focus : cancelIndex
+
+    property int chosen: choice && choice.selected !== undefined ? choice.selected : 0
+    property bool checked: false
+
+    function tone(i, fallback) { return (skin.length > i && skin[i] !== "") ? skin[i] : fallback; }
+    readonly property color colBg: tone(0, "#1b2838")
+    readonly property color colCard: tone(1, "#2a475e")
+    readonly property color colText: tone(2, "#ffffff")
+    readonly property color colAccent: tone(3, "#66c0f4")
+    readonly property color colBorder: tone(4, "#3d4450")
+
+    // The answer is accepted once: closing the window calls `answer(cancel)`,
+    // and without this latch it would overwrite the button just pressed.
+    property bool answered: false
+
+    function answer(index) {
+        if (root.answered)
+            return;
+        root.answered = true;
+        root.result = JSON.stringify({ "button": index, "choice": root.chosen, "check": root.checked });
+        dlg.close();
+        root.finished = true;
+    }
+
+    property Window dlg: Window {
+        title: root.dlgTitle
+        transientParent: root.win
+        modality: Qt.ApplicationModal
+        flags: Qt.Dialog
+        color: root.colBg
+        readonly property int wantHeight: body.implicitHeight + 40
+        width: 520
+        height: wantHeight
+        minimumWidth: 520
+        maximumWidth: 520
+        minimumHeight: wantHeight
+        maximumHeight: wantHeight
+        // Closed with the close button — the cancel answer, never a silent "yes".
+        onClosing: root.answer(root.cancelIndex)
+
+        Column {
+            id: body
+            x: 20
+            y: 20
+            width: parent.width - 40
+            spacing: 14
+
+            Text {
+                width: parent.width
+                text: root.dlgText
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: root.colText
+                font.pointSize: 11
+            }
+
+            Column {
+                width: parent.width
+                spacing: 4
+                visible: root.lines.length > 0
+                Repeater {
+                    model: root.lines
+                    Text {
+                        required property var modelData
+                        width: parent.width
+                        text: "•  " + modelData
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                        color: root.colText
+                        font.pointSize: 11
+                        font.bold: true
+                    }
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: 6
+                visible: root.choice !== null
+                Text {
+                    width: parent.width
+                    text: root.choice ? root.choice.label : ""
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                    color: root.colText
+                    font.pointSize: 11
+                }
+                Repeater {
+                    model: root.choice ? root.choice.options : []
+                    Rectangle {
+                        id: opt
+                        required property var modelData
+                        required property int index
+                        width: parent.width
+                        height: 36
+                        radius: 3
+                        color: optHover.hovered ? Qt.lighter(root.colCard, 1.15) : root.colCard
+                        border.color: opt.activeFocus ? root.colText : root.colBorder
+                        border.width: opt.activeFocus ? 2 : 1
+                        activeFocusOnTab: true
+                        Keys.onSpacePressed: root.chosen = opt.index
+                        Keys.onEscapePressed: root.answer(root.cancelIndex)
+                        Rectangle {
+                            id: dot
+                            x: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 16; height: 16; radius: 8
+                            color: "transparent"
+                            border.color: root.colText
+                            border.width: 2
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 8; height: 8; radius: 4
+                                color: root.colAccent
+                                visible: root.chosen === opt.index
+                            }
+                        }
+                        Text {
+                            anchors.left: dot.right
+                            anchors.leftMargin: 10
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: opt.modelData
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: root.colText
+                        }
+                        HoverHandler { id: optHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: root.chosen = opt.index }
+                    }
+                }
+            }
+
+            Rectangle {
+                id: box
+                visible: root.checkText !== ""
+                width: parent.width
+                height: 32
+                color: "transparent"
+                border.color: box.activeFocus ? root.colText : "transparent"
+                border.width: 1
+                radius: 3
+                activeFocusOnTab: visible
+                Keys.onSpacePressed: root.checked = !root.checked
+                Keys.onEscapePressed: root.answer(root.cancelIndex)
+                Rectangle {
+                    id: tick
+                    x: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 16; height: 16; radius: 2
+                    color: root.checked ? root.colAccent : "transparent"
+                    border.color: root.colText
+                    border.width: 2
+                    Text {
+                        anchors.centerIn: parent
+                        text: "✓"
+                        visible: root.checked
+                        color: root.colBg
+                        font.bold: true
+                    }
+                }
+                Text {
+                    anchors.left: tick.right
+                    anchors.leftMargin: 10
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.checkText
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: root.colText
+                }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: root.checked = !root.checked }
+            }
+
+            Flow {
+                width: parent.width
+                layoutDirection: Qt.RightToLeft
+                spacing: 10
+
+                Repeater {
+                    // Right to left: the last button stands at the right edge.
+                    model: root.buttons.length
+                    Rectangle {
+                        id: btn
+                        required property int index
+                        readonly property int at: root.buttons.length - 1 - index
+                        readonly property var info: root.buttons[at]
+                        readonly property bool accent: info !== undefined && info.accent === true
+                        width: Math.max(96, label.implicitWidth + 32)
+                        height: 40
+                        radius: 3
+                        color: btn.accent ? root.colAccent
+                                          : (hover.hovered ? Qt.lighter(root.colCard, 1.15) : root.colCard)
+                        border.color: btn.activeFocus ? root.colText : root.colBorder
+                        border.width: btn.activeFocus ? 2 : 1
+                        activeFocusOnTab: true
+                        focus: btn.at === root.focusIndex
+                        Keys.onReturnPressed: root.answer(btn.at)
+                        Keys.onEnterPressed: root.answer(btn.at)
+                        Keys.onSpacePressed: root.answer(btn.at)
+                        Keys.onEscapePressed: root.answer(root.cancelIndex)
+
+                        Text {
+                            id: label
+                            anchors.centerIn: parent
+                            text: btn.info !== undefined ? btn.info.label : ""
+                            color: btn.accent ? root.colBg : root.colText
+                            font.bold: true
+                        }
+                        HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: root.answer(btn.at) }
+                    }
+                }
+            }
+        }
+    }
+
+    function start() { dlg.show(); dlg.requestActivate(); }
+}
+)QML";
+
+    QList<QPair<const char*, QVariant>> props;
+    props << qMakePair("dlgTitle", QVariant(title));
+    props << qMakePair("dlgText", QVariant(text));
+    props << qMakePair("specText", QVariant(spec));
+    props << qMakePair("skin", QVariant(skin.split(QChar(0x1f))));
+
+    QObject* root = run_dialog(kQml, "Choose", props);
+    if (root == nullptr)
+        return QString();
+    const QString result = root->property("result").toString();
+    delete root;
+    return result;
+}
+
 // ── choosing a font ───────────────────────────────────────────────────────
 
 QString rexon_ext_pick_font(const QString& title, const QString& family,

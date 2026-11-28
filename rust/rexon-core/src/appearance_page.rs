@@ -4207,6 +4207,12 @@ pub fn search_clear_tooltip() -> String {
     tr("Clear search")
 }
 
+/// Tooltip of the ✕ button that closes a held action outcome on the status
+/// line (`HeldNotice`).
+pub fn status_dismiss_tooltip() -> String {
+    tr("Close")
+}
+
 /// While a catalog page is loading.
 pub fn status_loading_catalog() -> String {
     tr("⏳ Loading catalog…")
@@ -4315,12 +4321,89 @@ pub fn install_percent(pct: i64) -> i64 {
 /// second icon gave "✅ ✅ Installed": in the original this was fixed in
 /// the status line but not in the details panel, where the double icon
 /// remained (rule #12: fix it in one place for everyone).
+///
+/// A partial outcome ("⚠️ Theme applied, except: …") keeps its warning
+/// sign: a "✅" in front of it hid the warning colour of the line.
 pub fn action_result_status(ok: bool, msg: &str) -> String {
     let text = msg.trim_start();
-    if text.starts_with('✅') || text.starts_with('❌') {
+    if text.starts_with('✅') || text.starts_with('❌') || text.starts_with('⚠') {
         return msg.to_string();
     }
     format!("{}{msg}", status_prefix(ok))
+}
+
+/// The outcome of the user's action on the status line, kept over re-reads
+/// of the section.
+///
+/// ⚠ An action is often followed by a re-read: a theme apply rebuilds the
+/// grid after the style storm, a removal or a GNOME extension toggle
+/// refreshes it, a saved global theme does the same. Each re-read used to
+/// write "Loading…" and then the counts over the line, and the outcome
+/// ("⚠️ Theme applied, except: pointer — …") was visible for about a second
+/// (found by the tour robot 27.11.2026). Now the outcome stays:
+/// - over every re-read of the same view (section, page, search, sort —
+///   the request key);
+/// - a warning or an error (⚠ / ❌) also over a move to another view;
+/// - until the next action or message replaces it, or the person closes it
+///   (✕, `dismiss`).
+///
+/// The counts computed meanwhile are remembered, and closing the outcome
+/// shows them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HeldNotice {
+    text: String,
+    key: String,
+    under: String,
+}
+
+impl HeldNotice {
+    /// Hold `text` for the view with the request `key`; an empty text lets
+    /// the line go.
+    pub fn hold(&mut self, text: &str, key: &str) {
+        if text.trim().is_empty() {
+            self.text.clear();
+            self.key.clear();
+            return;
+        }
+        self.text = text.to_string();
+        self.key = key.to_string();
+    }
+
+    /// Whether an outcome is held (the ✕ button is shown).
+    pub fn is_held(&self) -> bool {
+        !self.text.is_empty()
+    }
+
+    /// The outcome survives a move to another view.
+    fn sticky(&self) -> bool {
+        let t = self.text.trim_start();
+        crate::qt_settings::status_is_warning(t) || t.starts_with('❌')
+    }
+
+    /// The status line for the view `key` whose own line is `computed`
+    /// ("Loading…", the counts, an empty line of an explanation screen).
+    ///
+    /// An error of the re-read itself (`failed`) is news and replaces the
+    /// outcome.
+    pub fn over(&mut self, key: &str, computed: String, failed: bool) -> String {
+        self.under = computed.clone();
+        if self.text.is_empty() {
+            return computed;
+        }
+        if failed || (self.key != key && !self.sticky()) {
+            self.text.clear();
+            self.key.clear();
+            return computed;
+        }
+        self.text.clone()
+    }
+
+    /// Close the outcome: the line returns to what the section itself says.
+    pub fn dismiss(&mut self) -> String {
+        self.text.clear();
+        self.key.clear();
+        self.under.clone()
+    }
 }
 
 /// Label of the "Favourites" section.
@@ -5839,6 +5922,63 @@ mod tests {
             assert!(!applied_revert_banner("colors", None, sp::read_layer_memo(&palette).has_changes(), false).visible);
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+}
+
+#[cfg(test)]
+mod held_notice_tests {
+    use super::HeldNotice;
+
+    /// The defect of 27.11.2026: apply → re-read of the same section → the
+    /// outcome was replaced by "Loading…" and then by the counts.
+    #[test]
+    fn reread_of_the_same_view_keeps_the_outcome() {
+        let mut n = HeldNotice::default();
+        assert_eq!(n.over("local:global:", "Installed: 3".into(), false), "Installed: 3");
+        let outcome = "⚠️ Theme applied, except: pointer — not in the repositories.";
+        n.hold(outcome, "local:global:");
+        assert!(n.is_held());
+        assert_eq!(n.over("local:global:", "Loading…".into(), false), outcome);
+        assert_eq!(n.over("local:global:", "Installed: 3".into(), false), outcome);
+        // A second re-read (the "Refresh" button) does not lose it either.
+        assert_eq!(n.over("local:global:", "Installed: 3".into(), false), outcome);
+        // ✕: the line returns to the section's own counts.
+        assert_eq!(n.dismiss(), "Installed: 3");
+        assert!(!n.is_held());
+        assert_eq!(n.over("local:global:", "Installed: 4".into(), false), "Installed: 4");
+    }
+
+    #[test]
+    fn another_view_drops_an_ordinary_outcome() {
+        let mut n = HeldNotice::default();
+        n.hold("✅ Applied: Yaru", "local:global:");
+        assert_eq!(n.over("local:icons:", "Loading…".into(), false), "Loading…");
+        assert!(!n.is_held());
+        // Coming back does not bring it back.
+        assert_eq!(n.over("local:global:", "Installed: 3".into(), false), "Installed: 3");
+    }
+
+    #[test]
+    fn warnings_and_errors_survive_another_view() {
+        for text in ["⚠️ The theme was applied without the cursor: x. Your current cursor stays.", "❌ Failed: y"] {
+            let mut n = HeldNotice::default();
+            n.hold(text, "local:global:");
+            assert_eq!(n.over("local:icons:", "Loading…".into(), false), text);
+            assert_eq!(n.over("local:icons:", "Installed: 9".into(), false), text);
+            assert_eq!(n.dismiss(), "Installed: 9");
+        }
+    }
+
+    #[test]
+    fn a_failed_reread_and_an_empty_message_replace_it() {
+        let mut n = HeldNotice::default();
+        n.hold("✅ Applied: Yaru", "k");
+        assert_eq!(n.over("k", "❌ No network".into(), true), "❌ No network");
+        assert!(!n.is_held());
+        n.hold("✅ Applied: Yaru", "k");
+        n.hold("  ", "k");
+        assert!(!n.is_held());
+        assert_eq!(n.over("k", "Installed: 1".into(), false), "Installed: 1");
     }
 }
 

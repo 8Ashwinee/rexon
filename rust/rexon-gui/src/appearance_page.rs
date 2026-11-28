@@ -189,6 +189,8 @@ pub mod qobject {
                     READ = search_delay_ms, NOTIFY = chrome_changed)]
         #[qproperty(QString, search_clear_tooltip, cxx_name = "searchClearTooltip",
                     READ = search_clear_tooltip, CONSTANT)]
+        #[qproperty(QString, status_dismiss_tooltip, cxx_name = "statusDismissTooltip",
+                    READ = status_dismiss_tooltip, CONSTANT)]
         #[qproperty(QString, caveat_text, cxx_name = "caveatText",
                     READ = caveat_text, NOTIFY = chrome_changed)]
         #[qproperty(bool, source_bar_visible, cxx_name = "sourceBarVisible",
@@ -306,6 +308,9 @@ pub mod qobject {
         // error) — QML paints it with the `state_warn` warning colour.
         #[qproperty(bool, status_warn, cxx_name = "statusWarn",
                     READ = status_warn, NOTIFY = status_changed)]
+        // The line holds an action outcome over re-reads — QML shows ✕ to close it.
+        #[qproperty(bool, status_held, cxx_name = "statusHeld",
+                    READ = status_held, NOTIFY = status_changed)]
         #[qproperty(QString, page_label, cxx_name = "pageLabel",
                     READ = page_label, NOTIFY = page_changed)]
         #[qproperty(bool, prev_enabled, cxx_name = "prevEnabled",
@@ -884,6 +889,8 @@ pub mod qobject {
         fn search_delay_ms(self: &AppearanceModel) -> i32;
         #[cxx_name = "searchClearTooltip"]
         fn search_clear_tooltip(self: &AppearanceModel) -> QString;
+        #[cxx_name = "statusDismissTooltip"]
+        fn status_dismiss_tooltip(self: &AppearanceModel) -> QString;
         #[cxx_name = "caveatText"]
         fn caveat_text(self: &AppearanceModel) -> QString;
         #[cxx_name = "sourceBarVisible"]
@@ -972,6 +979,8 @@ pub mod qobject {
         fn status_text(self: &AppearanceModel) -> QString;
         #[cxx_name = "statusWarn"]
         fn status_warn(self: &AppearanceModel) -> bool;
+        #[cxx_name = "statusHeld"]
+        fn status_held(self: &AppearanceModel) -> bool;
         #[cxx_name = "pageLabel"]
         fn page_label(self: &AppearanceModel) -> QString;
         #[cxx_name = "prevEnabled"]
@@ -1426,6 +1435,12 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "setStatus"]
         fn set_status_text(self: Pin<&mut AppearanceModel>, text: &QString);
+
+        /// ✕ on the status line: close the held outcome, the line returns to
+        /// the section's own counts.
+        #[qinvokable]
+        #[cxx_name = "dismissStatus"]
+        fn dismiss_status(self: Pin<&mut AppearanceModel>);
 
         /// Open the details panel of a grid item.
         #[qinvokable]
@@ -2427,10 +2442,10 @@ pub struct AppearanceModelRust {
     detected_de: String,
 
     status: String,
-    /// The outcome of the background re-conversion of cursors from Windows: it
-    /// will replace the status line of the re-read section's answer (otherwise
-    /// that would overwrite it).
-    pending_notice: Option<String>,
+    /// The outcome of an action or a message, kept over re-reads of the
+    /// section (the core's `HeldNotice`): otherwise "Loading…" and the counts
+    /// overwrote it within a second.
+    notice: ap::HeldNotice,
     /// What is shown: `grid` | `detail` | `note` | `plasmalogin`.
     screen: String,
     /// The login screen is drawn by Plasma Login Manager (the background
@@ -2588,7 +2603,7 @@ impl Default for AppearanceModelRust {
             de_choices: Vec::new(),
             detected_de: String::new(),
             status: String::new(),
-            pending_notice: None,
+            notice: ap::HeldNotice::default(),
             screen: "grid".to_string(),
             plasma_login: false,
             plm_can_open: false,
@@ -2913,6 +2928,9 @@ impl qobject::AppearanceModel {
     fn search_clear_tooltip(&self) -> QString {
         QString::from(&ap::search_clear_tooltip())
     }
+    fn status_dismiss_tooltip(&self) -> QString {
+        QString::from(&ap::status_dismiss_tooltip())
+    }
     fn search_placeholder(&self) -> QString {
         if !self.chrome().search {
             return QString::default();
@@ -3211,6 +3229,10 @@ impl qobject::AppearanceModel {
 
     fn status_warn(&self) -> bool {
         rexon_core::qt_settings::status_is_warning(&self.rust().status)
+    }
+
+    fn status_held(&self) -> bool {
+        self.rust().notice.is_held()
     }
 
     fn pagination(&self) -> ap::Pagination {
@@ -3749,7 +3771,8 @@ impl qobject::AppearanceModel {
             let mut me = self.as_mut().rust_mut();
             me.screen = screen.to_string();
             if blocked {
-                me.status.clear();
+                let key = request_key(&me.view);
+                me.status = me.notice.over(&key, String::new(), false);
             }
         }
         if blocked {
@@ -3800,12 +3823,9 @@ impl qobject::AppearanceModel {
             let me = self.rust();
             (me.view.is_local() || me.view.installed_view()) && me.screen == ap::SCREEN_GRID
         };
+        self.as_mut().show_notice(text.to_string());
         if reload {
-            self.as_mut().rust_mut().pending_notice = Some(text.to_string());
             self.as_mut().reload_local_fresh();
-        } else {
-            self.as_mut().rust_mut().status = text.to_string();
-            self.as_mut().status_changed();
         }
     }
 
@@ -3838,7 +3858,7 @@ impl qobject::AppearanceModel {
             let mut me = self.as_mut().rust_mut();
             let generation = me.requests.bump();
             me.requests.schedule(generation, &key);
-            me.status = busy_status;
+            me.status = me.notice.over(&key, busy_status, false);
         }
         self.as_mut().status_changed();
         // The user no longer needs the previous section's pictures, while the new
@@ -3939,8 +3959,7 @@ impl qobject::AppearanceModel {
 
     fn login_settings_failed(mut self: Pin<&mut Self>) {
         let text = self.plm_panel().open_failed;
-        self.as_mut().rust_mut().status = text;
-        self.as_mut().status_changed();
+        self.as_mut().show_notice(text);
     }
 
     fn select_category(mut self: Pin<&mut Self>, key: &QString) {
@@ -4476,6 +4495,7 @@ impl qobject::AppearanceModel {
         }
         // The state label depends on the section kind — the decision is the
         // core's.
+        let failed = !error.is_empty();
         let status = {
             let me = self.rust();
             let query = me.view.query.trim();
@@ -4530,8 +4550,11 @@ impl qobject::AppearanceModel {
                 ap::catalog_status(total, shown)
             }
         };
-        let status = self.as_mut().rust_mut().pending_notice.take().unwrap_or(status);
-        self.as_mut().rust_mut().status = status;
+        {
+            let mut me = self.as_mut().rust_mut();
+            let key = request_key(&me.view);
+            me.status = me.notice.over(&key, status, failed);
+        }
         self.as_mut().count_changed();
         self.as_mut().status_changed();
         self.as_mut().page_changed();
@@ -4606,8 +4629,28 @@ impl qobject::AppearanceModel {
         }
     }
 
-    fn set_status_text(mut self: Pin<&mut Self>, text: &QString) {
-        self.as_mut().rust_mut().status = text.to_string();
+    fn set_status_text(self: Pin<&mut Self>, text: &QString) {
+        self.show_notice(text.to_string());
+    }
+
+    /// A message or an action outcome for the status line: held over the
+    /// re-reads that usually follow it (`ap::HeldNotice`). An empty text lets
+    /// the held one go.
+    fn show_notice(mut self: Pin<&mut Self>, text: String) {
+        {
+            let mut me = self.as_mut().rust_mut();
+            let key = request_key(&me.view);
+            me.notice.hold(&text, &key);
+            me.status = text;
+        }
+        self.as_mut().status_changed();
+    }
+
+    fn dismiss_status(mut self: Pin<&mut Self>) {
+        {
+            let mut me = self.as_mut().rust_mut();
+            me.status = me.notice.dismiss();
+        }
         self.as_mut().status_changed();
     }
 }
@@ -5217,8 +5260,7 @@ impl qobject::AppearanceModel {
         // (a second declaration would give a duplicate symbol at link time, see
         // `we_dev_page`).
         crate::we_action::qobject::rexon_we_copy_to_clipboard(&QString::from(&url));
-        self.as_mut().rust_mut().status = ap::link_copied_status(&url);
-        self.as_mut().status_changed();
+        self.as_mut().show_notice(ap::link_copied_status(&url));
     }
 
     fn is_animated_preview(&self, url: &QString) -> bool {
@@ -5637,6 +5679,7 @@ impl qobject::AppearanceModel {
             // HIDDEN, and without its own label the installation there looked like
             // "the button does not respond".
             me.detail_status = ap::install_preparing();
+            me.notice.dismiss();
             me.status = ap::action_busy_status(&kind, &name);
         }
         self.as_mut().install_changed();
@@ -5682,13 +5725,18 @@ impl qobject::AppearanceModel {
             // The line on top: the running installation with the package name; when it
             // ends — its outcome. The same line is not set a second time, so as not to
             // override messages that came after it.
-            let line = match finished.last() {
-                Some(job) if !job.message.is_empty() => {
-                    ap::action_result_status(job.stage == aur_install::AurStage::Done, &job.message)
-                }
-                _ => status,
+            let (line, outcome) = match finished.last() {
+                Some(job) if !job.message.is_empty() => (
+                    ap::action_result_status(job.stage == aur_install::AurStage::Done, &job.message),
+                    true,
+                ),
+                _ => (status, false),
             };
             if !line.is_empty() && line != me.aur_status {
+                // The outcome of a finished installation outlives the re-read of the
+                // section, the running lines are progress.
+                let key = if outcome { request_key(&me.view) } else { String::new() };
+                me.notice.hold(if outcome { &line } else { "" }, &key);
                 me.aur_status = line.clone();
                 me.status = line;
                 status_changed = true;
@@ -5764,6 +5812,9 @@ impl qobject::AppearanceModel {
             me.action_kind.clear();
             me.install_percent = 0;
             if !message.is_empty() {
+                // The outcome outlives the re-read that a theme apply asks for.
+                let key = request_key(&me.view);
+                me.notice.hold(&message, &key);
                 me.status = message;
             }
         }

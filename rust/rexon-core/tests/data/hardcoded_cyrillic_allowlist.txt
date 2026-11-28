@@ -16,7 +16,7 @@ rust/rexon-core/src/app.rs 1
 rust/rexon-core/src/app_widgets.rs 2
 rust/rexon-core/src/appdefaults_exec.rs 1
 rust/rexon-core/src/appearance_cache.rs 52
-rust/rexon-core/src/appearance_installer.rs 187
+rust/rexon-core/src/appearance_installer.rs 186
 rust/rexon-core/src/appearance_page.rs 16
 rust/rexon-core/src/applog.rs 12
 rust/rexon-core/src/audio_capture.rs 9

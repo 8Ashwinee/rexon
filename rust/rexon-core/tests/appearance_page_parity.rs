@@ -1407,6 +1407,7 @@ fn search_runs_while_typing_and_says_so() {
     assert_eq!(ap::search_status("MishMty", 1), "Поиск: «MishMty» — найдено 1");
     assert_eq!(ap::search_status("MishMty", 0), "Поиск: «MishMty» — ничего не найдено");
     assert_eq!(ap::search_clear_tooltip(), "Очистить поиск");
+    assert_eq!(ap::status_dismiss_tooltip(), "Закрыть");
 
     // The page: Enter applies at once, typing — after the core's pause, the field has
     // a clear button.
@@ -2716,6 +2717,11 @@ fn the_result_never_gets_a_second_check_mark() {
     );
     // Leading whitespace before the icon does not spoil the message.
     assert_eq!(ap::action_result_status(true, "  ✅ Готово"), "  ✅ Готово");
+    // A partial apply is a warning: no check mark in front of it.
+    assert_eq!(
+        ap::action_result_status(true, "⚠️ Тема применена, кроме: курсор."),
+        "⚠️ Тема применена, кроме: курсор."
+    );
 }
 
 /// Only a successful theme apply rebuilds the grid: the «✅ Активна» badge

@@ -2740,8 +2740,29 @@ Item {
                     // A long refusal reason ("X conflicts with Y…", the path to the log) wraps
                     // inside the strip rather than going past the right edge: the width is no
                     // more than the strip itself.
-                    width: Math.min(implicitWidth, parent.width)
+                    width: Math.min(implicitWidth, parent.width
+                                    - (statusDismiss.visible ? statusDismiss.width + 6 : 0))
                     wrapMode: Text.WordWrap
+                }
+
+                // ✕ next to an action outcome: the outcome stays over re-reads of the
+                // section until it is read (`HeldNotice` in the core); this closes it,
+                // and the line returns to the section's own counts.
+                RexonButton {
+                    id: statusDismiss
+                    objectName: "statusDismissButton"
+                    pal: root.pal
+                    visible: page.statusHeld && page.statusText !== ""
+                    text: "✕"
+                    height: headerRow.rowHeight
+                    width: height
+                    leftPadding: 0
+                    rightPadding: 0
+                    focusPolicy: Qt.NoFocus
+                    ToolTip.text: page.statusDismissTooltip
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 600
+                    onClicked: page.dismissStatus()
                 }
 
                 // After "Install from file…": the theme turned out to be of another kind
