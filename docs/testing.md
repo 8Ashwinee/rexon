@@ -8,8 +8,7 @@ The first thing to know before any UI measurement.
 
 `rust/Cargo.toml` sets `default-members = ["rexon-core"]` — on purpose,
 so that a bare `cargo test` of the core does not pull in Qt6 (rexon-gui, rexon-qt-filter on
-cxx-qt) and the Python interpreter (rexon-py). The flip side: **a bare
-`cargo build --release` builds the core alone**, reports "Finished" within
+cxx-qt). The flip side: **a bare `cargo build --release` builds the core alone**, reports "Finished" within
 seconds and leaves the `rexon-main-window` window with its QML tabs stale.
 You end up measuring the day before yesterday while being sure you built today's code. This bit us on 2026-08-29: the build "succeeded",
 and the .so was two days old.
@@ -25,8 +24,7 @@ cd rust
 cargo build-app          # core + rexon-main-window + librexon_qt_filter.so — THIS is "build the project"
 cargo build-app-debug    # the same in debug (the release build stays stale!)
 cargo build-splash       # the login splash binary, as a separate command (why — see below)
-cargo test-core          # core tests: no Qt and no Python
-cd rexon-py && maturin build --release   # the Python bridge: maturin builds it, not cargo
+cargo test-core          # core tests: no Qt
 ```
 
 Check with your own eyes, not by the word "Finished":
@@ -35,26 +33,9 @@ Check with your own eyes, not by the word "Finished":
 ls -la --time-style=+%H:%M rust/target/release/rexon-main-window
 ```
 
-⚠️ The bridge wheel: `maturin failed … libssl-566862b9.so.3 could not be located`.
-The hash in the library name is the mark of a file ALREADY repaired by the wheel tooling: maturin
-reuses `rust/target/maturin/librexon_py.so` left over from the previous
-build and repairs what was already repaired. The cure is deleting the intermediate directory, not
-digging into openssl:
-
-```bash
-rm -rf rust/target/maturin && (cd rust/rexon-py && maturin build --release)
-```
-
-Installing the built wheel (PEP 668 refuses otherwise):
-
-```bash
-pip install --user --force-reinstall --no-deps --break-system-packages \
-    rust/target/wheels/rexon_py-*-manylinux*.whl
-```
-
 Why the splash is a separate command. `rexon-splash-overlay` pulls in its own stack
-(wayland/EGL). When it ends up in ONE cargo run together with `rexon-gui`,
-the feature unification of shared dependencies (libc, rustix, bitflags, log…) changes
+(wayland/EGL). When it ends up in ONE cargo run together with
+`rexon-gui`, the feature unification of shared dependencies (libc, rustix, bitflags, log…) changes
 and `rexon-gui` is rebuilt from scratch: alternating "everything in one run" and
 `build-app` burned 1 min 40 s for nothing. In separate runs — 0.1 s.
 
@@ -70,22 +51,18 @@ it calls cargo for `rexon-gui` and `rexon-qt-filter` itself.
 ## Testing
 
 ```bash
-# Syntax check of all modules
-find rexon -name "*.py" | xargs -I{} python3 -m py_compile {}
-
 # Running the application
-rexon                       # Single Qt window (default)
-rexon --tray                # straight to the system tray, no window (start at login)
-rexon --desktops-qt         # standalone Qt tab "Desktops"
-rexon --compare-qt          # "DE comparison"
-rexon --appearance-qt       # "Appearance"
-rexon --extensions-qt       # "Extensions"
-rexon --settings-qt         # "Settings"
-rexon --recover-kde         # emergency rollback of the KDE theme
+rexon-main-window              # Single Qt window (default)
+rexon-main-window --tray       # straight to the system tray, no window (start at login)
+rexon-main-window --desktops-qt       # standalone Qt tab "Desktops"
+rexon-main-window --compare-qt        # "DE comparison"
+rexon-main-window --appearance-qt     # "Appearance"
+rexon-main-window --extensions-qt     # "Extensions"
+rexon-main-window --settings-qt       # "Settings"
+rexon-main-window --recover-kde       # emergency rollback of the KDE theme
 
 # The main window whose OWNER is Rust (a separate entry point for developers).
-# There are no widgets and no Python in the process: QGuiApplication + ApplicationWindow in
-# QML. ⚠️ The product is still started as `rexon`, and it does not know this binary.
+# There are no widgets: QGuiApplication + ApplicationWindow in QML.
 rust/target/release/rexon-main-window                    # the whole window
 rust/target/release/rexon-main-window --section=steam    # straight to the given section
 rust/target/release/rexon-main-window --section=appearance/screeneffects  # an "Appearance" section
@@ -95,7 +72,7 @@ QT_QPA_PLATFORM=offscreen rust/target/release/rexon-main-window --selftest
 #   `--section=steam` MUST turn red — that section has no page yet.
 
 # Wallpaper host (standalone; the other types are drawn by the waywallen engine).
-# The Python host is gone: wallpapers are shown by a binary of the rexon-gui crate.
+# Wallpapers are shown by a binary of the rexon-gui crate.
 # One host for video and web: the mode is `--mode video|web` (without the flag — video).
 rust/target/release/rexon-wallpaper-host --mode video /path/to/video.mp4 [--windowed]
 rust/target/release/rexon-wallpaper-host --mode video /path/to/wallpaper_dir  # WE wallpapers with project.json
@@ -105,20 +82,6 @@ rust/target/release/rexon-wallpaper-host --mode web /path/to/index.html --selfte
 # Forced X11 mode (for debugging the fallback on a Wayland machine)
 env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE QT_QPA_PLATFORM=xcb \
     rust/target/release/rexon-wallpaper-host --mode video /path/video.mp4 --windowed -v
-
-# Import checks
-python3 -c "from rexon.extensions import Extension, ExtensionManager, VALID_TYPES; print('OK')"
-python3 -c "from rexon.qt_main.window import RexonMainWindow; print('Qt OK')"
-python3 -c "import rexon_py; print('helpers OK', rexon_py.wpm_is_wayland_session('wayland',''))"
-
-# System installation (will ask for the pkexec password)
-python3 -c "from rexon.installer import RexonInstaller; ok,m=RexonInstaller().install_to_system(); print(ok,m)"
-
-# Dump all threads on a hang
-kill -USR1 $(pgrep -f "python3 /usr/local/bin/rexon")
-
-# Line count
-find rexon -name "*.py" | xargs wc -l | tail -1
 ```
 
 ### Window tour: `--tour`
@@ -140,8 +103,7 @@ subsections). In every "Appearance" section: every store of the switcher
 (KDE Store, AUR, All, Wallhaven, Razer Axon…) → a screenshot; then the search word in
 the first store and again every store — checking that the word stayed in
 the field. Screenshots are `NN-<section>-<store>-<step>.png` (`browse`/`search`), next to them
-`report.txt` and `journal.log` (the process error stream: Qt/QML messages and
-the Rexon log). The report lists: tiles without a preview (k of n), empty results,
+`report.txt` and `journal.log` (the process error stream: Qt/QML messages and the Rexon log). The report lists: tiles without a preview (k of n), empty results,
 loading longer than 5 s or never finished (20 s), lost search text, a different
 header between stores of the same section (whether there is a search field and where), a status
 line with an error, network errors and QML warnings from the log — attached to the
@@ -165,8 +127,8 @@ drives it from OUTSIDE, through the accessibility tree (AT-SPI2 over D-Bus) — 
 same tree a screen reader (Orca) sees. It finds elements only by role and name,
 acts like a person (switches section tabs, types into the search field, presses
 Enter and search buttons, walks the focus with Tab) and writes down what it
-could not find. So every run is also an accessibility audit: controls without a
-name, controls that cannot take keyboard focus, clickable things without a role.
+could not find. So every run is also an accessibility audit: controls without
+a name, controls that cannot take keyboard focus, clickable things without a role.
 
 ```bash
 cd rust && cargo build-app                     # builds the robot next to the window
@@ -213,8 +175,7 @@ the robot found are closed in the shared components, so every section gets them:
 
 * `RexonTextField` — Qt publishes the placeholder only as the description; the
   placeholder is now also the accessible name;
-* `RexonButton`, `RexonDangerButton` — a label made only of symbols ("🔍", "✕",
-  "🗑️") takes the (already translated) tooltip as its accessible name: its own,
+* `RexonButton`, `RexonDangerButton` — a label made only of symbols ("🔍", "✕", "🗑️") takes the (already translated) tooltip as its accessible name: its own,
   or that of the wrapper item (a disabled button does not catch hover, so the
   tooltip often hangs on the wrapper);
 * the section tabs (`MainWindow.qml`) — a `TabButton` has only the focus action;
@@ -225,11 +186,9 @@ A bare `MouseArea`/`TapHandler` publishes NOTHING — give the item
 `DayNightSection.qml`, `ConkyScreenMap.qml`), the name from a string that is
 already translated.
 
-Inspecting by hand: Accerciser (GUI tree browser) shows the same tree; KDE's
-selenium-webdriver-at-spi drives the same AT-SPI interfaces from Python tests.
+Inspecting by hand: Accerciser (GUI tree browser) shows the same tree.
 
 ---
-
 
 ## References: one entry point for everything
 
@@ -350,10 +309,7 @@ the regular `cargo test-core`).
 ## Pre-flight checks (mandatory after an edit)
 
 After every edit:
-- `.py` → `python3 -m py_compile <file>` (+ if installed — `ruff check <file>`)
 - `.qml` → `scripts/qmllint-check <file>`
 - `.rs` → `cd rust && cargo build-app` (a bare `cargo build` will not rebuild the tabs — see the section on the trap above)
 - `.cpp/.hpp` → diagnostics in the IDE (clang LSP); a full CMake build — by hand
 - screenshot-based regression → `scripts/image-diff new.png reference.png`
-
----
