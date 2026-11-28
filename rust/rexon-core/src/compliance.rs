@@ -412,21 +412,6 @@ pub fn apply_snap_map(text: &str) -> String {
     txt
 }
 
-/// `shlex.quote` — minimal POSIX escaping (as in CPython).
-fn shlex_quote(s: &str) -> String {
-    if s.is_empty() {
-        return "''".to_string();
-    }
-    let safe = s
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '@' | '%' | '_' | '-' | '+' | '=' | ':' | ',' | '.' | '/'));
-    if safe {
-        s.to_string()
-    } else {
-        format!("'{}'", s.replace('\'', "'\"'\"'"))
-    }
-}
-
 /// The fallback script for copying layouts (the raw pkexec path) —
 /// `_download_mate_layouts`. `staged_files` — `os.listdir(staged)`.
 pub fn mate_layouts_bash_script(
@@ -434,19 +419,10 @@ pub fn mate_layouts_bash_script(
     staged_files: &[String],
     layouts_dst: &str,
 ) -> String {
-    let qdst = shlex_quote(layouts_dst);
-    let mut slines: Vec<String> = vec![
-        "#!/bin/bash".to_string(),
-        "set -e".to_string(),
-        format!("install -d {qdst}"),
-    ];
-    for f in staged_files {
-        let src = shlex_quote(&join(staged, f));
-        let dst = shlex_quote(&format!("{layouts_dst}/"));
-        slines.push(format!("cp -f {src} {dst}"));
-    }
-    slines.push(format!("chmod -R a+rX {qdst}"));
-    format!("{}\n", slines.join("\n"))
+    // One script for both MATE layout paths: see
+    // `system_plan::mate_layouts_stage_script` (why root copies to its own place first).
+    let full: Vec<String> = staged_files.iter().map(|f| join(staged, f)).collect();
+    crate::system_plan::mate_layouts_stage_script(layouts_dst, &full)
 }
 
 /// `os.path.join` (two-argument POSIX).
@@ -1524,15 +1500,12 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
         } else {
             let staged_files = self.io.listdir(&staged);
             let script = mate_layouts_bash_script(&staged, &staged_files, layouts_dst);
-            let tmp_sh = self.io.mkstemp("rexon_layouts_", ".sh");
-            self.io.write_text(&tmp_sh, &script);
-            self.io.chmod(&tmp_sh, 0o755);
-            let r2 = self.io.run(
-                &["pkexec".to_string(), "bash".to_string(), tmp_sh.clone()],
+            // The text goes in argv, not into a file of the person's that could be
+            // swapped after the password prompt (`system_plan::pkexec_script_argv`).
+            self.io.run(
+                &crate::system_plan::pkexec_script_argv(&script, "rexon-layouts", &[]),
                 Some(120),
-            );
-            self.io.remove_file(&tmp_sh);
-            r2
+            )
         };
 
         self.io.remove_tree(&staged);
@@ -2098,5 +2071,61 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
             }
         }
         all_results
+    }
+}
+
+#[cfg(test)]
+mod mate_layouts_script_tests {
+    use super::mate_layouts_bash_script;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    struct Tmp(PathBuf);
+    impl Tmp {
+        fn new(tag: &str) -> Self {
+            let d = std::env::temp_dir().join(format!("rexon-layouts-{tag}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&d);
+            std::fs::create_dir_all(&d).unwrap();
+            Tmp(d)
+        }
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+    impl Drop for Tmp {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn run(staged: &Path, files: &[&str], dst: &Path) -> bool {
+        let files: Vec<String> = files.iter().map(|s| s.to_string()).collect();
+        let script = mate_layouts_bash_script(staged.to_str().unwrap(), &files, dst.to_str().unwrap());
+        Command::new("bash").args(["-c", &script, "rexon-layouts"]).status().unwrap().success()
+    }
+
+    #[test]
+    fn copies_regular_files() {
+        let t = Tmp::new("copy");
+        let (staged, dst) = (t.path().join("stage"), t.path().join("dst"));
+        std::fs::create_dir(&staged).unwrap();
+        std::fs::write(staged.join("a b.layout"), "x").unwrap();
+        assert!(run(&staged, &["a b.layout"], &dst));
+        assert_eq!(std::fs::read_to_string(dst.join("a b.layout")).unwrap(), "x");
+    }
+
+    /// A link swapped into the person's staged folder must not make root copy
+    /// its target (say, /etc/shadow) into the world-readable layouts folder.
+    #[test]
+    fn refuses_a_symlink_and_copies_nothing() {
+        let t = Tmp::new("link");
+        let (staged, dst) = (t.path().join("stage"), t.path().join("dst"));
+        std::fs::create_dir(&staged).unwrap();
+        std::fs::write(t.path().join("secret"), "s").unwrap();
+        std::fs::write(staged.join("ok.layout"), "x").unwrap();
+        std::os::unix::fs::symlink(t.path().join("secret"), staged.join("evil.layout")).unwrap();
+        assert!(!run(&staged, &["ok.layout", "evil.layout"], &dst));
+        assert!(!dst.join("evil.layout").exists());
+        assert!(!dst.join("ok.layout").exists());
     }
 }

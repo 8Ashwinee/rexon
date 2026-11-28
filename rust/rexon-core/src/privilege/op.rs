@@ -489,15 +489,16 @@ impl PrivOp {
                     crate::repo_rebuild::deps_install_argv(names)
                 })
             }
-            PrivOp::InstallBuilt { package, build_only, replace } => Some(if helpers.pkg {
+            // Without the package helper the raw path carries the file's sum
+            // taken right before the prompt (`repo_rebuild::install_argv`): not
+            // one command known ahead.
+            PrivOp::InstallBuilt { package, build_only, replace } => helpers.pkg.then(|| {
                 crate::repo_rebuild::helper_install_argv(
                     &crate::repo_rebuild::pkg_helper_prefix(),
                     &package.label,
                     build_only,
                     *replace,
                 )
-            } else {
-                crate::repo_rebuild::install_argv(&package.label, build_only, *replace)
             }),
             PrivOp::AurInstall { helper, packages, replace_conflicts } => {
                 if packages.is_empty() {
@@ -976,10 +977,7 @@ mod tests {
                 op.pkexec_argv(&helpers(true)),
                 Some(crate::repo_rebuild::helper_install_argv(&prefix, f, &deps, replace))
             );
-            assert_eq!(
-                op.pkexec_argv(&helpers(false)),
-                Some(crate::repo_rebuild::install_argv(f, &deps, replace))
-            );
+            assert_eq!(op.pkexec_argv(&helpers(false)), None, "the raw path needs the live sum");
         }
     }
 

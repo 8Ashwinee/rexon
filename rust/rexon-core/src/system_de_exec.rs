@@ -2528,21 +2528,12 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         self.io.remove_tree(&repo);
     }
 
-    /// `pkexec bash <temporary script>`: the script is assembled by the core.
+    /// `pkexec <bash> -c <text>`: the script is assembled by the core and goes
+    /// to root in argv — no file of the person's that could be swapped after the
+    /// password prompt (`system_plan::pkexec_script_argv`).
     fn run_root_script(&self, prefix: &str, script: &str) -> RunOut {
-        let Ok(tmp) = self.io.temp_file(prefix, ".sh") else {
-            return RunOut::missing();
-        };
-        let r = match self.io.write_file_mode(&tmp, script, 0o755) {
-            Ok(()) => self.io.run(
-                &["pkexec".to_string(), "bash".to_string(), tmp.clone()],
-                None,
-                false,
-            ),
-            Err(_) => RunOut::missing(),
-        };
-        self.io.remove_file(&tmp);
-        r
+        let name = prefix.trim_end_matches('_').replace('_', "-");
+        self.io.run(&plan::pkexec_script_argv(script, &name, &[]), None, false)
     }
 
     /// Port of `_ensure_extra_packages`.
@@ -4831,6 +4822,11 @@ pub(crate) mod tests {
     /// Panel copies of all installed desktops are taken before the package
     /// manager, from any session (not only Plasma), and a failed copy is a
     /// warning that does not stop the installation.
+    /// The package install wrapper run: `pkexec <bash> -c <text> rexon-pkg-install`.
+    fn is_wrapper_run(r: &str) -> bool {
+        r.starts_with(&format!("pkexec {} -c ", plan::root_shell())) && r.ends_with(plan::ROOT_INSTALL_SCRIPT_NAME)
+    }
+
     #[test]
     fn install_copies_every_panel_and_survives_a_failed_copy() {
         let mut io = FakeIo::arch(Box::new(healthy));
@@ -4839,7 +4835,7 @@ pub(crate) mod tests {
         let (outcome, rec) = run_install(&io, "xfce", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
         let copies = io.index_of("panel_snapshots: before_install").expect("copies taken");
-        let run = io.index_of("run: pkexec bash").unwrap();
+        let run = io.index_of(&format!("run: pkexec {} -c", plan::root_shell())).unwrap();
         assert!(copies < run, "copies come before the package manager");
         let warnings = rec.messages(de_progress::STAGE_WARNING);
         assert!(warnings.iter().any(|w| w.contains("MATE") && w.contains("disk full")), "{warnings:#?}");
@@ -4854,14 +4850,13 @@ pub(crate) mod tests {
         let (outcome, rec) = run_install(&io, "xfce", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
         let runs = io.runs();
-        let main: Vec<_> = runs.iter().filter(|r| r.starts_with("pkexec bash /tmp/rexon_install_")).collect();
+        let main: Vec<_> = runs.iter().filter(|r| is_wrapper_run(r)).collect();
         assert_eq!(main.len(), 1, "{runs:#?}");
         // The lock is checked before the password: no sleep steps (no lock), but
         // the script is written before the run.
-        let write = io.index_of("write_mode: /tmp/rexon_install_1.sh").unwrap();
-        let run = io.index_of("run: pkexec bash").unwrap();
-        assert!(write < run);
-        assert!(io.index_of("remove: /tmp/rexon_install_1.sh").unwrap() > run);
+        // ⛔ The wrapper goes in argv, the `.sh` file is never written (TOCTOU).
+        assert!(io.index_of("write_mode: /tmp/rexon_install_1.sh").is_none());
+        let run = io.index_of(&format!("run: pkexec {} -c", plan::root_shell())).unwrap();
         assert!(io.index_of("remove: /tmp/rexon_install_2.log").unwrap() > run);
         // The login screen is already enabled: no SDDM install, no systemctl enable.
         assert!(
@@ -5144,7 +5139,7 @@ pub(crate) mod tests {
         );
         assert!(outcome.ok, "{outcome:?}");
         let runs = io.runs();
-        let main: Vec<_> = runs.iter().filter(|r| r.starts_with("pkexec bash /tmp/rexon_install_")).collect();
+        let main: Vec<_> = runs.iter().filter(|r| is_wrapper_run(r)).collect();
         assert_eq!(main.len(), 1, "{runs:#?}");
         assert!(io.files.borrow().contains_key("/home/t/.config/river/init"));
     }
@@ -5216,7 +5211,7 @@ pub(crate) mod tests {
         assert!(words.contains(&"treeland") && words.contains(&"ddm"), "{probe}");
         assert!(!words.iter().any(|w| ["deepin", "deepin-session", "deepin-kwin"].contains(w)), "{probe}");
         assert!(!runs.iter().any(|r| r.contains("deepin-kwin")), "{runs:#?}");
-        assert!(runs.iter().any(|r| r.starts_with("pkexec bash /tmp/rexon_install_")), "{runs:#?}");
+        assert!(runs.iter().any(|r| is_wrapper_run(r)), "{runs:#?}");
     }
 
     /// There is a session: Deepin on Treeland as a variant set via the

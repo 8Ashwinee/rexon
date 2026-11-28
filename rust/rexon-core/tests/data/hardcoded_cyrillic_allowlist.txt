@@ -77,7 +77,7 @@ rust/rexon-core/src/install_journal.rs 71
 rust/rexon-core/src/install_plan.rs 74
 rust/rexon-core/src/installed_scan.rs 56
 rust/rexon-core/src/installer.rs 1
-rust/rexon-core/src/installer_exec.rs 168
+rust/rexon-core/src/installer_exec.rs 164
 rust/rexon-core/src/kdecoration.rs 7
 rust/rexon-core/src/keyboard_layout.rs 1
 rust/rexon-core/src/link_policy.rs 2
