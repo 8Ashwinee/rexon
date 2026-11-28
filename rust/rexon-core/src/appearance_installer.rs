@@ -6019,7 +6019,19 @@ impl LiveInstaller {
                 &[&packages.join(", ")],
             );
             self.say(&line);
-            if let Err(e) = live_install_dep_packages(&packages) {
+            // The AUR only with the person's consent — the answer of the AUR
+            // window or its remembered one ([`crate::themes::aur_consent`]),
+            // on this path too: the session guard's «Install» button is not
+            // a consent to an AUR build, and «Don't ask about the AUR again»
+            // with «Apply without …» must hold here as well. Without it only
+            // the official repositories; the rest is named in the result.
+            let allow_aur = crate::themes::aur_consent(self.aur_choice, live_aur_answer());
+            let result = if allow_aur {
+                live_install_dep_packages(&packages)
+            } else {
+                live_install_repo_packages(&packages, PkgSource::ThemeSets)
+            };
+            if let Err(e) = result {
                 install_error = Some(e);
             }
         }
