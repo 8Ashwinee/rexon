@@ -27589,6 +27589,22 @@ msgstr ""
 msgid "no connection to the daemon"
 msgstr "нет соединения с демоном"
 
+#: rust/rexon-core/src/we_util.rs
+msgid "built into Rexon"
+msgstr "встроено в Rexon"
+
+#: rust/rexon-core/src/we_util.rs
+msgid ""
+"This Rexon tab is built on waywallen, a live wallpaper manager by hypengw. "
+"Updates, bug reports and support for waywallen come from its author."
+msgstr ""
+"Эта вкладка Rexon построена на waywallen — менеджере живых обоев от hypengw. "
+"Обновления, ошибки и поддержка waywallen — у его автора."
+
+#: rust/rexon-core/src/we_util.rs
+msgid "Report a Rexon bug"
+msgstr "Сообщить об ошибке Rexon"
+
 #: rust/rexon-core/src/we_window.rs
 msgid "Discover"
 msgstr "Обзор"
@@ -27602,8 +27618,8 @@ msgid "Plugins"
 msgstr "Плагины"
 
 #: rust/rexon-core/src/we_window.rs
-msgid "About"
-msgstr "О программе"
+msgid "About waywallen"
+msgstr "О waywallen"
 
 #. TRANSLATORS: label of the wallpapers page in a narrow 96 px side rail — keep it short
 #: rust/rexon-core/src/we_window.rs
@@ -30599,6 +30615,3 @@ msgstr "Размер рамки окна:"
 
 #~ msgid "Wallpaper from VSThemes"
 #~ msgstr "Обои с VSThemes"
-
-#~ msgid "About waywallen"
-#~ msgstr "О waywallen"

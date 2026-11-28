@@ -623,7 +623,7 @@ pub fn crash_dialog_title() -> String {
 /// [`crash_button_report`] button appears in the window, and the text asks to
 /// report the problem on GitHub. Nothing else needs to change: labels, texts and
 /// the button are assembled from here by themselves.
-pub const ISSUE_TRACKER_URL: Option<&str> = None;
+pub const ISSUE_TRACKER_URL: Option<&str> = Some("https://github.com/wehrwolfmann/rexon/issues");
 
 // The window text is assembled from two parts: "what happened" (depends on
 // whether the process survived) and "what to do about it" (depends on whether a
@@ -1312,11 +1312,11 @@ mod tests {
         for fatal in [true, false] {
             let tail = crash_tail_plain();
             assert!(
-                crash_dialog_text(fatal).ends_with(&tail),
+                crash_dialog_text_for(fatal, None).ends_with(&tail),
                 "хвост текста не найден — подмена в системном окне молча отключилась"
             );
             let hint = crash_fallback_file_hint();
-            let saved = crash_fallback_argvs(&crash_dialog_for_report("D", "/c/crash_1.log", "/c", fatal));
+            let saved = crash_fallback_argvs_for(&crash_dialog_for_report("D", "/c/crash_1.log", "/c", fatal), None);
             assert!(!saved[0][4].contains(&tail) && saved[0][4].contains(&hint));
             assert!(saved[0][4].starts_with(&crash_lead(fatal)), "{}", saved[0][4]);
             let unsaved = crash_fallback_argvs(&crash_dialog_for_report("D", "/run/rexon-crash-1.log", "/c", fatal));

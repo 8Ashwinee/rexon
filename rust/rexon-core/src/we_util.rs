@@ -570,3 +570,44 @@ mod version_order_tests {
         assert_eq!(order("unknown", "0.6.3"), 0);
     }
 }
+
+// ── Who made the tab: waywallen built into Rexon ───────────────────────────
+//
+// A Rexon addition, waywallen has no such member. The Wallpaper Engine tab is
+// the vendored waywallen interface, and it says «waywallen», «hypengw» and
+// «Donate» as if it were a program of its own. A person reads that as «part of
+// Rexon» and «Donate supports the author of Rexon». These labels keep the
+// waywallen name and its author and add the honest context — in OUR QML only,
+// the vendored markup is not touched: the rail of `qml_ui/PageHost.qml` (the
+// line under the logo, the «About waywallen» item) and the frame around the
+// vendor «About» page, `qml_ui/AboutWaywallenPage.qml`. They reach QML as
+// `W.App` properties, so they are translated by the Rexon catalogue
+// (`po/*.po`), not by the vendored `.ts`.
+
+/// Small line under the waywallen logo in the tab rail and on «About».
+pub fn host_badge() -> String {
+    crate::i18n::tr("built into Rexon")
+}
+
+/// Line at the top of the «About waywallen» page.
+pub fn host_about_note() -> String {
+    crate::i18n::tr(
+        "This Rexon tab is built on waywallen, a live wallpaper manager by hypengw. \
+         Updates, bug reports and support for waywallen come from its author.",
+    )
+}
+
+/// Label of the «report a Rexon bug» button on the «About waywallen» page.
+pub fn rexon_issues_label() -> String {
+    crate::i18n::tr("Report a Rexon bug")
+}
+
+/// Where that button leads: the product tracker
+/// ([`crate::qt_app::ISSUE_TRACKER_URL`], the same one as the crash window's
+/// «Report a Problem»). Empty — no tracker is set, and the page shows no
+/// button: sending a person nowhere is worse than no button (rule #13).
+pub fn rexon_issues_url() -> String {
+    crate::qt_app::issue_tracker_url(crate::qt_app::ISSUE_TRACKER_URL)
+        .unwrap_or_default()
+        .to_string()
+}
