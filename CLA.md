@@ -9,8 +9,8 @@ does not transfer ownership: **you keep the copyright in your Contribution** and
 remain free to use it in any way you like. You grant the Rexon maintainer a license
 to use it as part of the project.
 
-You accept this agreement by commenting on your pull request with the sentence the
-CLA bot asks for. You only need to do this once.
+You accept this agreement by ticking the box in the pull request description.
+Contributors who signed with a comment before are already covered.
 
 In this agreement, "We" and "Us" mean Alexander Berg (Wehrwolfmann), the maintainer of Rexon, and any
 successor maintainer of the project to whom the rights below are passed on.

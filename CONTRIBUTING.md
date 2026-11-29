@@ -127,6 +127,7 @@ licensed under it as well.
 Before your first pull request can be merged, please accept the
 [Contributor License Agreement](CLA.md). It is based on the Apache Individual CLA:
 you keep the copyright in your work and grant the project a permanent license to use
-it. This applies to code, translations, artwork and documentation alike. When you
-open a pull request, a bot posts a comment with the sentence to reply with; you only
-do this once, and it covers all your future contributions.
+it. This applies to code, translations, artwork and documentation alike. You accept
+the CLA by ticking the box in the pull request description; the CLA check stays red
+until the box is ticked. Contributors who signed with a comment before are already
+covered.

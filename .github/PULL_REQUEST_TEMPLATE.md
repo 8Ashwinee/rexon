@@ -10,3 +10,8 @@
 - [ ] Tested on: <!-- distribution, desktop, Wayland/X11 -->
 
 <!-- If this touches the privileged helpers (rust/rexon-core/src/privilege/, system_plan.rs, installer.rs), describe what root may now do that it could not before. -->
+
+## License
+
+<!-- Required for every pull request. Tick the box: [ ] becomes [x]. -->
+- [ ] I agree to the [Contributor License Agreement](https://github.com/wehrwolfmann/rexon/blob/main/CLA.md). I keep the copyright to my work.
