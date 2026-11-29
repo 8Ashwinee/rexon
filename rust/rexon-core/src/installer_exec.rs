@@ -106,7 +106,8 @@
 //!      by the script start marker), and the words carry no jargon
 //!      ([`inst::uninstall_failure_line`]).
 //!  18. The temporary uninstall script lay right in `/tmp` and stayed there on
-//!      failure; now it is in a temporary folder removed on any outcome.
+//!      failure. Since 27.11.2026 there is no script file at all: root gets
+//!      the text in argv (item 22).
 //!  19. When Rexon wasn't installed at all, uninstall still wiped
 //!      `~/.config/rexon` and answered "Rexon is not installed". Now nothing is
 //!      touched.
@@ -123,6 +124,20 @@
 //!      «Remove Everything»; the list is one — [`inst::user_data_roots`]. A
 //!      link in place of the cache or content is removed itself, without
 //!      following it.
+//!
+//! ⛔ ROOT STEP WITHOUT FILES ANYONE CAN SWAP (27.11.2026), with tests:
+//!  22. The root script lay in the temporary folder and ran as `pkexec bash
+//!      <file>`, and root copied the program, the helpers and the polkit
+//!      policies from that folder as they were. Everything there belongs to
+//!      the person: a process of the same account could replace the script or
+//!      a helper between the password prompt and the copy and get its own
+//!      code run as root. Now the script goes as TEXT in argv
+//!      ([`plan::pkexec_script_argv`]), and every staged file carries a sha256
+//!      taken BEFORE the password ([`stage_manifest`]): root copies into a
+//!      folder of its own that nobody else can read, checks the COPY (the
+//!      sum, the permissions, the exact list of files of the program folder,
+//!      no links or special files) and only then renames it into place. A
+//!      mismatch stops the script before anything is replaced.
 //!
 //! ⛔ The live [`install`] with [`LiveInstallIo`] is never called in tests:
 //! guarded by `tests_never_build_live_io`. Home folder tests touch the real FS
@@ -441,7 +456,179 @@ pub trait InstallIo: SystemIo {
     fn remove_file(&self, path: &str);
     /// Delete a whole directory; errors don't matter.
     fn remove_tree(&self, path: &str);
+    /// What lies at `path` in the temporary folder, with sums: for a directory
+    /// — every entry below it (paths relative to it), for a file — one
+    /// [`StagedEntry::File`] with an empty `rel`. A link, a special file or a
+    /// name with a line break → `Err`: the stage never has them.
+    fn staged_entries(&self, path: &str) -> Result<Vec<StagedEntry>, String>;
 }
+
+// ============================================================================
+// Stage manifest: what root must find after copying
+// ============================================================================
+
+/// One staged file or directory with what root checks on its copy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StagedEntry {
+    Dir { rel: String, mode: u32 },
+    File { rel: String, mode: u32, sha256: String },
+}
+
+impl StagedEntry {
+    /// The line the root script's `find` prints for this entry:
+    /// `d <mode> <path>` / `f <mode> <path>` (mode in octal, as `%m`).
+    pub fn list_line(&self) -> String {
+        match self {
+            StagedEntry::Dir { rel, mode } => format!("d {:o} {rel}\n", mode & 0o7777),
+            StagedEntry::File { rel, mode, .. } => format!("f {:o} {rel}\n", mode & 0o7777),
+        }
+    }
+
+    /// The `sha256sum -c` line, for a file only.
+    pub fn sum_line(&self) -> Option<String> {
+        match self {
+            StagedEntry::File { rel, sha256, .. } => Some(format!("{sha256}  ./{rel}\n")),
+            StagedEntry::Dir { .. } => None,
+        }
+    }
+}
+
+/// Sums of everything the root script installs, taken in the person's process
+/// BEFORE the password prompt (item 22).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StageManifest {
+    /// Every entry of the staged `lib/` (the program folder).
+    pub tree: Vec<StagedEntry>,
+    /// Single staged files: staged path → sha256.
+    pub files: std::collections::BTreeMap<String, String>,
+}
+
+/// Sum the stage gets when a file has no entry in the manifest: it never
+/// matches, so such a file is refused, not installed unchecked.
+const NO_SUM: &str = "missing";
+
+/// Longest argv string with the manifest: well below `MAX_ARG_STRLEN`.
+pub const MANIFEST_CHUNK_MAX: usize = 96 * 1024;
+
+/// Name of the root script in the process list (`$0`).
+pub const INSTALL_SCRIPT_NAME: &str = "rexon-install";
+/// The same for the uninstall script.
+pub const UNINSTALL_SCRIPT_NAME: &str = "rexon-uninstall";
+
+/// The manifest as root script arguments: the list of the program folder
+/// (`L…` pieces) and its sums (`S…` pieces) — see [`plan::argv_chunks`].
+pub fn manifest_args(m: &StageManifest) -> Vec<String> {
+    let mut list: Vec<String> = m.tree.iter().map(StagedEntry::list_line).collect();
+    // Byte order, as `LC_ALL=C sort` in the script.
+    list.sort();
+    let sums: Vec<String> = m.tree.iter().filter_map(StagedEntry::sum_line).collect();
+    let mut out = plan::argv_chunks('L', &list, MANIFEST_CHUNK_MAX);
+    out.extend(plan::argv_chunks('S', &sums, MANIFEST_CHUNK_MAX));
+    out
+}
+
+/// Single files the root script puts in place, by step:
+/// (step marker, staged source, destination, mode).
+pub fn single_file_installs(p: &SystemScriptParams) -> Vec<(&'static str, String, String, u32)> {
+    let stage = p.stage.layout();
+    let mut out: Vec<(&'static str, String, String, u32)> = Vec::new();
+    out.push(("launcher", stage.launcher(), p.target.launcher(), 0o755));
+    if p.with_wallpaper_host {
+        out.push(("launcher", stage.wallpaper_host(), p.target.wallpaper_host(), 0o755));
+    }
+    if p.with_splash_overlay {
+        out.push(("launcher", stage.splash_overlay(), p.target.splash_overlay(), 0o755));
+    }
+    let desktop = p.desktop_dir.trim_end_matches('/');
+    out.push(("menu", p.stage.desktop(), format!("{desktop}/{DESKTOP_FILE}"), 0o644));
+    out.push(("menu", p.stage.recover_desktop(), format!("{desktop}/{RECOVER_DESKTOP_FILE}"), 0o644));
+    for (src, dst) in inst::icon_targets(&p.icons, "/usr/share/icons/hicolor", "/usr/share/pixmaps") {
+        out.push(("icons", src, dst, 0o644));
+    }
+    let h = p.stage.helpers();
+    for (src, dst, mode) in [
+        (&h.tmp_helper, inst::SYSTEM_HELPER_PATH, 0o755),
+        (&h.tmp_policy, inst::SYSTEM_POLICY_PATH, 0o644),
+        (&h.tmp_de_helper, plan::DE_HELPER_PATH, 0o755),
+        (&h.tmp_de_policy, plan::DE_POLICY_PATH, 0o644),
+        (&h.tmp_pkg_helper, plan::PKG_HELPER_PATH, 0o755),
+        (&h.tmp_pkg_policy, plan::PKG_POLICY_PATH, 0o644),
+        (&h.tmp_stage_helper, plan::STAGE_HELPER_PATH, 0o755),
+        (&h.tmp_stage_policy, plan::STAGE_POLICY_PATH, 0o644),
+    ] {
+        out.push(("helpers", src.clone(), dst.to_string(), mode));
+    }
+    if p.with_priv_helper {
+        out.push(("helpers", p.stage.priv_helper(), plan::SESSION_HELPER_PATH.to_string(), 0o755));
+        out.push(("helpers", p.stage.session_policy(), plan::SESSION_POLICY_PATH.to_string(), 0o644));
+    }
+    if p.passwordless_rule {
+        out.push(("rule", h.tmp_de_rules.clone(), plan::REXON_POLKIT_RULES_PATH.to_string(), 0o644));
+    }
+    out
+}
+
+/// Take the sums of the prepared stage — the last step before the password.
+pub fn stage_manifest<IO: InstallIo + ?Sized>(io: &IO, p: &SystemScriptParams) -> Result<StageManifest, String> {
+    let tree = io.staged_entries(&p.stage.layout().lib_dir)?;
+    let mut files = std::collections::BTreeMap::new();
+    for (_, src, _, _) in single_file_installs(p) {
+        match io.staged_entries(&src)?.as_slice() {
+            [StagedEntry::File { rel, sha256, .. }] if rel.is_empty() => {
+                files.insert(src, sha256.clone());
+            }
+            _ => return Err(format!("{src}: not a regular file")),
+        }
+    }
+    Ok(StageManifest { tree, files })
+}
+
+/// Shell functions of the root install script: copy into root's own place,
+/// check the COPY, only then rename it into place (item 22).
+const ROOT_PUT_FUNCS: &str = r#"rexon_put() {  # rexon_put <mode> <sha256> <staged file> <destination>
+    local new="$4.rexon-new"
+    rm -rf -- "$new"
+    [ -f "$3" ] && [ ! -L "$3" ] || { echo "rexon: not a regular file: $3" >&2; return 1; }
+    # 600 until checked: a swapped link must not show its target to anyone
+    install -D -m 600 -- "$3" "$new"
+    if [ "$(sha256sum < "$new" | cut -d' ' -f1)" != "$2" ]; then
+        rm -f -- "$new"
+        echo "rexon: checksum mismatch: $4" >&2
+        return 1
+    fi
+    chmod "$1" -- "$new"
+    mv -fT -- "$new" "$4"
+}
+rexon_put_tree() {  # rexon_put_tree <staged folder> <destination>; manifest — $REXON_LIST, $REXON_SUMS
+    local new="$2.rexon-new" have
+    rm -rf -- "$new"
+    install -d -m 700 -- "$new"
+    cp -R -P --preserve=mode -- "$1/." "$new/"
+    chown -R 0:0 -- "$new"
+    have="$(cd -- "$new" && find . -mindepth 1 \( -type d -printf 'd %m %P\n' \) -o \( -type f -printf 'f %m %P\n' \) -o -printf '? %m %P\n' | LC_ALL=C sort)"
+    if [ "$have" != "$(printf '%s' "$REXON_LIST")" ]; then
+        rm -rf -- "$new"
+        echo "rexon: the program folder differs from what was prepared: $2" >&2
+        return 1
+    fi
+    if ! (cd -- "$new" && printf '%s' "$REXON_SUMS" | sha256sum --quiet --strict -c - >&2); then
+        rm -rf -- "$new"
+        echo "rexon: checksum mismatch in the program folder: $2" >&2
+        return 1
+    fi
+    chmod 755 -- "$new"
+    rm -rf -- "$2"
+    mv -T -- "$new" "$2"
+}
+REXON_LIST=
+REXON_SUMS=
+for rexon_arg in "$@"; do
+    case "$rexon_arg" in
+        L*) REXON_LIST+="${rexon_arg#L}" ;;
+        S*) REXON_SUMS+="${rexon_arg#S}" ;;
+        *) echo "rexon: unexpected argument" >&2; exit 2 ;;
+    esac
+done"#;
 
 // ============================================================================
 // Request and outcome
@@ -646,6 +833,9 @@ pub struct SystemScriptParams {
     pub passwordless_rule: bool,
     /// Dependency install lines ([`deps_script_lines`]).
     pub dep_lines: String,
+    /// Sums of the prepared stage ([`stage_manifest`]); empty until the stage
+    /// is ready — then every file is refused ([`NO_SUM`]).
+    pub manifest: StageManifest,
 }
 
 /// Dependency install lines for the root script — port of
@@ -731,7 +921,6 @@ pub fn install_script(p: &SystemScriptParams) -> String {
     let q = |s: &str| crate::ext_manager::shlex_quote(s);
     let stage = p.stage.layout();
     let lib = q(&p.target.lib_dir);
-    let desktop = q(&p.desktop_dir);
     let mut lines: Vec<String> = Vec::new();
     let mut line = |l: String| lines.push(l);
     let step = |id: &str| format!("\nrexon_step {id}");
@@ -745,6 +934,7 @@ pub fn install_script(p: &SystemScriptParams) -> String {
     line("REXON_STEP=start".into());
     line(format!("trap 'echo \"{FAIL_MARK}$REXON_STEP\" >&2' ERR"));
     line(format!("rexon_step() {{ REXON_STEP=\"$1\"; echo \"{STEP_MARK}$1\"; }}"));
+    line(ROOT_PUT_FUNCS.into());
 
     line(step("deps"));
     line(if p.dep_lines.is_empty() {
@@ -754,53 +944,53 @@ pub fn install_script(p: &SystemScriptParams) -> String {
     });
 
     line(step("files"));
-    line(format!("rm -rf {lib}"));
-    line(format!("install -d -m755 {lib}"));
-    // `dir/.` — with hidden files; permissions were already laid out during preparation.
-    line(format!("cp -r --preserve=mode {}/. {lib}/", q(&stage.lib_dir)));
-    line(format!("chown -R root:root {lib}"));
+    line(format!("rexon_put_tree {} {lib}", q(&stage.lib_dir)));
+
+    // Single files, each checked on its copy (item 22). A step that has
+    // nothing to put still prints its marker — the progress is the same.
+    let files = single_file_installs(p);
+    let put = |step_id: &str| -> Vec<String> {
+        files
+            .iter()
+            .filter(|(s, ..)| *s == step_id)
+            .map(|(_, src, dst, mode)| {
+                let sum = p.manifest.files.get(src).map(String::as_str).unwrap_or(NO_SUM);
+                format!("rexon_put {mode:o} {sum} {} {}", q(src), q(dst))
+            })
+            .collect()
+    };
 
     line(step("launcher"));
-    let mut bins = vec![(stage.launcher(), p.target.launcher())];
-    if p.with_wallpaper_host {
-        bins.push((stage.wallpaper_host(), p.target.wallpaper_host()));
-    }
-    if p.with_splash_overlay {
-        bins.push((stage.splash_overlay(), p.target.splash_overlay()));
-    }
-    for (src, dst) in bins {
-        line(format!("install -Dm755 {} {}", q(&src), q(&dst)));
-    }
+    put("launcher").into_iter().for_each(&mut line);
 
     line(step("menu"));
-    line(format!("install -Dm644 {} {desktop}/rexon.desktop", q(&p.stage.desktop())));
-    line(format!(
-        "install -Dm644 {} {desktop}/rexon-recover.desktop",
-        q(&p.stage.recover_desktop())
-    ));
+    put("menu").into_iter().for_each(&mut line);
 
     line(step("icons"));
-    line(inst::icon_install_block(&p.icons));
+    let icons = put("icons");
+    if icons.is_empty() {
+        line("# Icons not found".into());
+    }
+    icons.into_iter().for_each(&mut line);
 
-    let h = p.stage.helpers();
     line(step("helpers"));
-    line(inst::helper_install_block(&h));
-    // The privilege session helper and its policy (`org.rexon.session`). The
-    // binary and the directory above it are root's, not writable by group and
-    // others: otherwise the window won't start the helper
-    // (`privilege::client::check_ownership`). No helper in the payload — the old
-    // one is removed: the window would reject one from a different build anyway,
-    // and without the file operations take the old path.
-    if p.with_priv_helper {
-        line(format!("install -Dm755 {} {}", q(&p.stage.priv_helper()), plan::SESSION_HELPER_PATH));
-        line(format!("install -Dm644 {} {}", q(&p.stage.session_policy()), plan::SESSION_POLICY_PATH));
-    } else {
+    put("helpers").into_iter().for_each(&mut line);
+    // The privilege session helper and its policy (`org.rexon.session`) are
+    // in the list above when the payload has them. The binary and the
+    // directory above it are root's, not writable by group and others:
+    // otherwise the window won't start the helper
+    // (`privilege::client::check_ownership`). No helper in the payload — the
+    // old one is removed: the window would reject one from a different build
+    // anyway, and without the file operations take the old path.
+    if !p.with_priv_helper {
         line(format!("rm -f {}", plan::SESSION_HELPER_PATH));
     }
     if p.passwordless_rule {
         line(step("rule"));
+        put("rule").into_iter().for_each(&mut line);
+    } else {
+        line(inst::passwordless_rule_block("", false));
     }
-    line(inst::passwordless_rule_block(&h.tmp_de_rules, p.passwordless_rule));
 
     line(step("caches"));
     for group in cache_refresh_groups(&p.desktop_dir, &p.icon_root) {
@@ -837,22 +1027,25 @@ pub fn install_script(p: &SystemScriptParams) -> String {
     lines.join("\n") + "\n"
 }
 
-/// Command running the root script — the same form as
-/// [`inst::system_install_cmd`] (argv and a 600 s timeout).
-pub fn install_cmd(script_path: &str) -> Cmd {
-    inst::system_install_cmd(script_path)
+/// Command running the root script: its text and the manifest go in argv
+/// (`pkexec <bash> -c <text> rexon-install <manifest…>`, item 22), timeout
+/// [`inst::SYSTEM_INSTALL_TIMEOUT_SECS`]. Nothing of it lies in a file.
+pub fn install_cmd(p: &SystemScriptParams) -> Cmd {
+    Cmd {
+        argv: plan::pkexec_script_argv(&install_script(p), INSTALL_SCRIPT_NAME, &manifest_args(&p.manifest)),
+        timeout_secs: Some(inst::SYSTEM_INSTALL_TIMEOUT_SECS),
+        lang_c: false,
+    }
 }
 
-/// Plan: write the script → run it under a password → remove the temporary
-/// directory. The executor does the cleanup on ANY outcome, not only after a
-/// successful run.
+/// Plan: run the script under a password → remove the temporary directory.
+/// The executor does the cleanup on ANY outcome, not only after a successful
+/// run. ⛔ There is no step writing the script: root gets it from argv.
 pub fn install_plan(p: &SystemScriptParams) -> Vec<PlanStep> {
-    let script = p.stage.script();
     vec![
-        PlanStep::WriteFile { path: script.clone(), content: install_script(p), mode: 0o700 },
         PlanStep::Run {
             id: RunStepId::AppInstall,
-            cmd: install_cmd(&script),
+            cmd: install_cmd(p),
             needs_root: true,
             description: InstallStep::SystemInstall.progress_line(Lang::Ru),
         },
@@ -864,9 +1057,7 @@ fn check_plan(steps: &[PlanStep]) -> bool {
     steps.iter().all(|s| {
         matches!(
             s,
-            PlanStep::WriteFile { .. }
-                | PlanStep::RemoveFiles { .. }
-                | PlanStep::Run { id: RunStepId::AppInstall, .. }
+            PlanStep::RemoveFiles { .. } | PlanStep::Run { id: RunStepId::AppInstall, .. }
         )
     })
 }
@@ -1091,6 +1282,7 @@ pub fn system_script_params<IO: InstallIo + ?Sized>(
             runtime_deps_present(io, &req.payload),
             qt_style_present,
         ),
+        manifest: StageManifest::default(),
     }
 }
 
@@ -1255,15 +1447,9 @@ fn run_staged<IO: InstallIo + ?Sized>(
             detail: trf("the temporary folder path has spaces or special characters: %1", &[&stage.root]),
         }));
     }
-    let params = system_script_params(io, req, stage);
-    let steps = install_plan(&params);
-    if !check_plan(&steps) {
-        return Err(Some(InstallFailure::StepFailed {
-            step: InstallStep::SystemInstall,
-            detail: tr("the installation plan contains an unknown step"),
-        }));
-    }
-    let target = &params.target;
+    let mut params = system_script_params(io, req, stage);
+    let target_layout = params.target.clone();
+    let target = &target_layout;
     let staged = stage.layout();
     let pay = &req.payload;
     let entry = installed_entry(req.entry_env.as_deref(), target, pay.main_window.is_some());
@@ -1347,13 +1533,27 @@ fn run_staged<IO: InstallIo + ?Sized>(
         return Err(None);
     }
 
-    // ── Plan: script → password ─────────────────────────────────────
+    // ── Sums of the stage, then the plan (item 22) ──────────────────
+    // The last thing before the password: what root will accept is exactly
+    // what lies in the stage now.
+    params.manifest = prep(SystemInstall, stage_manifest(io, &params))?;
+    let steps = install_plan(&params);
+    if !check_plan(&steps) {
+        return Err(Some(InstallFailure::StepFailed {
+            step: SystemInstall,
+            detail: tr("the installation plan contains an unknown step"),
+        }));
+    }
+    for step in &steps {
+        if let PlanStep::Run { cmd, .. } = step {
+            prep(SystemInstall, plan::argv_fits(&cmd.argv))?;
+        }
+    }
+
+    // ── Plan: password ──────────────────────────────────────────────
     let mut run_out: Option<(RunOut, u64)> = None;
     for step in &steps {
         match step {
-            PlanStep::WriteFile { path, content, mode } => {
-                prep(SystemInstall, io.write_file_mode(path, content, *mode))?;
-            }
             PlanStep::Run { cmd, .. } => {
                 sink.cancellable(false);
                 sink.progress(STAGE_INSTALL, &SystemInstall.progress_line(lang), Some(0.45));
@@ -1789,7 +1989,6 @@ pub fn install<IO: InstallIo + ?Sized>(
 /// Ceiling of a "whose file is this" query to the package manager, s.
 pub const OWNER_QUERY_TIMEOUT_SECS: u64 = 10;
 /// Prefix of the uninstall root script's temporary folder.
-pub const UNINSTALL_STAGE_PREFIX: &str = "rexon_uninstall_";
 /// Uninstall stage.
 pub const STAGE_UNINSTALL: &str = "app_uninstall";
 
@@ -2031,9 +2230,7 @@ fn check_uninstall_plan(steps: &[PlanStep]) -> bool {
     steps.iter().all(|s| {
         matches!(
             s,
-            PlanStep::WriteFile { .. }
-                | PlanStep::RemoveFiles { .. }
-                | PlanStep::Run { id: RunStepId::AppUninstall, .. }
+            PlanStep::Run { id: RunStepId::AppUninstall, .. }
         )
     })
 }
@@ -2358,10 +2555,8 @@ fn uninstall_system<IO: InstallIo + ?Sized>(
 ) -> Result<(), UninstallOutcome> {
     let sys = inst::install_paths(InstallMode::System, "", None);
     let (paths, links) = split_links(io, inst::uninstall_system_paths(&sys));
-    let root = io.temp_dir(UNINSTALL_STAGE_PREFIX, None).map_err(removal_failed)?;
-    let res = run_system_script(io, lang, sink, cancel, &sys, &paths, &root);
-    io.remove_tree(&root);
-    res?;
+    // No temporary folder: the script goes to root as text in argv (item 22).
+    run_system_script(io, lang, sink, cancel, &sys, &paths)?;
     kept.extend(links);
     Ok(())
 }
@@ -2373,20 +2568,15 @@ fn run_system_script<IO: InstallIo + ?Sized>(
     cancel: Option<&CancelToken>,
     sys: &inst::InstallPaths,
     paths: &[String],
-    root: &str,
 ) -> Result<(), UninstallOutcome> {
     let foreign_step = || removal_failed(tr("the removal plan contains an unknown step"));
-    let script = format!("{}/uninstall.sh", root.trim_end_matches('/'));
-    let steps = inst::uninstall_system_plan_for(sys, paths, &script);
+    let steps = inst::uninstall_system_plan_for(sys, paths);
     if !check_uninstall_plan(&steps) {
         return Err(foreign_step());
     }
     let mut run_out: Option<(RunOut, u64)> = None;
     for step in &steps {
         match step {
-            PlanStep::WriteFile { path, content, mode } => {
-                io.write_file_mode(path, content, *mode).map_err(removal_failed)?;
-            }
             PlanStep::Run { cmd, .. } => {
                 if cancel.is_some_and(|c| c.is_cancelled()) {
                     return Err(UninstallOutcome::Cancelled);
@@ -2395,8 +2585,6 @@ fn run_system_script<IO: InstallIo + ?Sized>(
                 sink.progress(STAGE_UNINSTALL, &inst::UninstallPart::System.progress_line(lang), Some(0.4));
                 run_out = Some((io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c), cmd.timeout_secs.unwrap_or(0)));
             }
-            // Cleanup is done by `uninstall_system` — the whole folder, on any outcome.
-            PlanStep::RemoveFiles { .. } => {}
             _ => return Err(foreign_step()),
         }
     }
@@ -2520,7 +2708,62 @@ fn walk_copy(
     Ok(())
 }
 
+/// sha256 of bytes in lowercase hex digits.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// [`InstallIo::staged_entries`] on the real file system.
+pub fn staged_entries_live(path: &str) -> Result<Vec<StagedEntry>, String> {
+    use std::os::unix::fs::PermissionsExt;
+    fn file(path: &std::path::Path, rel: String, meta: &std::fs::Metadata) -> Result<StagedEntry, String> {
+        let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(StagedEntry::File { rel, mode: meta.permissions().mode() & 0o7777, sha256: sha256_hex(&bytes) })
+    }
+    fn walk(dir: &std::path::Path, prefix: &str, out: &mut Vec<StagedEntry>) -> Result<(), String> {
+        let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| format!("{}: {e}", dir.display()))?;
+            let name = entry.file_name();
+            let Some(name) = name.to_str() else {
+                return Err(format!("{}: a name that is not UTF-8", entry.path().display()));
+            };
+            if name.contains('\n') {
+                return Err(format!("{}: a name with a line break", entry.path().display()));
+            }
+            let rel = if prefix.is_empty() { name.to_string() } else { format!("{prefix}/{name}") };
+            let path = entry.path();
+            let meta = std::fs::symlink_metadata(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            if meta.is_dir() {
+                out.push(StagedEntry::Dir { rel: rel.clone(), mode: meta.permissions().mode() & 0o7777 });
+                walk(&path, &rel, out)?;
+            } else if meta.is_file() {
+                out.push(file(&path, rel, &meta)?);
+            } else {
+                return Err(format!("{}: a link or a special file", path.display()));
+            }
+        }
+        Ok(())
+    }
+    let p = std::path::Path::new(path);
+    let meta = std::fs::symlink_metadata(p).map_err(|e| format!("{path}: {e}"))?;
+    if meta.is_file() {
+        return Ok(vec![file(p, String::new(), &meta)?]);
+    }
+    if !meta.is_dir() {
+        return Err(format!("{path}: a link or a special file"));
+    }
+    let mut out = Vec::new();
+    walk(p, "", &mut out)?;
+    Ok(out)
+}
+
 impl InstallIo for LiveInstallIo {
+    fn staged_entries(&self, path: &str) -> Result<Vec<StagedEntry>, String> {
+        staged_entries_live(path)
+    }
+
     fn temp_dir(&self, prefix: &str, parent: Option<&str>) -> Result<String, String> {
         DeOpsIo::temp_dir(&self.de, prefix, parent)
     }
@@ -2617,6 +2860,8 @@ mod tests {
         landed: Cell<bool>,
         fail_temp_dir: bool,
         fail_copy_tree: bool,
+        /// `staged_entries` fails for a path containing this.
+        fail_entries: Option<String>,
         /// Links: path → where it leads (`realpath`).
         links: HashMap<String, String>,
         /// Programs that "exist" (`which`).
@@ -2698,6 +2943,7 @@ mod tests {
                 landed: Cell::new(false),
                 fail_temp_dir: false,
                 fail_copy_tree: false,
+                fail_entries: None,
                 links: HashMap::new(),
                 tools: HashSet::new(),
                 texts: HashMap::new(),
@@ -2795,6 +3041,20 @@ mod tests {
     }
 
     impl InstallIo for FakeIo {
+        fn staged_entries(&self, path: &str) -> Result<Vec<StagedEntry>, String> {
+            if self.fail_entries.as_deref().is_some_and(|f| path.contains(f)) {
+                return Err(format!("{path}: a link or a special file"));
+            }
+            // The program folder: a directory and a file; any other path — a
+            // file whose sum is the sum of its path (stable and distinct).
+            if path == StagePaths::new(STAGE).layout().lib_dir {
+                return Ok(vec![
+                    StagedEntry::Dir { rel: "rexon".into(), mode: 0o755 },
+                    StagedEntry::File { rel: "rexon/themes.json".into(), mode: 0o644, sha256: sha256_hex(b"themes") },
+                ]);
+            }
+            Ok(vec![StagedEntry::File { rel: String::new(), mode: 0o644, sha256: sha256_hex(path.as_bytes()) }])
+        }
         fn temp_dir(&self, _prefix: &str, parent: Option<&str>) -> Result<String, String> {
             self.log(Call::TempDir);
             if self.fail_temp_dir {
@@ -2893,8 +3153,11 @@ mod tests {
         (r, sink)
     }
 
+    /// The root script text: it goes in argv after `pkexec <bash> -c` (item 22).
     fn script_of(io: &FakeIo) -> String {
-        io.written(&StagePaths::new(STAGE).script()).expect("скрипт записан").0
+        let (argv, _) = io.runs().into_iter().next().expect("запуск под паролем был");
+        assert_eq!(argv[2], "-c", "{:?}", &argv[..3]);
+        argv[3].clone()
     }
 
     /// Cleanup: the temporary directory is removed AFTER all side effects in it.
@@ -2934,18 +3197,22 @@ mod tests {
             })
         );
 
-        let script = StagePaths::new(STAGE).script();
-        assert_eq!(
-            io.runs(),
-            vec![(vec!["pkexec".to_string(), "bash".into(), script.clone()], Some(600))],
-            "один запуск под паролем; починка 3: таймаут 600 с"
+        // One run under a password, the script and the manifest in argv (item
+        // 22); fix 3: timeout 600 s.
+        let mut params = system_script_params(&io, &req, &StagePaths::new(STAGE));
+        params.manifest = stage_manifest(&io, &params).unwrap();
+        assert_eq!(io.runs(), vec![(install_cmd(&params).argv, Some(600))]);
+        let argv = &io.runs()[0].0;
+        assert_eq!(&argv[..3], ["pkexec", plan::root_shell(), "-c"]);
+        assert_eq!(argv[3], install_script(&params), "the core's text for these parameters");
+        assert_eq!(argv[4], INSTALL_SCRIPT_NAME);
+        assert!(argv[5..].iter().all(|a| a.starts_with('L') || a.starts_with('S')), "{:?}", &argv[5..]);
+        // ⛔ No script file: nothing of the root step lies where it could be swapped.
+        assert!(
+            !io.calls().iter().any(|c| matches!(c, Call::Write(p, ..) if p.ends_with(".sh"))),
+            "{:#?}",
+            io.calls()
         );
-
-        // The written script is exactly the core's text for these parameters.
-        let params = system_script_params(&io, &req, &StagePaths::new(STAGE));
-        let (text, mode) = io.written(&script).unwrap();
-        assert_eq!(text, install_script(&params));
-        assert_eq!(mode, 0o700);
 
         // Everything written and copied is in the temporary directory or in the
         // substitute HOME: the executor itself touches neither /usr nor /etc.
@@ -2970,6 +3237,53 @@ mod tests {
         let calls = io.calls();
         assert!(calls.contains(&Call::MakeDirs("/scratch/home/.config/rexon".into(), None)));
         assert!(calls.contains(&Call::MakeDirs("/scratch/home/.local/share/rexon/backups".into(), None)));
+    }
+
+    /// Item 22: a staged file that can't be summed (a link, a special file)
+    /// stops the install BEFORE the password; the folder is cleaned up.
+    #[test]
+    fn unsummable_stage_stops_before_the_password() {
+        let mut io = FakeIo::ok();
+        io.fail_entries = Some(basename(inst::SYSTEM_HELPER_PATH).to_string());
+        let (r, _) = install(&io, &request());
+        let InstallFailure::StepFailed { step, detail } = failure(&r) else { panic!("{r:?}") };
+        assert_eq!(step, InstallStep::SystemInstall);
+        assert!(detail.contains("a link or a special file"), "{detail}");
+        assert!(io.runs().is_empty(), "the password was not asked");
+        assert!(io.calls().contains(&Call::RemoveTree(STAGE.into())));
+    }
+
+    /// Item 22: every file the script installs carries the sum taken before
+    /// the password, and the program folder goes through the checked copy.
+    #[test]
+    fn every_installed_file_is_checked_against_its_sum() {
+        let io = FakeIo::ok();
+        let req = request();
+        let (r, _) = install(&io, &req);
+        assert!(r.ok(), "{r:?}");
+        let script = script_of(&io);
+        let mut params = system_script_params(&io, &req, &StagePaths::new(STAGE));
+        params.manifest = stage_manifest(&io, &params).unwrap();
+        let files = single_file_installs(&params);
+        assert!(files.len() >= 14, "{files:#?}");
+        for (_, src, dst, mode) in &files {
+            let line = format!("rexon_put {mode:o} {} {src} {dst}", sha256_hex(src.as_bytes()));
+            assert!(script.lines().any(|l| l == line), "no checked put for {dst}:\n{script}");
+        }
+        assert!(!script.contains(NO_SUM));
+        // The whole text parses as bash.
+        if let Ok(o) = std::process::Command::new("bash").arg("-n").arg("-c").arg(&script).output() {
+            assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        }
+        // Nothing reaches /usr past the check: no bare install/cp from the stage.
+        for l in script.lines() {
+            let t = l.trim_start();
+            assert!(!(t.starts_with("install -D") && t.contains(STAGE)), "unchecked install: {l}");
+            assert!(!(t.starts_with("cp ") && t.contains(STAGE)), "unchecked copy: {l}");
+        }
+        let argv = &io.runs()[0].0;
+        let list: String = argv[5..].iter().filter_map(|a| a.strip_prefix('L')).collect();
+        assert_eq!(list, "d 755 rexon\nf 644 rexon/themes.json\n");
     }
 
     #[test]
@@ -3192,8 +3506,11 @@ mod tests {
 
         let script = script_of(&io);
         assert!(!script.contains("chmod -R 755"));
-        assert!(script.contains(&format!("cp -r --preserve=mode {STAGE}/lib/. /usr/local/lib/rexon/\n")));
-        assert!(script.contains("chown -R root:root /usr/local/lib/rexon\n"));
+        // The program folder: copied with permissions, handed to root and
+        // checked on the copy (item 22) — `rexon_put_tree`.
+        assert!(script.contains(&format!("rexon_put_tree {STAGE}/lib /usr/local/lib/rexon\n")));
+        assert!(script.contains("cp -R -P --preserve=mode -- \"$1/.\" \"$new/\"\n"));
+        assert!(script.contains("chown -R 0:0 -- \"$new\"\n"));
     }
 
     // ── Rust window and fallback to Python (fix 5) ──────────────────
@@ -3390,8 +3707,10 @@ mod tests {
         let script = script_of(&io);
         let at = script.find("rexon_step helpers").expect("шаг помощников");
         let tail = &script[at..script.find("rexon_step caches").unwrap()];
-        assert!(tail.contains(&format!("install -Dm755 {} {}\n", st.priv_helper(), plan::SESSION_HELPER_PATH)), "{tail}");
-        assert!(tail.contains(&format!("install -Dm644 {} {}\n", st.session_policy(), plan::SESSION_POLICY_PATH)), "{tail}");
+        // Copied and checked against the sum taken before the password (item 22).
+        let put = |mode: &str, src: &str, dst: &str| format!("rexon_put {mode} {} {src} {dst}\n", sha256_hex(src.as_bytes()));
+        assert!(tail.contains(&put("755", &st.priv_helper(), plan::SESSION_HELPER_PATH)), "{tail}");
+        assert!(tail.contains(&put("644", &st.session_policy(), plan::SESSION_POLICY_PATH)), "{tail}");
         assert!(!script.contains(&format!("rm -f {}", plan::SESSION_HELPER_PATH)));
     }
 
@@ -3826,6 +4145,10 @@ mod tests {
     }
 
     impl InstallIo for ScratchIo {
+        fn staged_entries(&self, path: &str) -> Result<Vec<StagedEntry>, String> {
+            self.guard(path);
+            staged_entries_live(path)
+        }
         fn temp_dir(&self, prefix: &str, parent: Option<&str>) -> Result<String, String> {
             let parent = parent.map(str::to_string).unwrap_or_else(|| format!("{}/tmp", self.base));
             self.guard(&format!("{parent}/{prefix}"));
@@ -4276,7 +4599,9 @@ mod tests {
     }
 
     fn uninstall_script(io: &FakeIo) -> String {
-        io.written(&format!("{STAGE}/uninstall.sh")).expect("скрипт удаления записан").0
+        let (argv, _) = io.runs().into_iter().find(|(a, _)| a.get(2).map(String::as_str) == Some("-c"))
+            .expect("скрипт удаления передан под паролем");
+        argv[3].clone()
     }
 
     fn removed(io: &FakeIo) -> Vec<String> {
@@ -4299,10 +4624,12 @@ mod tests {
         assert!(r.ok());
         assert_eq!(r.message, inst::uninstall_done_line(false, RU));
 
-        let script = format!("{STAGE}/uninstall.sh");
-        assert_eq!(io.runs(), vec![(inst::uninstall_system_cmd(&script).argv, Some(300))]);
-        let text = uninstall_script(&io);
+        // The text in argv (item 22): no temporary folder, no script file.
         let sys = inst::install_paths(InstallMode::System, "", None);
+        let want = inst::uninstall_system_cmd(&inst::uninstall_system_script(&sys)).argv;
+        assert_eq!(io.runs(), vec![(want, Some(300))]);
+        assert!(!io.calls().iter().any(|c| matches!(c, Call::TempDir | Call::Write(..))), "{:#?}", io.calls());
+        let text = uninstall_script(&io);
         assert_eq!(text, inst::uninstall_system_script(&sys), "ссылок нет — скрипт целиком из ядра");
         let layout = InstallLayout::system();
         // The wallpaper host and the splash (fix 15), the "no password" rule, the program folder.
@@ -4315,12 +4642,12 @@ mod tests {
             assert!(text.lines().any(|l| l == format!("rm -rf {must}")), "скрипт не снимает {must}:\n{text}");
         }
 
-        // Cleanup of the temporary folder — after the run; the profile — last.
+        // The profile — after the run, last.
         let calls = io.calls();
         let run_at = calls.iter().position(|c| matches!(c, Call::Run(a, _) if a[0] == "pkexec")).unwrap();
-        let clean_at = calls.iter().position(|c| *c == Call::RemoveTree(STAGE.into())).unwrap();
-        assert!(clean_at > run_at);
-        assert_eq!(removed(&io), vec![STAGE.to_string(), CONFIG.into(), BACKUPS.into()]);
+        let profile_at = calls.iter().position(|c| *c == Call::RemoveTree(CONFIG.into())).unwrap();
+        assert!(profile_at > run_at);
+        assert_eq!(removed(&io), vec![CONFIG.to_string(), BACKUPS.into()]);
 
         for (stage, m) in sink.lines.lock().unwrap().iter() {
             for bad in ["pkexec", "polkit", "system", "/usr", "код "] {
@@ -4386,7 +4713,7 @@ mod tests {
         assert!(r.ok(), "{r:?}");
         assert_eq!(r.message, inst::uninstall_done_line(true, RU));
         let gone = removed(&io);
-        assert_eq!(gone, vec![STAGE.to_string()], "убрана только временная папка: {gone:?}");
+        assert!(gone.is_empty(), "ничего своего не снято (временной папки больше нет): {gone:?}");
         for kept in [CONFIG, BACKUPS] {
             assert!(gone.iter().all(|p| !kept.starts_with(p.as_str())), "задета {kept}: {gone:?}");
         }
@@ -4432,7 +4759,7 @@ mod tests {
         let (r, sink) = un(&io, &UninstallRequest::detect(&io, None, false, RU));
         assert_eq!(r.outcome, UninstallOutcome::Failed(InstallFailure::PasswordDenied));
         assert_eq!(r.message, inst::uninstall_failure_line(&InstallFailure::PasswordDenied, RU));
-        assert_eq!(removed(&io), vec![STAGE.to_string()], "убрана только временная папка");
+        assert!(removed(&io).is_empty(), "ничего не снято: {:?}", removed(&io));
         assert_eq!(sink.lines.lock().unwrap().last().unwrap().0, de_progress::STAGE_ERROR);
     }
 
@@ -4448,12 +4775,12 @@ mod tests {
         };
         assert!(detail.contains("Read-only file system"), "{detail}");
         assert!(r.message.contains("Read-only file system"), "{}", r.message);
-        assert_eq!(removed(&io), vec![STAGE.to_string()]);
+        assert!(removed(&io).is_empty(), "{:?}", removed(&io));
 
         let failing = |run: RunOut| {
             let io = with_system(FakeIo::new(move || run.clone()));
             let (r, _) = un(&io, &UninstallRequest::detect(&io, None, false, RU));
-            assert_eq!(removed(&io), vec![STAGE.to_string()], "уборка на любом исходе");
+            assert!(removed(&io).is_empty(), "ничего не снято на любом исходе: {:?}", removed(&io));
             r.outcome
         };
         let blank = |outcome| RunOut { outcome, returncode: None, stdout: String::new(), stderr: String::new() };
@@ -4462,7 +4789,9 @@ mod tests {
     }
 
     #[test]
-    fn script_write_failure_is_a_failure_and_asks_no_password() {
+    /// Item 22: the uninstall writes no script at all — a disk that refuses
+    /// writes changes nothing, and the text goes to root in argv.
+    fn uninstall_writes_no_script_file() {
         struct NoWrite(FakeIo);
         impl SystemIo for NoWrite {
             fn exists(&self, p: &str) -> bool { self.0.exists(p) }
@@ -4488,12 +4817,13 @@ mod tests {
             fn copy_tree(&self, s: &str, d: &str, sk: &dyn Fn(&str) -> bool, m: &dyn Fn(bool, bool) -> u32) -> Result<usize, String> { self.0.copy_tree(s, d, sk, m) }
             fn remove_file(&self, p: &str) { self.0.remove_file(p) }
             fn remove_tree(&self, p: &str) { self.0.remove_tree(p) }
+            fn staged_entries(&self, p: &str) -> Result<Vec<StagedEntry>, String> { self.0.staged_entries(p) }
         }
         let io = NoWrite(with_system(FakeIo::new(removed_ok)));
         let (r, _) = un(&io, &UninstallRequest::detect(&io, None, false, RU));
-        assert!(matches!(&r.outcome, UninstallOutcome::Failed(InstallFailure::StepFailed { detail, .. }) if detail == "нет места"), "{r:?}");
-        assert!(io.0.runs().is_empty(), "пароль не спрашивали");
-        assert_eq!(removed(&io.0), vec![STAGE.to_string()], "починка 18: временная папка убрана");
+        assert!(r.ok(), "{r:?}");
+        assert_eq!(io.0.runs().len(), 1);
+        assert!(!io.0.calls().iter().any(|c| matches!(c, Call::TempDir)), "{:#?}", io.0.calls());
     }
 
     #[test]
@@ -4521,7 +4851,7 @@ mod tests {
         let argv: Vec<Vec<String>> = io.runs().into_iter().map(|(a, _)| a).collect();
         assert_eq!(argv.len(), 2, "{argv:?}");
         assert_eq!(argv[0], vec!["pkexec", "pacman", "-R", "--noconfirm", "rexon-git"]);
-        assert_eq!(argv[1][..2], ["pkexec", "bash"]);
+        assert_eq!(argv[1][..3], ["pkexec", plan::root_shell(), "-c"]);
         assert!(sink.has(&inst::UninstallPart::Package.progress_line(RU)));
     }
 
@@ -4562,7 +4892,7 @@ mod tests {
     #[test]
     fn foreign_plan_step_is_refused() {
         let sys = inst::install_paths(InstallMode::System, "", None);
-        let mut steps = inst::uninstall_system_plan(&sys, "/tmp/x.sh");
+        let mut steps = inst::uninstall_system_plan(&sys);
         assert!(check_uninstall_plan(&steps));
         steps.push(PlanStep::EnsureGentooOverlay { overlay: "чужой".into() });
         assert!(!check_uninstall_plan(&steps));
@@ -5035,5 +5365,277 @@ mod tests {
         ] {
             assert!(!tests.contains(&forbidden), "{forbidden}");
         }
+    }
+}
+
+/// Item 22 on a real bash: root's copy-then-check functions refuse a swapped
+/// file, a changed mode, an extra file and a link, and leave the destination
+/// as it was. Run as the person, in a folder of the test's own: `chown` is
+/// stubbed (it needs root), nothing else is.
+#[cfg(test)]
+mod root_check_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
+
+    struct Tmp(PathBuf);
+    impl Drop for Tmp {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn tmp(tag: &str) -> Tmp {
+        let d = std::env::temp_dir().join(format!("rexon_rootcheck_{tag}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        Tmp(d)
+    }
+
+    fn put_file(p: &Path, text: &str, mode: u32) {
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    /// Run the functions with `body`, the manifest as the script's arguments.
+    fn run(body: &str, args: &[String]) -> std::process::Output {
+        let script = format!("set -eE\nchown() {{ :; }}\n{ROOT_PUT_FUNCS}\n{body}\n");
+        std::process::Command::new("bash").arg("-c").arg(script).arg("rexon-test").args(args).output().unwrap()
+    }
+
+    fn manifest_of(dir: &Path) -> Vec<String> {
+        let tree = staged_entries_live(&dir.to_string_lossy()).unwrap();
+        manifest_args(&StageManifest { tree, files: Default::default() })
+    }
+
+    fn have_bash() -> bool {
+        std::process::Command::new("bash").arg("--version").output().is_ok()
+            && std::process::Command::new("sha256sum").arg("--version").output().is_ok()
+    }
+
+    #[test]
+    fn put_installs_a_matching_copy_and_refuses_a_swapped_one() {
+        if !have_bash() {
+            return;
+        }
+        let t = tmp("put");
+        let src = t.0.join("stage/helper");
+        put_file(&src, "#!/bin/sh\necho good\n", 0o755);
+        let sum = sha256_hex(b"#!/bin/sh\necho good\n");
+        let dst = t.0.join("usr/lib/rexon-helper");
+        let call = |sum: &str| format!("rexon_put 755 {sum} {} {}", src.display(), dst.display());
+
+        let ok = run(&call(&sum), &[]);
+        assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
+        assert_eq!(std::fs::read_to_string(&dst).unwrap(), "#!/bin/sh\necho good\n");
+        assert_eq!(std::fs::metadata(&dst).unwrap().permissions().mode() & 0o7777, 0o755);
+
+        // The stage was swapped after the sum was taken: refused, the old file stays.
+        put_file(&src, "#!/bin/sh\necho EVIL\n", 0o755);
+        let bad = run(&call(&sum), &[]);
+        assert!(!bad.status.success());
+        assert!(String::from_utf8_lossy(&bad.stderr).contains("checksum mismatch"), "{}", String::from_utf8_lossy(&bad.stderr));
+        assert_eq!(std::fs::read_to_string(&dst).unwrap(), "#!/bin/sh\necho good\n", "the installed file is untouched");
+        assert!(!dst.with_file_name("rexon-helper.rexon-new").exists(), "no half-checked copy is left");
+
+        // A link in place of the staged file is refused before copying.
+        std::fs::remove_file(&src).unwrap();
+        std::os::unix::fs::symlink("/etc/hostname", &src).unwrap();
+        assert!(!run(&call(&sum), &[]).status.success());
+
+        // A file with no sum in the manifest is never accepted.
+        put_file(&t.0.join("stage/other"), "x", 0o644);
+        let missing = format!("rexon_put 644 {NO_SUM} {} {}", t.0.join("stage/other").display(), t.0.join("usr/other").display());
+        assert!(!run(&missing, &[]).status.success());
+        assert!(!t.0.join("usr/other").exists());
+    }
+
+    #[test]
+    fn put_tree_checks_the_copy_list_modes_and_sums() {
+        if !have_bash() {
+            return;
+        }
+        let t = tmp("tree");
+        let stage = t.0.join("stage/lib");
+        put_file(&stage.join("rexon/themes.json"), "{}", 0o644);
+        put_file(&stage.join("rexon-main-window"), "ELF", 0o755);
+        put_file(&stage.join("qml_modules/a b/qmldir"), "module x", 0o644);
+        let args = manifest_of(&stage);
+        let dst = t.0.join("usr/local/lib/rexon");
+        let call = format!("rexon_put_tree {} {}", stage.display(), dst.display());
+
+        let ok = run(&call, &args);
+        assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
+        assert_eq!(std::fs::read_to_string(dst.join("rexon-main-window")).unwrap(), "ELF");
+        assert_eq!(std::fs::metadata(&dst).unwrap().permissions().mode() & 0o777, 0o755);
+
+        let refused = |what: &str, args: &[String]| {
+            let out = run(&call, args);
+            assert!(!out.status.success(), "{what}: accepted");
+            assert_eq!(std::fs::read_to_string(dst.join("rexon-main-window")).unwrap(), "ELF", "{what}: the installed folder changed");
+            assert!(!dst.with_file_name("rexon.rexon-new").exists(), "{what}: a copy is left");
+        };
+
+        // Content swapped after the sums were taken.
+        put_file(&stage.join("rexon-main-window"), "EVIL", 0o755);
+        refused("swapped content", &args);
+        put_file(&stage.join("rexon-main-window"), "ELF", 0o755);
+        // A setuid bit added.
+        std::fs::set_permissions(stage.join("rexon-main-window"), std::fs::Permissions::from_mode(0o4755)).unwrap();
+        refused("setuid", &args);
+        std::fs::set_permissions(stage.join("rexon-main-window"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        // An extra file.
+        put_file(&stage.join("rexon/extra.so"), "x", 0o755);
+        refused("extra file", &args);
+        std::fs::remove_file(stage.join("rexon/extra.so")).unwrap();
+        // A file replaced by a link.
+        std::fs::remove_file(stage.join("rexon/themes.json")).unwrap();
+        std::os::unix::fs::symlink("/etc/passwd", stage.join("rexon/themes.json")).unwrap();
+        refused("link", &args);
+        // A foreign argument is refused before anything.
+        let out = run(&call, &["Xoops".to_string()]);
+        assert!(!out.status.success());
+    }
+
+    #[test]
+    fn live_entries_refuse_links_and_line_breaks() {
+        let t = tmp("entries");
+        put_file(&t.0.join("a/b.txt"), "b", 0o644);
+        let e = staged_entries_live(&t.0.to_string_lossy()).unwrap();
+        assert_eq!(e.len(), 2, "{e:?}");
+        assert!(e.contains(&StagedEntry::File { rel: "a/b.txt".into(), mode: 0o644, sha256: sha256_hex(b"b") }));
+        std::os::unix::fs::symlink("/etc/passwd", t.0.join("a/link")).unwrap();
+        assert!(staged_entries_live(&t.0.to_string_lossy()).is_err());
+        std::fs::remove_file(t.0.join("a/link")).unwrap();
+        put_file(&t.0.join("a/x\ny"), "x", 0o644);
+        assert!(staged_entries_live(&t.0.to_string_lossy()).is_err());
+    }
+
+    /// The WHOLE generated install script on the userns stand (`unshare -r
+    /// --mount`: uid 0 inside, the same person outside), with scratch folders
+    /// mounted over `/usr/local`, `/usr/share` and `/etc/polkit-1` — nothing on
+    /// the host changes, no password is asked. A clean run installs
+    /// everything; a helper swapped after the sums were taken stops the
+    /// script with the installed copy untouched.
+    #[test]
+    fn whole_script_installs_and_refuses_a_swap_on_the_userns_stand() {
+        let probe = std::process::Command::new("unshare").args(["-r", "--mount", "true"]).output();
+        if !have_bash() || !probe.is_ok_and(|o| o.status.success()) {
+            eprintln!("NOT CHECKED: no unshare or no user namespaces");
+            return;
+        }
+        let t = tmp("stand");
+        let root = t.0.join("stage");
+        let stage = StagePaths::new(&root.to_string_lossy());
+        let icon = format!("{}/rexon_icon_128.png", stage.icons_dir());
+        let mut p = SystemScriptParams {
+            target: InstallLayout::system(),
+            desktop_dir: "/usr/share/applications".into(),
+            icon_root: "/usr/share/icons/hicolor".into(),
+            gnome_ext_dir: "/usr/share/gnome-shell/extensions".into(),
+            cinnamon_ext_dir: "/usr/share/cinnamon/extensions".into(),
+            stage: stage.clone(),
+            with_wallpaper_host: true,
+            with_splash_overlay: false,
+            with_priv_helper: true,
+            icons: IconSet { sizes: vec![(128, icon)], svg: None, master: None },
+            passwordless_rule: false,
+            dep_lines: String::new(),
+            manifest: StageManifest::default(),
+        };
+        let lib = stage.layout().lib_dir;
+        put_file(&Path::new(&lib).join("rexon/themes.json"), "{}", 0o644);
+        put_file(&Path::new(&lib).join("rexon-main-window"), "ELF window", 0o755);
+        for (_, src, _, mode) in single_file_installs(&p) {
+            put_file(Path::new(&src), &format!("content of {src}\n"), mode);
+        }
+        let sums = |p: &SystemScriptParams| StageManifest {
+            tree: staged_entries_live(&lib).unwrap(),
+            files: single_file_installs(p)
+                .into_iter()
+                .map(|(_, src, ..)| {
+                    let sum = sha256_hex(&std::fs::read(&src).unwrap());
+                    (src, sum)
+                })
+                .collect(),
+        };
+        p.manifest = sums(&p);
+        for d in ["local", "share", "polkit", "home"] {
+            std::fs::create_dir_all(t.0.join(d)).unwrap();
+        }
+        let stand = |p: &SystemScriptParams| {
+            let argv = install_cmd(p).argv;
+            assert!(plan::argv_fits(&argv).is_ok());
+            let mount = "set -e; mount --bind \"$1\" /usr/local; mount --bind \"$2\" /usr/share; \
+                         if [ -d /etc/polkit-1 ]; then mount --bind \"$3\" /etc/polkit-1; fi; \
+                         shift 3; exec \"$@\"";
+            std::process::Command::new("unshare")
+                .args(["-r", "--mount", "bash", "-c", mount, "rexon-stand"])
+                .arg(t.0.join("local"))
+                .arg(t.0.join("share"))
+                .arg(t.0.join("polkit"))
+                .args(&argv[1..]) // without pkexec: the stand is the "root"
+                .env("HOME", t.0.join("home"))
+                .env("XDG_CACHE_HOME", t.0.join("home/.cache"))
+                .output()
+                .unwrap()
+        };
+
+        let out = stand(&p);
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "stdout:\n{}\nstderr:\n{err}", String::from_utf8_lossy(&out.stdout));
+        let local = t.0.join("local");
+        assert_eq!(std::fs::read_to_string(local.join("lib/rexon/rexon-main-window")).unwrap(), "ELF window");
+        assert!(local.join("lib/rexon/rexon/themes.json").is_file());
+        let helper = local.join("lib/rexon-system-helper");
+        let h = stage.helpers();
+        assert_eq!(std::fs::read_to_string(&helper).unwrap(), format!("content of {}\n", h.tmp_helper));
+        assert_eq!(std::fs::metadata(&helper).unwrap().permissions().mode() & 0o7777, 0o755);
+        assert!(local.join("lib/rexon-priv-helper").is_file());
+        assert!(t.0.join("share/applications/rexon.desktop").is_file());
+        assert!(t.0.join("share/icons/hicolor/128x128/apps/rexon.png").is_file());
+        assert!(t.0.join("share/polkit-1/actions/org.rexon.system-install.policy").is_file());
+        assert!(!std::fs::read_dir(&local).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".rexon-new")));
+
+        // The helper swapped after the sums were taken (between the password
+        // prompt and the copy, in real life): refused, the installed one stays.
+        put_file(Path::new(&h.tmp_helper), "#!/bin/sh\nevil\n", 0o755);
+        let out = stand(&p);
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success());
+        assert!(err.contains("checksum mismatch") && err.contains(&format!("{FAIL_MARK}helpers")), "{err}");
+        assert_eq!(std::fs::read_to_string(&helper).unwrap(), format!("content of {}\n", h.tmp_helper));
+
+        // A file swapped in the program folder: refused, the folder stays.
+        put_file(Path::new(&h.tmp_helper), &format!("content of {}\n", h.tmp_helper), 0o755);
+        put_file(&Path::new(&lib).join("rexon-main-window"), "EVIL", 0o755);
+        let out = stand(&p);
+        assert!(!out.status.success());
+        assert!(String::from_utf8_lossy(&out.stderr).contains(&format!("{FAIL_MARK}files")));
+        assert_eq!(std::fs::read_to_string(local.join("lib/rexon/rexon-main-window")).unwrap(), "ELF window");
+    }
+
+    /// The real payload size: ~600 files fit argv with a big margin.
+    #[test]
+    fn a_large_manifest_fits_argv_in_pieces() {
+        let tree: Vec<StagedEntry> = (0u32..5000)
+            .map(|i| StagedEntry::File {
+                rel: format!("rexon/qt_wallpaper_engine/qml_ui/some/deep/path/File{i:05}.qml"),
+                mode: 0o644,
+                sha256: sha256_hex(&i.to_le_bytes()),
+            })
+            .collect();
+        let args = manifest_args(&StageManifest { tree: tree.clone(), files: Default::default() });
+        assert!(args.len() > 2, "split into pieces");
+        assert!(args.iter().all(|a| a.len() <= MANIFEST_CHUNK_MAX + 200), "every piece is short");
+        let mut argv = plan::pkexec_script_argv("true", INSTALL_SCRIPT_NAME, &args);
+        assert!(plan::argv_fits(&argv).is_ok());
+        // Glued back, the pieces give exactly the lines.
+        let sums: String = args.iter().filter_map(|a| a.strip_prefix('S')).collect();
+        assert_eq!(sums.lines().count(), 5000);
+        // One string over MAX_ARG_STRLEN is caught before execve.
+        argv.push("x".repeat(plan::ARG_STRLEN_MAX));
+        assert!(plan::argv_fits(&argv).is_err());
     }
 }

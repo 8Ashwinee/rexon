@@ -536,13 +536,17 @@ pub fn clone_argv(url: &str, dir: &str, tag: Option<&str>) -> Vec<String> {
 /// Script for the root steps: output language is C (the log parses it),
 /// arguments come positionally, not through the script text.
 const ROOT_DEPS_SCRIPT: &str = "export LC_ALL=C; exec pacman -S --needed --noconfirm --asdeps -- \"$@\"";
-const ROOT_INSTALL_SCRIPT: &str = "export LC_ALL=C; f=\"$1\"; shift; \
-pacman -U --noconfirm -- \"$f\" || exit $?; \
-if [ $# -gt 0 ]; then pacman -Rns --noconfirm -- \"$@\" || echo \"rexon: build-only packages kept\"; fi";
-/// The same, replacing the conflicting installed package (`--ask=4`, see
-/// [`RecipeEdit::replace_conflicts`]).
-const ROOT_INSTALL_REPLACING_SCRIPT: &str = "export LC_ALL=C; f=\"$1\"; shift; \
-pacman -U --noconfirm --ask=4 -- \"$f\" || exit $?; \
+///
+/// ⛔ Since 27.11.2026 the built file is NOT handed to pacman where it lies:
+/// the rebuild folder belongs to the person, and a package swapped there after
+/// the password prompt would run its install scriptlet as root. Root copies it
+/// into a folder of its own (0700), checks the copy against the sha256 taken
+/// before the prompt (`$2`) and installs the copy.
+const ROOT_INSTALL_COPY: &str = "export LC_ALL=C; f=\"$1\"; sum=\"$2\"; shift 2; \
+w=\"$(mktemp --directory /var/tmp/rexon-rebuild.XXXXXXXX)\" || exit 1; trap 'rm -rf -- \"$w\"' EXIT; \
+c=\"$w/${f##*/}\"; cp -- \"$f\" \"$c\" || exit 1; \
+[ \"$(sha256sum < \"$c\" | cut -d' ' -f1)\" = \"$sum\" ] || { echo \"rexon: checksum mismatch: $f\" >&2; exit 1; }; ";
+const ROOT_INSTALL_TAIL: &str = " || exit $?; \
 if [ $# -gt 0 ]; then pacman -Rns --noconfirm -- \"$@\" || echo \"rexon: build-only packages kept\"; fi";
 /// Name of the "zeroth" argument of `bash -c` — visible in the process list.
 const ROOT_SCRIPT_NAME: &str = "rexon-rebuild";
@@ -560,12 +564,15 @@ pub fn deps_install_argv(missing: &[String]) -> Vec<String> {
 /// Install the built file and remove the build packages — the second prompt
 /// (without the package helper; with it — [`helper_install_argv`]).
 /// `replace` — replace the conflicting installed package.
-pub fn install_argv(file: &str, build_only: &[String], replace: bool) -> Vec<String> {
-    let script = if replace { ROOT_INSTALL_REPLACING_SCRIPT } else { ROOT_INSTALL_SCRIPT };
-    let mut argv: Vec<String> = ["pkexec", "/bin/bash", "-c", script, ROOT_SCRIPT_NAME]
-        .map(String::from)
-        .to_vec();
+/// `sha256` — the sum of `file` taken before the prompt: root installs only a
+/// copy with that sum. `replace` — the conflicting installed package is
+/// replaced (`--ask=4`, see [`RecipeEdit::replace_conflicts`]).
+pub fn install_argv(file: &str, sha256: &str, build_only: &[String], replace: bool) -> Vec<String> {
+    let ask = if replace { " --ask=4" } else { "" };
+    let script = format!("{ROOT_INSTALL_COPY}pacman -U --noconfirm{ask} -- \"$c\"{ROOT_INSTALL_TAIL}");
+    let mut argv: Vec<String> = vec!["pkexec".into(), "/bin/bash".into(), "-c".into(), script, ROOT_SCRIPT_NAME.into()];
     argv.push(file.to_string());
+    argv.push(sha256.to_string());
     argv.extend(build_only.iter().cloned());
     argv
 }
@@ -1153,6 +1160,8 @@ pub trait RebuildIo {
         line: Arc<dyn Fn(&str) + Send + Sync>,
     ) -> RunOut;
     fn read_text(&self, path: &str) -> Option<String>;
+    /// sha256 of a file in lowercase hex digits (`None` — can't be read).
+    fn sha256(&self, path: &str) -> Option<String>;
     /// Append text to the end of a file (recipe edit, [`RecipeEdit`]).
     fn append_text(&self, path: &str, text: &str) -> Result<(), String>;
     fn exists(&self, path: &str) -> bool;
@@ -1471,7 +1480,11 @@ impl Run<'_> {
                 helper_install_argv(helper, &file, &helper_build_only_names(&build_only_list), replace),
                 (!edit_remove.is_empty()).then(|| helper_remove_argv(helper, &edit_remove)),
             ),
-            _ => (install_argv(&file, &remove_after, replace), None),
+            _ => {
+                // The sum of what lies there now — root accepts only a copy with it.
+                let sum = self.io.sha256(&file).ok_or_else(|| Stop::Failed(err_no_file(built_name)))?;
+                (install_argv(&file, &sum, &remove_after, replace), None)
+            }
         };
         // Privilege session: the file goes as a descriptor, only build packages
         // installed by its own `build-deps` are removed (as with the package
@@ -1644,6 +1657,9 @@ impl RebuildIo for LiveRebuildIo {
         out
     }
 
+    fn sha256(&self, path: &str) -> Option<String> {
+        std::fs::read(path).ok().map(|b| crate::installer_exec::sha256_hex(&b))
+    }
     fn read_text(&self, path: &str) -> Option<String> {
         std::fs::read_to_string(path).ok()
     }
@@ -2030,6 +2046,9 @@ pkgname = switchboard-plug-online-accounts\n";
             line(FAKE_PROMPT);
             r
         }
+        fn sha256(&self, path: &str) -> Option<String> {
+            Some(crate::installer_exec::sha256_hex(path.as_bytes()))
+        }
         fn read_text(&self, path: &str) -> Option<String> {
             self.files.get(path).cloned()
         }
@@ -2262,13 +2281,50 @@ pkgname = switchboard-plug-online-accounts\n";
 
     /// Replacing the conflicting package is only `--ask=4` on `pacman -U` of the
     /// built file; what's removed goes through the same script after the install.
+    const SUM: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+
+    /// ⛔ The built package is installed from root's own checked copy: a file
+    /// swapped in the rebuild folder after the prompt is refused (real bash,
+    /// `pacman` stubbed by a function — nothing is installed).
+    #[test]
+    fn built_package_is_installed_from_a_checked_copy() {
+        if std::process::Command::new("bash").arg("--version").output().is_err() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rexon_rebuild_copy_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let pkg = dir.join("f-1-1-x86_64.pkg.tar.zst");
+        std::fs::write(&pkg, b"good package").unwrap();
+        let sum = crate::installer_exec::sha256_hex(b"good package");
+        let run = |sum: &str| {
+            let argv = install_argv(&pkg.to_string_lossy(), sum, &[], false);
+            // `mktemp` into the test's folder, `pacman` prints what it got.
+            let stub = format!(
+                "mktemp() {{ command mktemp -d {}/w.XXXXXX; }}; pacman() {{ echo \"pacman $* $(cat \"${{@: -1}}\")\"; }}; {}",
+                dir.display(),
+                argv[3]
+            );
+            std::process::Command::new("bash").arg("-c").arg(stub).args(&argv[4..]).output().unwrap()
+        };
+        let ok = run(&sum);
+        let text = String::from_utf8_lossy(&ok.stdout);
+        assert!(ok.status.success() && text.contains("good package") && !text.contains(&pkg.to_string_lossy().to_string()), "{text}");
+        std::fs::write(&pkg, b"evil package").unwrap();
+        let bad = run(&sum);
+        assert!(!bad.status.success());
+        assert!(String::from_utf8_lossy(&bad.stderr).contains("checksum mismatch"));
+        assert!(!String::from_utf8_lossy(&bad.stdout).contains("pacman"), "pacman was not called");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn replacing_install_answers_only_the_conflict_question() {
-        let plain = install_argv("/x/f.pkg.tar.zst", &["deepin-kwin".to_string()], false);
-        let replacing = install_argv("/x/f.pkg.tar.zst", &["deepin-kwin".to_string()], true);
+        let plain = install_argv("/x/f.pkg.tar.zst", SUM, &["deepin-kwin".to_string()], false);
+        let replacing = install_argv("/x/f.pkg.tar.zst", SUM, &["deepin-kwin".to_string()], true);
         assert!(!plain[3].contains("--ask"));
-        assert!(replacing[3].contains("pacman -U --noconfirm --ask=4 -- \"$f\""), "{}", replacing[3]);
-        assert_eq!(&replacing[5..], &["/x/f.pkg.tar.zst".to_string(), "deepin-kwin".to_string()]);
+        assert!(replacing[3].contains("pacman -U --noconfirm --ask=4 -- \"$c\""), "{}", replacing[3]);
+        assert_eq!(&replacing[5..], &["/x/f.pkg.tar.zst".to_string(), SUM.to_string(), "deepin-kwin".to_string()]);
     }
 
     #[test]
@@ -2276,8 +2332,8 @@ pkgname = switchboard-plug-online-accounts\n";
         let all = [
             build_argv(DIR, PKG, true),
             deps_install_argv(&["vala".to_string()]),
-            install_argv("/x/f.pkg.tar.zst", &["vala".to_string()], false),
-            install_argv("/x/f.pkg.tar.zst", &[], true),
+            install_argv("/x/f.pkg.tar.zst", SUM, &["vala".to_string()], false),
+            install_argv("/x/f.pkg.tar.zst", SUM, &[], true),
             helper_deps_argv(&["pkexec".to_string(), HELPER.to_string()], &["vala".to_string()]),
             helper_install_argv(&["pkexec".to_string(), HELPER.to_string()], "/x/f.pkg.tar.zst", &["vala".to_string()], true),
             deptest_argv(&["vala".to_string()]),
@@ -2318,9 +2374,10 @@ pkgname = switchboard-plug-online-accounts\n";
         let install = &calls[pos("pkexec /bin/bash -c export LC_ALL=C; f=")];
         // The package itself is installed, not -debug; nothing to remove — what was
         // missing were the package's own dependencies.
-        assert!(install.ends_with(&format!(
-            "rexon-rebuild {DIR}/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst"
-        )), "{install}");
+        // After the file — its sum taken before the prompt (the fake: of the path).
+        let file = format!("{DIR}/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst");
+        let sum = crate::installer_exec::sha256_hex(file.as_bytes());
+        assert!(install.ends_with(&format!("rexon-rebuild {file} {sum}")), "{install}");
         assert!(log.iter().any(|(s, m)| s == STAGE_RAW && m == "строка журнала"));
         assert!(outcome.message.contains(PKG));
     }
@@ -2460,7 +2517,9 @@ pkgname = switchboard-plug-online-accounts\n";
         assert!(outcome.ok);
         let calls = f.calls();
         let install = calls.iter().find(|c| c.contains("; f=")).unwrap();
-        assert!(install.ends_with("x86_64.pkg.tar.zst vala base-devel"), "{install}");
+        let file = format!("{DIR}/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst");
+        let sum = crate::installer_exec::sha256_hex(file.as_bytes());
+        assert!(install.ends_with(&format!("{file} {sum} vala base-devel")), "{install}");
     }
 
     #[test]
@@ -2742,7 +2801,9 @@ declare -f package"#;
         assert!(deps.ends_with("rexon-rebuild cmake"), "отложенная deepin-shell не ставится до сборки: {deps}");
         assert!(appended[0].1.contains("in deepin-shell) ;;"), "{}", appended[0].1);
         let install = calls.iter().find(|c| c.contains("; f=")).unwrap();
-        assert!(install.ends_with(&format!("{DIR}/deepin-session-treeland-2.0.33-1.1-x86_64.pkg.tar.zst cmake")), "{install}");
+        let file = format!("{DIR}/deepin-session-treeland-2.0.33-1.1-x86_64.pkg.tar.zst");
+        let sum = crate::installer_exec::sha256_hex(file.as_bytes());
+        assert!(install.ends_with(&format!("{file} {sum} cmake")), "{install}");
         assert!(!calls.iter().any(|c| c.contains("deepin-kwin")), "{calls:#?}");
     }
 
@@ -2774,6 +2835,7 @@ declare -f package"#;
                 self.0.run_logged(argv, t, log, line)
             }
             fn read_text(&self, p: &str) -> Option<String> { self.0.read_text(p) }
+            fn sha256(&self, p: &str) -> Option<String> { self.0.sha256(p) }
             fn append_text(&self, p: &str, t: &str) -> Result<(), String> { self.0.append_text(p, t) }
             fn exists(&self, p: &str) -> bool { self.0.exists(p) }
             fn which(&self, n: &str) -> bool { self.0.which(n) }

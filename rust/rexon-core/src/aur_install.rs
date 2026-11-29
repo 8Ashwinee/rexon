@@ -579,6 +579,33 @@ fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| s.to_string()).collect()
 }
 
+/// Script of [`checked_install_fallback`]: pairs `<file> <sha256>` come as
+/// arguments.
+const CHECKED_INSTALL_SCRIPT: &str = "export LC_ALL=C; \
+w=\"$(mktemp --directory /var/tmp/rexon-aur.XXXXXXXX)\" || exit 1; trap 'rm -rf -- \"$w\"' EXIT; c=(); \
+while [ $# -gt 1 ]; do f=\"$1\"; sum=\"$2\"; shift 2; t=\"$w/${#c[@]}-${f##*/}\"; \
+cp -- \"$f\" \"$t\" || exit 1; \
+[ \"$(sha256sum < \"$t\" | cut -d' ' -f1)\" = \"$sum\" ] || { echo \"rexon: checksum mismatch: $f\" >&2; exit 1; }; \
+c+=(\"$t\"); done; ";
+
+/// The raw root path of installing built packages (after `pkexec`):
+/// `/bin/bash -c <script> rexon-aur-fix <file> <sha256>…`.
+///
+/// ⛔ Since 27.11.2026 the built files are NOT handed to pacman where they lie:
+/// the build folder belongs to the person, and a package swapped there after
+/// the password prompt would run its install scriptlet as root. Root copies
+/// each into a folder of its own (0700), checks the copy against the sum taken
+/// before the prompt and installs the copies.
+pub fn checked_install_fallback(files: &[(String, String)], replace: bool) -> Vec<String> {
+    let ask = if replace { " --ask=4" } else { "" };
+    let script = format!("{CHECKED_INSTALL_SCRIPT}pacman -U --noconfirm{ask} -- \"${{c[@]}}\"");
+    let mut argv = vec![crate::system_plan::root_shell().to_string(), "-c".into(), script, "rexon-aur-fix".into()];
+    for (f, sum) in files {
+        argv.extend([f.clone(), sum.clone()]);
+    }
+    argv
+}
+
 /// A root operation for Rexon's own build: the privilege session, and
 /// without its helper — the old path through `pkexec` with `fallback`.
 fn fix_root(op: &crate::privilege::op::PrivOp, files: &[String], fallback: Vec<String>, say: &mut dyn FnMut(&str)) -> bool {
@@ -746,13 +773,16 @@ pub fn live_build_fixed(fix: &RecipeFix, replace: bool, say: &mut dyn FnMut(&str
         allowed: targets.clone(),
         replace,
     };
-    let mut fallback = strings(&["pacman", "-U", "--noconfirm"]);
-    if replace {
-        fallback.push("--ask=4".to_string());
+    // Without the privilege session: root installs its own checked copies,
+    // not the files in the person's build folder (`checked_install_fallback`).
+    let mut sums = Vec::new();
+    for f in &files {
+        match std::fs::read(f) {
+            Ok(b) => sums.push((f.clone(), crate::installer_exec::sha256_hex(&b))),
+            Err(_) => return FixedBuild::Failed(tr("the package didn't build")),
+        }
     }
-    fallback.push("--".to_string());
-    fallback.extend(files.iter().cloned());
-    fix_root(&op, &files, fallback, say);
+    fix_root(&op, &files, checked_install_fallback(&sums, replace), say);
     let ok = live_installed(fix.package);
 
     // Build-only dependencies this build installed: removed again (the
@@ -2019,6 +2049,48 @@ pub fn progress_line(raw: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    /// ⛔ The raw path installs root's checked copies: a built file swapped
+    /// after the sum was taken is refused before pacman (real bash, `pacman`
+    /// and `mktemp` stubbed by functions — nothing is installed).
+    #[test]
+    fn fallback_installs_checked_copies_only() {
+        if std::process::Command::new("bash").arg("--version").output().is_err() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rexon_aur_copy_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let a = dir.join("a-1-1-any.pkg.tar.zst");
+        let b = dir.join("b-1-1-any.pkg.tar.zst");
+        std::fs::write(&a, b"A").unwrap();
+        std::fs::write(&b, b"B").unwrap();
+        let sums = vec![
+            (a.to_string_lossy().into_owned(), crate::installer_exec::sha256_hex(b"A")),
+            (b.to_string_lossy().into_owned(), crate::installer_exec::sha256_hex(b"B")),
+        ];
+        let run = || {
+            let argv = checked_install_fallback(&sums, true);
+            assert_eq!(argv[1], "-c");
+            let stub = format!(
+                "mktemp() {{ command mktemp -d {}/w.XXXXXX; }}; pacman() {{ for x in \"$@\"; do [ -f \"$x\" ] && cat \"$x\"; done; echo \" $*\"; }}; {}",
+                dir.display(),
+                argv[2]
+            );
+            std::process::Command::new("bash").arg("-c").arg(stub).args(&argv[3..]).output().unwrap()
+        };
+        let ok = run();
+        let out = String::from_utf8_lossy(&ok.stdout).into_owned();
+        assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
+        assert!(out.starts_with("AB -U --noconfirm --ask=4 -- "), "{out}");
+        assert!(!out.contains(&*a.to_string_lossy()), "the person's file itself is not installed: {out}");
+        std::fs::write(&b, b"EVIL").unwrap();
+        let bad = run();
+        assert!(!bad.status.success());
+        assert!(String::from_utf8_lossy(&bad.stderr).contains("checksum mismatch"));
+        assert!(String::from_utf8_lossy(&bad.stdout).is_empty(), "pacman was not called");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     fn s(v: &[&str]) -> Vec<String> {

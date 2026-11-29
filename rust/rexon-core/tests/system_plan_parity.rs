@@ -113,6 +113,33 @@ fn plan_trace(steps: &[PlanStep]) -> Vec<Value> {
     out
 }
 
+/// The golden `install_batch` case mapped to the text-in-argv form (see the
+/// comment at the call): trace, written files, removed files.
+fn legacy_wrapper_to_argv(case: &Value, tmp_sh: &str) -> (Vec<Value>, Map<String, Value>, Value) {
+    let base = tmp_sh.rsplit('/').next().unwrap();
+    let mut files = case["files"].as_object().unwrap().clone();
+    let wrapper = files.remove(base).and_then(|v| v.as_str().map(|t| t.replace(&format!(" {tmp_sh} 2>/dev/null"), " 2>/dev/null")));
+    let mut trace = fixture_trace(&case["trace"]);
+    for step in trace.iter_mut() {
+        if step["argv"] == json!(["pkexec", "bash", tmp_sh]) {
+            let text = wrapper.clone().expect("the golden case writes the wrapper it runs");
+            step["argv"] = json!(rexon_core::system_plan::pkexec_script_argv(
+                &text,
+                rexon_core::system_plan::ROOT_INSTALL_SCRIPT_NAME,
+                &[]
+            ));
+        }
+    }
+    let removed: Vec<Value> = case["removed_files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|v| v.as_str() != Some(tmp_sh))
+        .cloned()
+        .collect();
+    (trace, files, Value::Array(removed))
+}
+
 /// The golden trace without service fields (phase/overlay of wait/run).
 fn fixture_trace(v: &Value) -> Vec<Value> {
     v.as_array()
@@ -590,11 +617,15 @@ fn install_batch_plan_matches_python() {
         )
         .unwrap_or_else(|e| panic!("{label}: {e}"));
 
-        assert_eq!(
-            json!(plan_trace(&plan.steps)),
-            json!(fixture_trace(&case["trace"])),
-            "{label}: трейс"
-        );
+        // ⛔ Deliberate deviation from the golden data (27.11.2026): the
+        // original wrote the wrapper to `tmp_sh` and ran `pkexec bash <tmp_sh>`
+        // — a file of the person's, swappable after the password prompt
+        // (TOCTOU). The port hands the SAME text in argv (`pkexec <bash> -c
+        // <text> rexon-pkg-install`) and writes no file; the wrapper only no
+        // longer chowns the file that isn't there. The golden values are mapped
+        // to that form here, everything else is compared as captured.
+        let (want_trace, want_files, want_removed) = legacy_wrapper_to_argv(case, tmp_sh);
+        assert_eq!(json!(plan_trace(&plan.steps)), json!(want_trace), "{label}: трейс");
         assert_eq!(
             plan.used_de_helper,
             case["used_de_helper"].as_bool().unwrap(),
@@ -614,7 +645,6 @@ fn install_batch_plan_matches_python() {
         }
 
         // Texts of the written files (the wrapper with the chown pitfall) and removal.
-        let files = case["files"].as_object().unwrap();
         let mut planned_files: Map<String, Value> = Map::new();
         let mut planned_removed: Vec<String> = Vec::new();
         for st in &plan.steps {
@@ -629,16 +659,8 @@ fn install_batch_plan_matches_python() {
                 _ => {}
             }
         }
-        assert_eq!(
-            Value::Object(planned_files),
-            Value::Object(files.clone()),
-            "{label}: файлы/скрипты"
-        );
-        assert_eq!(
-            json!(planned_removed),
-            case["removed_files"],
-            "{label}: удаление tmp"
-        );
+        assert_eq!(Value::Object(planned_files), Value::Object(want_files), "{label}: файлы/скрипты");
+        assert_eq!(json!(planned_removed), want_removed, "{label}: удаление tmp");
     }
 }
 

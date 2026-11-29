@@ -569,11 +569,15 @@ fn params_from(g: &Value) -> InstallScriptParams {
 fn check_install_case(case: &Value) {
     let p = params_from(&case["params"]);
     assert_eq!(inst::system_install_script(&p), s(&case["script"]));
-    // pkexec argv + timeout (the last argument is the install script's tmp_sh).
+    // pkexec argv + timeout. ⛔ Deliberate deviation (27.11.2026): the golden
+    // value is the original's `pkexec bash <tmp_sh>` — a file of the person's,
+    // swappable after the password prompt. The port hands the script TEXT in argv.
     let argv = str_vec(&case["pkexec"]["argv"]);
-    let tmp_sh = argv.last().unwrap().clone();
-    let cmd = inst::system_install_cmd(&tmp_sh);
-    assert_eq!(cmd.argv, argv);
+    assert_eq!(argv[..2], ["pkexec", "bash"], "the golden value is the old form");
+    let cmd = inst::system_install_cmd(&inst::system_install_script(&p));
+    assert_eq!(&cmd.argv[..3], ["pkexec", rexon_core::system_plan::root_shell(), "-c"]);
+    assert_eq!(cmd.argv[3], s(&case["script"]));
+    assert_eq!(cmd.argv.len(), 5);
     assert_eq!(cmd.timeout_secs, case["pkexec"]["timeout"].as_u64());
 }
 
@@ -628,10 +632,12 @@ fn uninstall_system_script_matches() {
     let u = &g["uninstall_system"];
     let sys = paths_from(&u["sys_paths"]);
     assert_eq!(inst::uninstall_system_script(&sys), s(&u["script"]));
+    // The same deliberate deviation as the install: the text in argv, not a file.
     let argv = str_vec(&u["pkexec"]["argv"]);
-    let tmp_sh = argv.last().unwrap().clone();
-    let cmd = inst::uninstall_system_cmd(&tmp_sh);
-    assert_eq!(cmd.argv, argv);
+    assert_eq!(argv[..2], ["pkexec", "bash"], "the golden value is the old form");
+    let cmd = inst::uninstall_system_cmd(&inst::uninstall_system_script(&sys));
+    assert_eq!(&cmd.argv[..3], ["pkexec", rexon_core::system_plan::root_shell(), "-c"]);
+    assert_eq!(cmd.argv[3], s(&u["script"]));
     assert_eq!(cmd.timeout_secs, u["pkexec"]["timeout"].as_u64());
 }
 
