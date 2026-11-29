@@ -25,4 +25,10 @@ import QtQuick
 
 Text {
     horizontalAlignment: Text.AlignLeft
+    // A plain `Text` is not published to assistive technology at all: a
+    // screen reader (and the accessibility robot, `rexon-a11y-robot`) did not
+    // see card titles, status lines or hints. Published as static text with
+    // the shown words as the name (markup removed).
+    Accessible.role: Accessible.StaticText
+    Accessible.name: text.indexOf("<") >= 0 ? text.replace(/<[^>]*>/g, "") : text
 }

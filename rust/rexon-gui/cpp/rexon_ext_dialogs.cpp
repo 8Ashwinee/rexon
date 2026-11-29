@@ -297,6 +297,8 @@ QtObject {
                 wrapMode: Text.WordWrap
                 color: root.colText
                 font.pointSize: 11
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Row {
@@ -324,6 +326,12 @@ QtObject {
                         Keys.onEnterPressed: root.answer(btn.modelData.yes)
                         Keys.onSpacePressed: root.answer(btn.modelData.yes)
                         Keys.onEscapePressed: root.answer(false)
+                        // Drawn buttons: published as buttons, or assistive
+                        // technology sees an empty window.
+                        Accessible.role: Accessible.Button
+                        Accessible.name: btn.modelData.label
+                        Accessible.focusable: true
+                        Accessible.onPressAction: root.answer(btn.modelData.yes)
 
                         Text {
                             id: label
