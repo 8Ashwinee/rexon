@@ -24,7 +24,9 @@ use serde_json::Value;
 mod i18n_pin;
 
 fn source(rel: &str) -> String {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(rel);
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(rel);
     fs::read_to_string(&path).unwrap_or_else(|e| panic!("нет исходника {path:?}: {e}"))
 }
 
@@ -50,14 +52,23 @@ fn menu_items_match_the_product() {
     let items = wm::menu_items();
     assert_eq!(items.len(), 4, "в меню продукта ровно четыре пункта");
     let shortcuts: Vec<&str> = items.iter().map(|i| i.shortcut).collect();
-    assert_eq!(shortcuts, ["", "", "", "Ctrl+Q"], "горячие клавиши пунктов меню");
+    assert_eq!(
+        shortcuts,
+        ["", "", "", "Ctrl+Q"],
+        "горячие клавиши пунктов меню"
+    );
 
     // The order is not a matter of taste: «Quit» is last, behind a separator,
     // because it is the only irreversible item without a question.
     let ids: Vec<&str> = items.iter().map(|i| i.id).collect();
     assert_eq!(
         ids,
-        vec![wm::ID_RECOVER_KDE, wm::ID_ABOUT, wm::ID_UNINSTALL, wm::ID_QUIT],
+        vec![
+            wm::ID_RECOVER_KDE,
+            wm::ID_ABOUT,
+            wm::ID_UNINSTALL,
+            wm::ID_QUIT
+        ],
         "порядок пунктов меню разошёлся с продуктом"
     );
 
@@ -84,7 +95,10 @@ fn menu_items_match_the_product() {
 /// There is no second copy of «Quit» in the project: the tray builds the label with the icon.
 #[test]
 fn quit_label_has_no_second_copy() {
-    for pin in [i18n_pin::ru as fn() -> std::sync::MutexGuard<'static, ()>, i18n_pin::en] {
+    for pin in [
+        i18n_pin::ru as fn() -> std::sync::MutexGuard<'static, ()>,
+        i18n_pin::en,
+    ] {
         let _lang = pin();
         let quit = wm::menu_items()
             .into_iter()
@@ -147,7 +161,11 @@ fn menu_button_stands_on_the_right_and_the_popup_reads_left_to_right() {
 fn no_menu_item_is_disabled_in_the_product() {
     let _lang = i18n_pin::ru();
     for item in wm::menu_items() {
-        assert!(wm::is_enabled(item.id), "пункт «{}» стал недоступен", item.id);
+        assert!(
+            wm::is_enabled(item.id),
+            "пункт «{}» стал недоступен",
+            item.id
+        );
     }
 }
 
@@ -188,12 +206,28 @@ fn about_features_reworded_on_purpose() {
                 заставки (SDDM/Plymouth), виджетов и расширений — всё в одном окне.</p>";
     assert!(html.contains(want), "{html}");
     let mut at = 0;
-    for item in ["рабочих столов", "тем", "значков", "курсоров", "шрифтов", "обоев",
-                 "Wallpaper&nbsp;Engine", "SDDM", "Plymouth", "виджетов", "расширений"] {
-        let pos = want[at..].find(item).unwrap_or_else(|| panic!("пропал раздел «{item}»"));
+    for item in [
+        "рабочих столов",
+        "тем",
+        "значков",
+        "курсоров",
+        "шрифтов",
+        "обоев",
+        "Wallpaper&nbsp;Engine",
+        "SDDM",
+        "Plymouth",
+        "виджетов",
+        "расширений",
+    ] {
+        let pos = want[at..]
+            .find(item)
+            .unwrap_or_else(|| panic!("пропал раздел «{item}»"));
         at += pos + item.len();
     }
-    assert!(!html.contains(" DE,") && !html.contains("вкл."), "жаргон вернулся: {html}");
+    assert!(
+        !html.contains(" DE,") && !html.contains("вкл."),
+        "жаргон вернулся: {html}"
+    );
 }
 
 /// The LGPL attribution is legal text, not interface decoration: both
@@ -204,8 +238,16 @@ fn about_features_reworded_on_purpose() {
 fn about_keeps_the_lgpl_attribution() {
     let _lang = i18n_pin::ru();
     let html = wm::about_html();
-    for token in ["LGPL-3.0", "LGPL-2.1+", "динамическая", "KDE&nbsp;Frameworks"] {
-        assert!(html.contains(token), "из справки пропала атрибуция: {token}");
+    for token in [
+        "LGPL-3.0",
+        "LGPL-2.1+",
+        "динамическая",
+        "KDE&nbsp;Frameworks",
+    ] {
+        assert!(
+            html.contains(token),
+            "из справки пропала атрибуция: {token}"
+        );
     }
 }
 
@@ -249,9 +291,15 @@ fn heading_matches(heading: &str, key: &str) -> bool {
 /// check red: it means a foreign program appeared in the shipped build, and
 /// the about box is silent about it.
 const NOTICE_NOT_IN_ABOUT: &[(&str, &str)] = &[
-    ("gemmology ", "часть fxtranslate, благодарность — fxtranslate"),
+    (
+        "gemmology ",
+        "часть fxtranslate, благодарность — fxtranslate",
+    ),
     ("xsimd ", "часть fxtranslate, благодарность — fxtranslate"),
-    ("Noto Sans ", "подмножество шрифта для заставки, не программа"),
+    (
+        "Noto Sans ",
+        "подмножество шрифта для заставки, не программа",
+    ),
     ("Desktop screenshots", "картинки карусели, не программа"),
 ];
 
@@ -261,29 +309,53 @@ const NOTICE_NOT_IN_ABOUT: &[(&str, &str)] = &[
 #[test]
 fn about_credits_match_notice() {
     let sections = notice_sections();
-    assert!(sections.len() >= 10, "NOTICE не разобрался на разделы: {}", sections.len());
+    assert!(
+        sections.len() >= 10,
+        "NOTICE не разобрался на разделы: {}",
+        sections.len()
+    );
 
     for c in wm::THIRD_PARTY {
         let found: Vec<&(String, String)> = sections
             .iter()
             .filter(|(h, _)| heading_matches(h, c.notice_heading))
             .collect();
-        assert_eq!(found.len(), 1, "«{}»: в NOTICE {} разделов «{}»", c.name, found.len(),
-                   c.notice_heading.trim_end());
+        assert_eq!(
+            found.len(),
+            1,
+            "«{}»: в NOTICE {} разделов «{}»",
+            c.name,
+            found.len(),
+            c.notice_heading.trim_end()
+        );
         let (heading, body) = found[0];
-        assert!(body.contains(c.url), "«{}»: в разделе NOTICE «{heading}» нет ссылки {}", c.name, c.url);
+        assert!(
+            body.contains(c.url),
+            "«{}»: в разделе NOTICE «{heading}» нет ссылки {}",
+            c.name,
+            c.url
+        );
         for part in c.license.split(" / ") {
-            assert!(body.contains(part),
-                    "«{}»: в разделе NOTICE «{heading}» нет лицензии {part}", c.name);
+            assert!(
+                body.contains(part),
+                "«{}»: в разделе NOTICE «{heading}» нет лицензии {part}",
+                c.name
+            );
         }
     }
 
     for (heading, _) in &sections {
-        let in_table = wm::THIRD_PARTY.iter().any(|c| heading_matches(heading, c.notice_heading));
-        let excused = NOTICE_NOT_IN_ABOUT.iter().any(|(k, _)| heading.starts_with(k));
-        assert!(in_table || excused,
-                "раздел NOTICE «{heading}» не попал в благодарности «О программе» \
-                 (window_menu::THIRD_PARTY) и не объяснён в NOTICE_NOT_IN_ABOUT");
+        let in_table = wm::THIRD_PARTY
+            .iter()
+            .any(|c| heading_matches(heading, c.notice_heading));
+        let excused = NOTICE_NOT_IN_ABOUT
+            .iter()
+            .any(|(k, _)| heading.starts_with(k));
+        assert!(
+            in_table || excused,
+            "раздел NOTICE «{heading}» не попал в благодарности «О программе» \
+                 (window_menu::THIRD_PARTY) и не объяснён в NOTICE_NOT_IN_ABOUT"
+        );
     }
 }
 
@@ -291,11 +363,17 @@ fn about_credits_match_notice() {
 #[test]
 fn about_credits_match_readme() {
     let readme = source("README.md");
-    let start = readme.find("\n## Credits").expect("в README нет раздела Credits");
+    let start = readme
+        .find("\n## Credits")
+        .expect("в README нет раздела Credits");
     let rest = &readme[start + 1..];
     let credits = &rest[..rest[3..].find("\n## ").map_or(rest.len(), |p| p + 3)];
     for c in wm::THIRD_PARTY {
-        assert!(credits.contains(c.name), "«{}» нет в разделе Credits README", c.name);
+        assert!(
+            credits.contains(c.name),
+            "«{}» нет в разделе Credits README",
+            c.name
+        );
     }
 }
 
@@ -306,12 +384,27 @@ fn about_credits_show_links_and_licenses() {
     let _lang = i18n_pin::en();
     let html = wm::about_credits_html();
     for c in wm::THIRD_PARTY {
-        assert!(html.contains(&format!("<a href='{}'>{}</a>", c.url, c.name)), "{}: {html}", c.name);
-        assert!(html.contains(&format!("License: {}", c.license)), "{}: {html}", c.name);
-        assert!(html.contains(c.purpose), "{}: нет строки «что делает»", c.name);
+        assert!(
+            html.contains(&format!("<a href='{}'>{}</a>", c.url, c.name)),
+            "{}: {html}",
+            c.name
+        );
+        assert!(
+            html.contains(&format!("License: {}", c.license)),
+            "{}: {html}",
+            c.name
+        );
+        assert!(
+            html.contains(c.purpose),
+            "{}: нет строки «что делает»",
+            c.name
+        );
     }
     assert!(html.contains("NOTICE"), "{html}");
-    assert_eq!(wm::about_dialog_html(), format!("{}{}", wm::about_html(), html));
+    assert_eq!(
+        wm::about_dialog_html(),
+        format!("{}{}", wm::about_html(), html)
+    );
 }
 
 /// The disclaimer of affiliation with Wallpaper Engine and Valve stands in
@@ -327,12 +420,18 @@ fn about_and_readme_carry_the_same_disclaimer() {
         "Rexon is not affiliated with, endorsed by or sponsored by Wallpaper Engine, \
          its developers, or Valve."
     );
-    assert!(wm::about_dialog_html().contains(&line), "в «О программе» нет отказа от связи");
+    assert!(
+        wm::about_dialog_html().contains(&line),
+        "в «О программе» нет отказа от связи"
+    );
     let readme = source("README.md")
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    assert!(readme.contains(&line), "в README нет той же строки отказа от связи: «{line}»");
+    assert!(
+        readme.contains(&line),
+        "в README нет той же строки отказа от связи: «{line}»"
+    );
 }
 
 /// The version in the about box is the same as the crate's (the workspace
@@ -357,7 +456,10 @@ fn recover_kde_texts_match_the_product() {
     let _lang = i18n_pin::ru();
     assert_eq!(wm::recover_title(), "Восстановить тему KDE");
     assert_eq!(wm::RECOVER_FALLBACK_TARGET, "Breeze Dark (fallback)");
-    assert_eq!(wm::RECOVER_BACKUP_REL, ".config/rexon/last_kde_lookandfeel.txt");
+    assert_eq!(
+        wm::RECOVER_BACKUP_REL,
+        ".config/rexon/last_kde_lookandfeel.txt"
+    );
     assert_eq!(wm::recover_started_title(), "Восстановление запущено");
     assert_eq!(wm::error_title(), "Ошибка");
     assert_eq!(
@@ -406,26 +508,46 @@ fn plasma_forks_steps_come_from_the_core() {
     let _lang = i18n_pin::ru();
     // The window asks the core for the next step.
     let qml = source("rust/rexon-gui/qml/WindowMenuDialogs.qml");
-    assert!(qml.contains("menuModel.forksNext("), "Rust-окно решает шаг само");
-    for id in [wm::FORKS_BUTTON_REMOVE, wm::FORKS_BUTTON_THEME, wm::FORKS_BUTTON_CANCEL] {
-        assert!(qml.contains(&format!("forksChoice(\"{id}\")")), "кнопка «{id}» без шага");
+    assert!(
+        qml.contains("menuModel.forksNext("),
+        "Rust-окно решает шаг само"
+    );
+    for id in [
+        wm::FORKS_BUTTON_REMOVE,
+        wm::FORKS_BUTTON_THEME,
+        wm::FORKS_BUTTON_CANCEL,
+    ] {
+        assert!(
+            qml.contains(&format!("forksChoice(\"{id}\")")),
+            "кнопка «{id}» без шага"
+        );
     }
     // For the person — without jargon: no «forks», no «stock», no package manager
     // name in the window's words (the command in the question is a separate field).
     let prompt = wm::forks_prompt(&["x".into()]).unwrap();
-    let mut words = vec![prompt.title, wm::forks_text(&["x".into()]), wm::forks_done_text()];
+    let mut words = vec![
+        prompt.title,
+        wm::forks_text(&["x".into()]),
+        wm::forks_done_text(),
+    ];
     words.extend(prompt.buttons.into_iter().map(|b| b.label));
     for text in &words {
         let lower = text.to_lowercase();
         for jargon in ["форк", "сток", "pacman"] {
-            assert!(!lower.contains(jargon), "жаргон «{jargon}» в окне замен Plasma: {text}");
+            assert!(
+                !lower.contains(jargon),
+                "жаргон «{jargon}» в окне замен Plasma: {text}"
+            );
         }
     }
     // The meaning of the last question is the same: one password, a re-login is
     // needed, the Win7 panel will disappear.
     let confirm = wm::forks_confirm_text("cmd");
     for fact in ["пароль", "войти", "SevenStart"] {
-        assert!(confirm.contains(fact), "вопрос перед удалением молчит про «{fact}»");
+        assert!(
+            confirm.contains(fact),
+            "вопрос перед удалением молчит про «{fact}»"
+        );
     }
     assert!(wm::forks_done_text().contains("Восстановить тему KDE"));
 }
@@ -452,13 +574,20 @@ fn recover_backup_path_is_built_from_home() {
 fn uninstall_dialog_texts_match_the_product() {
     let _lang = i18n_pin::ru();
     assert_eq!(wm::uninstall_title(), "Удалить Rexon");
-    assert_eq!(wm::uninstall_text(), "Будут удалены файлы и директории Rexon");
+    assert_eq!(
+        wm::uninstall_text(),
+        "Будут удалены файлы и директории Rexon"
+    );
     // Wehrwolfmann's decision of 15.09.2026: «keep» leaves the settings together
     // with the backups, and the core's words say so. The old labels («keep
     // backups» — while the settings were wiped) must not come back.
-    for old in ["Удалить (сохранить бэкапы)", "Сохранить резервные копии DE?"] {
+    for old in [
+        "Удалить (сохранить бэкапы)",
+        "Сохранить резервные копии DE?",
+    ] {
         assert!(
-            !wm::uninstall_keep_label().contains(old) && !wm::uninstall_informative(&[], &[], &[]).contains(old),
+            !wm::uninstall_keep_label().contains(old)
+                && !wm::uninstall_informative(&[], &[], &[]).contains(old),
             "ядро снова говорит «{old}», а «сохранить» теперь оставляет и настройки"
         );
     }
@@ -467,7 +596,10 @@ fn uninstall_dialog_texts_match_the_product() {
     assert_eq!(wm::uninstall_done_title(), "Удаление завершено");
     assert_eq!(wm::uninstall_failed_title(), "Ошибка удаления");
     let informative = wm::uninstall_informative(&["/tmp/rexon".to_string()], &[], &[]);
-    assert!(informative.contains(&wm::uninstall_keep_hint()), "{informative}");
+    assert!(
+        informative.contains(&wm::uninstall_keep_hint()),
+        "{informative}"
+    );
     // The path block is a wrapping <pre> (`ui_base::dialog_pre`): in a bare one a
     // long path went past the right edge of the window (snapshot of 30.09.2026).
     assert!(
@@ -557,20 +689,34 @@ fn uninstall_reuses_the_core_installer_engine() {
 // English — as a separate check.
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn russian_catalog_keeps_old_texts() {
     let _lang = i18n_pin::ru();
     let labels: Vec<String> = wm::menu_items().into_iter().map(|i| i.label).collect();
     assert_eq!(
         labels,
-        ["🛟 Восстановить тему KDE", "ℹ️ О программе", "🗑️ Удалить Rexon", "🚪 Выход"]
+        [
+            "🛟 Восстановить тему KDE",
+            "ℹ️ О программе",
+            "🗑️ Удалить Rexon",
+            "🚪 Выход"
+        ]
     );
     assert_eq!(wm::about_title(), "О программе Rexon");
     assert_eq!(wm::forks_title(), "Установлены замены частей Plasma");
-    assert_eq!(wm::forks_remove_label(), "🧹 Удалить их и вернуть обычную Plasma");
+    assert_eq!(
+        wm::forks_remove_label(),
+        "🧹 Удалить их и вернуть обычную Plasma"
+    );
     assert_eq!(wm::forks_theme_label(), "Только сбросить тему");
     assert_eq!(wm::forks_cancel_label(), "Отмена");
-    assert_eq!(wm::forks_blocked_title(), "Вернуть обычную Plasma сейчас нельзя");
+    assert_eq!(
+        wm::forks_blocked_title(),
+        "Вернуть обычную Plasma сейчас нельзя"
+    );
     assert_eq!(wm::forks_confirm_title(), "Удалить замены частей Plasma?");
     assert_eq!(wm::forks_running_title(), "Удаление идёт");
     assert_eq!(
@@ -609,8 +755,14 @@ fn russian_catalog_keeps_old_texts() {
          Здесь оформление возвращается настройками самого рабочего стола \
          либо во вкладке «Оформление»."
     );
-    assert_eq!(wm::recover_failed_text("x"), "Не удалось запустить rexon: x");
-    assert_eq!(wm::uninstall_text(), "Будут удалены файлы и директории Rexon");
+    assert_eq!(
+        wm::recover_failed_text("x"),
+        "Не удалось запустить rexon: x"
+    );
+    assert_eq!(
+        wm::uninstall_text(),
+        "Будут удалены файлы и директории Rexon"
+    );
     assert_eq!(
         wm::uninstall_always_line(),
         "При любом выборе удаляются сама программа (список выше) и временные файлы Rexon."
@@ -632,11 +784,17 @@ fn russian_catalog_keeps_old_texts() {
          оставит на месте настройки, резервные копии и установленные обои, темы и дополнения: \
          если потом установите Rexon снова, он продолжит с того же места."
     );
-    assert_eq!(wm::uninstall_keep_label(), "Удалить, но сохранить настройки и резервные копии");
+    assert_eq!(
+        wm::uninstall_keep_label(),
+        "Удалить, но сохранить настройки и резервные копии"
+    );
     assert_eq!(wm::uninstall_delete_label(), "Удалить всё");
     assert_eq!(wm::uninstall_cancel_label(), "Отмена");
     assert_eq!(wm::uninstall_done_title(), "Удаление завершено");
-    assert_eq!(wm::uninstall_done_text("Итог"), "Итог\n\nПриложение будет закрыто.");
+    assert_eq!(
+        wm::uninstall_done_text("Итог"),
+        "Итог\n\nПриложение будет закрыто."
+    );
     assert_eq!(wm::uninstall_failed_title(), "Ошибка удаления");
     use rexon_core::installer::UserDataKind::*;
     assert_eq!(
@@ -645,10 +803,20 @@ fn russian_catalog_keeps_old_texts() {
          Настройки Rexon — только при «Удалить всё»\n  • /s"
     );
     let informative = wm::uninstall_informative(&[], &[(Cache, "/c".into())], &[]);
-    assert!(informative.contains("<p>Где это лежит:</p>"), "{informative}");
+    assert!(
+        informative.contains("<p>Где это лежит:</p>"),
+        "{informative}"
+    );
     // Protective files stay with either choice — said in plain Russian.
-    let kept = wm::uninstall_informative(&[], &[], &["/h/.config/xdg-desktop-portal/labwc-portals.conf".to_string()]);
-    assert!(kept.contains("При любом выборе останутся несколько небольших поправок Rexon"), "{kept}");
+    let kept = wm::uninstall_informative(
+        &[],
+        &[],
+        &["/h/.config/xdg-desktop-portal/labwc-portals.conf".to_string()],
+    );
+    assert!(
+        kept.contains("При любом выборе останутся несколько небольших поправок Rexon"),
+        "{kept}"
+    );
     assert!(kept.contains("labwc-portals.conf"), "{kept}");
     let files: Vec<String> = (0..20).map(|i| format!("/f{i}")).collect();
     assert!(wm::uninstall_files_text(&files).ends_with("  • … ещё 5"));
@@ -680,7 +848,12 @@ fn english_texts() -> Vec<String> {
         wm::uninstall_text(),
         wm::uninstall_informative(
             &(0..20).map(|i| format!("/f{i}")).collect::<Vec<_>>(),
-            &[(Cache, "/c".into()), (Settings, "/s".into()), (Backups, "/b".into()), (Content, "/w".into())],
+            &[
+                (Cache, "/c".into()),
+                (Settings, "/s".into()),
+                (Backups, "/b".into()),
+                (Content, "/w".into()),
+            ],
             &[],
         ),
         wm::uninstall_keep_label(),
@@ -721,14 +894,30 @@ fn english_phrases_read_naturally() {
     let labels: Vec<String> = wm::menu_items().into_iter().map(|i| i.label).collect();
     assert_eq!(
         labels,
-        ["🛟 Restore KDE Theme", "ℹ️ About Rexon", "🗑️ Uninstall Rexon", "🚪 Quit"]
+        [
+            "🛟 Restore KDE Theme",
+            "ℹ️ About Rexon",
+            "🗑️ Uninstall Rexon",
+            "🚪 Quit"
+        ]
     );
     let about = wm::about_html();
-    for token in ["LGPL-3.0", "LGPL-2.1+", "dynamically linked", "KDE&nbsp;Frameworks", "Qt (LGPL-3.0)"] {
-        assert!(about.contains(token), "из справки пропала атрибуция: {token}");
+    for token in [
+        "LGPL-3.0",
+        "LGPL-2.1+",
+        "dynamically linked",
+        "KDE&nbsp;Frameworks",
+        "Qt (LGPL-3.0)",
+    ] {
+        assert!(
+            about.contains(token),
+            "из справки пропала атрибуция: {token}"
+        );
     }
     assert_eq!(wm::uninstall_cancel_label(), "Cancel");
-    assert!(wm::uninstall_keep_hint().starts_with("“Uninstall but Keep Settings and Backups” keeps"));
+    assert!(
+        wm::uninstall_keep_hint().starts_with("“Uninstall but Keep Settings and Backups” keeps")
+    );
     assert!(wm::forks_done_text().contains("run “Restore KDE Theme” again"));
     let files: Vec<String> = (0..16).map(|i| format!("/f{i}")).collect();
     assert!(wm::uninstall_files_text(&files).ends_with("  • … 1 more"));

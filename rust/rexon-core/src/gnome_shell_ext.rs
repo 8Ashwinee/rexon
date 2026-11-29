@@ -120,7 +120,12 @@ pub trait ShellExtIo {
     fn enable(&mut self, uuid: &str) -> Result<bool, BusFailure>;
     fn disable(&mut self, uuid: &str) -> Result<bool, BusFailure>;
     /// `OpenExtensionPrefs(uuid, parent_window, {modal})`.
-    fn open_prefs(&mut self, uuid: &str, parent_window: &str, modal: bool) -> Result<(), BusFailure>;
+    fn open_prefs(
+        &mut self,
+        uuid: &str,
+        parent_window: &str,
+        modal: bool,
+    ) -> Result<(), BusFailure>;
     /// The obsolete `LaunchExtensionPrefs(uuid)`.
     fn launch_prefs(&mut self, uuid: &str) -> Result<(), BusFailure>;
     fn check_for_updates(&mut self) -> Result<(), BusFailure>;
@@ -306,7 +311,9 @@ impl ExtInfo {
             is_system: field_num(raw, "type").map(|t| t as i64) == Some(1),
             path: field_str(raw, "path"),
             url: field_str(raw, "url"),
-            version: field_num(raw, "version").map(format_number).unwrap_or_default(),
+            version: field_num(raw, "version")
+                .map(format_number)
+                .unwrap_or_default(),
             version_name: field_str(raw, "version-name"),
             shell_versions: field_list(raw, "shell-version"),
             session_modes: modes,
@@ -320,7 +327,11 @@ impl ExtInfo {
 
     /// Version for display: the author's release name, otherwise the number.
     pub fn display_version(&self) -> &str {
-        if self.version_name.is_empty() { &self.version } else { &self.version_name }
+        if self.version_name.is_empty() {
+            &self.version
+        } else {
+            &self.version_name
+        }
     }
 }
 
@@ -433,7 +444,11 @@ fn failure(io: &mut dyn ShellExtIo, f: BusFailure, installing: bool) -> ShellExt
 }
 
 fn require_shell(io: &mut dyn ShellExtIo) -> Result<(), ShellExtError> {
-    if io.shell_running() { Ok(()) } else { Err(ShellExtError::ShellNotRunning) }
+    if io.shell_running() {
+        Ok(())
+    } else {
+        Err(ShellExtError::ShellNotRunning)
+    }
 }
 
 // ── Actions ──────────────────────────────────────────────────────────────
@@ -446,7 +461,10 @@ pub fn list_extensions(io: &mut dyn ShellExtIo) -> Result<Vec<ExtInfo>, ShellExt
 }
 
 /// Information about one; `None` — not installed.
-pub fn extension_info(io: &mut dyn ShellExtIo, uuid: &str) -> Result<Option<ExtInfo>, ShellExtError> {
+pub fn extension_info(
+    io: &mut dyn ShellExtIo,
+    uuid: &str,
+) -> Result<Option<ExtInfo>, ShellExtError> {
     require_shell(io)?;
     let raw = io.info(uuid).map_err(|f| failure(io, f, false))?;
     Ok(ExtInfo::from_raw(&raw))
@@ -465,7 +483,10 @@ fn installed(io: &mut dyn ShellExtIo, uuid: &str) -> Result<ExtInfo, ShellExtErr
 
 /// Install through the shell: its confirmation dialog, its download, starting
 /// immediately. Called from a worker thread — waits up to [`INSTALL_TIMEOUT`].
-pub fn install_remote(io: &mut dyn ShellExtIo, uuid: &str) -> Result<InstallOutcome, ShellExtError> {
+pub fn install_remote(
+    io: &mut dyn ShellExtIo,
+    uuid: &str,
+) -> Result<InstallOutcome, ShellExtError> {
     check_uuid(uuid)?;
     require_shell(io)?;
     if io.shell_setting_bool(ALLOW_INSTALL_KEY) == Some(false) {
@@ -503,10 +524,16 @@ pub fn set_enabled(io: &mut dyn ShellExtIo, uuid: &str, on: bool) -> Result<(), 
     if on && !info.is_system && io.user_extensions_enabled().ok() == Some(false) {
         return Err(ShellExtError::UserExtensionsDisabled);
     }
-    let r = if on { io.enable(uuid) } else { io.disable(uuid) };
+    let r = if on {
+        io.enable(uuid)
+    } else {
+        io.disable(uuid)
+    };
     match r {
         Ok(true) => Ok(()),
-        Ok(false) if on && !info.is_system && io.shell_setting_bool(DISABLE_USER_KEY) == Some(true) => {
+        Ok(false)
+            if on && !info.is_system && io.shell_setting_bool(DISABLE_USER_KEY) == Some(true) =>
+        {
             Err(ShellExtError::UserExtensionsDisabled)
         }
         Ok(false) => Err(ShellExtError::Refused),
@@ -516,7 +543,11 @@ pub fn set_enabled(io: &mut dyn ShellExtIo, uuid: &str, on: bool) -> Result<(), 
 
 /// Open the extension's settings window: `OpenExtensionPrefs`, on refusal the
 /// old `LaunchExtensionPrefs`, on refusal `gnome-extensions prefs`.
-pub fn open_prefs(io: &mut dyn ShellExtIo, uuid: &str, parent_window: &str) -> Result<(), ShellExtError> {
+pub fn open_prefs(
+    io: &mut dyn ShellExtIo,
+    uuid: &str,
+    parent_window: &str,
+) -> Result<(), ShellExtError> {
     check_uuid(uuid)?;
     let mut last = None;
     if io.shell_running() {
@@ -539,7 +570,11 @@ pub fn open_prefs(io: &mut dyn ShellExtIo, uuid: &str, parent_window: &str) -> R
     if !io.which(GNOME_EXTENSIONS_BIN) {
         return Err(last.unwrap_or(ShellExtError::ShellNotRunning));
     }
-    let argv = [GNOME_EXTENSIONS_BIN.to_string(), "prefs".into(), uuid.to_string()];
+    let argv = [
+        GNOME_EXTENSIONS_BIN.to_string(),
+        "prefs".into(),
+        uuid.to_string(),
+    ];
     match io.run(&argv) {
         Ok(out) if out.success => Ok(()),
         Ok(out) => Err(ShellExtError::Bus(out.text.trim().to_string())),
@@ -581,7 +616,9 @@ pub fn detect_shell_version(io: &mut dyn ShellExtIo) -> Option<String> {
     if !io.which("gnome-shell") {
         return None;
     }
-    let out = io.run(&["gnome-shell".to_string(), "--version".to_string()]).ok()?;
+    let out = io
+        .run(&["gnome-shell".to_string(), "--version".to_string()])
+        .ok()?;
     if !out.success {
         return None;
     }
@@ -593,19 +630,24 @@ pub fn detect_shell_version(io: &mut dyn ShellExtIo) -> Option<String> {
 pub fn version_from_output(text: &str) -> Option<String> {
     text.lines().find_map(|l| {
         let v = l.trim().strip_prefix("GNOME Shell ")?.trim();
-        v.chars().next().is_some_and(|c| c.is_ascii_digit()).then(|| v.to_string())
+        v.chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_digit())
+            .then(|| v.to_string())
     })
 }
 
 /// The global "User extensions" switch.
 pub fn user_extensions_enabled(io: &mut dyn ShellExtIo) -> Result<bool, ShellExtError> {
     require_shell(io)?;
-    io.user_extensions_enabled().map_err(|f| failure(io, f, false))
+    io.user_extensions_enabled()
+        .map_err(|f| failure(io, f, false))
 }
 
 pub fn set_user_extensions_enabled(io: &mut dyn ShellExtIo, on: bool) -> Result<(), ShellExtError> {
     require_shell(io)?;
-    io.set_user_extensions_enabled(on).map_err(|f| failure(io, f, false))
+    io.set_user_extensions_enabled(on)
+        .map_err(|f| failure(io, f, false))
 }
 
 // ── Fallback path: a release zip without the shell ───────────────────────
@@ -623,7 +665,10 @@ pub struct ZipCheck {
 /// with the expected uuid; executable files (ELF) are forbidden — a GNOME
 /// extension does not need them, and the site does not accept such; limits on
 /// size and number of entries.
-pub fn check_extension_zip(zip_path: &Path, expected_uuid: &str) -> Result<ZipCheck, ShellExtError> {
+pub fn check_extension_zip(
+    zip_path: &Path,
+    expected_uuid: &str,
+) -> Result<ZipCheck, ShellExtError> {
     use crate::rxn_manifest::{scan_executables, ArchiveFile, ExecClass};
     check_uuid(expected_uuid)?;
     let bad = |m: String| ShellExtError::BadArchive(m);
@@ -657,13 +702,23 @@ pub fn check_extension_zip(zip_path: &Path, expected_uuid: &str) -> Result<ZipCh
         let path = name.trim_start_matches("./").to_string();
         if path == "metadata.json" {
             let mut buf = Vec::new();
-            (&mut entry).take(1024 * 1024).read_to_end(&mut buf).map_err(|e| bad(e.to_string()))?;
-            heads.push((path, buf.iter().take(HEAD_BYTES as usize).copied().collect(), executable));
+            (&mut entry)
+                .take(1024 * 1024)
+                .read_to_end(&mut buf)
+                .map_err(|e| bad(e.to_string()))?;
+            heads.push((
+                path,
+                buf.iter().take(HEAD_BYTES as usize).copied().collect(),
+                executable,
+            ));
             metadata = Some(buf);
             continue;
         }
         let mut head = Vec::new();
-        (&mut entry).take(HEAD_BYTES).read_to_end(&mut head).map_err(|e| bad(e.to_string()))?;
+        (&mut entry)
+            .take(HEAD_BYTES)
+            .read_to_end(&mut head)
+            .map_err(|e| bad(e.to_string()))?;
         heads.push((path, head, executable));
     }
     let meta = metadata.ok_or_else(|| bad(tr("metadata.json is missing")))?;
@@ -671,20 +726,37 @@ pub fn check_extension_zip(zip_path: &Path, expected_uuid: &str) -> Result<ZipCh
         serde_json::from_slice(&meta).map_err(|_| bad(tr("metadata.json is not valid JSON")))?;
     let uuid = json.get("uuid").and_then(|v| v.as_str()).unwrap_or("");
     if uuid != expected_uuid {
-        return Err(bad(trf("the archive belongs to another extension (%1)", &[&uuid])));
+        return Err(bad(trf(
+            "the archive belongs to another extension (%1)",
+            &[&uuid],
+        )));
     }
-    let files: Vec<ArchiveFile> =
-        heads.iter().map(|(p, h, x)| ArchiveFile { path: p, head: h, executable: *x }).collect();
+    let files: Vec<ArchiveFile> = heads
+        .iter()
+        .map(|(p, h, x)| ArchiveFile {
+            path: p,
+            head: h,
+            executable: *x,
+        })
+        .collect();
     let executables = scan_executables(&files);
     if let Some(bin) = executables.iter().find(|f| f.class == ExecClass::Binary) {
-        return Err(bad(trf("the archive contains a program file: %1", &[&bin.path])));
+        return Err(bad(trf(
+            "the archive contains a program file: %1",
+            &[&bin.path],
+        )));
     }
-    Ok(ZipCheck { uuid: uuid.to_string(), executables })
+    Ok(ZipCheck {
+        uuid: uuid.to_string(),
+        executables,
+    })
 }
 
 /// The user extension directory.
 pub fn user_extension_dir(data_home: &str, uuid: &str) -> PathBuf {
-    Path::new(data_home).join("gnome-shell/extensions").join(uuid)
+    Path::new(data_home)
+        .join("gnome-shell/extensions")
+        .join(uuid)
 }
 
 /// Install a downloaded release zip without the shell: archive check →
@@ -715,7 +787,8 @@ pub fn install_zip_offline(
     } else {
         unpack_into(zip_path, &dest)?;
     }
-    let script = crate::de_customization::gnome_extension_enable_script(uuid, &dest.to_string_lossy());
+    let script =
+        crate::de_customization::gnome_extension_enable_script(uuid, &dest.to_string_lossy());
     match io.run(&["sh".to_string(), "-c".into(), script]) {
         Ok(out) if out.success => Ok(InstallOutcome::InstalledNextLogin),
         Ok(out) => Err(ShellExtError::Offline(out.text.trim().to_string())),
@@ -728,9 +801,14 @@ pub fn install_zip_offline(
 /// extension.
 fn unpack_into(zip_path: &Path, dest: &Path) -> Result<(), ShellExtError> {
     let off = |e: String| ShellExtError::Offline(e);
-    let parent = dest.parent().ok_or_else(|| off(dest.display().to_string()))?;
+    let parent = dest
+        .parent()
+        .ok_or_else(|| off(dest.display().to_string()))?;
     std::fs::create_dir_all(parent).map_err(|e| off(e.to_string()))?;
-    let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = dest
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let staging = parent.join(format!(".{name}.rexon-new"));
     let _ = std::fs::remove_dir_all(&staging);
     if let Err(e) = crate::ext_utils::safe_zip_extract(zip_path, &staging) {
@@ -786,7 +864,14 @@ impl LiveShell {
 
     fn property(&mut self, name: &str) -> Result<zbus::zvariant::OwnedValue, BusFailure> {
         let conn = self.conn()?;
-        call_on(conn, BUS_NAME, OBJECT_PATH, "org.freedesktop.DBus.Properties", "Get", &(INTERFACE, name))
+        call_on(
+            conn,
+            BUS_NAME,
+            OBJECT_PATH,
+            "org.freedesktop.DBus.Properties",
+            "Get",
+            &(INTERFACE, name),
+        )
     }
 }
 
@@ -802,8 +887,13 @@ where
     B: serde::Serialize + zbus::zvariant::DynamicType,
     R: for<'d> serde::Deserialize<'d> + zbus::zvariant::Type,
 {
-    let reply = conn.call_method(Some(dest), path, Some(iface), method, body).map_err(bus_failure)?;
-    reply.body().deserialize::<R>().map_err(|e| BusFailure::Other(e.to_string()))
+    let reply = conn
+        .call_method(Some(dest), path, Some(iface), method, body)
+        .map_err(bus_failure)?;
+    reply
+        .body()
+        .deserialize::<R>()
+        .map_err(|e| BusFailure::Other(e.to_string()))
 }
 
 /// zbus error → [`BusFailure`].
@@ -812,14 +902,20 @@ fn bus_failure(e: zbus::Error) -> BusFailure {
         zbus::Error::MethodError(name, detail, _) => {
             let name = name.as_str().to_string();
             match name.as_str() {
-                "org.freedesktop.DBus.Error.ServiceUnknown" | "org.freedesktop.DBus.Error.NameHasNoOwner" => {
-                    BusFailure::NoShell
+                "org.freedesktop.DBus.Error.ServiceUnknown"
+                | "org.freedesktop.DBus.Error.NameHasNoOwner" => BusFailure::NoShell,
+                "org.freedesktop.DBus.Error.NoReply" | "org.freedesktop.DBus.Error.Timeout" => {
+                    BusFailure::Timeout
                 }
-                "org.freedesktop.DBus.Error.NoReply" | "org.freedesktop.DBus.Error.Timeout" => BusFailure::Timeout,
-                _ => BusFailure::Method { message: detail.unwrap_or_else(|| name.clone()), name },
+                _ => BusFailure::Method {
+                    message: detail.unwrap_or_else(|| name.clone()),
+                    name,
+                },
             }
         }
-        zbus::Error::InputOutput(io) if io.kind() == std::io::ErrorKind::TimedOut => BusFailure::Timeout,
+        zbus::Error::InputOutput(io) if io.kind() == std::io::ErrorKind::TimedOut => {
+            BusFailure::Timeout
+        }
         other => BusFailure::Other(other.to_string()),
     }
 }
@@ -881,13 +977,17 @@ impl ShellExtIo for LiveShell {
     }
 
     fn list(&mut self) -> Result<BTreeMap<String, RawInfo>, BusFailure> {
-        type Reply = std::collections::HashMap<String, std::collections::HashMap<String, zbus::zvariant::OwnedValue>>;
+        type Reply = std::collections::HashMap<
+            String,
+            std::collections::HashMap<String, zbus::zvariant::OwnedValue>,
+        >;
         let r: Reply = self.call("ListExtensions", &())?;
         Ok(r.into_iter().map(|(k, v)| (k, raw_of(v))).collect())
     }
 
     fn info(&mut self, uuid: &str) -> Result<RawInfo, BusFailure> {
-        let r: std::collections::HashMap<String, zbus::zvariant::OwnedValue> = self.call("GetExtensionInfo", &(uuid,))?;
+        let r: std::collections::HashMap<String, zbus::zvariant::OwnedValue> =
+            self.call("GetExtensionInfo", &(uuid,))?;
         Ok(raw_of(r))
     }
 
@@ -898,7 +998,14 @@ impl ShellExtIo for LiveShell {
     fn install_remote(&mut self, uuid: &str, timeout: Duration) -> Result<String, BusFailure> {
         // A separate connection with a long timeout: the shared one stays fast.
         let conn = Self::connect(timeout)?;
-        call_on(&conn, BUS_NAME, OBJECT_PATH, INTERFACE, "InstallRemoteExtension", &(uuid,))
+        call_on(
+            &conn,
+            BUS_NAME,
+            OBJECT_PATH,
+            INTERFACE,
+            "InstallRemoteExtension",
+            &(uuid,),
+        )
     }
 
     fn uninstall(&mut self, uuid: &str) -> Result<bool, BusFailure> {
@@ -913,8 +1020,14 @@ impl ShellExtIo for LiveShell {
         self.call("DisableExtension", &(uuid,))
     }
 
-    fn open_prefs(&mut self, uuid: &str, parent_window: &str, modal: bool) -> Result<(), BusFailure> {
-        let mut options: std::collections::HashMap<&str, zbus::zvariant::Value<'_>> = std::collections::HashMap::new();
+    fn open_prefs(
+        &mut self,
+        uuid: &str,
+        parent_window: &str,
+        modal: bool,
+    ) -> Result<(), BusFailure> {
+        let mut options: std::collections::HashMap<&str, zbus::zvariant::Value<'_>> =
+            std::collections::HashMap::new();
         options.insert("modal", zbus::zvariant::Value::from(modal));
         self.call("OpenExtensionPrefs", &(uuid, parent_window, options))
     }
@@ -939,7 +1052,9 @@ impl ShellExtIo for LiveShell {
         let v = self.property("UserExtensionsEnabled")?;
         match field_of(&v) {
             Field::Bool(b) => Ok(b),
-            other => Err(BusFailure::Other(format!("UserExtensionsEnabled: {other:?}"))),
+            other => Err(BusFailure::Other(format!(
+                "UserExtensionsEnabled: {other:?}"
+            ))),
         }
     }
 
@@ -951,12 +1066,19 @@ impl ShellExtIo for LiveShell {
             OBJECT_PATH,
             "org.freedesktop.DBus.Properties",
             "Set",
-            &(INTERFACE, "UserExtensionsEnabled", zbus::zvariant::Value::from(on)),
+            &(
+                INTERFACE,
+                "UserExtensionsEnabled",
+                zbus::zvariant::Value::from(on),
+            ),
         )
     }
 
     fn shell_setting_bool(&mut self, key: &str) -> Option<bool> {
-        let out = std::process::Command::new("gsettings").args(["get", SHELL_SCHEMA, key]).output().ok()?;
+        let out = std::process::Command::new("gsettings")
+            .args(["get", SHELL_SCHEMA, key])
+            .output()
+            .ok()?;
         match String::from_utf8_lossy(&out.stdout).trim() {
             "true" if out.status.success() => Some(true),
             "false" if out.status.success() => Some(false),
@@ -969,11 +1091,19 @@ impl ShellExtIo for LiveShell {
     }
 
     fn run(&mut self, argv: &[String]) -> Result<CmdOutput, String> {
-        let (prog, args) = argv.split_first().ok_or_else(|| "пустая команда".to_string())?;
-        let out = std::process::Command::new(prog).args(args).output().map_err(|e| format!("{prog}: {e}"))?;
+        let (prog, args) = argv
+            .split_first()
+            .ok_or_else(|| "пустая команда".to_string())?;
+        let out = std::process::Command::new(prog)
+            .args(args)
+            .output()
+            .map_err(|e| format!("{prog}: {e}"))?;
         let mut text = String::from_utf8_lossy(&out.stderr).into_owned();
         text.push_str(&String::from_utf8_lossy(&out.stdout));
-        Ok(CmdOutput { success: out.status.success(), text })
+        Ok(CmdOutput {
+            success: out.status.success(),
+            text,
+        })
     }
 }
 
@@ -1003,7 +1133,13 @@ mod tests {
 
     impl FakeShell {
         fn up() -> Self {
-            FakeShell { running: true, action_ok: true, user_enabled: true, run_ok: true, ..Default::default() }
+            FakeShell {
+                running: true,
+                action_ok: true,
+                user_enabled: true,
+                run_ok: true,
+                ..Default::default()
+            }
         }
         fn with(mut self, raw: RawInfo) -> Self {
             let uuid = field_str(&raw, "uuid");
@@ -1028,8 +1164,11 @@ mod tests {
             Ok(vec![format!("TypeError in {uuid}")])
         }
         fn install_remote(&mut self, uuid: &str, timeout: Duration) -> Result<String, BusFailure> {
-            self.calls.push(format!("install {uuid} {}", timeout.as_secs()));
-            self.install_reply.clone().unwrap_or(Ok(INSTALL_SUCCESSFUL.into()))
+            self.calls
+                .push(format!("install {uuid} {}", timeout.as_secs()));
+            self.install_reply
+                .clone()
+                .unwrap_or(Ok(INSTALL_SUCCESSFUL.into()))
         }
         fn uninstall(&mut self, uuid: &str) -> Result<bool, BusFailure> {
             self.calls.push(format!("uninstall {uuid}"));
@@ -1046,14 +1185,21 @@ mod tests {
         fn open_prefs(&mut self, uuid: &str, _p: &str, _m: bool) -> Result<(), BusFailure> {
             self.calls.push(format!("open {uuid}"));
             if self.open_fails {
-                Err(BusFailure::Method { name: "org.freedesktop.DBus.Error.UnknownMethod".into(), message: "x".into() })
+                Err(BusFailure::Method {
+                    name: "org.freedesktop.DBus.Error.UnknownMethod".into(),
+                    message: "x".into(),
+                })
             } else {
                 Ok(())
             }
         }
         fn launch_prefs(&mut self, uuid: &str) -> Result<(), BusFailure> {
             self.calls.push(format!("launch {uuid}"));
-            if self.launch_fails { Err(BusFailure::Other("нет".into())) } else { Ok(()) }
+            if self.launch_fails {
+                Err(BusFailure::Other("нет".into()))
+            } else {
+                Ok(())
+            }
         }
         fn check_for_updates(&mut self) -> Result<(), BusFailure> {
             self.calls.push("updates".into());
@@ -1080,29 +1226,57 @@ mod tests {
             cmd == GNOME_EXTENSIONS_BIN && self.have_tool
         }
         fn run(&mut self, argv: &[String]) -> Result<CmdOutput, String> {
-            self.calls.push(format!("run {}", argv[..argv.len().min(3)].join(" ")));
-            Ok(CmdOutput { success: self.run_ok, text: if self.run_ok { String::new() } else { "сбой\n".into() } })
+            self.calls
+                .push(format!("run {}", argv[..argv.len().min(3)].join(" ")));
+            Ok(CmdOutput {
+                success: self.run_ok,
+                text: if self.run_ok {
+                    String::new()
+                } else {
+                    "сбой\n".into()
+                },
+            })
         }
     }
 
     #[test]
     fn shell_version_from_bus_or_command() {
         // The shell is running — the version comes from the bus.
-        assert_eq!(detect_shell_version(&mut FakeShell::up()).as_deref(), Some("51.1"));
+        assert_eq!(
+            detect_shell_version(&mut FakeShell::up()).as_deref(),
+            Some("51.1")
+        );
         // No shell and no gnome-shell program — there is no GNOME here.
-        let mut none = FakeShell { running: false, ..FakeShell::up() };
+        let mut none = FakeShell {
+            running: false,
+            ..FakeShell::up()
+        };
         assert_eq!(detect_shell_version(&mut none), None);
         // Output of `gnome-shell --version`, including with stderr noise.
-        assert_eq!(version_from_output("GNOME Shell 51.1
-").as_deref(), Some("51.1"));
         assert_eq!(
-            version_from_output("Gjs-WARNING: что-то
+            version_from_output(
+                "GNOME Shell 51.1
+"
+            )
+            .as_deref(),
+            Some("51.1")
+        );
+        assert_eq!(
+            version_from_output(
+                "Gjs-WARNING: что-то
 GNOME Shell 50.beta
-").as_deref(),
+"
+            )
+            .as_deref(),
             Some("50.beta")
         );
-        assert_eq!(version_from_output("GNOME Shell
-"), None);
+        assert_eq!(
+            version_from_output(
+                "GNOME Shell
+"
+            ),
+            None
+        );
         assert_eq!(version_from_output(""), None);
     }
 
@@ -1112,17 +1286,28 @@ GNOME Shell 50.beta
         let mut m = RawInfo::new();
         m.insert("uuid".into(), Field::Str(uuid.into()));
         m.insert("name".into(), Field::Str("Sample".into()));
-        m.insert("description".into(), Field::Str("Synthetic extension".into()));
+        m.insert(
+            "description".into(),
+            Field::Str("Synthetic extension".into()),
+        );
         m.insert("state".into(), Field::Num(state));
         m.insert("type".into(), Field::Num(kind));
         m.insert("enabled".into(), Field::Bool(state == 1.0));
-        m.insert("path".into(), Field::Str(format!("/home/u/.local/share/gnome-shell/extensions/{uuid}")));
+        m.insert(
+            "path".into(),
+            Field::Str(format!(
+                "/home/u/.local/share/gnome-shell/extensions/{uuid}"
+            )),
+        );
         m.insert("error".into(), Field::Str(String::new()));
         m.insert("hasPrefs".into(), Field::Bool(true));
         m.insert("hasUpdate".into(), Field::Bool(false));
         m.insert("canChange".into(), Field::Bool(true));
         m.insert("version".into(), Field::Num(6.0));
-        m.insert("shell-version".into(), Field::List(vec!["50".into(), "51".into()]));
+        m.insert(
+            "shell-version".into(),
+            Field::List(vec!["50".into(), "51".into()]),
+        );
         m.insert("sessionModes".into(), Field::List(vec!["user".into()]));
         m
     }
@@ -1138,7 +1323,10 @@ GNOME Shell 50.beta
     fn parses_shell_dictionary() {
         let mut r = raw(U, 1.0, 2.0);
         r.insert("version-name".into(), Field::Str("0.4.5".into()));
-        r.insert("donations".into(), Field::Map([("github".to_string(), "someone".to_string())].into()));
+        r.insert(
+            "donations".into(),
+            Field::Map([("github".to_string(), "someone".to_string())].into()),
+        );
         let e = ExtInfo::from_raw(&r).unwrap();
         assert_eq!(e.uuid, U);
         assert_eq!(e.state, ExtState::Active);
@@ -1147,7 +1335,10 @@ GNOME Shell 50.beta
         assert_eq!(e.display_version(), "0.4.5");
         assert_eq!(e.shell_versions, vec!["50", "51"]);
         assert_eq!(e.session_modes, vec!["user"]);
-        assert_eq!(e.donations.get("github").map(String::as_str), Some("someone"));
+        assert_eq!(
+            e.donations.get("github").map(String::as_str),
+            Some("someone")
+        );
     }
 
     #[test]
@@ -1155,7 +1346,10 @@ GNOME Shell 50.beta
         assert_eq!(ExtInfo::from_raw(&RawInfo::new()), None);
         let mut io = FakeShell::up();
         assert_eq!(extension_info(&mut io, U).unwrap(), None);
-        assert_eq!(set_enabled(&mut io, U, true), Err(ShellExtError::NotInstalled));
+        assert_eq!(
+            set_enabled(&mut io, U, true),
+            Err(ShellExtError::NotInstalled)
+        );
     }
 
     #[test]
@@ -1163,7 +1357,10 @@ GNOME Shell 50.beta
         let mut r = RawInfo::new();
         r.insert("uuid".into(), Field::Str(U.into()));
         r.insert("state".into(), Field::Num(1.0));
-        r.insert("session-modes".into(), Field::List(vec!["unlock-dialog".into()]));
+        r.insert(
+            "session-modes".into(),
+            Field::List(vec!["unlock-dialog".into()]),
+        );
         let e = ExtInfo::from_raw(&r).unwrap();
         assert_eq!(e.name, U, "без имени — uuid");
         assert!(e.enabled, "без enabled — по состоянию");
@@ -1181,8 +1378,12 @@ GNOME Shell 50.beta
         assert!(ExtState::Error.is_problem() && ExtState::OutOfDate.is_problem());
         assert!(!ExtState::Active.is_problem());
         assert_eq!(ExtState::from_code(4).key(), "out-of-date");
-        let e = ExtInfo::from_raw(&set(raw(U, 3.0, 2.0), "error", Field::Str("boom".into()))).unwrap();
-        assert_eq!((e.state, e.error.as_str(), e.enabled), (ExtState::Error, "boom", false));
+        let e =
+            ExtInfo::from_raw(&set(raw(U, 3.0, 2.0), "error", Field::Str("boom".into()))).unwrap();
+        assert_eq!(
+            (e.state, e.error.as_str(), e.enabled),
+            (ExtState::Error, "boom", false)
+        );
         assert!(ExtInfo::from_raw(&raw(U, 1.0, 1.0)).unwrap().is_system);
     }
 
@@ -1194,14 +1395,19 @@ GNOME Shell 50.beta
 
     #[test]
     fn list_and_pending_updates() {
-        let mut io = FakeShell::up()
-            .with(raw(U, 1.0, 2.0))
-            .with(set(raw("b@example.org", 2.0, 2.0), "hasUpdate", Field::Bool(true)));
+        let mut io = FakeShell::up().with(raw(U, 1.0, 2.0)).with(set(
+            raw("b@example.org", 2.0, 2.0),
+            "hasUpdate",
+            Field::Bool(true),
+        ));
         io.exts.insert("junk".into(), RawInfo::new());
         let list = list_extensions(&mut io).unwrap();
         assert_eq!(list.len(), 2);
         assert_eq!(pending_updates(&list), 1);
-        assert_eq!(extension_errors(&mut io, U).unwrap(), vec![format!("TypeError in {U}")]);
+        assert_eq!(
+            extension_errors(&mut io, U).unwrap(),
+            vec![format!("TypeError in {U}")]
+        );
         check_for_updates(&mut io).unwrap();
         assert!(io.calls.contains(&"updates".to_string()));
         assert_eq!(shell_version(&mut io).unwrap(), "51.1");
@@ -1209,71 +1415,152 @@ GNOME Shell 50.beta
 
     #[test]
     fn no_shell_is_explained() {
-        let mut io = FakeShell { running: false, ..FakeShell::up() };
-        assert_eq!(list_extensions(&mut io), Err(ShellExtError::ShellNotRunning));
-        assert_eq!(install_remote(&mut io, U), Err(ShellExtError::ShellNotRunning));
+        let mut io = FakeShell {
+            running: false,
+            ..FakeShell::up()
+        };
+        assert_eq!(
+            list_extensions(&mut io),
+            Err(ShellExtError::ShellNotRunning)
+        );
+        assert_eq!(
+            install_remote(&mut io, U),
+            Err(ShellExtError::ShellNotRunning)
+        );
         assert!(io.calls.is_empty(), "на шину не ходили");
-        assert!(ShellExtError::ShellNotRunning.message().contains("isn't running"));
+        assert!(ShellExtError::ShellNotRunning
+            .message()
+            .contains("isn't running"));
     }
 
     #[test]
     fn install_successful_and_cancelled() {
         let mut io = FakeShell::up();
         assert_eq!(install_remote(&mut io, U), Ok(InstallOutcome::Installed));
-        assert_eq!(io.calls, vec![format!("install {U} {}", INSTALL_TIMEOUT.as_secs())]);
-        assert!(INSTALL_TIMEOUT >= Duration::from_secs(120), "ждём минуты, а не секунды");
+        assert_eq!(
+            io.calls,
+            vec![format!("install {U} {}", INSTALL_TIMEOUT.as_secs())]
+        );
+        assert!(
+            INSTALL_TIMEOUT >= Duration::from_secs(120),
+            "ждём минуты, а не секунды"
+        );
         io.install_reply = Some(Ok(INSTALL_CANCELLED.into()));
-        assert_eq!(install_remote(&mut io, U), Ok(InstallOutcome::Cancelled), "«Отмена» — не ошибка");
+        assert_eq!(
+            install_remote(&mut io, U),
+            Ok(InstallOutcome::Cancelled),
+            "«Отмена» — не ошибка"
+        );
         io.install_reply = Some(Ok("weird".into()));
-        assert_eq!(install_remote(&mut io, U), Err(ShellExtError::Bus("weird".into())));
+        assert_eq!(
+            install_remote(&mut io, U),
+            Err(ShellExtError::Bus("weird".into()))
+        );
     }
 
     #[test]
     fn install_refusals() {
-        let mut io = FakeShell { allow_install: Some(false), ..FakeShell::up() };
-        assert_eq!(install_remote(&mut io, U), Err(ShellExtError::InstallForbidden));
+        let mut io = FakeShell {
+            allow_install: Some(false),
+            ..FakeShell::up()
+        };
+        assert_eq!(
+            install_remote(&mut io, U),
+            Err(ShellExtError::InstallForbidden)
+        );
         assert!(io.calls.is_empty(), "запрет виден до вызова");
-        assert!(ShellExtError::InstallForbidden.message().contains("forbidden"));
+        assert!(ShellExtError::InstallForbidden
+            .message()
+            .contains("forbidden"));
 
         let mut io = FakeShell::up();
         io.install_reply = Some(Err(BusFailure::Timeout));
         assert_eq!(install_remote(&mut io, U), Err(ShellExtError::Timeout));
-        io.install_reply = Some(Err(BusFailure::Method { name: "org.gnome.Shell.ExtensionError".into(), message: "404".into() }));
-        assert_eq!(install_remote(&mut io, U), Err(ShellExtError::Bus("404".into())));
+        io.install_reply = Some(Err(BusFailure::Method {
+            name: "org.gnome.Shell.ExtensionError".into(),
+            message: "404".into(),
+        }));
+        assert_eq!(
+            install_remote(&mut io, U),
+            Err(ShellExtError::Bus("404".into()))
+        );
         io.disable_user = Some(true);
-        assert_eq!(install_remote(&mut io, U), Err(ShellExtError::UserExtensionsDisabled));
+        assert_eq!(
+            install_remote(&mut io, U),
+            Err(ShellExtError::UserExtensionsDisabled)
+        );
         io.install_reply = Some(Err(BusFailure::NoShell));
-        assert_eq!(install_remote(&mut io, U), Err(ShellExtError::ShellNotRunning), "оболочка ушла посреди");
+        assert_eq!(
+            install_remote(&mut io, U),
+            Err(ShellExtError::ShellNotRunning),
+            "оболочка ушла посреди"
+        );
 
-        assert_eq!(install_remote(&mut io, "../evil"), Err(ShellExtError::BadUuid("../evil".into())));
+        assert_eq!(
+            install_remote(&mut io, "../evil"),
+            Err(ShellExtError::BadUuid("../evil".into()))
+        );
     }
 
     #[test]
     fn uninstall_rules() {
-        let mut io = FakeShell::up().with(raw(U, 1.0, 2.0)).with(raw("sys@example.org", 1.0, 1.0));
+        let mut io = FakeShell::up()
+            .with(raw(U, 1.0, 2.0))
+            .with(raw("sys@example.org", 1.0, 1.0));
         assert_eq!(uninstall(&mut io, U), Ok(()));
-        assert_eq!(uninstall(&mut io, "sys@example.org"), Err(ShellExtError::SystemExtension));
-        assert_eq!(uninstall(&mut io, "none@example.org"), Err(ShellExtError::NotInstalled));
+        assert_eq!(
+            uninstall(&mut io, "sys@example.org"),
+            Err(ShellExtError::SystemExtension)
+        );
+        assert_eq!(
+            uninstall(&mut io, "none@example.org"),
+            Err(ShellExtError::NotInstalled)
+        );
         io.action_ok = false;
         assert_eq!(uninstall(&mut io, U), Err(ShellExtError::Refused));
-        assert_eq!(io.calls.iter().filter(|c| c.starts_with("uninstall")).count(), 2);
+        assert_eq!(
+            io.calls
+                .iter()
+                .filter(|c| c.starts_with("uninstall"))
+                .count(),
+            2
+        );
     }
 
     #[test]
     fn enable_disable_rules() {
-        let mut io = FakeShell::up().with(raw(U, 2.0, 2.0)).with(set(raw("lock@example.org", 1.0, 2.0), "canChange", Field::Bool(false)));
+        let mut io = FakeShell::up().with(raw(U, 2.0, 2.0)).with(set(
+            raw("lock@example.org", 1.0, 2.0),
+            "canChange",
+            Field::Bool(false),
+        ));
         assert_eq!(set_enabled(&mut io, U, true), Ok(()));
         assert_eq!(set_enabled(&mut io, U, false), Ok(()));
-        assert_eq!(set_enabled(&mut io, "lock@example.org", false), Err(ShellExtError::Locked));
+        assert_eq!(
+            set_enabled(&mut io, "lock@example.org", false),
+            Err(ShellExtError::Locked)
+        );
         io.user_enabled = false;
-        assert_eq!(set_enabled(&mut io, U, true), Err(ShellExtError::UserExtensionsDisabled));
-        assert_eq!(set_enabled(&mut io, U, false), Ok(()), "выключить можно и так");
+        assert_eq!(
+            set_enabled(&mut io, U, true),
+            Err(ShellExtError::UserExtensionsDisabled)
+        );
+        assert_eq!(
+            set_enabled(&mut io, U, false),
+            Ok(()),
+            "выключить можно и так"
+        );
         io.user_enabled = true;
         io.action_ok = false;
         assert_eq!(set_enabled(&mut io, U, true), Err(ShellExtError::Refused));
         io.disable_user = Some(true);
-        assert_eq!(set_enabled(&mut io, U, true), Err(ShellExtError::UserExtensionsDisabled));
-        assert!(ShellExtError::UserExtensionsDisabled.message().contains("turned off"));
+        assert_eq!(
+            set_enabled(&mut io, U, true),
+            Err(ShellExtError::UserExtensionsDisabled)
+        );
+        assert!(ShellExtError::UserExtensionsDisabled
+            .message()
+            .contains("turned off"));
     }
 
     #[test]
@@ -1293,23 +1580,47 @@ GNOME Shell 50.beta
         io.open_fails = true;
         io.calls.clear();
         open_prefs(&mut io, U, "").unwrap();
-        assert_eq!(io.calls, vec![format!("info {U}"), format!("open {U}"), format!("launch {U}")]);
+        assert_eq!(
+            io.calls,
+            vec![
+                format!("info {U}"),
+                format!("open {U}"),
+                format!("launch {U}")
+            ]
+        );
 
         io.launch_fails = true;
-        assert_eq!(open_prefs(&mut io, U, ""), Err(ShellExtError::Bus("нет".into())), "утилиты нет — последняя ошибка");
+        assert_eq!(
+            open_prefs(&mut io, U, ""),
+            Err(ShellExtError::Bus("нет".into())),
+            "утилиты нет — последняя ошибка"
+        );
         io.have_tool = true;
         io.calls.clear();
         open_prefs(&mut io, U, "").unwrap();
-        assert_eq!(io.calls.last().unwrap(), &format!("run gnome-extensions prefs {U}"));
+        assert_eq!(
+            io.calls.last().unwrap(),
+            &format!("run gnome-extensions prefs {U}")
+        );
 
         let mut io = FakeShell::up().with(set(raw(U, 1.0, 2.0), "hasPrefs", Field::Bool(false)));
         assert_eq!(open_prefs(&mut io, U, ""), Err(ShellExtError::NoPrefs));
 
-        let mut io = FakeShell { running: false, have_tool: true, ..FakeShell::up() };
+        let mut io = FakeShell {
+            running: false,
+            have_tool: true,
+            ..FakeShell::up()
+        };
         open_prefs(&mut io, U, "").unwrap();
         assert_eq!(io.calls, vec![format!("run gnome-extensions prefs {U}")]);
-        let mut io = FakeShell { running: false, ..FakeShell::up() };
-        assert_eq!(open_prefs(&mut io, U, ""), Err(ShellExtError::ShellNotRunning));
+        let mut io = FakeShell {
+            running: false,
+            ..FakeShell::up()
+        };
+        assert_eq!(
+            open_prefs(&mut io, U, ""),
+            Err(ShellExtError::ShellNotRunning)
+        );
     }
 
     // ── release zip ──
@@ -1328,7 +1639,8 @@ GNOME Shell 50.beta
         let path = dir.join("ext.zip");
         let mut w = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
         for (name, data) in files {
-            w.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            w.start_file(*name, zip::write::SimpleFileOptions::default())
+                .unwrap();
             w.write_all(data).unwrap();
         }
         w.finish().unwrap();
@@ -1343,7 +1655,14 @@ GNOME Shell 50.beta
     fn zip_check_accepts_plain_extension() {
         let d = tmp_dir("ok");
         let m = meta(U);
-        let z = make_zip(&d, &[("metadata.json", &m), ("extension.js", b"export default class {}"), ("schemas/a.xml", b"<x/>")]);
+        let z = make_zip(
+            &d,
+            &[
+                ("metadata.json", &m),
+                ("extension.js", b"export default class {}"),
+                ("schemas/a.xml", b"<x/>"),
+            ],
+        );
         let c = check_extension_zip(&z, U).unwrap();
         assert_eq!(c.uuid, U);
         assert_eq!(c.executables.len(), 1, "JavaScript найден, но он — норма");
@@ -1365,14 +1684,23 @@ GNOME Shell 50.beta
         for files in cases {
             let z = make_zip(&d, &files);
             assert!(
-                matches!(check_extension_zip(&z, U), Err(ShellExtError::BadArchive(_))),
+                matches!(
+                    check_extension_zip(&z, U),
+                    Err(ShellExtError::BadArchive(_))
+                ),
                 "{:?}",
                 files.iter().map(|f| f.0).collect::<Vec<_>>()
             );
         }
         std::fs::write(d.join("ext.zip"), b"not a zip").unwrap();
-        assert!(matches!(check_extension_zip(&d.join("ext.zip"), U), Err(ShellExtError::BadArchive(_))));
-        assert_eq!(check_extension_zip(&d.join("ext.zip"), "bad"), Err(ShellExtError::BadUuid("bad".into())));
+        assert!(matches!(
+            check_extension_zip(&d.join("ext.zip"), U),
+            Err(ShellExtError::BadArchive(_))
+        ));
+        assert_eq!(
+            check_extension_zip(&d.join("ext.zip"), "bad"),
+            Err(ShellExtError::BadUuid("bad".into()))
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -1381,21 +1709,40 @@ GNOME Shell 50.beta
         let d = tmp_dir("tool");
         let m = meta(U);
         let z = make_zip(&d, &[("metadata.json", &m), ("extension.js", b"x")]);
-        let mut io = FakeShell { running: false, have_tool: true, ..FakeShell::up() };
+        let mut io = FakeShell {
+            running: false,
+            have_tool: true,
+            ..FakeShell::up()
+        };
         let data = d.join("data");
-        assert_eq!(install_zip_offline(&mut io, &z, U, &data.to_string_lossy()), Ok(InstallOutcome::InstalledNextLogin));
-        assert_eq!(io.calls, vec!["run gnome-extensions install --force".to_string(), "run sh -c meta=".to_string() + &enable_head(&data)]);
+        assert_eq!(
+            install_zip_offline(&mut io, &z, U, &data.to_string_lossy()),
+            Ok(InstallOutcome::InstalledNextLogin)
+        );
+        assert_eq!(
+            io.calls,
+            vec![
+                "run gnome-extensions install --force".to_string(),
+                "run sh -c meta=".to_string() + &enable_head(&data)
+            ]
+        );
         assert!(!data.exists(), "файлы кладёт утилита, не мы");
 
         io.run_ok = false;
-        assert_eq!(install_zip_offline(&mut io, &z, U, &data.to_string_lossy()), Err(ShellExtError::Offline("сбой".into())));
+        assert_eq!(
+            install_zip_offline(&mut io, &z, U, &data.to_string_lossy()),
+            Err(ShellExtError::Offline("сбой".into()))
+        );
         assert!(next_login_note().contains("next time"));
         let _ = std::fs::remove_dir_all(&d);
     }
 
     /// Start of the third word in the `run sh -c <script>` log — up to the line break.
     fn enable_head(data: &Path) -> String {
-        let s = crate::de_customization::gnome_extension_enable_script(U, &user_extension_dir(&data.to_string_lossy(), U).to_string_lossy());
+        let s = crate::de_customization::gnome_extension_enable_script(
+            U,
+            &user_extension_dir(&data.to_string_lossy(), U).to_string_lossy(),
+        );
         s.strip_prefix("meta=").unwrap().to_string()
     }
 
@@ -1408,17 +1755,37 @@ GNOME Shell 50.beta
         let dest = user_extension_dir(&data.to_string_lossy(), U);
         std::fs::create_dir_all(&dest).unwrap();
         std::fs::write(dest.join("stale.js"), b"old").unwrap();
-        let mut io = FakeShell { running: false, ..FakeShell::up() };
-        assert_eq!(install_zip_offline(&mut io, &z, U, &data.to_string_lossy()), Ok(InstallOutcome::InstalledNextLogin));
+        let mut io = FakeShell {
+            running: false,
+            ..FakeShell::up()
+        };
+        assert_eq!(
+            install_zip_offline(&mut io, &z, U, &data.to_string_lossy()),
+            Ok(InstallOutcome::InstalledNextLogin)
+        );
         assert_eq!(std::fs::read(dest.join("extension.js")).unwrap(), b"new");
-        assert!(!dest.join("stale.js").exists(), "прежний каталог заменён целиком");
-        assert!(!dest.parent().unwrap().join(format!(".{U}.rexon-new")).exists());
+        assert!(
+            !dest.join("stale.js").exists(),
+            "прежний каталог заменён целиком"
+        );
+        assert!(!dest
+            .parent()
+            .unwrap()
+            .join(format!(".{U}.rexon-new"))
+            .exists());
         assert_eq!(io.calls.len(), 1, "только сценарий включения");
         assert!(io.calls[0].starts_with("run sh -c"));
 
         let bad = make_zip(&d, &[("metadata.json", &m), ("../x", b"x")]);
-        assert!(matches!(install_zip_offline(&mut io, &bad, U, &data.to_string_lossy()), Err(ShellExtError::BadArchive(_))));
-        assert_eq!(std::fs::read(dest.join("extension.js")).unwrap(), b"new", "плохой архив ничего не тронул");
+        assert!(matches!(
+            install_zip_offline(&mut io, &bad, U, &data.to_string_lossy()),
+            Err(ShellExtError::BadArchive(_))
+        ));
+        assert_eq!(
+            std::fs::read(dest.join("extension.js")).unwrap(),
+            b"new",
+            "плохой архив ничего не тронул"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -1447,10 +1814,19 @@ GNOME Shell 50.beta
     fn zvariant_conversion() {
         use zbus::zvariant::Value;
         assert_eq!(field_of(&Value::from(6.0f64)), Field::Num(6.0));
-        assert_eq!(field_of(&Value::Value(Box::new(Value::from("x")))), Field::Str("x".into()));
-        let av = Value::from(vec![Value::Value(Box::new(Value::from("50"))), Value::Value(Box::new(Value::from("51")))]);
+        assert_eq!(
+            field_of(&Value::Value(Box::new(Value::from("x")))),
+            Field::Str("x".into())
+        );
+        let av = Value::from(vec![
+            Value::Value(Box::new(Value::from("50"))),
+            Value::Value(Box::new(Value::from("51"))),
+        ]);
         assert_eq!(field_of(&av), Field::List(vec!["50".into(), "51".into()]));
-        assert_eq!(field_of(&Value::from(vec!["user", "unlock-dialog"])), Field::List(vec!["user".into(), "unlock-dialog".into()]));
+        assert_eq!(
+            field_of(&Value::from(vec!["user", "unlock-dialog"])),
+            Field::List(vec!["user".into(), "unlock-dialog".into()])
+        );
         assert_eq!(field_of(&Value::from(true)), Field::Bool(true));
     }
 }

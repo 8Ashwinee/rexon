@@ -116,17 +116,26 @@ fn kconfig_color(value: &str) -> Option<Rgb> {
 /// Scheme colors from the text of its file (`.colors` or a Plasma style's `colors`).
 pub fn scheme_look(text: &str) -> SchemeLook {
     let get = |group: &str, key: &str, default: Rgb| {
-        last_value(text, group, key).and_then(kconfig_color).unwrap_or(default)
+        last_value(text, group, key)
+            .and_then(kconfig_color)
+            .unwrap_or(default)
     };
     let selection = get("Colors:Selection", "BackgroundNormal", DEFAULT_SELECTION);
-    let selection_text = get("Colors:Selection", "ForegroundNormal", DEFAULT_SELECTION_TEXT);
+    let selection_text = get(
+        "Colors:Selection",
+        "ForegroundNormal",
+        DEFAULT_SELECTION_TEXT,
+    );
     let (title, title_text) = if has_group(text, "Colors:Header") {
         (
             get("Colors:Header", "BackgroundNormal", DEFAULT_HEADER),
             get("Colors:Header", "ForegroundNormal", DEFAULT_TEXT),
         )
     } else {
-        (get("WM", "activeBackground", selection), get("WM", "activeForeground", selection_text))
+        (
+            get("WM", "activeBackground", selection),
+            get("WM", "activeForeground", selection_text),
+        )
     };
     SchemeLook {
         window: get("Colors:Window", "BackgroundNormal", DEFAULT_WINDOW),
@@ -196,7 +205,10 @@ fn scheme_text(install_path: &str) -> Option<String> {
 
 /// Theme kind from the tile id (`local:<kind>:<name>`).
 fn item_kind(item_id: &str) -> &str {
-    item_id.strip_prefix("local:").and_then(|r| r.split(':').next()).unwrap_or("")
+    item_id
+        .strip_prefix("local:")
+        .and_then(|r| r.split(':').next())
+        .unwrap_or("")
 }
 
 /// Tone of a theme on disk; `None` — the theme kind has no tone (neither a
@@ -262,9 +274,21 @@ pub fn tone_chips(category_key: &str) -> Vec<Chip> {
         )
     };
     let mut chips = vec![
-        Chip { key: TONE_ALL, label: trc("tone filter", "All"), tooltip: all_tip },
-        Chip { key: TONE_LIGHT, label: trc("tone filter", "Light"), tooltip: light_tip },
-        Chip { key: TONE_DARK, label: trc("tone filter", "Dark"), tooltip: dark_tip },
+        Chip {
+            key: TONE_ALL,
+            label: trc("tone filter", "All"),
+            tooltip: all_tip,
+        },
+        Chip {
+            key: TONE_LIGHT,
+            label: trc("tone filter", "Light"),
+            tooltip: light_tip,
+        },
+        Chip {
+            key: TONE_DARK,
+            label: trc("tone filter", "Dark"),
+            tooltip: dark_tip,
+        },
     ];
     if plasma {
         chips.push(Chip {
@@ -339,7 +363,10 @@ pub fn scheme_window_sample(l: &SchemeLook) -> Vec<DrawOp> {
 /// or it has no color group at all (only default colors would be drawn).
 pub fn colors_sample(input: &super::SampleInput) -> Option<Vec<DrawOp>> {
     let text = scheme_text(input.install_path)?;
-    if !text.lines().any(|l| l.trim().starts_with("[Colors:") || l.trim() == "[WM]") {
+    if !text
+        .lines()
+        .any(|l| l.trim().starts_with("[Colors:") || l.trim() == "[WM]")
+    {
         return None;
     }
     Some(scheme_window_sample(&scheme_look(&text)))

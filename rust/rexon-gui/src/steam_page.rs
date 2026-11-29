@@ -109,7 +109,6 @@ pub mod qobject {
         #[qproperty(QList_QVariant, segments, READ = segments,
                     NOTIFY = section_changed)]
         #[qproperty(QString, section, READ = section, NOTIFY = section_changed)]
-
         // ── The "Video splash" section ──────────────────────────────────
         #[qproperty(QString, splash_group_title, cxx_name = "splashGroupTitle",
                     READ = splash_group_title, CONSTANT)]
@@ -213,7 +212,6 @@ pub mod qobject {
         // The status chip: {text, background, border, color}.
         #[qproperty(QMap_QString_QVariant, state_chip, cxx_name = "stateChip",
                     READ = state_chip, NOTIFY = hero_changed)]
-
         // ── The "Steam backgrounds" section ─────────────────────────────
         #[qproperty(QString, bg_group_title, cxx_name = "bgGroupTitle",
                     READ = bg_group_title, CONSTANT)]
@@ -274,7 +272,6 @@ pub mod qobject {
         // Pagination strip: {visible, prevEnabled, nextEnabled, text}.
         #[qproperty(QMap_QString_QVariant, pager, READ = pager,
                     NOTIFY = backgrounds_changed)]
-
         // ── Shared ──────────────────────────────────────────────────────
         #[qproperty(QString, header_found_text, cxx_name = "headerFoundText",
                     READ = header_found_text, NOTIFY = header_changed)]
@@ -592,12 +589,7 @@ pub mod qobject {
         /// The state of the splash toggles in one call.
         #[qinvokable]
         #[cxx_name = "setSplashState"]
-        fn set_splash_state(
-            self: Pin<&mut SteamModel>,
-            enabled: bool,
-            rotate: bool,
-            sound: bool,
-        );
+        fn set_splash_state(self: Pin<&mut SteamModel>, enabled: bool, rotate: bool, sound: bool);
 
         /// Switch the sub-tab (`splash` or `bg`).
         #[qinvokable]
@@ -964,10 +956,7 @@ fn strings_from(v: &QVariant) -> Vec<String> {
 /// where the type is determined by Qt itself (`QJsonDocument::fromVariant`).
 fn movies_from(v: &QVariant) -> Vec<Value> {
     match crate::qvalue::variant_to_json(v) {
-        Value::Array(items) => items
-            .into_iter()
-            .filter(|item| item.is_object())
-            .collect(),
+        Value::Array(items) => items.into_iter().filter(|item| item.is_object()).collect(),
         _ => Vec::new(),
     }
 }
@@ -1101,13 +1090,20 @@ impl SteamModelRust {
 
     /// Clips selected by the search and the filter.
     fn shown_movies(&self) -> Vec<&Value> {
-        self.visible.iter().filter_map(|i| self.movies.get(*i)).collect()
+        self.visible
+            .iter()
+            .filter_map(|i| self.movies.get(*i))
+            .collect()
     }
 
     /// What the large card shows: the hovered or the chosen one.
     fn shown_item(&self) -> Option<&Value> {
         if !self.hovered_path.is_empty() {
-            if let Some(it) = self.movies.iter().find(|m| s(m, "path") == self.hovered_path) {
+            if let Some(it) = self
+                .movies
+                .iter()
+                .find(|m| s(m, "path") == self.hovered_path)
+            {
                 return Some(it);
             }
         }
@@ -1143,12 +1139,18 @@ impl SteamModelRust {
 
     /// The clip that will play at the next login.
     fn current_item(&self) -> Option<&Value> {
-        self.movies.iter().find(|m| s(m, "path") == self.current_path)
+        self.movies
+            .iter()
+            .find(|m| s(m, "path") == self.current_path)
     }
 
     /// Backgrounds selected by the search.
     fn bg_filtered(&self) -> Vec<&ProfileBackgroundItem> {
-        qs::bg_filtered_by(&self.bg_all, &self.bg_search.trim().to_lowercase(), &self.bg_kind)
+        qs::bg_filtered_by(
+            &self.bg_all,
+            &self.bg_search.trim().to_lowercase(),
+            &self.bg_kind,
+        )
     }
 
     /// Pagination strip by the current state.
@@ -1727,15 +1729,26 @@ impl qobject::SteamModel {
         let me = self.rust();
         let mut out = QList::<QVariant>::default();
         for it in &me.bg_all {
-            let still = if it.preview.is_empty() { it.url.clone() } else { it.preview.clone() };
+            let still = if it.preview.is_empty() {
+                it.url.clone()
+            } else {
+                it.preview.clone()
+            };
             let thumb = me.thumbs.get(&it.id).cloned().unwrap_or_default();
             out.append(QVariant::from(&vmap(vec![
                 ("id", qstr(&it.id)),
-                ("name", qstr(if it.name.is_empty() { "?" } else { &it.name })),
+                (
+                    "name",
+                    qstr(if it.name.is_empty() { "?" } else { &it.name }),
+                ),
                 // The animated marker — the same as on a grid card.
                 (
                     "mark",
-                    qstr(if qs::bg_is_animated(it) { qs::BG_ANIMATED_MARK } else { "" }),
+                    qstr(if qs::bg_is_animated(it) {
+                        qs::BG_ANIMATED_MARK
+                    } else {
+                        ""
+                    }),
                 ),
                 ("url", qstr(&still)),
                 ("thumb", qstr(&file_url(&thumb))),
@@ -1765,7 +1778,11 @@ impl qobject::SteamModel {
                 ("subtitle", qstr(&card.sub)),
                 (
                     "badge",
-                    qstr(&if card.animated { qs::bg_animated_badge() } else { String::new() }),
+                    qstr(&if card.animated {
+                        qs::bg_animated_badge()
+                    } else {
+                        String::new()
+                    }),
                 ),
                 ("thumb", qstr(&still)),
                 ("source", qstr(&still)),
@@ -1791,8 +1808,14 @@ impl qobject::SteamModel {
             out.insert(
                 QString::from(&it.id),
                 QVariant::from(&vmap(vec![
-                    ("source", qstr(&file_url(still.map(String::as_str).unwrap_or("")))),
-                    ("video", qstr(&file_url(movie.map(String::as_str).unwrap_or("")))),
+                    (
+                        "source",
+                        qstr(&file_url(still.map(String::as_str).unwrap_or(""))),
+                    ),
+                    (
+                        "video",
+                        qstr(&file_url(movie.map(String::as_str).unwrap_or(""))),
+                    ),
                     ("done", QVariant::from(&done)),
                 ])),
             );
@@ -1802,7 +1825,13 @@ impl qobject::SteamModel {
 
     pub fn request_bg_full(mut self: Pin<&mut Self>, item_id: &QString) {
         let wanted = item_id.to_string();
-        let Some(item) = self.rust().bg_all.iter().find(|it| it.id == wanted).cloned() else {
+        let Some(item) = self
+            .rust()
+            .bg_all
+            .iter()
+            .find(|it| it.id == wanted)
+            .cloned()
+        else {
             return;
         };
         let animated = qs::bg_is_animated(&item);
@@ -1817,8 +1846,16 @@ impl qobject::SteamModel {
         let still_url = qs::bg_card(&item).preview_url;
         // For an animated one `url` is the clip; for a static one it is the
         // picture.
-        let movie_url = if animated { item.url.clone() } else { String::new() };
-        tasks.start_full(wanted, if have_still { String::new() } else { still_url }, movie_url);
+        let movie_url = if animated {
+            item.url.clone()
+        } else {
+            String::new()
+        };
+        tasks.start_full(
+            wanted,
+            if have_still { String::new() } else { still_url },
+            movie_url,
+        );
     }
 
     /// Cards of the large splash viewer: the shown clips. The preview frame is
@@ -1831,17 +1868,30 @@ impl qobject::SteamModel {
             let title = {
                 let t = s(item, "title");
                 let n = s(item, "name");
-                if !t.is_empty() { t } else if !n.is_empty() { n } else { "?" }
+                if !t.is_empty() {
+                    t
+                } else if !n.is_empty() {
+                    n
+                } else {
+                    "?"
+                }
             };
             let poster = file_url(me.posters.get(path).map(String::as_str).unwrap_or(""));
-            let playable = !me.preview_broken.contains(path)
-                && std::path::Path::new(path).is_file();
+            let playable =
+                !me.preview_broken.contains(path) && std::path::Path::new(path).is_file();
             out.append(QVariant::from(&vmap(vec![
                 ("key", qstr(path)),
                 ("title", qstr(title)),
                 ("subtitle", qstr(&qs::source_text(item, &me.meta))),
                 ("thumb", qstr(&poster)),
-                ("video", qstr(&if playable { file_url(path) } else { String::new() })),
+                (
+                    "video",
+                    qstr(&if playable {
+                        file_url(path)
+                    } else {
+                        String::new()
+                    }),
+                ),
             ])));
         }
         out
@@ -1850,8 +1900,7 @@ impl qobject::SteamModel {
     pub fn bg_kind_chips(&self) -> QList<QVariant> {
         let me = self.rust();
         let mut out = QList::<QVariant>::default();
-        for chip in
-            qs::bg_kind_chips(&me.bg_all, &me.bg_search.trim().to_lowercase(), &me.bg_kind)
+        for chip in qs::bg_kind_chips(&me.bg_all, &me.bg_search.trim().to_lowercase(), &me.bg_kind)
         {
             out.append(QVariant::from(&vmap(vec![
                 ("key", qstr(&chip.key)),
@@ -1982,8 +2031,18 @@ impl qobject::SteamModel {
             }
             "starOn" => QVariant::from(&me.favorites.iter().any(|f| f == path)),
             "selected" => QVariant::from(&(path == me.current_path)),
-            "deletable" => QVariant::from(&item.get("deletable").and_then(Value::as_bool).unwrap_or(false)),
-            "steamChosen" => QVariant::from(&item.get("steam_selected").and_then(Value::as_bool).unwrap_or(false)),
+            "deletable" => QVariant::from(
+                &item
+                    .get("deletable")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+            ),
+            "steamChosen" => QVariant::from(
+                &item
+                    .get("steam_selected")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+            ),
             _ => QVariant::default(),
         }
     }
@@ -2193,7 +2252,10 @@ impl qobject::SteamModel {
             // Moving an old selection simply waits for the tasks; an addition the
             // person asked for must not stay silent.
             if !migrate {
-                self.as_mut().set_status(&rexon_core::session_splash::msg_import_failed(&qs::sv_no_reason()));
+                self.as_mut()
+                    .set_status(&rexon_core::session_splash::msg_import_failed(
+                        &qs::sv_no_reason(),
+                    ));
             }
             return false;
         };
@@ -2204,9 +2266,13 @@ impl qobject::SteamModel {
             let mut me = self.as_mut().rust_mut();
             me.import_busy = true;
             me.import_text = if migrate {
-                rexon_core::session_splash::import_stage_text(rexon_core::session_splash::ImportStage::Copying)
+                rexon_core::session_splash::import_stage_text(
+                    rexon_core::session_splash::ImportStage::Copying,
+                )
             } else {
-                rexon_core::session_splash::import_stage_text(rexon_core::session_splash::ImportStage::Checking)
+                rexon_core::session_splash::import_stage_text(
+                    rexon_core::session_splash::ImportStage::Checking,
+                )
             };
         }
         self.as_mut().import_changed();
@@ -2220,7 +2286,10 @@ impl qobject::SteamModel {
         };
         // The raw reason goes to the log: it tells the customer nothing, but
         // someone analysing the refusal needs it verbatim.
-        rexon_core::log_warn!("splash", "заставка при входе не переключена ({on}): {reason}");
+        rexon_core::log_warn!(
+            "splash",
+            "заставка при входе не переключена ({on}): {reason}"
+        );
         self.as_mut().set_status(&text);
     }
 
@@ -2235,7 +2304,12 @@ impl qobject::SteamModel {
     }
 
     pub fn shown_path(&self) -> QString {
-        QString::from(self.rust().shown_item().map(|it| s(it, "path")).unwrap_or(""))
+        QString::from(
+            self.rust()
+                .shown_item()
+                .map(|it| s(it, "path"))
+                .unwrap_or(""),
+        )
     }
 
     /// A port of `QWindow.isExposed()` from the original
@@ -2329,7 +2403,11 @@ impl qobject::SteamModel {
         // not come yet — the previous verdict is no longer about this request.
         self.as_mut().rust_mut().bg_animated_gap = qs::AnimatedGap::None;
         let shown = self.rust().bg_all.len();
-        let text = if shown == 0 { qs::bg_loading_text() } else { qs::bg_refreshing_text(shown) };
+        let text = if shown == 0 {
+            qs::bg_loading_text()
+        } else {
+            qs::bg_refreshing_text(shown)
+        };
         if shown > 0 {
             self.as_mut().rust_mut().cache_shown = true;
         }
@@ -2453,7 +2531,8 @@ impl qobject::SteamModel {
             let shown = cached.len();
             {
                 let mut me = self.as_mut().rust_mut();
-                me.bg_all = rexon_core::steam_profile_items::finalize_items(cached, equipped.clone());
+                me.bg_all =
+                    rexon_core::steam_profile_items::finalize_items(cached, equipped.clone());
                 me.cache_shown = true;
                 me.bg_page = 0;
             }

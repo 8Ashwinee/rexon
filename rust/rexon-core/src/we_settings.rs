@@ -558,7 +558,12 @@ pub fn global_to_map(g: &pb::GlobalSettings) -> VMap {
     if let Some(v) = &g.wallpaper_library_visibility {
         m.insert(
             KEY_WALLPAPER_HIDDEN_LIBRARY_IDS.into(),
-            Value::Array(v.hidden_library_ids.iter().map(|id| Value::from(*id)).collect()),
+            Value::Array(
+                v.hidden_library_ids
+                    .iter()
+                    .map(|id| Value::from(*id))
+                    .collect(),
+            ),
         );
     }
     m
@@ -622,7 +627,9 @@ pub fn map_to_global(m: &VMap) -> pb::GlobalSettings {
             .map(|v| map_to_sort_rule(&as_map(v)))
             .collect(),
         audio_capture_enabled: get_bool(m, "audioCaptureEnabled"),
-        pause_effect: m.get("pauseEffect").map(|v| map_to_pause_effect(&as_map(v))),
+        pause_effect: m
+            .get("pauseEffect")
+            .map(|v| map_to_pause_effect(&as_map(v))),
         pointer_forwarding_enabled: get_bool(m, "pointerForwardingEnabled"),
         hide_tray_icon: get_bool(m, "hideTrayIcon"),
         debug_logging_enabled: get_bool(m, "debugLoggingEnabled"),

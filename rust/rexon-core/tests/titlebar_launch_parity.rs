@@ -59,7 +59,13 @@ impl LookIo for FakeIo {
 }
 
 fn strings(v: &Value) -> Vec<String> {
-    v.as_array().map(|a| a.iter().map(|x| x.as_str().unwrap_or_default().to_string()).collect()).unwrap_or_default()
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .map(|x| x.as_str().unwrap_or_default().to_string())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Compare only the fields named in the golden file.
@@ -83,7 +89,8 @@ fn check_subset(name: &str, want: &Value, got: &Value) {
 #[test]
 fn titlebar_and_launch_feedback_cases() {
     rexon_core::i18n::set_language(Some(rexon_core::i18n::SOURCE_LANGUAGE));
-    let golden: Value = serde_json::from_str(include_str!("golden/titlebar_launch_cases.json")).unwrap();
+    let golden: Value =
+        serde_json::from_str(include_str!("golden/titlebar_launch_cases.json")).unwrap();
     let cases = golden["cases"].as_array().unwrap();
     assert!(cases.len() >= 15, "эталон обеднел: {}", cases.len());
     for case in cases {
@@ -99,7 +106,11 @@ fn titlebar_and_launch_feedback_cases() {
             .flatten()
             .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
             .collect();
-        let io = FakeIo { files: RefCell::new(files), keys, log: RefCell::new(Vec::new()) };
+        let io = FakeIo {
+            files: RefCell::new(files),
+            keys,
+            log: RefCell::new(Vec::new()),
+        };
         let action = strings(&case["action"]);
         let arg = |i: usize| action.get(i).cloned().unwrap_or_default();
         let on = |i: usize| arg(i) == "true";
@@ -118,7 +129,8 @@ fn titlebar_and_launch_feedback_cases() {
             }
             // Button step: side, position, direction.
             "nudge" => {
-                let (msg, at) = wb::apply_nudge(&io, &ctx, &arg(1), arg(2).parse().unwrap(), &arg(3));
+                let (msg, at) =
+                    wb::apply_nudge(&io, &ctx, &arg(1), arg(2).parse().unwrap(), &arg(3));
                 Some(serde_json::json!({ "message": msg, "at": at }))
             }
             "add" => {
@@ -126,7 +138,11 @@ fn titlebar_and_launch_feedback_cases() {
                 Some(serde_json::json!({ "message": msg }))
             }
             "preset" => {
-                let ids: Vec<String> = arg(2).split(',').filter(|s| !s.is_empty()).map(String::from).collect();
+                let ids: Vec<String> = arg(2)
+                    .split(',')
+                    .filter(|s| !s.is_empty())
+                    .map(String::from)
+                    .collect();
                 wb::apply_preset(&io, &ctx, &arg(1), &ids);
                 None
             }
@@ -159,7 +175,10 @@ fn titlebar_and_launch_feedback_cases() {
         if let Some(got) = state {
             check_subset(name, &case["state"], &got);
         }
-        let want: Vec<Vec<String>> = case["commands"].as_array().map(|a| a.iter().map(strings).collect()).unwrap_or_default();
+        let want: Vec<Vec<String>> = case["commands"]
+            .as_array()
+            .map(|a| a.iter().map(strings).collect())
+            .unwrap_or_default();
         assert_eq!(*io.log.borrow(), want, "{name}: команды");
     }
 }

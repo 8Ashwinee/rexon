@@ -242,7 +242,12 @@ pub fn pactl_default_source_argv() -> Vec<String> {
 
 /// `pactl list short sources` — the list of sources.
 pub fn pactl_short_sources_argv() -> Vec<String> {
-    vec!["pactl".into(), "list".into(), "short".into(), "sources".into()]
+    vec![
+        "pactl".into(),
+        "list".into(),
+        "short".into(),
+        "sources".into(),
+    ]
 }
 
 /// `arecord -l` — the list of ALSA capture devices (looking for loopback).
@@ -373,9 +378,7 @@ pub fn parse_wpctl_status(stdout: &str) -> WpctlAudio {
 /// `pactl` branch, so further down the code there is no difference.
 pub fn wpctl_monitor_target(status_stdout: Option<&str>) -> Option<String> {
     let st = parse_wpctl_status(status_stdout?);
-    let sink = st
-        .default_sink
-        .or_else(|| st.sinks.into_iter().next())?;
+    let sink = st.default_sink.or_else(|| st.sinks.into_iter().next())?;
     Some(format!("{sink}.monitor"))
 }
 
@@ -1038,8 +1041,11 @@ impl LegacyAnalyzer {
         let left_bands = magnitudes_to_bands(&left_mag, self.bands_per_channel, SAMPLE_RATE);
 
         let mut all_bands = if self.we_mode {
-            let right_windowed: Vec<f64> =
-                right.iter().zip(&self.hamming).map(|(s, h)| s * h).collect();
+            let right_windowed: Vec<f64> = right
+                .iter()
+                .zip(&self.hamming)
+                .map(|(s, h)| s * h)
+                .collect();
             let right_mag = rfft_magnitudes(&right_windowed);
             let right_bands = magnitudes_to_bands(&right_mag, self.bands_per_channel, SAMPLE_RATE);
             let mut all = left_bands;
@@ -1269,11 +1275,9 @@ impl Analyzer {
     /// An analyzer by pipeline name (an unknown name → `v9`).
     pub fn new(pipeline: &str, num_bands: usize, smoothing: f64, pink_correction: bool) -> Self {
         match normalize_pipeline(pipeline) {
-            PIPELINE_LEGACY => Analyzer::Legacy(LegacyAnalyzer::new(
-                num_bands,
-                smoothing,
-                pink_correction,
-            )),
+            PIPELINE_LEGACY => {
+                Analyzer::Legacy(LegacyAnalyzer::new(num_bands, smoothing, pink_correction))
+            }
             _ => Analyzer::V9(V9Analyzer::new(num_bands, smoothing)),
         }
     }
@@ -1650,9 +1654,7 @@ pub fn capture_plan(io: &mut dyn CaptureIo, backend: &str, source: &str) -> Capt
             } else {
                 match pulse_device(io, source) {
                     Some(dev) => argvs.push(parec_argv(&dev)),
-                    None => notes.push(format!(
-                        "PulseAudio: source не найден для type={source}"
-                    )),
+                    None => notes.push(format!("PulseAudio: source не найден для type={source}")),
                 }
             }
         }
@@ -1665,7 +1667,8 @@ pub fn capture_plan(io: &mut dyn CaptureIo, backend: &str, source: &str) -> Capt
             let device = if source == SOURCE_MICROPHONE {
                 alsa_capture_device(SOURCE_MICROPHONE, None)
             } else {
-                let loopback = alsa_loopback_device(run_stdout(io, &arecord_list_argv()).as_deref());
+                let loopback =
+                    alsa_loopback_device(run_stdout(io, &arecord_list_argv()).as_deref());
                 let dev = alsa_capture_device(source, loopback.as_deref());
                 if dev == "default" {
                     notes.push(
@@ -1988,7 +1991,8 @@ impl CaptureRuntime {
             return true;
         }
         let Some(backend) = self.backend else {
-            self.notes.push("Audio capture: нет доступного бэкенда".into());
+            self.notes
+                .push("Audio capture: нет доступного бэкенда".into());
             return false;
         };
 
@@ -2034,8 +2038,7 @@ impl CaptureRuntime {
         self.thread = std::thread::Builder::new()
             .name("rexon-audio-capture".into())
             .spawn(move || {
-                let mut engine =
-                    Engine::new(pipeline, num_bands, smoothing, pink, streams_count);
+                let mut engine = Engine::new(pipeline, num_bands, smoothing, pink, streams_count);
                 let mut streams = PipeStreams { pipes };
                 while shared.running.load(Ordering::SeqCst) {
                     if !engine.step(&mut streams) {

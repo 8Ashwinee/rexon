@@ -13,11 +13,11 @@
 //! `~/` and a three-part version — they are marked "form not in the samples".
 
 use rexon_core::translator::{
-    apply_term_fixes, invented_latin_word, is_code_env_tag, is_product_name_token, is_prose_segment,
-    is_technical_token, is_version_or_resolution_token, mask_names, mask_tech_names,
-    name_casing_matches, name_placeholder, render_segments, render_segments_filtered,
-    segment_html, technical_spans, translatable_flags, translatable_flags_by_sentence,
-    unmask_tech_names, CodeEnvStack, Segment,
+    apply_term_fixes, invented_latin_word, is_code_env_tag, is_product_name_token,
+    is_prose_segment, is_technical_token, is_version_or_resolution_token, mask_names,
+    mask_tech_names, name_casing_matches, name_placeholder, render_segments,
+    render_segments_filtered, segment_html, technical_spans, translatable_flags,
+    translatable_flags_by_sentence, unmask_tech_names, CodeEnvStack, Segment,
 };
 
 // ── (1) not a single letter ─────────────────────────────────────────────────
@@ -152,8 +152,14 @@ fn file_names_are_not_prose() {
 #[test]
 fn arrow_in_live_prose_is_not_a_command_flag() {
     let s = "You can find all the wallpapers by browsing the related collection --> Aritim-Light Wallpapers Collection";
-    assert!(is_prose_segment(s), "стрелка в прозе — не ключ командной строки");
-    assert!(is_technical_token("--user"), "ключ командной строки — техника");
+    assert!(
+        is_prose_segment(s),
+        "стрелка в прозе — не ключ командной строки"
+    );
+    assert!(
+        is_technical_token("--user"),
+        "ключ командной строки — техника"
+    );
     assert!(!is_prose_segment("kvantummanager --set Nordic"));
 }
 
@@ -186,10 +192,19 @@ fn every_product_name_is_recognised() {
         "MATE", "Unity", "Budgie", "Lxde", "Pantheon",
     ] {
         assert!(!is_prose_segment(s), "имя продукта не переводим: {s:?}");
-        assert!(is_product_name_token(s), "не опознано как имя продукта: {s:?}");
+        assert!(
+            is_product_name_token(s),
+            "не опознано как имя продукта: {s:?}"
+        );
     }
-    assert!(is_product_name_token("GTK+"), "краевая пунктуация обрезается");
-    assert!(!is_product_name_token("Nordic"), "имя темы — не имя продукта");
+    assert!(
+        is_product_name_token("GTK+"),
+        "краевая пунктуация обрезается"
+    );
+    assert!(
+        !is_product_name_token("Nordic"),
+        "имя темы — не имя продукта"
+    );
 }
 
 // ── (6) one token / (8) fewer than two words ──────────────────────────────────
@@ -225,7 +240,10 @@ fn fewer_than_two_real_words_is_not_prose() {
 /// a chance to break the version number.
 #[test]
 fn number_heavy_lines_are_not_prose() {
-    for s in ["1. GTK+ 3.20 or later", "(1). GTK2 engine Murrine 0.98.1.1 or later."] {
+    for s in [
+        "1. GTK+ 3.20 or later",
+        "(1). GTK2 engine Murrine 0.98.1.1 or later.",
+    ] {
         assert!(!is_prose_segment(s), "должно быть техникой: {s:?}");
     }
 }
@@ -283,7 +301,10 @@ fn live_description_sentences_are_prose() {
 /// the filter works on Unicode letters, not on ASCII.
 #[test]
 fn russian_prose_is_prose() {
-    for s in ["Тёмная тема со шрифтом покрупнее", "Обои из снимка лежат здесь"] {
+    for s in [
+        "Тёмная тема со шрифтом покрупнее",
+        "Обои из снимка лежат здесь",
+    ] {
         assert!(is_prose_segment(s), "должно быть прозой: {s:?}");
     }
 }
@@ -293,7 +314,10 @@ fn russian_prose_is_prose() {
 #[test]
 fn version_and_resolution_tokens() {
     for t in ["1.2.3", "5.8", "0.98.1.1", "v0.1", "3840x2160", "1920X1080"] {
-        assert!(is_version_or_resolution_token(t), "версия/разрешение: {t:?}");
+        assert!(
+            is_version_or_resolution_token(t),
+            "версия/разрешение: {t:?}"
+        );
     }
     for t in ["Qogir", "gtk2", "win11OS", "10k", "3.20or"] {
         assert!(!is_version_or_resolution_token(t), "не версия: {t:?}");
@@ -334,7 +358,11 @@ fn prose_inside_code_env_is_not_translated() {
                 Segment::Literal { text } => text.as_str(),
             })
             .collect();
-        assert_eq!(allowed, vec!["Installation:"], "внутри <{tag}> переводить нечего");
+        assert_eq!(
+            allowed,
+            vec!["Installation:"],
+            "внутри <{tag}> переводить нечего"
+        );
     }
 }
 
@@ -425,7 +453,11 @@ fn flags_line_up_with_segments() {
             assert!(!f, "литерал движку не отдают: {s:?}");
         }
     }
-    assert_eq!(flags.iter().filter(|f| **f).count(), 1, "переводится только «Important»");
+    assert_eq!(
+        flags.iter().filter(|f| **f).count(),
+        1,
+        "переводится только «Important»"
+    );
 }
 
 /// The set must not "shrink" to formalities: many live lines must
@@ -466,7 +498,10 @@ fn live_material_coverage_is_not_thin() {
         "Ubuntu/Mint/Debian distros:",
         "You can find all the wallpapers by browsing the related collection --> Aritim-Light Wallpapers Collection",
     ];
-    assert!(live_technical.len() >= 15 && live_prose.len() >= 10, "мало живых строк");
+    assert!(
+        live_technical.len() >= 15 && live_prose.len() >= 10,
+        "мало живых строк"
+    );
     for s in live_technical {
         assert!(!is_prose_segment(s), "должно быть техникой: {s:?}");
     }
@@ -497,7 +532,10 @@ fn a_name_inside_a_phrase_goes_under_a_placeholder() {
 
     // A phrase without names is not touched at all — and then there is no substitution.
     let clean = mask_tech_names("Nordic is a dark theme created using the awesome palette.");
-    assert_eq!(clean.text, "Nordic is a dark theme created using the awesome palette.");
+    assert_eq!(
+        clean.text,
+        "Nordic is a dark theme created using the awesome palette."
+    );
     assert!(clean.names.is_empty());
 }
 
@@ -508,14 +546,21 @@ fn a_name_inside_a_phrase_goes_under_a_placeholder() {
 fn a_run_of_names_shares_one_placeholder() {
     let masked = mask_tech_names("works with GNOME and KDE Plasma");
     assert_eq!(masked.text, "works with @0@ and @1@");
-    assert_eq!(masked.names, vec!["GNOME".to_string(), "KDE Plasma".to_string()]);
+    assert_eq!(
+        masked.names,
+        vec!["GNOME".to_string(), "KDE Plasma".to_string()]
+    );
 
-    let live = "The theme supports Gnome, Unity, Budgie, Pantheon, XFCE, Cinnamon and Mate desktops.";
+    let live =
+        "The theme supports Gnome, Unity, Budgie, Pantheon, XFCE, Cinnamon and Mate desktops.";
     let masked = mask_tech_names(live);
     assert_eq!(masked.text, "The theme supports @0@ and @1@ desktops.");
     assert_eq!(
         masked.names,
-        vec!["Gnome, Unity, Budgie, Pantheon, XFCE, Cinnamon".to_string(), "Mate".to_string()]
+        vec![
+            "Gnome, Unity, Budgie, Pantheon, XFCE, Cinnamon".to_string(),
+            "Mate".to_string()
+        ]
     );
 }
 
@@ -523,15 +568,32 @@ fn a_run_of_names_shares_one_placeholder() {
 #[test]
 fn names_are_matched_on_word_boundaries_and_by_case() {
     // `kde` inside a word is not a name.
-    for text in ["Edit kdeglobals by hand", "the gtkrc file", "Plasmatic look", "Matelight"] {
+    for text in [
+        "Edit kdeglobals by hand",
+        "the gtkrc file",
+        "Plasmatic look",
+        "Matelight",
+    ] {
         let masked = mask_tech_names(text);
-        assert!(masked.names.is_empty(), "тронули слово целиком: {text:?} → {:?}", masked.text);
+        assert!(
+            masked.names.is_empty(),
+            "тронули слово целиком: {text:?} → {:?}",
+            masked.text
+        );
     }
     // An all-lowercase spelling does not count as a name: the list holds ordinary
     // English words (`mate`, `unity`, `plasma`).
-    for text in ["works with your mate", "brings unity to the desktop", "a plasma ball"] {
+    for text in [
+        "works with your mate",
+        "brings unity to the desktop",
+        "a plasma ball",
+    ] {
         let masked = mask_tech_names(text);
-        assert!(masked.names.is_empty(), "подменили обычное слово: {text:?} → {:?}", masked.text);
+        assert!(
+            masked.names.is_empty(),
+            "подменили обычное слово: {text:?} → {:?}",
+            masked.text
+        );
     }
     // But the live spellings of names do count, all three forms.
     for (text, want) in [
@@ -542,7 +604,11 @@ fn names_are_matched_on_word_boundaries_and_by_case() {
         ("Sddm theme to fit Sweet-Mars global theme", "Sddm"),
     ] {
         let masked = mask_tech_names(text);
-        assert_eq!(masked.names, vec![want.to_string()], "не узнали имя в {text:?}");
+        assert_eq!(
+            masked.names,
+            vec![want.to_string()],
+            "не узнали имя в {text:?}"
+        );
     }
     assert!(name_casing_matches("GNOME", "Gnome"));
     assert!(name_casing_matches("Kvantum", "KVANTUM"));
@@ -554,13 +620,20 @@ fn names_are_matched_on_word_boundaries_and_by_case() {
 #[test]
 fn the_filter_and_the_mask_share_one_list_of_names() {
     for name in [
-        "GNOME", "KDE", "Plasma", "Qt", "GTK", "Kvantum", "Papirus", "Dolphin", "Konsole",
-        "Latte", "SDDM", "Plymouth", "XFCE", "Cinnamon", "Mate", "Unity", "Budgie", "LXDE",
-        "Pantheon", "Aurorae", "Firefox", "Nautilus", "Murrine",
+        "GNOME", "KDE", "Plasma", "Qt", "GTK", "Kvantum", "Papirus", "Dolphin", "Konsole", "Latte",
+        "SDDM", "Plymouth", "XFCE", "Cinnamon", "Mate", "Unity", "Budgie", "LXDE", "Pantheon",
+        "Aurorae", "Firefox", "Nautilus", "Murrine",
     ] {
-        assert!(is_product_name_token(name), "фильтр не знает имени {name:?}");
+        assert!(
+            is_product_name_token(name),
+            "фильтр не знает имени {name:?}"
+        );
         let masked = mask_tech_names(&format!("A {name} theme for everyone"));
-        assert_eq!(masked.names, vec![name.to_string()], "подмена не знает имени {name:?}");
+        assert_eq!(
+            masked.names,
+            vec![name.to_string()],
+            "подмена не знает имени {name:?}"
+        );
         // The filter still does not care about case — it judges the whole segment.
         assert!(is_product_name_token(&name.to_lowercase()));
     }
@@ -643,11 +716,18 @@ fn placeholder_numbers_do_not_collide() {
     assert_eq!(name_placeholder(10), "@10@");
     assert!(!name_placeholder(10).contains(&name_placeholder(1)));
     let names: Vec<String> = (0..12).map(|i| format!("Имя{i}")).collect();
-    let line: String =
-        (0..12).map(|i| format!("{} ", name_placeholder(i))).collect::<String>();
+    let line: String = (0..12)
+        .map(|i| format!("{} ", name_placeholder(i)))
+        .collect::<String>();
     let restored = unmask_tech_names(&line, &names).expect("двенадцать имён сошлись");
-    assert!(restored.starts_with("Имя0 Имя1 "), "подстановка поехала: {restored}");
-    assert!(restored.contains("Имя10 Имя11"), "подстановка поехала: {restored}");
+    assert!(
+        restored.starts_with("Имя0 Имя1 "),
+        "подстановка поехала: {restored}"
+    );
+    assert!(
+        restored.contains("Имя10 Имя11"),
+        "подстановка поехала: {restored}"
+    );
 }
 
 // ── Names from the caller: the item title and the author ───────────────────────────
@@ -699,7 +779,11 @@ fn the_item_name_is_found_mid_phrase_and_in_other_case() {
         ("Based on the Nt Legacy theme", "Nt Legacy"),
     ] {
         let masked = mask_names(text, &["NT Legacy"]);
-        assert_eq!(masked.names, vec![want.to_string()], "не узнали название в {text:?}");
+        assert_eq!(
+            masked.names,
+            vec![want.to_string()],
+            "не узнали название в {text:?}"
+        );
         // ⭐ The source spelling is returned VERBATIM, not ours.
         assert_eq!(
             unmask_tech_names(&masked.text, &masked.names).as_deref(),
@@ -714,7 +798,11 @@ fn the_item_name_is_found_mid_phrase_and_in_other_case() {
 
     // Word boundaries: a title inside a word is not a title.
     let masked = mask_names("Check the nordicsettings file", &["Nordic"]);
-    assert!(masked.names.is_empty(), "съели слово целиком: {}", masked.text);
+    assert!(
+        masked.names.is_empty(),
+        "съели слово целиком: {}",
+        masked.text
+    );
 }
 
 /// ⛔ A title of ONE dictionary word does not eat that word in another
@@ -737,7 +825,11 @@ fn a_one_word_dictionary_name_does_not_eat_the_word_in_prose() {
     // But the item itself, capitalized or in all caps, is hidden.
     for (text, want) in [("Dark is a global theme", "Dark"), ("DARK is here", "DARK")] {
         let masked = mask_names(text, &["Dark"]);
-        assert_eq!(masked.names, vec![want.to_string()], "не узнали товар в {text:?}");
+        assert_eq!(
+            masked.names,
+            vec![want.to_string()],
+            "не узнали товар в {text:?}"
+        );
     }
     // Case is required ONLY of single-word titles: a multi-word title
     // has no accidental matches.
@@ -767,7 +859,11 @@ fn empty_and_short_names_are_not_hidden() {
         "The theme supports Gnome, Unity, Budgie and Mate desktops.",
         "Nordic is a dark theme created using the awesome Nord color palette.",
     ] {
-        assert_eq!(mask_names(text, &[]), mask_tech_names(text), "пустой список изменил подмену");
+        assert_eq!(
+            mask_names(text, &[]),
+            mask_tech_names(text),
+            "пустой список изменил подмену"
+        );
     }
 }
 
@@ -775,13 +871,21 @@ fn empty_and_short_names_are_not_hidden() {
 /// or nibbled — the translation is NOT taken; the "hidden — restored" circle is closed.
 #[test]
 fn the_two_sieves_cover_caller_names_too() {
-    let masked = mask_names("Sweet Kvantum theme by Rtlewis", &["Sweet Kvantum", "Rtlewis"]);
+    let masked = mask_names(
+        "Sweet Kvantum theme by Rtlewis",
+        &["Sweet Kvantum", "Rtlewis"],
+    );
     assert_eq!(masked.text, "@0@ theme by @1@");
     assert_eq!(
         unmask_tech_names(&masked.text, &masked.names).as_deref(),
         Some("Sweet Kvantum theme by Rtlewis")
     );
-    for spoiled in ["@0@ тема", "@0@ тема от @1@ и @1@", "@0@ тема от @", "@0@ тема от @1@@"] {
+    for spoiled in [
+        "@0@ тема",
+        "@0@ тема от @1@ и @1@",
+        "@0@ тема от @",
+        "@0@ тема от @1@@",
+    ] {
         assert_eq!(
             unmask_tech_names(spoiled, &masked.names),
             None,
@@ -822,7 +926,10 @@ fn a_multi_word_item_name_is_recognised_by_a_meaningful_word() {
         assert_eq!(masked.text, want_text, "не та подмена на {text:?}");
         assert_eq!(masked.names, want_names, "не те имена на {text:?}");
         // The circle is closed: the name is returned verbatim.
-        assert_eq!(unmask_tech_names(&masked.text, &masked.names).as_deref(), Some(text));
+        assert_eq!(
+            unmask_tech_names(&masked.text, &masked.names).as_deref(),
+            Some(text)
+        );
     }
 
     // The whole chain still wins over a lone word: "Nordic KDE"
@@ -841,14 +948,21 @@ fn a_multi_word_item_name_is_recognised_by_a_meaningful_word() {
 fn a_long_item_name_is_recognised_by_its_parts_and_across_a_seam() {
     let name = "Sweet Mars LAF Plasma 6";
     for (text, want_text, want_names) in [
-        ("Sweet-Mars Kvantum theme", "@0@ theme", vec!["Sweet-Mars Kvantum"]),
+        (
+            "Sweet-Mars Kvantum theme",
+            "@0@ theme",
+            vec!["Sweet-Mars Kvantum"],
+        ),
         ("Sweet Plasma theme", "@0@ theme", vec!["Sweet Plasma"]),
         ("Sweet wallpaper", "@0@ wallpaper", vec!["Sweet"]),
     ] {
         let masked = mask_names(text, &[name]);
         assert_eq!(masked.text, want_text, "не та подмена на {text:?}");
         assert_eq!(masked.names, want_names, "не те имена на {text:?}");
-        assert_eq!(unmask_tech_names(&masked.text, &masked.names).as_deref(), Some(text));
+        assert_eq!(
+            unmask_tech_names(&masked.text, &masked.names).as_deref(),
+            Some(text)
+        );
     }
 }
 
@@ -861,10 +975,17 @@ fn filler_words_of_the_item_name_are_not_guarded() {
         ("The LAF of this desktop is calm", "Sweet Mars LAF Plasma 6"),
         ("A Theme for the whole desktop", "Dark Glass Theme"),
         ("Global Edition for everyone", "Global Edition Icons"),
-        ("Light and airy Colors with Icons", "Light Colors Icons Pack"),
+        (
+            "Light and airy Colors with Icons",
+            "Light Colors Icons Pack",
+        ),
     ] {
         let masked = mask_names(text, &[name]);
-        assert!(masked.names.is_empty(), "охранили мусорное слово по {name:?}: {}", masked.text);
+        assert!(
+            masked.names.is_empty(),
+            "охранили мусорное слово по {name:?}: {}",
+            masked.text
+        );
     }
     // A title number is not a name either: "6" from "Plasma 6" does not touch prose.
     let masked = mask_names("It needs 6 files", &["Sweet Mars LAF Plasma 6"]);
@@ -877,13 +998,25 @@ fn filler_words_of_the_item_name_are_not_guarded() {
 #[test]
 fn a_meaningful_word_of_the_name_still_obeys_the_casing_rule() {
     let masked = mask_names("a dark glass look in the woods", &["Dark Glass"]);
-    assert_eq!(masked.names, vec!["dark glass".to_string()], "цепочка целиком — это товар");
+    assert_eq!(
+        masked.names,
+        vec!["dark glass".to_string()],
+        "цепочка целиком — это товар"
+    );
 
     let masked = mask_names("a dark and quiet look with glass accents", &["Dark Glass"]);
-    assert!(masked.names.is_empty(), "съели прозу строчными словами: {}", masked.text);
+    assert!(
+        masked.names.is_empty(),
+        "съели прозу строчными словами: {}",
+        masked.text
+    );
 
     let masked = mask_names("Glass is the second look here", &["Dark Glass"]);
-    assert_eq!(masked.names, vec!["Glass".to_string()], "слово с большой буквы — товар");
+    assert_eq!(
+        masked.names,
+        vec!["Glass".to_string()],
+        "слово с большой буквы — товар"
+    );
 }
 
 /// ⭐ A LOST WORD: abbreviations from the list are protected in LOWERCASE spelling too.
@@ -900,26 +1033,52 @@ fn lowercase_acronyms_of_the_list_are_still_names() {
             "A colorful theme inspired by sweet @0@ theme.",
             vec!["kde"],
         ),
-        ("It works on kde and gnome.", "It works on @0@ and @1@.", vec!["kde", "gnome"]),
-        ("Tuned for the xfce panel", "Tuned for the @0@ panel", vec!["xfce"]),
-        ("Login screen for sddm", "Login screen for @0@", vec!["sddm"]),
+        (
+            "It works on kde and gnome.",
+            "It works on @0@ and @1@.",
+            vec!["kde", "gnome"],
+        ),
+        (
+            "Tuned for the xfce panel",
+            "Tuned for the @0@ panel",
+            vec!["xfce"],
+        ),
+        (
+            "Login screen for sddm",
+            "Login screen for @0@",
+            vec!["sddm"],
+        ),
     ] {
         let masked = mask_tech_names(text);
         assert_eq!(masked.text, want_text, "не та подмена на {text:?}");
         assert_eq!(masked.names, want_names, "не те имена на {text:?}");
-        assert_eq!(unmask_tech_names(&masked.text, &masked.names).as_deref(), Some(text));
+        assert_eq!(
+            unmask_tech_names(&masked.text, &masked.names).as_deref(),
+            Some(text)
+        );
     }
 
     // ⛔ The relaxation is ONLY for abbreviations from the list. Names that are
     // English words are still strict, and word boundaries are intact.
-    for text in ["works with your mate", "a plasma ball", "Edit kdeglobals by hand"] {
-        assert!(mask_tech_names(text).names.is_empty(), "подменили лишнее: {text:?}");
+    for text in [
+        "works with your mate",
+        "a plasma ball",
+        "Edit kdeglobals by hand",
+    ] {
+        assert!(
+            mask_tech_names(text).names.is_empty(),
+            "подменили лишнее: {text:?}"
+        );
     }
     // ⛔ And ITEM TITLES get no relaxation: an all-caps caption must not
     // eat the same word in prose.
     for name in ["SWEET", "DARK"] {
         let masked = mask_names("a sweet and dark taste of the old days", &[name]);
-        assert!(masked.names.is_empty(), "подпись {name:?} съела прозу: {}", masked.text);
+        assert!(
+            masked.names.is_empty(),
+            "подпись {name:?} съела прозу: {}",
+            masked.text
+        );
     }
 }
 
@@ -946,13 +1105,22 @@ fn a_node_with_prose_and_a_link_is_judged_by_sentences() {
         "hddtemp shows only the first digit. here is a screenshot http://i.imgur.com/abc.png";
     // Since 03.10 a link inside a phrase does not reject it (it goes under a placeholder):
     // both the whole node and each of its sentences are prose.
-    assert!(is_prose_segment(comment), "ссылка внутри прозы снова отвергает узел");
+    assert!(
+        is_prose_segment(comment),
+        "ссылка внутри прозы снова отвергает узел"
+    );
     assert!(is_prose_segment("hddtemp shows only the first digit."));
-    assert!(is_prose_segment("here is a screenshot http://i.imgur.com/abc.png"));
+    assert!(is_prose_segment(
+        "here is a screenshot http://i.imgur.com/abc.png"
+    ));
 
     let segs = segment_html(comment);
     let by_sentence = translatable_flags_by_sentence(&segs, &split_sentences);
-    assert_eq!(by_sentence, vec![true], "узел с прозой движку так и не достался");
+    assert_eq!(
+        by_sentence,
+        vec![true],
+        "узел с прозой движку так и не достался"
+    );
     assert_eq!(translatable_flags(&segs), vec![true]);
 
     // ⛔ The flip side: where no sentence has prose, nothing has
@@ -1017,11 +1185,23 @@ fn a_glued_repeat_of_a_placeholder_is_healed() {
 
     // ⛔ A repeat in DIFFERENT places of the line is still a refusal: there the second copy may
     // be a genuine second mention of the name, and we have no right to choose.
-    assert_eq!(unmask_tech_names("@0@ тема на основе @0@", &["Nordic".to_string()]), None);
+    assert_eq!(
+        unmask_tech_names("@0@ тема на основе @0@", &["Nordic".to_string()]),
+        None
+    );
     // ⛔ And the earlier kinds of corruption are judged as before.
-    assert_eq!(unmask_tech_names("тема без имени", &["Nordic".to_string()]), None);
-    assert_eq!(unmask_tech_names("тема @ Nordic", &["Nordic".to_string()]), None);
-    assert_eq!(unmask_tech_names("тема @@0@@@", &["Nordic".to_string()]), None);
+    assert_eq!(
+        unmask_tech_names("тема без имени", &["Nordic".to_string()]),
+        None
+    );
+    assert_eq!(
+        unmask_tech_names("тема @ Nordic", &["Nordic".to_string()]),
+        None
+    );
+    assert_eq!(
+        unmask_tech_names("тема @@0@@@", &["Nordic".to_string()]),
+        None
+    );
 }
 
 /// ⭐ D2: a MADE-UP Latin word in the translation is a corruption seen neither by
@@ -1048,13 +1228,20 @@ fn an_invented_latin_word_is_caught_by_comparing_with_the_source() {
     ] {
         let source = "Kvantum theme based on Fluent Design elements for KDE Plasma \
                       with the Nord palette and graphical item support - tooltips, bars";
-        assert_eq!(invented_latin_word(source, clean), None, "своя латиница признана порчей");
+        assert_eq!(
+            invented_latin_word(source, clean),
+            None,
+            "своя латиница признана порчей"
+        );
     }
     // A one-letter word is not judged, an entirely Russian translation is clean too.
     assert_eq!(invented_latin_word("3 x 4 tiles", "3 х 4 плитки"), None);
     assert_eq!(invented_latin_word("a dark theme", "тёмная тема"), None);
     // Inflected Latin is ours: `Kvantum` from `Kvantum's`.
-    assert_eq!(invented_latin_word("Kvantum's engine", "движок Kvantum"), None);
+    assert_eq!(
+        invented_latin_word("Kvantum's engine", "движок Kvantum"),
+        None
+    );
 }
 
 // ── Technical bits INSIDE prose (owner's defect 03.10) ──────────────────────────
@@ -1125,19 +1312,40 @@ fn pure_commands_and_paths_stay_technical() {
 #[test]
 fn technical_spans_cut_exactly_the_technique() {
     let pieces = |t: &str| -> Vec<String> {
-        technical_spans(t).iter().map(|(a, b)| t[*a..*b].to_string()).collect()
+        technical_spans(t)
+            .iter()
+            .map(|(a, b)| t[*a..*b].to_string())
+            .collect()
     };
     assert_eq!(pieces(SOUNDS_SENTENCE), vec!["/usr/share/sounds"]);
     assert_eq!(pieces("Copy it to ~/.themes."), vec!["~/.themes"]);
     assert_eq!(pieces("(see ~/.themes)"), vec!["~/.themes"]);
-    assert_eq!(pieces("Visit https://x.invalid/p/1, then"), vec!["https://x.invalid/p/1"]);
+    assert_eq!(
+        pieces("Visit https://x.invalid/p/1, then"),
+        vec!["https://x.invalid/p/1"]
+    );
     assert_eq!(pieces("Run `make install` now"), vec!["`make install`"]);
-    assert_eq!(pieces("Set $HOME and *.tar.gz here"), vec!["$HOME", "*.tar.gz"]);
+    assert_eq!(
+        pieces("Set $HOME and *.tar.gz here"),
+        vec!["$HOME", "*.tar.gz"]
+    );
     assert_eq!(pieces("Put index.theme there"), vec!["index.theme"]);
-    assert!(pieces("light and/or dark").is_empty(), "and/or — проза, не путь");
-    assert!(pieces("browse the collection --> Aritim").is_empty(), "стрелка — не ключ");
-    assert!(pieces("Write to me@example.org").is_empty(), "почта не маскируется");
-    assert!(pieces("Version 1.2.3 is out").is_empty(), "версия — не техника");
+    assert!(
+        pieces("light and/or dark").is_empty(),
+        "and/or — проза, не путь"
+    );
+    assert!(
+        pieces("browse the collection --> Aritim").is_empty(),
+        "стрелка — не ключ"
+    );
+    assert!(
+        pieces("Write to me@example.org").is_empty(),
+        "почта не маскируется"
+    );
+    assert!(
+        pieces("Version 1.2.3 is out").is_empty(),
+        "версия — не техника"
+    );
 }
 
 /// Substitution: the technical bit goes under a placeholder and comes back BYTE FOR BYTE, even
@@ -1170,7 +1378,10 @@ fn technique_is_masked_and_restored_byte_for_byte() {
             "техника осталась на виду движка: {:?}",
             masked.text
         );
-        assert_eq!(unmask_tech_names(&masked.text, &masked.names).as_deref(), Some(text));
+        assert_eq!(
+            unmask_tech_names(&masked.text, &masked.names).as_deref(),
+            Some(text)
+        );
     }
     // A name INSIDE a path is not hidden separately: the path goes as a whole.
     let masked = mask_tech_names("Copy it to ~/.local/share/KDE/themes now");
@@ -1193,7 +1404,11 @@ fn a_lost_technique_placeholder_rejects_the_translation() {
         "Распакуйте в папку @ и добавьте.",
         "Распакуйте в папку @1@.",
     ] {
-        assert_eq!(unmask_tech_names(spoiled, &masked.names), None, "порчу взяли: {spoiled:?}");
+        assert_eq!(
+            unmask_tech_names(spoiled, &masked.names),
+            None,
+            "порчу взяли: {spoiled:?}"
+        );
     }
 }
 
@@ -1268,7 +1483,11 @@ fn term_fixes_turn_engine_slips_into_rexon_terms() {
         ),
     ];
     for (source, engine, want) in cases {
-        assert_eq!(apply_term_fixes("en", "ru", source, engine), want, "источник: {source}");
+        assert_eq!(
+            apply_term_fixes("en", "ru", source, engine),
+            want,
+            "источник: {source}"
+        );
     }
 }
 
@@ -1314,7 +1533,11 @@ fn term_fixes_leave_alone_what_they_cannot_prove() {
         ),
     ];
     for (source, engine) in untouched {
-        assert_eq!(apply_term_fixes("en", "ru", source, engine), engine, "источник: {source}");
+        assert_eq!(
+            apply_term_fixes("en", "ru", source, engine),
+            engine,
+            "источник: {source}"
+        );
     }
     // A foreign language pair: no groups — as is.
     assert_eq!(

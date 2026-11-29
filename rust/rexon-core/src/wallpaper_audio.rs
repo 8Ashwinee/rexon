@@ -124,9 +124,7 @@ pub fn pipewire_props() -> String {
 /// override everything; it does no harm, and on stacks where the role is set
 /// on the context it hits the target.
 pub fn pulse_props() -> String {
-    format!(
-        "media.role=video media.category=Playback application.id={STREAM_APP_ID}"
-    )
+    format!("media.role=video media.category=Playback application.id={STREAM_APP_ID}")
 }
 
 /// The same request for the ALSA client — Flash goes to the sound system
@@ -334,9 +332,14 @@ impl AutoActions {
     /// conditions does something. Querying the window manager is a process on
     /// every tick, and there is no point running it just for the battery.
     pub fn windows_matter(self) -> bool {
-        [self.any_window, self.focused, self.maximized, self.fullscreen]
-            .iter()
-            .any(|a| *a != Action::None)
+        [
+            self.any_window,
+            self.focused,
+            self.maximized,
+            self.fullscreen,
+        ]
+        .iter()
+        .any(|a| *a != Action::None)
     }
 
     /// Whether to ask logind about the session (locked / inactive).
@@ -432,7 +435,10 @@ impl AudioSettings {
             _ => d.actions,
         };
         Self {
-            enabled: m.get(KEY_ENABLED).and_then(Value::as_bool).unwrap_or(d.enabled),
+            enabled: m
+                .get(KEY_ENABLED)
+                .and_then(Value::as_bool)
+                .unwrap_or(d.enabled),
             volume_pct: clamp_volume_pct(
                 m.get(KEY_VOLUME)
                     .and_then(Value::as_i64)
@@ -600,8 +606,16 @@ pub fn actions_for_choices(c: SimpleChoices) -> AutoActions {
         // not "a matter of taste" but a drained battery and sound out of nowhere.
         session_locked: d.session_locked,
         session_inactive: d.session_inactive,
-        gamemode: if c.pause_in_game { Action::Pause } else { Action::None },
-        on_battery: if c.pause_on_battery { Action::Pause } else { Action::None },
+        gamemode: if c.pause_in_game {
+            Action::Pause
+        } else {
+            Action::None
+        },
+        on_battery: if c.pause_on_battery {
+            Action::Pause
+        } else {
+            Action::None
+        },
     }
 }
 
@@ -760,7 +774,13 @@ fn argv(parts: &[&str]) -> Vec<String> {
 /// running" every couple of seconds would by itself start the game mode
 /// daemon on every machine where it is installed but not used. The
 /// `--auto-start` switch of `busctl` works only for `call`.
-fn dbus_property_argv(bus: &str, service: &str, path: &str, iface: &str, prop: &str) -> Vec<String> {
+fn dbus_property_argv(
+    bus: &str,
+    service: &str,
+    path: &str,
+    iface: &str,
+    prop: &str,
+) -> Vec<String> {
     argv(&[
         "busctl",
         bus,
@@ -857,7 +877,15 @@ pub fn logind_session_argv(session_id: &str) -> Vec<String> {
     } else {
         "auto"
     };
-    argv(&["loginctl", "show-session", id, "-p", "Active", "-p", "LockedHint"])
+    argv(&[
+        "loginctl",
+        "show-session",
+        id,
+        "-p",
+        "Active",
+        "-p",
+        "LockedHint",
+    ])
 }
 
 /// Parsing logind's answer into `(inactive, locked)`.
@@ -993,8 +1021,14 @@ mod tests {
         assert_ne!(STREAM_ROLE.to_lowercase(), "music");
         let pw = pipewire_props();
         assert!(pw.contains("media.role = Movie"));
-        assert!(pw.contains(&stream_description()), "в микшере — по-человечески");
-        assert!(pw.contains(STREAM_APP_ID), "ключ памяти громкости обязателен");
+        assert!(
+            pw.contains(&stream_description()),
+            "в микшере — по-человечески"
+        );
+        assert!(
+            pw.contains(STREAM_APP_ID),
+            "ключ памяти громкости обязателен"
+        );
         assert!(pw.contains(STREAM_NODE));
         // The role is named differently in the PulseAudio dictionary, and the
         // substitution must travel in both forms — otherwise on a machine without
@@ -1143,13 +1177,11 @@ Sink Input #353
             !other_audio_playing(ours, &["RexonVideoWallpaper"]),
             "свой поток чужим звуком не считается"
         );
-        let firefox = format!(
-            "{ours}Sink Input #400\n\tCorked: no\n\t\tapplication.name = \"Firefox\"\n"
-        );
+        let firefox =
+            format!("{ours}Sink Input #400\n\tCorked: no\n\t\tapplication.name = \"Firefox\"\n");
         assert!(other_audio_playing(&firefox, &["RexonVideoWallpaper"]));
-        let paused = format!(
-            "{ours}Sink Input #400\n\tCorked: yes\n\t\tapplication.name = \"Firefox\"\n"
-        );
+        let paused =
+            format!("{ours}Sink Input #400\n\tCorked: yes\n\t\tapplication.name = \"Firefox\"\n");
         assert!(
             !other_audio_playing(&paused, &["RexonVideoWallpaper"]),
             "остановленный проигрыватель — не играющий звук"
@@ -1272,9 +1304,7 @@ width: 1920
         let no_type = "_NET_WM_WINDOW_TYPE:  not found.\n\
                        _NET_WM_PID(CARDINAL) = 2742555\n";
         assert_eq!(
-            x11_window_conditions(&g, "1280x800", &[2742555], |_| Some(
-                no_type.to_string()
-            )),
+            x11_window_conditions(&g, "1280x800", &[2742555], |_| Some(no_type.to_string())),
             Conditions::default(),
             "свои обои"
         );
@@ -1282,10 +1312,11 @@ width: 1920
         // A real full-screen game still turns the wallpaper off.
         let game = "_NET_WM_WINDOW_TYPE(ATOM) = _NET_WM_WINDOW_TYPE_NORMAL\n\
                     _NET_WM_PID(CARDINAL) = 999\n";
-        let c = x11_window_conditions(&g, "1280x800", &[2742555], |_| {
-            Some(game.to_string())
-        });
-        assert!(c.fullscreen && c.maximized && c.any_window && c.focused, "игра");
+        let c = x11_window_conditions(&g, "1280x800", &[2742555], |_| Some(game.to_string()));
+        assert!(
+            c.fullscreen && c.maximized && c.any_window && c.focused,
+            "игра"
+        );
     }
 
     #[test]
@@ -1299,14 +1330,10 @@ width: 1920
 
         // There is an answer, but an unclear one — also the unchanged behavior.
         assert!(
-            x11_window_conditions(&g, "1280x800", &[], |_| Some(
-                "тарабарщина".to_string()
-            ))
-            .fullscreen
+            x11_window_conditions(&g, "1280x800", &[], |_| Some("тарабарщина".to_string()))
+                .fullscreen
         );
-        assert!(
-            x11_window_conditions(&g, "1280x800", &[], |_| Some(String::new())).fullscreen
-        );
+        assert!(x11_window_conditions(&g, "1280x800", &[], |_| Some(String::new())).fullscreen);
 
         // No `WINDOW=` in the answer — nothing to ask about, the unchanged behavior,
         // and no extra process is started.
@@ -1332,9 +1359,7 @@ width: 1920
         assert!(c.any_window && c.focused && !c.maximized && !c.fullscreen);
 
         // The screen yardstick did not parse — as before, "not full-screen".
-        assert!(
-            !x11_window_conditions(&g, "мусор", &[], |_| Some(String::new())).fullscreen
-        );
+        assert!(!x11_window_conditions(&g, "мусор", &[], |_| Some(String::new())).fullscreen);
     }
 
     #[test]
@@ -1393,7 +1418,11 @@ width: 1920
         let rows: [(&str, Set, Flag); 3] = [
             ("батарея", |a, x| a.on_battery = x, |c| c.on_battery = true),
             ("игра", |a, x| a.gamemode = x, |c| c.gamemode = true),
-            ("сеанс неактивен", |a, x| a.session_inactive = x, |c| c.session_inactive = true),
+            (
+                "сеанс неактивен",
+                |a, x| a.session_inactive = x,
+                |c| c.session_inactive = true,
+            ),
         ];
         for (name, set, flag) in rows {
             for action in [Action::None, Action::Mute, Action::Pause, Action::Stop] {
@@ -1406,16 +1435,26 @@ width: 1920
                 actions.session_locked = Action::None;
                 actions.session_inactive = Action::None;
                 set(&mut actions, action);
-                let s = AudioSettings { actions, ..AudioSettings::default() };
+                let s = AudioSettings {
+                    actions,
+                    ..AudioSettings::default()
+                };
                 let mut c = Conditions::default();
                 flag(&mut c);
                 let d = s.decide(&c);
                 assert_eq!(d.audio_on, !action.mutes(), "{name} × {action:?}: звук");
                 assert_eq!(d.paused, action.pauses(), "{name} × {action:?}: пауза");
-                assert_eq!(d.rewind, action == Action::Stop, "{name} × {action:?}: в начало");
+                assert_eq!(
+                    d.rewind,
+                    action == Action::Stop,
+                    "{name} × {action:?}: в начало"
+                );
                 // The condition is not met — the action does not fire.
                 let calm = s.decide(&Conditions::default());
-                assert!(calm.audio_on && !calm.paused, "{name} × {action:?}: спокойно");
+                assert!(
+                    calm.audio_on && !calm.paused,
+                    "{name} × {action:?}: спокойно"
+                );
             }
         }
     }
@@ -1424,15 +1463,28 @@ width: 1920
     fn battery_and_game_pause_by_default() {
         let s = AudioSettings::default();
         for c in [
-            Conditions { on_battery: true, ..Conditions::default() },
-            Conditions { gamemode: true, ..Conditions::default() },
-            Conditions { session_inactive: true, ..Conditions::default() },
+            Conditions {
+                on_battery: true,
+                ..Conditions::default()
+            },
+            Conditions {
+                gamemode: true,
+                ..Conditions::default()
+            },
+            Conditions {
+                session_inactive: true,
+                ..Conditions::default()
+            },
         ] {
             let d = s.decide(&c);
             assert!(d.paused && !d.audio_on, "{c:?}");
         }
         // An inactive session is stricter than the battery: "stop" beats "pause".
-        let both = Conditions { on_battery: true, session_inactive: true, ..Conditions::default() };
+        let both = Conditions {
+            on_battery: true,
+            session_inactive: true,
+            ..Conditions::default()
+        };
         assert!(s.decide(&both).rewind);
     }
 
@@ -1450,8 +1502,14 @@ width: 1920
             assert_eq!(a.session_locked, Action::Stop);
             assert_eq!(a.session_inactive, Action::Stop);
         }
-        assert_eq!(SimpleChoices::default(), choices_of(&AutoActions::default()));
-        assert_eq!(actions_for_choices(SimpleChoices::default()), AutoActions::default());
+        assert_eq!(
+            SimpleChoices::default(),
+            choices_of(&AutoActions::default())
+        );
+        assert_eq!(
+            actions_for_choices(SimpleChoices::default()),
+            AutoActions::default()
+        );
         // The old "when not visible" check box does not touch the new rows.
         let off = actions_for_hide_when_covered(false);
         assert_eq!(off.on_battery, Action::Pause);
@@ -1495,7 +1553,11 @@ width: 1920
         // The service is not running: busctl writes an error to stderr, stdout is empty.
         assert_eq!(parse_dbus_bool(""), None);
         assert_eq!(parse_dbus_int(""), None);
-        assert_eq!(parse_dbus_bool("b true"), None, "без подписи варианта — не наш ответ");
+        assert_eq!(
+            parse_dbus_bool("b true"),
+            None,
+            "без подписи варианта — не наш ответ"
+        );
         assert_eq!(parse_dbus_int("v i много"), None);
         // We do not start the service via the bus: game mode does not start from polling.
         for argv in [upower_on_battery_argv(), gamemode_client_count_argv()] {
@@ -1505,8 +1567,14 @@ width: 1920
         }
         assert!(upower_on_battery_argv().contains(&"--system".to_string()));
         assert!(gamemode_client_count_argv().contains(&"--user".to_string()));
-        assert_eq!(upower_on_battery_argv().last().map(String::as_str), Some("OnBattery"));
-        assert_eq!(gamemode_client_count_argv().last().map(String::as_str), Some("ClientCount"));
+        assert_eq!(
+            upower_on_battery_argv().last().map(String::as_str),
+            Some("OnBattery")
+        );
+        assert_eq!(
+            gamemode_client_count_argv().last().map(String::as_str),
+            Some("ClientCount")
+        );
     }
 
     #[test]
@@ -1524,15 +1592,32 @@ width: 1920
 
     #[test]
     fn logind_session_parsed() {
-        assert_eq!(parse_logind_session("Active=yes\nLockedHint=no\n"), (false, false));
-        assert_eq!(parse_logind_session("Active=no\nLockedHint=no\n"), (true, false));
-        assert_eq!(parse_logind_session("Active=yes\nLockedHint=yes\n"), (false, true));
+        assert_eq!(
+            parse_logind_session("Active=yes\nLockedHint=no\n"),
+            (false, false)
+        );
+        assert_eq!(
+            parse_logind_session("Active=no\nLockedHint=no\n"),
+            (true, false)
+        );
+        assert_eq!(
+            parse_logind_session("Active=yes\nLockedHint=yes\n"),
+            (false, true)
+        );
         // logind is silent or there is no session — the wallpaper does not stop forever.
         assert_eq!(parse_logind_session(""), (false, false));
         assert_eq!(parse_logind_session("мусор"), (false, false));
         assert_eq!(logind_session_argv("2")[2], "2");
-        assert_eq!(logind_session_argv("")[2], "auto", "вне сеанса — свой графический сеанс");
-        assert_eq!(logind_session_argv("--help")[2], "auto", "ключ под видом номера");
+        assert_eq!(
+            logind_session_argv("")[2],
+            "auto",
+            "вне сеанса — свой графический сеанс"
+        );
+        assert_eq!(
+            logind_session_argv("--help")[2],
+            "auto",
+            "ключ под видом номера"
+        );
     }
 
     #[test]

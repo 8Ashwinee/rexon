@@ -132,18 +132,40 @@ pub fn show_argv() -> Vec<String> {
         .iter()
         .map(|s| s.to_string())
         .collect();
-    for p in ["Id", "ActiveState", "Result", "NRestarts", "MainPID", "InactiveExitTimestamp"] {
+    for p in [
+        "Id",
+        "ActiveState",
+        "Result",
+        "NRestarts",
+        "MainPID",
+        "InactiveExitTimestamp",
+    ] {
         argv.push("-p".into());
         argv.push(p.into());
     }
-    argv.extend([PLASMASHELL_UNIT, KWIN_WAYLAND_UNIT, KWIN_X11_UNIT, SESSION_TARGET].iter().map(|s| s.to_string()));
+    argv.extend(
+        [
+            PLASMASHELL_UNIT,
+            KWIN_WAYLAND_UNIT,
+            KWIN_X11_UNIT,
+            SESSION_TARGET,
+        ]
+        .iter()
+        .map(|s| s.to_string()),
+    );
     argv
 }
 
 /// A `--timestamp=unix` timestamp (`@1729850000`) → microseconds. Any other
 /// form (old systemd without this flag) — unknown.
 fn unix_stamp_us(v: &str) -> Option<u64> {
-    let secs: u64 = v.trim().strip_prefix('@')?.split('.').next()?.parse().ok()?;
+    let secs: u64 = v
+        .trim()
+        .strip_prefix('@')?
+        .split('.')
+        .next()?
+        .parse()
+        .ok()?;
     (secs > 0).then_some(secs * 1_000_000)
 }
 
@@ -166,7 +188,9 @@ pub fn parse_show(text: &str) -> Vec<UnitState> {
             flush(&mut cur, &mut any, &mut out);
             continue;
         }
-        let Some((k, v)) = line.split_once('=') else { continue };
+        let Some((k, v)) = line.split_once('=') else {
+            continue;
+        };
         any = true;
         match k.trim() {
             "Id" => cur.id = v.trim().to_string(),
@@ -202,14 +226,35 @@ pub fn session_since_us(units: &[UnitState]) -> Option<u64> {
 
 /// Command to read the journal from `since_us`.
 pub fn journal_argv(since_us: u64) -> Vec<String> {
-    let mut argv: Vec<String> = ["journalctl", "--user", "-b", "--no-pager", "-q", "-o", "json", "--all"]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
+    let mut argv: Vec<String> = [
+        "journalctl",
+        "--user",
+        "-b",
+        "--no-pager",
+        "-q",
+        "-o",
+        "json",
+        "--all",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
     argv.push(format!("--since=@{}", since_us / 1_000_000));
-    argv.push("--output-fields=MESSAGE,_COMM,_PID,SYSLOG_IDENTIFIER,COREDUMP_COMM,COREDUMP_USER_UNIT".into());
+    argv.push(
+        "--output-fields=MESSAGE,_COMM,_PID,SYSLOG_IDENTIFIER,COREDUMP_COMM,COREDUMP_USER_UNIT"
+            .into(),
+    );
     // Fields with one name are «or», `+` is «or» between groups.
-    argv.extend(["_COMM=kwin_wayland", "_COMM=kwin_x11", "+", "SYSLOG_IDENTIFIER=systemd-coredump"].iter().map(|s| s.to_string()));
+    argv.extend(
+        [
+            "_COMM=kwin_wayland",
+            "_COMM=kwin_x11",
+            "+",
+            "SYSLOG_IDENTIFIER=systemd-coredump",
+        ]
+        .iter()
+        .map(|s| s.to_string()),
+    );
     argv
 }
 
@@ -252,7 +297,9 @@ pub fn crash_modules(message: &str) -> Vec<String> {
         }
         let Some(open) = t.rfind('(') else { continue };
         let inner = &t[open + 1..];
-        let Some((module, _)) = inner.split_once(" + ") else { continue };
+        let Some((module, _)) = inner.split_once(" + ") else {
+            continue;
+        };
         let module = module.trim();
         if !module.is_empty() && !out.iter().any(|m| m == module) {
             out.push(module.to_string());
@@ -265,7 +312,10 @@ fn field(v: &Value, key: &str) -> Option<String> {
     match v.get(key)? {
         Value::String(s) => Some(s.clone()),
         Value::Array(bytes) => {
-            let raw: Vec<u8> = bytes.iter().filter_map(|b| b.as_u64().map(|b| b as u8)).collect();
+            let raw: Vec<u8> = bytes
+                .iter()
+                .filter_map(|b| b.as_u64().map(|b| b as u8))
+                .collect();
             Some(String::from_utf8_lossy(&raw).into_owned())
         }
         Value::Number(n) => Some(n.to_string()),
@@ -277,15 +327,27 @@ fn field(v: &Value, key: &str) -> Option<String> {
 pub fn parse_journal(text: &str) -> JournalFacts {
     let mut facts = JournalFacts::default();
     for line in text.lines() {
-        let Ok(v) = serde_json::from_str::<Value>(line.trim()) else { continue };
-        let time_us = field(&v, "__REALTIME_TIMESTAMP").and_then(|s| s.parse().ok()).unwrap_or(0);
+        let Ok(v) = serde_json::from_str::<Value>(line.trim()) else {
+            continue;
+        };
+        let time_us = field(&v, "__REALTIME_TIMESTAMP")
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
         if field(&v, "SYSLOG_IDENTIFIER").as_deref() == Some("systemd-coredump") {
-            let Some(comm) = field(&v, "COREDUMP_COMM") else { continue };
+            let Some(comm) = field(&v, "COREDUMP_COMM") else {
+                continue;
+            };
             if !WATCHED_COMMS.contains(&comm.as_str()) {
                 continue;
             }
-            let modules = field(&v, "MESSAGE").map(|m| crash_modules(&m)).unwrap_or_default();
-            facts.crashes.push(Crash { comm, time_us, modules });
+            let modules = field(&v, "MESSAGE")
+                .map(|m| crash_modules(&m))
+                .unwrap_or_default();
+            facts.crashes.push(Crash {
+                comm,
+                time_us,
+                modules,
+            });
             continue;
         }
         if field(&v, "_COMM").as_deref() == Some("kwin_wayland") {
@@ -326,10 +388,14 @@ impl Observation {
 /// `NRestarts` of the KWin unit on X11. The sources overlap, so they are not
 /// added up.
 pub fn observe(units: &[UnitState], journal: &JournalFacts) -> Observation {
-    let dumps = |pred: &dyn Fn(&str) -> bool| journal.crashes.iter().filter(|c| pred(&c.comm)).count() as u32;
+    let dumps = |pred: &dyn Fn(&str) -> bool| {
+        journal.crashes.iter().filter(|c| pred(&c.comm)).count() as u32
+    };
     let kwin_dumps = dumps(&|c| c.starts_with("kwin_"));
     let respawns = (journal.kwin_pids.len() as u32).saturating_sub(1);
-    let x11 = unit(units, KWIN_X11_UNIT).map(|u| u.n_restarts).unwrap_or(0);
+    let x11 = unit(units, KWIN_X11_UNIT)
+        .map(|u| u.n_restarts)
+        .unwrap_or(0);
     let shell = unit(units, PLASMASHELL_UNIT).cloned().unwrap_or_default();
     Observation {
         kwin_crashes: kwin_dumps.max(respawns).max(x11),
@@ -395,7 +461,9 @@ pub struct Culprit {
 /// also without the `.so.N` tail).
 fn is_aero_module(module: &str, aero: &AeroSet) -> bool {
     let stem = |m: &str| m.split(".so").next().unwrap_or(m).to_string();
-    aero.modules.iter().any(|a| a == module || stem(a) == stem(module))
+    aero.modules
+        .iter()
+        .any(|a| a == module || stem(a) == stem(module))
 }
 
 /// Culprits from the suite: a suite module in the stack of the crashed thread or in
@@ -409,13 +477,23 @@ pub fn culprits(obs: &Observation, aero: &AeroSet, findings: &[Finding]) -> Vec<
         }
     };
     for c in &obs.crashes {
-        let side = if c.comm == "plasmashell" { Side::Shell } else { Side::Kwin };
+        let side = if c.comm == "plasmashell" {
+            Side::Shell
+        } else {
+            Side::Kwin
+        };
         if let Some(m) = c.modules.iter().find(|m| is_aero_module(m, aero)) {
-            push(Culprit { side, name: m.clone(), technical: format!("{}: crashed in {m}", c.comm) });
+            push(Culprit {
+                side,
+                name: m.clone(),
+                technical: format!("{}: crashed in {m}", c.comm),
+            });
         }
     }
     for f in findings {
-        let by_package = f.package().is_some_and(|p| aero.packages.iter().any(|a| a == p));
+        let by_package = f
+            .package()
+            .is_some_and(|p| aero.packages.iter().any(|a| a == p));
         let by_id = match f.failure.kind {
             PluginKind::Effect | PluginKind::KwinPlugin => aero.effect_ids.contains(&f.failure.id),
             PluginKind::Applet => aero.applet_ids.contains(&f.failure.id),
@@ -424,7 +502,11 @@ pub fn culprits(obs: &Observation, aero: &AeroSet, findings: &[Finding]) -> Vec<
         if !(by_package || by_id) {
             continue;
         }
-        let side = if f.failure.kind == PluginKind::Applet { Side::Shell } else { Side::Kwin };
+        let side = if f.failure.kind == PluginKind::Applet {
+            Side::Shell
+        } else {
+            Side::Kwin
+        };
         push(Culprit {
             side,
             name: f.name.clone(),
@@ -469,7 +551,9 @@ pub enum WatchDecision {
     /// Threshold reached, no culprit visible yet — wait for the stack.
     Wait,
     /// Only an entry in the Rexon log.
-    LogOnly { why: Vec<String> },
+    LogOnly {
+        why: Vec<String>,
+    },
     Act(Action),
 }
 
@@ -502,13 +586,23 @@ pub fn decide(
     if !kwin_failed && !shell_failed {
         return WatchDecision::Nothing;
     }
-    let kwin_c: Vec<&Culprit> = found.iter().filter(|c| kwin_failed && c.side == Side::Kwin).collect();
-    let shell_c: Vec<&Culprit> = found.iter().filter(|c| shell_failed && c.side == Side::Shell).collect();
+    let kwin_c: Vec<&Culprit> = found
+        .iter()
+        .filter(|c| kwin_failed && c.side == Side::Kwin)
+        .collect();
+    let shell_c: Vec<&Culprit> = found
+        .iter()
+        .filter(|c| shell_failed && c.side == Side::Shell)
+        .collect();
     let mut why = vec![format!(
         "KWin crashes {}, plasmashell restarts {}{}",
         obs.kwin_crashes,
         obs.shell_restarts,
-        if obs.shell_gave_up { ", plasmashell gave up" } else { "" }
+        if obs.shell_gave_up {
+            ", plasmashell gave up"
+        } else {
+            ""
+        }
     )];
     if kwin_c.is_empty() && shell_c.is_empty() {
         if !final_look {
@@ -516,7 +610,16 @@ pub fn decide(
         }
         why.push("no AeroThemePlasma module is to blame: the look stays as it is".into());
         for c in &obs.crashes {
-            why.push(format!("{} crashed in {}", c.comm, c.modules.iter().take(4).cloned().collect::<Vec<_>>().join(", ")));
+            why.push(format!(
+                "{} crashed in {}",
+                c.comm,
+                c.modules
+                    .iter()
+                    .take(4)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
         }
         return WatchDecision::LogOnly { why };
     }
@@ -533,7 +636,11 @@ pub fn decide(
     } else {
         return WatchDecision::Wait;
     };
-    let mut names: Vec<String> = kwin_c.iter().chain(shell_c.iter()).map(|c| format!("{:?}:{}", c.side, c.name)).collect();
+    let mut names: Vec<String> = kwin_c
+        .iter()
+        .chain(shell_c.iter())
+        .map(|c| format!("{:?}:{}", c.side, c.name))
+        .collect();
     names.sort();
     let fingerprint = guard::fingerprint(&format!(
         "{}{}|{}|{versions}",
@@ -541,19 +648,42 @@ pub fn decide(
         if shell_c.is_empty() { "" } else { "+shell" },
         names.join(",")
     ));
-    why.extend(kwin_c.iter().chain(shell_c.iter()).map(|c| c.technical.clone()));
+    why.extend(
+        kwin_c
+            .iter()
+            .chain(shell_c.iter())
+            .map(|c| c.technical.clone()),
+    );
     if handled.iter().any(|h| h == &fingerprint) {
         why.push("the same crash was handled at an earlier login: the look stays as it is".into());
         return WatchDecision::LogOnly { why };
     }
-    let reason = kwin_c.iter().chain(shell_c.iter()).take(2).map(|c| culprit_reason(c)).collect::<Vec<_>>().join("; ");
-    WatchDecision::Act(Action { kwin: !kwin_c.is_empty(), shell, reason, why, fingerprint })
+    let reason = kwin_c
+        .iter()
+        .chain(shell_c.iter())
+        .take(2)
+        .map(|c| culprit_reason(c))
+        .collect::<Vec<_>>()
+        .join("; ");
+    WatchDecision::Act(Action {
+        kwin: !kwin_c.is_empty(),
+        shell,
+        reason,
+        why,
+        fingerprint,
+    })
 }
 
 /// Read the handled fingerprints.
 pub fn load_handled(paths: &GuardPaths) -> Vec<String> {
     std::fs::read_to_string(handled_path(paths))
-        .map(|t| t.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect())
+        .map(|t| {
+            t.lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -584,19 +714,34 @@ pub struct ActDone {
 /// Execute an [`Action`] on the files. `shell_dead_now` — a re-check right
 /// before editing the layout: plasmashell is still dead (otherwise only the marker
 /// for the next login). Order: effects → layout/marker → fingerprint.
-pub fn apply(paths: &GuardPaths, action: &Action, parts: &guard::AeroParts, shell_dead_now: bool) -> Result<ActDone, String> {
-    let cause = FallbackCause::Requested { reason: action.reason.clone() };
+pub fn apply(
+    paths: &GuardPaths,
+    action: &Action,
+    parts: &guard::AeroParts,
+    shell_dead_now: bool,
+) -> Result<ActDone, String> {
+    let cause = FallbackCause::Requested {
+        reason: action.reason.clone(),
+    };
     let mut done = ActDone::default();
     let effects: Vec<String> = parts.effects.iter().map(|e| e.id.clone()).collect();
     if action.kwin && !effects.is_empty() {
-        let plan = FallbackPlan { effects: effects.clone(), applets: Vec::new(), why: action.why.clone() };
+        let plan = FallbackPlan {
+            effects: effects.clone(),
+            applets: Vec::new(),
+            why: action.why.clone(),
+        };
         let d = guard::fall_back_to_stock(paths, &plan, cause.clone())?;
         done.effects_off = !d.effects_off.is_empty();
     }
     match action.shell {
         ShellAct::None => {}
         ShellAct::Revive if shell_dead_now => {
-            let plan = FallbackPlan { effects, applets: parts.applets.clone(), why: action.why.clone() };
+            let plan = FallbackPlan {
+                effects,
+                applets: parts.applets.clone(),
+                why: action.why.clone(),
+            };
             let d = guard::fall_back_to_stock(paths, &plan, cause)?;
             done.effects_off |= !d.effects_off.is_empty();
             done.layout_replaced = d.layout_replaced;
@@ -616,7 +761,9 @@ pub fn apply(paths: &GuardPaths, action: &Action, parts: &guard::AeroParts, shel
             reason: Some(action.reason.clone()),
         })
     } else if done.requested {
-        Some(PendingNotice::NextLogin { reason: action.reason.clone() })
+        Some(PendingNotice::NextLogin {
+            reason: action.reason.clone(),
+        })
     } else {
         None
     };
@@ -629,7 +776,10 @@ pub fn apply(paths: &GuardPaths, action: &Action, parts: &guard::AeroParts, shel
 
 /// Unit path.
 pub fn unit_path(config_home: &str) -> String {
-    format!("{}/{UNIT_NAME}", crate::update_guard::user_unit_dir(config_home))
+    format!(
+        "{}/{UNIT_NAME}",
+        crate::update_guard::user_unit_dir(config_home)
+    )
 }
 
 /// Unit text. The description is in English and not from the catalog: it is read by
@@ -670,7 +820,12 @@ pub enum UnitChange {
 /// Plan: `wanted` — the same conditions as for the pre-KWin script (the Plasma suite
 /// is installed, the check is enabled); `exec_start` — the launch line (None —
 /// nothing to start it with, remove).
-pub fn unit_change(wanted: bool, exec_start: Option<&str>, program: Option<&str>, existing: Option<&str>) -> UnitChange {
+pub fn unit_change(
+    wanted: bool,
+    exec_start: Option<&str>,
+    program: Option<&str>,
+    existing: Option<&str>,
+) -> UnitChange {
     match (wanted, exec_start) {
         (true, Some(exec)) => {
             let text = unit_text(exec, program);
@@ -713,13 +868,22 @@ fn systemctl_live(args: &[String]) -> Result<(), String> {
     if r.returncode == Some(0) {
         Ok(())
     } else {
-        Err(format!("{}: {}", argv.join(" "), String::from_utf8_lossy(&r.stderr).trim()))
+        Err(format!(
+            "{}: {}",
+            argv.join(" "),
+            String::from_utf8_lossy(&r.stderr).trim()
+        ))
     }
 }
 
 /// Install or remove the unit on the live machine. Calls
 /// [`guard::sync_env_script_live`] — one point for both watchdogs.
-pub fn sync_unit_live(config_home: &str, wanted: bool, exec_start: Option<&str>, program: Option<&str>) -> Result<UnitChange, String> {
+pub fn sync_unit_live(
+    config_home: &str,
+    wanted: bool,
+    exec_start: Option<&str>,
+    program: Option<&str>,
+) -> Result<UnitChange, String> {
     let path = unit_path(config_home);
     let existing = std::fs::read_to_string(&path).ok();
     let change = unit_change(wanted, exec_start, program, existing.as_deref());
@@ -735,7 +899,8 @@ pub fn sync_unit_live(config_home: &str, wanted: bool, exec_start: Option<&str>,
         UnitChange::Nothing => {}
     }
     for args in unit_systemctl(&change) {
-        if change == UnitChange::Remove && args.first().map(String::as_str) == Some("daemon-reload") {
+        if change == UnitChange::Remove && args.first().map(String::as_str) == Some("daemon-reload")
+        {
             let _ = std::fs::remove_file(&path);
         }
         systemctl_live(&args)?;
@@ -758,23 +923,36 @@ fn run_capture(argv: Vec<String>, timeout: u64) -> Option<String> {
         },
         None,
     );
-    matches!(r.outcome, crate::utils::RunOutcome::Ok | crate::utils::RunOutcome::Failed)
-        .then(|| String::from_utf8_lossy(&r.stdout).to_string())
+    matches!(
+        r.outcome,
+        crate::utils::RunOutcome::Ok | crate::utils::RunOutcome::Failed
+    )
+    .then(|| String::from_utf8_lossy(&r.stdout).to_string())
 }
 
 fn units_live() -> Vec<UnitState> {
-    let units = run_capture(show_argv(), 10).map(|t| parse_show(&t)).unwrap_or_default();
+    let units = run_capture(show_argv(), 10)
+        .map(|t| parse_show(&t))
+        .unwrap_or_default();
     if !units.is_empty() {
         return units;
     }
     // systemd older than 248 does not know `--timestamp=unix`: without it the session
     // start time is unknown, but the restart counters are the same.
-    let argv: Vec<String> = show_argv().into_iter().filter(|a| a != "--timestamp=unix").collect();
-    run_capture(argv, 10).map(|t| parse_show(&t)).unwrap_or_default()
+    let argv: Vec<String> = show_argv()
+        .into_iter()
+        .filter(|a| a != "--timestamp=unix")
+        .collect();
+    run_capture(argv, 10)
+        .map(|t| parse_show(&t))
+        .unwrap_or_default()
 }
 
 fn now_us() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_micros() as u64).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_micros() as u64)
+        .unwrap_or(0)
 }
 
 /// The suite and versions on the live machine. None — no suite.
@@ -786,7 +964,14 @@ fn aero_live() -> Option<(AeroSet, guard::AeroParts, String)> {
     let forks = crate::system_plan::filter_plasma_forks(&db.names());
     let files: Vec<(String, Vec<String>)> = forks
         .iter()
-        .map(|p| (p.clone(), db.file_list(p).map(|o| crate::aeroshell::package_files(&o)).unwrap_or_default()))
+        .map(|p| {
+            (
+                p.clone(),
+                db.file_list(p)
+                    .map(|o| crate::aeroshell::package_files(&o))
+                    .unwrap_or_default(),
+            )
+        })
         .collect();
     let parts = guard::aero_parts(&files, &|p| std::fs::read(p).ok());
     let set = AeroSet {
@@ -799,7 +984,11 @@ fn aero_live() -> Option<(AeroSet, guard::AeroParts, String)> {
         .iter()
         .map(|p| format!("{p}={}", db.version(p).unwrap_or_default()))
         .collect();
-    versions.extend(forks.iter().map(|p| format!("{p}={}", db.version(p).unwrap_or_default())));
+    versions.extend(
+        forks
+            .iter()
+            .map(|p| format!("{p}={}", db.version(p).unwrap_or_default())),
+    );
     Some((set, parts, versions.join(";")))
 }
 
@@ -826,7 +1015,8 @@ pub fn watch_route_live(out: &mut dyn FnMut(&str)) -> i32 {
     };
     let paths = GuardPaths::live();
     let started = std::time::Instant::now();
-    let since = session_since_us(&units_live()).unwrap_or_else(|| now_us().saturating_sub(WATCH_SECS * 1_000_000));
+    let since = session_since_us(&units_live())
+        .unwrap_or_else(|| now_us().saturating_sub(WATCH_SECS * 1_000_000));
     let mut log = |l: &str| {
         crate::log_info!("session-watch", "{l}");
         out(l);
@@ -837,9 +1027,12 @@ pub fn watch_route_live(out: &mut dyn FnMut(&str)) -> i32 {
     let mut findings_at: Option<std::time::Instant> = None;
     loop {
         let units = units_live();
-        let journal = run_capture(journal_argv(since), 10).map(|t| parse_journal(&t)).unwrap_or_default();
+        let journal = run_capture(journal_argv(since), 10)
+            .map(|t| parse_journal(&t))
+            .unwrap_or_default();
         let obs = observe(&units, &journal);
-        let reached = (obs.kwin_failed() && !done.contains(&Side::Kwin)) || (obs.shell_failed() && !done.contains(&Side::Shell));
+        let reached = (obs.kwin_failed() && !done.contains(&Side::Kwin))
+            || (obs.shell_failed() && !done.contains(&Side::Shell));
         if reached && threshold_at.is_none() {
             threshold_at = Some(std::time::Instant::now());
         }
@@ -854,7 +1047,14 @@ pub fn watch_route_live(out: &mut dyn FnMut(&str)) -> i32 {
                 findings_at = Some(std::time::Instant::now());
             }
             let found = culprits(&obs, &aero, &findings);
-            match decide(&obs, &found, &done, &versions, &load_handled(&paths), final_look) {
+            match decide(
+                &obs,
+                &found,
+                &done,
+                &versions,
+                &load_handled(&paths),
+                final_look,
+            ) {
                 WatchDecision::Nothing | WatchDecision::Wait => {}
                 WatchDecision::LogOnly { why } => {
                     for w in &why {
@@ -925,13 +1125,22 @@ mod tests {
     struct Tmp(PathBuf);
     impl Tmp {
         fn new(tag: &str) -> Self {
-            let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-            let p = std::env::temp_dir().join(format!("rexon-session-watch-{tag}-{}-{n}", std::process::id()));
+            let n = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let p = std::env::temp_dir().join(format!(
+                "rexon-session-watch-{tag}-{}-{n}",
+                std::process::id()
+            ));
             std::fs::create_dir_all(&p).unwrap();
             Tmp(p)
         }
         fn paths(&self) -> GuardPaths {
-            GuardPaths::new(self.0.join("config"), self.0.join("state/rexon/session-guard"))
+            GuardPaths::new(
+                self.0.join("config"),
+                self.0.join("state/rexon/session-guard"),
+            )
         }
     }
     impl Drop for Tmp {
@@ -966,8 +1175,15 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
 
     fn aero() -> AeroSet {
         AeroSet {
-            packages: vec!["aeroshell-kwin-components-git".into(), "aerothemeplasma-desktop-git".into()],
-            modules: vec!["smodglow.so".into(), "aeroblur.so".into(), "libseventasks.so".into()],
+            packages: vec![
+                "aeroshell-kwin-components-git".into(),
+                "aerothemeplasma-desktop-git".into(),
+            ],
+            modules: vec![
+                "smodglow.so".into(),
+                "aeroblur.so".into(),
+                "libseventasks.so".into(),
+            ],
             effect_ids: vec!["smodglow".into(), "aeroblur".into()],
             applet_ids: vec!["io.gitgud.wackyideas.seventasks".into()],
         }
@@ -976,8 +1192,14 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
     fn parts() -> AeroParts {
         AeroParts {
             effects: vec![
-                EffectModule { file_name: "smodglow.so".into(), id: "smodglow".into() },
-                EffectModule { file_name: "aeroblur.so".into(), id: "aeroblur".into() },
+                EffectModule {
+                    file_name: "smodglow.so".into(),
+                    id: "smodglow".into(),
+                },
+                EffectModule {
+                    file_name: "aeroblur.so".into(),
+                    id: "aeroblur".into(),
+                },
             ],
             applets: vec!["io.gitgud.wackyideas.seventasks".into()],
         }
@@ -985,10 +1207,21 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
 
     fn finding(kind: PluginKind, id: &str, pkg: Option<&str>) -> Finding {
         Finding {
-            failure: Failure { kind, id: id.into(), cause: Cause::LoadFailed { detail: "undefined symbol: x".into() }, paths: vec![], time_us: 5 },
+            failure: Failure {
+                kind,
+                id: id.into(),
+                cause: Cause::LoadFailed {
+                    detail: "undefined symbol: x".into(),
+                },
+                paths: vec![],
+                time_us: 5,
+            },
             name: format!("Name of {id}"),
             origin: match pkg {
-                Some(p) => Origin::Package { name: p.into(), foreign: true },
+                Some(p) => Origin::Package {
+                    name: p.into(),
+                    foreign: true,
+                },
                 None => Origin::Unknown,
             },
             file: None,
@@ -996,7 +1229,11 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
     }
 
     fn crash(comm: &str, modules: &[&str]) -> Crash {
-        Crash { comm: comm.into(), time_us: 1, modules: modules.iter().map(|s| s.to_string()).collect() }
+        Crash {
+            comm: comm.into(),
+            time_us: 1,
+            modules: modules.iter().map(|s| s.to_string()).collect(),
+        }
     }
 
     // ── parsing ──
@@ -1010,27 +1247,48 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
         assert_eq!(shell.n_restarts, 3);
         assert_eq!(unit(&u, KWIN_WAYLAND_UNIT).unwrap().main_pid, 1234);
         assert_eq!(unit(&u, KWIN_X11_UNIT).unwrap().inactive_exit_us, None);
-        assert_eq!(session_since_us(&u), Some((1_792_900_004 - SINCE_MARGIN_SECS) * 1_000_000));
+        assert_eq!(
+            session_since_us(&u),
+            Some((1_792_900_004 - SINCE_MARGIN_SECS) * 1_000_000)
+        );
         // Old systemd without --timestamp=unix: the time is unknown.
-        assert_eq!(parse_show("Id=x.target\nInactiveExitTimestamp=Sun 2026-10-25 06:00:00 CET\n")[0].inactive_exit_us, None);
+        assert_eq!(
+            parse_show("Id=x.target\nInactiveExitTimestamp=Sun 2026-10-25 06:00:00 CET\n")[0]
+                .inactive_exit_us,
+            None
+        );
         assert!(parse_show("").is_empty());
     }
 
     #[test]
     fn show_and_journal_commands() {
         let s = show_argv();
-        assert_eq!(&s[..4], &["systemctl", "--user", "show", "--timestamp=unix"]);
-        assert!(s.contains(&PLASMASHELL_UNIT.to_string()) && s.contains(&KWIN_X11_UNIT.to_string()));
+        assert_eq!(
+            &s[..4],
+            &["systemctl", "--user", "show", "--timestamp=unix"]
+        );
+        assert!(
+            s.contains(&PLASMASHELL_UNIT.to_string()) && s.contains(&KWIN_X11_UNIT.to_string())
+        );
         let j = journal_argv(1_792_900_004_123_456);
         assert!(j.contains(&"--since=@1792900004".to_string()), "{j:?}");
-        assert!(j.contains(&"--all".to_string()), "без --all длинный MESSAGE дампа приходит null");
+        assert!(
+            j.contains(&"--all".to_string()),
+            "без --all длинный MESSAGE дампа приходит null"
+        );
         let plus = j.iter().position(|a| a == "+").unwrap();
-        assert!(j[plus - 1].starts_with("_COMM=") && j[plus + 1] == "SYSLOG_IDENTIFIER=systemd-coredump");
+        assert!(
+            j[plus - 1].starts_with("_COMM=")
+                && j[plus + 1] == "SYSLOG_IDENTIFIER=systemd-coredump"
+        );
     }
 
     #[test]
     fn crash_modules_take_only_the_crashing_thread() {
-        assert_eq!(crash_modules(TRACE), vec!["libc.so.6", "smodglow.so", "libkwin.so.6"]);
+        assert_eq!(
+            crash_modules(TRACE),
+            vec!["libc.so.6", "smodglow.so", "libkwin.so.6"]
+        );
         assert!(crash_modules("Process 1 (kwin_wayland) of user 1000 dumped core.").is_empty());
     }
 
@@ -1051,7 +1309,10 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
         let f = parse_journal(&text);
         assert_eq!(f.crashes.len(), 2, "чужой процесс (cinnamon) не в счёт");
         assert_eq!(f.crashes[0].comm, "kwin_wayland");
-        assert_eq!(f.crashes[1].modules[1], "smodglow.so", "MESSAGE массивом байт тоже читается");
+        assert_eq!(
+            f.crashes[1].modules[1], "smodglow.so",
+            "MESSAGE массивом байт тоже читается"
+        );
         assert_eq!(f.kwin_pids.len(), 2);
     }
 
@@ -1059,24 +1320,52 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
 
     #[test]
     fn kwin_crash_count_takes_the_largest_source_not_the_sum() {
-        let mut j = JournalFacts { crashes: vec![crash("kwin_wayland", &[])], ..Default::default() };
+        let mut j = JournalFacts {
+            crashes: vec![crash("kwin_wayland", &[])],
+            ..Default::default()
+        };
         j.kwin_pids.extend([1, 2, 3]);
         let o = observe(&[], &j);
-        assert_eq!(o.kwin_crashes, 2, "дамп и новый процесс — одно и то же падение");
+        assert_eq!(
+            o.kwin_crashes, 2,
+            "дамп и новый процесс — одно и то же падение"
+        );
         assert!(o.kwin_failed());
-        let o = observe(&[], &JournalFacts { crashes: vec![crash("kwin_wayland", &[])], ..Default::default() });
+        let o = observe(
+            &[],
+            &JournalFacts {
+                crashes: vec![crash("kwin_wayland", &[])],
+                ..Default::default()
+            },
+        );
         assert!(!o.kwin_failed(), "одно падение — ещё не повод");
-        let x11 = UnitState { id: KWIN_X11_UNIT.into(), n_restarts: 2, ..Default::default() };
-        assert!(observe(&[x11], &JournalFacts::default()).kwin_failed(), "X11: перезапуски systemd");
+        let x11 = UnitState {
+            id: KWIN_X11_UNIT.into(),
+            n_restarts: 2,
+            ..Default::default()
+        };
+        assert!(
+            observe(&[x11], &JournalFacts::default()).kwin_failed(),
+            "X11: перезапуски systemd"
+        );
     }
 
     #[test]
     fn shell_threshold_is_two_restarts_or_giving_up() {
-        let s = |n, res: &str, st: &str| UnitState { id: PLASMASHELL_UNIT.into(), n_restarts: n, result: res.into(), active_state: st.into(), ..Default::default() };
+        let s = |n, res: &str, st: &str| UnitState {
+            id: PLASMASHELL_UNIT.into(),
+            n_restarts: n,
+            result: res.into(),
+            active_state: st.into(),
+            ..Default::default()
+        };
         assert!(!observe(&[s(1, "success", "active")], &JournalFacts::default()).shell_failed());
         let o = observe(&[s(2, "success", "active")], &JournalFacts::default());
         assert!(o.shell_failed() && o.shell_alive);
-        let o = observe(&[s(0, "start-limit-hit", "failed")], &JournalFacts::default());
+        let o = observe(
+            &[s(0, "start-limit-hit", "failed")],
+            &JournalFacts::default(),
+        );
         assert!(o.shell_failed() && o.shell_gave_up && !o.shell_alive);
     }
 
@@ -1084,50 +1373,110 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
 
     #[test]
     fn culprit_from_trace_and_from_journal_findings() {
-        let obs = Observation { crashes: vec![crash("kwin_wayland", &["libc.so.6", "smodglow.so"]), crash("plasmashell", &["libQt6Core.so.6"])], ..Default::default() };
+        let obs = Observation {
+            crashes: vec![
+                crash("kwin_wayland", &["libc.so.6", "smodglow.so"]),
+                crash("plasmashell", &["libQt6Core.so.6"]),
+            ],
+            ..Default::default()
+        };
         let c = culprits(&obs, &aero(), &[]);
         assert_eq!(c.len(), 1);
         assert_eq!((c[0].side, c[0].name.as_str()), (Side::Kwin, "smodglow.so"));
 
         let f = [
             finding(PluginKind::Applet, "io.gitgud.wackyideas.seventasks", None),
-            finding(PluginKind::Effect, "othereffect", Some("kwin-effects-forceblur")),
-            finding(PluginKind::Effect, "x", Some("aeroshell-kwin-components-git")),
+            finding(
+                PluginKind::Effect,
+                "othereffect",
+                Some("kwin-effects-forceblur"),
+            ),
+            finding(
+                PluginKind::Effect,
+                "x",
+                Some("aeroshell-kwin-components-git"),
+            ),
         ];
         let c = culprits(&Observation::default(), &aero(), &f);
-        assert_eq!(c.iter().map(|c| (c.side, c.name.clone())).collect::<Vec<_>>(), vec![
-            (Side::Shell, "Name of io.gitgud.wackyideas.seventasks".to_string()),
-            (Side::Kwin, "Name of x".to_string()),
-        ], "чужой эффект не виноват");
+        assert_eq!(
+            c.iter()
+                .map(|c| (c.side, c.name.clone()))
+                .collect::<Vec<_>>(),
+            vec![
+                (
+                    Side::Shell,
+                    "Name of io.gitgud.wackyideas.seventasks".to_string()
+                ),
+                (Side::Kwin, "Name of x".to_string()),
+            ],
+            "чужой эффект не виноват"
+        );
     }
 
     #[test]
     fn libplasma_fork_and_versioned_names() {
         let files = vec![
-            ("aeroshell-libplasma-git".to_string(), vec!["/usr/lib/libPlasma.so.6".to_string()]),
-            ("aeroshell-kwin-components-git".to_string(), vec!["/usr/lib/qt6/plugins/kwin/effects/plugins/smodglow.so".to_string(), "/usr/lib/libaero.so.1.2".to_string(), "/usr/share/x.qml".to_string()]),
+            (
+                "aeroshell-libplasma-git".to_string(),
+                vec!["/usr/lib/libPlasma.so.6".to_string()],
+            ),
+            (
+                "aeroshell-kwin-components-git".to_string(),
+                vec![
+                    "/usr/lib/qt6/plugins/kwin/effects/plugins/smodglow.so".to_string(),
+                    "/usr/lib/libaero.so.1.2".to_string(),
+                    "/usr/share/x.qml".to_string(),
+                ],
+            ),
         ];
         assert_eq!(aero_modules(&files), vec!["smodglow.so", "libaero.so.1.2"]);
-        let set = AeroSet { modules: aero_modules(&files), ..Default::default() };
+        let set = AeroSet {
+            modules: aero_modules(&files),
+            ..Default::default()
+        };
         assert!(is_aero_module("libaero.so.1", &set));
-        assert!(!is_aero_module("libPlasma.so.6", &set), "форк libplasma по имени не опознать");
+        assert!(
+            !is_aero_module("libPlasma.so.6", &set),
+            "форк libplasma по имени не опознать"
+        );
     }
 
     // ── decision ──
 
     fn kwin_obs() -> Observation {
-        Observation { kwin_crashes: 2, shell_alive: true, crashes: vec![crash("kwin_wayland", &["smodglow.so"])], ..Default::default() }
+        Observation {
+            kwin_crashes: 2,
+            shell_alive: true,
+            crashes: vec![crash("kwin_wayland", &["smodglow.so"])],
+            ..Default::default()
+        }
     }
 
     #[test]
     fn nothing_below_threshold_wait_then_log_only_for_strangers() {
-        let one = Observation { kwin_crashes: 1, ..Default::default() };
-        assert_eq!(decide(&one, &[], &[], "v", &[], true), WatchDecision::Nothing);
-        let o = Observation { kwin_crashes: 3, crashes: vec![crash("kwin_wayland", &["libnvidia-glcore.so.580"])], ..Default::default() };
+        let one = Observation {
+            kwin_crashes: 1,
+            ..Default::default()
+        };
+        assert_eq!(
+            decide(&one, &[], &[], "v", &[], true),
+            WatchDecision::Nothing
+        );
+        let o = Observation {
+            kwin_crashes: 3,
+            crashes: vec![crash("kwin_wayland", &["libnvidia-glcore.so.580"])],
+            ..Default::default()
+        };
         let found = culprits(&o, &aero(), &[]);
-        assert_eq!(decide(&o, &found, &[], "v", &[], false), WatchDecision::Wait, "стек мог ещё не прийти");
+        assert_eq!(
+            decide(&o, &found, &[], "v", &[], false),
+            WatchDecision::Wait,
+            "стек мог ещё не прийти"
+        );
         match decide(&o, &found, &[], "v", &[], true) {
-            WatchDecision::LogOnly { why } => assert!(why.iter().any(|w| w.contains("libnvidia")), "{why:?}"),
+            WatchDecision::LogOnly { why } => {
+                assert!(why.iter().any(|w| w.contains("libnvidia")), "{why:?}")
+            }
             d => panic!("{d:?}"),
         }
     }
@@ -1148,28 +1497,89 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
 
     #[test]
     fn shell_alive_waits_for_next_login_dead_is_revived() {
-        let f = [finding(PluginKind::Applet, "io.gitgud.wackyideas.seventasks", None)];
-        let alive = Observation { shell_restarts: 2, shell_alive: true, ..Default::default() };
+        let f = [finding(
+            PluginKind::Applet,
+            "io.gitgud.wackyideas.seventasks",
+            None,
+        )];
+        let alive = Observation {
+            shell_restarts: 2,
+            shell_alive: true,
+            ..Default::default()
+        };
         let found = culprits(&alive, &aero(), &f);
-        assert!(matches!(decide(&alive, &found, &[], "v", &[], false), WatchDecision::Act(Action { shell: ShellAct::NextLogin, kwin: false, .. })));
-        let dead = Observation { shell_restarts: 3, shell_gave_up: true, ..Default::default() };
-        assert!(matches!(decide(&dead, &found, &[], "v", &[], false), WatchDecision::Act(Action { shell: ShellAct::Revive, .. })));
+        assert!(matches!(
+            decide(&alive, &found, &[], "v", &[], false),
+            WatchDecision::Act(Action {
+                shell: ShellAct::NextLogin,
+                kwin: false,
+                ..
+            })
+        ));
+        let dead = Observation {
+            shell_restarts: 3,
+            shell_gave_up: true,
+            ..Default::default()
+        };
+        assert!(matches!(
+            decide(&dead, &found, &[], "v", &[], false),
+            WatchDecision::Act(Action {
+                shell: ShellAct::Revive,
+                ..
+            })
+        ));
         // Restarting right now: neither alive nor given up — wait.
-        let between = Observation { shell_restarts: 2, ..Default::default() };
-        assert_eq!(decide(&between, &found, &[], "v", &[], false), WatchDecision::Wait);
-        assert!(matches!(decide(&between, &found, &[], "v", &[], true), WatchDecision::Act(Action { shell: ShellAct::NextLogin, .. })));
+        let between = Observation {
+            shell_restarts: 2,
+            ..Default::default()
+        };
+        assert_eq!(
+            decide(&between, &found, &[], "v", &[], false),
+            WatchDecision::Wait
+        );
+        assert!(matches!(
+            decide(&between, &found, &[], "v", &[], true),
+            WatchDecision::Act(Action {
+                shell: ShellAct::NextLogin,
+                ..
+            })
+        ));
     }
 
     #[test]
     fn same_fingerprint_is_not_handled_twice_new_versions_are() {
         let o = kwin_obs();
         let found = culprits(&o, &aero(), &[]);
-        let WatchDecision::Act(a) = decide(&o, &found, &[], "kwin=6.8.1", &[], false) else { panic!() };
-        assert!(matches!(decide(&o, &found, &[], "kwin=6.8.1", &[a.fingerprint.clone()], false), WatchDecision::LogOnly { .. }));
-        let WatchDecision::Act(b) = decide(&o, &found, &[], "kwin=6.8.2", &[a.fingerprint.clone()], false) else { panic!() };
+        let WatchDecision::Act(a) = decide(&o, &found, &[], "kwin=6.8.1", &[], false) else {
+            panic!()
+        };
+        assert!(matches!(
+            decide(
+                &o,
+                &found,
+                &[],
+                "kwin=6.8.1",
+                &[a.fingerprint.clone()],
+                false
+            ),
+            WatchDecision::LogOnly { .. }
+        ));
+        let WatchDecision::Act(b) = decide(
+            &o,
+            &found,
+            &[],
+            "kwin=6.8.2",
+            &[a.fingerprint.clone()],
+            false,
+        ) else {
+            panic!()
+        };
         assert_ne!(a.fingerprint, b.fingerprint);
         // The watchdog has already rolled back this side during this login.
-        assert_eq!(decide(&o, &found, &[Side::Kwin], "kwin=6.8.1", &[], false), WatchDecision::Nothing);
+        assert_eq!(
+            decide(&o, &found, &[Side::Kwin], "kwin=6.8.1", &[], false),
+            WatchDecision::Nothing
+        );
     }
 
     // ── execution ──
@@ -1183,7 +1593,13 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
 [Containments][2]\nformfactor=2\nlocation=4\nplugin=org.kde.panel\n\n[Containments][2][Applets][3]\nplugin=io.gitgud.wackyideas.seventasks\n";
 
     fn action(kwin: bool, shell: ShellAct) -> Action {
-        Action { kwin, shell, reason: "“smodglow.so” made KWin crash".into(), why: vec!["w".into()], fingerprint: "fp1".into() }
+        Action {
+            kwin,
+            shell,
+            reason: "“smodglow.so” made KWin crash".into(),
+            why: vec!["w".into()],
+            fingerprint: "fp1".into(),
+        }
     }
 
     #[test]
@@ -1195,11 +1611,28 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
         let d = apply(&p, &action(true, ShellAct::None), &parts(), false).unwrap();
         assert!(d.effects_off && !d.layout_replaced && !d.requested);
         let kwinrc = std::fs::read_to_string(p.kwinrc()).unwrap();
-        assert!(kwinrc.contains("smodglowEnabled=false") && kwinrc.contains("aeroblurEnabled=false"), "{kwinrc}");
-        assert_eq!(std::fs::read_to_string(p.appletsrc()).unwrap(), APPLETSRC, "раскладка не тронута");
-        assert!(matches!(guard::load_saved(&p).unwrap().cause, FallbackCause::Requested { .. }));
+        assert!(
+            kwinrc.contains("smodglowEnabled=false") && kwinrc.contains("aeroblurEnabled=false"),
+            "{kwinrc}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(p.appletsrc()).unwrap(),
+            APPLETSRC,
+            "раскладка не тронута"
+        );
+        assert!(matches!(
+            guard::load_saved(&p).unwrap().cause,
+            FallbackCause::Requested { .. }
+        ));
         assert_eq!(load_handled(&p), vec!["fp1"]);
-        assert!(matches!(d.notice, Some(PendingNotice::TurnedOff { effects: true, layout: false, .. })));
+        assert!(matches!(
+            d.notice,
+            Some(PendingNotice::TurnedOff {
+                effects: true,
+                layout: false,
+                ..
+            })
+        ));
     }
 
     #[test]
@@ -1225,8 +1658,14 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
         let _ = std::fs::remove_file(p.request_file());
         let d = apply(&p, &action(false, ShellAct::Revive), &parts(), true).unwrap();
         assert!(d.layout_replaced && d.revive_shell && d.effects_off);
-        assert!(!std::fs::read_to_string(p.appletsrc()).unwrap().contains("seventasks"));
-        assert_eq!(std::fs::read_to_string(p.saved_appletsrc()).unwrap(), APPLETSRC, "копия раскладки человека");
+        assert!(!std::fs::read_to_string(p.appletsrc())
+            .unwrap()
+            .contains("seventasks"));
+        assert_eq!(
+            std::fs::read_to_string(p.saved_appletsrc()).unwrap(),
+            APPLETSRC,
+            "копия раскладки человека"
+        );
         assert!(!p.request_file().exists());
     }
 
@@ -1260,13 +1699,43 @@ Stack trace of thread 4321:\n#0  0x00007f n/a (libc.so.6 + 0x9a)\n#1  0x00007f _
             assert!(text.contains(needle), "{needle}\n{text}");
         }
         assert!(!text.contains("--now"));
-        assert_eq!(unit_change(true, Some("/usr/bin/rexon --session-watch"), Some("/usr/bin/rexon"), Some(&text)), UnitChange::Nothing);
-        assert!(matches!(unit_change(true, Some("/x --session-watch"), None, Some(&text)), UnitChange::Install(_)));
-        assert_eq!(unit_change(false, Some("/x"), None, Some(&text)), UnitChange::Remove);
-        assert_eq!(unit_change(true, None, None, Some(&text)), UnitChange::Remove, "заводить нечем — снять");
+        assert_eq!(
+            unit_change(
+                true,
+                Some("/usr/bin/rexon --session-watch"),
+                Some("/usr/bin/rexon"),
+                Some(&text)
+            ),
+            UnitChange::Nothing
+        );
+        assert!(matches!(
+            unit_change(true, Some("/x --session-watch"), None, Some(&text)),
+            UnitChange::Install(_)
+        ));
+        assert_eq!(
+            unit_change(false, Some("/x"), None, Some(&text)),
+            UnitChange::Remove
+        );
+        assert_eq!(
+            unit_change(true, None, None, Some(&text)),
+            UnitChange::Remove,
+            "заводить нечем — снять"
+        );
         assert_eq!(unit_change(false, None, None, None), UnitChange::Nothing);
-        assert_eq!(unit_systemctl(&UnitChange::Install(text)), vec![vec!["daemon-reload".to_string()], vec!["enable".to_string(), UNIT_NAME.to_string()]]);
-        assert_eq!(uninstall_systemctl()[0], vec!["disable".to_string(), UNIT_NAME.to_string()]);
-        assert_eq!(unit_path("/home/u/.config/"), format!("/home/u/.config/systemd/user/{UNIT_NAME}"));
+        assert_eq!(
+            unit_systemctl(&UnitChange::Install(text)),
+            vec![
+                vec!["daemon-reload".to_string()],
+                vec!["enable".to_string(), UNIT_NAME.to_string()]
+            ]
+        );
+        assert_eq!(
+            uninstall_systemctl()[0],
+            vec!["disable".to_string(), UNIT_NAME.to_string()]
+        );
+        assert_eq!(
+            unit_path("/home/u/.config/"),
+            format!("/home/u/.config/systemd/user/{UNIT_NAME}")
+        );
     }
 }

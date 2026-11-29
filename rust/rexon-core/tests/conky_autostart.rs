@@ -33,10 +33,20 @@ fn golden_entries() {
     );
     // Without a delay and a desktop — the old form plus "after the panel".
     let plain = rexon_core::ext_manager::conky_desktop_entry("w", "/h/w/c.conf");
-    assert!(!plain.contains("sleep") && !plain.contains("OnlyShowIn") && !plain.contains(ca::DELAY_KEY), "{plain}");
+    assert!(
+        !plain.contains("sleep") && !plain.contains("OnlyShowIn") && !plain.contains(ca::DELAY_KEY),
+        "{plain}"
+    );
     assert!(plain.contains("\nX-KDE-autostart-after=panel\n"));
     // With an overlay: conky with the overlay, the delay is the same.
-    let via = rexon_core::ext_manager::conky_desktop_entry_with("w", "/h/w/c.conf", Some("/s/o.rexon.conf"), None, 5, &[]);
+    let via = rexon_core::ext_manager::conky_desktop_entry_with(
+        "w",
+        "/h/w/c.conf",
+        Some("/s/o.rexon.conf"),
+        None,
+        5,
+        &[],
+    );
     let exec = via.lines().find_map(|l| l.strip_prefix("Exec=")).unwrap();
     let argv = rexon_core::compositor_autostart::exec_argv(exec).unwrap();
     // Before launch — switch to XWayland, where Wayland output is unsuitable.
@@ -44,7 +54,16 @@ fn golden_entries() {
         "sleep 5 && {}cd \"$(dirname \"$1\")\" && exec conky -c \"${{rexon_xw:-$0}}\"",
         rexon_core::conky_overlay::xwayland_shell(false, None)
     );
-    assert_eq!(argv, ["sh", "-c", script.as_str(), "/s/o.rexon.conf", "/h/w/c.conf"]);
+    assert_eq!(
+        argv,
+        [
+            "sh",
+            "-c",
+            script.as_str(),
+            "/s/o.rexon.conf",
+            "/h/w/c.conf"
+        ]
+    );
 }
 
 /// The delay from the entry through a real `sh`: conky starts no earlier than after
@@ -58,7 +77,11 @@ fn delay_really_waits() {
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::create_dir_all(&w).unwrap();
     let log = d.join("log");
-    std::fs::write(bin.join("conky"), format!("#!/bin/sh\npwd > '{}'\n", log.display())).unwrap();
+    std::fs::write(
+        bin.join("conky"),
+        format!("#!/bin/sh\npwd > '{}'\n", log.display()),
+    )
+    .unwrap();
     std::fs::set_permissions(bin.join("conky"), std::fs::Permissions::from_mode(0o755)).unwrap();
     let conf = w.join("conky.conf").to_string_lossy().into_owned();
     let entry = rexon_core::ext_manager::conky_desktop_entry_with("w", &conf, None, None, 1, &[]);
@@ -72,8 +95,15 @@ fn delay_really_waits() {
         .status()
         .unwrap();
     assert!(st.success());
-    assert!(t.elapsed() >= std::time::Duration::from_millis(950), "{:?}", t.elapsed());
-    assert_eq!(std::fs::read_to_string(&log).unwrap().trim(), w.to_string_lossy());
+    assert!(
+        t.elapsed() >= std::time::Duration::from_millis(950),
+        "{:?}",
+        t.elapsed()
+    );
+    assert_eq!(
+        std::fs::read_to_string(&log).unwrap().trim(),
+        w.to_string_lossy()
+    );
     let _ = std::fs::remove_dir_all(&d);
 }
 
@@ -95,10 +125,20 @@ fn autostart_takes_xwayland_file() {
     .unwrap();
     std::fs::set_permissions(bin.join("conky"), std::fs::Permissions::from_mode(0o755)).unwrap();
     let conf = w.join("conky.conf").to_string_lossy().into_owned();
-    let xw = d.join("state/it's+x.rexon.conf").to_string_lossy().into_owned();
+    let xw = d
+        .join("state/it's+x.rexon.conf")
+        .to_string_lossy()
+        .into_owned();
     let overlay = d.join("state/o.rexon.conf").to_string_lossy().into_owned();
     let run = |launch: Option<&str>, desk: &str| {
-        let entry = rexon_core::ext_manager::conky_desktop_entry_with("w", &conf, launch, Some(&xw), 0, &[]);
+        let entry = rexon_core::ext_manager::conky_desktop_entry_with(
+            "w",
+            &conf,
+            launch,
+            Some(&xw),
+            0,
+            &[],
+        );
         let exec = entry.lines().find_map(|l| l.strip_prefix("Exec=")).unwrap();
         let argv = rexon_core::compositor_autostart::exec_argv(exec).unwrap();
         let out = std::process::Command::new(&argv[0])
@@ -116,9 +156,22 @@ fn autostart_takes_xwayland_file() {
     let before = run(None, "X-Cinnamon");
     std::fs::create_dir_all(d.join("state")).unwrap();
     std::fs::write(&xw, "-- x").unwrap();
-    let got = [before, run(None, "X-Cinnamon"), run(Some(&overlay), "X-Cinnamon"), run(None, "KDE")];
+    let got = [
+        before,
+        run(None, "X-Cinnamon"),
+        run(Some(&overlay), "X-Cinnamon"),
+        run(None, "KDE"),
+    ];
     let _ = std::fs::remove_dir_all(&d);
-    assert_eq!(got, [format!("{conf} x11"), format!("{xw} x11"), format!("{xw} x11"), format!("{conf} wayland")]);
+    assert_eq!(
+        got,
+        [
+            format!("{conf} x11"),
+            format!("{xw} x11"),
+            format!("{xw} x11"),
+            format!("{conf} wayland")
+        ]
+    );
 }
 
 fn sway_env(home: &std::path::Path) -> SessionEnv {
@@ -149,10 +202,25 @@ fn sway_env(home: &std::path::Path) -> SessionEnv {
 fn sway_gets_its_own_line() {
     let d = tmp("sway");
     let env = sway_env(&d);
-    let opts = Options { delay: 3, only_in: Vec::new() };
-    let built = ca::build(&env, "Jhalak", "Jhalak", "/h/.config/conky/Jhalak/Jhalak.conf", None, None, &opts);
+    let opts = Options {
+        delay: 3,
+        only_in: Vec::new(),
+    };
+    let built = ca::build(
+        &env,
+        "Jhalak",
+        "Jhalak",
+        "/h/.config/conky/Jhalak/Jhalak.conf",
+        None,
+        None,
+        &opts,
+    );
     assert!(built.refusal.is_none(), "{:?}", built.refusal);
-    assert!(built.desktop.contains("\nNotShowIn=sway;\n"), "{}", built.desktop);
+    assert!(
+        built.desktop.contains("\nNotShowIn=sway;\n"),
+        "{}",
+        built.desktop
+    );
     let cfg = d.join(".config/sway/config");
     let text = std::fs::read_to_string(&cfg).unwrap();
     assert!(
@@ -163,14 +231,38 @@ fn sway_gets_its_own_line() {
     assert_eq!(built.configs, [cfg.to_string_lossy().into_owned()]);
 
     // «Только в MATE» in a sway session — sway has no line.
-    let only = Options { delay: 3, only_in: vec!["MATE".into()] };
-    let b2 = ca::build(&env, "Jhalak", "Jhalak", "/h/.config/conky/Jhalak/Jhalak.conf", None, None, &only);
+    let only = Options {
+        delay: 3,
+        only_in: vec!["MATE".into()],
+    };
+    let b2 = ca::build(
+        &env,
+        "Jhalak",
+        "Jhalak",
+        "/h/.config/conky/Jhalak/Jhalak.conf",
+        None,
+        None,
+        &only,
+    );
     assert!(!cfg.exists(), "заведённый файл снят вместе с блоком");
     assert!(!b2.desktop.contains("NotShowIn") && b2.desktop.contains("\nOnlyShowIn=MATE;\n"));
     // «Только в sway» — the line only in sway.
-    let here = Options { delay: 0, only_in: ca::current_names(&env) };
-    let b3 = ca::build(&env, "Jhalak", "Jhalak", "/h/.config/conky/Jhalak/Jhalak.conf", None, None, &here);
-    assert!(std::fs::read_to_string(&cfg).unwrap().contains("rexon:conky-Jhalak"));
+    let here = Options {
+        delay: 0,
+        only_in: ca::current_names(&env),
+    };
+    let b3 = ca::build(
+        &env,
+        "Jhalak",
+        "Jhalak",
+        "/h/.config/conky/Jhalak/Jhalak.conf",
+        None,
+        None,
+        &here,
+    );
+    assert!(std::fs::read_to_string(&cfg)
+        .unwrap()
+        .contains("rexon:conky-Jhalak"));
     assert!(b3.desktop.contains("\nOnlyShowIn=sway;\n"));
     ca::remove(&env, "Jhalak");
     assert!(!cfg.exists());
@@ -184,8 +276,20 @@ fn unsafe_path_is_refused_in_compositor_session() {
     let d = tmp("refuse");
     let env = sway_env(&d);
     rexon_core::i18n::set_language(Some("en"));
-    let built = ca::build(&env, "w", "w", "/h/$w/conky.conf", None, None, &Options::default());
-    assert!(built.refusal.as_deref().is_some_and(|r| r.contains("Sway")), "{:?}", built.refusal);
+    let built = ca::build(
+        &env,
+        "w",
+        "w",
+        "/h/$w/conky.conf",
+        None,
+        None,
+        &Options::default(),
+    );
+    assert!(
+        built.refusal.as_deref().is_some_and(|r| r.contains("Sway")),
+        "{:?}",
+        built.refusal
+    );
     assert!(!d.join(".config/sway/config").exists());
     let _ = std::fs::remove_dir_all(&d);
 }
@@ -199,16 +303,33 @@ fn toggle_and_options_keep_each_other() {
     let d = tmp("toggle");
     let home = d.to_string_lossy().into_owned();
     std::fs::create_dir_all(d.join(".config/conky/W")).unwrap();
-    std::fs::write(d.join(".config/conky/W/conky.conf"), "conky.config = {}\nconky.text = [[x]]\n").unwrap();
+    std::fs::write(
+        d.join(".config/conky/W/conky.conf"),
+        "conky.config = {}\nconky.text = [[x]]\n",
+    )
+    .unwrap();
     std::env::set_var("XDG_STATE_HOME", d.join("state"));
-    let ctx = Ctx { home: home.clone(), xdg_config_home: None, wayland: false, de: "mate".into() };
+    let ctx = Ctx {
+        home: home.clone(),
+        xdg_config_home: None,
+        wayland: false,
+        de: "mate".into(),
+    };
     let path = da::conky_autostart_path(&ctx, "W");
     let (ok, msg) = da::set_conky_autostart(&SystemIo, &ctx, "W", true);
     assert!(ok, "{msg}");
     let text = std::fs::read_to_string(&path).unwrap();
     assert_eq!(ca::options_of(&text).delay, ca::DEFAULT_DELAY);
 
-    let (ok, _) = da::set_conky_autostart_options(&SystemIo, &ctx, "W", &Options { delay: 42, only_in: vec!["MATE".into()] });
+    let (ok, _) = da::set_conky_autostart_options(
+        &SystemIo,
+        &ctx,
+        "W",
+        &Options {
+            delay: 42,
+            only_in: vec!["MATE".into()],
+        },
+    );
     assert!(ok);
     // An old-form entry with delay keys is rewritten without losing them.
     let old = format!(
@@ -218,8 +339,17 @@ fn toggle_and_options_keep_each_other() {
     std::fs::write(&path, old).unwrap();
     assert!(da::conky_autostart(&SystemIo, &ctx, "W"));
     let now = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(ca::options_of(&now), Options { delay: 42, only_in: vec!["MATE".into()] });
-    assert!(now.contains("X-KDE-autostart-after=panel") && now.contains("sleep 42 && "), "{now}");
+    assert_eq!(
+        ca::options_of(&now),
+        Options {
+            delay: 42,
+            only_in: vec!["MATE".into()]
+        }
+    );
+    assert!(
+        now.contains("X-KDE-autostart-after=panel") && now.contains("sleep 42 && "),
+        "{now}"
+    );
     // Turning it off removes the entry.
     assert!(da::set_conky_autostart(&SystemIo, &ctx, "W", false).0);
     assert!(!std::path::Path::new(&path).exists());
@@ -233,7 +363,11 @@ fn toggle_and_options_keep_each_other() {
 #[test]
 fn headless_sway_starts_the_widget() {
     use std::os::unix::fs::PermissionsExt;
-    if std::process::Command::new("sway").arg("--version").output().is_err() {
+    if std::process::Command::new("sway")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
         eprintln!("НЕ ПРОВЕРЕНО: sway не стоит");
         return;
     }
@@ -247,16 +381,38 @@ fn headless_sway_starts_the_widget() {
     }
     std::fs::set_permissions(&run, std::fs::Permissions::from_mode(0o700)).unwrap();
     let log = d.join("started");
-    std::fs::write(bin.join("conky"), format!("#!/bin/sh\n{{ pwd; printf '%s\\n' \"$@\"; }} > '{}'\n", log.display())).unwrap();
+    std::fs::write(
+        bin.join("conky"),
+        format!(
+            "#!/bin/sh\n{{ pwd; printf '%s\\n' \"$@\"; }} > '{}'\n",
+            log.display()
+        ),
+    )
+    .unwrap();
     std::fs::set_permissions(bin.join("conky"), std::fs::Permissions::from_mode(0o755)).unwrap();
     let conf = w.join("conky.conf").to_string_lossy().into_owned();
     std::fs::write(&conf, "conky.text = [[x]]\n").unwrap();
     // Our own minimal config (without the system one: the stand needs no panel or
     // keys) — Rexon appends its block to it.
     std::fs::create_dir_all(home.join(".config/sway")).unwrap();
-    std::fs::write(home.join(".config/sway/config"), "output * bg #000000 solid_color\n").unwrap();
+    std::fs::write(
+        home.join(".config/sway/config"),
+        "output * bg #000000 solid_color\n",
+    )
+    .unwrap();
     let env = sway_env(&home);
-    let built = ca::build(&env, "W", "W", &conf, None, None, &Options { delay: 1, only_in: Vec::new() });
+    let built = ca::build(
+        &env,
+        "W",
+        "W",
+        &conf,
+        None,
+        None,
+        &Options {
+            delay: 1,
+            only_in: Vec::new(),
+        },
+    );
     assert!(built.refusal.is_none(), "{:?}", built.refusal);
 
     let mut sway = std::process::Command::new("sway")
@@ -282,7 +438,11 @@ fn headless_sway_starts_the_widget() {
     let _ = sway.wait();
     let got = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_dir_all(&d);
-    assert_eq!(got, format!("{}\n-c\n{conf}\n", w.display()), "sway запустил строку Rexon");
+    assert_eq!(
+        got,
+        format!("{}\n-c\n{conf}\n", w.display()),
+        "sway запустил строку Rexon"
+    );
 }
 
 /// Wehrwolfmann's decision of 23.10.2026: the line is written only to the config of
@@ -301,7 +461,10 @@ fn only_the_current_compositor_config_is_touched() {
     std::fs::write(&sway_cfg, "# мой sway\n").unwrap();
     std::fs::write(&hypr_cfg, "# мой Hyprland\n").unwrap();
     let conf = "/h/.config/conky/W/conky.conf";
-    let opts = Options { delay: 0, only_in: Vec::new() };
+    let opts = Options {
+        delay: 0,
+        only_in: Vec::new(),
+    };
 
     // KDE: XDG autostart works by itself — no config is touched.
     let mut kde = env.clone();
@@ -311,38 +474,77 @@ fn only_the_current_compositor_config_is_touched() {
     assert!(b.configs.is_empty() && b.refusal.is_none());
     assert!(!b.desktop.contains("NotShowIn"), "{}", b.desktop);
     assert_eq!(std::fs::read_to_string(&sway_cfg).unwrap(), "# мой sway\n");
-    assert_eq!(std::fs::read_to_string(&hypr_cfg).unwrap(), "# мой Hyprland\n");
+    assert_eq!(
+        std::fs::read_to_string(&hypr_cfg).unwrap(),
+        "# мой Hyprland\n"
+    );
 
     // sway: the line only in sway, NotShowIn — only sway.
     let b = ca::build(&env, "W", "W", conf, None, None, &opts);
     assert_eq!(b.configs, [sway_cfg.to_string_lossy().into_owned()]);
     assert!(b.desktop.contains("\nNotShowIn=sway;\n"), "{}", b.desktop);
-    assert!(std::fs::read_to_string(&sway_cfg).unwrap().contains("rexon:conky-W"));
-    assert_eq!(std::fs::read_to_string(&hypr_cfg).unwrap(), "# мой Hyprland\n");
+    assert!(std::fs::read_to_string(&sway_cfg)
+        .unwrap()
+        .contains("rexon:conky-W"));
+    assert_eq!(
+        std::fs::read_to_string(&hypr_cfg).unwrap(),
+        "# мой Hyprland\n"
+    );
 
     // Back in KDE (rewriting the entry): the sway line is refreshed and
     // stays hidden from sway, Hyprland is still untouched.
-    let b = ca::build(&kde, "W", "W", conf, None, None, &Options { delay: 7, only_in: Vec::new() });
+    let b = ca::build(
+        &kde,
+        "W",
+        "W",
+        conf,
+        None,
+        None,
+        &Options {
+            delay: 7,
+            only_in: Vec::new(),
+        },
+    );
     assert!(b.desktop.contains("\nNotShowIn=sway;\n"), "{}", b.desktop);
-    assert!(std::fs::read_to_string(&sway_cfg).unwrap().contains("sleep 7 && "));
-    assert_eq!(std::fs::read_to_string(&hypr_cfg).unwrap(), "# мой Hyprland\n");
+    assert!(std::fs::read_to_string(&sway_cfg)
+        .unwrap()
+        .contains("sleep 7 && "));
+    assert_eq!(
+        std::fs::read_to_string(&hypr_cfg).unwrap(),
+        "# мой Hyprland\n"
+    );
 
     // A leftover of a previous enable in Hyprland; turning off removes it everywhere.
     let mut hypr = env.clone();
     hypr.current_desktop = vec!["Hyprland".into()];
     hypr.vars.clear();
-    hypr.vars.insert("HYPRLAND_INSTANCE_SIGNATURE".into(), "x".into());
+    hypr.vars
+        .insert("HYPRLAND_INSTANCE_SIGNATURE".into(), "x".into());
     let b = ca::build(&hypr, "W", "W", conf, None, None, &opts);
-    assert!(std::fs::read_to_string(&hypr_cfg).unwrap().contains("rexon:conky-W"));
-    assert!(b.desktop.contains("\nNotShowIn=sway;Hyprland;\n"), "{}", b.desktop);
+    assert!(std::fs::read_to_string(&hypr_cfg)
+        .unwrap()
+        .contains("rexon:conky-W"));
+    assert!(
+        b.desktop.contains("\nNotShowIn=sway;Hyprland;\n"),
+        "{}",
+        b.desktop
+    );
     // «Только в Hyprland» removes the sway line.
-    let here = Options { delay: 0, only_in: ca::current_names(&hypr) };
+    let here = Options {
+        delay: 0,
+        only_in: ca::current_names(&hypr),
+    };
     ca::build(&hypr, "W", "W", conf, None, None, &here);
     assert_eq!(std::fs::read_to_string(&sway_cfg).unwrap(), "# мой sway\n");
-    assert!(std::fs::read_to_string(&hypr_cfg).unwrap().contains("rexon:conky-W"));
+    assert!(std::fs::read_to_string(&hypr_cfg)
+        .unwrap()
+        .contains("rexon:conky-W"));
     ca::build(&env, "W", "W", conf, None, None, &opts);
     ca::remove(&kde, "W");
     assert_eq!(std::fs::read_to_string(&sway_cfg).unwrap(), "# мой sway\n");
-    assert_eq!(std::fs::read_to_string(&hypr_cfg).unwrap(), "# мой Hyprland\n");
+    assert_eq!(
+        std::fs::read_to_string(&hypr_cfg).unwrap(),
+        "# мой Hyprland\n"
+    );
     let _ = std::fs::remove_dir_all(&d);
 }

@@ -112,9 +112,11 @@ pub fn roadmap_note() -> String {
 }
 
 pub fn empty_no_extensions() -> String {
-    tr("📭 No extensions yet. Drag an .rxn file into the window or \
+    tr(
+        "📭 No extensions yet. Drag an .rxn file into the window or \
 click <b>“+ Install from File”</b>. Windows .themepack, .deskthemepack \
-and .msstyles files work too.")
+and .msstyles files work too.",
+    )
 }
 pub fn empty_no_match() -> String {
     tr("🔍 Nothing matches the current filters.")
@@ -301,7 +303,10 @@ pub fn list_row_colors(dark: bool) -> (String, String) {
             "rgba(255,255,255,0.06)".to_string(),
         )
     } else {
-        ("rgba(0,0,0,0.03)".to_string(), "rgba(0,0,0,0.06)".to_string())
+        (
+            "rgba(0,0,0,0.03)".to_string(),
+            "rgba(0,0,0,0.06)".to_string(),
+        )
     }
 }
 
@@ -721,10 +726,7 @@ impl ExtView {
             type_icon: map_str(&info, "type_icon"),
             tags: map_list(&info, "tags"),
             de_support: map_list(&info, "de_support"),
-            enabled: info
-                .get("enabled")
-                .and_then(Value::as_bool)
-                .unwrap_or(true),
+            enabled: info.get("enabled").and_then(Value::as_bool).unwrap_or(true),
             dir: ext.dir.to_string_lossy().into_owned(),
             preview_path: map_str(&info, "preview_path"),
             icon_path: map_str(&info, "icon_path"),
@@ -767,10 +769,7 @@ impl ExtView {
         self.name.to_lowercase().contains(query)
             || self.author.to_lowercase().contains(query)
             || self.description.to_lowercase().contains(query)
-            || self
-                .tags
-                .iter()
-                .any(|t| t.to_lowercase().contains(query))
+            || self.tags.iter().any(|t| t.to_lowercase().contains(query))
     }
 }
 
@@ -817,10 +816,7 @@ pub fn card(ext: &ExtView) -> Card {
     Card {
         image: ext.card_image().to_string(),
         placeholder: ext.type_icon.clone(),
-        type_line: format!(
-            "{} {}  ·  v{}",
-            ext.type_icon, ext.type_label, ext.version
-        ),
+        type_line: format!("{} {}  ·  v{}", ext.type_icon, ext.type_label, ext.version),
         name: ext.name.clone(),
         name_tooltip: ext.name.clone(),
         author_line: if ext.has_author() {
@@ -1096,7 +1092,10 @@ pub fn detail(ext: &ExtView, readme: Option<&str>, home: &str) -> Detail {
     }
     if !ext.homepage.is_empty() {
         let safe = escape_html(&ext.homepage);
-        tech.push(trf("<b>Website:</b> %1", &[&format!("<a href='{safe}'>{safe}</a>")]));
+        tech.push(trf(
+            "<b>Website:</b> %1",
+            &[&format!("<a href='{safe}'>{safe}</a>")],
+        ));
     }
     if !ext.license.is_empty() {
         tech.push(trf("<b>License:</b> %1", &[&escape_html(&ext.license)]));
@@ -1108,20 +1107,13 @@ pub fn detail(ext: &ExtView, readme: Option<&str>, home: &str) -> Detail {
         } else {
             ext.name.clone()
         },
-        heading_html: format!(
-            "<b>{} {}</b>",
-            ext.type_icon,
-            escape_html(&ext.name)
-        ),
+        heading_html: format!("<b>{} {}</b>", ext.type_icon, escape_html(&ext.name)),
         meta_line: meta.join("  ·  "),
         preview: ext.preview_path.clone(),
         body_html,
         tags_line,
         tech_html: tech.join("  ·  "),
-        path_html: format!(
-            "📁 <tt>{}</tt>",
-            escape_html(&shorten_home(&ext.dir, home))
-        ),
+        path_html: format!("📁 <tt>{}</tt>", escape_html(&shorten_home(&ext.dir, home))),
         dir: ext.dir.clone(),
         ext_id: ext.ext_id.clone(),
     }
@@ -1145,14 +1137,15 @@ pub fn create_close_text() -> String {
 /// Help on building your own extension — the same one the widget tab showed.
 /// The core holds the markup: it is product text, not styling.
 pub fn create_body_html() -> String {
-    // TRANSLATORS: help page in HTML. Keep the tags, the file names, the
-    // JSON keys and the type names (theme-gtk, plugin…) as they are;
-    // translate the prose and the sample values of "name", "author" and
-    // "description". The <pre> blocks stay left-to-right in every language,
-    // so keep their arrows ← as they are.
-    // No leading line break: xgettext strips it from the msgid, and the
-    // string in the code would diverge from the catalog key.
-    let body = tr(r#"<p>A Rexon extension is a plain <b>ZIP archive</b> with the <code>.rxn</code> extension.
+    let body = tr(
+        // TRANSLATORS: help page in HTML. Keep the tags, the file names, the
+        // JSON keys and the type names (theme-gtk, plugin…) as they are;
+        // translate the prose and the sample values of "name", "author" and
+        // "description". The <pre> blocks stay left-to-right in every language,
+        // so keep their arrows ← as they are.
+        // No leading line break: xgettext strips it from the msgid, and the
+        // string in the code would diverge from the catalog key.
+        r#"<p>A Rexon extension is a plain <b>ZIP archive</b> with the <code>.rxn</code> extension.
 Every type has the same layout:</p>
 
 <pre>
@@ -1214,7 +1207,8 @@ zip -r ../my-extension.rxn .
 <h3>🔗 Full documentation</h3>
 <p>In the Rexon sources: <code>extensions/constants.py</code> has the full list
 of types and install paths.</p>
-"#);
+"#,
+    );
     // The archive tree, JSON and commands — left to right in any language.
     crate::ui_base::pre_left_to_right(&body)
 }

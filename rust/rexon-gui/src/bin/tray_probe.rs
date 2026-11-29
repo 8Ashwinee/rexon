@@ -101,7 +101,11 @@ fn main() {
     let installed = rexon_gui::tray::install_for_main_window(&args);
     println!(
         "ЗНАЧОК: {}",
-        if installed { "поставлен" } else { "нет" }
+        if installed {
+            "поставлен"
+        } else {
+            "нет"
+        }
     );
     if core_tray::starts_hidden(&args) && !installed {
         // Asked to minimize, but there is no icon — the window is the only door

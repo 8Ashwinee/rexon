@@ -69,8 +69,7 @@ pub mod qobject {
         /// # Safety
         /// `owner` is a live QObject with a `reload()` invokable.
         #[allow(clippy::missing_safety_doc)]
-        unsafe fn rexon_new_action_debounce(owner: *mut QObject, interval_ms: i32)
-            -> *mut QObject;
+        unsafe fn rexon_new_action_debounce(owner: *mut QObject, interval_ms: i32) -> *mut QObject;
 
         /// # Safety
         /// `timer` is a timer created by `rexon_new_action_debounce`.
@@ -250,8 +249,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut WallpaperApplyQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut WallpaperApplyQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut WallpaperApplyQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "wallpaperChanged"]
         fn wallpaper_changed(self: Pin<&mut WallpaperApplyQuery>);
@@ -290,8 +293,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut WallpaperGetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut WallpaperGetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut WallpaperGetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "wallpaperIdChanged"]
         fn wallpaper_id_changed(self: Pin<&mut WallpaperGetQuery>);
@@ -321,8 +328,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut WallpaperRemoveQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut WallpaperRemoveQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut WallpaperRemoveQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "wallpaperIdChanged"]
         fn wallpaper_id_changed(self: Pin<&mut WallpaperRemoveQuery>);
@@ -334,8 +345,11 @@ pub mod qobject {
         /// removed.
         #[qsignal]
         #[cxx_name = "removedMany"]
-        fn removed_many(self: Pin<&mut WallpaperRemoveQuery>, wallpaper_ids: QStringList,
-                        removed_count: i32);
+        fn removed_many(
+            self: Pin<&mut WallpaperRemoveQuery>,
+            wallpaper_ids: QStringList,
+            removed_count: i32,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -359,8 +373,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut WallpaperScanQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut WallpaperScanQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut WallpaperScanQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "countChanged"]
         fn count_changed(self: Pin<&mut WallpaperScanQuery>);
@@ -387,8 +405,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut WallpaperPropertySetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut WallpaperPropertySetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut WallpaperPropertySetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         /// Signals one per property — as in the original. Our Python collapsed them
         /// into a shared `paramsChanged`.
         #[qsignal]
@@ -427,8 +449,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut WallpaperLayoutSetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut WallpaperLayoutSetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut WallpaperLayoutSetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         /// One signal for all six properties — as in the original (the WW_SET
         /// macro).
         #[qsignal]
@@ -457,8 +483,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut WallpaperApplyViaPortalQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut WallpaperApplyViaPortalQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut WallpaperApplyViaPortalQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "wallpaperIdChanged"]
         fn wallpaper_id_changed(self: Pin<&mut WallpaperApplyViaPortalQuery>);
@@ -488,8 +518,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut WallpaperHideQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut WallpaperHideQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut WallpaperHideQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "wallpaperIdChanged"]
         fn wallpaper_id_changed(self: Pin<&mut WallpaperHideQuery>);
@@ -499,8 +533,12 @@ pub mod qobject {
         /// What was asked for, in which direction and for how many the flag REALLY
         /// changed (`updated_count` of the daemon's answer) — the page's toast.
         #[qsignal]
-        fn updated(self: Pin<&mut WallpaperHideQuery>, wallpaper_ids: QStringList,
-                   hidden: bool, updated_count: u32);
+        fn updated(
+            self: Pin<&mut WallpaperHideQuery>,
+            wallpaper_ids: QStringList,
+            hidden: bool,
+            updated_count: u32,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -524,8 +562,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut WallpaperPresetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut WallpaperPresetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut WallpaperPresetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "presetsChanged"]
         fn presets_changed(self: Pin<&mut WallpaperPresetQuery>);
@@ -728,26 +770,40 @@ pub mod qobject {
         /// waywallen 0.6.2: one write with its arguments (the page's
         /// `PropertyWriteQueue` sends them one at a time); ignored while busy.
         #[qinvokable]
-        fn write(self: Pin<&mut WallpaperPropertySetQuery>, wallpaper_id: QString, key: QString,
-                 value: QString, reset: bool);
+        fn write(
+            self: Pin<&mut WallpaperPropertySetQuery>,
+            wallpaper_id: QString,
+            key: QString,
+            value: QString,
+            reset: bool,
+        );
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut WallpaperPropertySetQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(
+            self: Pin<&mut WallpaperPropertySetQuery>,
+            token: i64,
+            frame: &QByteArray,
+        );
 
         #[qinvokable]
         fn reload(self: Pin<&mut WallpaperLayoutSetQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut WallpaperLayoutSetQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(
+            self: Pin<&mut WallpaperLayoutSetQuery>,
+            token: i64,
+            frame: &QByteArray,
+        );
 
         #[qinvokable]
         fn reload(self: Pin<&mut WallpaperApplyViaPortalQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut WallpaperApplyViaPortalQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(
+            self: Pin<&mut WallpaperApplyViaPortalQuery>,
+            token: i64,
+            frame: &QByteArray,
+        );
 
         /// The original's `reload() == setHiddenForIds([wallpaperId], hidden)`.
         #[qinvokable]
@@ -756,8 +812,11 @@ pub mod qobject {
         /// identifier goes into `wallpaper_id`, as in the original.
         #[qinvokable]
         #[cxx_name = "setHiddenForIds"]
-        fn set_hidden_for_ids(self: Pin<&mut WallpaperHideQuery>, wallpaper_ids: QStringList,
-                              hidden: bool);
+        fn set_hidden_for_ids(
+            self: Pin<&mut WallpaperHideQuery>,
+            wallpaper_ids: QStringList,
+            hidden: bool,
+        );
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
         fn deliver_response(self: Pin<&mut WallpaperHideQuery>, token: i64, frame: &QByteArray);
@@ -769,15 +828,23 @@ pub mod qobject {
         #[qinvokable]
         fn update(self: Pin<&mut WallpaperPresetQuery>, wallpaper_id: QString, preset_id: QString);
         #[qinvokable]
-        fn rename(self: Pin<&mut WallpaperPresetQuery>, wallpaper_id: QString, preset_id: QString,
-                  name: QString);
+        fn rename(
+            self: Pin<&mut WallpaperPresetQuery>,
+            wallpaper_id: QString,
+            preset_id: QString,
+            name: QString,
+        );
         #[qinvokable]
         fn remove(self: Pin<&mut WallpaperPresetQuery>, wallpaper_id: QString, preset_id: QString);
         /// `overwrite = false` asks the daemon to refuse when unsaved values would be
         /// lost (`confirmationRequired` in the answer).
         #[qinvokable]
-        fn apply(self: Pin<&mut WallpaperPresetQuery>, wallpaper_id: QString, preset_id: QString,
-                 overwrite: bool);
+        fn apply(
+            self: Pin<&mut WallpaperPresetQuery>,
+            wallpaper_id: QString,
+            preset_id: QString,
+            overwrite: bool,
+        );
         /// The query base's `reload()`: the presets have no standing request.
         #[qinvokable]
         fn reload(self: Pin<&mut WallpaperPresetQuery>);
@@ -855,7 +922,10 @@ fn take_payload(st: &mut QueryState, frame: &[u8]) -> Result<Answer, prost::Deco
 
 /// "The frame did not parse" signals: the daemon may be newer than us.
 fn decode_failed(st: &mut QueryState) -> Vec<QuerySignal> {
-    let mut out = we_query::set_error(st, &rexon_core::i18n::tr("could not parse the daemon response"));
+    let mut out = we_query::set_error(
+        st,
+        &rexon_core::i18n::tr("could not parse the daemon response"),
+    );
     out.extend(we_query::set_status(st, STATUS_ERROR));
     out
 }
@@ -893,9 +963,11 @@ macro_rules! impl_action_base {
             ///
             /// Returns a token, or `None` if there is no connection: then the core has
             /// already switched the request to Error and there is nothing to send.
-            pub fn send_frame(mut self: Pin<&mut Self>, field: &'static str, payload: Vec<u8>)
-                -> Option<i64>
-            {
+            pub fn send_frame(
+                mut self: Pin<&mut Self>,
+                field: &'static str,
+                payload: Vec<u8>,
+            ) -> Option<i64> {
                 let connected = crate::discover_queries::connected();
                 let (send, signals) =
                     we_query::begin_call(&mut self.as_mut().rust_mut().base, connected);
@@ -930,9 +1002,7 @@ macro_rules! impl_action_base {
                         QuerySignal::StatusChanged(v) => self.as_mut().status_changed(v),
                         QuerySignal::QueryingChanged => self.as_mut().querying_changed(),
                         QuerySignal::ErrorChanged => self.as_mut().error_changed(),
-                        QuerySignal::ForwardErrorChanged => {
-                            self.as_mut().forward_error_changed()
-                        }
+                        QuerySignal::ForwardErrorChanged => self.as_mut().forward_error_changed(),
                         QuerySignal::Finished => self.as_mut().finished(),
                         QuerySignal::ErrorOccurred(text) => {
                             self.as_mut().error_occurred(QString::from(&text));
@@ -1051,7 +1121,11 @@ impl qobject::WallpaperApplyQuery {
         // The list of the previous apply has nothing to do with the new one: it is
         // cleared BEFORE sending, as in the original — otherwise on a daemon
         // refusal the panel would read the playlists of the previous answer.
-        if self.stopped_playlists.as_array().is_some_and(|a| !a.is_empty()) {
+        if self
+            .stopped_playlists
+            .as_array()
+            .is_some_and(|a| !a.is_empty())
+        {
             self.as_mut().rust_mut().stopped_playlists = Value::Array(Vec::new());
             self.as_mut().stopped_playlists_changed();
         }
@@ -1061,7 +1135,9 @@ impl qobject::WallpaperApplyQuery {
         // canvas once plus every standalone display".
         let targets = we_manage::presentation_targets(&self.targets);
         let payload = pb::WallpaperApplyRequest {
-            wallpaper: Some(pb::wallpaper_apply_request::Wallpaper::WallpaperId(wallpaper_id)),
+            wallpaper: Some(pb::wallpaper_apply_request::Wallpaper::WallpaperId(
+                wallpaper_id,
+            )),
             targets,
             renderer_name: self.renderer_name.clone(),
             ..Default::default()
@@ -1531,8 +1607,13 @@ impl qobject::WallpaperPropertySetQuery {
     /// waywallen 0.6.2 `write()`: the arguments are the request, the properties
     /// stay for callers that still set them. Busy — the call is dropped, as in the
     /// original; the page's queue waits for `finished`/`errorOccurred`.
-    pub fn write(mut self: Pin<&mut Self>, wallpaper_id: QString, key: QString, value: QString,
-                 reset: bool) {
+    pub fn write(
+        mut self: Pin<&mut Self>,
+        wallpaper_id: QString,
+        key: QString,
+        value: QString,
+        reset: bool,
+    ) {
         if self.querying() {
             return;
         }
@@ -1851,7 +1932,9 @@ mod tests {
     fn target_frame_matches_live_daemon() {
         let targets = we_manage::presentation_targets(&serde_json::json!([{"displayId": 2}]));
         let bytes = pb::WallpaperApplyRequest {
-            wallpaper: Some(pb::wallpaper_apply_request::Wallpaper::WallpaperId("71".into())),
+            wallpaper: Some(pb::wallpaper_apply_request::Wallpaper::WallpaperId(
+                "71".into(),
+            )),
             targets,
             ..Default::default()
         }
@@ -1865,7 +1948,9 @@ mod tests {
     #[test]
     fn display_numbers_give_the_same_frame() {
         let bytes = pb::WallpaperApplyRequest {
-            wallpaper: Some(pb::wallpaper_apply_request::Wallpaper::WallpaperId("71".into())),
+            wallpaper: Some(pb::wallpaper_apply_request::Wallpaper::WallpaperId(
+                "71".into(),
+            )),
             targets: we_client::display_targets(&[2]),
             ..Default::default()
         }
@@ -2031,7 +2116,11 @@ impl qobject::WallpaperPresetQuery {
     }
 
     pub fn list(self: Pin<&mut Self>, wallpaper_id: QString) {
-        self.send(wallpaper_id, pb::wallpaper_preset_request::Operation::List(pb::Empty {}), false);
+        self.send(
+            wallpaper_id,
+            pb::wallpaper_preset_request::Operation::List(pb::Empty {}),
+            false,
+        );
     }
 
     pub fn save(self: Pin<&mut Self>, wallpaper_id: QString, name: QString) {

@@ -14,9 +14,7 @@
 //! a separate unit test.
 
 use rexon_core::installer as inst;
-use rexon_core::installer::{
-    HelperTmp, IconSet, InstallMode, InstallPaths, InstallScriptParams,
-};
+use rexon_core::installer::{HelperTmp, IconSet, InstallMode, InstallPaths, InstallScriptParams};
 use rexon_core::system::PkgFamily;
 use serde_json::Value;
 
@@ -70,13 +68,22 @@ fn texts_match() {
     // the po/LINGUAS allow-list; the Plymouth theme and path checks did not change.
     // Recaptured 09.10.2026: the «Remove» mode (`remove-<kind>`) — only the directory
     // /usr/share/<kind>/themes/<name>, not a link, not the selected theme, not from a package.
-    assert_eq!(i18n_pin::ru_only(&inst::system_helper_script()), s(&t["system_helper_script"]));
-    assert_eq!(i18n_pin::ru_only(&inst::system_policy_xml()), s(&t["system_policy_xml"]));
+    assert_eq!(
+        i18n_pin::ru_only(&inst::system_helper_script()),
+        s(&t["system_helper_script"])
+    );
+    assert_eq!(
+        i18n_pin::ru_only(&inst::system_policy_xml()),
+        s(&t["system_policy_xml"])
+    );
     // The golden is the Python entry point (which is also the fallback): the live `desktop_content()` depends
     // on whether the machine has the Rust window, and does not take part in the byte-for-byte
     // comparison. The Rust entry point is covered by tests in `app_parity.rs`.
     let py = inst::LaunchEntry::Python;
-    assert_eq!(i18n_pin::ru_only(&inst::desktop_content_for(&py)), s(&t["desktop_content"]));
+    assert_eq!(
+        i18n_pin::ru_only(&inst::desktop_content_for(&py)),
+        s(&t["desktop_content"])
+    );
     assert_eq!(
         i18n_pin::ru_only(&inst::recover_desktop_content_for(&py)),
         s(&t["recover_desktop_content"])
@@ -115,8 +122,11 @@ fn detect_default_mode_matches() {
             |k| env.get(k).map(|v| v.as_str().unwrap().to_string()),
             distro_id,
         );
-        assert_eq!(mode.as_str(), s(&case["mode"]),
-                   "env={env:?} distro_id={distro_id}");
+        assert_eq!(
+            mode.as_str(),
+            s(&case["mode"]),
+            "env={env:?} distro_id={distro_id}"
+        );
     }
 }
 
@@ -128,9 +138,16 @@ fn detect_default_mode_matches() {
 fn packaged_launcher_means_portable() {
     let packaged = |k: &str| (k == inst::PACKAGED_ENV).then(|| "1".to_string());
     for distro_id in ["arch", "cachyos", "steamos", ""] {
-        assert_eq!(inst::detect_default_mode(packaged, distro_id).as_str(), "portable", "{distro_id}");
+        assert_eq!(
+            inst::detect_default_mode(packaged, distro_id).as_str(),
+            "portable",
+            "{distro_id}"
+        );
     }
-    assert_eq!(inst::detect_default_mode(|_| None, "arch").as_str(), "system");
+    assert_eq!(
+        inst::detect_default_mode(|_| None, "arch").as_str(),
+        "system"
+    );
 }
 
 fn assert_paths(out: &InstallPaths, g: &Value) {
@@ -241,8 +258,9 @@ fn dependency_ranks_split_the_same_set() {
     ];
     // Words by which the "base" is recognized. The families' names differ, but they share
     // a root — that is what we search for.
-    const BASE: [&str; 7] =
-        ["wayland", "glvnd", "dbus", "openssl", "polkit", "bash", "hicolor"];
+    const BASE: [&str; 7] = [
+        "wayland", "glvnd", "dbus", "openssl", "polkit", "bash", "hicolor",
+    ];
     for (family, total) in whole {
         let must = inst::dep_packages(family);
         let want = inst::optional_dep_packages(family);
@@ -262,8 +280,10 @@ fn dependency_ranks_split_the_same_set() {
             // Debian's `qt6-wayland` is not Wayland but the part of Qt6 that
             // draws the window on Wayland: by the root "wayland" it would fall under
             // the check for nothing. Qt6 parts are recognized by the start of the name.
-            let is_qt = low.starts_with("qt6-") || low.starts_with("qml6-")
-                || low.starts_with("libqt6") || low.starts_with("dev-qt/");
+            let is_qt = low.starts_with("qt6-")
+                || low.starts_with("qml6-")
+                || low.starts_with("libqt6")
+                || low.starts_with("dev-qt/");
             // Debian: `pkexec` is polkit, and it is among the desirable ones; the name has no
             // root "polkit", so it is named separately.
             assert!(
@@ -276,8 +296,11 @@ fn dependency_ranks_split_the_same_set() {
         for pkg in &want {
             let low = pkg.to_lowercase();
             assert!(
-                !low.contains("qt6") && !low.contains("qml6") && !low.contains("layershell")
-                    && !low.contains("layer-shell") && !low.contains("vulkan")
+                !low.contains("qt6")
+                    && !low.contains("qml6")
+                    && !low.contains("layershell")
+                    && !low.contains("layer-shell")
+                    && !low.contains("vulkan")
                     && !low.contains("mpv"),
                 "{}: «{pkg}» — без него окно не откроется, ему место в обязательных",
                 family.as_str()
@@ -309,7 +332,10 @@ fn qt_style_helper_installs_with_rexon() {
         inst::qt_style_install_cmd(PkgFamily::Debian),
         "apt-get install -y --no-install-recommends qt6ct"
     );
-    assert_eq!(inst::qt_style_install_cmd(PkgFamily::Fedora), "dnf install -y qt6ct");
+    assert_eq!(
+        inst::qt_style_install_cmd(PkgFamily::Fedora),
+        "dnf install -y qt6ct"
+    );
     assert_eq!(
         inst::qt_style_install_cmd(PkgFamily::Suse),
         "zypper install -y --no-recommends qt6ct"
@@ -319,12 +345,18 @@ fn qt_style_helper_installs_with_rexon() {
         inst::qt_style_install_cmd(PkgFamily::Gentoo),
         "emerge --ask=n --quiet gui-apps/qt6ct"
     );
-    assert_eq!(inst::qt_style_install_cmd(PkgFamily::Void), "xbps-install -y qt6ct");
+    assert_eq!(
+        inst::qt_style_install_cmd(PkgFamily::Void),
+        "xbps-install -y qt6ct"
+    );
     assert_eq!(
         inst::qt_style_install_cmd(PkgFamily::Alpine),
         "apk add --no-progress qt6ct"
     );
-    assert_eq!(inst::qt_style_install_cmd(PkgFamily::Solus), "eopkg it -y qt6ct");
+    assert_eq!(
+        inst::qt_style_install_cmd(PkgFamily::Solus),
+        "eopkg it -y qt6ct"
+    );
     // ALT (APT-RPM) knows qt6ct and knows how to install it: the empty answer was
     // a hole in the table captured from here, not a missing package.
     assert_eq!(
@@ -377,7 +409,10 @@ fn pkg_install_cmd_per_family() {
     let pkgs = vec!["foo".to_string(), "bar".to_string()];
     let cases: [(PkgFamily, &str); 12] = [
         (PkgFamily::Arch, "pacman -S --needed --noconfirm foo bar"),
-        (PkgFamily::Debian, "apt-get install -y --no-install-recommends foo bar"),
+        (
+            PkgFamily::Debian,
+            "apt-get install -y --no-install-recommends foo bar",
+        ),
         (PkgFamily::Fedora, "dnf install -y foo bar"),
         (PkgFamily::Suse, "zypper install -y --no-recommends foo bar"),
         (PkgFamily::Gentoo, "emerge --ask=n --quiet foo bar"),
@@ -451,8 +486,13 @@ fn pkg_install_cmd_quotes_odd_package_names() {
     );
     // And unusual ones do not at all: there is no command, and an honest name next to it does not save it.
     for bad in [
-        "foo; rm -rf /", "$(id -u)", "it's", "/tmp/evil.deb", "../etc/passwd",
-        "-Rns", "evil.rpm",
+        "foo; rm -rf /",
+        "$(id -u)",
+        "it's",
+        "/tmp/evil.deb",
+        "../etc/passwd",
+        "-Rns",
+        "evil.rpm",
     ] {
         for family in ALL_FAMILIES {
             assert_eq!(
@@ -462,10 +502,7 @@ fn pkg_install_cmd_quotes_odd_package_names() {
                 family.as_str()
             );
             assert_eq!(
-                inst::pkg_install_cmd(
-                    family,
-                    &[bad.to_string(), "qt6ct".to_string()]
-                ),
+                inst::pkg_install_cmd(family, &[bad.to_string(), "qt6ct".to_string()]),
                 "",
                 "{}: {bad:?} отмылось честным именем рядом",
                 family.as_str()
@@ -573,9 +610,16 @@ fn check_install_case(case: &Value) {
     // value is the original's `pkexec bash <tmp_sh>` — a file of the person's,
     // swappable after the password prompt. The port hands the script TEXT in argv.
     let argv = str_vec(&case["pkexec"]["argv"]);
-    assert_eq!(argv[..2], ["pkexec", "bash"], "the golden value is the old form");
+    assert_eq!(
+        argv[..2],
+        ["pkexec", "bash"],
+        "the golden value is the old form"
+    );
     let cmd = inst::system_install_cmd(&inst::system_install_script(&p));
-    assert_eq!(&cmd.argv[..3], ["pkexec", rexon_core::system_plan::root_shell(), "-c"]);
+    assert_eq!(
+        &cmd.argv[..3],
+        ["pkexec", rexon_core::system_plan::root_shell(), "-c"]
+    );
     assert_eq!(cmd.argv[3], s(&case["script"]));
     assert_eq!(cmd.argv.len(), 5);
     assert_eq!(cmd.timeout_secs, case["pkexec"]["timeout"].as_u64());
@@ -634,9 +678,16 @@ fn uninstall_system_script_matches() {
     assert_eq!(inst::uninstall_system_script(&sys), s(&u["script"]));
     // The same deliberate deviation as the install: the text in argv, not a file.
     let argv = str_vec(&u["pkexec"]["argv"]);
-    assert_eq!(argv[..2], ["pkexec", "bash"], "the golden value is the old form");
+    assert_eq!(
+        argv[..2],
+        ["pkexec", "bash"],
+        "the golden value is the old form"
+    );
     let cmd = inst::uninstall_system_cmd(&inst::uninstall_system_script(&sys));
-    assert_eq!(&cmd.argv[..3], ["pkexec", rexon_core::system_plan::root_shell(), "-c"]);
+    assert_eq!(
+        &cmd.argv[..3],
+        ["pkexec", rexon_core::system_plan::root_shell(), "-c"]
+    );
     assert_eq!(cmd.argv[3], s(&u["script"]));
     assert_eq!(cmd.timeout_secs, u["pkexec"]["timeout"].as_u64());
 }
@@ -689,7 +740,10 @@ fn pkg_remove_cmd_matches() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn get_installed_files_matches() {
     // The Python golden is Russian: the package line in the list comes from po/ru.po.
     let _lang = i18n_pin::ru();
@@ -730,9 +784,7 @@ fn uninstall_user_paths_match() {
     let present = str_vec(&u["present"]);
     let paths = paths_from(&u["paths"]);
     assert_eq!(
-        rexon_core::installer::uninstall_user_paths(&paths, |x| present
-            .iter()
-            .any(|q| q == x)),
+        rexon_core::installer::uninstall_user_paths(&paths, |x| present.iter().any(|q| q == x)),
         str_vec(&u["want"])
     );
 }
@@ -781,10 +833,18 @@ const TEXTS_HOME: &str = "/home/tester";
 
 fn texts_outcomes(lang: Lang) -> Vec<(String, WizardOutcome)> {
     let mut out = Vec::new();
-    for mode in [InstallMode::System, InstallMode::User, InstallMode::Portable] {
+    for mode in [
+        InstallMode::System,
+        InstallMode::User,
+        InstallMode::Portable,
+    ] {
         out.push((
             format!("installed_{}", mode.as_str()),
-            WizardOutcome::Installed { mode, fell_back: None, command_dir_not_in_path: None },
+            WizardOutcome::Installed {
+                mode,
+                fell_back: None,
+                command_dir_not_in_path: None,
+            },
         ));
     }
     out.push((
@@ -803,15 +863,30 @@ fn texts_outcomes(lang: Lang) -> Vec<(String, WizardOutcome)> {
 
 fn texts_failures() -> Vec<(String, InstallFailure)> {
     let mut out = vec![
-        ("password_denied".to_string(), InstallFailure::PasswordDenied),
-        ("prompt_missing".into(), InstallFailure::PasswordPromptMissing),
-        ("timed_out_300".into(), InstallFailure::TimedOut { secs: 300 }),
+        (
+            "password_denied".to_string(),
+            InstallFailure::PasswordDenied,
+        ),
+        (
+            "prompt_missing".into(),
+            InstallFailure::PasswordPromptMissing,
+        ),
+        (
+            "timed_out_300".into(),
+            InstallFailure::TimedOut { secs: 300 },
+        ),
         ("timed_out_1".into(), InstallFailure::TimedOut { secs: 1 }),
     ];
     for step in InstallStep::ALL {
         out.push((
-            format!("step_{}", serde_json::to_value(step).unwrap().as_str().unwrap()),
-            InstallFailure::StepFailed { step, detail: "exit 1".into() },
+            format!(
+                "step_{}",
+                serde_json::to_value(step).unwrap().as_str().unwrap()
+            ),
+            InstallFailure::StepFailed {
+                step,
+                detail: "exit 1".into(),
+            },
         ));
     }
     out
@@ -821,12 +896,20 @@ fn texts_reasons() -> Vec<InstallReason> {
     vec![
         InstallReason::Ok,
         InstallReason::AstraZps,
-        InstallReason::AstraNoRepos { de_id: "gnome".into() },
+        InstallReason::AstraNoRepos {
+            de_id: "gnome".into(),
+        },
         InstallReason::OsnovaClosed,
-        InstallReason::AltUnsupportedDe { de_id: "cosmic".into() },
+        InstallReason::AltUnsupportedDe {
+            de_id: "cosmic".into(),
+        },
         InstallReason::CosmicUnavailable,
-        InstallReason::RosaNoTaskPackage { de_id: "budgie".into() },
-        InstallReason::SteamOsNotYet { de_id: "gnome".into() },
+        InstallReason::RosaNoTaskPackage {
+            de_id: "budgie".into(),
+        },
+        InstallReason::SteamOsNotYet {
+            de_id: "gnome".into(),
+        },
     ]
 }
 
@@ -834,87 +917,212 @@ fn texts_reasons() -> Vec<InstallReason> {
 fn all_installer_texts(lang: Lang) -> Value {
     let mut m = serde_json::Map::new();
     let mut put = |k: String, v: Value| {
-        assert!(m.insert(k.clone(), v).is_none(), "ключ снимка повторён: {k}");
+        assert!(
+            m.insert(k.clone(), v).is_none(),
+            "ключ снимка повторён: {k}"
+        );
     };
     let j = |v: &dyn erased::Ser| v.json();
     for distro in ["arch", "steamos"] {
-        put(format!("welcome_{distro}"), j(&inst::welcome_texts(distro, TEXTS_HOME, None, lang)));
+        put(
+            format!("welcome_{distro}"),
+            j(&inst::welcome_texts(distro, TEXTS_HOME, None, lang)),
+        );
     }
-    put("welcome_xdg".into(), j(&inst::welcome_texts("arch", TEXTS_HOME, Some("/data/xdg"), lang)));
+    put(
+        "welcome_xdg".into(),
+        j(&inst::welcome_texts(
+            "arch",
+            TEXTS_HOME,
+            Some("/data/xdg"),
+            lang,
+        )),
+    );
     put("consent".into(), j(&inst::passwordless_consent_texts(lang)));
-    for mode in [InstallMode::System, InstallMode::User, InstallMode::Portable] {
+    for mode in [
+        InstallMode::System,
+        InstallMode::User,
+        InstallMode::Portable,
+    ] {
         let k = mode.as_str();
-        put(format!("progress_{k}"), j(&inst::progress_texts(mode, lang)));
-        put(format!("install_done_{k}"), Value::from(inst::install_done_line(mode, lang)));
-        put(format!("mode_title_{k}"), Value::from(inst::mode_title(mode, lang)));
-        put(format!("mode_description_{k}"), Value::from(inst::mode_description(mode, lang)));
-        put(format!("mode_hint_{k}"), Value::from(inst::mode_hint(mode, TEXTS_HOME, None, lang)));
+        put(
+            format!("progress_{k}"),
+            j(&inst::progress_texts(mode, lang)),
+        );
+        put(
+            format!("install_done_{k}"),
+            Value::from(inst::install_done_line(mode, lang)),
+        );
+        put(
+            format!("mode_title_{k}"),
+            Value::from(inst::mode_title(mode, lang)),
+        );
+        put(
+            format!("mode_description_{k}"),
+            Value::from(inst::mode_description(mode, lang)),
+        );
+        put(
+            format!("mode_hint_{k}"),
+            Value::from(inst::mode_hint(mode, TEXTS_HOME, None, lang)),
+        );
     }
     for (name, outcome) in texts_outcomes(lang) {
-        put(format!("result_{name}"), j(&inst::result_texts(&outcome, lang)));
+        put(
+            format!("result_{name}"),
+            j(&inst::result_texts(&outcome, lang)),
+        );
     }
     for (name, f) in texts_failures() {
-        put(format!("failure_{name}"), serde_json::json!({
-            "title": f.title(lang),
-            "problem": f.problem(lang),
-            "advice": f.advice(lang),
-            "log_line": f.log_line(lang),
-            "uninstall": inst::uninstall_failure_line(&f, lang),
-        }));
+        put(
+            format!("failure_{name}"),
+            serde_json::json!({
+                "title": f.title(lang),
+                "problem": f.problem(lang),
+                "advice": f.advice(lang),
+                "log_line": f.log_line(lang),
+                "uninstall": inst::uninstall_failure_line(&f, lang),
+            }),
+        );
     }
     for step in InstallStep::ALL {
-        let k = serde_json::to_value(step).unwrap().as_str().unwrap().to_string();
-        put(format!("step_{k}"), serde_json::json!([step.name(lang), step.progress_line(lang)]));
+        let k = serde_json::to_value(step)
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_string();
+        put(
+            format!("step_{k}"),
+            serde_json::json!([step.name(lang), step.progress_line(lang)]),
+        );
     }
-    put("icons_missing".into(), Value::from(inst::icons_missing_notice(lang)));
-    put("menu_refresh_later".into(), Value::from(inst::menu_refresh_later_notice(lang)));
-    put("dependencies_with_rexon".into(), Value::from(inst::dependencies_with_rexon_notice(lang)));
-    put("dependencies_failed".into(), Value::from(inst::dependencies_failed_problem(lang)));
-    put("portable_no_install".into(), Value::from(inst::portable_no_install_notice(lang)));
-    put("command_path_notice".into(), Value::from(inst::command_path_notice(lang)));
-    put("command_path_hint".into(), Value::from(inst::command_path_hint("/home/tester/.local/bin", lang)));
-    put("wizard_window_title".into(), Value::from(inst::wizard_window_title(lang)));
+    put(
+        "icons_missing".into(),
+        Value::from(inst::icons_missing_notice(lang)),
+    );
+    put(
+        "menu_refresh_later".into(),
+        Value::from(inst::menu_refresh_later_notice(lang)),
+    );
+    put(
+        "dependencies_with_rexon".into(),
+        Value::from(inst::dependencies_with_rexon_notice(lang)),
+    );
+    put(
+        "dependencies_failed".into(),
+        Value::from(inst::dependencies_failed_problem(lang)),
+    );
+    put(
+        "portable_no_install".into(),
+        Value::from(inst::portable_no_install_notice(lang)),
+    );
+    put(
+        "command_path_notice".into(),
+        Value::from(inst::command_path_notice(lang)),
+    );
+    put(
+        "command_path_hint".into(),
+        Value::from(inst::command_path_hint("/home/tester/.local/bin", lang)),
+    );
+    put(
+        "wizard_window_title".into(),
+        Value::from(inst::wizard_window_title(lang)),
+    );
     put("dry_run".into(), Value::from(inst::dry_run_notice(lang)));
-    put("blocked_steamos".into(), serde_json::json!(inst::system_mode_blocked_reason_in("steamos", lang)));
-    put("blocked_arch".into(), serde_json::json!(inst::system_mode_blocked_reason_in("arch", lang)));
-    put("without_install".into(), serde_json::json!(inst::without_install_limits(lang)));
-    put("settings_install".into(), serde_json::json!([
-        inst::settings_install_button(lang),
-        inst::settings_install_hint(lang),
-        inst::settings_install_started(lang),
-        inst::settings_install_no_window(lang),
-    ]));
-    put("buttons".into(), serde_json::json!([
-        inst::continue_button(lang),
-        inst::retry_button(lang),
-        inst::continue_without_install_button(lang),
-    ]));
+    put(
+        "blocked_steamos".into(),
+        serde_json::json!(inst::system_mode_blocked_reason_in("steamos", lang)),
+    );
+    put(
+        "blocked_arch".into(),
+        serde_json::json!(inst::system_mode_blocked_reason_in("arch", lang)),
+    );
+    put(
+        "without_install".into(),
+        serde_json::json!(inst::without_install_limits(lang)),
+    );
+    put(
+        "settings_install".into(),
+        serde_json::json!([
+            inst::settings_install_button(lang),
+            inst::settings_install_hint(lang),
+            inst::settings_install_started(lang),
+            inst::settings_install_no_window(lang),
+        ]),
+    );
+    put(
+        "buttons".into(),
+        serde_json::json!([
+            inst::continue_button(lang),
+            inst::retry_button(lang),
+            inst::continue_without_install_button(lang),
+        ]),
+    );
     for part in UninstallPart::ALL {
-        let k = serde_json::to_value(part).unwrap().as_str().unwrap().to_string();
-        put(format!("uninstall_part_{k}"), Value::from(part.progress_line(lang)));
+        let k = serde_json::to_value(part)
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_string();
+        put(
+            format!("uninstall_part_{k}"),
+            Value::from(part.progress_line(lang)),
+        );
     }
     for kind in UserDataKind::ALL {
-        let k = serde_json::to_value(kind).unwrap().as_str().unwrap().to_string();
+        let k = serde_json::to_value(kind)
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_string();
         put(format!("user_data_{k}"), Value::from(kind.title()));
     }
-    put("uninstall_done".into(), serde_json::json!([
-        inst::uninstall_done_line(true, lang),
-        inst::uninstall_done_line(false, lang),
-    ]));
-    put("uninstall_nothing".into(), Value::from(inst::uninstall_nothing_line(lang)));
-    put("uninstall_listed_package".into(), serde_json::json!(inst::get_installed_files(
-        Some("rexon-git"), None, None, "/nowhere/config", "/nowhere/backups", |_| false,
-    )));
-    put("uninstall_kept_link".into(), Value::from(inst::uninstall_kept_link_note("/usr/local/lib/rexon", lang)));
-    put("uninstall_removed_link".into(), Value::from(inst::uninstall_removed_link_note("/home/u/.cache/rexon", lang)));
-    put("uninstall_package_unsupported".into(), Value::from(inst::uninstall_package_unsupported_line("rexon-git", lang)));
+    put(
+        "uninstall_done".into(),
+        serde_json::json!([
+            inst::uninstall_done_line(true, lang),
+            inst::uninstall_done_line(false, lang),
+        ]),
+    );
+    put(
+        "uninstall_nothing".into(),
+        Value::from(inst::uninstall_nothing_line(lang)),
+    );
+    put(
+        "uninstall_listed_package".into(),
+        serde_json::json!(inst::get_installed_files(
+            Some("rexon-git"),
+            None,
+            None,
+            "/nowhere/config",
+            "/nowhere/backups",
+            |_| false,
+        )),
+    );
+    put(
+        "uninstall_kept_link".into(),
+        Value::from(inst::uninstall_kept_link_note("/usr/local/lib/rexon", lang)),
+    );
+    put(
+        "uninstall_removed_link".into(),
+        Value::from(inst::uninstall_removed_link_note(
+            "/home/u/.cache/rexon",
+            lang,
+        )),
+    );
+    put(
+        "uninstall_package_unsupported".into(),
+        Value::from(inst::uninstall_package_unsupported_line("rexon-git", lang)),
+    );
     for r in texts_reasons() {
-        put(format!("de_reason_{}", r.code()), serde_json::json!({
-            "title": r.title(lang),
-            "problem": r.problem(lang),
-            "advice": r.advice(lang),
-            "explanation": r.explanation(lang),
-        }));
+        put(
+            format!("de_reason_{}", r.code()),
+            serde_json::json!({
+                "title": r.title(lang),
+                "problem": r.problem(lang),
+                "advice": r.advice(lang),
+                "explanation": r.explanation(lang),
+            }),
+        );
     }
     Value::Object(m)
 }
@@ -951,14 +1159,27 @@ fn assert_same_texts(now: &Value, want: &Value) {
     let diff: Vec<String> = keys
         .into_iter()
         .filter(|k| now.get(*k) != want.get(*k))
-        .map(|k| format!("{k}:\n  было  {}\n  стало {}", want.get(k).map_or("—".into(), |v| v.to_string()), now.get(k).map_or("—".into(), |v| v.to_string())))
+        .map(|k| {
+            format!(
+                "{k}:\n  было  {}\n  стало {}",
+                want.get(k).map_or("—".into(), |v| v.to_string()),
+                now.get(k).map_or("—".into(), |v| v.to_string())
+            )
+        })
         .collect();
-    assert!(diff.is_empty(), "подписи разошлись со снимком:\n{}", diff.join("\n"));
+    assert!(
+        diff.is_empty(),
+        "подписи разошлись со снимком:\n{}",
+        diff.join("\n")
+    );
 }
 
 /// In Russian — word for word as before the move to the catalog.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn russian_installer_texts_as_before() {
     let _lang = i18n_pin::ru();
     let now = all_installer_texts(Lang::Ru);
@@ -979,36 +1200,67 @@ fn english_installer_texts() {
 /// word for word the former ones. The executor has no check file of its own, install
 /// refusals are checked here, next to the other install labels.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn ext_exec_errors_in_russian_as_before() {
     use rexon_core::ext_exec;
     let _lang = i18n_pin::ru();
-    let missing = ext_exec::install_from_file("/nonexistent/rexon-test.rxn").err().unwrap_or_default();
+    let missing = ext_exec::install_from_file("/nonexistent/rexon-test.rxn")
+        .err()
+        .unwrap_or_default();
     assert_eq!(missing, "Файл не найден: /nonexistent/rexon-test.rxn");
     let dir = std::env::temp_dir().join(format!("rexon-ext-exec-ru-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("каталог создан");
     let file = dir.join("broken.rxn");
     std::fs::write(&file, b"not a zip").expect("файл записан");
-    let broken = ext_exec::install_from_file(&file.to_string_lossy()).err().unwrap_or_default();
+    let broken = ext_exec::install_from_file(&file.to_string_lossy())
+        .err()
+        .unwrap_or_default();
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(broken, "Файл повреждён или не является архивом .rxn");
     // The other answers — one by one from the catalog: the former Russian text.
     let cat = i18n_pin::ru_catalog();
     for (msgid, before) in [
-        ("couldn't create the folder %1: %2", "не создать каталог %1: %2"),
+        (
+            "couldn't create the folder %1: %2",
+            "не создать каталог %1: %2",
+        ),
         ("couldn't copy %1 → %2: %3", "не скопировать %1 → %2: %3"),
         ("couldn't remove %1: %2", "не удалить %1: %2"),
-        ("couldn't create the link %1: %2", "не создать ссылку %1: %2"),
+        (
+            "couldn't create the link %1: %2",
+            "не создать ссылку %1: %2",
+        ),
         ("couldn't write the file %1: %2", "не записать %1: %2"),
         ("couldn't unpack %1: %2", "не распаковать %1: %2"),
         ("couldn't prepare %1: %2", "не разложить %1: %2"),
         ("couldn't save the state: %1", "не записать состояние: %1"),
-        ("manifest.json not found in the .rxn archive", "manifest.json не найден в архиве .rxn"),
-        ("manifest.json can't be read: %1", "manifest.json не читается: %1"),
-        ("couldn't write manifest.json: %1", "не записать manifest.json: %1"),
-        ("couldn't create the extensions folder: %1", "не создать каталог расширений: %1"),
-        ("couldn't copy the extension: %1", "не скопировать расширение: %1"),
-        ("the extension manifest was not accepted: %1", "манифест расширения не принят: %1"),
+        (
+            "manifest.json not found in the .rxn archive",
+            "manifest.json не найден в архиве .rxn",
+        ),
+        (
+            "manifest.json can't be read: %1",
+            "manifest.json не читается: %1",
+        ),
+        (
+            "couldn't write manifest.json: %1",
+            "не записать manifest.json: %1",
+        ),
+        (
+            "couldn't create the extensions folder: %1",
+            "не создать каталог расширений: %1",
+        ),
+        (
+            "couldn't copy the extension: %1",
+            "не скопировать расширение: %1",
+        ),
+        (
+            "the extension manifest was not accepted: %1",
+            "манифест расширения не принят: %1",
+        ),
         ("Extension '%1' not found", "Расширение '%1' не найдено"),
         ("extension “%1” not found", "расширение «%1» не найдено"),
     ] {
@@ -1020,7 +1272,10 @@ fn ext_exec_errors_in_russian_as_before() {
 /// under a step refusal in Russian are word for word the former ones (one by one from the catalog;
 /// `%1`/`%2` stand where paths and the exit code used to be substituted).
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn installer_exec_details_in_russian_as_before() {
     let cat = i18n_pin::ru_catalog();
     for (msgid, before) in [
@@ -1030,22 +1285,34 @@ fn installer_exec_details_in_russian_as_before() {
             "the temporary folder path has spaces or special characters: %1",
             "путь временной папки с пробелами или особыми знаками: %1",
         ),
-        ("the installation plan contains an unknown step", "план установки содержит незнакомый шаг"),
+        (
+            "the installation plan contains an unknown step",
+            "план установки содержит незнакомый шаг",
+        ),
         (
             "the administrator script finished successfully, but %1 or %2 was not found",
             "корневой скрипт завершился успешно, но %1 или %2 не найдены",
         ),
-        ("the home folder is not known (HOME=%1)", "домашняя папка не определена (HOME=%1)"),
+        (
+            "the home folder is not known (HOME=%1)",
+            "домашняя папка не определена (HOME=%1)",
+        ),
         (
             "%1 is a link to another folder; the installation won't replace it",
             "%1 — ссылка на другую папку; заменять её установка не будет",
         ),
-        ("%1 or %2 was not found after the installation", "после установки не найдены %1 или %2"),
+        (
+            "%1 or %2 was not found after the installation",
+            "после установки не найдены %1 или %2",
+        ),
         (
             "the Rexon window is missing from the package: %1 was not found next to it",
             "в поставке нет окна Rexon: %1 рядом с ней не найден",
         ),
-        ("the removal plan contains an unknown step", "план удаления содержит незнакомый шаг"),
+        (
+            "the removal plan contains an unknown step",
+            "план удаления содержит незнакомый шаг",
+        ),
     ] {
         assert_eq!(cat.get(None, msgid), Some(before), "{msgid}");
     }

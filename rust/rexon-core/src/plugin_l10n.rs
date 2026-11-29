@@ -423,7 +423,13 @@ msgstr ""
         )]);
         // Our tables have their own label for this string; the plugin catalog wins.
         assert_eq!(
-            resolve(&catalogs, "org.waywallen.wallhaven", API_KEY_HINT, "", "ru_RU"),
+            resolve(
+                &catalogs,
+                "org.waywallen.wallhaven",
+                API_KEY_HINT,
+                "",
+                "ru_RU"
+            ),
             "Скопируйте ключ"
         );
         assert_eq!(crate::remote_l10n::text(API_KEY_HINT), OUR_API_KEY_HINT);
@@ -471,7 +477,13 @@ msgstr ""
     fn unknown_stays_itself() {
         let catalogs = Catalogs::new();
         assert_eq!(
-            resolve(&catalogs, "org.waywallen.image", "Brand new label", "", "ru"),
+            resolve(
+                &catalogs,
+                "org.waywallen.image",
+                "Brand new label",
+                "",
+                "ru"
+            ),
             "Brand new label"
         );
         assert_eq!(resolve(&catalogs, "", "", "", "ru"), "");

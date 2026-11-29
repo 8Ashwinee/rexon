@@ -48,15 +48,24 @@ fn arch_normalization() {
 fn download_urls_and_web() {
     let g = fx();
     let urls = g["download_urls"].as_object().unwrap();
-    assert_eq!(rm::download_url("x86_64").as_deref(), Some(s(&urls["x86_64"])));
-    assert_eq!(rm::download_url("aarch64").as_deref(), Some(s(&urls["aarch64"])));
+    assert_eq!(
+        rm::download_url("x86_64").as_deref(),
+        Some(s(&urls["x86_64"]))
+    );
+    assert_eq!(
+        rm::download_url("aarch64").as_deref(),
+        Some(s(&urls["aarch64"]))
+    );
     // An unsupported architecture — as in the original (not in DOWNLOAD_URLS).
     assert_eq!(rm::download_url("armv7l"), None);
     assert_eq!(rm::download_url("i686"), None);
 
     assert_eq!(rm::web_download_url(), s(&g["download_url_web"]));
     assert_eq!(rm::GITHUB_RELEASES_URL, s(&g["github_releases_url"]));
-    assert_eq!(rm::EXPECTED_SIZE_MB, g["expected_size_mb"].as_u64().unwrap());
+    assert_eq!(
+        rm::EXPECTED_SIZE_MB,
+        g["expected_size_mb"].as_u64().unwrap()
+    );
     assert_eq!(
         rm::EXPECTED_SIZE_WEB_MB,
         g["expected_size_web_mb"].as_u64().unwrap()
@@ -147,11 +156,16 @@ fn run_swf_as_wallpaper_parity() {
     // No interpreter, no module, no bash wrapper around an external Ruffle.
     let cmd = rm::wallpaper_argv(host, &swf).join(" ");
     for mark in ["python", "-m rexon", "app_wallpaper", "subprocess", &wp] {
-        assert!(!cmd.contains(mark), "в запуске SWF-обоев осталось «{mark}»: {cmd}");
+        assert!(
+            !cmd.contains(mark),
+            "в запуске SWF-обоев осталось «{mark}»: {cmd}"
+        );
     }
     // The golden stays described — the deviation is deliberate and named out loud.
     assert!(
-        str_vec(&w["cmd"]).iter().any(|a| a == "rexon.app_wallpaper"),
+        str_vec(&w["cmd"])
+            .iter()
+            .any(|a| a == "rexon.app_wallpaper"),
         "эталон Python перестал звать снятый модуль — сверку пора убирать целиком"
     );
 }
@@ -170,7 +184,11 @@ fn version_resolution() {
     let v = &g["version"];
     // cmd_ok: the path exists, rc==0 → stdout.trim()
     assert_eq!(
-        rm::resolve_version(Some("/bin/ruffle"), Some("ruffle nightly-2026-07-20\n"), None),
+        rm::resolve_version(
+            Some("/bin/ruffle"),
+            Some("ruffle nightly-2026-07-20\n"),
+            None
+        ),
         opt_s(&v["cmd_ok"])
     );
     // file_fallback: the path exists, rc!=0 (cmd None) → the content of .version, trimmed
@@ -191,7 +209,10 @@ fn version_resolution() {
 
     let vf = &g["version_file_content"];
     assert_eq!(rm::version_file_content(s(&vf["date"])), s(&vf["content"]));
-    assert_eq!(rm::parse_version_file("nightly-2026-07-19\n"), "nightly-2026-07-19");
+    assert_eq!(
+        rm::parse_version_file("nightly-2026-07-19\n"),
+        "nightly-2026-07-19"
+    );
 }
 
 #[test]
@@ -202,10 +223,16 @@ fn ensure_decision_truth_table() {
         let sysi = case["is_system_installed"].as_bool().unwrap();
         let web = case["is_web_installed"].as_bool().unwrap();
         let d = rm::ensure_decision(inst, sysi, web);
-        assert_eq!(d.need_bin, case["need_bin"].as_bool().unwrap(),
-                   "need_bin {inst},{sysi},{web}");
-        assert_eq!(d.need_web, case["need_web"].as_bool().unwrap(),
-                   "need_web {inst},{sysi},{web}");
+        assert_eq!(
+            d.need_bin,
+            case["need_bin"].as_bool().unwrap(),
+            "need_bin {inst},{sysi},{web}"
+        );
+        assert_eq!(
+            d.need_web,
+            case["need_web"].as_bool().unwrap(),
+            "need_web {inst},{sysi},{web}"
+        );
         // already_ok = an early return True (the Python result is always True in the stubs)
         assert!(case["result"].as_bool().unwrap());
     }

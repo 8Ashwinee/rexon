@@ -39,8 +39,9 @@ use crate::i18n::{n_, ntr, tr, trc, trf};
 pub const STATIC_EXTS: &[&str] = &["jpg", "jpeg", "png", "webp", "bmp", "tiff", "tif"];
 
 /// Extensions played through the video path (GIF included).
-pub const VIDEO_EXTS: &[&str] =
-    &["mp4", "webm", "mkv", "avi", "mov", "m4v", "wmv", "mpg", "mpeg", "gif"];
+pub const VIDEO_EXTS: &[&str] = &[
+    "mp4", "webm", "mkv", "avi", "mov", "m4v", "wmv", "mpg", "mpeg", "gif",
+];
 
 /// Flash wallpaper extensions (the engine plays them through Ruffle).
 ///
@@ -275,7 +276,8 @@ pub fn sound_theme_exists(dirs: &[String], name: &str) -> bool {
     if name.is_empty() || name.contains('/') || name == "." || name == ".." {
         return false;
     }
-    dirs.iter().any(|d| is_sound_theme_dir(&Path::new(d).join(name)))
+    dirs.iter()
+        .any(|d| is_sound_theme_dir(&Path::new(d).join(name)))
 }
 
 /// A refusal to apply a theme that is not on disk (instead of "theme applied":
@@ -805,7 +807,10 @@ pub fn sound_plan(
     // Deepin: the XSettings service hands the sound theme to GTK programs from its
     // own key, separate from the appearance service's `Sound_Theme`.
     if de == "deepin" && setting == SoundSetting::Theme {
-        write.push(crate::dde::dconfig_set_argv(crate::dde::XS_SOUND_THEME, value));
+        write.push(crate::dde::dconfig_set_argv(
+            crate::dde::XS_SOUND_THEME,
+            value,
+        ));
     }
     if setting == SoundSetting::EventSounds && !kwrite.is_empty() {
         write.push(vec![
@@ -898,7 +903,9 @@ pub fn msg_no_event_in_theme(theme: &str) -> String {
 /// interface font, monospace, small, toolbar, menu, window titles; after them,
 /// what Plasma does not have but GNOME, Cinnamon and MATE do: the document
 /// font ([`DOCUMENT_FONT_GNOME`]) and the desktop icon caption font ([`DESKTOP_FONT_DES`]).
-pub const FONT_TARGETS: &[&str] = &["system", "mono", "small", "toolbar", "menu", "title", "document", "desktop"];
+pub const FONT_TARGETS: &[&str] = &[
+    "system", "mono", "small", "toolbar", "menu", "title", "document", "desktop",
+];
 
 /// The GNOME document font: `org.gnome.desktop.interface document-font-name`
 /// (gsettings-desktop-schemas, "Name of the default font used for reading
@@ -971,14 +978,24 @@ pub fn font_backend(de: &str, target: &str) -> SoundBackend {
     // Rexon does not support other Deepin sessions (the picker does not open, the
     // reason is [`crate::dde::refusal_live`]). Deepin has no title font.
     if de == "deepin" && matches!(target, "system" | "mono") {
-        let read = if target == "mono" { crate::dde::FONT_MONOSPACE } else { crate::dde::FONT_STANDARD };
-        return SoundBackend::Dde { write: Vec::new(), read };
+        let read = if target == "mono" {
+            crate::dde::FONT_MONOSPACE
+        } else {
+            crate::dde::FONT_STANDARD
+        };
+        return SoundBackend::Dde {
+            write: Vec::new(),
+            read,
+        };
     }
     // The document font is a gsettings key in any environment, KDE and XFCE
     // included: they have no such key of their own, and GTK programs read the GNOME key.
     if target == "document" {
         let (schema, key) = font_gsettings_key(de, target);
-        return SoundBackend::GSettings { schema: schema.to_string(), key: key.to_string() };
+        return SoundBackend::GSettings {
+            schema: schema.to_string(),
+            key: key.to_string(),
+        };
     }
     match de {
         "kde" => {
@@ -1027,8 +1044,12 @@ fn font_gsettings_key(de: &str, target: &str) -> (&'static str, &'static str) {
         (_, "document") => DOCUMENT_FONT_GNOME,
         ("cinnamon" | "cinnamon-mint", "desktop") => ("org.nemo.desktop", "font"),
         ("mate", "desktop") => ("org.mate.caja.desktop", "font"),
-        ("cinnamon" | "cinnamon-mint", "mono") => ("org.gnome.desktop.interface", "monospace-font-name"),
-        ("cinnamon" | "cinnamon-mint", "title") => ("org.cinnamon.desktop.wm.preferences", "titlebar-font"),
+        ("cinnamon" | "cinnamon-mint", "mono") => {
+            ("org.gnome.desktop.interface", "monospace-font-name")
+        }
+        ("cinnamon" | "cinnamon-mint", "title") => {
+            ("org.cinnamon.desktop.wm.preferences", "titlebar-font")
+        }
         ("cinnamon" | "cinnamon-mint", _) => ("org.cinnamon.desktop.interface", "font-name"),
         ("mate", "mono") => ("org.mate.interface", "monospace-font-name"),
         ("mate", "title") => ("org.mate.Marco.general", "titlebar-font"),
@@ -1127,7 +1148,10 @@ impl FontFile {
     /// Whether the file may be created if it does not exist yet.
     pub fn may_create(&self) -> bool {
         match self {
-            FontFile::CosmicTk { .. } | FontFile::GtkCss { .. } | FontFile::QtCtQss { .. } | FontFile::SwayConf => true,
+            FontFile::CosmicTk { .. }
+            | FontFile::GtkCss { .. }
+            | FontFile::QtCtQss { .. }
+            | FontFile::SwayConf => true,
             // The own pcmanfm-qt file shadows the system one entirely: it is created only
             // as a copy of the system one ([`pcmanfm_desktop_font_apply`]).
             FontFile::PcmanfmDesktop => false,
@@ -1149,11 +1173,13 @@ impl FontFile {
                 .unwrap_or_default(),
             // The style in Pango words («Noto Sans Bold Italic 9»), as for rc.xml: the
             // string is read by [`parse_font_spec_face`].
-            FontFile::GtkCss { target, .. } | FontFile::QtCtQss { target, .. } => extra_fonts_parse(text)
-                .into_iter()
-                .find(|f| f.target == *target)
-                .map(|f| font_face_spec(&f.family, f.size, f.face))
-                .unwrap_or_default(),
+            FontFile::GtkCss { target, .. } | FontFile::QtCtQss { target, .. } => {
+                extra_fonts_parse(text)
+                    .into_iter()
+                    .find(|f| f.target == *target)
+                    .map(|f| font_face_spec(&f.family, f.size, f.face))
+                    .unwrap_or_default()
+            }
             // The style in Pango words («Sans Bold 10»): the string is read by
             // [`parse_font_spec_face`].
             FontFile::RcXml { .. } => rc_xml_title_font_face(text)
@@ -1190,7 +1216,13 @@ impl FontFile {
     /// block in `gtk.css`/`.qss` (the mark line and `font-weight`/`font-style`,
     /// [`extra_fonts_block`]). If no style is chosen ([`FontFace::default`]), the
     /// block keeps the previous one, as `rc.xml` does.
-    pub fn try_new_text_face(&self, existing: Option<&str>, family: &str, size: i32, face: FontFace) -> Option<String> {
+    pub fn try_new_text_face(
+        &self,
+        existing: Option<&str>,
+        family: &str,
+        size: i32,
+        face: FontFace,
+    ) -> Option<String> {
         match self {
             FontFile::CosmicTk { .. } => Some(cosmic_font_ron_face(family, face)),
             FontFile::QtIni { group, key, .. } => Some(crate::gtk_sanitizer::write_ini_setting_in(
@@ -1200,21 +1232,34 @@ impl FontFile {
                 &format!("\"{}\"", qt_font_spec_face(family, size, face)),
             )),
             FontFile::GtkCss { version, target } => {
-                let dialect = if version == "4.0" { ExtraFontDialect::Gtk4 } else { ExtraFontDialect::Gtk3 };
+                let dialect = if version == "4.0" {
+                    ExtraFontDialect::Gtk4
+                } else {
+                    ExtraFontDialect::Gtk3
+                };
                 let text = existing.unwrap_or_default();
                 let fonts = with_extra_font(extra_fonts_parse(text), target, family, size, face);
                 text_with_extra_fonts_block(existing, &extra_fonts_block(dialect, &fonts))
             }
             FontFile::QtCtQss { target, .. } => {
                 // The file is entirely ours: it has only the block.
-                let fonts = with_extra_font(extra_fonts_parse(existing.unwrap_or_default()), target, family, size, face);
+                let fonts = with_extra_font(
+                    extra_fonts_parse(existing.unwrap_or_default()),
+                    target,
+                    family,
+                    size,
+                    face,
+                );
                 Some(extra_fonts_block(ExtraFontDialect::Qss, &fonts))
             }
-            FontFile::RcXml { wm } => rc_xml_with_title_font_face(existing, *wm, family, size, face),
-            FontFile::SwayConf => Some(sway_title_font_content(family, size, face)),
-            FontFile::PcmanfmDesktop => {
-                Some(pcmanfm_with_desktop_font(existing, &pcmanfm_font_value(family, size, face)))
+            FontFile::RcXml { wm } => {
+                rc_xml_with_title_font_face(existing, *wm, family, size, face)
             }
+            FontFile::SwayConf => Some(sway_title_font_content(family, size, face)),
+            FontFile::PcmanfmDesktop => Some(pcmanfm_with_desktop_font(
+                existing,
+                &pcmanfm_font_value(family, size, face),
+            )),
         }
     }
 
@@ -1267,12 +1312,19 @@ impl FontFile {
                 });
                 let qss_abs = format!("{}/{rel}", config_home.trim_end_matches('/'));
                 if let Some(text) = qtct_conf_with_stylesheet(&conf, &qss_abs) {
-                    out.push(FontFileWrite { rel_path: conf_rel, text, replace_link: false });
+                    out.push(FontFileWrite {
+                        rel_path: conf_rel,
+                        text,
+                        replace_link: false,
+                    });
                 }
             }
             FontFile::GtkCss { .. } => {
                 let (existing, replace_link) = match io.link_target(&rel) {
-                    Some(target) => (Some(format!("@import url(\"{}\");\n", css_file_url(&target))), true),
+                    Some(target) => (
+                        Some(format!("@import url(\"{}\");\n", css_file_url(&target))),
+                        true,
+                    ),
                     None => (io.read(&rel), false),
                 };
                 out.push(FontFileWrite {
@@ -1355,7 +1407,9 @@ pub fn extra_font_selectors(dialect: ExtraFontDialect, target: &str) -> &'static
         }
         (ExtraFontDialect::Gtk4, "small") => ".caption, .caption-heading",
         (ExtraFontDialect::Gtk4, "toolbar") => ".toolbar, .toolbar button",
-        (ExtraFontDialect::Gtk4, _) => "menubar, menubar > item, popover.menu, popover.menu modelbutton",
+        (ExtraFontDialect::Gtk4, _) => {
+            "menubar, menubar > item, popover.menu, popover.menu modelbutton"
+        }
         (ExtraFontDialect::Qss, "small") => "QStatusBar, QStatusBar QLabel",
         (ExtraFontDialect::Qss, "toolbar") => "QToolButton",
         (ExtraFontDialect::Qss, _) => "QMenuBar, QMenu",
@@ -1381,7 +1435,8 @@ fn face_is_plain(face: FontFace) -> bool {
 
 /// Weight for CSS/QSS: a step 100–900; `None` means regular (do not write).
 fn extra_font_css_weight(face: FontFace) -> Option<i32> {
-    (face.weight > 0 && face.weight != 400).then(|| ((face.weight as f64 / 100.0).round() as i32).clamp(1, 9) * 100)
+    (face.weight > 0 && face.weight != 400)
+        .then(|| ((face.weight as f64 / 100.0).round() as i32).clamp(1, 9) * 100)
 }
 
 /// The style field in the mark line: `face=<weight>,<slant>`.
@@ -1418,14 +1473,28 @@ fn css_file_url(path: &str) -> String {
 pub fn extra_fonts_block(dialect: ExtraFontDialect, fonts: &[ExtraFont]) -> String {
     let mut out = format!("{EXTRA_BLOCK_BEGIN}\n");
     for target in EXTRA_FONT_TARGETS {
-        let Some(f) = fonts.iter().find(|f| f.target == *target) else { continue };
-        let label: String = f.family.chars().filter(|c| !c.is_control()).collect::<String>().replace("*/", "* /");
+        let Some(f) = fonts.iter().find(|f| f.target == *target) else {
+            continue;
+        };
+        let label: String = f
+            .family
+            .chars()
+            .filter(|c| !c.is_control())
+            .collect::<String>()
+            .replace("*/", "* /");
         let face_label = if face_is_plain(f.face) {
             String::new()
         } else {
-            format!("{EXTRA_FACE_PREFIX}{},{} ", f.face.weight.max(0), i32::from(f.face.italic))
+            format!(
+                "{EXTRA_FACE_PREFIX}{},{} ",
+                f.face.weight.max(0),
+                i32::from(f.face.italic)
+            )
         };
-        out.push_str(&format!("{EXTRA_ENTRY_PREFIX}{target} {} {face_label}{label} */\n", f.size));
+        out.push_str(&format!(
+            "{EXTRA_ENTRY_PREFIX}{target} {} {face_label}{label} */\n",
+            f.size
+        ));
         let mut face_rules = String::new();
         if let Some(weight) = extra_font_css_weight(f.face) {
             face_rules.push_str(&format!("  font-weight: {weight};\n"));
@@ -1448,7 +1517,9 @@ pub fn extra_fonts_block(dialect: ExtraFontDialect, fonts: &[ExtraFont]) -> Stri
 /// The fonts of our block in the stylesheet text (nothing outside the block is
 /// read: foreign rules are not ours).
 pub fn extra_fonts_parse(text: &str) -> Vec<ExtraFont> {
-    let Some(begin) = text.find(EXTRA_BLOCK_BEGIN_PREFIX) else { return Vec::new() };
+    let Some(begin) = text.find(EXTRA_BLOCK_BEGIN_PREFIX) else {
+        return Vec::new();
+    };
     let rest = &text[begin..];
     let block = match rest.find(EXTRA_BLOCK_END) {
         Some(end) => &rest[..end],
@@ -1456,23 +1527,34 @@ pub fn extra_fonts_parse(text: &str) -> Vec<ExtraFont> {
     };
     let mut out: Vec<ExtraFont> = Vec::new();
     for line in block.lines() {
-        let Some(entry) = line.trim().strip_prefix(EXTRA_ENTRY_PREFIX) else { continue };
-        let entry = entry.trim_end_matches("*/").trim();
-        let mut parts = entry.splitn(3, ' ');
-        let (Some(target), Some(size), Some(family)) = (parts.next(), parts.next(), parts.next()) else {
+        let Some(entry) = line.trim().strip_prefix(EXTRA_ENTRY_PREFIX) else {
             continue;
         };
-        let (Some(target), Ok(size)) = (EXTRA_FONT_TARGETS.iter().find(|t| **t == target), size.parse::<i32>())
+        let entry = entry.trim_end_matches("*/").trim();
+        let mut parts = entry.splitn(3, ' ');
+        let (Some(target), Some(size), Some(family)) = (parts.next(), parts.next(), parts.next())
         else {
+            continue;
+        };
+        let (Some(target), Ok(size)) = (
+            EXTRA_FONT_TARGETS.iter().find(|t| **t == target),
+            size.parse::<i32>(),
+        ) else {
             continue;
         };
         // The style is an optional field before the family (marks of older versions
         // do not have it).
         let family = family.trim();
-        let (face, family) = match family.strip_prefix(EXTRA_FACE_PREFIX).and_then(|r| r.split_once(' ')) {
+        let (face, family) = match family
+            .strip_prefix(EXTRA_FACE_PREFIX)
+            .and_then(|r| r.split_once(' '))
+        {
             Some((spec, rest)) => match spec.split_once(',') {
                 Some((w, i)) if w.parse::<i32>().is_ok() && matches!(i, "0" | "1") => (
-                    FontFace { weight: w.parse::<i32>().unwrap_or(0).clamp(0, 1000), italic: i == "1" },
+                    FontFace {
+                        weight: w.parse::<i32>().unwrap_or(0).clamp(0, 1000),
+                        italic: i == "1",
+                    },
                     rest.trim(),
                 ),
                 _ => (FontFace::default(), family),
@@ -1480,7 +1562,12 @@ pub fn extra_fonts_parse(text: &str) -> Vec<ExtraFont> {
             None => (FontFace::default(), family),
         };
         out.retain(|f| f.target != *target);
-        out.push(ExtraFont { target: target.to_string(), family: family.to_string(), size, face });
+        out.push(ExtraFont {
+            target: target.to_string(),
+            family: family.to_string(),
+            size,
+            face,
+        });
     }
     out
 }
@@ -1488,14 +1575,29 @@ pub fn extra_fonts_parse(text: &str) -> Vec<ExtraFont> {
 /// The block's fonts with a new font for the target `target`. If no style is
 /// chosen ([`FontFace::default`], old calls without the picker), the previous
 /// style of this target stays.
-fn with_extra_font(mut fonts: Vec<ExtraFont>, target: &str, family: &str, size: i32, face: FontFace) -> Vec<ExtraFont> {
+fn with_extra_font(
+    mut fonts: Vec<ExtraFont>,
+    target: &str,
+    family: &str,
+    size: i32,
+    face: FontFace,
+) -> Vec<ExtraFont> {
     let face = if face == FontFace::default() {
-        fonts.iter().find(|f| f.target == target).map(|f| f.face).unwrap_or_default()
+        fonts
+            .iter()
+            .find(|f| f.target == target)
+            .map(|f| f.face)
+            .unwrap_or_default()
     } else {
         face
     };
     fonts.retain(|f| f.target != target);
-    fonts.push(ExtraFont { target: target.to_string(), family: family.to_string(), size, face });
+    fonts.push(ExtraFont {
+        target: target.to_string(),
+        family: family.to_string(),
+        size,
+        face,
+    });
     fonts
 }
 
@@ -1514,7 +1616,11 @@ pub fn text_with_extra_fonts_block(existing: Option<&str>, block: &str) -> Optio
         body.replace_range(begin..end, "");
     }
     let body = body.trim_end();
-    Some(if body.is_empty() { block.to_string() } else { format!("{body}\n\n{block}") })
+    Some(if body.is_empty() {
+        block.to_string()
+    } else {
+        format!("{body}\n\n{block}")
+    })
 }
 
 /// Lines of the qt6ct `stylesheets=` list (QSettings notation: comma-separated,
@@ -1603,17 +1709,23 @@ pub fn extra_fonts_scope_note(de: &str) -> String {
     match de {
         "gnome" => {
             text.push(' ');
-            text.push_str(&tr("The panel and menus of GNOME Shell itself don't take them."));
+            text.push_str(&tr(
+                "The panel and menus of GNOME Shell itself don't take them.",
+            ));
         }
         "cinnamon" | "cinnamon-mint" => {
             text.push(' ');
-            text.push_str(&tr("The panel and menus of Cinnamon itself don't take them."));
+            text.push_str(&tr(
+                "The panel and menus of Cinnamon itself don't take them.",
+            ));
         }
         _ => {}
     }
     text.push(' ');
-    text.push_str(&tr("Electron apps and browsers don't take them either; open apps pick the change up after a \
-                       restart."));
+    text.push_str(&tr(
+        "Electron apps and browsers don't take them either; open apps pick the change up after a \
+                       restart.",
+    ));
     text
 }
 
@@ -1649,8 +1761,16 @@ pub struct FontPlan {
 /// titles) there is nowhere to write the title font, and the button is not
 /// shown instead of pretending to apply it ([`title_font_note`] says why). In
 /// LXQt, labwc and sway titles are drawn by the session manager: [`title_wm_for`], [`font_plan_wm`].
-const TITLE_FONT_DES: &[&str] =
-    &["kde", "xfce", "gnome", "budgie", "pantheon", "cinnamon", "cinnamon-mint", "mate"];
+const TITLE_FONT_DES: &[&str] = &[
+    "kde",
+    "xfce",
+    "gnome",
+    "budgie",
+    "pantheon",
+    "cinnamon",
+    "cinnamon-mint",
+    "mate",
+];
 
 /// The window manager that draws window titles where the environment has no
 /// manager of its own: in LXQt (the manager is chosen in «Session Settings»)
@@ -1699,7 +1819,11 @@ impl TitleWm {
 
     /// The root element of `rc.xml`.
     fn rc_xml_root(self) -> &'static str {
-        if self == TitleWm::Labwc { "labwc_config" } else { "openbox_config" }
+        if self == TitleWm::Labwc {
+            "labwc_config"
+        } else {
+            "openbox_config"
+        }
     }
 }
 
@@ -1715,9 +1839,20 @@ pub fn title_wm_for(de: &str, lxqt_session_confs: &[&str], wayland: bool) -> Opt
         "labwc" => Some(TitleWm::Labwc),
         "sway" => Some(TitleWm::Sway),
         "lxqt" => {
-            let key = if wayland { "compositor" } else { "window_manager" };
-            let value = lxqt_session_confs.iter().find_map(|t| ini_value(t, "General", key))?;
-            let program = value.split_whitespace().next()?.rsplit('/').next()?.to_ascii_lowercase();
+            let key = if wayland {
+                "compositor"
+            } else {
+                "window_manager"
+            };
+            let value = lxqt_session_confs
+                .iter()
+                .find_map(|t| ini_value(t, "General", key))?;
+            let program = value
+                .split_whitespace()
+                .next()?
+                .rsplit('/')
+                .next()?
+                .to_ascii_lowercase();
             match program.as_str() {
                 "openbox" if !wayland => Some(TitleWm::Openbox),
                 "labwc" if wayland => Some(TitleWm::Labwc),
@@ -1763,10 +1898,16 @@ pub fn document_font_note() -> String {
 pub fn desktop_font_note(de: &str) -> Option<String> {
     Some(match de {
         "cinnamon" | "cinnamon-mint" | "mate" | "lxqt" => return None,
-        "xfce" => tr("In XFCE only the size of desktop icon labels can be set: the typeface comes from the \
-                      interface font."),
-        "kde" => tr("KDE Plasma has no separate font for desktop icon labels: they use the interface font."),
-        _ => tr("The font of desktop icon labels can't be set in this desktop: it has no such setting."),
+        "xfce" => tr(
+            "In XFCE only the size of desktop icon labels can be set: the typeface comes from the \
+                      interface font.",
+        ),
+        "kde" => tr(
+            "KDE Plasma has no separate font for desktop icon labels: they use the interface font.",
+        ),
+        _ => tr(
+            "The font of desktop icon labels can't be set in this desktop: it has no such setting.",
+        ),
     })
 }
 
@@ -1774,7 +1915,10 @@ pub fn desktop_font_note(de: &str) -> Option<String> {
 /// ([`XFDESKTOP_USE_SIZE_PROP`]).
 pub fn xfdesktop_use_size_read_argv() -> Vec<String> {
     sound_read_argv(
-        &SoundBackend::Xfconf { channel: XFDESKTOP_CHANNEL.to_string(), prop: XFDESKTOP_USE_SIZE_PROP.to_string() },
+        &SoundBackend::Xfconf {
+            channel: XFDESKTOP_CHANNEL.to_string(),
+            prop: XFDESKTOP_USE_SIZE_PROP.to_string(),
+        },
         "",
     )
     .expect("xfconf читается без kde_tool")
@@ -1787,7 +1931,11 @@ pub fn xfdesktop_use_size_read_argv() -> Vec<String> {
 /// interface font entirely, and that is what is shown.
 pub fn xfdesktop_font_spec(use_custom: &str, size: &str, interface: &str) -> String {
     let interface = interface.trim().trim_matches(['\'', '"']).trim();
-    let size = size.trim().parse::<f64>().ok().filter(|s| s.is_finite() && *s > 0.0);
+    let size = size
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|s| s.is_finite() && *s > 0.0);
     match (use_custom.trim() == "true", size) {
         (true, Some(size)) => {
             let (family, _, face) = parse_font_spec_face(interface);
@@ -1868,7 +2016,10 @@ pub fn pcmanfm_config_dirs(xdg_config_dirs: &str) -> Vec<String> {
 
 /// Backup directory of the LXQt desktop settings.
 pub fn pcmanfm_backup_dir(data_home: &str) -> String {
-    format!("{}/rexon/backups/lxqt-desktop-font", data_home.trim_end_matches('/'))
+    format!(
+        "{}/rexon/backups/lxqt-desktop-font",
+        data_home.trim_end_matches('/')
+    )
 }
 
 impl PcmanfmPaths {
@@ -1885,7 +2036,10 @@ impl PcmanfmPaths {
 
     /// The own profile directory.
     pub fn own_dir(&self) -> String {
-        format!("{}/{PCMANFM_PROFILE_REL}", self.config_home.trim_end_matches('/'))
+        format!(
+            "{}/{PCMANFM_PROFILE_REL}",
+            self.config_home.trim_end_matches('/')
+        )
     }
 
     /// The own `settings.conf`.
@@ -1921,7 +2075,10 @@ pub struct PcmanfmSeed {
 /// the system ones entirely.
 pub fn pcmanfm_seed(paths: &PcmanfmPaths) -> PcmanfmSeed {
     if Path::new(&paths.own_dir()).is_dir() {
-        return PcmanfmSeed { source: PcmanfmSource::Own, text: fs::read_to_string(paths.own_file()).ok() };
+        return PcmanfmSeed {
+            source: PcmanfmSource::Own,
+            text: fs::read_to_string(paths.own_file()).ok(),
+        };
     }
     pcmanfm_system_seed(paths)
 }
@@ -1933,10 +2090,16 @@ fn pcmanfm_system_seed(paths: &PcmanfmPaths) -> PcmanfmSeed {
         let profile = format!("{}/{PCMANFM_PROFILE_REL}", dir.trim_end_matches('/'));
         if Path::new(&profile).is_dir() {
             let file = format!("{profile}/settings.conf");
-            return PcmanfmSeed { text: fs::read_to_string(&file).ok(), source: PcmanfmSource::System(file) };
+            return PcmanfmSeed {
+                text: fs::read_to_string(&file).ok(),
+                source: PcmanfmSource::System(file),
+            };
         }
     }
-    PcmanfmSeed { source: PcmanfmSource::Builtin, text: None }
+    PcmanfmSeed {
+        source: PcmanfmSource::Builtin,
+        text: None,
+    }
 }
 
 /// Lines with their endings: editing one line leaves the other bytes as they
@@ -1967,7 +2130,9 @@ pub fn pcmanfm_desktop_font_raw(text: &str) -> Option<String> {
             continue;
         }
         if in_desktop && ini_raw_key(line) == Some("Font") {
-            return ini_raw_body(line).split_once('=').map(|(_, v)| v.trim().to_string());
+            return ini_raw_body(line)
+                .split_once('=')
+                .map(|(_, v)| v.trim().to_string());
         }
     }
     None
@@ -2121,7 +2286,8 @@ fn pcmanfm_no_settings_text() -> String {
 /// means it can. It cannot if pcmanfm-qt is not running and there are no
 /// desktop settings, neither own nor system: creating them from scratch means guessing the defaults.
 pub fn pcmanfm_refusal(paths: &PcmanfmPaths, bus: &dyn PcmanfmBus) -> Option<String> {
-    (pcmanfm_seed(paths).source == PcmanfmSource::Builtin && !bus.running()).then(pcmanfm_no_settings_text)
+    (pcmanfm_seed(paths).source == PcmanfmSource::Builtin && !bus.running())
+        .then(pcmanfm_no_settings_text)
 }
 
 /// Write the LXQt desktop icon caption font while protecting the desktop
@@ -2143,7 +2309,10 @@ pub fn pcmanfm_desktop_font_apply(
 }
 
 fn pcmanfm_backup_failed(detail: &str) -> String {
-    trf("Couldn't save a backup copy of the LXQt desktop settings, so nothing was changed: %1", &[&detail])
+    trf(
+        "Couldn't save a backup copy of the LXQt desktop settings, so nothing was changed: %1",
+        &[&detail],
+    )
 }
 
 fn pcmanfm_write_font(paths: &PcmanfmPaths, raw: &str) -> Result<(), String> {
@@ -2158,15 +2327,22 @@ fn pcmanfm_write_font(paths: &PcmanfmPaths, raw: &str) -> Result<(), String> {
             // First edit: a copy of the own file and the "as it was" record.
             let own_text = fs::read_to_string(&own_file).ok();
             if let Some(text) = &own_text {
-                fs::create_dir_all(&paths.backup_dir).map_err(|e| pcmanfm_backup_failed(&e.to_string()))?;
-                crate::utils::atomic_write_str_err(&format!("{}/settings.conf", paths.backup_dir), text)
-                    .map_err(|e| pcmanfm_backup_failed(&e))?;
+                fs::create_dir_all(&paths.backup_dir)
+                    .map_err(|e| pcmanfm_backup_failed(&e.to_string()))?;
+                crate::utils::atomic_write_str_err(
+                    &format!("{}/settings.conf", paths.backup_dir),
+                    text,
+                )
+                .map_err(|e| pcmanfm_backup_failed(&e))?;
             }
             let app_dir = format!("{}/pcmanfm-qt", paths.config_home.trim_end_matches('/'));
             PcmanfmFontRecord {
                 had_file: own_text.is_some(),
                 font: seed.text.as_deref().and_then(pcmanfm_desktop_font_raw),
-                created_dirs: [app_dir, paths.own_dir()].into_iter().filter(|d| !Path::new(d).is_dir()).collect(),
+                created_dirs: [app_dir, paths.own_dir()]
+                    .into_iter()
+                    .filter(|d| !Path::new(d).is_dir())
+                    .collect(),
                 written: String::new(),
             }
         }
@@ -2184,7 +2360,10 @@ fn pcmanfm_write_font(paths: &PcmanfmPaths, raw: &str) -> Result<(), String> {
 /// created directories; otherwise the previous `Font` line is put into the
 /// current file (or removed if there was none), and everything else, including
 /// what the person changed after us, stays. `Ok(false)` means nothing to restore.
-pub fn pcmanfm_desktop_font_restore(paths: &PcmanfmPaths, bus: &dyn PcmanfmBus) -> Result<bool, String> {
+pub fn pcmanfm_desktop_font_restore(
+    paths: &PcmanfmPaths,
+    bus: &dyn PcmanfmBus,
+) -> Result<bool, String> {
     let Some(record) = pcmanfm_font_record(paths) else {
         return Ok(false);
     };
@@ -2265,8 +2444,13 @@ pub fn pcmanfm_restore_texts() -> (String, String) {
 pub fn pcmanfm_restore_status(result: &Result<bool, String>) -> String {
     match result {
         Ok(true) => tr("The font of desktop icon labels is back to what it was."),
-        Ok(false) => tr("Rexon didn't change the font of desktop icon labels: there's nothing to return."),
-        Err(why) => trf("The font of desktop icon labels wasn't returned: %1", &[why]),
+        Ok(false) => {
+            tr("Rexon didn't change the font of desktop icon labels: there's nothing to return.")
+        }
+        Err(why) => trf(
+            "The font of desktop icon labels wasn't returned: %1",
+            &[why],
+        ),
     }
 }
 
@@ -2327,12 +2511,17 @@ pub struct LivePcmanfmBus;
 
 fn pcmanfm_run(argv: &[String]) -> Option<std::process::Output> {
     let (exe, args) = argv.split_first()?;
-    std::process::Command::new(exe).args(args).stdin(std::process::Stdio::null()).output().ok()
+    std::process::Command::new(exe)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .ok()
 }
 
 fn dbus_name_has_owner(name: &str) -> bool {
-    pcmanfm_run(&dbus_name_has_owner_argv(name))
-        .is_some_and(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).contains("boolean true"))
+    pcmanfm_run(&dbus_name_has_owner_argv(name)).is_some_and(|o| {
+        o.status.success() && String::from_utf8_lossy(&o.stdout).contains("boolean true")
+    })
 }
 
 impl PcmanfmBus for LivePcmanfmBus {
@@ -2350,7 +2539,9 @@ impl PcmanfmBus for LivePcmanfmBus {
         };
         // Output goes nowhere, not into pipes: `setsid -f` would leave them open in
         // the live desktop, and waiting for the end of output would never finish.
-        let Some((exe, args)) = argv.split_first() else { return false };
+        let Some((exe, args)) = argv.split_first() else {
+            return false;
+        };
         std::process::Command::new(exe)
             .args(args)
             .stdin(std::process::Stdio::null())
@@ -2468,15 +2659,28 @@ pub fn parse_pango_font_desc(desc: &str) -> (String, i32, FontFace) {
             face.italic = true;
         } else if !matches!(
             word.as_str(),
-            "roman" | "smallcaps" | "ultracondensed" | "extracondensed" | "condensed" | "semicondensed"
-                | "semiexpanded" | "expanded" | "extraexpanded" | "ultraexpanded"
+            "roman"
+                | "smallcaps"
+                | "ultracondensed"
+                | "extracondensed"
+                | "condensed"
+                | "semicondensed"
+                | "semiexpanded"
+                | "expanded"
+                | "extraexpanded"
+                | "ultraexpanded"
         ) {
             break;
         }
         words.pop();
     }
     let joined = words.join(" ");
-    let family = joined.split(',').map(str::trim).find(|f| !f.is_empty()).unwrap_or("").to_string();
+    let family = joined
+        .split(',')
+        .map(str::trim)
+        .find(|f| !f.is_empty())
+        .unwrap_or("")
+        .to_string();
     (family, size, face)
 }
 
@@ -2533,7 +2737,13 @@ pub fn sway_title_font_steps(
     let content = sway_title_font_content(family, size, face);
     let desc = pango_font_desc(family, size, face);
     vec![
-        LookStep::Wm(wm_include(ctx, "sway", SWAY_FONT_TAG, SWAY_FONT_STEM, &move |_| content.clone())),
+        LookStep::Wm(wm_include(
+            ctx,
+            "sway",
+            SWAY_FONT_TAG,
+            SWAY_FONT_STEM,
+            &move |_| content.clone(),
+        )),
         LookStep::Notify(vec![argv(&["swaymsg", &format!("font pango:{desc}")])]),
     ]
 }
@@ -2554,7 +2764,10 @@ pub fn sway_title_font_apply(
 /// `$XDG_CONFIG_HOME/sway/config`, then the i3 configs and the system one). If
 /// it has our block, our file applies (the block is at the end), otherwise the
 /// last `font` line; with neither, [`SWAY_DEFAULT_FONT`].
-pub fn sway_title_font_current(io: &dyn crate::animations::LookIo, ctx: &crate::animations::LookCtx) -> String {
+pub fn sway_title_font_current(
+    io: &dyn crate::animations::LookIo,
+    ctx: &crate::animations::LookCtx,
+) -> String {
     let candidates = [
         format!("{}/.sway/config", ctx.home),
         ctx.cfg("sway/config"),
@@ -2563,7 +2776,10 @@ pub fn sway_title_font_current(io: &dyn crate::animations::LookIo, ctx: &crate::
         "/etc/sway/config".to_string(),
         "/etc/i3/config".to_string(),
     ];
-    let Some((path, text)) = candidates.iter().find_map(|p| io.read(p).map(|t| (p.clone(), t))) else {
+    let Some((path, text)) = candidates
+        .iter()
+        .find_map(|p| io.read(p).map(|t| (p.clone(), t)))
+    else {
         return SWAY_DEFAULT_FONT.to_string();
     };
     let targets = crate::animations::wm_targets(ctx, "sway", SWAY_FONT_STEM, &|_| String::new());
@@ -2572,25 +2788,38 @@ pub fn sway_title_font_current(io: &dyn crate::animations::LookIo, ctx: &crate::
         .find(|t| t.config == path && text.lines().any(|l| l.trim() == t.include_line))
         .and_then(|t| io.read(&t.own_path))
         .and_then(|own| sway_font_value(&own));
-    ours.or_else(|| sway_font_value(&text)).unwrap_or_else(|| SWAY_DEFAULT_FONT.to_string())
+    ours.or_else(|| sway_font_value(&text))
+        .unwrap_or_else(|| SWAY_DEFAULT_FONT.to_string())
 }
 
 /// [`sway_title_font_current`] as a "Family [Style] size" string (as in GNOME;
 /// [`parse_font_spec_face`] understands it).
-pub fn sway_title_font_spec(io: &dyn crate::animations::LookIo, ctx: &crate::animations::LookCtx) -> String {
+pub fn sway_title_font_spec(
+    io: &dyn crate::animations::LookIo,
+    ctx: &crate::animations::LookCtx,
+) -> String {
     let (family, size, face) = parse_pango_font_desc(&sway_title_font_current(io, ctx));
     font_face_spec(&family, size, face)
 }
 
 /// [`sway_title_font_spec`] on a live machine.
 pub fn sway_title_font_spec_live() -> String {
-    sway_title_font_spec(&crate::animations::SystemIo, &crate::animations::LookCtx::from_env())
+    sway_title_font_spec(
+        &crate::animations::SystemIo,
+        &crate::animations::LookCtx::from_env(),
+    )
 }
 
 /// [`sway_title_font_apply`] on a live machine → whether it worked.
 pub fn sway_title_font_apply_live(family: &str, size: i32, face: FontFace) -> bool {
-    sway_title_font_apply(&crate::animations::SystemIo, &crate::animations::LookCtx::from_env(), family, size, face)
-        .is_ok()
+    sway_title_font_apply(
+        &crate::animations::SystemIo,
+        &crate::animations::LookCtx::from_env(),
+        family,
+        size,
+        face,
+    )
+    .is_ok()
 }
 
 /// The tag search must not find tags inside `<!-- … -->` comments: the same
@@ -2599,7 +2828,10 @@ fn xml_mask_comments(text: &str) -> String {
     let mut bytes = text.as_bytes().to_vec();
     let mut from = 0;
     while let Some(start) = text[from..].find("<!--").map(|i| i + from) {
-        let end = text[start + 4..].find("-->").map(|i| start + 4 + i + 3).unwrap_or(text.len());
+        let end = text[start + 4..]
+            .find("-->")
+            .map(|i| start + 4 + i + 3)
+            .unwrap_or(text.len());
         bytes[start..end].fill(b' ');
         from = end;
     }
@@ -2643,11 +2875,18 @@ fn xml_attr(tag: &str, name: &str) -> Option<(usize, usize)> {
 }
 
 fn xml_unescape(text: &str) -> String {
-    text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
 }
 
 fn xml_escape_text(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 /// A `<font>` element in `<theme>`: bounds of the element and of the opening
@@ -2675,10 +2914,22 @@ fn rc_xml_theme_fonts(text: &str) -> Option<((usize, usize), Vec<RcXmlFont>)> {
     while let Some(start) = xml_find_tag(&masked, at, close, "font") {
         let tag_end = start + masked[start..].find('>')? + 1;
         let self_closing = masked.as_bytes()[tag_end - 2] == b'/';
-        let end = if self_closing { tag_end } else { tag_end + masked[tag_end..close].find("</font>")? + "</font>".len() };
+        let end = if self_closing {
+            tag_end
+        } else {
+            tag_end + masked[tag_end..close].find("</font>")? + "</font>".len()
+        };
         let tag = &text[start..tag_end];
-        let place = xml_attr(tag, "place").map(|(a, b)| tag[a..b].trim().to_string()).unwrap_or_default();
-        fonts.push(RcXmlFont { start, tag_end, end, self_closing, place });
+        let place = xml_attr(tag, "place")
+            .map(|(a, b)| tag[a..b].trim().to_string())
+            .unwrap_or_default();
+        fonts.push(RcXmlFont {
+            start,
+            tag_end,
+            end,
+            self_closing,
+            place,
+        });
         at = end;
     }
     Some(((open_end, close), fonts))
@@ -2723,8 +2974,15 @@ pub fn rc_xml_title_font_face(text: &str) -> Option<(String, i32, FontFace)> {
     if family.is_empty() {
         return None;
     }
-    let size = rc_xml_font_field(text, font, "size").and_then(|s| s.trim().parse().ok()).unwrap_or(0);
-    let word = |field| rc_xml_font_field(text, font, field).unwrap_or_default().to_ascii_lowercase().replace('-', "");
+    let size = rc_xml_font_field(text, font, "size")
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(0);
+    let word = |field| {
+        rc_xml_font_field(text, font, field)
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+            .replace('-', "")
+    };
     let face = FontFace {
         weight: face_weight_word(&word("weight")).unwrap_or(0),
         italic: matches!(word("slant").as_str(), "italic" | "oblique"),
@@ -2754,7 +3012,10 @@ fn rc_xml_face_words(wm: TitleWm, face: FontFace) -> (&'static str, &'static str
         let weight = if face.weight <= 0 { "normal" } else { weight };
         (weight, if face.italic { "italic" } else { "normal" })
     } else {
-        (if face.weight >= 600 { "Bold" } else { "Normal" }, if face.italic { "Italic" } else { "Normal" })
+        (
+            if face.weight >= 600 { "Bold" } else { "Normal" },
+            if face.italic { "Italic" } else { "Normal" },
+        )
     }
 }
 
@@ -2771,7 +3032,12 @@ const RC_XML_TITLE_PLACES: [&str; 2] = ["ActiveWindow", "InactiveWindow"];
 /// defaults), for Openbox `None`: its `rc.xml` replaces the system one
 /// entirely, and windows would be left without bindings. Also `None` when the
 /// file does not parse (no root): we do not spoil what is not ours.
-pub fn rc_xml_with_title_font(existing: Option<&str>, wm: TitleWm, family: &str, size: i32) -> Option<String> {
+pub fn rc_xml_with_title_font(
+    existing: Option<&str>,
+    wm: TitleWm,
+    family: &str,
+    size: i32,
+) -> Option<String> {
     rc_xml_with_title_font_face(existing, wm, family, size, FontFace::default())
 }
 
@@ -2818,10 +3084,16 @@ pub fn rc_xml_with_title_font_face(
                 // Before `</theme>`, one step deeper than its indent.
                 let line_start = text[..close].rfind('\n').map(|i| i + 1).unwrap_or(0);
                 let lead = &text[line_start..close];
-                let (at, indent, prefix) =
-                    if lead.trim().is_empty() { (line_start, lead.to_string(), "") } else { (close, String::new(), "\n") };
+                let (at, indent, prefix) = if lead.trim().is_empty() {
+                    (line_start, lead.to_string(), "")
+                } else {
+                    (close, String::new(), "\n")
+                };
                 let i = format!("{indent}  ");
-                let body: String = fields.iter().map(|(f, v)| format!("{i}  <{f}>{v}</{f}>\n")).collect();
+                let body: String = fields
+                    .iter()
+                    .map(|(f, v)| format!("{i}  <{f}>{v}</{f}>\n"))
+                    .collect();
                 let block = format!("{prefix}{i}<font place=\"{place}\">\n{body}{i}</font>\n");
                 text.insert_str(at, &block);
             }
@@ -2833,7 +3105,12 @@ pub fn rc_xml_with_title_font_face(
 /// The field `field` of a `<font>` element = `value` (already escaped): an
 /// attribute if the field is set as an attribute or the element is
 /// self-closing, otherwise a child element (replace the value or append before `</font>`).
-fn rc_xml_set_font_field(element: &str, self_closing: bool, field: &str, value: &str) -> Option<String> {
+fn rc_xml_set_font_field(
+    element: &str,
+    self_closing: bool,
+    field: &str,
+    value: &str,
+) -> Option<String> {
     let tag_end = element.find('>')? + 1;
     let tag = &element[..tag_end];
     if let Some((a, b)) = xml_attr(tag, field) {
@@ -2841,25 +3118,45 @@ fn rc_xml_set_font_field(element: &str, self_closing: bool, field: &str, value: 
     }
     if self_closing {
         let slash = tag.rfind('/')?;
-        return Some(format!("{} {field}=\"{value}\" {}", element[..slash].trim_end(), &element[slash..]));
+        return Some(format!(
+            "{} {field}=\"{value}\" {}",
+            element[..slash].trim_end(),
+            &element[slash..]
+        ));
     }
     let masked = xml_mask_comments(element);
     if let Some(open) = xml_find_tag(&masked, tag_end, masked.len(), field) {
         let value_start = open + masked[open..].find('>')? + 1;
         if masked.as_bytes()[value_start - 2] != b'/' {
             let value_end = value_start + masked[value_start..].find(&format!("</{field}>"))?;
-            return Some(format!("{}{value}{}", &element[..value_start], &element[value_end..]));
+            return Some(format!(
+                "{}{value}{}",
+                &element[..value_start],
+                &element[value_end..]
+            ));
         }
         let open_end = value_start;
-        return Some(format!("{}<{field}>{value}</{field}>{}", &element[..open], &element[open_end..]));
+        return Some(format!(
+            "{}<{field}>{value}</{field}>{}",
+            &element[..open],
+            &element[open_end..]
+        ));
     }
     let close = masked.rfind("</font>")?;
     let line_start = element[..close].rfind('\n').map(|i| i + 1).unwrap_or(close);
     if element[line_start..close].trim().is_empty() {
         let indent = &element[line_start..close];
-        Some(format!("{}{indent}  <{field}>{value}</{field}>\n{}", &element[..line_start], &element[line_start..]))
+        Some(format!(
+            "{}{indent}  <{field}>{value}</{field}>\n{}",
+            &element[..line_start],
+            &element[line_start..]
+        ))
     } else {
-        Some(format!("{}<{field}>{value}</{field}>{}", &element[..close], &element[close..]))
+        Some(format!(
+            "{}<{field}>{value}</{field}>{}",
+            &element[..close],
+            &element[close..]
+        ))
     }
 }
 
@@ -2902,14 +3199,31 @@ fn xml_children(masked: &str, from: usize, to: usize) -> Option<Vec<XmlChild>> {
                 return None;
             }
             if stack.is_empty() {
-                out.push(XmlChild { name: open, start, open_end, close: lt, end: at, self_closing: false });
+                out.push(XmlChild {
+                    name: open,
+                    start,
+                    open_end,
+                    close: lt,
+                    end: at,
+                    self_closing: false,
+                });
             }
             continue;
         }
-        let name: String = inner.chars().take_while(|c| !c.is_whitespace() && *c != '/').collect();
+        let name: String = inner
+            .chars()
+            .take_while(|c| !c.is_whitespace() && *c != '/')
+            .collect();
         if inner.trim_end().ends_with('/') {
             if stack.is_empty() {
-                out.push(XmlChild { name, start: lt, open_end: at, close: at, end: at, self_closing: true });
+                out.push(XmlChild {
+                    name,
+                    start: lt,
+                    open_end: at,
+                    close: at,
+                    end: at,
+                    self_closing: true,
+                });
             }
         } else {
             stack.push((name, lt, at));
@@ -2920,7 +3234,9 @@ fn xml_children(masked: &str, from: usize, to: usize) -> Option<Vec<XmlChild>> {
 
 /// The root element of the file (the first top-level element).
 fn xml_root(masked: &str) -> Option<XmlChild> {
-    xml_children(masked, 0, masked.len())?.into_iter().find(|c| !c.self_closing)
+    xml_children(masked, 0, masked.len())?
+        .into_iter()
+        .find(|c| !c.self_closing)
 }
 
 /// Text of the node `<theme>/<path…>` from `rc.xml`; `None` means no node. An
@@ -2932,15 +3248,24 @@ pub fn rc_xml_theme_value(text: &str, path: &[&str]) -> Option<String> {
         if node.self_closing {
             return None;
         }
-        node = xml_children(&masked, node.open_end, node.close)?.into_iter().find(|c| c.name == comp)?;
+        node = xml_children(&masked, node.open_end, node.close)?
+            .into_iter()
+            .find(|c| c.name == comp)?;
     }
-    Some(if node.self_closing { String::new() } else { xml_unescape(text[node.open_end..node.close].trim()) })
+    Some(if node.self_closing {
+        String::new()
+    } else {
+        xml_unescape(text[node.open_end..node.close].trim())
+    })
 }
 
 /// Indent of the line on which `at` starts.
 fn xml_line_indent(text: &str, at: usize) -> String {
     let line_start = text[..at].rfind('\n').map(|i| i + 1).unwrap_or(0);
-    text[line_start..at].chars().take_while(|c| *c == ' ' || *c == '\t').collect()
+    text[line_start..at]
+        .chars()
+        .take_while(|c| *c == ' ' || *c == '\t')
+        .collect()
 }
 
 /// Nested elements `comps` with the value `value` in the deepest one; each
@@ -2951,7 +3276,10 @@ fn xml_nested(comps: &[&str], value: &str, indent: &str) -> String {
         [one] => format!("<{one}>{value}</{one}>"),
         [first, rest @ ..] => {
             let inner = format!("{indent}  ");
-            format!("<{first}>\n{inner}{}\n{indent}</{first}>", xml_nested(rest, value, &inner))
+            format!(
+                "<{first}>\n{inner}{}\n{indent}</{first}>",
+                xml_nested(rest, value, &inner)
+            )
         }
     }
 }
@@ -2965,7 +3293,12 @@ fn xml_nested(comps: &[&str], value: &str, indent: &str) -> String {
 /// file with a single `<theme>` is created, for Openbox `None`, as for the font
 /// ([`rc_xml_with_title_font`]): its `rc.xml` replaces the system one entirely.
 /// Also `None` for a file that does not parse: we do not spoil what is not ours.
-pub fn rc_xml_with_theme_value(existing: Option<&str>, wm: TitleWm, path: &[&str], value: &str) -> Option<String> {
+pub fn rc_xml_with_theme_value(
+    existing: Option<&str>,
+    wm: TitleWm,
+    path: &[&str],
+    value: &str,
+) -> Option<String> {
     let root = wm.rc_xml_root();
     let mut text = match existing {
         Some(t) if !t.trim().is_empty() => t.to_string(),
@@ -2973,18 +3306,25 @@ pub fn rc_xml_with_theme_value(existing: Option<&str>, wm: TitleWm, path: &[&str
         _ => return None,
     };
     let value = xml_escape_text(value);
-    let full: Vec<&str> = std::iter::once("theme").chain(path.iter().copied()).collect();
+    let full: Vec<&str> = std::iter::once("theme")
+        .chain(path.iter().copied())
+        .collect();
     let masked = xml_mask_comments(&text);
     let mut node = xml_root(&masked)?;
     if node.self_closing {
         return None;
     }
     for (i, comp) in full.iter().enumerate() {
-        let found = xml_children(&masked, node.open_end, node.close)?.into_iter().find(|c| c.name == *comp);
+        let found = xml_children(&masked, node.open_end, node.close)?
+            .into_iter()
+            .find(|c| c.name == *comp);
         match found {
             Some(child) if child.self_closing => {
                 let indent = xml_line_indent(&text, child.start);
-                text.replace_range(child.start..child.end, &xml_nested(&full[i..], &value, &indent));
+                text.replace_range(
+                    child.start..child.end,
+                    &xml_nested(&full[i..], &value, &indent),
+                );
                 return Some(text);
             }
             Some(child) if i + 1 == full.len() => {
@@ -3013,8 +3353,13 @@ pub fn rc_xml_with_theme_value(existing: Option<&str>, wm: TitleWm, path: &[&str
 /// `/etc/xdg`): the sample an own file is created from (Openbox and labwc
 /// read the FIRST `rc.xml` found, they do not merge them).
 pub fn rc_xml_system_paths(wm: TitleWm, xdg_config_dirs: &str) -> Vec<String> {
-    let Some(rel) = wm.rc_xml_path() else { return Vec::new() };
-    let mut dirs: Vec<&str> = xdg_config_dirs.split(':').filter(|d| !d.is_empty()).collect();
+    let Some(rel) = wm.rc_xml_path() else {
+        return Vec::new();
+    };
+    let mut dirs: Vec<&str> = xdg_config_dirs
+        .split(':')
+        .filter(|d| !d.is_empty())
+        .collect();
     dirs.push("/etc/xdg");
     let mut out: Vec<String> = Vec::new();
     for d in dirs {
@@ -3030,9 +3375,16 @@ pub fn rc_xml_system_paths(wm: TitleWm, xdg_config_dirs: &str) -> Vec<String> {
 /// (`$XDG_CONFIG_DIRS`, `/etc/xdg`, `/usr/share`, as `startlxqt` looks them up).
 pub fn lxqt_session_conf_paths(config_home: &str, xdg_config_dirs: &str) -> Vec<String> {
     let mut dirs = vec![config_home.to_string()];
-    dirs.extend(xdg_config_dirs.split(':').filter(|d| !d.is_empty()).map(str::to_string));
+    dirs.extend(
+        xdg_config_dirs
+            .split(':')
+            .filter(|d| !d.is_empty())
+            .map(str::to_string),
+    );
     dirs.extend(["/etc/xdg".to_string(), "/usr/share".to_string()]);
-    dirs.iter().map(|d| format!("{}/lxqt/session.conf", d.trim_end_matches('/'))).collect()
+    dirs.iter()
+        .map(|d| format!("{}/lxqt/session.conf", d.trim_end_matches('/')))
+        .collect()
 }
 
 /// [`title_wm_for`] reading `lxqt/session.conf` through `read` (a fake in the
@@ -3045,7 +3397,10 @@ pub fn session_title_wm(
     read: &dyn Fn(&str) -> Option<String>,
 ) -> Option<TitleWm> {
     let confs: Vec<String> = if de == "lxqt" {
-        lxqt_session_conf_paths(config_home, xdg_config_dirs).iter().filter_map(|p| read(p)).collect()
+        lxqt_session_conf_paths(config_home, xdg_config_dirs)
+            .iter()
+            .filter_map(|p| read(p))
+            .collect()
     } else {
         Vec::new()
     };
@@ -3061,11 +3416,17 @@ pub fn rc_xml_source(
     xdg_config_dirs: &str,
     read: &dyn Fn(&str) -> Option<String>,
 ) -> (String, Option<String>, bool) {
-    let own = format!("{}/{}", config_home.trim_end_matches('/'), wm.rc_xml_path().unwrap_or_default());
+    let own = format!(
+        "{}/{}",
+        config_home.trim_end_matches('/'),
+        wm.rc_xml_path().unwrap_or_default()
+    );
     if let Some(text) = read(&own) {
         return (own, Some(text), false);
     }
-    let system = rc_xml_system_paths(wm, xdg_config_dirs).iter().find_map(|p| read(p));
+    let system = rc_xml_system_paths(wm, xdg_config_dirs)
+        .iter()
+        .find_map(|p| read(p));
     let from_system = system.is_some();
     (own, system, from_system)
 }
@@ -3198,7 +3559,12 @@ pub fn font_plan_wm(de: &str, target: &str, wm: Option<TitleWm>) -> FontPlan {
         ("lxqt", "system" | "mono") => Some(FontFile::QtIni {
             path: "lxqt/lxqt.conf".to_string(),
             group: "Qt".to_string(),
-            key: if target == "mono" { "fixedFont" } else { "font" }.to_string(),
+            key: if target == "mono" {
+                "fixedFont"
+            } else {
+                "font"
+            }
+            .to_string(),
             create: true,
         }),
         // Outside KDE these fonts have no native key: our block in the GTK 3 gtk.css
@@ -3250,14 +3616,23 @@ pub fn font_plan_wm(de: &str, target: &str, wm: Option<TitleWm>) -> FontPlan {
         // qt6ct/qt5ct outside KDE and LXQt (there Qt programs take fonts from their
         // environment, and the LXQt platform theme does not read stylesheets),
         // kdeglobals outside KDE, for KDE programs with the Plasma platform theme.
-        let gtk3 = FontFile::GtkCss { version: "3.0".to_string(), target: target.to_string() };
+        let gtk3 = FontFile::GtkCss {
+            version: "3.0".to_string(),
+            target: target.to_string(),
+        };
         if primary != FontStore::File(gtk3.clone()) {
             also.push(FontStore::File(gtk3));
         }
-        also.push(FontStore::File(FontFile::GtkCss { version: "4.0".to_string(), target: target.to_string() }));
+        also.push(FontStore::File(FontFile::GtkCss {
+            version: "4.0".to_string(),
+            target: target.to_string(),
+        }));
         if de != "kde" && de != "lxqt" {
             for tool in QTCT_TOOLS {
-                also.push(FontStore::File(FontFile::QtCtQss { tool: tool.to_string(), target: target.to_string() }));
+                also.push(FontStore::File(FontFile::QtCtQss {
+                    tool: tool.to_string(),
+                    target: target.to_string(),
+                }));
             }
         }
         if de != "kde" {
@@ -3329,7 +3704,9 @@ pub fn font_store_write_argv_face(
         // The xfdesktop icon caption size is a number, without a family.
         SoundBackend::Xfconf { prop, .. } if prop == XFDESKTOP_FONT_SIZE_PROP => size.to_string(),
         SoundBackend::KConfig { .. } => kde_font_spec_face(family, size, face),
-        SoundBackend::GSettings { .. } | SoundBackend::Xfconf { .. } => pango_font_desc(family, size, face),
+        SoundBackend::GSettings { .. } | SoundBackend::Xfconf { .. } => {
+            pango_font_desc(family, size, face)
+        }
         SoundBackend::Dde { .. } => gnome_font_spec(family, size),
     };
     sound_write_argv(backend, &value, kde_tool)
@@ -3374,16 +3751,32 @@ pub struct FontFace {
 /// fourth fields; without them no style is chosen).
 pub fn parse_font_face(spec: &str) -> FontFace {
     let mut parts = spec.trim().split(',').skip(2);
-    let weight = parts.next().and_then(|w| w.trim().parse::<f64>().ok()).map(|w| w.round() as i32).unwrap_or(0);
+    let weight = parts
+        .next()
+        .and_then(|w| w.trim().parse::<f64>().ok())
+        .map(|w| w.round() as i32)
+        .unwrap_or(0);
     let italic = matches!(parts.next().map(str::trim), Some("1") | Some("true"));
-    FontFace { weight: weight.clamp(0, 1000), italic }
+    FontFace {
+        weight: weight.clamp(0, 1000),
+        italic,
+    }
 }
 
 /// Weight in `iced::font::Weight` notation (used by COSMIC's `FontConfig`): the
 /// nearest step of the 100–900 scale.
 pub fn cosmic_weight_name(weight: i32) -> &'static str {
-    const NAMES: [&str; 9] =
-        ["Thin", "ExtraLight", "Light", "Normal", "Medium", "Semibold", "Bold", "ExtraBold", "Black"];
+    const NAMES: [&str; 9] = [
+        "Thin",
+        "ExtraLight",
+        "Light",
+        "Normal",
+        "Medium",
+        "Semibold",
+        "Bold",
+        "ExtraBold",
+        "Black",
+    ];
     if weight <= 0 {
         return "Normal";
     }
@@ -3480,7 +3873,11 @@ pub fn qt_font_spec(family: &str, size: i32) -> String {
 /// (the seventeenth field) is not written: then Qt picks the style by weight,
 /// not by the name, which differs per family («SemiBold», «Semibold», «DemiBold»).
 pub fn qt_font_spec_face(family: &str, size: i32, face: FontFace) -> String {
-    let weight = if face.weight > 0 { face.weight.clamp(1, 1000) } else { 400 };
+    let weight = if face.weight > 0 {
+        face.weight.clamp(1, 1000)
+    } else {
+        400
+    };
     let style = i32::from(face.italic);
     format!("{family},{size},-1,5,{weight},{style},0,0,0,0,0,0,0,0,0,1")
 }
@@ -3498,9 +3895,22 @@ pub fn kde_font_spec_face(family: &str, size: i32, face: FontFace) -> String {
 /// Qt 5 weight (scale 0–99: 50 regular, 63 semibold, 75 bold) to the Qt 6
 /// scale, by the nearest step (like `qt_legacyToOpenTypeWeight` in Qt).
 fn qt5_weight_to_qt6(weight: i32) -> i32 {
-    const STEPS: [(i32, i32); 9] =
-        [(0, 100), (12, 200), (25, 300), (50, 400), (57, 500), (63, 600), (75, 700), (81, 800), (87, 900)];
-    STEPS.iter().min_by_key(|(old, _)| (old - weight).abs()).map(|(_, new)| *new).unwrap_or(400)
+    const STEPS: [(i32, i32); 9] = [
+        (0, 100),
+        (12, 200),
+        (25, 300),
+        (50, 400),
+        (57, 500),
+        (63, 600),
+        (75, 700),
+        (81, 800),
+        (87, 900),
+    ];
+    STEPS
+        .iter()
+        .min_by_key(|(old, _)| (old - weight).abs())
+        .map(|(_, new)| *new)
+        .unwrap_or(400)
 }
 
 /// A QFont serialization (`QFont::toString`: ten or eleven fields in Qt 5,
@@ -3518,10 +3928,18 @@ pub fn parse_qt_font(raw: &str) -> Option<(String, i32, FontFace)> {
     if fields.len() < 10 || fields[0].is_empty() {
         return None;
     }
-    let size = fields[1].parse::<f64>().ok().map(|v| v.round() as i32).filter(|v| *v > 0).unwrap_or(0);
+    let size = fields[1]
+        .parse::<f64>()
+        .ok()
+        .map(|v| v.round() as i32)
+        .filter(|v| *v > 0)
+        .unwrap_or(0);
     let qt6 = fields.len() >= 16;
     let style_name = fields.get(if qt6 { 16 } else { 10 }).copied().unwrap_or("");
-    let words: Vec<String> = style_name.split_whitespace().map(|w| w.to_ascii_lowercase().replace('-', "")).collect();
+    let words: Vec<String> = style_name
+        .split_whitespace()
+        .map(|w| w.to_ascii_lowercase().replace('-', ""))
+        .collect();
     let mut face = FontFace::default();
     face.weight = match fields[4].parse::<f64>() {
         Ok(w) if qt6 => (w.round() as i32).clamp(0, 1000),
@@ -3529,14 +3947,19 @@ pub fn parse_qt_font(raw: &str) -> Option<(String, i32, FontFace)> {
         Err(_) => face_weight_word(&fields[4].to_ascii_lowercase().replace('-', "")).unwrap_or(0),
     };
     if face.weight == 0 || (face.weight == 400 && !words.is_empty()) {
-        if let Some(w) = words.iter().find_map(|w| face_weight_word(w)).filter(|w| *w > 0) {
+        if let Some(w) = words
+            .iter()
+            .find_map(|w| face_weight_word(w))
+            .filter(|w| *w > 0)
+        {
             face.weight = w;
         }
     }
     if face.weight == 0 {
         face.weight = 400;
     }
-    face.italic = matches!(fields[5], "1" | "2") || words.iter().any(|w| w == "italic" || w == "oblique");
+    face.italic =
+        matches!(fields[5], "1" | "2") || words.iter().any(|w| w == "italic" || w == "oblique");
     Some((fields[0].to_string(), size, face))
 }
 
@@ -3557,7 +3980,10 @@ pub fn parse_font_spec_face(raw: &str) -> (String, i32, FontFace) {
         let (family, size) = parse_font_spec(raw);
         return (family, size, FontFace::default());
     }
-    let has_size = raw.split_whitespace().last().is_some_and(|w| w.trim_end_matches("px").parse::<f64>().is_ok());
+    let has_size = raw
+        .split_whitespace()
+        .last()
+        .is_some_and(|w| w.trim_end_matches("px").parse::<f64>().is_ok());
     let (family, size, face) = parse_pango_font_desc(raw);
     (family, if has_size { size } else { 0 }, face)
 }
@@ -3591,7 +4017,13 @@ pub fn font_write_argv_face(
     face: FontFace,
     kde_tool: &str,
 ) -> Option<Vec<String>> {
-    font_store_write_argv_face(&FontStore::Cmd(font_backend(de, target)), family, size, face, kde_tool)
+    font_store_write_argv_face(
+        &FontStore::Cmd(font_backend(de, target)),
+        family,
+        size,
+        face,
+        kde_tool,
+    )
 }
 
 /// The `settings.ini` key the interface font is carried into. Monospace and
@@ -3640,7 +4072,11 @@ pub fn stray_gtk_font_dir_removable(entries: &[String], ini_text: Option<&str>) 
         return false;
     }
     let Some(text) = ini_text else { return false };
-    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
     lines.len() == 2
         && lines[0] == "[Settings]"
         && lines[1].starts_with(&format!("{GTK_FONT_KEY}="))
@@ -3854,9 +4290,10 @@ pub fn render_native_store(de: &str) -> Option<RenderStore> {
                 (RenderKey::SubPixel, xfce("/Xft/RGBA")),
             ],
         }),
-        "cinnamon" | "cinnamon-mint" => {
-            Some(render_gsettings("org.cinnamon.settings-daemon.plugins.xsettings", ""))
-        }
+        "cinnamon" | "cinnamon-mint" => Some(render_gsettings(
+            "org.cinnamon.settings-daemon.plugins.xsettings",
+            "",
+        )),
         "mate" => Some(render_gsettings("org.mate.font-rendering", "")),
         "gnome" | "budgie" | "pantheon" => Some(render_gnome_store()),
         _ => None,
@@ -3867,7 +4304,9 @@ pub fn render_native_store(de: &str) -> Option<RenderStore> {
 pub fn render_value(dialect: RenderDialect, key: RenderKey, r: &FontRendering) -> String {
     match (dialect, key) {
         (RenderDialect::Kde, RenderKey::Antialias) => bool_word(r.antialias).to_string(),
-        (RenderDialect::Xfce, RenderKey::Antialias) => if r.antialias { "1" } else { "0" }.to_string(),
+        (RenderDialect::Xfce, RenderKey::Antialias) => {
+            if r.antialias { "1" } else { "0" }.to_string()
+        }
         (RenderDialect::Gnome, RenderKey::Antialias) => r.gnome_antialiasing().to_string(),
         (_, RenderKey::Hinting) => if r.hinting == "none" { "0" } else { "1" }.to_string(),
         (RenderDialect::Gnome, RenderKey::HintStyle) => r.hinting.clone(),
@@ -3889,11 +4328,17 @@ pub struct RenderingParts {
 }
 
 fn clean_answer(raw: &str) -> String {
-    raw.trim().trim_matches(|c| c == '\'' || c == '"').trim().to_string()
+    raw.trim()
+        .trim_matches(|c| c == '\'' || c == '"')
+        .trim()
+        .to_string()
 }
 
 /// Parse the storage answers (`(key, output of the read command)`).
-pub fn parse_render_answers(dialect: RenderDialect, answers: &[(RenderKey, String)]) -> RenderingParts {
+pub fn parse_render_answers(
+    dialect: RenderDialect,
+    answers: &[(RenderKey, String)],
+) -> RenderingParts {
     let mut out = RenderingParts::default();
     let get = |k: RenderKey| {
         answers
@@ -3907,7 +4352,8 @@ pub fn parse_render_answers(dialect: RenderDialect, answers: &[(RenderKey, Strin
     if dialect == RenderDialect::Xfce && get(RenderKey::Hinting).as_deref() == Some("0") {
         out.hinting = Some("none".to_string());
     }
-    let sub = get(RenderKey::SubPixel).filter(|s| SUBPIXEL_ORDERS.contains(&s.as_str()) || s == "rgba");
+    let sub =
+        get(RenderKey::SubPixel).filter(|s| SUBPIXEL_ORDERS.contains(&s.as_str()) || s == "rgba");
     match dialect {
         RenderDialect::Gnome => match get(RenderKey::Antialias).as_deref() {
             Some("none") => {
@@ -3947,10 +4393,21 @@ pub fn parse_render_answers(dialect: RenderDialect, answers: &[(RenderKey, Strin
 pub fn merge_rendering(native: &RenderingParts, fontconfig: &RenderingParts) -> FontRendering {
     let def = FontRendering::default();
     FontRendering {
-        antialias: native.antialias.or(fontconfig.antialias).unwrap_or(def.antialias),
+        antialias: native
+            .antialias
+            .or(fontconfig.antialias)
+            .unwrap_or(def.antialias),
         exclude: fontconfig.exclude,
-        subpixel: native.subpixel.clone().or_else(|| fontconfig.subpixel.clone()).unwrap_or(def.subpixel),
-        hinting: native.hinting.clone().or_else(|| fontconfig.hinting.clone()).unwrap_or(def.hinting),
+        subpixel: native
+            .subpixel
+            .clone()
+            .or_else(|| fontconfig.subpixel.clone())
+            .unwrap_or(def.subpixel),
+        hinting: native
+            .hinting
+            .clone()
+            .or_else(|| fontconfig.hinting.clone())
+            .unwrap_or(def.hinting),
     }
     .normalized()
 }
@@ -3969,15 +4426,25 @@ fn render_store_argv(store: &RenderStore, r: &FontRendering, kwrite: &str) -> Ve
     store
         .keys
         .iter()
-        .filter_map(|(key, backend)| sound_write_argv(backend, &render_value(store.dialect, *key, r), kwrite))
+        .filter_map(|(key, backend)| {
+            sound_write_argv(backend, &render_value(store.dialect, *key, r), kwrite)
+        })
         .collect()
 }
 
 /// Build a [`RenderingPlan`]. `kwrite` is the found `kwriteconfig6` (empty
 /// means none); `has_gsettings` is whether `gsettings` exists.
-pub fn rendering_plan(de: &str, r: &FontRendering, kwrite: &str, has_gsettings: bool) -> RenderingPlan {
+pub fn rendering_plan(
+    de: &str,
+    r: &FontRendering,
+    kwrite: &str,
+    has_gsettings: bool,
+) -> RenderingPlan {
     let native = render_native_store(de);
-    let primary = native.as_ref().map(|s| render_store_argv(s, r, kwrite)).unwrap_or_default();
+    let primary = native
+        .as_ref()
+        .map(|s| render_store_argv(s, r, kwrite))
+        .unwrap_or_default();
     let gnome = render_gnome_store();
     let also = if has_gsettings && native.as_ref() != Some(&gnome) {
         render_store_argv(&gnome, r, "")
@@ -3988,7 +4455,10 @@ pub fn rendering_plan(de: &str, r: &FontRendering, kwrite: &str, has_gsettings: 
 }
 
 /// Read commands of the native storage: `(key, argv)`.
-pub fn rendering_read_argv(de: &str, kread: &str) -> Option<(RenderDialect, Vec<(RenderKey, Vec<String>)>)> {
+pub fn rendering_read_argv(
+    de: &str,
+    kread: &str,
+) -> Option<(RenderDialect, Vec<(RenderKey, Vec<String>)>)> {
     let store = render_native_store(de)?;
     let reads = store
         .keys
@@ -4023,10 +4493,15 @@ pub fn legacy_render_store() -> RenderStore {
 /// nonexistent key ends with an error, with an existing one it prints
 /// `true`/`false`.
 pub fn legacy_render_probe_argv() -> Vec<String> {
-    ["gsettings", "writable", LEGACY_XSETTINGS_SCHEMA, "antialiasing"]
-        .iter()
-        .map(|s| s.to_string())
-        .collect()
+    [
+        "gsettings",
+        "writable",
+        LEGACY_XSETTINGS_SCHEMA,
+        "antialiasing",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect()
 }
 
 /// Whether the old GNOME keys exist and can be written, by the answer of
@@ -4061,7 +4536,10 @@ pub fn legacy_render_is_native(de: &str) -> bool {
 /// Whether to take rendering from the old GNOME keys: the environment's native
 /// storage gave nothing (old GNOME has no new keys), while the old ones exist.
 pub fn rendering_needs_legacy(native: &RenderingParts, legacy_available: bool) -> bool {
-    legacy_available && native.antialias.is_none() && native.hinting.is_none() && native.subpixel.is_none()
+    legacy_available
+        && native.antialias.is_none()
+        && native.hinting.is_none()
+        && native.subpixel.is_none()
 }
 
 // ── Block in fonts.conf ─────────────────────────────────────────────────
@@ -4069,7 +4547,8 @@ pub fn rendering_needs_legacy(native: &RenderingParts, legacy_available: bool) -
 /// Path of the user fontconfig file relative to `$XDG_CONFIG_HOME`.
 pub const FONTCONFIG_REL_PATH: &str = "fontconfig/fonts.conf";
 
-const FC_BLOCK_BEGIN: &str = "<!-- >>> Rexon: font rendering (managed by Rexon, edits are overwritten) -->";
+const FC_BLOCK_BEGIN: &str =
+    "<!-- >>> Rexon: font rendering (managed by Rexon, edits are overwritten) -->";
 const FC_BLOCK_BEGIN_PREFIX: &str = "<!-- >>> Rexon: font rendering";
 const FC_BLOCK_END: &str = "<!-- <<< Rexon: font rendering -->";
 
@@ -4104,13 +4583,21 @@ pub fn fontconfig_block(r: &FontRendering, dpi: Option<i32>) -> String {
     out.push_str(FC_BLOCK_BEGIN);
     out.push('\n');
     out.push_str(&fc_single("antialias", "bool", bool_word(r.antialias)));
-    out.push_str(&fc_single("hinting", "bool", bool_word(r.hinting != "none")));
+    out.push_str(&fc_single(
+        "hinting",
+        "bool",
+        bool_word(r.hinting != "none"),
+    ));
     out.push_str(&fc_single("hintstyle", "const", &r.xft_hintstyle()));
     out.push_str(&fc_single("rgba", "const", &r.subpixel));
     if let Some((from, to)) = r.exclude.filter(|_| r.antialias) {
         let px_dpi = dpi.unwrap_or(FONT_BASE_DPI);
         out.push_str(&fc_range("size", from, to));
-        out.push_str(&fc_range("pixelsize", point_to_pixel(from, px_dpi), point_to_pixel(to, px_dpi)));
+        out.push_str(&fc_range(
+            "pixelsize",
+            point_to_pixel(from, px_dpi),
+            point_to_pixel(to, px_dpi),
+        ));
     }
     if let Some(dpi) = dpi {
         out.push_str(&fc_single("dpi", "double", &dpi.to_string()));
@@ -4132,7 +4619,10 @@ struct FcNode {
 
 impl FcNode {
     fn attr(&self, name: &str) -> Option<&str> {
-        self.attrs.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+        self.attrs
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
     }
 }
 
@@ -4197,7 +4687,9 @@ fn fc_parse(text: &str) -> Option<FcNode> {
 /// taken, as fontconfig also applies them in order.
 pub fn fontconfig_rendering(text: &str) -> RenderingParts {
     let mut out = RenderingParts::default();
-    let Some(root) = fc_parse(text) else { return out };
+    let Some(root) = fc_parse(text) else {
+        return out;
+    };
     for m in root.children.iter().filter(|n| n.tag == "match") {
         if !matches!(m.attr("target"), Some("pattern") | Some("font") | None) {
             continue;
@@ -4225,7 +4717,13 @@ pub fn fontconfig_rendering(text: &str) -> RenderingParts {
                         out.hinting = Some(style);
                     }
                 }
-                "dpi" => out.dpi = value.parse::<f64>().ok().map(|v| v.round() as i32).filter(|v| *v > 0),
+                "dpi" => {
+                    out.dpi = value
+                        .parse::<f64>()
+                        .ok()
+                        .map(|v| v.round() as i32)
+                        .filter(|v| *v > 0)
+                }
                 _ => {}
             }
         } else if tests.len() == 2 && name == "antialias" && value == "false" {
@@ -4235,7 +4733,10 @@ pub fn fontconfig_rendering(text: &str) -> RenderingParts {
                 if t.attr("name") != Some("size") {
                     continue;
                 }
-                let v = t.children.first().and_then(|v| v.text.trim().parse::<f64>().ok());
+                let v = t
+                    .children
+                    .first()
+                    .and_then(|v| v.text.trim().parse::<f64>().ok());
                 match t.attr("compare") {
                     Some("more_eq") | Some("more") => from = v,
                     Some("less_eq") | Some("less") => to = v,
@@ -4254,7 +4755,10 @@ pub fn fontconfig_rendering(text: &str) -> RenderingParts {
 /// Text of `fonts.conf` with our block: foreign entries stay where they were,
 /// our previous block is removed, the new one goes before `</fontconfig>`,
 /// last, so that it is the one in effect. `existing = None` means no file.
-pub fn fontconfig_with_block(existing: Option<&str>, block: &str) -> Result<String, FontconfigRefusal> {
+pub fn fontconfig_with_block(
+    existing: Option<&str>,
+    block: &str,
+) -> Result<String, FontconfigRefusal> {
     fc_with_managed_block(existing, block, FC_BLOCK_BEGIN_PREFIX, FC_BLOCK_END)
 }
 
@@ -4282,7 +4786,11 @@ fn fc_with_managed_block(
             return Err(FontconfigRefusal::BrokenBlock);
         };
         let line_start = body[..begin].rfind('\n').map(|i| i + 1).unwrap_or(0);
-        let start = if body[line_start..begin].trim().is_empty() { line_start } else { begin };
+        let start = if body[line_start..begin].trim().is_empty() {
+            line_start
+        } else {
+            begin
+        };
         let mut end = begin + end_rel + block_end.len();
         if body[end..].starts_with('\n') {
             end += 1;
@@ -4296,10 +4804,25 @@ fn fc_with_managed_block(
         } else {
             (close, "\n")
         };
-        format!("{}{lead}{block}{}", &body[..at], &body[at..].trim_start_matches([' ', '\t']))
-    } else if let Some(pos) = body.find("<fontconfig/>").or_else(|| body.find("<fontconfig />")) {
-        let len = if body[pos..].starts_with("<fontconfig/>") { 13 } else { 14 };
-        format!("{}<fontconfig>\n{block}</fontconfig>{}", &body[..pos], &body[pos + len..])
+        format!(
+            "{}{lead}{block}{}",
+            &body[..at],
+            &body[at..].trim_start_matches([' ', '\t'])
+        )
+    } else if let Some(pos) = body
+        .find("<fontconfig/>")
+        .or_else(|| body.find("<fontconfig />"))
+    {
+        let len = if body[pos..].starts_with("<fontconfig/>") {
+            13
+        } else {
+            14
+        };
+        format!(
+            "{}<fontconfig>\n{block}</fontconfig>{}",
+            &body[..pos],
+            &body[pos + len..]
+        )
     } else {
         return Err(FontconfigRefusal::Malformed);
     };
@@ -4371,7 +4894,11 @@ pub fn render_preset(id: &str, current: &FontRendering) -> Option<FontRendering>
         "best_shapes" => (true, "none", "medium"),
         "best_contrast" => (true, "none", "full"),
         "subpixel" => {
-            let order = if current.subpixel == "none" { "rgb" } else { current.subpixel.as_str() };
+            let order = if current.subpixel == "none" {
+                "rgb"
+            } else {
+                current.subpixel.as_str()
+            };
             (true, order, "slight")
         }
         _ => return None,
@@ -4495,14 +5022,24 @@ pub struct FontNow {
 /// otherwise small text would become unreadable), the monospace font does not
 /// get a family that is not monospace itself (`family_is_mono`): only its
 /// size changes. The second value is whether the monospace font kept its previous font.
-pub fn change_all_fonts(now: &[FontNow], family: &str, size: i32, mode: &str, family_is_mono: bool) -> (Vec<FontNow>, bool) {
+pub fn change_all_fonts(
+    now: &[FontNow],
+    family: &str,
+    size: i32,
+    mode: &str,
+    family_is_mono: bool,
+) -> (Vec<FontNow>, bool) {
     let set_family = mode != "size";
     let set_size = mode != "family";
     let mut mono_kept = false;
     let out = now
         .iter()
         .filter_map(|cur| {
-            let mut fam = if set_family { family.to_string() } else { cur.family.clone() };
+            let mut fam = if set_family {
+                family.to_string()
+            } else {
+                cur.family.clone()
+            };
             if cur.target == "mono" && set_family && !family_is_mono {
                 // The monospace font stays its own; if it has none, it is not touched at
                 // all, so as not to write a regular font there.
@@ -4544,7 +5081,13 @@ pub fn change_all_fonts(now: &[FontNow], family: &str, size: i32, mode: &str, fa
 pub fn fc_spacing_argv(family: &str) -> Vec<String> {
     vec![
         "fc-list".to_string(),
-        format!(":family={}", family.replace('\\', "\\\\").replace(':', "\\:").replace('-', "\\-")),
+        format!(
+            ":family={}",
+            family
+                .replace('\\', "\\\\")
+                .replace(':', "\\:")
+                .replace('-', "\\-")
+        ),
         "spacing".to_string(),
     ]
 }
@@ -4556,13 +5099,24 @@ pub fn parse_fc_spacing(out: &str) -> bool {
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())
-        .map(|l| l.trim_start_matches(':').trim().trim_start_matches("spacing=").trim())
+        .map(|l| {
+            l.trim_start_matches(':')
+                .trim()
+                .trim_start_matches("spacing=")
+                .trim()
+        })
         .collect();
     !values.is_empty() && values.iter().all(|v| *v == "100" || *v == "90")
 }
 
 /// Result of «Adjust All Fonts».
-pub fn change_all_status(failed: &[String], family: &str, size: i32, mode: &str, mono_kept: Option<&str>) -> String {
+pub fn change_all_status(
+    failed: &[String],
+    family: &str,
+    size: i32,
+    mode: &str,
+    mono_kept: Option<&str>,
+) -> String {
     if !failed.is_empty() {
         // TRANSLATORS: %1 is a comma-separated list of font kinds (“Menu Font, Small Font”).
         return trf("⚠️ All fonts: could not apply %1", &[&failed.join(", ")]);
@@ -4576,8 +5130,11 @@ pub fn change_all_status(failed: &[String], family: &str, size: i32, mode: &str,
     let mut text = trf("✅ All fonts: %1", &[&what]);
     if let Some(kept) = mono_kept {
         text.push_str(". ");
-        // TRANSLATORS: %1 is the monospace font family that was kept.
-        text.push_str(&trf("The monospace font stays %1: the chosen one isn't monospaced", &[&kept]));
+        text.push_str(&trf(
+            // TRANSLATORS: %1 is the monospace font family that was kept.
+            "The monospace font stays %1: the chosen one isn't monospaced",
+            &[&kept],
+        ));
     }
     text
 }
@@ -4616,7 +5173,11 @@ pub enum FontDpiStore {
 /// The font DPI storage of environment `de`. `None` means there is nothing to
 /// set it with (Plasma in a Wayland session).
 pub fn font_dpi_store(de: &str, wayland: bool) -> Option<FontDpiStore> {
-    let scaling = |schema: &str| Some(FontDpiStore::TextScaling { schema: schema.to_string() });
+    let scaling = |schema: &str| {
+        Some(FontDpiStore::TextScaling {
+            schema: schema.to_string(),
+        })
+    };
     match de {
         "kde" if wayland => None,
         "kde" => Some(FontDpiStore::Kde),
@@ -4629,7 +5190,9 @@ pub fn font_dpi_store(de: &str, wayland: bool) -> Option<FontDpiStore> {
         "deepin" if !wayland => None,
         // Environments with their own settings daemon (it hands out Xft/DPI in an
         // X11 session) and Wayland sessions: the GNOME text multiplier.
-        "gnome" | "budgie" | "pantheon" | "deepin" | "cosmic" => scaling("org.gnome.desktop.interface"),
+        "gnome" | "budgie" | "pantheon" | "deepin" | "cosmic" => {
+            scaling("org.gnome.desktop.interface")
+        }
         _ if !wayland => Some(FontDpiStore::Xresources),
         _ => scaling("org.gnome.desktop.interface"),
     }
@@ -4670,10 +5233,18 @@ pub fn xresources_with_dpi(existing: Option<&str>, dpi: Option<i32>) -> Option<S
     }
     let body = body.trim_end();
     let Some(dpi) = dpi else {
-        return Some(if body.is_empty() { String::new() } else { format!("{body}\n") });
+        return Some(if body.is_empty() {
+            String::new()
+        } else {
+            format!("{body}\n")
+        });
     };
     let block = format!("{XR_BLOCK_BEGIN}\n{}{XR_BLOCK_END}\n", xft_dpi_line(dpi));
-    Some(if body.is_empty() { block } else { format!("{body}\n\n{block}") })
+    Some(if body.is_empty() {
+        block
+    } else {
+        format!("{body}\n\n{block}")
+    })
 }
 
 /// `Xft.dpi` from the text of `~/.Xresources`: the last value (xrdb decides
@@ -4685,10 +5256,17 @@ pub fn xresources_dpi(text: &str) -> Option<i32> {
         if line.starts_with('!') || line.starts_with('#') {
             continue;
         }
-        let Some((name, value)) = line.split_once(':') else { continue };
+        let Some((name, value)) = line.split_once(':') else {
+            continue;
+        };
         let name = name.trim();
         if name == "Xft.dpi" || name == "Xft*dpi" || name == "*dpi" {
-            out = value.trim().parse::<f64>().ok().map(|v| v.round() as i32).filter(|v| *v > 0);
+            out = value
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .map(|v| v.round() as i32)
+                .filter(|v| *v > 0);
         }
     }
     out
@@ -4697,7 +5275,12 @@ pub fn xresources_dpi(text: &str) -> Option<i32> {
 /// argv of merging the resources file into the live X database (without the
 /// preprocessor: our file has one line).
 pub fn xrdb_merge_argv(path: &str) -> Vec<String> {
-    vec!["xrdb".to_string(), "-nocpp".to_string(), "-merge".to_string(), path.to_string()]
+    vec![
+        "xrdb".to_string(),
+        "-nocpp".to_string(),
+        "-merge".to_string(),
+        path.to_string(),
+    ]
 }
 
 fn dpi_backend(store: &FontDpiStore) -> Option<SoundBackend> {
@@ -4725,7 +5308,10 @@ fn dpi_backend(store: &FontDpiStore) -> Option<SoundBackend> {
 
 /// Text size multiplier for DPI `dpi` (within the schema's 0.5–3.0).
 pub fn text_scaling_for_dpi(dpi: i32) -> f64 {
-    ((dpi as f64 / FONT_BASE_DPI as f64) * 100.0).round().clamp(50.0, 300.0) / 100.0
+    ((dpi as f64 / FONT_BASE_DPI as f64) * 100.0)
+        .round()
+        .clamp(50.0, 300.0)
+        / 100.0
 }
 
 /// The DPI value in the storage entry; `None` means remove it (back to "from the screen").
@@ -4745,7 +5331,11 @@ pub fn font_dpi_value(store: &FontDpiStore, dpi: Option<i32>) -> String {
 }
 
 /// argv of writing DPI; for `fonts.conf` it is `None` (that is a file).
-pub fn font_dpi_write_argv(store: &FontDpiStore, dpi: Option<i32>, kwrite: &str) -> Option<Vec<String>> {
+pub fn font_dpi_write_argv(
+    store: &FontDpiStore,
+    dpi: Option<i32>,
+    kwrite: &str,
+) -> Option<Vec<String>> {
     sound_write_argv(&dpi_backend(store)?, &font_dpi_value(store, dpi), kwrite)
 }
 
@@ -4873,7 +5463,11 @@ pub fn text_without_extra_fonts_block(text: &str) -> Option<String> {
     }
     out.push_str(tail);
     let out = out.trim_end();
-    Some(if out.is_empty() { String::new() } else { format!("{out}\n") })
+    Some(if out.is_empty() {
+        String::new()
+    } else {
+        format!("{out}\n")
+    })
 }
 
 /// The theme the `gtk.css` link pointed to, if exactly our line
@@ -4909,13 +5503,26 @@ pub fn gtk_css_import_only(text: &str) -> Option<String> {
 pub fn qtct_conf_without_stylesheet(conf: &str, tool: &str) -> Option<String> {
     let ours = format!("/{tool}/qss/{QTCT_QSS_NAME}");
     let list = qsettings_list(&ini_value(conf, "Interface", "stylesheets").unwrap_or_default());
-    let kept: Vec<String> = list.iter().filter(|p| !p.ends_with(&ours)).cloned().collect();
+    let kept: Vec<String> = list
+        .iter()
+        .filter(|p| !p.ends_with(&ours))
+        .cloned()
+        .collect();
     if kept.len() == list.len() {
         return None;
     }
     // QSettings writes an empty list the same way qt6ct itself does.
-    let value = if kept.is_empty() { "@Invalid()".to_string() } else { qsettings_list_value(&kept) };
-    Some(crate::gtk_sanitizer::write_ini_setting_in(Some(conf), "Interface", "stylesheets", &value))
+    let value = if kept.is_empty() {
+        "@Invalid()".to_string()
+    } else {
+        qsettings_list_value(&kept)
+    };
+    Some(crate::gtk_sanitizer::write_ini_setting_in(
+        Some(conf),
+        "Interface",
+        "stylesheets",
+        &value,
+    ))
 }
 
 /// Text of `fonts.conf` without our block. `None` means no block, or it is broken.
@@ -4923,7 +5530,11 @@ pub fn fontconfig_without_block(text: &str) -> Option<String> {
     let begin = text.find(FC_BLOCK_BEGIN_PREFIX)?;
     let end_rel = text[begin..].find(FC_BLOCK_END)?;
     let line_start = text[..begin].rfind('\n').map(|i| i + 1).unwrap_or(0);
-    let start = if text[line_start..begin].trim().is_empty() { line_start } else { begin };
+    let start = if text[line_start..begin].trim().is_empty() {
+        line_start
+    } else {
+        begin
+    };
     let mut end = begin + end_rel + FC_BLOCK_END.len();
     if text[end..].starts_with('\n') {
         end += 1;
@@ -4964,43 +5575,65 @@ pub fn cosmic_font_is_ours(text: &str) -> bool {
 /// The font reset plan: which files to restore and how, so that nothing of
 /// Rexon's layers remains. Files without ours, links and blocks broken by hand
 /// do not get into the plan.
-pub fn font_layers_reset_plan(config_home: &str, home: &str, fs: &dyn FontLayerFs) -> Vec<FontLayerUndo> {
+pub fn font_layers_reset_plan(
+    config_home: &str,
+    home: &str,
+    fs: &dyn FontLayerFs,
+) -> Vec<FontLayerUndo> {
     let base = config_home.trim_end_matches('/');
     let mut plan = Vec::new();
     // Remove our block; a file with nothing left is deleted.
-    let mut strip = |path: String, without: &dyn Fn(&str) -> Option<String>, bare: &dyn Fn(&str) -> bool| {
-        if fs.is_link(&path) {
-            return;
-        }
-        let Some(text) = fs.read(&path) else { return };
-        let Some(rest) = without(&text) else { return };
-        plan.push(if bare(&rest) {
-            FontLayerUndo::Remove { path }
-        } else {
-            FontLayerUndo::Write { path, text: rest }
-        });
-    };
+    let mut strip =
+        |path: String, without: &dyn Fn(&str) -> Option<String>, bare: &dyn Fn(&str) -> bool| {
+            if fs.is_link(&path) {
+                return;
+            }
+            let Some(text) = fs.read(&path) else { return };
+            let Some(rest) = without(&text) else { return };
+            plan.push(if bare(&rest) {
+                FontLayerUndo::Remove { path }
+            } else {
+                FontLayerUndo::Write { path, text: rest }
+            });
+        };
 
     for version in ["3.0", "4.0"] {
-        strip(format!("{base}/gtk-{version}/gtk.css"), &text_without_extra_fonts_block, &|r| r.trim().is_empty());
+        strip(
+            format!("{base}/gtk-{version}/gtk.css"),
+            &text_without_extra_fonts_block,
+            &|r| r.trim().is_empty(),
+        );
     }
-    strip(format!("{base}/{FONTCONFIG_REL_PATH}"), &fontconfig_without_block, &fontconfig_is_bare);
+    strip(
+        format!("{base}/{FONTCONFIG_REL_PATH}"),
+        &fontconfig_without_block,
+        &fontconfig_is_bare,
+    );
     strip(
         format!("{}/{XRESOURCES_REL_PATH}", home.trim_end_matches('/')),
-        &|t| t.contains(XR_BLOCK_BEGIN_PREFIX).then(|| xresources_with_dpi(Some(t), None)).flatten(),
+        &|t| {
+            t.contains(XR_BLOCK_BEGIN_PREFIX)
+                .then(|| xresources_with_dpi(Some(t), None))
+                .flatten()
+        },
         &|r| r.trim().is_empty(),
     );
 
     // A gtk.css with only our link to the theme left goes back to a symbolic
     // link (if the theme is gone, it is simply removed).
     for undo in plan.iter_mut() {
-        let FontLayerUndo::Write { path, text } = undo else { continue };
+        let FontLayerUndo::Write { path, text } = undo else {
+            continue;
+        };
         if !path.ends_with("/gtk.css") {
             continue;
         }
         if let Some(target) = gtk_css_import_only(text) {
             *undo = if fs.read(&target).is_some() {
-                FontLayerUndo::Relink { path: path.clone(), target }
+                FontLayerUndo::Relink {
+                    path: path.clone(),
+                    target,
+                }
             } else {
                 FontLayerUndo::Remove { path: path.clone() }
             };
@@ -5009,20 +5642,33 @@ pub fn font_layers_reset_plan(config_home: &str, home: &str, fs: &dyn FontLayerF
 
     for tool in QTCT_TOOLS {
         let qss = format!("{base}/{tool}/qss/{QTCT_QSS_NAME}");
-        if !fs.is_link(&qss) && fs.read(&qss).is_some_and(|t| t.contains(EXTRA_BLOCK_BEGIN_PREFIX)) {
+        if !fs.is_link(&qss)
+            && fs
+                .read(&qss)
+                .is_some_and(|t| t.contains(EXTRA_BLOCK_BEGIN_PREFIX))
+        {
             plan.push(FontLayerUndo::Remove { path: qss });
         }
         let conf = format!("{base}/{tool}/{tool}.conf");
         if fs.is_link(&conf) {
             continue;
         }
-        if let Some(text) = fs.read(&conf).and_then(|t| qtct_conf_without_stylesheet(&t, tool)) {
+        if let Some(text) = fs
+            .read(&conf)
+            .and_then(|t| qtct_conf_without_stylesheet(&t, tool))
+        {
             plan.push(FontLayerUndo::Write { path: conf, text });
         }
     }
 
     for key in COSMIC_FONT_KEYS {
-        let path = format!("{base}/{}", FontFile::CosmicTk { key: key.to_string() }.rel_path());
+        let path = format!(
+            "{base}/{}",
+            FontFile::CosmicTk {
+                key: key.to_string()
+            }
+            .rel_path()
+        );
         if !fs.is_link(&path) && fs.read(&path).is_some_and(|t| cosmic_font_is_ours(&t)) {
             plan.push(FontLayerUndo::Remove { path });
         }
@@ -5049,8 +5695,9 @@ pub fn font_layers_reset_plan(config_home: &str, home: &str, fs: &dyn FontLayerF
 /// understands is decided by the FreeType fontconfig is built with (WOFF with
 /// zlib, WOFF2 with brotli), so before installing each file is checked with
 /// [`fc_query_families_argv`] instead of trusting the extension.
-pub const FONT_INSTALL_EXTS: &[&str] =
-    &["ttf", "otf", "ttc", "otc", "woff", "woff2", "pfb", "pfa", "pcf", "pcf.gz", "bdf"];
+pub const FONT_INSTALL_EXTS: &[&str] = &[
+    "ttf", "otf", "ttc", "otc", "woff", "woff2", "pfb", "pfa", "pcf", "pcf.gz", "bdf",
+];
 
 /// The fonts directory "for all users": the same place KDE's «Font Management»
 /// installs to for the «System» group. Not `/usr/share/fonts`: package files
@@ -5146,7 +5793,10 @@ pub fn font_file_is_user(file: &str, user_dirs: &[String]) -> bool {
         .iter()
         .map(|d| d.trim_end_matches('/'))
         .filter(|d| !d.is_empty())
-        .any(|d| file.strip_prefix(d).is_some_and(|rest| rest.starts_with('/') && rest.len() > 1))
+        .any(|d| {
+            file.strip_prefix(d)
+                .is_some_and(|rest| rest.starts_with('/') && rest.len() > 1)
+        })
 }
 
 /// Whether the file lies in the "for all users" fonts directory
@@ -5163,13 +5813,22 @@ pub const FC_FONT_FORMAT: &str = "%{family[0]}\t%{style[0]}\t%{file}\t%{foundry}
 
 /// argv of the list of installed fonts ([`FC_FONT_FORMAT`]).
 pub fn fc_list_fonts_argv() -> Vec<String> {
-    vec!["fc-list".to_string(), "--format".to_string(), FC_FONT_FORMAT.to_string()]
+    vec![
+        "fc-list".to_string(),
+        "--format".to_string(),
+        FC_FONT_FORMAT.to_string(),
+    ]
 }
 
 /// argv of the same list for one file: a disabled font that `fc-list` no
 /// longer sees.
 pub fn fc_query_fonts_argv(file: &str) -> Vec<String> {
-    vec!["fc-query".to_string(), "--format".to_string(), FC_FONT_FORMAT.to_string(), file.to_string()]
+    vec![
+        "fc-query".to_string(),
+        "--format".to_string(),
+        FC_FONT_FORMAT.to_string(),
+        file.to_string(),
+    ]
 }
 
 /// Parse the output of [`fc_list_fonts_argv`]. Repeats (one style found
@@ -5193,7 +5852,8 @@ pub fn parse_fc_list_fonts(out: &str, user_dirs: &[String]) -> Vec<InstalledFont
     let mut fonts = Vec::new();
     for line in out.lines() {
         let mut parts = line.split('\t');
-        let (Some(family), Some(style), Some(file)) = (parts.next(), parts.next(), parts.next()) else {
+        let (Some(family), Some(style), Some(file)) = (parts.next(), parts.next(), parts.next())
+        else {
             continue;
         };
         let foundry = parts.next().unwrap_or("");
@@ -5206,13 +5866,20 @@ pub fn parse_fc_list_fonts(out: &str, user_dirs: &[String]) -> Vec<InstalledFont
         // fontconfig returns the file name instead. Text cannot be typed with them,
         // they do not belong in the font list.
         let family_lower = family.to_lowercase();
-        if [".pcf", ".pcf.gz", ".bdf"].iter().any(|ext| family_lower.ends_with(ext)) {
+        if [".pcf", ".pcf.gz", ".bdf"]
+            .iter()
+            .any(|ext| family_lower.ends_with(ext))
+        {
             continue;
         }
         if style.trim().is_empty() && named_files.contains(file) {
             continue;
         }
-        let style = if style.trim().is_empty() { "Regular" } else { style.trim() };
+        let style = if style.trim().is_empty() {
+            "Regular"
+        } else {
+            style.trim()
+        };
         if !seen.insert((family.to_string(), style.to_string(), file.to_string())) {
             continue;
         }
@@ -5267,13 +5934,21 @@ pub fn group_font_families(fonts: &[InstalledFont]) -> Vec<FontFamilyGroup> {
     for f in fonts {
         match groups.iter_mut().find(|g| g.family == f.family) {
             Some(g) => g.styles.push(f.clone()),
-            None => groups.push(FontFamilyGroup { family: f.family.clone(), styles: vec![f.clone()] }),
+            None => groups.push(FontFamilyGroup {
+                family: f.family.clone(),
+                styles: vec![f.clone()],
+            }),
         }
     }
     for g in &mut groups {
         g.styles.sort_by_key(|f| style_rank(&f.style));
     }
-    groups.sort_by(|a, b| a.family.to_lowercase().cmp(&b.family.to_lowercase()).then(a.family.cmp(&b.family)));
+    groups.sort_by(|a, b| {
+        a.family
+            .to_lowercase()
+            .cmp(&b.family.to_lowercase())
+            .then(a.family.cmp(&b.family))
+    });
     groups
 }
 
@@ -5281,20 +5956,28 @@ pub fn group_font_families(fonts: &[InstalledFont]) -> Vec<FontFamilyGroup> {
 /// word of the string).
 pub fn font_family_matches(family: &str, query: &str) -> bool {
     let family = family.to_lowercase();
-    query.split_whitespace().all(|w| family.contains(&w.to_lowercase()))
+    query
+        .split_whitespace()
+        .all(|w| family.contains(&w.to_lowercase()))
 }
 
 /// Whether the file fits by extension.
 pub fn font_install_ext_ok(path: &str) -> bool {
     let lower = path.to_lowercase();
-    FONT_INSTALL_EXTS.iter().any(|e| lower.ends_with(&format!(".{e}")))
+    FONT_INSTALL_EXTS
+        .iter()
+        .any(|e| lower.ends_with(&format!(".{e}")))
 }
 
 /// Filter of the font file picker.
 pub fn font_install_filter() -> String {
     let mask: Vec<String> = FONT_INSTALL_EXTS.iter().map(|e| format!("*.{e}")).collect();
-    // TRANSLATORS: file dialog filter; %1 is the list of file masks.
-    format!("{};;{}", trf("Font files (%1)", &[&mask.join(" ")]), tr("All files (*)"))
+    format!(
+        "{};;{}",
+        // TRANSLATORS: file dialog filter; %1 is the list of file masks.
+        trf("Font files (%1)", &[&mask.join(" ")]),
+        tr("All files (*)")
+    )
 }
 
 /// Title of the font file picker.
@@ -5304,7 +5987,12 @@ pub fn font_install_dialog_title() -> String {
 
 /// argv of checking a font file: which families fontconfig sees in it.
 pub fn fc_query_families_argv(path: &str) -> Vec<String> {
-    vec!["fc-query".to_string(), "--format".to_string(), "%{family[0]}\n".to_string(), path.to_string()]
+    vec![
+        "fc-query".to_string(),
+        "--format".to_string(),
+        "%{family[0]}\n".to_string(),
+        path.to_string(),
+    ]
 }
 
 /// Families from the output of [`fc_query_families_argv`] (without repeats, in
@@ -5322,7 +6010,10 @@ pub fn parse_fc_query_families(out: &str) -> Vec<String> {
 /// Where the file `source` is installed: `<fonts directory>/<file name>`. `None`
 /// means the path has no name.
 pub fn font_install_dest(data_home: &str, source: &str) -> Option<String> {
-    let name = Path::new(source).file_name()?.to_string_lossy().into_owned();
+    let name = Path::new(source)
+        .file_name()?
+        .to_string_lossy()
+        .into_owned();
     if name.is_empty() || name == "." || name == ".." {
         return None;
     }
@@ -5371,7 +6062,10 @@ pub fn font_install_scope_is_all(scope: &str) -> bool {
 /// Where a font "for all" goes: `<SHARED_FONT_DIR>/<file name>`. `None` means
 /// the path has no name.
 pub fn font_shared_dest(source: &str) -> Option<String> {
-    let name = Path::new(source).file_name()?.to_string_lossy().into_owned();
+    let name = Path::new(source)
+        .file_name()?
+        .to_string_lossy()
+        .into_owned();
     if name.is_empty() || name == "." || name == ".." {
         return None;
     }
@@ -5441,8 +6135,11 @@ pub fn font_remove_confirm(family: &str, files: usize, families: &[String]) -> (
     if !others.is_empty() {
         text.push(' ');
         let list: Vec<&str> = others.iter().map(|s| s.as_str()).collect();
-        // TRANSLATORS: %1 is a comma-separated list of font families.
-        text.push_str(&trf("The same files also hold %1 — they will be removed too.", &[&list.join(", ")]));
+        text.push_str(&trf(
+            // TRANSLATORS: %1 is a comma-separated list of font families.
+            "The same files also hold %1 — they will be removed too.",
+            &[&list.join(", ")],
+        ));
     }
     text.push(' ');
     text.push_str(&tr("Apps that use it will fall back to another font."));
@@ -5593,8 +6290,16 @@ pub const FONT_SAMPLE_SIZE: (i32, i32, i32) = (12, 48, 16);
 /// an unknown one means "all") and the search string. A search word that is
 /// not in the family name is looked for in the style name: "inter italic"
 /// leaves only the slanted styles of Inter. A family without matching styles is not shown.
-pub fn font_group_view(groups: &[FontFamilyGroup], origin: &str, query: &str) -> Vec<FontFamilyGroup> {
-    let filter = FontListFilter { origin: origin.to_string(), query: query.to_string(), ..Default::default() };
+pub fn font_group_view(
+    groups: &[FontFamilyGroup],
+    origin: &str,
+    query: &str,
+) -> Vec<FontFamilyGroup> {
+    let filter = FontListFilter {
+        origin: origin.to_string(),
+        query: query.to_string(),
+        ..Default::default()
+    };
     font_group_view_filtered(groups, &filter)
 }
 
@@ -5727,14 +6432,22 @@ pub fn fc_list_char_argv(ch: u32) -> Vec<String> {
 /// ([`fc_list_char_argv`]). The order of scripts on a font is as in
 /// [`FONT_SCRIPTS`], without repeats.
 pub fn font_add_probed_script(fonts: &mut [InstalledFont], script: &str, probe_out: &str) {
-    let Some(id) = FONT_SCRIPTS.iter().find(|s| **s == script && **s != "other") else {
+    let Some(id) = FONT_SCRIPTS
+        .iter()
+        .find(|s| **s == script && **s != "other")
+    else {
         return;
     };
-    let files: BTreeSet<&str> = probe_out.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let files: BTreeSet<&str> = probe_out
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
     for f in fonts.iter_mut().filter(|f| files.contains(f.file.as_str())) {
         if !f.scripts.contains(id) {
             f.scripts.push(id);
-            f.scripts.sort_by_key(|s| FONT_SCRIPTS.iter().position(|x| x == s));
+            f.scripts
+                .sort_by_key(|s| FONT_SCRIPTS.iter().position(|x| x == s));
         }
     }
 }
@@ -5858,7 +6571,8 @@ impl FontListFilter {
     /// Whether a style matches the foundry, type and script.
     pub fn matches_font(&self, f: &InstalledFont) -> bool {
         let foundry_ok = self.foundry.is_empty() || f.foundry.eq_ignore_ascii_case(&self.foundry);
-        let type_ok = self.file_type.is_empty() || font_file_type(&f.file) == Some(self.file_type.as_str());
+        let type_ok =
+            self.file_type.is_empty() || font_file_type(&f.file) == Some(self.file_type.as_str());
         let script_ok = match self.script.as_str() {
             "" => true,
             "other" => f.scripts.is_empty(),
@@ -5869,13 +6583,23 @@ impl FontListFilter {
 }
 
 /// [`font_group_view`] with the foundry, type and script filters.
-pub fn font_group_view_filtered(groups: &[FontFamilyGroup], filter: &FontListFilter) -> Vec<FontFamilyGroup> {
-    let words: Vec<String> = filter.query.split_whitespace().map(str::to_lowercase).collect();
+pub fn font_group_view_filtered(
+    groups: &[FontFamilyGroup],
+    filter: &FontListFilter,
+) -> Vec<FontFamilyGroup> {
+    let words: Vec<String> = filter
+        .query
+        .split_whitespace()
+        .map(str::to_lowercase)
+        .collect();
     groups
         .iter()
         .filter_map(|g| {
             let family = g.family.to_lowercase();
-            let rest: Vec<&String> = words.iter().filter(|w| !family.contains(w.as_str())).collect();
+            let rest: Vec<&String> = words
+                .iter()
+                .filter(|w| !family.contains(w.as_str()))
+                .collect();
             let styles: Vec<InstalledFont> = g
                 .styles
                 .iter()
@@ -5891,7 +6615,10 @@ pub fn font_group_view_filtered(groups: &[FontFamilyGroup], filter: &FontListFil
                 .filter(|f| filter.matches_font(f))
                 .cloned()
                 .collect();
-            (!styles.is_empty()).then(|| FontFamilyGroup { family: g.family.clone(), styles })
+            (!styles.is_empty()).then(|| FontFamilyGroup {
+                family: g.family.clone(),
+                styles,
+            })
         })
         .collect()
 }
@@ -5923,7 +6650,10 @@ pub fn font_filter_choices(fonts: &[InstalledFont]) -> FontFilterChoices {
     let mut foundry_choices = vec![(String::new(), tr("Any foundry"))];
     foundry_choices.extend(foundries.into_iter().map(|f| (f.clone(), f)));
     if unknown {
-        foundry_choices.push((FONT_FOUNDRY_UNKNOWN.to_string(), tr("Foundry not specified")));
+        foundry_choices.push((
+            FONT_FOUNDRY_UNKNOWN.to_string(),
+            tr("Foundry not specified"),
+        ));
     }
 
     let mut type_choices = vec![(String::new(), tr("Any file type"))];
@@ -5944,7 +6674,11 @@ pub fn font_filter_choices(fonts: &[InstalledFont]) -> FontFilterChoices {
     if fonts.iter().any(|f| f.scripts.is_empty()) {
         script_choices.push(("other".to_string(), font_script_label("other")));
     }
-    FontFilterChoices { foundries: foundry_choices, file_types: type_choices, scripts: script_choices }
+    FontFilterChoices {
+        foundries: foundry_choices,
+        file_types: type_choices,
+        scripts: script_choices,
+    }
 }
 
 // ── Character table and a custom sample text ────────────────────────────
@@ -6009,7 +6743,11 @@ pub const UNICODE_BLOCKS: &[(u32, u32, &str)] = &[
     (0x1760, 0x177F, n_("Tagbanwa")),
     (0x1780, 0x17FF, n_("Khmer")),
     (0x1800, 0x18AF, n_("Mongolian")),
-    (0x18B0, 0x18FF, n_("Unified Canadian Aboriginal Syllabics Extended")),
+    (
+        0x18B0,
+        0x18FF,
+        n_("Unified Canadian Aboriginal Syllabics Extended"),
+    ),
     (0x1900, 0x194F, n_("Limbu")),
     (0x1950, 0x197F, n_("Tai Le")),
     (0x1980, 0x19DF, n_("New Tai Lue")),
@@ -6034,7 +6772,11 @@ pub const UNICODE_BLOCKS: &[(u32, u32, &str)] = &[
     (0x2000, 0x206F, n_("General Punctuation")),
     (0x2070, 0x209F, n_("Superscripts and Subscripts")),
     (0x20A0, 0x20CF, n_("Currency Symbols")),
-    (0x20D0, 0x20FF, n_("Combining Diacritical Marks for Symbols")),
+    (
+        0x20D0,
+        0x20FF,
+        n_("Combining Diacritical Marks for Symbols"),
+    ),
     (0x2100, 0x214F, n_("Letterlike Symbols")),
     (0x2150, 0x218F, n_("Number Forms")),
     (0x2190, 0x21FF, n_("Arrows")),
@@ -6130,7 +6872,11 @@ pub const UNICODE_BLOCKS: &[(u32, u32, &str)] = &[
     (0x1F0A0, 0x1F0FF, n_("Playing Cards")),
     (0x1F100, 0x1F1FF, n_("Enclosed Alphanumeric Supplement")),
     (0x1F200, 0x1F2FF, n_("Enclosed Ideographic Supplement")),
-    (0x1F300, 0x1F5FF, n_("Miscellaneous Symbols and Pictographs")),
+    (
+        0x1F300,
+        0x1F5FF,
+        n_("Miscellaneous Symbols and Pictographs"),
+    ),
     (0x1F600, 0x1F64F, n_("Emoticons")),
     (0x1F650, 0x1F67F, n_("Ornamental Dingbats")),
     (0x1F680, 0x1F6FF, n_("Transport and Map Symbols")),
@@ -6161,7 +6907,10 @@ pub fn parse_fc_charset(text: &str) -> Vec<(u32, u32)> {
     text.split_whitespace()
         .filter_map(|tok| {
             let (a, b) = tok.split_once('-').unwrap_or((tok, tok));
-            let (a, b) = (u32::from_str_radix(a, 16).ok()?, u32::from_str_radix(b, 16).ok()?);
+            let (a, b) = (
+                u32::from_str_radix(a, 16).ok()?,
+                u32::from_str_radix(b, 16).ok()?,
+            );
             (a <= b && b <= 0x10FFFF).then_some((a, b))
         })
         .collect()
@@ -6227,12 +6976,20 @@ pub fn font_char_blocks(ranges: &[(u32, u32)]) -> Vec<CharBlock> {
         .filter(|(_, chars)| !chars.is_empty())
         .map(|(i, mut chars)| {
             chars.sort_unstable();
-            CharBlock { start: Some(UNICODE_BLOCKS[i].0), name: tr(UNICODE_BLOCKS[i].2), chars }
+            CharBlock {
+                start: Some(UNICODE_BLOCKS[i].0),
+                name: tr(UNICODE_BLOCKS[i].2),
+                chars,
+            }
         })
         .collect();
     if !other.is_empty() {
         other.sort_unstable();
-        out.push(CharBlock { start: None, name: tr("Other characters"), chars: other });
+        out.push(CharBlock {
+            start: None,
+            name: tr("Other characters"),
+            chars: other,
+        });
     }
     out
 }
@@ -6261,7 +7018,16 @@ pub fn font_sample_text(stored: Option<&str>) -> String {
 /// default sample, gives an empty string: then after the interface language
 /// changes the sample changes along with it instead of getting stuck in the previous language.
 pub fn font_sample_text_to_store(input: &str) -> String {
-    let one_line: String = input.chars().map(|c| if c == '\n' || c == '\r' || c == '\t' { ' ' } else { c }).collect();
+    let one_line: String = input
+        .chars()
+        .map(|c| {
+            if c == '\n' || c == '\r' || c == '\t' {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
     let text: String = one_line.trim().chars().take(FONT_SAMPLE_TEXT_MAX).collect();
     if text == font_sample_default() {
         String::new()
@@ -6286,14 +7052,17 @@ pub fn font_sample_text_to_store(input: &str) -> String {
 // Resetting fonts (`font_layers_reset_plan`) does not remove this block:
 // disabling is the person's choice, like removal, not a look setting.
 
-const FC_REJECT_BEGIN: &str = "<!-- >>> Rexon: disabled fonts (managed by Rexon, edits are overwritten) -->";
+const FC_REJECT_BEGIN: &str =
+    "<!-- >>> Rexon: disabled fonts (managed by Rexon, edits are overwritten) -->";
 const FC_REJECT_BEGIN_PREFIX: &str = "<!-- >>> Rexon: disabled fonts";
 const FC_REJECT_END: &str = "<!-- <<< Rexon: disabled fonts -->";
 
 /// Whether a file can be disabled with a `<glob>` entry: the path is full,
 /// without `..` and without `*`/`?` (fontconfig reads them as a pattern, and the entry would disable too much).
 pub fn font_glob_safe(file: &str) -> bool {
-    file.starts_with('/') && !file.contains(['*', '?', '\n', '\r']) && !file.split('/').any(|part| part == "..")
+    file.starts_with('/')
+        && !file.contains(['*', '?', '\n', '\r'])
+        && !file.split('/').any(|part| part == "..")
 }
 
 /// The inverse of `system_l10n::xml_escape`; `&amp;` goes last.
@@ -6313,22 +7082,33 @@ pub fn fontconfig_reject_block(files: &[String]) -> String {
     }
     let mut out = format!("  {FC_REJECT_BEGIN}\n  <selectfont>\n    <rejectfont>\n");
     for f in files {
-        out.push_str(&format!("      <glob>{}</glob>\n", crate::system_l10n::xml_escape(f)));
+        out.push_str(&format!(
+            "      <glob>{}</glob>\n",
+            crate::system_l10n::xml_escape(f)
+        ));
     }
-    out.push_str(&format!("    </rejectfont>\n  </selectfont>\n  {FC_REJECT_END}\n"));
+    out.push_str(&format!(
+        "    </rejectfont>\n  </selectfont>\n  {FC_REJECT_END}\n"
+    ));
     out
 }
 
 /// Files disabled by our block (foreign `<rejectfont>` entries are not ours,
 /// they are not here). A broken block gives an empty list.
 pub fn fontconfig_disabled_files(text: &str) -> Vec<String> {
-    let Some(begin) = text.find(FC_REJECT_BEGIN_PREFIX) else { return Vec::new() };
-    let Some(end_rel) = text[begin..].find(FC_REJECT_END) else { return Vec::new() };
+    let Some(begin) = text.find(FC_REJECT_BEGIN_PREFIX) else {
+        return Vec::new();
+    };
+    let Some(end_rel) = text[begin..].find(FC_REJECT_END) else {
+        return Vec::new();
+    };
     let mut body = &text[begin..begin + end_rel];
     let mut out: Vec<String> = Vec::new();
     while let Some(at) = body.find("<glob>") {
         let rest = &body[at + "<glob>".len()..];
-        let Some(close) = rest.find("</glob>") else { break };
+        let Some(close) = rest.find("</glob>") else {
+            break;
+        };
         let file = fc_xml_unescape(rest[..close].trim());
         if font_glob_safe(&file) && !out.contains(&file) {
             out.push(file);
@@ -6340,8 +7120,16 @@ pub fn fontconfig_disabled_files(text: &str) -> Vec<String> {
 
 /// Text of `fonts.conf` with the disabled `files`. If a bare file is left in the
 /// end ([`fontconfig_is_bare`]), it must be deleted, not written.
-pub fn fontconfig_with_disabled(existing: Option<&str>, files: &[String]) -> Result<String, FontconfigRefusal> {
-    fc_with_managed_block(existing, &fontconfig_reject_block(files), FC_REJECT_BEGIN_PREFIX, FC_REJECT_END)
+pub fn fontconfig_with_disabled(
+    existing: Option<&str>,
+    files: &[String],
+) -> Result<String, FontconfigRefusal> {
+    fc_with_managed_block(
+        existing,
+        &fontconfig_reject_block(files),
+        FC_REJECT_BEGIN_PREFIX,
+        FC_REJECT_END,
+    )
 }
 
 /// Files the toggle affects: the whole family (`file` is empty) or one style.
@@ -6360,7 +7148,11 @@ pub fn font_toggle_files(fonts: &[InstalledFont], family: &str, file: &str) -> V
 /// The new list of disabled files: `files` added (`enable = false`) or
 /// removed. Alphabetically, without repeats.
 pub fn font_disabled_after(current: &[String], files: &[String], enable: bool) -> Vec<String> {
-    let mut out: Vec<String> = current.iter().filter(|f| !files.contains(f)).cloned().collect();
+    let mut out: Vec<String> = current
+        .iter()
+        .filter(|f| !files.contains(f))
+        .cloned()
+        .collect();
     if !enable {
         out.extend(files.iter().cloned());
     }
@@ -6394,10 +7186,17 @@ pub enum FontToggleOutcome {
 /// (`in_use` are the families from the environment settings) would disappear
 /// entirely; or not a single enabled font would remain. `disabled` is the
 /// list of disabled ones AFTER the toggle.
-pub fn font_disable_refusal(fonts: &[InstalledFont], disabled: &[String], in_use: &[String]) -> Option<FontToggleOutcome> {
+pub fn font_disable_refusal(
+    fonts: &[InstalledFont],
+    disabled: &[String],
+    in_use: &[String],
+) -> Option<FontToggleOutcome> {
     let gone = |f: &InstalledFont| disabled.contains(&f.file);
     for name in in_use.iter().map(|n| n.trim()).filter(|n| !n.is_empty()) {
-        let faces: Vec<&InstalledFont> = fonts.iter().filter(|f| f.family.eq_ignore_ascii_case(name)).collect();
+        let faces: Vec<&InstalledFont> = fonts
+            .iter()
+            .filter(|f| f.family.eq_ignore_ascii_case(name))
+            .collect();
         if !faces.is_empty() && faces.iter().all(|f| gone(f)) && faces.iter().any(|f| !f.disabled) {
             return Some(FontToggleOutcome::InUse(faces[0].family.clone()));
         }
@@ -6441,7 +7240,11 @@ pub fn font_toggle_status(outcome: &FontToggleOutcome) -> String {
 /// too (`.ttc`): they will be disabled together. Otherwise `None`: disabling is
 /// reversible, there is no need to ask.
 pub fn font_disable_confirm(family: &str, families: &[String]) -> Option<(String, String)> {
-    let others: Vec<&str> = families.iter().filter(|f| *f != family).map(String::as_str).collect();
+    let others: Vec<&str> = families
+        .iter()
+        .filter(|f| *f != family)
+        .map(String::as_str)
+        .collect();
     if others.is_empty() {
         return None;
     }
@@ -6590,7 +7393,10 @@ fn font_group_slot(groups: &mut Vec<FontGroup>, name: String) -> usize {
     match groups.iter().position(|g| g.name == name) {
         Some(i) => i,
         None => {
-            groups.push(FontGroup { name, families: BTreeSet::new() });
+            groups.push(FontGroup {
+                name,
+                families: BTreeSet::new(),
+            });
             groups.len() - 1
         }
     }
@@ -6615,14 +7421,21 @@ pub fn font_groups_xml(groups: &[FontGroup]) -> String {
 /// and tabs become spaces, spaces at the edges and repeated ones are removed,
 /// the length is no more than [`FONT_GROUP_NAME_MAX`].
 pub fn font_group_name_clean(raw: &str) -> String {
-    let joined = raw.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    let joined = raw
+        .split(|c: char| c.is_whitespace() || c.is_control())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
     joined.chars().take(FONT_GROUP_NAME_MAX).collect()
 }
 
 /// Names of the built-in groups: a custom group cannot take them (in KDE
 /// neither: there built-in groups are in one list with custom ones).
 fn font_group_reserved(name: &str) -> bool {
-    let mut names: Vec<String> = ["All", "Personal", "System", "Unclassified"].iter().map(|s| s.to_string()).collect();
+    let mut names: Vec<String> = ["All", "Personal", "System", "Unclassified"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     names.extend(font_origin_choices().into_iter().map(|(_, label)| label));
     names.push(trc("font origin", "Unclassified"));
     names.iter().any(|n| n == name)
@@ -6632,24 +7445,42 @@ fn font_group_reserved(name: &str) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FontGroupEdit {
     Create(String),
-    Rename { from: String, to: String },
+    Rename {
+        from: String,
+        to: String,
+    },
     Remove(String),
     /// Add families to a group.
-    Add { group: String, families: Vec<String> },
+    Add {
+        group: String,
+        families: Vec<String>,
+    },
     /// Remove families from a group (the fonts themselves stay).
-    Take { group: String, families: Vec<String> },
+    Take {
+        group: String,
+        families: Vec<String>,
+    },
 }
 
 /// How a group edit ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FontGroupOutcome {
     Created(String),
-    Renamed { from: String, to: String },
+    Renamed {
+        from: String,
+        to: String,
+    },
     Removed(String),
     /// So many families added.
-    Added { group: String, count: usize },
+    Added {
+        group: String,
+        count: usize,
+    },
     /// So many families removed.
-    Taken { group: String, count: usize },
+    Taken {
+        group: String,
+        count: usize,
+    },
     /// All the families were already in the group.
     AlreadyIn(String),
     /// None of the families were in the group.
@@ -6680,7 +7511,10 @@ impl FontGroupOutcome {
 
 /// Apply an edit: the new group list and the result. On refusal the list is the same.
 /// A new group goes at the end, a renamed one stays in its place.
-pub fn font_groups_apply(groups: &[FontGroup], edit: &FontGroupEdit) -> (Vec<FontGroup>, FontGroupOutcome) {
+pub fn font_groups_apply(
+    groups: &[FontGroup],
+    edit: &FontGroupEdit,
+) -> (Vec<FontGroup>, FontGroupOutcome) {
     let mut out = groups.to_vec();
     let find = |out: &Vec<FontGroup>, name: &str| out.iter().position(|g| g.name == name);
     let outcome = match edit {
@@ -6693,7 +7527,10 @@ pub fn font_groups_apply(groups: &[FontGroup], edit: &FontGroupEdit) -> (Vec<Fon
             } else if find(&out, &name).is_some() {
                 FontGroupOutcome::Exists(name)
             } else {
-                out.push(FontGroup { name: name.clone(), families: BTreeSet::new() });
+                out.push(FontGroup {
+                    name: name.clone(),
+                    families: BTreeSet::new(),
+                });
                 FontGroupOutcome::Created(name)
             }
         }
@@ -6702,12 +7539,18 @@ pub fn font_groups_apply(groups: &[FontGroup], edit: &FontGroupEdit) -> (Vec<Fon
             match find(&out, from) {
                 None => FontGroupOutcome::NotFound(from.clone()),
                 Some(_) if to.is_empty() => FontGroupOutcome::EmptyName,
-                Some(_) if to == *from => FontGroupOutcome::Renamed { from: from.clone(), to },
+                Some(_) if to == *from => FontGroupOutcome::Renamed {
+                    from: from.clone(),
+                    to,
+                },
                 Some(_) if font_group_reserved(&to) => FontGroupOutcome::Reserved(to),
                 Some(_) if find(&out, &to).is_some() => FontGroupOutcome::Exists(to),
                 Some(i) => {
                     out[i].name = to.clone();
-                    FontGroupOutcome::Renamed { from: from.clone(), to }
+                    FontGroupOutcome::Renamed {
+                        from: from.clone(),
+                        to,
+                    }
                 }
             }
         }
@@ -6730,18 +7573,27 @@ pub fn font_groups_apply(groups: &[FontGroup], edit: &FontGroupEdit) -> (Vec<Fon
                 if count == 0 {
                     FontGroupOutcome::AlreadyIn(group.clone())
                 } else {
-                    FontGroupOutcome::Added { group: group.clone(), count }
+                    FontGroupOutcome::Added {
+                        group: group.clone(),
+                        count,
+                    }
                 }
             }
         },
         FontGroupEdit::Take { group, families } => match find(&out, group) {
             None => FontGroupOutcome::NotFound(group.clone()),
             Some(i) => {
-                let count = families.iter().filter(|f| out[i].families.remove(f.trim())).count();
+                let count = families
+                    .iter()
+                    .filter(|f| out[i].families.remove(f.trim()))
+                    .count();
                 if count == 0 {
                     FontGroupOutcome::NotIn(group.clone())
                 } else {
-                    FontGroupOutcome::Taken { group: group.clone(), count }
+                    FontGroupOutcome::Taken {
+                        group: group.clone(),
+                        count,
+                    }
                 }
             }
         },
@@ -6756,20 +7608,29 @@ pub fn font_groups_apply(groups: &[FontGroup], edit: &FontGroupEdit) -> (Vec<Fon
 /// Result of a group edit, for a person.
 pub fn font_group_status(outcome: &FontGroupOutcome) -> String {
     match outcome {
-        // TRANSLATORS: %1 is the name of a font group.
-        FontGroupOutcome::Created(name) => trf("✅ Group %1 created — drag fonts onto it or use “Add to Group”", &[name]),
+        FontGroupOutcome::Created(name) => trf(
+            // TRANSLATORS: %1 is the name of a font group.
+            "✅ Group %1 created — drag fonts onto it or use “Add to Group”",
+            &[name],
+        ),
         // TRANSLATORS: %1 is the old name of a font group, %2 the new one.
         FontGroupOutcome::Renamed { from, to } => trf("✅ Group %1 renamed to %2", &[from, to]),
-        // TRANSLATORS: %1 is the name of a font group.
-        FontGroupOutcome::Removed(name) => trf("🗑️ Group %1 removed; its fonts stay installed", &[name]),
+        FontGroupOutcome::Removed(name) => {
+            // TRANSLATORS: %1 is the name of a font group.
+            trf("🗑️ Group %1 removed; its fonts stay installed", &[name])
+        }
         FontGroupOutcome::Added { group, count } => crate::i18n::fill(
-            // TRANSLATORS: %n is the number of font families, %1 the name of a font group.
-            &ntr("✅ %n font family added to %1", "✅ %n font families added to %1", *count as u64),
+            &ntr(
+                // TRANSLATORS: %n is the number of font families, %1 the name of a font group.
+                "✅ %n font family added to %1",
+                "✅ %n font families added to %1",
+                *count as u64,
+            ),
             &[group],
         ),
         FontGroupOutcome::Taken { group, count } => crate::i18n::fill(
-            // TRANSLATORS: %n is the number of font families, %1 the name of a font group.
             &ntr(
+                // TRANSLATORS: %n is the number of font families, %1 the name of a font group.
                 "✅ %n font family removed from %1; the font stays installed",
                 "✅ %n font families removed from %1; the fonts stay installed",
                 *count as u64,
@@ -6783,10 +7644,15 @@ pub fn font_group_status(outcome: &FontGroupOutcome) -> String {
         FontGroupOutcome::EmptyName => tr("⚠️ Type a name for the group"),
         // TRANSLATORS: %1 is the name of a font group.
         FontGroupOutcome::Exists(name) => trf("⚠️ A group named %1 already exists", &[name]),
-        // TRANSLATORS: %1 is a name the user typed for a new font group.
-        FontGroupOutcome::Reserved(name) => trf("⚠️ %1 is a built-in group — choose another name", &[name]),
-        // TRANSLATORS: %1 is the name of a font group.
-        FontGroupOutcome::NotFound(name) => trf("⚠️ Group %1 wasn't found — the list has been refreshed", &[name]),
+        FontGroupOutcome::Reserved(name) => {
+            // TRANSLATORS: %1 is a name the user typed for a new font group.
+            trf("⚠️ %1 is a built-in group — choose another name", &[name])
+        }
+        FontGroupOutcome::NotFound(name) => trf(
+            // TRANSLATORS: %1 is the name of a font group.
+            "⚠️ Group %1 wasn't found — the list has been refreshed",
+            &[name],
+        ),
         // TRANSLATORS: %1 is the path of the font groups file.
         FontGroupOutcome::Refused(path) => trf(
             "⚠️ %1 can't be read (it may have been edited by hand) — groups were left untouched",
@@ -6801,8 +7667,11 @@ pub fn font_group_status(outcome: &FontGroupOutcome) -> String {
 pub fn font_group_remove_confirm(name: &str) -> (String, String) {
     (
         tr("Remove Group"),
-        // TRANSLATORS: %1 is the name of a font group.
-        trf("Remove the group %1? Only the group goes away — its fonts stay installed.", &[&name]),
+        trf(
+            // TRANSLATORS: %1 is the name of a font group.
+            "Remove the group %1? Only the group goes away — its fonts stay installed.",
+            &[&name],
+        ),
     )
 }
 
@@ -6811,15 +7680,27 @@ pub fn font_group_remove_confirm(name: &str) -> (String, String) {
 /// and custom groups (alphabetically, case-insensitive) only if there is at
 /// least one custom group.
 pub fn font_origin_choices_with_groups(groups: &[FontGroup]) -> Vec<(String, String, bool)> {
-    let mut out: Vec<(String, String, bool)> =
-        font_origin_choices().into_iter().map(|(id, label)| (id.to_string(), label, false)).collect();
+    let mut out: Vec<(String, String, bool)> = font_origin_choices()
+        .into_iter()
+        .map(|(id, label)| (id.to_string(), label, false))
+        .collect();
     if groups.is_empty() {
         return out;
     }
-    out.push(("unclassified".to_string(), trc("font origin", "Unclassified"), false));
+    out.push((
+        "unclassified".to_string(),
+        trc("font origin", "Unclassified"),
+        false,
+    ));
     let mut names: Vec<&str> = groups.iter().map(|g| g.name.as_str()).collect();
     names.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then(a.cmp(b)));
-    out.extend(names.into_iter().map(|n| (format!("{FONT_GROUP_ORIGIN_PREFIX}{n}"), n.to_string(), true)));
+    out.extend(names.into_iter().map(|n| {
+        (
+            format!("{FONT_GROUP_ORIGIN_PREFIX}{n}"),
+            n.to_string(),
+            true,
+        )
+    }));
     out
 }
 
@@ -6830,7 +7711,11 @@ pub fn font_group_of_origin(origin: &str) -> Option<&str> {
 
 /// Custom groups a family belongs to (alphabetically).
 pub fn font_groups_of_family(groups: &[FontGroup], family: &str) -> Vec<String> {
-    let mut out: Vec<String> = groups.iter().filter(|g| g.families.contains(family)).map(|g| g.name.clone()).collect();
+    let mut out: Vec<String> = groups
+        .iter()
+        .filter(|g| g.families.contains(family))
+        .map(|g| g.name.clone())
+        .collect();
     out.sort_by_key(|n| n.to_lowercase());
     out
 }
@@ -6838,18 +7723,32 @@ pub fn font_groups_of_family(groups: &[FontGroup], family: &str) -> Vec<String> 
 /// [`font_group_view_filtered`] with custom groups: "location" may also be
 /// `unclassified` (families outside all custom groups) and `group:Name`
 /// (families of this group, with all styles). An unknown group gives an empty list.
-pub fn font_group_view_in(groups: &[FontFamilyGroup], filter: &FontListFilter, custom: &[FontGroup]) -> Vec<FontFamilyGroup> {
+pub fn font_group_view_in(
+    groups: &[FontFamilyGroup],
+    filter: &FontListFilter,
+    custom: &[FontGroup],
+) -> Vec<FontFamilyGroup> {
     let keep = |family: &str| -> bool {
         if filter.origin == "unclassified" {
             return !custom.iter().any(|g| g.families.contains(family));
         }
         match font_group_of_origin(&filter.origin) {
-            Some(name) => custom.iter().any(|g| g.name == name && g.families.contains(family)),
+            Some(name) => custom
+                .iter()
+                .any(|g| g.name == name && g.families.contains(family)),
             None => true,
         }
     };
-    let custom_origin = filter.origin == "unclassified" || font_group_of_origin(&filter.origin).is_some();
-    let inner = if custom_origin { FontListFilter { origin: "all".to_string(), ..filter.clone() } } else { filter.clone() };
+    let custom_origin =
+        filter.origin == "unclassified" || font_group_of_origin(&filter.origin).is_some();
+    let inner = if custom_origin {
+        FontListFilter {
+            origin: "all".to_string(),
+            ..filter.clone()
+        }
+    } else {
+        filter.clone()
+    };
     let picked: Vec<FontFamilyGroup> = groups.iter().filter(|g| keep(&g.family)).cloned().collect();
     font_group_view_filtered(&picked, &inner)
 }
@@ -6857,8 +7756,11 @@ pub fn font_group_view_in(groups: &[FontFamilyGroup], filter: &FontListFilter, c
 /// Font files of a group: for enabling, disabling and export. Alphabetically,
 /// without repeats.
 pub fn font_group_files(fonts: &[InstalledFont], group: &FontGroup) -> Vec<String> {
-    let mut files: Vec<String> =
-        fonts.iter().filter(|f| group.families.contains(&f.family)).map(|f| f.file.clone()).collect();
+    let mut files: Vec<String> = fonts
+        .iter()
+        .filter(|f| group.families.contains(&f.family))
+        .map(|f| f.file.clone())
+        .collect();
     files.sort();
     files.dedup();
     files
@@ -6868,15 +7770,15 @@ pub fn font_group_files(fonts: &[InstalledFont], group: &FontGroup) -> Vec<Strin
 /// `families` is how many installed families of the group are affected.
 pub fn font_group_toggle_status(group: &str, families: usize, enabled: bool) -> String {
     let template = if enabled {
-        // TRANSLATORS: %n is the number of font families, %1 the name of a font group.
         ntr(
+            // TRANSLATORS: %n is the number of font families, %1 the name of a font group.
             "✅ Group %1: %n font family enabled. Apps will see it after a restart",
             "✅ Group %1: %n font families enabled. Apps will see them after a restart",
             families as u64,
         )
     } else {
-        // TRANSLATORS: %n is the number of font families, %1 the name of a font group.
         ntr(
+            // TRANSLATORS: %n is the number of font families, %1 the name of a font group.
             "⏸️ Group %1: %n font family disabled. Apps stop seeing it after a restart; you can turn it back on here",
             "⏸️ Group %1: %n font families disabled. Apps stop seeing them after a restart; you can turn them back on here",
             families as u64,
@@ -6910,7 +7812,10 @@ pub fn font_group_disable_confirm(group: &str, others: &[String]) -> Option<(Str
 /// name), if they exist (`exists`). Identical names from different
 /// directories do not overwrite each other: the second file gets a `-2`
 /// suffix, the third `-3`…
-pub fn font_group_export_entries(files: &[String], exists: &dyn Fn(&str) -> bool) -> Vec<(String, String)> {
+pub fn font_group_export_entries(
+    files: &[String],
+    exists: &dyn Fn(&str) -> bool,
+) -> Vec<(String, String)> {
     let mut paths: Vec<String> = Vec::new();
     for file in files {
         if !paths.contains(file) {
@@ -6930,7 +7835,10 @@ pub fn font_group_export_entries(files: &[String], exists: &dyn Fn(&str) -> bool
     let mut taken: BTreeSet<String> = BTreeSet::new();
     let mut out = Vec::new();
     for path in paths {
-        let name = Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let name = Path::new(&path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
         if name.is_empty() {
             continue;
         }
@@ -6953,7 +7861,10 @@ pub fn font_group_export_entries(files: &[String], exists: &dyn Fn(&str) -> bool
 /// The default group archive name: the group name without `/` and control
 /// characters, `.zip`.
 pub fn font_group_export_name(group: &str) -> String {
-    let clean: String = group.chars().map(|c| if c == '/' || c.is_control() { '-' } else { c }).collect();
+    let clean: String = group
+        .chars()
+        .map(|c| if c == '/' || c.is_control() { '-' } else { c })
+        .collect();
     let clean = clean.trim().trim_start_matches('.');
     format!("{}.zip", if clean.is_empty() { "fonts" } else { clean })
 }
@@ -6980,17 +7891,22 @@ pub fn write_font_group_zip(entries: &[(String, String)], dest: &Path) -> std::i
     let part = dest.with_extension("zip.part");
     let result = (|| -> std::io::Result<usize> {
         let mut zip = zip::ZipWriter::new(fs::File::create(&part)?);
-        let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
         for (name, path) in entries {
             let data = fs::read(path)?;
             // The date of a file in the archive is its modification time (without it,
             // it would be January 1, 1980).
-            let mtime = fs::metadata(path).and_then(|m| m.modified()).ok().and_then(zip_date_of);
+            let mtime = fs::metadata(path)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(zip_date_of);
             let options = match mtime {
                 Some(t) => options.last_modified_time(t),
                 None => options,
             };
-            zip.start_file(name.as_str(), options).map_err(std::io::Error::other)?;
+            zip.start_file(name.as_str(), options)
+                .map_err(std::io::Error::other)?;
             zip.write_all(&data)?;
         }
         zip.finish().map_err(std::io::Error::other)?;
@@ -7011,7 +7927,8 @@ pub fn write_font_group_zip(entries: &[(String, String)], dest: &Path) -> std::i
 /// File time for a ZIP entry: local, as archivers do (ZIP stores the date
 /// without a time zone). Outside 1980–2107 it is `None`.
 fn zip_date_of(t: std::time::SystemTime) -> Option<zip::DateTime> {
-    let secs = libc::time_t::try_from(t.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs()).ok()?;
+    let secs =
+        libc::time_t::try_from(t.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs()).ok()?;
     // SAFETY: `localtime_r` writes only into the passed structure.
     let tm = unsafe {
         let mut tm: libc::tm = std::mem::zeroed();
@@ -7035,9 +7952,13 @@ fn zip_date_of(t: std::time::SystemTime) -> Option<zip::DateTime> {
 pub fn font_group_export_status(group: &str, dest: &str, result: &Result<usize, String>) -> String {
     match result {
         Ok(n) => crate::i18n::fill(
-            // TRANSLATORS: %n is the number of font files, %1 the name of a font group, %2 the archive path.
-            // Also: arrows ← → point the way they should in your language: in right-to-left languages swap them.
-            &ntr("📦 Group %1 exported: %n font file → %2", "📦 Group %1 exported: %n font files → %2", *n as u64),
+            &ntr(
+                // TRANSLATORS: %n is the number of font files, %1 the name of a font group, %2 the archive path.
+                // Also: arrows ← → point the way they should in your language: in right-to-left languages swap them.
+                "📦 Group %1 exported: %n font file → %2",
+                "📦 Group %1 exported: %n font files → %2",
+                *n as u64,
+            ),
             &[&group, &dest],
         ),
         // TRANSLATORS: %1 is the archive path, %2 the error from the system.
@@ -7069,18 +7990,29 @@ pub struct FontDuplicate {
 /// Find duplicates: one family and style in several DIFFERENT files
 /// (`real_path` resolves links: two paths to one file are not copies).
 /// Disabled ones do not count: programs do not see them anyway.
-pub fn find_font_duplicates(fonts: &[InstalledFont], real_path: &dyn Fn(&str) -> String) -> Vec<FontDuplicate> {
+pub fn find_font_duplicates(
+    fonts: &[InstalledFont],
+    real_path: &dyn Fn(&str) -> String,
+) -> Vec<FontDuplicate> {
     let mut out: Vec<FontDuplicate> = Vec::new();
     for f in fonts.iter().filter(|f| !f.disabled) {
-        match out.iter_mut().find(|d| d.family == f.family && d.style == f.style) {
+        match out
+            .iter_mut()
+            .find(|d| d.family == f.family && d.style == f.style)
+        {
             Some(d) => d.copies.push(f.clone()),
-            None => out.push(FontDuplicate { family: f.family.clone(), style: f.style.clone(), copies: vec![f.clone()] }),
+            None => out.push(FontDuplicate {
+                family: f.family.clone(),
+                style: f.style.clone(),
+                copies: vec![f.clone()],
+            }),
         }
     }
     for d in &mut out {
         let mut seen = BTreeSet::new();
         d.copies.retain(|c| seen.insert(real_path(&c.file)));
-        d.copies.sort_by(|a, b| a.user.cmp(&b.user).then(a.file.cmp(&b.file)));
+        d.copies
+            .sort_by(|a, b| a.user.cmp(&b.user).then(a.file.cmp(&b.file)));
     }
     out.retain(|d| d.copies.len() > 1);
     out.sort_by(|a, b| {
@@ -7251,7 +8183,10 @@ pub fn compliance_summary(results: &[(String, String)]) -> String {
         parts.push(tr("the package check is only available on Arch/CachyOS"));
     }
     if parts.is_empty() {
-        return trf("✅ Everything is in place (items checked: %1)", &[&results.len()]);
+        return trf(
+            "✅ Everything is in place (items checked: %1)",
+            &[&results.len()],
+        );
     }
     let joined = parts.join(", ");
     // The first letter is capital: the phrase starts with it.
@@ -7319,7 +8254,11 @@ pub fn de_display(de: &str, xdg_current_desktop: &str, desktop_session: &str) ->
         // sections («KDE Plasma», not «KDE»): one environment under two names in one
         // window reads as two different ones.
         let known = crate::qt_desktops::display_name(de);
-        return if known == de { de.to_uppercase() } else { known.to_string() };
+        return if known == de {
+            de.to_uppercase()
+        } else {
+            known.to_string()
+        };
     }
     let raw = if !xdg_current_desktop.is_empty() {
         xdg_current_desktop
@@ -7426,18 +8365,25 @@ pub fn restore_native_message(restored: usize, missing: &[String], de_display: &
     // read «Restored 1 apps». The form for the number is chosen by the
     // translation catalog ([`crate::i18n::ntr`]).
     let msg = crate::screenshots::place_de_name(
-        // TRANSLATORS: %n is how many default apps were restored, %1 is the
-        // name of the current desktop environment.
-        &ntr("Restored %n app for %1", "Restored %n apps for %1", restored as u64),
+        &ntr(
+            // TRANSLATORS: %n is how many default apps were restored, %1 is the
+            // name of the current desktop environment.
+            "Restored %n app for %1",
+            "Restored %n apps for %1",
+            restored as u64,
+        ),
         "%1",
         de_display,
     );
     if missing.is_empty() {
         return msg;
     }
-    // TRANSLATORS: %1 is the sentence about restored apps, %2 is a
-    // comma-separated list of app types that were not found.
-    trf("%1, not found on the system: %2", &[&msg, &missing.join(", ")])
+    trf(
+        // TRANSLATORS: %1 is the sentence about restored apps, %2 is a
+        // comma-separated list of app types that were not found.
+        "%1, not found on the system: %2",
+        &[&msg, &missing.join(", ")],
+    )
 }
 
 /// Status line of the default application protection.
@@ -7455,26 +8401,31 @@ pub fn restore_native_message(restored: usize, missing: &[String], de_display: &
 /// is nothing to notice a replacement by, and names the button that fixes it.
 /// The button caption is taken from the tab catalog: there must be no second
 /// copy of the letters here, or the advice will diverge from the window.
-pub fn protection_status_text(
-    remembered: usize,
-    changed: &[(String, String, String)],
-) -> String {
+pub fn protection_status_text(remembered: usize, changed: &[(String, String, String)]) -> String {
     if remembered == 0 {
         let button = t("prot.snapshot");
-        // TRANSLATORS: %1 is the label of the “Remember Now” button.
-        return trf("<b>⚠️ Nothing to compare with yet</b><br>Rexon hasn't yet remembered \
+        return trf(
+            // TRANSLATORS: %1 is the label of the “Remember Now” button.
+            "<b>⚠️ Nothing to compare with yet</b><br>Rexon hasn't yet remembered \
                     which apps you use by default, so it won't notice if they get replaced. \
-                    Click “%1”.", &[&button]);
+                    Click “%1”.",
+            &[&button],
+        );
     }
     if changed.is_empty() {
-        return tr("<b>✅ Everything is in place</b><br>Your default apps match the remembered ones");
+        return tr(
+            "<b>✅ Everything is in place</b><br>Your default apps match the remembered ones",
+        );
     }
     let names: Vec<String> = changed
         .iter()
         .map(|(label, saved, current)| format!("{label}: {saved} → {current}"))
         .collect();
-    // TRANSLATORS: %1 is a list like “Browser: firefox → chromium”.
-    trf("<b>⚠️ Default apps have changed:</b><br>%1", &[&names.join(";  ")])
+    trf(
+        // TRANSLATORS: %1 is a list like “Browser: firefox → chromium”.
+        "<b>⚠️ Default apps have changed:</b><br>%1",
+        &[&names.join(";  ")],
+    )
 }
 
 /// Caption of the active background sound line and its id by the file path.
@@ -7516,8 +8467,10 @@ pub const SECTIONS: &[(&str, &str, &str)] = &[
     (
         "skinGroup",
         n_("🎨 Interface Skin"),
-        n_("The look of the Rexon app itself (window colors). Your desktop's theme stays \
-            as it is — only Rexon's own look changes."),
+        n_(
+            "The look of the Rexon app itself (window colors). Your desktop's theme stays \
+            as it is — only Rexon's own look changes.",
+        ),
     ),
     (
         "obGroup",
@@ -7527,100 +8480,130 @@ pub const SECTIONS: &[(&str, &str, &str)] = &[
     (
         "trayGroup",
         n_("🔔 System Tray Icon"),
-        n_("Rexon keeps an icon next to the clock: wallpapers, sections and quitting — \
+        n_(
+            "Rexon keeps an icon next to the clock: wallpapers, sections and quitting — \
             without opening the window. While the icon is there, the window's close \
-            button hides Rexon to the tray instead of quitting it."),
+            button hides Rexon to the tray instead of quitting it.",
+        ),
     ),
     (
         "linksGroup",
         n_("🔗 Links to Websites"),
-        n_("Links in item descriptions and comments open in your browser only after Rexon \
-            asks. Here are the websites you chose to open without asking."),
+        n_(
+            "Links in item descriptions and comments open in your browser only after Rexon \
+            asks. Here are the websites you chose to open without asking.",
+        ),
     ),
     (
         "fmGroup",
         n_("📁 File Manager"),
-        n_("The program that opens folders — both in Rexon itself and across the whole \
-            system"),
+        n_(
+            "The program that opens folders — both in Rexon itself and across the whole \
+            system",
+        ),
     ),
     (
         "quickFix",
         n_("🔧 Quick App Restore"),
-        n_("After you install another desktop environment, your default apps (terminal, \
+        n_(
+            "After you install another desktop environment, your default apps (terminal, \
             file manager, text editor) may be switched to its own. This button brings \
-            back the native apps of the current desktop."),
+            back the native apps of the current desktop.",
+        ),
     ),
     (
         "completeness",
         n_("🧩 Desktop Completeness"),
-        n_("Rexon checks that everything the current desktop needs is in place: the right \
+        n_(
+            "Rexon checks that everything the current desktop needs is in place: the right \
             themes, fonts and add-ons. At login the check only looks and installs \
             nothing, so it doesn't ask for a password at startup. Here you can install \
-            what's missing (the system will ask for a password)."),
+            what's missing (the system will ask for a password).",
+        ),
     ),
     (
         "wpGroup",
         n_("🎬 Wallpaper (image / video / YouTube / web)"),
-        n_("Set a still image, a local video, YouTube/Vimeo or a web page as your desktop \
-            wallpaper"),
+        n_(
+            "Set a still image, a local video, YouTube/Vimeo or a web page as your desktop \
+            wallpaper",
+        ),
     ),
     (
         "libraryGroup",
         n_("📚 Wallpaper Library"),
-        n_("Wallpaper packs installed in Rexon (.rxn files). “Apply” puts the wallpaper \
+        n_(
+            "Wallpaper packs installed in Rexon (.rxn files). “Apply” puts the wallpaper \
             on your desktop; the packs themselves come from the OCS Theme Store or the \
-            “Extensions” tab"),
+            “Extensions” tab",
+        ),
     ),
     (
         "importGroup",
         n_("🪟 Import Windows Themes"),
-        n_("Bring over the look of your old Windows PC: wallpapers, icons, cursors and \
-            visual styles. Rexon converts them to its own format and installs them."),
+        n_(
+            "Bring over the look of your old Windows PC: wallpapers, icons, cursors and \
+            visual styles. Rexon converts them to its own format and installs them.",
+        ),
     ),
     (
         "blurGroup",
         n_("🌫️ Wallpaper Blur"),
-        n_("Blur an image wallpaper so icons and windows on top of it are easier to read. \
-            The original image is kept — the blur comes off with one click"),
+        n_(
+            "Blur an image wallpaper so icons and windows on top of it are easier to read. \
+            The original image is kept — the blur comes off with one click",
+        ),
     ),
     (
         "ambientGroup",
         n_("🔊 Ambient Sounds"),
-        n_("Sounds that play on a loop: rain, wind, music. Change the volume here or in \
-            the system mixer"),
+        n_(
+            "Sounds that play on a loop: rain, wind, music. Change the volume here or in \
+            the system mixer",
+        ),
     ),
     (
         "soundThemeGroup",
         n_("🔔 Event Sounds"),
-        // TRANSLATORS: %1 is the name of the current desktop environment.
-        n_("System sound theme for %1: clicks, notifications, errors. Rexon applies it \
-            with the desktop's own tools"),
+        n_(
+            // TRANSLATORS: %1 is the name of the current desktop environment.
+            "System sound theme for %1: clicks, notifications, errors. Rexon applies it \
+            with the desktop's own tools",
+        ),
     ),
     (
         "fontsGroup",
         n_("🔤 System Fonts"),
-        n_("Fonts of the interface, the terminal, small captions, toolbars, menus and window \
+        n_(
+            "Fonts of the interface, the terminal, small captions, toolbars, menus and window \
             titles, and how text is smoothed. Applies to the current desktop and to apps of \
-            other toolkits as well"),
+            other toolkits as well",
+        ),
     ),
     (
         "protGroup",
         n_("🔒 Default App Protection"),
-        n_("Makes sure your usual programs (browser, player, etc.) stay your default apps \
-            when a new desktop is installed"),
+        n_(
+            "Makes sure your usual programs (browser, player, etc.) stay your default apps \
+            when a new desktop is installed",
+        ),
     ),
     (
         "panelGroup",
         n_("🛡️ Panel Protection"),
-        n_("Saves the panel layout, applets and keyboard shortcuts of your desktop and brings \
-            them back if something broke after installing another desktop"),
+        n_(
+            "Saves the panel layout, applets and keyboard shortcuts of your desktop and brings \
+            them back if something broke after installing another desktop",
+        ),
     ),
     (
         "aeroGroup",
         n_("🪟 Desktop Appearance"),
-        n_("The desktop appearance is built for the system version that was installed at \
+        n_(
+            "The desktop appearance is built for the system version that was installed at \
             the time. After a system update it has to be rebuilt — otherwise the panel, \
-            menu and effects disappear without warning"),
+            menu and effects disappear without warning",
+        ),
     ),
 ];
 
@@ -7644,7 +8627,10 @@ pub fn section_texts(id: &str, de_display: &str) -> Option<(String, String)> {
     };
     // ⭐ Fix: «System sound theme for YOUR DESKTOP»: direct substitution did not
     // inflect the name of an unrecognized desktop.
-    Some((title, crate::screenshots::place_de_name(&tr(desc), "%1", de_display)))
+    Some((
+        title,
+        crate::screenshots::place_de_name(&tr(desc), "%1", de_display),
+    ))
 }
 
 // ============================================================================
@@ -7701,7 +8687,10 @@ pub const TEXTS: &[(&str, &str)] = &[
         // language the system is set to, in that language (“Deutsch”).
         n_("Same as system (%1)"),
     ),
-    ("lang.restart_hint", n_("The language will change after Rexon restarts.")),
+    (
+        "lang.restart_hint",
+        n_("The language will change after Rexon restarts."),
+    ),
     ("lang.restart", n_("Restart Rexon")),
     (
         "lang.saved",
@@ -7713,8 +8702,10 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("skin.row", n_("<b>Skin:</b>")),
     (
         "skin.hint",
-        n_("💡 “System” uses your system's look as is. The other skins set their own \
-            colors regardless of the system theme."),
+        n_(
+            "💡 “System” uses your system's look as is. The other skins set their own \
+            colors regardless of the system theme.",
+        ),
     ),
     (
         "skin.applied",
@@ -7727,8 +8718,10 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("ob.off", n_("🎓 Tour turned off")),
     (
         "ob.no_main_window",
-        n_("🎓 The tour is only available in the main Rexon window — open the full window, \
-            not a single tab"),
+        n_(
+            "🎓 The tour is only available in the main Rexon window — open the full window, \
+            not a single tab",
+        ),
     ),
     ("ob.started", n_("🎓 Tour started")),
     // links to websites (`link_policy`)
@@ -7740,8 +8733,10 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("fm.auto_hint", n_("← follows the desktop")),
     (
         "fm.wm_note",
-        n_("Hyprland and other window managers have no file manager of their own — any \
-            one from the list will do (people usually install Dolphin or Thunar)."),
+        n_(
+            "Hyprland and other window managers have no file manager of their own — any \
+            one from the list will do (people usually install Dolphin or Thunar).",
+        ),
     ),
     ("fm.apply", n_("Apply File Manager Settings")),
     ("fm.current", n_("Current file manager: <b>%1</b>")),
@@ -7761,12 +8756,17 @@ pub const TEXTS: &[(&str, &str)] = &[
     ),
     (
         "quickfix.unknown_de",
-        // TRANSLATORS: %1 is the name of the current desktop environment.
-        n_("The native app set for “%1” is unknown. Choose apps manually in the “Default \
-            App Protection” section below."),
+        n_(
+            // TRANSLATORS: %1 is the name of the current desktop environment.
+            "The native app set for “%1” is unknown. Choose apps manually in the “Default \
+            App Protection” section below.",
+        ),
     ),
     ("quickfix.notify_title", "Rexon"),
-    ("quickfix.notify_icon", "preferences-desktop-default-applications"),
+    (
+        "quickfix.notify_icon",
+        "preferences-desktop-default-applications",
+    ),
     // desktop completeness
     ("compl.idle", n_("The check hasn't run yet")),
     ("compl.button", n_("Check and Install Missing")),
@@ -7774,10 +8774,16 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("compl.busy", n_("⏳ A check is already running")),
     ("compl.failed_log", n_("Check failed: %1")),
     // wallpapers
-    ("wp.no_engine", n_("⚠️ The wallpaper engine didn't load — this section is unavailable")),
+    (
+        "wp.no_engine",
+        n_("⚠️ The wallpaper engine didn't load — this section is unavailable"),
+    ),
     ("wp.stop", n_("⏹️ Stop Live Wallpaper")),
     ("wp.from_file", n_("<b>From a file</b>")),
-    ("wp.file_hint", n_("Image: JPG, PNG, WebP.  Video: MP4, WebM, MKV, AVI, WMV, MPEG, GIF.  Flash: SWF.")),
+    (
+        "wp.file_hint",
+        n_("Image: JPG, PNG, WebP.  Video: MP4, WebM, MKV, AVI, WMV, MPEG, GIF.  Flash: SWF."),
+    ),
     // ⚠️ Without listing kinds: the checkbox and the slider control the sound of
     // ALL wallpapers of our host (video, web, Flash share the same
     // `wallpaper_audio_*` keys), and a list in parentheses went stale with every
@@ -7808,9 +8814,18 @@ pub const TEXTS: &[(&str, &str)] = &[
         // TRANSLATORS: %1 is the volume in percent.
         n_("🔉 Wallpaper volume: %1%"),
     ),
-    ("wp.audio_mute_other", n_("Mute when another app is playing sound")),
-    ("wp.audio_mute_covered", n_("Pause the wallpaper when windows hide it")),
-    ("wp.pause_battery", n_("Pause the wallpaper when running on battery")),
+    (
+        "wp.audio_mute_other",
+        n_("Mute when another app is playing sound"),
+    ),
+    (
+        "wp.audio_mute_covered",
+        n_("Pause the wallpaper when windows hide it"),
+    ),
+    (
+        "wp.pause_battery",
+        n_("Pause the wallpaper when running on battery"),
+    ),
     (
         "wp.pause_game",
         // TRANSLATORS: “game mode” is Feral GameMode or a game started in gamescope.
@@ -7818,9 +8833,11 @@ pub const TEXTS: &[(&str, &str)] = &[
     ),
     (
         "wp.audio_hint",
-        n_("Wallpaper sound changes on the fly — no need to reapply the wallpaper. One \
+        n_(
+            "Wallpaper sound changes on the fly — no need to reapply the wallpaper. One \
             volume for all live wallpapers except those from the Wallpaper Engine tab: \
-            they have their own, in that tab's settings."),
+            they have their own, in that tab's settings.",
+        ),
     ),
     (
         "wp.audio_on",
@@ -7836,7 +8853,10 @@ pub const TEXTS: &[(&str, &str)] = &[
     // YouTube / Vimeo
     ("yt.header", "<b>▶️ YouTube / Vimeo</b>"),
     ("yt.url_label", n_("Link:")),
-    ("yt.url_hint", n_("https://youtube.com/watch?v=…  or a Vimeo link")),
+    (
+        "yt.url_hint",
+        n_("https://youtube.com/watch?v=…  or a Vimeo link"),
+    ),
     ("yt.quality_label", n_("Quality:")),
     ("yt.mode_label", n_("Mode:")),
     ("yt.apply", n_("▶️ Apply")),
@@ -7847,7 +8867,10 @@ pub const TEXTS: &[(&str, &str)] = &[
         n_("🔊 YouTube sound: %1 (takes effect the next time a video starts)"),
     ),
     ("yt.no_url", n_("⚠️ Paste a video link")),
-    ("yt.no_ytdlp", n_("⚠️ yt-dlp is not installed — click “Install yt-dlp”")),
+    (
+        "yt.no_ytdlp",
+        n_("⚠️ yt-dlp is not installed — click “Install yt-dlp”"),
+    ),
     (
         "yt.starting",
         // TRANSLATORS: %1 is the video quality, %2 is the mode, %3 is “on” or “off” for sound.
@@ -7856,7 +8879,10 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("yt.applied", n_("✅ YouTube wallpaper: %1")),
     // yt-dlp
     ("ytdlp.have", "yt-dlp: ✅ <tt>v%1</tt>"),
-    ("ytdlp.missing", n_("⚠️ yt-dlp is not installed — it's needed for YouTube wallpapers")),
+    (
+        "ytdlp.missing",
+        n_("⚠️ yt-dlp is not installed — it's needed for YouTube wallpapers"),
+    ),
     ("ytdlp.install", n_("📦 Install yt-dlp")),
     ("ytdlp.update", n_("🔄 Update yt-dlp")),
     ("ytdlp.installing", n_("Installing")),
@@ -7870,21 +8896,32 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("ytdlp.done", "✅ yt-dlp: %1"),
     // web wallpapers
     ("web.header", n_("<b>🌐 Web Wallpaper</b>")),
-    ("web.hint", n_("A link to a web page or the path to an HTML file on this computer.")),
+    (
+        "web.hint",
+        n_("A link to a web page or the path to an HTML file on this computer."),
+    ),
     // Fix (rule #13): the path example was an English «/path/to/…»: the customer
     // read a foreign language and an internal word in the input field instead of
     // a clear example.
-    ("web.url_hint", n_("https://example.com  or  /home/name/page.html")),
+    (
+        "web.url_hint",
+        n_("https://example.com  or  /home/name/page.html"),
+    ),
     ("web.apply", n_("🌐 Apply")),
-    ("web.no_url", n_("⚠️ Paste a link or the path to an HTML file")),
+    (
+        "web.no_url",
+        n_("⚠️ Paste a link or the path to an HTML file"),
+    ),
     ("web.loading", n_("⏳ Loading web wallpaper: %1…")),
     ("web.applied", n_("✅ Web wallpaper: %1")),
     // wallpaper library
     ("lib.no_engine", n_("The wallpaper engine is unavailable")),
     (
         "lib.empty",
-        n_("Nothing here yet. Wallpaper packs are installed from the OCS Theme Store, and \
-            you can drop your own .rxn file into the “Extensions” tab."),
+        n_(
+            "Nothing here yet. Wallpaper packs are installed from the OCS Theme Store, and \
+            you can drop your own .rxn file into the “Extensions” tab.",
+        ),
     ),
     ("lib.unnamed", n_("Untitled")),
     ("lib.apply", n_("Apply")),
@@ -7899,9 +8936,11 @@ pub const TEXTS: &[(&str, &str)] = &[
     // Windows theme import
     (
         "imp.formats",
-        n_("Supported: themes (.themepack, .theme), visual styles (.msstyles), icons \
+        n_(
+            "Supported: themes (.themepack, .theme), visual styles (.msstyles), icons \
             (.ico, .icl), cursors (.cur, .ani), DreamScene video wallpapers (.dream, \
-            .wmv)."),
+            .wmv).",
+        ),
     ),
     ("imp.pick", n_("📥 Choose Theme File…")),
     ("imp.dialog_title", n_("Choose a Windows theme file")),
@@ -7909,26 +8948,43 @@ pub const TEXTS: &[(&str, &str)] = &[
         "imp.unavailable_note",
         n_("⚠️ Theme import is currently unavailable in this Rexon build."),
     ),
-    ("imp.unavailable", n_("⚠️ Theme import is currently unavailable in this build")),
-    ("imp.busy", n_("⚠️ An import is already running — please wait")),
+    (
+        "imp.unavailable",
+        n_("⚠️ Theme import is currently unavailable in this build"),
+    ),
+    (
+        "imp.busy",
+        n_("⚠️ An import is already running — please wait"),
+    ),
     ("imp.working", n_("⏳ Importing the theme…")),
     ("imp.working_file", n_("⏳ Importing the theme: %1…")),
-    ("imp.working_status", n_("⏳ Importing the theme — this may take a while…")),
+    (
+        "imp.working_status",
+        n_("⏳ Importing the theme — this may take a while…"),
+    ),
     (
         "imp.default_name",
         // TRANSLATORS: Used in place of a theme name when the theme has none.
         n_("theme"),
     ),
-    ("imp.installed", n_("✅ “%1” is installed — you'll find it in the “Extensions” tab.")),
+    (
+        "imp.installed",
+        n_("✅ “%1” is installed — you'll find it in the “Extensions” tab."),
+    ),
     ("imp.installed_status", n_("✅ Theme installed: %1")),
     ("imp.not_found", n_("file not found")),
-    ("imp.broken", n_("the file is damaged or its format is not supported")),
+    (
+        "imp.broken",
+        n_("the file is damaged or its format is not supported"),
+    ),
     ("imp.failed", n_("⚠️ Could not import: %1")),
     // wallpaper blur
     (
         "blur.no_pillow",
-        n_("⚠️ Blur is unavailable: the Pillow library is missing (package \
-            <tt>python-pillow</tt>)"),
+        n_(
+            "⚠️ Blur is unavailable: the Pillow library is missing (package \
+            <tt>python-pillow</tt>)",
+        ),
     ),
     ("blur.strength", n_("Strength:")),
     // The strength slider value. Fix (rule #13): it was «20px»: the customer has
@@ -7945,14 +9001,20 @@ pub const TEXTS: &[(&str, &str)] = &[
         // TRANSLATORS: %1 is the blur strength (a number).
         n_("⏳ Blurring the wallpaper (strength %1)…"),
     ),
-    ("blur.removing", n_("⏳ Removing the blur and restoring the previous wallpaper…")),
+    (
+        "blur.removing",
+        n_("⏳ Removing the blur and restoring the previous wallpaper…"),
+    ),
     ("blur.done", n_("The current wallpaper is blurred")),
     (
         "blur.failed",
         n_("Could not blur: there's no image wallpaper right now, or it couldn't be read"),
     ),
     ("blur.removed", n_("Blur removed, wallpaper restored")),
-    ("blur.nothing_to_restore", n_("No saved wallpaper to restore")),
+    (
+        "blur.nothing_to_restore",
+        n_("No saved wallpaper to restore"),
+    ),
     // background sounds
     (
         "amb.no_manager",
@@ -7963,22 +9025,33 @@ pub const TEXTS: &[(&str, &str)] = &[
         n_("⚠️ Ambient sounds are unavailable: the <tt>mpv</tt> package is not installed"),
     ),
     ("amb.add", n_("➕ Add File…")),
-    ("amb.add_tip", n_("Play the chosen audio file on a loop in the background")),
+    (
+        "amb.add_tip",
+        n_("Play the chosen audio file on a loop in the background"),
+    ),
     ("amb.dialog_title", n_("Choose an audio file")),
     ("amb.volume", n_("🔊 Volume:")),
     ("amb.percent", "%1%"),
     ("amb.stop_all", n_("⏹️ Stop All")),
     (
         "amb.volume_hint",
-        n_("The slider sets the volume of a <b>new</b> sound. To change the volume of one \
-            that's already playing, click 🔊 in its row."),
+        n_(
+            "The slider sets the volume of a <b>new</b> sound. To change the volume of one \
+            that's already playing, click 🔊 in its row.",
+        ),
     ),
-    ("amb.empty", n_("No ambient sounds are playing. Click “Add File…”.")),
+    (
+        "amb.empty",
+        n_("No ambient sounds are playing. Click “Add File…”."),
+    ),
     ("amb.row_name", "▶️ <b>%1</b>"),
     ("amb.row_volume", "🔊 %1%"),
     ("amb.row_unknown", "?"),
     ("amb.setvol", "🔊"),
-    ("amb.setvol_tip", n_("Set this sound's volume from the slider")),
+    (
+        "amb.setvol_tip",
+        n_("Set this sound's volume from the slider"),
+    ),
     ("amb.stop", "⏹️"),
     ("amb.stop_tip", n_("Stop this sound")),
     (
@@ -7986,11 +9059,16 @@ pub const TEXTS: &[(&str, &str)] = &[
         // TRANSLATORS: %1 is a file name, %2 is the volume in percent.
         n_("✅ Started: %1 (%2%)"),
     ),
-    ("amb.start_failed", n_("⚠️ Could not start (mpv is required)")),
+    (
+        "amb.start_failed",
+        n_("⚠️ Could not start (mpv is required)"),
+    ),
     (
         "amb.start_unplayable",
-        n_("⚠️ The sound couldn't be played: the file can't be read or there's no audio \
-            output device"),
+        n_(
+            "⚠️ The sound couldn't be played: the file can't be read or there's no audio \
+            output device",
+        ),
     ),
     ("amb.start_error", n_("⚠️ Error starting the sound: %1")),
     (
@@ -8012,7 +9090,10 @@ pub const TEXTS: &[(&str, &str)] = &[
     // the reference remained): say that, not "not set", or the person will not
     // learn why there are no sounds. %1 is the theme name from the system settings.
     ("snd.theme_missing", n_("“%1” — theme not found")),
-    ("snd.events_check", n_("Turn on event sounds (clicks, notifications, errors)")),
+    (
+        "snd.events_check",
+        n_("Turn on event sounds (clicks, notifications, errors)"),
+    ),
     ("snd.test_label", n_("<b>Sound test:</b>")),
     (
         "snd.themes_hint",
@@ -8079,8 +9160,10 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("font.hinting", n_("Hinting:")),
     (
         "font.render_hint",
-        n_("Saved to the shared font settings file that apps on GTK, Qt and Electron and web \
-            browsers read, and to this desktop's own settings"),
+        n_(
+            "Saved to the shared font settings file that apps on GTK, Qt and Electron and web \
+            browsers read, and to this desktop's own settings",
+        ),
     ),
     (
         "font.render_saved",
@@ -8092,9 +9175,11 @@ pub const TEXTS: &[(&str, &str)] = &[
     ),
     (
         "font.fc_refused",
-        // TRANSLATORS: %1 is the path of the fontconfig file (fonts.conf).
-        n_("⚠️ The font settings file %1 can't be read safely, so Rexon left it untouched. \
-            Fix or remove it and try again"),
+        n_(
+            // TRANSLATORS: %1 is the path of the fontconfig file (fonts.conf).
+            "⚠️ The font settings file %1 can't be read safely, so Rexon left it untouched. \
+            Fix or remove it and try again",
+        ),
     ),
     (
         "font.fc_failed",
@@ -8115,34 +9200,52 @@ pub const TEXTS: &[(&str, &str)] = &[
     ),
     ("prot.desktop_file", n_("Shortcut file: %1")),
     ("prot.note", "ℹ️ %1"),
-    ("prot.snapshot_title", n_("<b>Remember the current choice</b>")),
+    (
+        "prot.snapshot_title",
+        n_("<b>Remember the current choice</b>"),
+    ),
     (
         "prot.snapshot_sub",
-        n_("Rexon will note which apps are your defaults right now and bring exactly \
-            those back if they get replaced"),
+        n_(
+            "Rexon will note which apps are your defaults right now and bring exactly \
+            those back if they get replaced",
+        ),
     ),
     ("prot.snapshot", n_("📌 Remember Now")),
     ("prot.restore", n_("↩️ Restore Previous")),
     ("prot.snapshot_ok", n_("✅ Default apps saved")),
     // Fix: it was «⚠️ Error snapshot: …», jargon in the customer's face
     // (rule #13). The same meaning, in human words.
-    ("prot.snapshot_error", n_("⚠️ Could not remember the choice: %1")),
+    (
+        "prot.snapshot_error",
+        n_("⚠️ Could not remember the choice: %1"),
+    ),
     ("prot.restore_ok", n_("✅ Default apps restored")),
     // terminal colors after a theme change (`terminal_guard`)
-    ("prot.terminal_colors", n_("Don't let themes spoil terminal colors  (recommended)")),
+    (
+        "prot.terminal_colors",
+        n_("Don't let themes spoil terminal colors  (recommended)"),
+    ),
     (
         "prot.terminal_colors_tip",
-        n_("Some terminals take their text and background colors from the theme, and a dark \
+        n_(
+            "Some terminals take their text and background colors from the theme, and a dark \
             theme can leave them dark gray on black. After a theme, color scheme or accent \
             changes, Rexon gives such terminals readable colors of their own. Colors you \
-            picked yourself are left alone, and “Return as It Was” brings the old ones back."),
+            picked yourself are left alone, and “Return as It Was” brings the old ones back.",
+        ),
     ),
     // Panel protection (every desktop since 25.11.2026)
-    ("panel.backup_title", n_("<b>Save the current panel layout</b>")),
+    (
+        "panel.backup_title",
+        n_("<b>Save the current panel layout</b>"),
+    ),
     (
         "panel.backup_sub",
-        n_("Rexon will make a copy of the panels, applets and keyboard shortcuts of your \
-            desktop — you can bring it back in one click"),
+        n_(
+            "Rexon will make a copy of the panels, applets and keyboard shortcuts of your \
+            desktop — you can bring it back in one click",
+        ),
     ),
     // TRANSLATORS: %1 lists what a copy holds: "panels and applets, keyboard shortcuts".
     ("panel.tip", n_("What gets copied: %1")),
@@ -8157,26 +9260,42 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("panel.no_backups", n_("No saved copies yet")),
     // TRANSLATORS: %1 is how many other desktops have copies.
     ("panel.others", n_("Copies of other desktops (%1)")),
-    ("panel.unsupported", n_("Rexon can't make copies of this desktop's panel yet.")),
+    (
+        "panel.unsupported",
+        n_("Rexon can't make copies of this desktop's panel yet."),
+    ),
     ("panel.restore", n_("Restore")),
     ("panel.backup_dir", n_("Copy folder: %1")),
     ("panel.confirm_title", n_("Restore?")),
     (
         "panel.confirm_text",
-        // TRANSLATORS: %1 is the desktop name, %2 the date and time of the saved copy.
-        n_("Restore the panel of %1 from the copy made %2?\n\nThe current panel layout \
-            will be replaced."),
+        n_(
+            // TRANSLATORS: %1 is the desktop name, %2 the date and time of the saved copy.
+            "Restore the panel of %1 from the copy made %2?\n\nThe current panel layout \
+            will be replaced.",
+        ),
     ),
-    // TRANSLATORS: %1 lists other desktops (Budgie, Pantheon).
-    ("panel.shared", n_("Keyboard shortcuts of %1 will change too: they use the same settings.")),
-    ("panel.relogin", n_("Keyboard shortcuts will take effect after you log in again.")),
+    (
+        "panel.shared",
+        // TRANSLATORS: %1 lists other desktops (Budgie, Pantheon).
+        n_("Keyboard shortcuts of %1 will change too: they use the same settings."),
+    ),
+    (
+        "panel.relogin",
+        n_("Keyboard shortcuts will take effect after you log in again."),
+    ),
     (
         "panel.services",
-        n_("The desktop's services restart for a moment: the theme, the wallpaper slideshow and \
-            power settings may blink."),
+        n_(
+            "The desktop's services restart for a moment: the theme, the wallpaper slideshow and \
+            power settings may blink.",
+        ),
     ),
-    // TRANSLATORS: %1 is the desktop name.
-    ("panel.other_de", n_("%1 will pick the copy up the next time you log in to it.")),
+    (
+        "panel.other_de",
+        // TRANSLATORS: %1 is the desktop name.
+        n_("%1 will pick the copy up the next time you log in to it."),
+    ),
     // TRANSLATORS: %1 lists what was saved: "panels and applets, keyboard shortcuts".
     ("panel.saved", n_("Copy saved: %1")),
     // TRANSLATORS: %1 is the date and time of the copy.
@@ -8184,17 +9303,28 @@ pub const TEXTS: &[(&str, &str)] = &[
     // Fix: it was «⚠️ Error backup: …», the same jargon word.
     ("panel.backup_error", n_("⚠️ Could not save a copy: %1")),
     // desktop look (AeroShell)
-    ("aero.check", n_("Check the desktop appearance when Rexon starts")),
+    (
+        "aero.check",
+        n_("Check the desktop appearance when Rexon starts"),
+    ),
     (
         "aero.check_tip",
-        n_("Rexon compares the version of the desktop appearance with the system version \
+        n_(
+            "Rexon compares the version of the desktop appearance with the system version \
             and offers to restore it if they no longer match. A rebuild NEVER starts \
-            until you click"),
+            until you click",
+        ),
     ),
     ("aero.check_now", n_("🔍 Check Now")),
-    ("aero.on", n_("🪟 The desktop appearance will be checked at startup")),
+    (
+        "aero.on",
+        n_("🪟 The desktop appearance will be checked at startup"),
+    ),
     ("aero.off", n_("🪟 Desktop appearance check turned off")),
-    ("aero.up_to_date", n_("✅ The desktop appearance matches the current system version")),
+    (
+        "aero.up_to_date",
+        n_("✅ The desktop appearance matches the current system version"),
+    ),
     // ── Tray icon ───────────────────────────────────────────────────────
     //
     // ⚠️ The checkbox caption is the same string as in the icon's own menu
@@ -8205,35 +9335,65 @@ pub const TEXTS: &[(&str, &str)] = &[
         "tray.autostart_hint",
         n_("Rexon will start in the tray when you log in, without showing the window"),
     ),
-    ("tray.autostart_on", n_("✅ Rexon will start when you log in")),
+    (
+        "tray.autostart_on",
+        n_("✅ Rexon will start when you log in"),
+    ),
     ("tray.autostart_off", n_("Start at login turned off")),
-    ("tray.autostart_failed", n_("⚠️ Could not change autostart — see the log for details")),
+    (
+        "tray.autostart_failed",
+        n_("⚠️ Could not change autostart — see the log for details"),
+    ),
     (
         "tray.missing",
-        n_("⚠️ There's no tray in this session: the icon wasn't added, and closing the \
-            window quits Rexon as usual"),
+        n_(
+            "⚠️ There's no tray in this session: the icon wasn't added, and closing the \
+            window quits Rexon as usual",
+        ),
     ),
     // fetching icons and cursor for a theme (`theme_watch`)
-    ("tray.theme_deps", n_("Download icons and cursors for the theme automatically")),
+    (
+        "tray.theme_deps",
+        n_("Download icons and cursors for the theme automatically"),
+    ),
     (
         "tray.theme_deps_hint",
-        n_("When a theme you pick — in Rexon or in your desktop's own settings — needs icons \
+        n_(
+            "When a theme you pick — in Rexon or in your desktop's own settings — needs icons \
             or a cursor that aren't installed, Rexon downloads them into your home folder and \
             applies them. Turned off, it asks first. Sets that only come as system packages \
-            are always asked about."),
+            are always asked about.",
+        ),
     ),
-    ("tray.theme_deps_on", n_("✅ Icons and cursors for the theme will be downloaded automatically")),
-    ("tray.theme_deps_off", n_("Rexon will ask before downloading icons and cursors for the theme")),
+    (
+        "tray.theme_deps_on",
+        n_("✅ Icons and cursors for the theme will be downloaded automatically"),
+    ),
+    (
+        "tray.theme_deps_off",
+        n_("Rexon will ask before downloading icons and cursors for the theme"),
+    ),
     // theme parts only the AUR has (`themes::THEME_DEPS_AUR_KEY`)
-    ("tray.theme_aur", n_("Ask before building theme parts from the AUR")),
+    (
+        "tray.theme_aur",
+        n_("Ask before building theme parts from the AUR"),
+    ),
     (
         "tray.theme_aur_hint",
-        n_("When a theme comes with a cursor or icons that only the AUR has, Rexon asks whether \
+        n_(
+            "When a theme comes with a cursor or icons that only the AUR has, Rexon asks whether \
             to build them — community packages your distribution doesn't check. Turned off, Rexon \
-            doesn't ask: it keeps the answer remembered in that window, or leaves such parts out."),
+            doesn't ask: it keeps the answer remembered in that window, or leaves such parts out.",
+        ),
     ),
-    ("tray.theme_aur_on", n_("✅ Rexon will ask before building theme parts from the AUR")),
-    ("tray.theme_aur_off", n_("Theme parts from the AUR will be left out without asking")),
+    (
+        "tray.theme_aur_on",
+        n_("✅ Rexon will ask before building theme parts from the AUR"),
+    ),
+    (
+        "tray.theme_aur_off",
+        n_("Theme parts from the AUR will be left out without asking"),
+    ),
 ];
 
 /// The source (English) template by catalog key: the `msgid`, untranslated.
@@ -8257,7 +9417,9 @@ pub fn text(key: &str, args: &[String]) -> Option<String> {
     // A phrase where the desktop name does not follow a preposition («Restore %1
     // Apps»): for an unrecognized desktop a whole phrase of its own, not a splice.
     if key == "quickfix.button"
-        && args.first().is_some_and(|a| crate::screenshots::is_unknown_de_display(a))
+        && args
+            .first()
+            .is_some_and(|a| crate::screenshots::is_unknown_de_display(a))
     {
         // TRANSLATORS: button: restore the default apps of a desktop
         // environment Rexon couldn't recognize.
@@ -8472,7 +9634,11 @@ pub fn youtube_starting_status(quality: &str, mode: &str, audio: bool) -> String
     };
     tf(
         "yt.starting",
-        &[&label(YT_QUALITIES, quality), &label(YT_MODES, mode), &audio_word(audio)],
+        &[
+            &label(YT_QUALITIES, quality),
+            &label(YT_MODES, mode),
+            &audio_word(audio),
+        ],
     )
 }
 
@@ -8728,7 +9894,11 @@ pub fn font_value_text(raw: &str) -> String {
         return t("font.unset");
     }
     let (family, size, face) = parse_font_spec_face(raw);
-    let shown = if family.is_empty() { raw.to_string() } else { font_face_spec(&family, size, face) };
+    let shown = if family.is_empty() {
+        raw.to_string()
+    } else {
+        font_face_spec(&family, size, face)
+    };
     tf("font.value", &[&shown])
 }
 
@@ -8792,10 +9962,16 @@ pub fn panel_others_header(desktops: usize) -> String {
 /// What a copy holds, in words: "panels and applets, keyboard shortcuts".
 pub fn panel_parts_label(parts: &[String]) -> String {
     let mut words = Vec::new();
-    if parts.iter().any(|p| p == crate::backup::snapshot_part::PANEL) {
+    if parts
+        .iter()
+        .any(|p| p == crate::backup::snapshot_part::PANEL)
+    {
         words.push(t("panel.parts_panel"));
     }
-    if parts.iter().any(|p| p == crate::backup::snapshot_part::SHORTCUTS) {
+    if parts
+        .iter()
+        .any(|p| p == crate::backup::snapshot_part::SHORTCUTS)
+    {
         words.push(t("panel.parts_shortcuts"));
     }
     words.join(", ")
@@ -8815,7 +9991,11 @@ pub fn panel_row_label(snap: &crate::backup::PanelSnapshot) -> String {
     } else {
         what
     };
-    let mut line = format!("📁 {}  ·  {}  ·  {what}", pretty_backup_ts(&snap.timestamp), backup_reason_label(&snap.reason));
+    let mut line = format!(
+        "📁 {}  ·  {}  ·  {what}",
+        pretty_backup_ts(&snap.timestamp),
+        backup_reason_label(&snap.reason)
+    );
     if snap.original {
         line.push_str(&format!("  ·  {}", t("panel.original")));
     }
@@ -8829,7 +10009,13 @@ pub fn panel_row_label(snap: &crate::backup::PanelSnapshot) -> String {
 ///
 /// The timestamp is made human by the same [`pretty_backup_ts`] as the list
 /// row the person has just clicked.
-pub fn panel_restore_confirm(de_name: &str, ts: &str, shared: &[String], relogin: bool, services: bool) -> (String, String) {
+pub fn panel_restore_confirm(
+    de_name: &str,
+    ts: &str,
+    shared: &[String],
+    relogin: bool,
+    services: bool,
+) -> (String, String) {
     let mut text = tf("panel.confirm_text", &[de_name, &pretty_backup_ts(ts)]);
     if !shared.is_empty() {
         text.push_str("\n\n");

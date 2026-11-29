@@ -258,7 +258,10 @@ pub const GTK_VERSIONS: &[&str] = &["3.0", "4.0"];
 /// Path of `settings.ini` of the given GTK version. `config_home` —
 /// `$XDG_CONFIG_HOME` or `~/.config` (see [`crate::utils::config_home`]).
 pub fn gtk_ini_path(config_home: &str, version: &str) -> String {
-    format!("{}/gtk-{version}/settings.ini", config_home.trim_end_matches('/'))
+    format!(
+        "{}/gtk-{version}/settings.ini",
+        config_home.trim_end_matches('/')
+    )
 }
 
 /// Port of `_read_ini_settings`: the `[Settings]` section from the text of
@@ -392,11 +395,13 @@ pub fn sound_theme_exists<F: GtkFs + ?Sized>(
     if name.is_empty() || name == "." || name == ".." || name.contains('/') {
         return false;
     }
-    theme_dirs("sound-theme", home, data_home).iter().any(|base| {
-        fs.read_text(&format!("{base}/{name}/index.theme"))
-            .map(|t| t.lines().any(|l| l.trim() == "[Sound Theme]"))
-            .unwrap_or(false)
-    })
+    theme_dirs("sound-theme", home, data_home)
+        .iter()
+        .any(|base| {
+            fs.read_text(&format!("{base}/{name}/index.theme"))
+                .map(|t| t.lines().any(|l| l.trim() == "[Sound Theme]"))
+                .unwrap_or(false)
+        })
 }
 
 /// Notes on keys from [`KEPT_TYPES`]: the reference points to a theme that does
@@ -531,7 +536,11 @@ pub fn read_kde_ini(text: Option<&str>) -> HashMap<String, HashMap<String, Strin
 }
 
 /// Value of `section/key` or `""` — port of `config.get(s, {}).get(k, "")`.
-pub fn kde_value(cfg: &HashMap<String, HashMap<String, String>>, section: &str, key: &str) -> String {
+pub fn kde_value(
+    cfg: &HashMap<String, HashMap<String, String>>,
+    section: &str,
+    key: &str,
+) -> String {
     cfg.get(section)
         .and_then(|m| m.get(key))
         .cloned()
@@ -562,7 +571,10 @@ pub fn read_kcminput_cursor(text: Option<&str>) -> String {
 /// same XDG fix as in [`theme_dirs`]).
 pub fn colorscheme_paths(name: &str, data_home: &str) -> Vec<String> {
     vec![
-        format!("{}/color-schemes/{name}.colors", data_home.trim_end_matches('/')),
+        format!(
+            "{}/color-schemes/{name}.colors",
+            data_home.trim_end_matches('/')
+        ),
         format!("/usr/share/color-schemes/{name}.colors"),
     ]
 }
@@ -633,9 +645,7 @@ pub fn plan_kde_edits<F: GtkFs + ?Sized>(
             group: "General".into(),
             key: "ColorScheme".into(),
             value: COLORSCHEME_DEFAULT.into(),
-            change: format!(
-                "kdeglobals[General]ColorScheme: '{cs}' → '{COLORSCHEME_DEFAULT}'"
-            ),
+            change: format!("kdeglobals[General]ColorScheme: '{cs}' → '{COLORSCHEME_DEFAULT}'"),
         });
     }
 
@@ -680,9 +690,7 @@ pub fn plan_kde_edits<F: GtkFs + ?Sized>(
                 group: "Mouse".into(),
                 key: "cursorTheme".into(),
                 value: safe.clone(),
-                change: format!(
-                    "kcminputrc[Mouse]cursorTheme: '{kcminput_cursor}' → '{safe}'"
-                ),
+                change: format!("kcminputrc[Mouse]cursorTheme: '{kcminput_cursor}' → '{safe}'"),
             });
         }
     }
@@ -720,7 +728,10 @@ mod tests {
 
     #[test]
     fn ini_label_takes_version_directory() {
-        assert_eq!(ini_label("/home/u/.config/gtk-3.0/settings.ini"), "gtk-3.0/settings.ini");
+        assert_eq!(
+            ini_label("/home/u/.config/gtk-3.0/settings.ini"),
+            "gtk-3.0/settings.ini"
+        );
         assert_eq!(ini_label("settings.ini"), "settings.ini");
     }
 
@@ -736,7 +747,10 @@ mod tests {
     fn write_ini_setting_appends_key_to_section_end() {
         let src = "[Settings]\na=1\n\n[Other]\nb=2\n";
         let out = write_ini_setting(Some(src), "gtk-theme-name", "Breeze");
-        assert_eq!(out, "[Settings]\na=1\n\ngtk-theme-name=Breeze\n[Other]\nb=2\n");
+        assert_eq!(
+            out,
+            "[Settings]\na=1\n\ngtk-theme-name=Breeze\n[Other]\nb=2\n"
+        );
     }
 
     #[test]
@@ -750,7 +764,10 @@ mod tests {
         // No icon theme at all on the system → pick_safe_default returns the literal
         // "breeze"; for an empty type — an empty string, no edit.
         let mut fs = snap(json!({"dirs": {}, "files": {}}));
-        assert_eq!(pick_safe_default(&mut fs, "нет-такого", "/h", "/h/.local/share"), "");
+        assert_eq!(
+            pick_safe_default(&mut fs, "нет-такого", "/h", "/h/.local/share"),
+            ""
+        );
     }
 
     /// A live case from 13.10.2026: `gtk-sound-theme-name=Sounds`, there is no
@@ -788,7 +805,11 @@ mod tests {
 
         let notes = plan_gtk_ini_notes(&mut fs, ini, &settings, "/h", "/h/.local/share");
         assert_eq!(notes.len(), 1);
-        assert!(notes[0].contains("gtk-3.0/settings.ini: gtk-sound-theme-name"), "{}", notes[0]);
+        assert!(
+            notes[0].contains("gtk-3.0/settings.ini: gtk-sound-theme-name"),
+            "{}",
+            notes[0]
+        );
         assert!(notes[0].contains("Sounds"), "{}", notes[0]);
     }
 
@@ -811,11 +832,16 @@ mod tests {
         }));
         let notes_for = |fs: &mut FsSnapshot, value: &str| {
             let settings: HashMap<String, String> =
-                [("gtk-sound-theme-name".to_string(), value.to_string())].into_iter().collect();
+                [("gtk-sound-theme-name".to_string(), value.to_string())]
+                    .into_iter()
+                    .collect();
             plan_gtk_ini_notes(fs, "/h/.config/gtk-4.0/settings.ini", &settings, "/h", "/d")
         };
         for ok in ["ocean", "Zorin", ""] {
-            assert!(notes_for(&mut fs, ok).is_empty(), "«{ok}» — замечания быть не должно");
+            assert!(
+                notes_for(&mut fs, ok).is_empty(),
+                "«{ok}» — замечания быть не должно"
+            );
         }
         for bad in ["Sounds", "mate", "Sounds/Zorin", ".."] {
             assert_eq!(notes_for(&mut fs, bad).len(), 1, "«{bad}» — темы нет");
@@ -829,6 +855,12 @@ mod tests {
                      "/usr/share/icons/Adwaita/cursors": []},
             "files": {}
         }));
-        assert!(!theme_exists(&mut fs, "cursor-theme", "Adwaita", "/h", "/h/.local/share"));
+        assert!(!theme_exists(
+            &mut fs,
+            "cursor-theme",
+            "Adwaita",
+            "/h",
+            "/h/.local/share"
+        ));
     }
 }

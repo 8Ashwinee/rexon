@@ -161,11 +161,7 @@ impl qobject::SteamActions {
     fn steam_root(&self) -> QString {
         let mut io = live_io();
         let home = home();
-        QString::from(
-            &Splash::new(&mut io, &home)
-                .steam_root()
-                .unwrap_or_default(),
-        )
+        QString::from(&Splash::new(&mut io, &home).steam_root().unwrap_or_default())
     }
 
     fn scan(&self) -> QVariant {
@@ -185,7 +181,12 @@ impl qobject::SteamActions {
         // choice would disappear from view without getting into the Steam scan.
         let scanned: Vec<String> = movies
             .iter()
-            .map(|m| m.get("path").and_then(Value::as_str).unwrap_or("").to_string())
+            .map(|m| {
+                m.get("path")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string()
+            })
             .collect();
         let exists = !current.is_empty() && std::path::Path::new(&current).is_file();
         if qs::needs_custom_movie(&current, &scanned, exists) {
@@ -328,7 +329,8 @@ impl qobject::SteamActions {
 
     fn delete_movie(&self, path: &QString) -> QVariant {
         let mut io = live_io();
-        let (ok, message) = match Splash::new(&mut io, &home()).delete_own_movie(&path.to_string()) {
+        let (ok, message) = match Splash::new(&mut io, &home()).delete_own_movie(&path.to_string())
+        {
             Ok(m) => (true, m),
             Err(m) => (false, m),
         };
@@ -418,8 +420,15 @@ fn strings_to_json(items: &[String]) -> Value {
 /// forgotten key arrives in QML as `undefined`, and `undefined` in a toggle
 /// is a silent "off". Such a divergence is visible neither at build time
 /// nor to the eye.
-const SNAPSHOT_KEYS: [&str; 7] =
-    ["movies", "current", "favorites", "enabled", "rotate", "sound", "migrate"];
+const SNAPSHOT_KEYS: [&str; 7] = [
+    "movies",
+    "current",
+    "favorites",
+    "enabled",
+    "rotate",
+    "sound",
+    "migrate",
+];
 
 /// Build the snapshot of the showcase and the toggles — the only place where
 /// the composition of the `scan()` answer is written down.
@@ -491,7 +500,15 @@ mod tests {
     /// together with it.
     #[test]
     fn snapshot_names_every_key_the_page_reads() {
-        let wanted = ["movies", "current", "favorites", "enabled", "rotate", "sound", "migrate"];
+        let wanted = [
+            "movies",
+            "current",
+            "favorites",
+            "enabled",
+            "rotate",
+            "sound",
+            "migrate",
+        ];
         let empty = snapshot(Vec::new(), "", &[], false, false, true, "");
         let map = empty.as_object().expect("снимок обязан быть объектом");
         for key in wanted {

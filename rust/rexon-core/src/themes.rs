@@ -186,8 +186,17 @@ const SCHEMAS: &[(&str, &[SchemaEntry])] = &[
 
 /// DEs with their own mechanism (not generic-WM) — port of `_NATIVE_DES` (lowercase).
 const NATIVE_DES: &[&str] = &[
-    "kde", "gnome", "cinnamon", "cinnamon-mint", "mate", "budgie", "pantheon",
-    "cosmic", "lxqt", "xfce", "deepin",
+    "kde",
+    "gnome",
+    "cinnamon",
+    "cinnamon-mint",
+    "mate",
+    "budgie",
+    "pantheon",
+    "cosmic",
+    "lxqt",
+    "xfce",
+    "deepin",
 ];
 
 /// Result of `_resolve_schemas`: a gsettings set of roles or a "non-gsettings"
@@ -278,7 +287,11 @@ pub enum ApplyStep {
     /// Update `settings.ini` (read-modify-write via [`update_gtk_settings_ini`]);
     /// doesn't affect `ok`.
     #[serde(rename = "gtkini")]
-    GtkIni { path: String, key: String, value: String },
+    GtkIni {
+        path: String,
+        key: String,
+        value: String,
+    },
     /// Hyprland cursor (only if `hyprctl` is present): read the size
     /// (`gsettings get org.gnome.desktop.interface cursor-size`, default "24"),
     /// then `hyprctl setcursor <theme> <size>` and
@@ -425,7 +438,9 @@ pub fn ini_guarded_text(
     if keep_existing && existing.is_some_and(|t| ini_has_key(t, section, key)) {
         return None;
     }
-    Some(crate::defaults::set_ini_value(existing, section, key, value))
+    Some(crate::defaults::set_ini_value(
+        existing, section, key, value,
+    ))
 }
 
 /// Where to read the icon theme the desktop currently gives to programs (the
@@ -440,7 +455,11 @@ pub enum IconThemeSource {
 
 /// Source of the current icon theme — the same keys [`apply_icon_plan_xdg`]
 /// writes it to.
-pub fn current_icon_theme_source(de: &str, home: &str, xdg_config_home: Option<&str>) -> IconThemeSource {
+pub fn current_icon_theme_source(
+    de: &str,
+    home: &str,
+    xdg_config_home: Option<&str>,
+) -> IconThemeSource {
     match resolve_schemas(de) {
         s @ Schemas::Gsettings(_) => {
             if let Some((schema, key)) = s.role("icons") {
@@ -449,7 +468,13 @@ pub fn current_icon_theme_source(de: &str, home: &str, xdg_config_home: Option<&
         }
         Schemas::NonGsettings if de == "xfce" => {
             return IconThemeSource::Cmd(cmd(
-                &["xfconf-query", "-c", "xsettings", "-p", "/Net/IconThemeName"],
+                &[
+                    "xfconf-query",
+                    "-c",
+                    "xsettings",
+                    "-p",
+                    "/Net/IconThemeName",
+                ],
                 Some(5),
             ));
         }
@@ -493,7 +518,10 @@ pub fn native_role_read_cmd(de: &str, role: &str) -> Option<Cmd> {
                 "icons" => "/Net/IconThemeName",
                 _ => "/Gtk/CursorThemeName",
             };
-            Some(cmd(&["xfconf-query", "-c", "xsettings", "-p", prop], Some(5)))
+            Some(cmd(
+                &["xfconf-query", "-c", "xsettings", "-p", prop],
+                Some(5),
+            ))
         }
         Schemas::NonGsettings if de == "deepin" => {
             let key = match role {
@@ -501,7 +529,10 @@ pub fn native_role_read_cmd(de: &str, role: &str) -> Option<Cmd> {
                 "icons" => crate::dde::ICON_THEME,
                 _ => crate::dde::CURSOR_THEME,
             };
-            Some(Cmd { argv: crate::dde::dconfig_get_argv(key), timeout: Some(5) })
+            Some(Cmd {
+                argv: crate::dde::dconfig_get_argv(key),
+                timeout: Some(5),
+            })
         }
         Schemas::NonGsettings => None,
     }
@@ -523,7 +554,17 @@ pub fn standard_theme_read_cmd(de: &str, role: &str) -> Option<Cmd> {
         return None;
     }
     let (schema, key) = resolve_schemas(de).role(role)?;
-    Some(cmd(&["env", "GSETTINGS_BACKEND=memory", "gsettings", "get", schema, key], Some(5)))
+    Some(cmd(
+        &[
+            "env",
+            "GSETTINGS_BACKEND=memory",
+            "gsettings",
+            "get",
+            schema,
+            key,
+        ],
+        Some(5),
+    ))
 }
 
 /// Answer of [`native_role_read_cmd`] → theme name: gsettings quotes and the
@@ -539,7 +580,10 @@ pub fn parse_native_role_output(de: &str, raw: &str) -> String {
 
 /// Answer of the read command → theme name (`'Papirus'\n` → `Papirus`).
 pub fn parse_icon_theme_output(raw: &str) -> String {
-    raw.trim().trim_matches(|c| c == '\'' || c == '"').trim().to_string()
+    raw.trim()
+        .trim_matches(|c| c == '\'' || c == '"')
+        .trim()
+        .to_string()
 }
 
 /// Configs of the Qt style switchers that get the icon choice: without
@@ -557,7 +601,10 @@ pub struct Plan {
 /// — in Treeland themes are set only by the Control Center, Rexon doesn't
 /// support other Deepin sessions.
 fn deepin_plan(history_kind: &'static str) -> Plan {
-    Plan { steps: vec![ApplyStep::DdeTreelandGate], history_kind }
+    Plan {
+        steps: vec![ApplyStep::DdeTreelandGate],
+        history_kind,
+    }
 }
 
 fn gtk_ini_path(home: &str, xdg_config_home: Option<&str>, gtk_ver: &str) -> String {
@@ -592,7 +639,10 @@ fn lxqt_ini_step(
     value: &str,
 ) -> ApplyStep {
     ApplyStep::IniSetIfOk {
-        path: format!("{}/lxqt/{file}", crate::utils::config_home(xdg_config_home, home)),
+        path: format!(
+            "{}/lxqt/{file}",
+            crate::utils::config_home(xdg_config_home, home)
+        ),
         section: section.to_string(),
         key: key.to_string(),
         value: value.to_string(),
@@ -627,7 +677,11 @@ pub const COLOR_SCHEME_KEY: (&str, &str) = ("org.gnome.desktop.interface", "colo
 /// `default` (this is what "GNOME Settings → Appearance" writes: "Default" is
 /// `default`, not `prefer-light`).
 pub fn color_scheme_value(dark: bool) -> &'static str {
-    if dark { "prefer-dark" } else { "default" }
+    if dark {
+        "prefer-dark"
+    } else {
+        "default"
+    }
 }
 
 /// Pantheon: the mode schema and key of the io.elementary.settings-daemon
@@ -636,13 +690,19 @@ pub fn color_scheme_value(dark: bool) -> &'static str {
 /// value to AccountsService (Gala, the panel and elementary programs take the
 /// mode from there) and to [`COLOR_SCHEME_KEY`]; writing the single GNOME key
 /// left the shell light, and on a dark mode schedule the service reverted it.
-pub const PANTHEON_COLOR_SCHEME_KEY: (&str, &str) =
-    ("io.elementary.settings-daemon.prefers-color-scheme", "color-scheme");
+pub const PANTHEON_COLOR_SCHEME_KEY: (&str, &str) = (
+    "io.elementary.settings-daemon.prefers-color-scheme",
+    "color-scheme",
+);
 
 /// The [`PANTHEON_COLOR_SCHEME_KEY`] value: "Default" (light) in elementary is
 /// `no-preference`.
 pub fn pantheon_color_scheme_value(dark: bool) -> &'static str {
-    if dark { "prefer-dark" } else { "no-preference" }
+    if dark {
+        "prefer-dark"
+    } else {
+        "no-preference"
+    }
 }
 
 /// Whether a GTK theme is dark. First — the window background color from its
@@ -674,8 +734,11 @@ pub fn gtk_css_local_imports(css: &str) -> Vec<String> {
                 .take_while(|c| !matches!(c, '"' | '\'' | ')' | ';'))
                 .collect();
             let name = name.trim().to_string();
-            (!name.is_empty() && !name.contains(':') && !name.starts_with('/') && !name.contains(".."))
-                .then_some(name)
+            (!name.is_empty()
+                && !name.contains(':')
+                && !name.starts_with('/')
+                && !name.contains(".."))
+            .then_some(name)
         })
         .collect()
 }
@@ -685,9 +748,13 @@ pub fn gtk_css_local_imports(css: &str) -> Vec<String> {
 fn gtk_css_window_bg(css: &str) -> Option<(u8, u8, u8)> {
     let mut colors: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
     for line in css.lines() {
-        let Some(rest) = line.trim().strip_prefix("@define-color") else { continue };
+        let Some(rest) = line.trim().strip_prefix("@define-color") else {
+            continue;
+        };
         let mut parts = rest.trim().splitn(2, char::is_whitespace);
-        let (Some(name), Some(value)) = (parts.next(), parts.next()) else { continue };
+        let (Some(name), Some(value)) = (parts.next(), parts.next()) else {
+            continue;
+        };
         let value = value.trim().trim_end_matches(';').trim();
         colors.entry(name).or_insert(value);
     }
@@ -714,11 +781,19 @@ pub fn apply_gtk_plan_scheme(
         return deepin_plan("gtk");
     }
     let mut plan = apply_gtk_plan_steps(theme, de, home, xdg_config_home);
-    let gnome_schema = resolve_schemas(de).role("gtk").is_some_and(|(s, _)| s == COLOR_SCHEME_KEY.0);
+    let gnome_schema = resolve_schemas(de)
+        .role("gtk")
+        .is_some_and(|(s, _)| s == COLOR_SCHEME_KEY.0);
     if let (Some(dark), true) = (dark, gnome_schema) {
         // Only if the theme was written; doesn't affect ok.
         plan.steps.push(ApplyStep::IfOk(cmd(
-            &["gsettings", "set", COLOR_SCHEME_KEY.0, COLOR_SCHEME_KEY.1, color_scheme_value(dark)],
+            &[
+                "gsettings",
+                "set",
+                COLOR_SCHEME_KEY.0,
+                COLOR_SCHEME_KEY.1,
+                color_scheme_value(dark),
+            ],
             None,
         )));
         if de == "pantheon" {
@@ -726,7 +801,10 @@ pub fn apply_gtk_plan_scheme(
             // simply fails; it doesn't affect ok.
             plan.steps.push(ApplyStep::IfOk(cmd(
                 &[
-                    "gsettings", "set", PANTHEON_COLOR_SCHEME_KEY.0, PANTHEON_COLOR_SCHEME_KEY.1,
+                    "gsettings",
+                    "set",
+                    PANTHEON_COLOR_SCHEME_KEY.0,
+                    PANTHEON_COLOR_SCHEME_KEY.1,
                     pantheon_color_scheme_value(dark),
                 ],
                 None,
@@ -736,12 +814,7 @@ pub fn apply_gtk_plan_scheme(
     plan
 }
 
-fn apply_gtk_plan_steps(
-    theme: &str,
-    de: &str,
-    home: &str,
-    xdg_config_home: Option<&str>,
-) -> Plan {
+fn apply_gtk_plan_steps(theme: &str, de: &str, home: &str, xdg_config_home: Option<&str>) -> Plan {
     let mut steps = Vec::new();
     match resolve_schemas(de) {
         s @ Schemas::Gsettings(_) => {
@@ -755,15 +828,35 @@ fn apply_gtk_plan_steps(
         Schemas::NonGsettings => {
             if de == "xfce" {
                 steps.push(ApplyStep::Primary(cmd(
-                    &["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-s", theme],
+                    &[
+                        "xfconf-query",
+                        "-c",
+                        "xsettings",
+                        "-p",
+                        "/Net/ThemeName",
+                        "-s",
+                        theme,
+                    ],
                     None,
                 )));
             } else if de == "kde" {
                 for v in ["gtk-3.0", "gtk-4.0"] {
-                    steps.push(gtk_ini_step(home, xdg_config_home, v, "gtk-theme-name", theme));
+                    steps.push(gtk_ini_step(
+                        home,
+                        xdg_config_home,
+                        v,
+                        "gtk-theme-name",
+                        theme,
+                    ));
                 }
                 steps.push(ApplyStep::BestEffort(cmd(
-                    &["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", theme],
+                    &[
+                        "gsettings",
+                        "set",
+                        "org.gnome.desktop.interface",
+                        "gtk-theme",
+                        theme,
+                    ],
                     None,
                 )));
                 // The Plasma `gtkconfig` module (kded) hands the GTK theme to
@@ -775,8 +868,13 @@ fn apply_gtk_plan_steps(
                 // fails, the files above are already written.
                 steps.push(ApplyStep::BestEffort(cmd(
                     &[
-                        "dbus-send", "--session", "--print-reply", "--dest=org.kde.GtkConfig",
-                        "/GtkConfig", "org.kde.GtkConfig.setGtkTheme", &format!("string:{theme}"),
+                        "dbus-send",
+                        "--session",
+                        "--print-reply",
+                        "--dest=org.kde.GtkConfig",
+                        "/GtkConfig",
+                        "org.kde.GtkConfig.setGtkTheme",
+                        &format!("string:{theme}"),
                     ],
                     Some(10),
                 )));
@@ -789,11 +887,20 @@ fn apply_gtk_plan_steps(
     // xsettingsd, GTK programs on LXQt read exactly the file — it is authoritative.
     if is_generic_wm(de) || de == "lxqt" {
         for v in ["gtk-3.0", "gtk-4.0"] {
-            steps.push(gtk_ini_step(home, xdg_config_home, v, "gtk-theme-name", theme));
+            steps.push(gtk_ini_step(
+                home,
+                xdg_config_home,
+                v,
+                "gtk-theme-name",
+                theme,
+            ));
         }
         steps.push(ApplyStep::ForceOk);
     }
-    Plan { steps, history_kind: "gtk" }
+    Plan {
+        steps,
+        history_kind: "gtk",
+    }
 }
 
 /// Port of `apply_icon_theme`. `valid` is the result of [`is_valid_icon_theme`]
@@ -829,7 +936,15 @@ pub fn apply_icon_plan_xdg(
         Schemas::NonGsettings => {
             if de == "xfce" {
                 steps.push(ApplyStep::Primary(cmd(
-                    &["xfconf-query", "-c", "xsettings", "-p", "/Net/IconThemeName", "-s", theme],
+                    &[
+                        "xfconf-query",
+                        "-c",
+                        "xsettings",
+                        "-p",
+                        "/Net/IconThemeName",
+                        "-s",
+                        theme,
+                    ],
                     None,
                 )));
             } else if de == "kde" {
@@ -841,13 +956,26 @@ pub fn apply_icon_plan_xdg(
                 // `org.gnome.desktop.interface icon-theme` changed at once).
                 steps.push(ApplyStep::Primary(cmd(
                     &[
-                        "kwriteconfig6", "--file", "kdeglobals", "--group", "Icons", "--key", "Theme",
-                        "--notify", theme,
+                        "kwriteconfig6",
+                        "--file",
+                        "kdeglobals",
+                        "--group",
+                        "Icons",
+                        "--key",
+                        "Theme",
+                        "--notify",
+                        theme,
                     ],
                     None,
                 )));
                 steps.push(ApplyStep::IfOk(cmd(
-                    &["dbus-send", "--type=signal", "/KIconLoader", "org.kde.KIconLoader.iconChanged", "int32:0"],
+                    &[
+                        "dbus-send",
+                        "--type=signal",
+                        "/KIconLoader",
+                        "org.kde.KIconLoader.iconChanged",
+                        "int32:0",
+                    ],
                     None,
                 )));
             }
@@ -865,7 +993,13 @@ pub fn apply_icon_plan_xdg(
     }
     // On any DE — gtk-3.0 and gtk-4.0 settings.ini.
     for v in ["gtk-3.0", "gtk-4.0"] {
-        steps.push(gtk_ini_step(home, xdg_config_home, v, "gtk-icon-theme-name", theme));
+        steps.push(gtk_ini_step(
+            home,
+            xdg_config_home,
+            v,
+            "gtk-icon-theme-name",
+            theme,
+        ));
     }
     // For tiling WMs and LXQt the files are authoritative, not gsettings: without
     // dconf it fails, and previously `ForceOk` stood AFTER the "if ok" writes — qt6ct
@@ -877,7 +1011,14 @@ pub fn apply_icon_plan_xdg(
         // The Qt part of LXQt (panel, pcmanfm-qt, lxqt-*) takes icons from its
         // `lxqt.conf [General] icon_theme` — lxqt-config-appearance writes there too,
         // and LXQt picks up the file on the fly. gsettings above is only for GTK.
-        steps.push(lxqt_ini_step(home, xdg_config_home, "lxqt.conf", "[General]", "icon_theme", theme));
+        steps.push(lxqt_ini_step(
+            home,
+            xdg_config_home,
+            "lxqt.conf",
+            "[General]",
+            "icon_theme",
+            theme,
+        ));
     }
     let cfg = crate::utils::config_home(xdg_config_home, home);
     if de != "kde" {
@@ -908,7 +1049,10 @@ pub fn apply_icon_plan_xdg(
             keep_existing: false,
         });
     }
-    Some(Plan { steps, history_kind: "icons" })
+    Some(Plan {
+        steps,
+        history_kind: "icons",
+    })
 }
 
 /// The `cosmic-config` key with the libcosmic icon theme — a path from
@@ -926,15 +1070,25 @@ pub fn cosmic_ron_string(value: &str) -> Option<String> {
     if value.is_empty() || value.chars().any(char::is_control) {
         return None;
     }
-    Some(format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\"")))
+    Some(format!(
+        "\"{}\"",
+        value.replace('\\', "\\\\").replace('"', "\\\"")
+    ))
 }
 
 /// Step that writes the icon theme into the COSMIC key ([`COSMIC_TK_ICON_THEME_REL`]).
-fn cosmic_icon_theme_step(theme: &str, home: &str, xdg_config_home: Option<&str>) -> Option<ApplyStep> {
+fn cosmic_icon_theme_step(
+    theme: &str,
+    home: &str,
+    xdg_config_home: Option<&str>,
+) -> Option<ApplyStep> {
     let content = cosmic_ron_string(theme)?;
     let cfg = crate::utils::config_home(xdg_config_home, home);
     let path = format!("{cfg}/{COSMIC_TK_ICON_THEME_REL}");
-    let dir = path.rsplit_once('/').map(|(d, _)| d.to_string()).unwrap_or_default();
+    let dir = path
+        .rsplit_once('/')
+        .map(|(d, _)| d.to_string())
+        .unwrap_or_default();
     Some(ApplyStep::WriteSetsOk { dir, path, content })
 }
 
@@ -1151,7 +1305,9 @@ pub struct CursorReport {
 pub fn wm_safe_theme_name(theme: &str) -> bool {
     !theme.is_empty()
         && !theme.starts_with('-')
-        && !theme.chars().any(|c| c.is_control() || matches!(c, '"' | '\\' | ',' | '\'' | '$' | '`'))
+        && !theme
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '"' | '\\' | ',' | '\'' | '$' | '`'))
 }
 
 /// Theme name in a sway command: in quotes if it contains a space.
@@ -1172,7 +1328,10 @@ fn sway_quote(theme: &str) -> String {
 /// on a path with a space, an apostrophe and `$`.
 pub fn sway_path(path: &str) -> String {
     // Letters of any alphabet (`~/Загрузки`) are touched by neither sway nor wordexp.
-    if path.chars().all(|c| c.is_alphanumeric() || "/._-+".contains(c)) {
+    if path
+        .chars()
+        .all(|c| c.is_alphanumeric() || "/._-+".contains(c))
+    {
         return path.to_string();
     }
     let words = format!("'{}'", path.replace('\'', "'\\''"));
@@ -1205,7 +1364,9 @@ fn wm_config_file(
             )
         }
         WmSyntax::Kdl => {
-            let size = size.map(|s| format!("    xcursor-size {s}\n")).unwrap_or_default();
+            let size = size
+                .map(|s| format!("    xcursor-size {s}\n"))
+                .unwrap_or_default();
             let name = own_path.rsplit('/').next().unwrap_or(&own_path).to_string();
             (
                 format!("{head}cursor {{\n    xcursor-theme \"{theme}\"\n{size}}}\n"),
@@ -1230,12 +1391,20 @@ fn wm_config_file(
             let mut body =
                 format!("{head}env = XCURSOR_THEME,{theme}\nenv = HYPRCURSOR_THEME,{theme}\n");
             if let Some(s) = size {
-                body.push_str(&format!("env = XCURSOR_SIZE,{s}\nenv = HYPRCURSOR_SIZE,{s}\n"));
+                body.push_str(&format!(
+                    "env = XCURSOR_SIZE,{s}\nenv = HYPRCURSOR_SIZE,{s}\n"
+                ));
             }
             (body, format!("source = {own_path}"))
         }
     };
-    WmConfigFile { path, syntax, own_path, own_content, include_line }
+    WmConfigFile {
+        path,
+        syntax,
+        own_path,
+        own_content,
+        include_line,
+    }
 }
 
 /// Plan for writing the cursor into the compositor config (see [`WmConfigPlan`]).
@@ -1254,11 +1423,22 @@ pub fn wm_cursor_config_plan(
             wm,
             // sway(1) search order: ~/.sway/config, $XDG_CONFIG_HOME/sway/config.
             candidates: vec![
-                file(WmSyntax::Sway, format!("{home}/.sway/config"), format!("{home}/.sway/rexon-cursor.conf")),
-                file(WmSyntax::Sway, format!("{cfg}/sway/config"), format!("{cfg}/sway/rexon-cursor.conf")),
+                file(
+                    WmSyntax::Sway,
+                    format!("{home}/.sway/config"),
+                    format!("{home}/.sway/rexon-cursor.conf"),
+                ),
+                file(
+                    WmSyntax::Sway,
+                    format!("{cfg}/sway/config"),
+                    format!("{cfg}/sway/rexon-cursor.conf"),
+                ),
             ],
             foreign: vec![format!("{home}/.i3/config"), format!("{cfg}/i3/config")],
-            seed: Some(WmSeed { from: "/etc/sway/config".into(), candidate: 1 }),
+            seed: Some(WmSeed {
+                from: "/etc/sway/config".into(),
+                candidate: 1,
+            }),
             validate: vec!["sway".into(), "--validate".into(), "--config".into()],
             min_version: None,
         },
@@ -1281,12 +1461,24 @@ pub fn wm_cursor_config_plan(
             wm,
             // Hyprland 0.56: hyprland.lua if it exists, otherwise hyprland.conf.
             candidates: vec![
-                file(WmSyntax::HyprLua, format!("{cfg}/hypr/hyprland.lua"), format!("{cfg}/hypr/rexon-cursor.lua")),
-                file(WmSyntax::HyprConf, format!("{cfg}/hypr/hyprland.conf"), format!("{cfg}/hypr/rexon-cursor.conf")),
+                file(
+                    WmSyntax::HyprLua,
+                    format!("{cfg}/hypr/hyprland.lua"),
+                    format!("{cfg}/hypr/rexon-cursor.lua"),
+                ),
+                file(
+                    WmSyntax::HyprConf,
+                    format!("{cfg}/hypr/hyprland.conf"),
+                    format!("{cfg}/hypr/rexon-cursor.conf"),
+                ),
             ],
             foreign: Vec::new(),
             seed: None,
-            validate: vec!["Hyprland".into(), "--verify-config".into(), "--config".into()],
+            validate: vec![
+                "Hyprland".into(),
+                "--verify-config".into(),
+                "--config".into(),
+            ],
             min_version: None,
         },
     }
@@ -1294,12 +1486,18 @@ pub fn wm_cursor_config_plan(
 
 /// The "year.month" version from the `niri --version` output (`niri 26.04 (8ed0da4)`).
 pub fn parse_wm_version(out: &str) -> Option<(u32, u32)> {
-    let word = out.split_whitespace().find(|w| w.chars().next().is_some_and(|c| c.is_ascii_digit()))?;
+    let word = out
+        .split_whitespace()
+        .find(|w| w.chars().next().is_some_and(|c| c.is_ascii_digit()))?;
     let mut parts = word.split('.');
     let major = parts.next()?.parse().ok()?;
     let minor = parts
         .next()
-        .map(|m| m.chars().take_while(char::is_ascii_digit).collect::<String>())
+        .map(|m| {
+            m.chars()
+                .take_while(char::is_ascii_digit)
+                .collect::<String>()
+        })
         .and_then(|m| m.parse().ok())
         .unwrap_or(0);
     Some((major, minor))
@@ -1350,7 +1548,10 @@ pub fn remove_managed_block(existing: &str, comment: &str, tag: &str) -> String 
         return existing.to_string();
     }
     let before = &existing[..b];
-    let before = before.strip_suffix("\n\n").map(|s| format!("{s}\n")).unwrap_or_else(|| before.to_string());
+    let before = before
+        .strip_suffix("\n\n")
+        .map(|s| format!("{s}\n"))
+        .unwrap_or_else(|| before.to_string());
     let after = &existing[e + end.len()..];
     let after = after.strip_prefix('\n').unwrap_or(after);
     format!("{before}{after}")
@@ -1400,24 +1601,50 @@ pub fn apply_cursor_plan_sized(
                 // For tiling WMs gsettings is only a hint for GTK programs via the
                 // portal; without dconf it fails, and the compositor's cursor
                 // doesn't depend on it. It doesn't decide.
-                steps.push(if generic { ApplyStep::BestEffort(set_theme) } else { ApplyStep::Primary(set_theme) });
+                steps.push(if generic {
+                    ApplyStep::BestEffort(set_theme)
+                } else {
+                    ApplyStep::Primary(set_theme)
+                });
                 if let Some(n) = &size_s {
                     // The size is in the same schema as the theme (for MATE it is
                     // `org.mate.peripherals-mouse`, not interface).
-                    steps.push(ApplyStep::BestEffort(cmd(&["gsettings", "set", schema, "cursor-size", n], None)));
+                    steps.push(ApplyStep::BestEffort(cmd(
+                        &["gsettings", "set", schema, "cursor-size", n],
+                        None,
+                    )));
                 }
             }
         }
         Schemas::NonGsettings => {
             if de == "xfce" {
                 steps.push(ApplyStep::Primary(cmd(
-                    &["xfconf-query", "-c", "xsettings", "-p", "/Gtk/CursorThemeName", "-s", theme],
+                    &[
+                        "xfconf-query",
+                        "-c",
+                        "xsettings",
+                        "-p",
+                        "/Gtk/CursorThemeName",
+                        "-s",
+                        theme,
+                    ],
                     None,
                 )));
                 if let Some(n) = &size_s {
                     // `-n -t int`: the property may not exist yet (the size was never changed).
                     steps.push(ApplyStep::BestEffort(cmd(
-                        &["xfconf-query", "-c", "xsettings", "-p", "/Gtk/CursorThemeSize", "-n", "-t", "int", "-s", n],
+                        &[
+                            "xfconf-query",
+                            "-c",
+                            "xsettings",
+                            "-p",
+                            "/Gtk/CursorThemeSize",
+                            "-n",
+                            "-t",
+                            "int",
+                            "-s",
+                            n,
+                        ],
                         None,
                     )));
                 }
@@ -1428,16 +1655,43 @@ pub fn apply_cursor_plan_sized(
                 };
                 steps.push(ApplyStep::Primary(primary));
                 steps.push(ApplyStep::IfNotOk(cmd(
-                    &["kwriteconfig6", "--file", "kcminputrc", "--group", "Mouse", "--key", "cursorTheme", theme],
+                    &[
+                        "kwriteconfig6",
+                        "--file",
+                        "kcminputrc",
+                        "--group",
+                        "Mouse",
+                        "--key",
+                        "cursorTheme",
+                        theme,
+                    ],
                     None,
                 )));
                 steps.push(ApplyStep::IfNotOk(cmd(
-                    &["kwriteconfig6", "--file", "kdeglobals", "--group", "Mouse", "--key", "cursorTheme", theme],
+                    &[
+                        "kwriteconfig6",
+                        "--file",
+                        "kdeglobals",
+                        "--group",
+                        "Mouse",
+                        "--key",
+                        "cursorTheme",
+                        theme,
+                    ],
                     None,
                 )));
                 if let Some(n) = &size_s {
                     steps.push(ApplyStep::IfOk(cmd(
-                        &["kwriteconfig6", "--file", "kcminputrc", "--group", "Mouse", "--key", "cursorSize", n],
+                        &[
+                            "kwriteconfig6",
+                            "--file",
+                            "kcminputrc",
+                            "--group",
+                            "Mouse",
+                            "--key",
+                            "cursorSize",
+                            n,
+                        ],
                         None,
                     )));
                 }
@@ -1446,9 +1700,21 @@ pub fn apply_cursor_plan_sized(
     }
     // On any DE — gtk-3.0 and gtk-4.0 settings.ini.
     for v in ["gtk-3.0", "gtk-4.0"] {
-        steps.push(gtk_ini_step(home, xdg_config_home, v, "gtk-cursor-theme-name", theme));
+        steps.push(gtk_ini_step(
+            home,
+            xdg_config_home,
+            v,
+            "gtk-cursor-theme-name",
+            theme,
+        ));
         if let Some(n) = &size_s {
-            steps.push(gtk_ini_step(home, xdg_config_home, v, "gtk-cursor-theme-size", n));
+            steps.push(gtk_ini_step(
+                home,
+                xdg_config_home,
+                v,
+                "gtk-cursor-theme-size",
+                n,
+            ));
         }
     }
     if de == "lxqt" {
@@ -1456,9 +1722,23 @@ pub fn apply_cursor_plan_sized(
         // lxqt-config-appearance and lxqt-config-input, read by lxqt-session at
         // login): the cursor of the whole session changes after re-login.
         steps.push(ApplyStep::ForceOk);
-        steps.push(lxqt_ini_step(home, xdg_config_home, "session.conf", "[Mouse]", "cursor_theme", theme));
+        steps.push(lxqt_ini_step(
+            home,
+            xdg_config_home,
+            "session.conf",
+            "[Mouse]",
+            "cursor_theme",
+            theme,
+        ));
         if let Some(n) = &size_s {
-            steps.push(lxqt_ini_step(home, xdg_config_home, "session.conf", "[Mouse]", "cursor_size", n));
+            steps.push(lxqt_ini_step(
+                home,
+                xdg_config_home,
+                "session.conf",
+                "[Mouse]",
+                "cursor_size",
+                n,
+            ));
         }
     }
     // Environment variables — for everyone except KDE: Plasma sets XCURSOR_* from
@@ -1471,9 +1751,17 @@ pub fn apply_cursor_plan_sized(
             cursor_env_content(theme, size),
         );
         steps.push(if generic {
-            ApplyStep::WriteSetsOk { dir: env.0, path: env.1, content: env.2 }
+            ApplyStep::WriteSetsOk {
+                dir: env.0,
+                path: env.1,
+                content: env.2,
+            }
         } else {
-            ApplyStep::WriteIfOk { dir: env.0, path: env.1, content: env.2 }
+            ApplyStep::WriteIfOk {
+                dir: env.0,
+                path: env.1,
+                content: env.2,
+            }
         });
     }
     if de.eq_ignore_ascii_case("river") {
@@ -1495,7 +1783,10 @@ pub fn apply_cursor_plan_sized(
         // without it Wayfire takes the `default` theme, i.e. `~/.icons/default`.
         // Which of the two files it reads is decided by whether
         // `wayfire/wayfire.ini` exists — the existing one is edited.
-        for path in [format!("{cfg}/wayfire/wayfire.ini"), format!("{cfg}/wayfire.ini")] {
+        for path in [
+            format!("{cfg}/wayfire/wayfire.ini"),
+            format!("{cfg}/wayfire.ini"),
+        ] {
             let mut keys = vec![("cursor_theme", theme.to_string())];
             if let Some(n) = &size_s {
                 keys.push(("cursor_size", n.clone()));
@@ -1525,7 +1816,10 @@ pub fn apply_cursor_plan_sized(
                 steps.push(ApplyStep::Live(cmd(&argv, Some(5))));
             }
             CursorWm::Hyprland => {
-                steps.push(ApplyStep::HyprctlCursor { theme: theme.to_string(), size: size_s.clone() });
+                steps.push(ApplyStep::HyprctlCursor {
+                    theme: theme.to_string(),
+                    size: size_s.clone(),
+                });
             }
             // niri rereads the config itself — no separate command needed.
             // Since 25.11 (ever since there is `include`) its watcher checks
@@ -1536,7 +1830,13 @@ pub fn apply_cursor_plan_sized(
         }
         // And for good — in the compositor config.
         if wm_safe_theme_name(theme) {
-            steps.push(ApplyStep::WmConfig(wm_cursor_config_plan(wm, theme, size, home, xdg_config_home)));
+            steps.push(ApplyStep::WmConfig(wm_cursor_config_plan(
+                wm,
+                theme,
+                size,
+                home,
+                xdg_config_home,
+            )));
         }
     }
     // Final: with ok — ~/.icons/default/index.theme (the `default` theme, taken by
@@ -1548,7 +1848,10 @@ pub fn apply_cursor_plan_sized(
         content: format!("[Icon Theme]\nInherits={theme}\n"),
         dir,
     });
-    Some(Plan { steps, history_kind: "cursor" })
+    Some(Plan {
+        steps,
+        history_kind: "cursor",
+    })
 }
 
 /// Restore the desktop's standard cursor — the one named by
@@ -1576,11 +1879,19 @@ pub fn standard_cursor_plan(
     if is_generic_wm(de) {
         return None;
     }
-    let s @ Schemas::Gsettings(_) = resolve_schemas(de) else { return None };
+    let s @ Schemas::Gsettings(_) = resolve_schemas(de) else {
+        return None;
+    };
     let (schema, key) = s.role("cursor")?;
-    let mut steps = vec![ApplyStep::Primary(cmd(&["gsettings", "reset", schema, key], None))];
+    let mut steps = vec![ApplyStep::Primary(cmd(
+        &["gsettings", "reset", schema, key],
+        None,
+    ))];
     if let Some(n) = size {
-        steps.push(ApplyStep::BestEffort(cmd(&["gsettings", "set", schema, "cursor-size", &n.to_string()], None)));
+        steps.push(ApplyStep::BestEffort(cmd(
+            &["gsettings", "set", schema, "cursor-size", &n.to_string()],
+            None,
+        )));
     }
     for v in ["gtk-3.0", "gtk-4.0"] {
         steps.push(ApplyStep::GtkIniUnsetIfOk {
@@ -1589,8 +1900,13 @@ pub fn standard_cursor_plan(
         });
     }
     let cfg = crate::utils::config_home(xdg_config_home, home);
-    steps.push(ApplyStep::RemoveIfOk { path: format!("{cfg}/environment.d/{CURSOR_ENV_FILE}") });
-    Some(Plan { steps, history_kind: "cursor" })
+    steps.push(ApplyStep::RemoveIfOk {
+        path: format!("{cfg}/environment.d/{CURSOR_ENV_FILE}"),
+    });
+    Some(Plan {
+        steps,
+        history_kind: "cursor",
+    })
 }
 
 /// What to tell the person after applying the cursor — the truth about where it
@@ -1652,7 +1968,9 @@ pub fn cursor_apply_message(de: &str, report: &CursorReport) -> String {
     }
     match de.to_lowercase().as_str() {
         "kde" => tr("Cursor applied"),
-        "lxqt" => tr("Cursor applied. LXQt switches the whole session to it after you log in again."),
+        "lxqt" => {
+            tr("Cursor applied. LXQt switches the whole session to it after you log in again.")
+        }
         // The compositor's live command succeeded (river: `riverctl xcursor-theme`)
         // — its own pointer changed too.
         d if is_generic_wm(d) && report.live == Some(true) => {
@@ -1676,7 +1994,11 @@ pub enum CursorQuery {
     /// A command; the answer is its output without quotes and spaces.
     Cmd(Cmd),
     /// An ini file key (`section` without brackets).
-    Ini { path: String, section: String, key: String },
+    Ini {
+        path: String,
+        section: String,
+        key: String,
+    },
     /// A variable from an `environment.d` file.
     EnvFile { path: String, key: String },
     /// A process environment variable.
@@ -1684,7 +2006,12 @@ pub enum CursorQuery {
 }
 
 /// Where to get the current cursor theme (`size == false`) or size (`true`).
-pub fn cursor_queries(de: &str, home: &str, xdg_config_home: Option<&str>, size: bool) -> Vec<CursorQuery> {
+pub fn cursor_queries(
+    de: &str,
+    home: &str,
+    xdg_config_home: Option<&str>,
+    size: bool,
+) -> Vec<CursorQuery> {
     let cfg = crate::utils::config_home(xdg_config_home, home);
     let ini = |path: String, section: &str, key: &str| CursorQuery::Ini {
         path,
@@ -1693,44 +2020,87 @@ pub fn cursor_queries(de: &str, home: &str, xdg_config_home: Option<&str>, size:
     };
     let env_file = CursorQuery::EnvFile {
         path: format!("{cfg}/environment.d/{CURSOR_ENV_FILE}"),
-        key: if size { "XCURSOR_SIZE" } else { "XCURSOR_THEME" }.into(),
+        key: if size {
+            "XCURSOR_SIZE"
+        } else {
+            "XCURSOR_THEME"
+        }
+        .into(),
     };
-    let env = CursorQuery::Env(if size { "XCURSOR_SIZE" } else { "XCURSOR_THEME" }.into());
+    let env = CursorQuery::Env(
+        if size {
+            "XCURSOR_SIZE"
+        } else {
+            "XCURSOR_THEME"
+        }
+        .into(),
+    );
     let gs = |schema: &str| {
         CursorQuery::Cmd(cmd(
-            &["gsettings", "get", schema, if size { "cursor-size" } else { "cursor-theme" }],
+            &[
+                "gsettings",
+                "get",
+                schema,
+                if size { "cursor-size" } else { "cursor-theme" },
+            ],
             Some(5),
         ))
     };
     let mut out = Vec::new();
     match resolve_schemas(de) {
         Schemas::NonGsettings if de == "kde" => {
-            out.push(ini(format!("{cfg}/kcminputrc"), "Mouse", if size { "cursorSize" } else { "cursorTheme" }));
+            out.push(ini(
+                format!("{cfg}/kcminputrc"),
+                "Mouse",
+                if size { "cursorSize" } else { "cursorTheme" },
+            ));
             out.push(env);
             return out;
         }
         Schemas::NonGsettings if de == "deepin" => {
-            let key = if size { crate::dde::CURSOR_SIZE } else { crate::dde::CURSOR_THEME };
-            out.push(CursorQuery::Cmd(Cmd { argv: crate::dde::dconfig_get_argv(key), timeout: Some(5) }));
+            let key = if size {
+                crate::dde::CURSOR_SIZE
+            } else {
+                crate::dde::CURSOR_THEME
+            };
+            out.push(CursorQuery::Cmd(Cmd {
+                argv: crate::dde::dconfig_get_argv(key),
+                timeout: Some(5),
+            }));
             // The appearance service also writes the cursor into the GTK settings.ini.
             out.push(ini(
                 gtk_ini_path(home, xdg_config_home, "gtk-3.0"),
                 "Settings",
-                if size { "gtk-cursor-theme-size" } else { "gtk-cursor-theme-name" },
+                if size {
+                    "gtk-cursor-theme-size"
+                } else {
+                    "gtk-cursor-theme-name"
+                },
             ));
         }
         Schemas::NonGsettings => {
             out.push(CursorQuery::Cmd(cmd(
                 &[
-                    "xfconf-query", "-c", "xsettings", "-p",
-                    if size { "/Gtk/CursorThemeSize" } else { "/Gtk/CursorThemeName" },
+                    "xfconf-query",
+                    "-c",
+                    "xsettings",
+                    "-p",
+                    if size {
+                        "/Gtk/CursorThemeSize"
+                    } else {
+                        "/Gtk/CursorThemeName"
+                    },
                 ],
                 Some(5),
             )));
         }
         s @ Schemas::Gsettings(_) => {
             if de == "lxqt" {
-                out.push(ini(format!("{cfg}/lxqt/session.conf"), "Mouse", if size { "cursor_size" } else { "cursor_theme" }));
+                out.push(ini(
+                    format!("{cfg}/lxqt/session.conf"),
+                    "Mouse",
+                    if size { "cursor_size" } else { "cursor_theme" },
+                ));
             }
             if is_generic_wm(de) {
                 // The last choice made in Rexon — the same one is in the compositor
@@ -1745,7 +2115,11 @@ pub fn cursor_queries(de: &str, home: &str, xdg_config_home: Option<&str>, size:
     out.push(env_file);
     out.push(env);
     if !size {
-        out.push(ini(format!("{}/.icons/default/index.theme", home.trim_end_matches('/')), "Icon Theme", "Inherits"));
+        out.push(ini(
+            format!("{}/.icons/default/index.theme", home.trim_end_matches('/')),
+            "Icon Theme",
+            "Inherits",
+        ));
     }
     out
 }
@@ -1754,7 +2128,10 @@ pub fn cursor_queries(de: &str, home: &str, xdg_config_home: Option<&str>, size:
 /// type (`uint32 24`). Empty — `None`.
 pub fn clean_cursor_value(raw: &str) -> Option<String> {
     let v = raw.trim();
-    let v = v.strip_prefix("uint32 ").or_else(|| v.strip_prefix("int32 ")).unwrap_or(v);
+    let v = v
+        .strip_prefix("uint32 ")
+        .or_else(|| v.strip_prefix("int32 "))
+        .unwrap_or(v);
     let v = v.trim().trim_matches(|c| c == '\'' || c == '"').trim();
     if v.is_empty() {
         None
@@ -1796,7 +2173,10 @@ pub fn env_file_key_value(content: &str, key: &str) -> Option<String> {
 
 /// Cursor size from a source's answer — only reasonable numbers.
 pub fn parse_cursor_size(raw: &str) -> Option<u32> {
-    clean_cursor_value(raw)?.parse::<u32>().ok().filter(|n| (8..=512).contains(n))
+    clean_cursor_value(raw)?
+        .parse::<u32>()
+        .ok()
+        .filter(|n| (8..=512).contains(n))
 }
 
 /// argv of the two `hyprctl` calls with a known size — the expansion of
@@ -1805,13 +2185,29 @@ pub fn parse_cursor_size(raw: &str) -> Option<u32> {
 pub fn hyprctl_cursor_cmds(theme: &str, size: &str) -> [Cmd; 2] {
     [
         cmd(&["hyprctl", "setcursor", theme, size], None),
-        cmd(&["hyprctl", "keyword", "env", &format!("XCURSOR_THEME,{theme}")], None),
+        cmd(
+            &[
+                "hyprctl",
+                "keyword",
+                "env",
+                &format!("XCURSOR_THEME,{theme}"),
+            ],
+            None,
+        ),
     ]
 }
 
 /// argv for reading the cursor size — part of [`ApplyStep::HyprctlCursor`].
 pub fn cursor_size_get_cmd() -> Cmd {
-    cmd(&["gsettings", "get", "org.gnome.desktop.interface", "cursor-size"], None)
+    cmd(
+        &[
+            "gsettings",
+            "get",
+            "org.gnome.desktop.interface",
+            "cursor-size",
+        ],
+        None,
+    )
 }
 
 // ============================================================================
@@ -1998,7 +2394,10 @@ pub fn kde_kvantum_dirs(home: &str) -> [String; 2] {
 /// The same, honoring `$XDG_CONFIG_HOME`.
 pub fn kde_kvantum_dirs_xdg(xdg_config_home: Option<&str>, home: &str) -> [String; 2] {
     [
-        format!("{}/Kvantum", crate::utils::config_home(xdg_config_home, home)),
+        format!(
+            "{}/Kvantum",
+            crate::utils::config_home(xdg_config_home, home)
+        ),
         "/usr/share/Kvantum".to_string(),
     ]
 }
@@ -2086,16 +2485,52 @@ where
 /// (three `kreadconfig6` calls; the executor reads stdout, `"—"` on empty/error).
 pub fn get_current_kde_cmds() -> [Cmd; 3] {
     [
-        cmd(&["kreadconfig6", "--file", "kdeglobals", "--group", "KDE", "--key", "LookAndFeelPackage"], None),
-        cmd(&["kreadconfig6", "--file", "plasmarc", "--group", "Theme", "--key", "name"], None),
-        cmd(&["kreadconfig6", "--file", "kdeglobals", "--group", "General", "--key", "ColorScheme"], None),
+        cmd(
+            &[
+                "kreadconfig6",
+                "--file",
+                "kdeglobals",
+                "--group",
+                "KDE",
+                "--key",
+                "LookAndFeelPackage",
+            ],
+            None,
+        ),
+        cmd(
+            &[
+                "kreadconfig6",
+                "--file",
+                "plasmarc",
+                "--group",
+                "Theme",
+                "--key",
+                "name",
+            ],
+            None,
+        ),
+        cmd(
+            &[
+                "kreadconfig6",
+                "--file",
+                "kdeglobals",
+                "--group",
+                "General",
+                "--key",
+                "ColorScheme",
+            ],
+            None,
+        ),
     ]
 }
 
 /// Port of `apply_kde_global_theme` (timeout=15, history "kde-global").
 pub fn apply_kde_global_plan(theme: &str) -> Plan {
     Plan {
-        steps: vec![ApplyStep::Primary(cmd(&["plasma-apply-lookandfeel", "-a", theme], Some(15)))],
+        steps: vec![ApplyStep::Primary(cmd(
+            &["plasma-apply-lookandfeel", "-a", theme],
+            Some(15),
+        ))],
         history_kind: "kde-global",
     }
 }
@@ -2227,7 +2662,9 @@ impl LnfPart {
             LnfPart::WindowSwitcher => trc("global theme part", "Task Switcher"),
             LnfPart::SplashScreen => trc("global theme part", "Splash Screen"),
             LnfPart::Wallpaper => trc("global theme part", "Wallpaper"),
-            LnfPart::DesktopLayout | LnfPart::WindowPlacement => trc("global theme part", "Desktop layout"),
+            LnfPart::DesktopLayout | LnfPart::WindowPlacement => {
+                trc("global theme part", "Desktop layout")
+            }
             LnfPart::TitlebarLayout => trc("global theme part", "Titlebar Buttons layout"),
         }
     }
@@ -2240,7 +2677,10 @@ pub fn lnf_mask(parts: &[LnfPart]) -> u32 {
 
 /// Parts of a mask in the [`LnfPart::ALL`] order.
 pub fn lnf_parts_of(mask: u32) -> Vec<LnfPart> {
-    LnfPart::ALL.into_iter().filter(|p| mask & p.bit() != 0).collect()
+    LnfPart::ALL
+        .into_iter()
+        .filter(|p| mask & p.bit() != 0)
+        .collect()
 }
 
 /// What a global theme carries. `appearance` and `layout` — without filling the
@@ -2300,7 +2740,11 @@ const LNF_VALUE_KEYS: &[(&str, &str)] = &[
 
 /// Directory of global theme `theme`: first the user's, then the system one —
 /// the same order as Plasma's. `None` — no such theme.
-pub fn lnf_package_dir(io: &dyn crate::animations::LookIo, home: &str, theme: &str) -> Option<String> {
+pub fn lnf_package_dir(
+    io: &dyn crate::animations::LookIo,
+    home: &str,
+    theme: &str,
+) -> Option<String> {
     if theme.is_empty() || theme.contains('/') {
         return None;
     }
@@ -2326,7 +2770,11 @@ pub fn lnf_contents(io: &dyn crate::animations::LookIo, dir: &str) -> LnfContent
 /// Contents of theme `theme` on machine `io` as Plasma sees them: missing files
 /// come from the fallback package ([`LNF_FALLBACK_PACKAGE`]). `None` — the theme
 /// is not on disk.
-pub fn lnf_contents_live(io: &dyn crate::animations::LookIo, home: &str, theme: &str) -> Option<LnfContents> {
+pub fn lnf_contents_live(
+    io: &dyn crate::animations::LookIo,
+    home: &str,
+    theme: &str,
+) -> Option<LnfContents> {
     let dir = lnf_package_dir(io, home, theme)?;
     let fallback = lnf_package_dir(io, home, LNF_FALLBACK_PACKAGE).filter(|f| *f != dir);
     Some(lnf_contents_with(io, &dir, fallback.as_deref()))
@@ -2340,7 +2788,11 @@ pub fn lnf_contents_live(io: &dyn crate::animations::LookIo, home: &str, theme: 
 /// font in `[kdeglobals][General]` or `[kdeglobals][WM] activeFont`
 /// (and the swapped groups Plasma searches in), splash — `splash/Splash.qml`, layout —
 /// the `layouts` directory, title bar buttons — `layouts/defaults`.
-pub fn lnf_contents_with(io: &dyn crate::animations::LookIo, dir: &str, fallback: Option<&str>) -> LnfContents {
+pub fn lnf_contents_with(
+    io: &dyn crate::animations::LookIo,
+    dir: &str,
+    fallback: Option<&str>,
+) -> LnfContents {
     let contents = format!("{dir}/contents");
     let top = io.list_dir(&contents);
     let has = |name: &str| top.iter().any(|n| n == name);
@@ -2350,16 +2802,24 @@ pub fn lnf_contents_with(io: &dyn crate::animations::LookIo, dir: &str, fallback
     let fb = |rel: &str| fallback.and_then(|f| io.read(&format!("{f}/contents/{rel}")));
     let fb_has = |rel: &str, name: &str| {
         fallback.is_some_and(|f| {
-            let dir = if rel.is_empty() { format!("{f}/contents") } else { format!("{f}/contents/{rel}") };
+            let dir = if rel.is_empty() {
+                format!("{f}/contents")
+            } else {
+                format!("{f}/contents/{rel}")
+            };
             io.list_dir(&dir).iter().any(|n| n == name)
         })
     };
     let pkg_defaults = defaults.clone().or_else(|| fb("defaults"));
     let pkg_layout_defaults = layout_defaults.clone().or_else(|| fb("layouts/defaults"));
     let d = pkg_defaults.as_deref().unwrap_or("");
-    let provides = |group: &str, keys: &[&str]| keys.iter().any(|k| lnf_value(d, group, k).is_some());
+    let provides =
+        |group: &str, keys: &[&str]| keys.iter().any(|k| lnf_value(d, group, k).is_some());
 
-    let own_splash = io.list_dir(&format!("{contents}/splash")).iter().any(|n| n == "Splash.qml");
+    let own_splash = io
+        .list_dir(&format!("{contents}/splash"))
+        .iter()
+        .any(|n| n == "Splash.qml");
     let own_colors = has("colors");
     let mut parts = Vec::new();
     let mut put = |part: LnfPart, on: bool| {
@@ -2367,31 +2827,60 @@ pub fn lnf_contents_with(io: &dyn crate::animations::LookIo, dir: &str, fallback
             parts.push(part);
         }
     };
-    put(LnfPart::SplashScreen, own_splash || fb_has("splash", "Splash.qml"));
-    put(LnfPart::DesktopLayout, has("layouts") || fb_has("", "layouts"));
+    put(
+        LnfPart::SplashScreen,
+        own_splash || fb_has("splash", "Splash.qml"),
+    );
+    put(
+        LnfPart::DesktopLayout,
+        has("layouts") || fb_has("", "layouts"),
+    );
     if let Some(ld) = pkg_layout_defaults.as_deref() {
         put(
             LnfPart::TitlebarLayout,
-            ["ButtonsOnLeft", "ButtonsOnRight"].iter().any(|k| lnf_value(ld, "kwinrc/org.kde.kdecoration2", k).is_some()),
+            ["ButtonsOnLeft", "ButtonsOnRight"]
+                .iter()
+                .any(|k| lnf_value(ld, "kwinrc/org.kde.kdecoration2", k).is_some()),
         );
     }
     if pkg_defaults.is_some() {
         let deco = "kwinrc/org.kde.kdecoration2";
-        put(LnfPart::Colors, provides("kdeglobals/General", &["ColorScheme"]) || own_colors || fb_has("", "colors"));
-        put(LnfPart::WidgetStyle, provides("kdeglobals/KDE", &["widgetStyle"]));
+        put(
+            LnfPart::Colors,
+            provides("kdeglobals/General", &["ColorScheme"]) || own_colors || fb_has("", "colors"),
+        );
+        put(
+            LnfPart::WidgetStyle,
+            provides("kdeglobals/KDE", &["widgetStyle"]),
+        );
         put(LnfPart::Icons, provides("kdeglobals/Icons", &["Theme"]));
         put(LnfPart::PlasmaTheme, provides("plasmarc/Theme", &["name"]));
         put(LnfPart::Wallpaper, provides("Wallpaper", &["Image"]));
-        put(LnfPart::Cursors, provides("kcminputrc/Mouse", &["cursorTheme"]));
-        put(LnfPart::WindowSwitcher, provides("kwinrc/WindowSwitcher", &["LayoutName"]));
-        put(LnfPart::WindowDecoration, provides(deco, &["library", "NoPlugin"]));
+        put(
+            LnfPart::Cursors,
+            provides("kcminputrc/Mouse", &["cursorTheme"]),
+        );
+        put(
+            LnfPart::WindowSwitcher,
+            provides("kwinrc/WindowSwitcher", &["LayoutName"]),
+        );
+        put(
+            LnfPart::WindowDecoration,
+            provides(deco, &["library", "NoPlugin"]),
+        );
         put(LnfPart::BorderSize, provides(deco, &["BorderSize"]));
         // ⭐ Fix: Plasma 6.8 looks for fonts in swapped groups
         // (`[WM] font…`, `[General] activeFont`), but writes from where themes
         // keep them (`[General] font…`, `[WM] activeFont`) — such a theme has no
         // «Fonts» checkbox in Plasma, and the fonts are not applied. Here both
         // places are recognized.
-        let fonts = ["font", "fixed", "smallestReadableFont", "toolBarFont", "menuFont"];
+        let fonts = [
+            "font",
+            "fixed",
+            "smallestReadableFont",
+            "toolBarFont",
+            "menuFont",
+        ];
         put(
             LnfPart::Fonts,
             provides("kdeglobals/WM", &fonts)
@@ -2399,7 +2888,10 @@ pub fn lnf_contents_with(io: &dyn crate::animations::LookIo, dir: &str, fallback
                 || provides("kdeglobals/General", &fonts)
                 || provides("kdeglobals/WM", &["activeFont"]),
         );
-        put(LnfPart::WindowPlacement, provides("kwinrc/Windows", &["Placement"]));
+        put(
+            LnfPart::WindowPlacement,
+            provides("kwinrc/Windows", &["Placement"]),
+        );
     }
     parts.sort_by_key(|p| LnfPart::ALL.iter().position(|q| q == p));
     let values = LNF_VALUE_KEYS
@@ -2410,7 +2902,8 @@ pub fn lnf_contents_with(io: &dyn crate::animations::LookIo, dir: &str, fallback
     // Appearance and layout — by the theme's own files (the "from Breeze"
     // checkbox caption, the tile mark), as before.
     let own = defaults.as_deref().unwrap_or("");
-    let own_provides = |group: &str, keys: &[&str]| keys.iter().any(|k| lnf_value(own, group, k).is_some());
+    let own_provides =
+        |group: &str, keys: &[&str]| keys.iter().any(|k| lnf_value(own, group, k).is_some());
     let appearance = own_splash
         || own_colors
         || own_provides("kdeglobals/General", &["ColorScheme", "activeFont"])
@@ -2420,15 +2913,30 @@ pub fn lnf_contents_with(io: &dyn crate::animations::LookIo, dir: &str, fallback
         || own_provides("Wallpaper", &["Image"])
         || own_provides("kcminputrc/Mouse", &["cursorTheme"])
         || own_provides("kwinrc/WindowSwitcher", &["LayoutName"])
-        || own_provides("kwinrc/org.kde.kdecoration2", &["library", "NoPlugin", "BorderSize"])
-        || own_provides("kdeglobals/WM", &["font", "fixed", "smallestReadableFont", "toolBarFont", "menuFont"])
+        || own_provides(
+            "kwinrc/org.kde.kdecoration2",
+            &["library", "NoPlugin", "BorderSize"],
+        )
+        || own_provides(
+            "kdeglobals/WM",
+            &[
+                "font",
+                "fixed",
+                "smallestReadableFont",
+                "toolBarFont",
+                "menuFont",
+            ],
+        )
         || lnf_mask(&parts) & LNF_APPEARANCE_MASK != 0;
 
     // Buttons, "borderless" and window placement — from the package files (with
     // the fallback), as `KLookAndFeelManager::save` reads them.
     let ld = pkg_layout_defaults.as_deref().unwrap_or("");
     let deco = "kwinrc/org.kde.kdecoration2";
-    let buttons = match (lnf_value(ld, deco, "ButtonsOnLeft"), lnf_value(ld, deco, "ButtonsOnRight")) {
+    let buttons = match (
+        lnf_value(ld, deco, "ButtonsOnLeft"),
+        lnf_value(ld, deco, "ButtonsOnRight"),
+    ) {
         (None, None) => None,
         (l, r) => Some((l.unwrap_or_default(), r.unwrap_or_default())),
     };
@@ -2436,11 +2944,17 @@ pub fn lnf_contents_with(io: &dyn crate::animations::LookIo, dir: &str, fallback
         desktop: lnf_has_desktop_layout(io, dir),
         buttons,
         placement: lnf_value(d, "kwinrc/Windows", "Placement"),
-        borderless: pkg_layout_defaults
-            .as_deref()
-            .map(|t| lnf_value(t, "kwinrc/Windows", "BorderlessMaximizedWindows").unwrap_or_default()),
+        borderless: pkg_layout_defaults.as_deref().map(|t| {
+            lnf_value(t, "kwinrc/Windows", "BorderlessMaximizedWindows").unwrap_or_default()
+        }),
     };
-    LnfContents { appearance, layout, parts, values, own_colors }
+    LnfContents {
+        appearance,
+        layout,
+        parts,
+        values,
+        own_colors,
+    }
 }
 
 /// Whether the theme has its own panel and widget layout — the tile mark
@@ -2450,7 +2964,9 @@ pub fn lnf_contents_with(io: &dyn crate::animations::LookIo, dir: &str, fallback
 /// alone (`layouts/defaults`, this is how a theme saved outside Plasma carries
 /// them) don't count as a panel layout.
 pub fn lnf_has_desktop_layout(io: &dyn crate::animations::LookIo, dir: &str) -> bool {
-    io.list_dir(&format!("{dir}/contents/layouts")).iter().any(|n| n.ends_with(".js"))
+    io.list_dir(&format!("{dir}/contents/layouts"))
+        .iter()
+        .any(|n| n.ends_with(".js"))
 }
 
 /// Tile caption of a theme with its own layout.
@@ -2465,7 +2981,10 @@ pub fn lnf_tile_badge(item_id: &str, install_path: &str) -> String {
     if item_id.starts_with("local:global:")
         && !install_path.is_empty()
         && std::fs::read_dir(std::path::Path::new(install_path).join("contents/layouts"))
-            .map(|d| d.flatten().any(|e| e.file_name().to_string_lossy().ends_with(".js")))
+            .map(|d| {
+                d.flatten()
+                    .any(|e| e.file_name().to_string_lossy().ends_with(".js"))
+            })
             .unwrap_or(false)
     {
         lnf_layout_badge()
@@ -2578,7 +3097,9 @@ pub fn lnf_available_mask(contents: &LnfContents) -> u32 {
 pub fn lnf_part_outside(part: LnfPart, contents: &LnfContents, de: &str) -> Option<String> {
     use crate::de_customization::{de_from_id, De};
     let deepin = de_from_id(de) == Some(De::Deepin);
-    let chameleon = || tr("Deepin programs are drawn by its own Chameleon style, and Rexon does not replace it");
+    let chameleon = || {
+        tr("Deepin programs are drawn by its own Chameleon style, and Rexon does not replace it")
+    };
     match part {
         LnfPart::Colors | LnfPart::WidgetStyle if deepin => Some(chameleon()),
         LnfPart::Colors if contents.value("kdeglobals/General/ColorScheme").is_none() => Some(lnf_own_colors_reason()),
@@ -2611,7 +3132,10 @@ fn lnf_allowed_mask(contents: &LnfContents, de: &str) -> u32 {
     if de == "kde" {
         return u32::MAX;
     }
-    LnfPart::ALL.into_iter().filter(|p| lnf_part_outside(*p, contents, de).is_none()).fold(0, |m, p| m | p.bit())
+    LnfPart::ALL
+        .into_iter()
+        .filter(|p| lnf_part_outside(*p, contents, de).is_none())
+        .fold(0, |m, p| m | p.bit())
 }
 
 /// Parts included by the plan of a Rexon section — the same steps as the
@@ -2622,7 +3146,13 @@ pub fn lnf_section_parts(de: &str) -> &'static [LnfPart] {
     if de == "kde" {
         &[LnfPart::Icons, LnfPart::Cursors]
     } else {
-        &[LnfPart::Colors, LnfPart::WidgetStyle, LnfPart::Icons, LnfPart::Cursors, LnfPart::TitlebarLayout]
+        &[
+            LnfPart::Colors,
+            LnfPart::WidgetStyle,
+            LnfPart::Icons,
+            LnfPart::Cursors,
+            LnfPart::TitlebarLayout,
+        ]
     }
 }
 
@@ -2637,19 +3167,32 @@ pub fn lnf_section_value(contents: &LnfContents, part: LnfPart) -> Option<String
         _ => return None,
     };
     let v = contents.value(key)?;
-    Some(if part == LnfPart::WidgetStyle && v == "breeze" { "Breeze".to_string() } else { v.to_string() })
+    Some(if part == LnfPart::WidgetStyle && v == "breeze" {
+        "Breeze".to_string()
+    } else {
+        v.to_string()
+    })
 }
 
 /// The window for theme `display` with contents `contents` in Plasma.
 /// `plasma_locked` — Plasma widgets are locked (`org.kde.PlasmaShell.immutable`):
 /// then there is no layout checkbox, just as in Plasma.
-pub fn global_question(display: &str, contents: &LnfContents, plasma_locked: bool) -> GlobalQuestion {
+pub fn global_question(
+    display: &str,
+    contents: &LnfContents,
+    plasma_locked: bool,
+) -> GlobalQuestion {
     global_question_in(display, contents, plasma_locked, "kde")
 }
 
 /// The window for desktop `de`. Outside Plasma the window is detailed at once:
 /// parts that don't carry over here are disabled with a reason.
-pub fn global_question_in(display: &str, contents: &LnfContents, plasma_locked: bool, de: &str) -> GlobalQuestion {
+pub fn global_question_in(
+    display: &str,
+    contents: &LnfContents,
+    plasma_locked: bool,
+    de: &str,
+) -> GlobalQuestion {
     let outside = de != "kde";
     let avail = lnf_available_mask(contents);
     let allowed = lnf_allowed_mask(contents, de);
@@ -2661,7 +3204,14 @@ pub fn global_question_in(display: &str, contents: &LnfContents, plasma_locked: 
     let (appearance_row, layout_row) = if outside {
         // Outside Plasma the layout doesn't carry over; appearance — as one line:
         // "what carries over" (the list is in the detailed view).
-        (if carried & LNF_APPEARANCE_MASK != 0 { GlobalRow::Bullet } else { GlobalRow::Hidden }, GlobalRow::Hidden)
+        (
+            if carried & LNF_APPEARANCE_MASK != 0 {
+                GlobalRow::Bullet
+            } else {
+                GlobalRow::Hidden
+            },
+            GlobalRow::Hidden,
+        )
     } else {
         (
             match (a, l) {
@@ -2684,7 +3234,11 @@ pub fn global_question_in(display: &str, contents: &LnfContents, plasma_locked: 
         if avail & mask == 0 {
             return;
         }
-        let reason = if outside { lnf_part_outside(part, contents, de) } else { None };
+        let reason = if outside {
+            lnf_part_outside(part, contents, de)
+        } else {
+            None
+        };
         let enabled = reason.is_none();
         // By default — everything the theme carries, except the layout when there is
         // appearance (`resetSelectedContents`).
@@ -2700,10 +3254,16 @@ pub fn global_question_in(display: &str, contents: &LnfContents, plasma_locked: 
         });
     };
     if !(plasma_locked && !outside) {
-        row(LnfPart::DesktopLayout, LnfPart::DesktopLayout.bit() | LnfPart::WindowPlacement.bit());
+        row(
+            LnfPart::DesktopLayout,
+            LnfPart::DesktopLayout.bit() | LnfPart::WindowPlacement.bit(),
+        );
     }
     row(LnfPart::TitlebarLayout, LnfPart::TitlebarLayout.bit());
-    for part in LnfPart::ALL.into_iter().filter(|p| !p.is_layout() && *p != LnfPart::Wallpaper) {
+    for part in LnfPart::ALL
+        .into_iter()
+        .filter(|p| !p.is_layout() && *p != LnfPart::Wallpaper)
+    {
         row(part, part.bit());
     }
 
@@ -2716,8 +3276,10 @@ pub fn global_question_in(display: &str, contents: &LnfContents, plasma_locked: 
     } else if a || l {
         String::new()
     } else {
-        tr("This Global Theme provides no settings that can be applied. It may be broken — \
-            please tell its author.")
+        tr(
+            "This Global Theme provides no settings that can be applied. It may be broken — \
+            please tell its author.",
+        )
     };
     GlobalQuestion {
         title: trf("Apply “%1”?", &[&display]),
@@ -2726,7 +3288,11 @@ pub fn global_question_in(display: &str, contents: &LnfContents, plasma_locked: 
         appearance_text: tr("Appearance settings"),
         // Appearance is always checked when present; layout — only when the theme
         // has nothing else.
-        appearance_checked: if outside { appearance_row != GlobalRow::Hidden } else { a },
+        appearance_checked: if outside {
+            appearance_row != GlobalRow::Hidden
+        } else {
+            a
+        },
         layout_row,
         layout_text: if contents.layout.desktop {
             tr("Desktop and widget layout")
@@ -2800,7 +3366,8 @@ pub fn global_question_live(
 pub fn global_selection(press: &GlobalPress, de: &str) -> u32 {
     let c = &press.choice;
     let want = c.parts.unwrap_or_else(|| {
-        (if c.appearance { LNF_APPEARANCE_MASK } else { 0 }) | (if c.layout { LNF_LAYOUT_MASK } else { 0 })
+        (if c.appearance { LNF_APPEARANCE_MASK } else { 0 })
+            | (if c.layout { LNF_LAYOUT_MASK } else { 0 })
     });
     want & lnf_available_mask(&press.contents) & lnf_allowed_mask(&press.contents, de)
 }
@@ -2819,7 +3386,15 @@ pub fn apply_kde_global_choice_plan(theme: &str, press: &GlobalPress) -> Option<
 
 /// `kwriteconfig6 … --notify` — this is how `KLookAndFeelManager` writes the parts.
 fn lnf_kwrite(file: &str, group: &str, key: &str, value: &str, notify: bool) -> Cmd {
-    let mut argv = vec!["kwriteconfig6", "--file", file, "--group", group, "--key", key];
+    let mut argv = vec![
+        "kwriteconfig6",
+        "--file",
+        file,
+        "--group",
+        group,
+        "--key",
+        key,
+    ];
     if notify {
         argv.push("--notify");
     }
@@ -2831,19 +3406,33 @@ fn lnf_kwrite(file: &str, group: &str, key: &str, value: &str, notify: bool) -> 
 fn lnf_chain(cmds: Vec<Cmd>) -> Vec<ApplyStep> {
     cmds.into_iter()
         .enumerate()
-        .map(|(i, c)| if i == 0 { ApplyStep::Primary(c) } else { ApplyStep::IfOk(c) })
+        .map(|(i, c)| {
+            if i == 0 {
+                ApplyStep::Primary(c)
+            } else {
+                ApplyStep::IfOk(c)
+            }
+        })
         .collect()
 }
 
 /// Steps of one appearance part in Plasma — the same keys and commands as in
 /// Plasma 6.8 `KLookAndFeelManager::save`; icons and cursors — the section plan
 /// ([`GlobalPress::sections`]). `Err` — why the part won't be applied.
-fn kde_part_steps(theme: &str, press: &GlobalPress, part: LnfPart) -> Result<Vec<ApplyStep>, String> {
+fn kde_part_steps(
+    theme: &str,
+    press: &GlobalPress,
+    part: LnfPart,
+) -> Result<Vec<ApplyStep>, String> {
     let c = &press.contents;
     let deco = "org.kde.kdecoration2";
     Ok(match part {
         LnfPart::Icons | LnfPart::Cursors => {
-            return press.sections.get(&part).cloned().unwrap_or_else(|| Err(tr("not applied")));
+            return press
+                .sections
+                .get(&part)
+                .cloned()
+                .unwrap_or_else(|| Err(tr("not applied")));
         }
         LnfPart::Colors => match c.value("kdeglobals/General/ColorScheme") {
             Some(name) => apply_kde_color_plan(name).steps,
@@ -2851,22 +3440,46 @@ fn kde_part_steps(theme: &str, press: &GlobalPress, part: LnfPart) -> Result<Vec
         },
         LnfPart::WidgetStyle => {
             let style = lnf_section_value(c, part).unwrap_or_default();
-            let env = KvantumEnv { de_id: "kde", home: "", xdg_config_home: "", platform_theme: "", icon_theme: String::new(), qt_desktop_installed: false };
+            let env = KvantumEnv {
+                de_id: "kde",
+                home: "",
+                xdg_config_home: "",
+                platform_theme: "",
+                icon_theme: String::new(),
+                qt_desktop_installed: false,
+            };
             apply_qt_style_plan(&style, &env).steps
         }
-        LnfPart::PlasmaTheme => apply_kde_plasma_plan(c.value("plasmarc/Theme/name").unwrap_or_default()).steps,
+        LnfPart::PlasmaTheme => {
+            apply_kde_plasma_plan(c.value("plasmarc/Theme/name").unwrap_or_default()).steps
+        }
         LnfPart::WindowSwitcher => lnf_chain(vec![lnf_kwrite(
             "kwinrc",
             "TabBox",
             "LayoutName",
-            c.value("kwinrc/WindowSwitcher/LayoutName").unwrap_or_default(),
+            c.value("kwinrc/WindowSwitcher/LayoutName")
+                .unwrap_or_default(),
             false,
         )]),
         LnfPart::WindowDecoration => {
-            let get = |k: &str, d: &'static str| c.value(&format!("kwinrc/{deco}/{k}")).unwrap_or(d).to_string();
-            let no_plugin = if get("NoPlugin", "false") == "true" { "true" } else { "false" };
+            let get = |k: &str, d: &'static str| {
+                c.value(&format!("kwinrc/{deco}/{k}"))
+                    .unwrap_or(d)
+                    .to_string()
+            };
+            let no_plugin = if get("NoPlugin", "false") == "true" {
+                "true"
+            } else {
+                "false"
+            };
             lnf_chain(vec![
-                lnf_kwrite("kwinrc", deco, "library", &get("library", "org.kde.breeze"), false),
+                lnf_kwrite(
+                    "kwinrc",
+                    deco,
+                    "library",
+                    &get("library", "org.kde.breeze"),
+                    false,
+                ),
                 lnf_kwrite("kwinrc", deco, "theme", &get("theme", "Breeze"), true),
                 lnf_kwrite("kwinrc", deco, "NoPlugin", no_plugin, true),
             ])
@@ -2875,16 +3488,24 @@ fn kde_part_steps(theme: &str, press: &GlobalPress, part: LnfPart) -> Result<Vec
             "kwinrc",
             deco,
             "BorderSize",
-            c.value(&format!("kwinrc/{deco}/BorderSize")).unwrap_or_default(),
+            c.value(&format!("kwinrc/{deco}/BorderSize"))
+                .unwrap_or_default(),
             true,
         )]),
         LnfPart::Fonts => {
-            let mut cmds: Vec<Cmd> = ["font", "fixed", "smallestReadableFont", "toolBarFont", "menuFont"]
-                .into_iter()
-                .filter_map(|k| {
-                    c.value(&format!("kdeglobals/General/{k}")).map(|v| lnf_kwrite("kdeglobals", "General", k, v, true))
-                })
-                .collect();
+            let mut cmds: Vec<Cmd> = [
+                "font",
+                "fixed",
+                "smallestReadableFont",
+                "toolBarFont",
+                "menuFont",
+            ]
+            .into_iter()
+            .filter_map(|k| {
+                c.value(&format!("kdeglobals/General/{k}"))
+                    .map(|v| lnf_kwrite("kdeglobals", "General", k, v, true))
+            })
+            .collect();
             if let Some(v) = c.value("kdeglobals/WM/activeFont") {
                 cmds.push(lnf_kwrite("kdeglobals", "WM", "activeFont", v, true));
             }
@@ -2892,7 +3513,13 @@ fn kde_part_steps(theme: &str, press: &GlobalPress, part: LnfPart) -> Result<Vec
                 return Err(tr("the theme names no fonts that Plasma reads"));
             }
             cmds.push(cmd(
-                &["dbus-send", "--session", "--type=signal", "/KDEPlatformTheme", "org.kde.KDEPlatformTheme.refreshFonts"],
+                &[
+                    "dbus-send",
+                    "--session",
+                    "--type=signal",
+                    "/KDEPlatformTheme",
+                    "org.kde.KDEPlatformTheme.refreshFonts",
+                ],
                 None,
             ));
             lnf_chain(cmds)
@@ -2915,7 +3542,9 @@ fn kde_part_steps(theme: &str, press: &GlobalPress, part: LnfPart) -> Result<Vec
 /// "borderless" for maximized windows, window placement.
 fn kde_layout_steps(theme: &str, c: &LnfContents, lay: u32) -> Vec<ApplyStep> {
     let lay_bits = &c.layout;
-    let kwrite = |file: &str, group: &str, key: &str, value: &str| ApplyStep::IfOk(lnf_kwrite(file, group, key, value, true));
+    let kwrite = |file: &str, group: &str, key: &str, value: &str| {
+        ApplyStep::IfOk(lnf_kwrite(file, group, key, value, true))
+    };
     let has = |p: LnfPart| lay & p.bit() != 0;
     let mut steps = Vec::new();
     if has(LnfPart::DesktopLayout) {
@@ -2939,8 +3568,17 @@ fn kde_layout_steps(theme: &str, c: &LnfContents, lay: u32) -> Vec<ApplyStep> {
         steps.push(kwrite("kwinrc", deco, "ButtonsOnRight", right));
     }
     if let (true, Some(value)) = (has(LnfPart::DesktopLayout), &lay_bits.borderless) {
-        let value = if value.is_empty() { "false" } else { value.as_str() };
-        steps.push(kwrite("kwinrc", "Windows", "BorderlessMaximizedWindows", value));
+        let value = if value.is_empty() {
+            "false"
+        } else {
+            value.as_str()
+        };
+        steps.push(kwrite(
+            "kwinrc",
+            "Windows",
+            "BorderlessMaximizedWindows",
+            value,
+        ));
     }
     if let (true, Some(p)) = (has(LnfPart::WindowPlacement), &lay_bits.placement) {
         steps.push(kwrite("kwinrc", "Windows", "Placement", p));
@@ -2950,7 +3588,16 @@ fn kde_layout_steps(theme: &str, c: &LnfContents, lay: u32) -> Vec<ApplyStep> {
 
 /// "KWin, reread the settings" — once at the end, as in Plasma.
 fn kwin_reload_step() -> ApplyStep {
-    ApplyStep::IfOk(cmd(&["dbus-send", "--session", "--type=signal", "/KWin", "org.kde.KWin.reloadConfig"], None))
+    ApplyStep::IfOk(cmd(
+        &[
+            "dbus-send",
+            "--session",
+            "--type=signal",
+            "/KWin",
+            "org.kde.KWin.reloadConfig",
+        ],
+        None,
+    ))
 }
 
 /// The «Apply» plan of a global theme by the person's choice on desktop `de`.
@@ -2996,10 +3643,22 @@ pub fn apply_global_choice_plan(theme: &str, press: &GlobalPress, de: &str) -> O
                 plan.steps.push(kwin_reload_step());
             }
         }
-        return Some(GlobalPlan { plan, skipped: Vec::new() });
+        return Some(GlobalPlan {
+            plan,
+            skipped: Vec::new(),
+        });
     }
     let mut steps = vec![ApplyStep::Primary(cmd(
-        &["kwriteconfig6", "--file", "kdeglobals", "--group", "KDE", "--key", "LookAndFeelPackage", theme],
+        &[
+            "kwriteconfig6",
+            "--file",
+            "kdeglobals",
+            "--group",
+            "KDE",
+            "--key",
+            "LookAndFeelPackage",
+            theme,
+        ],
         None,
     ))];
     steps.extend(kde_layout_steps(theme, c, lay));
@@ -3013,7 +3672,13 @@ pub fn apply_global_choice_plan(theme: &str, press: &GlobalPress, de: &str) -> O
     if sel & LNF_KWIN_MASK != 0 {
         steps.push(kwin_reload_step());
     }
-    Some(GlobalPlan { plan: Plan { steps, history_kind: "kde-global" }, skipped })
+    Some(GlobalPlan {
+        plan: Plan {
+            steps,
+            history_kind: "kde-global",
+        },
+        skipped,
+    })
 }
 
 /// A KDE font (`Family,10,-1,5,…`) — family, size and style (weight and slant
@@ -3035,15 +3700,24 @@ fn outside_global_plan(press: &GlobalPress, de: &str, sel: u32) -> GlobalPlan {
                 // keys ([`crate::qt_settings::font_write_argv_face`]); weight
                 // and slant go there as Pango words.
                 let mut cmds = Vec::new();
-                for (key, target) in
-                    [("kdeglobals/General/font", "system"), ("kdeglobals/General/fixed", "mono"), ("kdeglobals/WM/activeFont", "title")]
-                {
-                    let Some((family, size, face)) = c.value(key).and_then(kde_font_parts) else { continue };
+                for (key, target) in [
+                    ("kdeglobals/General/font", "system"),
+                    ("kdeglobals/General/fixed", "mono"),
+                    ("kdeglobals/WM/activeFont", "title"),
+                ] {
+                    let Some((family, size, face)) = c.value(key).and_then(kde_font_parts) else {
+                        continue;
+                    };
                     if !crate::qt_settings::font_target_available(de, target) {
                         continue;
                     }
-                    if let Some(argv) = crate::qt_settings::font_write_argv_face(de, target, &family, size, face, "") {
-                        cmds.push(Cmd { argv, timeout: None });
+                    if let Some(argv) = crate::qt_settings::font_write_argv_face(
+                        de, target, &family, size, face, "",
+                    ) {
+                        cmds.push(Cmd {
+                            argv,
+                            timeout: None,
+                        });
                     }
                 }
                 if cmds.is_empty() {
@@ -3052,33 +3726,55 @@ fn outside_global_plan(press: &GlobalPress, de: &str, sel: u32) -> GlobalPlan {
                     Ok(lnf_chain(cmds))
                 }
             }
-            _ => press.sections.get(&part).cloned().unwrap_or_else(|| Err(tr("not applied"))),
+            _ => press
+                .sections
+                .get(&part)
+                .cloned()
+                .unwrap_or_else(|| Err(tr("not applied"))),
         };
         match got {
             Ok(s) => steps.extend(s),
             Err(why) => skipped.push(format!("{} — {why}", part.label())),
         }
     }
-    GlobalPlan { plan: Plan { steps, history_kind: "kde-global" }, skipped }
+    GlobalPlan {
+        plan: Plan {
+            steps,
+            history_kind: "kde-global",
+        },
+        skipped,
+    }
 }
 
 /// Steps of the shared looks engine ([`crate::animations::LookStep`]) as steps
 /// of the apply plan: this is how title bar buttons from the «Window title bar
 /// buttons» section join a single global theme click. `Err` — a step the apply
 /// plan can't do (an include into the compositor config).
-pub fn look_steps_as_apply(steps: &[crate::animations::LookStep], config_home: &str) -> Result<Vec<ApplyStep>, String> {
+pub fn look_steps_as_apply(
+    steps: &[crate::animations::LookStep],
+    config_home: &str,
+) -> Result<Vec<ApplyStep>, String> {
     use crate::animations::LookStep;
     let mut out = Vec::new();
     for step in steps {
         match step {
             LookStep::Cmd(argv) => out.push(if out.is_empty() {
-                ApplyStep::Primary(Cmd { argv: argv.clone(), timeout: None })
+                ApplyStep::Primary(Cmd {
+                    argv: argv.clone(),
+                    timeout: None,
+                })
             } else {
-                ApplyStep::IfOk(Cmd { argv: argv.clone(), timeout: None })
+                ApplyStep::IfOk(Cmd {
+                    argv: argv.clone(),
+                    timeout: None,
+                })
             }),
             LookStep::Notify(variants) => {
                 if let Some(argv) = variants.first() {
-                    out.push(ApplyStep::BestEffort(Cmd { argv: argv.clone(), timeout: None }));
+                    out.push(ApplyStep::BestEffort(Cmd {
+                        argv: argv.clone(),
+                        timeout: None,
+                    }));
                 }
             }
             LookStep::GtkIni { key, value } => {
@@ -3091,8 +3787,15 @@ pub fn look_steps_as_apply(steps: &[crate::animations::LookStep], config_home: &
                 }
             }
             LookStep::WriteFile { path, content } => {
-                let dir = std::path::Path::new(path).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-                out.push(ApplyStep::WriteSetsOk { dir, path: path.clone(), content: content.clone() });
+                let dir = std::path::Path::new(path)
+                    .parent()
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                out.push(ApplyStep::WriteSetsOk {
+                    dir,
+                    path: path.clone(),
+                    content: content.clone(),
+                });
             }
             // Removing a directory (an abandoned extension copy of screen
             // effects) is not needed by a global theme — there is no plan for it.
@@ -3111,7 +3814,9 @@ pub fn lnf_buttons_steps(
     contents: &LnfContents,
 ) -> Result<Vec<ApplyStep>, String> {
     use crate::window_buttons as wb;
-    let Some((left, right)) = &contents.layout.buttons else { return Err(tr("not applied")) };
+    let Some((left, right)) = &contents.layout.buttons else {
+        return Err(tr("not applied"));
+    };
     let mut wm = ctx.clone();
     wm.de = wb::wm_key(io, ctx);
     if let Some(why) = wb::rc_refusal(io, &wm) {
@@ -3124,7 +3829,10 @@ pub fn lnf_buttons_steps(
 /// Port of `apply_kde_plasma_style` (timeout=10, history "kde-plasma").
 pub fn apply_kde_plasma_plan(theme: &str) -> Plan {
     Plan {
-        steps: vec![ApplyStep::Primary(cmd(&["plasma-apply-desktoptheme", theme], Some(10)))],
+        steps: vec![ApplyStep::Primary(cmd(
+            &["plasma-apply-desktoptheme", theme],
+            Some(10),
+        ))],
         history_kind: "kde-plasma",
     }
 }
@@ -3132,7 +3840,10 @@ pub fn apply_kde_plasma_plan(theme: &str) -> Plan {
 /// Port of `apply_kde_color_scheme` (timeout=10, history "kde-colors").
 pub fn apply_kde_color_plan(scheme: &str) -> Plan {
     Plan {
-        steps: vec![ApplyStep::Primary(cmd(&["plasma-apply-colorscheme", scheme], Some(10)))],
+        steps: vec![ApplyStep::Primary(cmd(
+            &["plasma-apply-colorscheme", scheme],
+            Some(10),
+        ))],
         history_kind: "kde-colors",
     }
 }
@@ -3227,9 +3938,11 @@ pub const OWN_QT_THEME_DESKTOPS: &[&str] = &["kde", "lxqt", "deepin"];
 /// Whether a desktop with its own Qt integration ([`OWN_QT_THEME_DESKTOPS`]) is
 /// installed. `has_bin` — whether a program is in `PATH`.
 pub fn own_qt_desktop_installed(has_bin: &dyn Fn(&str) -> bool) -> bool {
-    OWN_QT_THEME_DESKTOPS
-        .iter()
-        .any(|de| crate::system::de_installed_binaries(de).iter().any(|b| has_bin(b)))
+    OWN_QT_THEME_DESKTOPS.iter().any(|de| {
+        crate::system::de_installed_binaries(de)
+            .iter()
+            .any(|b| has_bin(b))
+    })
 }
 
 /// Both places the Qt style variables file may be in (shared first).
@@ -3278,14 +3991,20 @@ pub fn apply_kvantum_plan(theme: &str, env: &KvantumEnv) -> Plan {
     if qt_style_way(env.de_id) == QtStyleWay::Deepin {
         // Choosing a theme in Kvantum without switching the style shows nothing —
         // "Applied" would be a lie (see [`QtStyleWay::Deepin`]).
-        return Plan { steps: Vec::new(), history_kind: "kvantum" };
+        return Plan {
+            steps: Vec::new(),
+            history_kind: "kvantum",
+        };
     }
     let mut steps = vec![ApplyStep::Primary(cmd(
         &["kvantummanager", "--set", theme],
         Some(10),
     ))];
     steps.extend(qt_style_switch_steps("kvantum", env, true));
-    Plan { steps, history_kind: "kvantum" }
+    Plan {
+        steps,
+        history_kind: "kvantum",
+    }
 }
 
 /// Plan for choosing a Qt style by name (the «Application Style» section:
@@ -3297,7 +4016,10 @@ pub fn apply_kvantum_plan(theme: &str, env: &KvantumEnv) -> Plan {
 /// `env` is the same environment as Kvantum's (the type name is historical).
 /// Outside KDE and LXQt the style appears after re-login — as with Kvantum.
 pub fn apply_qt_style_plan(style: &str, env: &KvantumEnv) -> Plan {
-    Plan { steps: qt_style_switch_steps(style, env, false), history_kind: "widget-style" }
+    Plan {
+        steps: qt_style_switch_steps(style, env, false),
+        history_kind: "widget-style",
+    }
 }
 
 /// Steps "tell Qt which style to take" — shared by Kvantum and «Application
@@ -3310,7 +4032,11 @@ pub fn apply_qt_style_plan(style: &str, env: &KvantumEnv) -> Plan {
 /// ourselves, hence `ForceOk`.
 fn qt_style_switch_steps(style: &str, env: &KvantumEnv, after_primary: bool) -> Vec<ApplyStep> {
     let cfg = crate::utils::config_home(
-        if env.xdg_config_home.is_empty() { None } else { Some(env.xdg_config_home) },
+        if env.xdg_config_home.is_empty() {
+            None
+        } else {
+            Some(env.xdg_config_home)
+        },
         env.home,
     );
     let mut steps = Vec::new();
@@ -3319,12 +4045,22 @@ fn qt_style_switch_steps(style: &str, env: &KvantumEnv, after_primary: bool) -> 
         QtStyleWay::Kdeglobals => {
             let write = cmd(
                 &[
-                    "kwriteconfig6", "--file", "kdeglobals", "--group", "KDE",
-                    "--key", "widgetStyle", style,
+                    "kwriteconfig6",
+                    "--file",
+                    "kdeglobals",
+                    "--group",
+                    "KDE",
+                    "--key",
+                    "widgetStyle",
+                    style,
                 ],
                 None,
             );
-            steps.push(if after_primary { ApplyStep::IfOk(write) } else { ApplyStep::Primary(write) });
+            steps.push(if after_primary {
+                ApplyStep::IfOk(write)
+            } else {
+                ApplyStep::Primary(write)
+            });
             // `notifyChange(2, 0)` — StyleChanged (KGlobalSettings::ChangeType:
             // 0 — palette, 1 — font, 2 — style). Previously 0 was sent, and
             // running Qt programs didn't change the style until restart
@@ -3332,8 +4068,12 @@ fn qt_style_switch_steps(style: &str, env: &KvantumEnv, after_primary: bool) -> 
             // on breeze, after 2 it switched to fusion).
             steps.push(ApplyStep::IfOk(cmd(
                 &[
-                    "dbus-send", "--type=signal", "/KGlobalSettings",
-                    "org.kde.KGlobalSettings.notifyChange", "int32:2", "int32:0",
+                    "dbus-send",
+                    "--type=signal",
+                    "/KGlobalSettings",
+                    "org.kde.KGlobalSettings.notifyChange",
+                    "int32:2",
+                    "int32:0",
                 ],
                 None,
             )));
@@ -3476,7 +4216,10 @@ pub fn theme_deps(index_theme: &str) -> ThemeDeps {
             // else's index.theme would go into search, download and settings.
             .filter(|v| !v.contains('/') && v != "." && v != "..")
     };
-    ThemeDeps { icons: get("IconTheme"), cursor: get("CursorTheme") }
+    ThemeDeps {
+        icons: get("IconTheme"),
+        cursor: get("CursorTheme"),
+    }
 }
 
 /// A known set: under which names it occurs and which package installs it in
@@ -3510,7 +4253,11 @@ pub enum HomeSource {
     /// A KDE store item (OCS): its number and the file name among the item's links.
     /// `names` — which sets the archive actually carries (case-insensitive): a
     /// variant missing from the archive is not installed from here.
-    Ocs { content_id: &'static str, file: &'static str, names: &'static [&'static str] },
+    Ocs {
+        content_id: &'static str,
+        file: &'static str,
+        names: &'static [&'static str],
+    },
 }
 
 /// Where the set is installed into the home directory from ([`HomeSource`]).
@@ -3522,7 +4269,9 @@ pub fn dep_home_source(role: DepRole, wanted: &str) -> Option<HomeSource> {
         .map(|s| s.home)
         .filter(|h| match h {
             HomeSource::None => false,
-            HomeSource::Ocs { names, .. } => names.iter().any(|n| n.eq_ignore_ascii_case(wanted.trim())),
+            HomeSource::Ocs { names, .. } => {
+                names.iter().any(|n| n.eq_ignore_ascii_case(wanted.trim()))
+            }
         })
 }
 
@@ -3585,7 +4334,11 @@ const KNOWN_SETS: &[KnownSet] = &[
         // The KDE store item "WhiteSur cursors" (same author): the archive
         // WhiteSur-cursors.tar.xz carries the built WhiteSur-cursors theme
         // (checked by unpacking 25.10.2026).
-        home: HomeSource::Ocs { content_id: "1411743", file: "WhiteSur-cursors.tar.xz", names: &["WhiteSur-cursors"] },
+        home: HomeSource::Ocs {
+            content_id: "1411743",
+            file: "WhiteSur-cursors.tar.xz",
+            names: &["WhiteSur-cursors"],
+        },
     },
     // The cursor of Ubuntu's Yaru, asked for by the Yaru-MATE themes of
     // ubuntu-mate-themes (`CursorTheme=Yaru`, live 27.11.2026). On Arch the
@@ -3705,7 +4458,10 @@ fn known_set_matches(set: &KnownSet, role: DepRole, wanted: &str) -> bool {
 /// names of the same set ([`KNOWN_SETS`]). Without repeats.
 pub fn dep_aliases(role: DepRole, wanted: &str) -> Vec<String> {
     let mut out = vec![wanted.to_string()];
-    for set in KNOWN_SETS.iter().filter(|s| !s.variants && known_set_matches(s, role, wanted)) {
+    for set in KNOWN_SETS
+        .iter()
+        .filter(|s| !s.variants && known_set_matches(s, role, wanted))
+    {
         for n in set.names {
             if !out.iter().any(|o| o == n) {
                 out.push(n.to_string());
@@ -3718,7 +4474,9 @@ pub fn dep_aliases(role: DepRole, wanted: &str) -> Vec<String> {
 /// The package that installs the set in family `pkg_family` (`arch`, `debian`,
 /// `fedora`, `suse`). `None` — the set is unknown to us or there is no package.
 pub fn dep_package(role: DepRole, wanted: &str, pkg_family: &str) -> Option<String> {
-    let set = KNOWN_SETS.iter().find(|s| known_set_matches(s, role, wanted))?;
+    let set = KNOWN_SETS
+        .iter()
+        .find(|s| known_set_matches(s, role, wanted))?;
     let pkg = match pkg_family.to_lowercase().as_str() {
         "arch" => set.arch,
         "debian" => set.debian,
@@ -3761,7 +4519,13 @@ pub fn gtk_theme_search_roots(home: &str, data_home: &str, xdg_data_dirs: &str) 
     xdg_search_roots(home, ".themes", data_home, xdg_data_dirs, "themes")
 }
 
-fn xdg_search_roots(home: &str, legacy: &str, data_home: &str, xdg_data_dirs: &str, sub: &str) -> Vec<String> {
+fn xdg_search_roots(
+    home: &str,
+    legacy: &str,
+    data_home: &str,
+    xdg_data_dirs: &str,
+    sub: &str,
+) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut push = |p: String| {
         if !out.contains(&p) {
@@ -3786,11 +4550,18 @@ fn xdg_search_roots(home: &str, legacy: &str, data_home: &str, xdg_data_dirs: &s
 /// `cursors/`, icons have `index.theme` with a non-empty `Directories=` (the
 /// same measure as [`is_valid_icon_theme`]: a cursor theme with just an
 /// `index.theme` doesn't count as an icon set).
-fn dep_dir_usable(role: DepRole, dir: &str, is_dir: &dyn Fn(&str) -> bool, read: &dyn Fn(&str) -> Option<String>) -> bool {
+fn dep_dir_usable(
+    role: DepRole,
+    dir: &str,
+    is_dir: &dyn Fn(&str) -> bool,
+    read: &dyn Fn(&str) -> Option<String>,
+) -> bool {
     match role {
         DepRole::Cursor => is_dir(&format!("{dir}/cursors")),
         DepRole::Icons => read(&format!("{dir}/index.theme")).is_some_and(|text| {
-            text.lines().map(str::trim).any(|s| s.starts_with("Directories=") && s != "Directories=")
+            text.lines()
+                .map(str::trim)
+                .any(|s| s.starts_with("Directories=") && s != "Directories=")
         }),
     }
 }
@@ -3808,14 +4579,19 @@ pub fn find_installed_dep(
 ) -> Option<String> {
     let aliases = dep_aliases(role, wanted);
     for name in &aliases {
-        if roots.iter().any(|r| dep_dir_usable(role, &format!("{r}/{name}"), is_dir, read)) {
+        if roots
+            .iter()
+            .any(|r| dep_dir_usable(role, &format!("{r}/{name}"), is_dir, read))
+        {
             return Some(name.clone());
         }
     }
     for name in &aliases {
         for root in roots {
             for entry in list_dir(root) {
-                if entry.eq_ignore_ascii_case(name) && dep_dir_usable(role, &format!("{root}/{entry}"), is_dir, read) {
+                if entry.eq_ignore_ascii_case(name)
+                    && dep_dir_usable(role, &format!("{root}/{entry}"), is_dir, read)
+                {
                     return Some(entry);
                 }
             }
@@ -3851,7 +4627,10 @@ pub fn plan_theme_deps(
     find: &dyn Fn(DepRole, &str) -> Option<String>,
 ) -> Vec<DepItem> {
     let mut out = Vec::new();
-    for (role, wanted) in [(DepRole::Icons, &deps.icons), (DepRole::Cursor, &deps.cursor)] {
+    for (role, wanted) in [
+        (DepRole::Icons, &deps.icons),
+        (DepRole::Cursor, &deps.cursor),
+    ] {
         let Some(wanted) = wanted else { continue };
         let state = match find(role, wanted) {
             Some(name) => DepState::Installed(name),
@@ -3860,7 +4639,11 @@ pub fn plan_theme_deps(
                 None => DepState::Missing,
             },
         };
-        out.push(DepItem { role, wanted: wanted.clone(), state });
+        out.push(DepItem {
+            role,
+            wanted: wanted.clone(),
+            state,
+        });
     }
     out
 }
@@ -3887,7 +4670,10 @@ pub fn deps_to_prepare(items: &[DepItem], icons_ok: bool) -> Vec<DepItem> {
         .iter()
         .filter(|i| !matches!(i.state, DepState::Installed(_)))
         .filter(|i| i.role != DepRole::Icons || icons_ok)
-        .filter(|i| matches!(i.state, DepState::Installable(_)) || dep_home_source(i.role, &i.wanted).is_some())
+        .filter(|i| {
+            matches!(i.state, DepState::Installable(_))
+                || dep_home_source(i.role, &i.wanted).is_some()
+        })
         .cloned()
         .collect()
 }
@@ -3943,7 +4729,11 @@ impl AurAnswer {
 /// The requests that can only come from the AUR: what [`deps_to_prepare`]
 /// would install, without a home source, whose package is not in the official
 /// repositories (`in_official`, on Arch `pacman -Si`).
-pub fn aur_only_items(items: &[DepItem], icons_ok: bool, in_official: &dyn Fn(&str) -> bool) -> Vec<DepItem> {
+pub fn aur_only_items(
+    items: &[DepItem],
+    icons_ok: bool,
+    in_official: &dyn Fn(&str) -> bool,
+) -> Vec<DepItem> {
     deps_to_prepare(items, icons_ok)
         .into_iter()
         .filter(|i| dep_home_source(i.role, &i.wanted).is_none())
@@ -4123,12 +4913,16 @@ impl DepSkip {
     /// The reason inside a sentence ("pointer — <reason>").
     pub fn reason(&self) -> String {
         match self {
-            // TRANSLATORS: why a theme part was left out; %1 an AUR package.
-            DepSkip::AurDeclined(p) => trf("it's only in the AUR (%1), and you chose to apply the theme without it", &[p]),
-            // TRANSLATORS: why a theme part was left out; %1 an AUR package.
-            DepSkip::NoAurBuilder(p) => {
-                trf("it's only in the AUR (%1), and no AUR package builder (paru or yay) is installed", &[p])
-            }
+            DepSkip::AurDeclined(p) => trf(
+                // TRANSLATORS: why a theme part was left out; %1 an AUR package.
+                "it's only in the AUR (%1), and you chose to apply the theme without it",
+                &[p],
+            ),
+            DepSkip::NoAurBuilder(p) => trf(
+                // TRANSLATORS: why a theme part was left out; %1 an AUR package.
+                "it's only in the AUR (%1), and no AUR package builder (paru or yay) is installed",
+                &[p],
+            ),
             // TRANSLATORS: why a theme part was left out; %1 the failure reason.
             DepSkip::Failed(why) => trf("couldn't install it: %1", &[why]),
         }
@@ -4153,15 +4947,19 @@ pub fn split_dep_packages(
 ) -> DepsPackages {
     let mut out = DepsPackages::default();
     for i in items {
-        let DepState::Installable(pkg) = &i.state else { continue };
+        let DepState::Installable(pkg) = &i.state else {
+            continue;
+        };
         if in_official(pkg) {
             if !out.repo.contains(pkg) {
                 out.repo.push(pkg.clone());
             }
         } else if !aur_builder {
-            out.skipped.push((i.clone(), DepSkip::NoAurBuilder(pkg.clone())));
+            out.skipped
+                .push((i.clone(), DepSkip::NoAurBuilder(pkg.clone())));
         } else if !consent {
-            out.skipped.push((i.clone(), DepSkip::AurDeclined(pkg.clone())));
+            out.skipped
+                .push((i.clone(), DepSkip::AurDeclined(pkg.clone())));
         } else if !out.aur.contains(pkg) {
             out.aur.push(pkg.clone());
         }
@@ -4187,7 +4985,11 @@ pub fn deps_left_out(
         if installed(w) {
             continue;
         }
-        if let Some((_, skip)) = packages.skipped.iter().find(|(i, _)| i.role == w.role && i.wanted == w.wanted) {
+        if let Some((_, skip)) = packages
+            .skipped
+            .iter()
+            .find(|(i, _)| i.role == w.role && i.wanted == w.wanted)
+        {
             out.push((w.clone(), skip.clone()));
             continue;
         }
@@ -4196,7 +4998,9 @@ pub fn deps_left_out(
             DepState::Installable(_) => repo_err,
             _ => home_err,
         };
-        let why = why.map(str::to_string).unwrap_or_else(|| tr("the package didn't bring it"));
+        let why = why
+            .map(str::to_string)
+            .unwrap_or_else(|| tr("the package didn't bring it"));
         out.push((w.clone(), DepSkip::Failed(why)));
     }
     out
@@ -4236,7 +5040,10 @@ pub fn icons_choice_of(value: Option<&Value>, theme: &str) -> Option<bool> {
 
 /// The setting value with answer `yes` for theme `theme` (other answers stay).
 pub fn icons_choice_with(value: Option<&Value>, theme: &str, yes: bool) -> Value {
-    let mut map = value.and_then(Value::as_object).cloned().unwrap_or_default();
+    let mut map = value
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     map.insert(theme.to_string(), Value::Bool(yes));
     Value::Object(map)
 }
@@ -4255,7 +5062,12 @@ pub struct IconsQuestion {
 /// `remembered` — [`icons_choice_of`]. `None` — nothing to ask: the theme
 /// doesn't ask for icons, they exist nowhere (the result will say so), they are
 /// already in place, or the answer has already been given.
-pub fn icons_question(theme: &str, items: &[DepItem], current: &str, remembered: Option<bool>) -> Option<IconsQuestion> {
+pub fn icons_question(
+    theme: &str,
+    items: &[DepItem],
+    current: &str,
+    remembered: Option<bool>,
+) -> Option<IconsQuestion> {
     if remembered.is_some() {
         return None;
     }
@@ -4269,30 +5081,47 @@ pub fn icons_question(theme: &str, items: &[DepItem], current: &str, remembered:
     };
     let (text, yes) = if installed {
         (
-            // TRANSLATORS: %1 is the theme name, %2 is an icon set name.
-            trf("The theme “%1” is made for the icons “%2”. Turn them on?", &[&theme, &item.wanted]),
+            trf(
+                // TRANSLATORS: %1 is the theme name, %2 is an icon set name.
+                "The theme “%1” is made for the icons “%2”. Turn them on?",
+                &[&theme, &item.wanted],
+            ),
             tr("Turn on"),
         )
     } else {
         (
-            // TRANSLATORS: %1 is the theme name, %2 is an icon set name.
-            trf("The theme “%1” is made for the icons “%2”. Download and turn them on?", &[&theme, &item.wanted]),
+            trf(
+                // TRANSLATORS: %1 is the theme name, %2 is an icon set name.
+                "The theme “%1” is made for the icons “%2”. Download and turn them on?",
+                &[&theme, &item.wanted],
+            ),
             tr("Download and turn on"),
         )
     };
-    Some(IconsQuestion { title: tr("Theme icons"), text, yes, no: tr("Keep mine") })
+    Some(IconsQuestion {
+        title: tr("Theme icons"),
+        text,
+        yes,
+        no: tr("Keep mine"),
+    })
 }
 
 /// Result line: the theme icons were not turned on per the «Keep mine» answer.
 pub fn dep_icons_kept_line(wanted: &str) -> String {
-    // TRANSLATORS: %1 is an icon set name.
-    trf("Your icons stay — the theme's icons “%1” were not turned on.", &[&wanted])
+    trf(
+        // TRANSLATORS: %1 is an icon set name.
+        "Your icons stay — the theme's icons “%1” were not turned on.",
+        &[&wanted],
+    )
 }
 
 /// Result line: the set was applied together with the theme.
 pub fn dep_applied_line(role: DepRole, applied: &str, wanted: &str) -> String {
     if applied == wanted {
-        trf("Also applied %1 that the theme comes with.", &[&dep_label(role, applied)])
+        trf(
+            "Also applied %1 that the theme comes with.",
+            &[&dep_label(role, applied)],
+        )
     } else {
         trf(
             // TRANSLATORS: %1 is e.g. “the cursor “Vanilla-DMZ””, %2 is the name the theme asked for.
@@ -4305,8 +5134,14 @@ pub fn dep_applied_line(role: DepRole, applied: &str, wanted: &str) -> String {
 /// Result line: the set is missing, and there is nowhere to get it.
 pub fn dep_missing_line(role: DepRole, wanted: &str) -> String {
     let (what, place) = match role {
-        DepRole::Icons => (tr("Your current icons stay."), crate::i18n::trc("appearance section", "Icons")),
-        DepRole::Cursor => (tr("Your current cursor stays."), crate::i18n::trc("appearance section", "Cursors")),
+        DepRole::Icons => (
+            tr("Your current icons stay."),
+            crate::i18n::trc("appearance section", "Icons"),
+        ),
+        DepRole::Cursor => (
+            tr("Your current cursor stays."),
+            crate::i18n::trc("appearance section", "Cursors"),
+        ),
     };
     trf(
         // TRANSLATORS: %1 is e.g. “the icon set “X””, %2 is “Your current icons stay.”,
@@ -4338,7 +5173,10 @@ pub fn dep_not_installed_line(role: DepRole, wanted: &str, failure: Option<&str>
 
 /// Result line: the set is installed, but applying it failed.
 pub fn dep_apply_failed_line(role: DepRole, name: &str) -> String {
-    trf("⚠️ Couldn't apply %1 that the theme comes with.", &[&dep_label(role, name)])
+    trf(
+        "⚠️ Couldn't apply %1 that the theme comes with.",
+        &[&dep_label(role, name)],
+    )
 }
 
 // ============================================================================
@@ -4362,9 +5200,18 @@ pub fn resolve_install(meta: &Value, pkg_family: &str) -> (String, String) {
         "clear" => "pkg_clear",
         _ => "",
     };
-    let meta_str = |k: &str| meta.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let meta_str = |k: &str| {
+        meta.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
 
-    let mut pkg_name = if key.is_empty() { String::new() } else { meta_str(key) };
+    let mut pkg_name = if key.is_empty() {
+        String::new()
+    } else {
+        meta_str(key)
+    };
     // Fallback: pkg_debian for non-arch (Fedora/SUSE often match).
     if pkg_name.is_empty() && family != "arch" {
         pkg_name = meta_str("pkg_debian");
@@ -4440,7 +5287,11 @@ pub fn get_current_themes(de: &str, src: &CurrentSources) -> Map<String, Value> 
             put(&mut result, "gtk", src.xf_gtk.unwrap_or("—"));
             put(&mut result, "icons", src.xf_icons.unwrap_or("—"));
             put(&mut result, "cursor", src.xf_cursor.unwrap_or("—"));
-            put(&mut result, "font", src.xf_font.unwrap_or(src.font_fallback));
+            put(
+                &mut result,
+                "font",
+                src.xf_font.unwrap_or(src.font_fallback),
+            );
         }
         Schemas::NonGsettings if de == "kde" => {
             put(&mut result, "gtk", src.kde_widget_style.unwrap_or("—"));
@@ -4607,7 +5458,10 @@ where
     if UNSAFE_CURSOR_THEMES.contains(&theme) {
         return false;
     }
-    for base in ["/usr/share/icons".to_string(), format!("{home}/.local/share/icons")] {
+    for base in [
+        "/usr/share/icons".to_string(),
+        format!("{home}/.local/share/icons"),
+    ] {
         let d = format!("{base}/{theme}");
         if fs.is_dir(&d) && fs.is_dir(&format!("{d}/cursors")) {
             if !is_cursor_theme_chain_safe(fs, &d, &parent_has_cursors) {
@@ -4677,12 +5531,7 @@ pub fn archive_install_dest(
     let base = if kind == "gtk" {
         crate::utils::expand_user_xdg("~/.themes", home, None, xdg_data_home)
     } else {
-        crate::utils::expand_user_xdg(
-            "~/.local/share/icons",
-            home,
-            None,
-            xdg_data_home,
-        )
+        crate::utils::expand_user_xdg("~/.local/share/icons", home, None, xdg_data_home)
     };
     let dest = format!("{}/{name}", base.trim_end_matches('/'));
     ArchiveDest { base, dest }
@@ -4713,7 +5562,10 @@ pub fn msg_theme_not_in_catalog_prefix() -> String {
 }
 /// `install_popular_theme`: installed from the distribution repository.
 pub fn msg_installed_from_repo_prefix() -> String {
-    format!("{}: ", crate::i18n::tr("Theme installed from the repository"))
+    format!(
+        "{}: ",
+        crate::i18n::tr("Theme installed from the repository")
+    )
 }
 /// `install_popular_theme`: installed from the AUR.
 pub fn msg_installed_from_aur_prefix() -> String {
@@ -4837,14 +5689,20 @@ pub fn style_config_pages(themercs: &[String]) -> std::collections::HashMap<Stri
 }
 
 /// `kstyle/themes` directories per XDG (the user's first, as in QStandardPaths).
-pub fn style_themerc_dirs(home: &str, xdg_data_home: Option<&str>, xdg_data_dirs: Option<&str>) -> Vec<String> {
+pub fn style_themerc_dirs(
+    home: &str,
+    xdg_data_home: Option<&str>,
+    xdg_data_dirs: Option<&str>,
+) -> Vec<String> {
     let mut out = Vec::new();
     let data_home = xdg_data_home
         .filter(|s| !s.trim().is_empty())
         .map(str::to_string)
         .unwrap_or_else(|| format!("{home}/.local/share"));
     out.push(format!("{data_home}/kstyle/themes"));
-    let dirs = xdg_data_dirs.filter(|s| !s.trim().is_empty()).unwrap_or("/usr/local/share:/usr/share");
+    let dirs = xdg_data_dirs
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("/usr/local/share:/usr/share");
     for d in dirs.split(':').filter(|d| !d.is_empty()) {
         out.push(format!("{}/kstyle/themes", d.trim_end_matches('/')));
     }
@@ -4894,12 +5752,18 @@ pub fn style_config_button(
             missing(tr("Kvantum settings are made in Kvantum Manager, and it isn't installed (package kvantum)."))
         };
     }
-    for (style, program, title) in [("qt6ct-style", "qt6ct", "qt6ct"), ("qt5ct-style", "qt5ct", "qt5ct")] {
+    for (style, program, title) in [
+        ("qt6ct-style", "qt6ct", "qt6ct"),
+        ("qt5ct-style", "qt5ct", "qt5ct"),
+    ] {
         if low == style {
             return if has(program) {
                 open(vec![program.into()], title.to_string())
             } else {
-                missing(trf("This style is set up in %1, and it isn't installed.", &[&title]))
+                missing(trf(
+                    "This style is set up in %1, and it isn't installed.",
+                    &[&title],
+                ))
             };
         }
     }
@@ -4908,7 +5772,10 @@ pub fn style_config_button(
     };
     if let Some((_, program)) = STYLE_CONFIG_PROGRAMS.iter().find(|(p, _)| p == page) {
         if has(program) {
-            return open(vec![(*program).into()], trf("settings of the %1 style", &[&name.trim()]));
+            return open(
+                vec![(*program).into()],
+                trf("settings of the %1 style", &[&name.trim()]),
+            );
         }
     }
     if has("kcmshell6") {
@@ -4917,7 +5784,9 @@ pub fn style_config_button(
             tr("the KDE “Application Style” module — its “Configure…” button is next to the style"),
         );
     }
-    missing(tr("The settings of this style open only from KDE System Settings, and they aren't installed."))
+    missing(tr(
+        "The settings of this style open only from KDE System Settings, and they aren't installed.",
+    ))
 }
 
 /// [`style_config_button`] on the live system: style descriptions from disk,
@@ -4931,7 +5800,9 @@ pub fn style_config_button_live(kind: &str, name: &str) -> StyleConfigButton {
     );
     let mut texts = Vec::new();
     for dir in dirs {
-        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         for entry in rd.flatten() {
             let p = entry.path();
             if p.extension().is_some_and(|e| e == "themerc") {
@@ -4943,7 +5814,9 @@ pub fn style_config_button_live(kind: &str, name: &str) -> StyleConfigButton {
     }
     let pages = style_config_pages(&texts);
     let path = std::env::var("PATH").ok();
-    style_config_button(kind, name, &pages, &|p| crate::utils::which(p, path.as_deref()).is_some())
+    style_config_button(kind, name, &pages, &|p| {
+        crate::utils::which(p, path.as_deref()).is_some()
+    })
 }
 
 /// INI key value, case-insensitive in group and key names.
@@ -4975,24 +5848,46 @@ mod deps_tests {
     /// installed set — «Turn on», for a missing one — «Download and turn on».
     #[test]
     fn theme_icons_are_asked_once_and_remembered() {
-        let icons = |state: DepState| vec![DepItem { role: DepRole::Icons, wanted: "Windows XP".into(), state }];
+        let icons = |state: DepState| {
+            vec![DepItem {
+                role: DepRole::Icons,
+                wanted: "Windows XP".into(),
+                state,
+            }]
+        };
         let pkg = icons(DepState::Installable("xp-icons".into()));
         let q = icons_question("Luna", &pkg, "breeze", None).expect("спросить");
         assert_eq!(q.yes, tr("Download and turn on"));
         assert_eq!(q.no, tr("Keep mine"));
-        assert!(q.text.contains("Luna") && q.text.contains("Windows XP"), "{}", q.text);
+        assert!(
+            q.text.contains("Luna") && q.text.contains("Windows XP"),
+            "{}",
+            q.text
+        );
         // The answer is remembered — don't ask, whatever it was.
         assert_eq!(icons_question("Luna", &pkg, "breeze", Some(true)), None);
         assert_eq!(icons_question("Luna", &pkg, "breeze", Some(false)), None);
         // The set is already installed — the same question, but «Turn on».
         let here = icons(DepState::Installed("Windows XP".into()));
-        assert_eq!(icons_question("Luna", &here, "breeze", None).expect("спросить").yes, tr("Turn on"));
+        assert_eq!(
+            icons_question("Luna", &here, "breeze", None)
+                .expect("спросить")
+                .yes,
+            tr("Turn on")
+        );
         // It is already on — nothing to ask.
         assert_eq!(icons_question("Luna", &here, "Windows XP", None), None);
         // Exists nowhere — the result will tell about it, not a question.
-        assert_eq!(icons_question("Luna", &icons(DepState::Missing), "breeze", None), None);
+        assert_eq!(
+            icons_question("Luna", &icons(DepState::Missing), "breeze", None),
+            None
+        );
         // The theme doesn't ask for icons.
-        let cursor = vec![DepItem { role: DepRole::Cursor, wanted: "DMZ-White".into(), state: DepState::Missing }];
+        let cursor = vec![DepItem {
+            role: DepRole::Cursor,
+            wanted: "DMZ-White".into(),
+            state: DepState::Missing,
+        }];
         assert_eq!(icons_question("Luna", &cursor, "breeze", None), None);
 
         // Memory by theme name, other answers are not lost.
@@ -5018,7 +5913,9 @@ mod deps_tests {
             assert_eq!(dep_home_source(DepRole::Icons, name), None, "{name}");
         }
         // The package still knows the variants meanwhile.
-        assert!(KNOWN_SETS.iter().any(|s| known_set_matches(s, DepRole::Icons, "WhiteSur-nord")));
+        assert!(KNOWN_SETS
+            .iter()
+            .any(|s| known_set_matches(s, DepRole::Icons, "WhiteSur-nord")));
     }
 
     /// A set name from someone else's index.theme is a single directory name, not a path.
@@ -5039,7 +5936,10 @@ mod deps_tests {
         fn new(dirs: &[&str], files: &[(&str, &str)]) -> Self {
             Disk {
                 dirs: dirs.iter().map(|d| d.to_string()).collect(),
-                files: files.iter().map(|(p, t)| (p.to_string(), t.to_string())).collect(),
+                files: files
+                    .iter()
+                    .map(|(p, t)| (p.to_string(), t.to_string()))
+                    .collect(),
             }
         }
         fn find(&self, role: DepRole, wanted: &str, roots: &[String]) -> Option<String> {
@@ -5075,14 +5975,19 @@ mod deps_tests {
     fn deps_read_from_metatheme_and_desktop_entry() {
         assert_eq!(
             theme_deps(LUNA),
-            ThemeDeps { icons: Some("Windows XP".into()), cursor: Some("DMZ-White".into()) }
+            ThemeDeps {
+                icons: Some("Windows XP".into()),
+                cursor: Some("DMZ-White".into())
+            }
         );
         // Keys in [Desktop Entry] (some themes write them so) — also a request.
         let de = theme_deps("[Desktop Entry]\nName=X\nIconTheme=Papirus-Dark\n");
         assert_eq!(de.icons.as_deref(), Some("Papirus-Dark"));
         assert_eq!(de.cursor, None);
         // An empty value, hicolor (our .msstyles import) and a foreign section — not a request.
-        let none = theme_deps("[X-GNOME-Metatheme]\nIconTheme=hicolor\nCursorTheme=\n[Other]\nIconTheme=Papirus\n");
+        let none = theme_deps(
+            "[X-GNOME-Metatheme]\nIconTheme=hicolor\nCursorTheme=\n[Other]\nIconTheme=Papirus\n",
+        );
         assert_eq!(none, ThemeDeps::default());
     }
 
@@ -5090,20 +5995,39 @@ mod deps_tests {
     fn search_roots_follow_xdg() {
         assert_eq!(
             dep_search_roots("/h", "/h/.local/share", "/opt/share:/usr/share/"),
-            vec!["/h/.icons", "/h/.local/share/icons", "/opt/share/icons", "/usr/share/icons"]
+            vec![
+                "/h/.icons",
+                "/h/.local/share/icons",
+                "/opt/share/icons",
+                "/usr/share/icons"
+            ]
         );
         // Without XDG_DATA_DIRS — the value per the spec.
         assert_eq!(
             gtk_theme_search_roots("/h", "/d", ""),
-            vec!["/h/.themes", "/d/themes", "/usr/local/share/themes", "/usr/share/themes"]
+            vec![
+                "/h/.themes",
+                "/d/themes",
+                "/usr/local/share/themes",
+                "/usr/share/themes"
+            ]
         );
     }
 
     #[test]
     fn dmz_white_is_vanilla_dmz() {
         // The theme asks for "DMZ-White", the Arch package installed "Vanilla-DMZ".
-        let disk = Disk::new(&["/usr/share/icons/Vanilla-DMZ", "/usr/share/icons/Vanilla-DMZ/cursors"], &[]);
-        assert_eq!(disk.find(DepRole::Cursor, "DMZ-White", &roots()).as_deref(), Some("Vanilla-DMZ"));
+        let disk = Disk::new(
+            &[
+                "/usr/share/icons/Vanilla-DMZ",
+                "/usr/share/icons/Vanilla-DMZ/cursors",
+            ],
+            &[],
+        );
+        assert_eq!(
+            disk.find(DepRole::Cursor, "DMZ-White", &roots()).as_deref(),
+            Some("Vanilla-DMZ")
+        );
         // Black DMZ is a different set: the white one can't stand in for it.
         assert_eq!(disk.find(DepRole::Cursor, "DMZ-Black", &roots()), None);
         // The exact name beats the alias.
@@ -5116,36 +6040,63 @@ mod deps_tests {
             ],
             &[],
         );
-        assert_eq!(both.find(DepRole::Cursor, "DMZ-White", &roots()).as_deref(), Some("DMZ-White"));
+        assert_eq!(
+            both.find(DepRole::Cursor, "DMZ-White", &roots()).as_deref(),
+            Some("DMZ-White")
+        );
     }
 
     #[test]
     fn icons_need_directories_and_case_is_forgiven() {
         let disk = Disk::new(
-            &["/h/.local/share/icons/WhiteSur-dark", "/h/.icons/Cursorish", "/h/.icons/Cursorish/cursors"],
             &[
-                ("/h/.local/share/icons/WhiteSur-dark/index.theme", "[Icon Theme]\nName=WhiteSur-dark\nDirectories=48x48/apps\n"),
+                "/h/.local/share/icons/WhiteSur-dark",
+                "/h/.icons/Cursorish",
+                "/h/.icons/Cursorish/cursors",
+            ],
+            &[
+                (
+                    "/h/.local/share/icons/WhiteSur-dark/index.theme",
+                    "[Icon Theme]\nName=WhiteSur-dark\nDirectories=48x48/apps\n",
+                ),
                 // A cursor theme with an index.theme without Directories= is not an icon set.
-                ("/h/.icons/Cursorish/index.theme", "[Icon Theme]\nName=Cursorish\n"),
+                (
+                    "/h/.icons/Cursorish/index.theme",
+                    "[Icon Theme]\nName=Cursorish\n",
+                ),
             ],
         );
-        assert_eq!(disk.find(DepRole::Icons, "WhiteSur-Dark", &roots()).as_deref(), Some("WhiteSur-dark"));
+        assert_eq!(
+            disk.find(DepRole::Icons, "WhiteSur-Dark", &roots())
+                .as_deref(),
+            Some("WhiteSur-dark")
+        );
         assert_eq!(disk.find(DepRole::Icons, "Cursorish", &roots()), None);
-        assert_eq!(disk.find(DepRole::Cursor, "Cursorish", &roots()).as_deref(), Some("Cursorish"));
+        assert_eq!(
+            disk.find(DepRole::Cursor, "Cursorish", &roots()).as_deref(),
+            Some("Cursorish")
+        );
     }
 
     #[test]
     fn plan_installed_installable_missing() {
         let disk = Disk::new(
             &["/h/.local/share/icons/Windows XP"],
-            &[("/h/.local/share/icons/Windows XP/index.theme", "[Icon Theme]\nDirectories=16x16/apps\n")],
+            &[(
+                "/h/.local/share/icons/Windows XP/index.theme",
+                "[Icon Theme]\nDirectories=16x16/apps\n",
+            )],
         );
         let find = |role: DepRole, wanted: &str| disk.find(role, wanted, &roots());
         let plan = plan_theme_deps(&theme_deps(LUNA), "arch", &find);
         assert_eq!(
             plan,
             vec![
-                DepItem { role: DepRole::Icons, wanted: "Windows XP".into(), state: DepState::Installed("Windows XP".into()) },
+                DepItem {
+                    role: DepRole::Icons,
+                    wanted: "Windows XP".into(),
+                    state: DepState::Installed("Windows XP".into())
+                },
                 DepItem {
                     role: DepRole::Cursor,
                     wanted: "DMZ-White".into(),
@@ -5159,24 +6110,49 @@ mod deps_tests {
         let plan = plan_theme_deps(&theme_deps(LUNA), "gentoo", &find);
         assert!(plan.iter().all(|i| i.state == DepState::Missing));
         // Only what can be installed gets installed by itself.
-        assert!(deps_to_prepare(&plan, true).iter().all(|i| dep_home_source(i.role, &i.wanted).is_some()));
+        assert!(deps_to_prepare(&plan, true)
+            .iter()
+            .all(|i| dep_home_source(i.role, &i.wanted).is_some()));
     }
 
     /// «Apply» of a theme: the cursor is installed by itself, without a
     /// question; the icons — per the «Download and turn on» answer.
     #[test]
     fn theme_deps_install_without_question() {
-        let cursor = DepItem { role: DepRole::Cursor, wanted: "DMZ-White".into(), state: DepState::Installable("xcursor-vanilla-dmz".into()) };
-        let icons = DepItem { role: DepRole::Icons, wanted: "Mint-Y".into(), state: DepState::Installable("mint-y-icons".into()) };
-        let have = DepItem { role: DepRole::Icons, wanted: "Adwaita".into(), state: DepState::Installed("Adwaita".into()) };
-        let nowhere = DepItem { role: DepRole::Cursor, wanted: "No-Such-Cursor".into(), state: DepState::Missing };
+        let cursor = DepItem {
+            role: DepRole::Cursor,
+            wanted: "DMZ-White".into(),
+            state: DepState::Installable("xcursor-vanilla-dmz".into()),
+        };
+        let icons = DepItem {
+            role: DepRole::Icons,
+            wanted: "Mint-Y".into(),
+            state: DepState::Installable("mint-y-icons".into()),
+        };
+        let have = DepItem {
+            role: DepRole::Icons,
+            wanted: "Adwaita".into(),
+            state: DepState::Installed("Adwaita".into()),
+        };
+        let nowhere = DepItem {
+            role: DepRole::Cursor,
+            wanted: "No-Such-Cursor".into(),
+            state: DepState::Missing,
+        };
         let items = vec![cursor.clone(), icons.clone(), have, nowhere];
         assert_eq!(deps_to_prepare(&items, false), vec![cursor.clone()]);
-        assert_eq!(deps_to_prepare(&items, true), vec![cursor.clone(), icons.clone()]);
+        assert_eq!(
+            deps_to_prepare(&items, true),
+            vec![cursor.clone(), icons.clone()]
+        );
     }
 
     fn yaru_cursor() -> DepItem {
-        DepItem { role: DepRole::Cursor, wanted: "Yaru".into(), state: DepState::Installable("yaru-cursor-theme".into()) }
+        DepItem {
+            role: DepRole::Cursor,
+            wanted: "Yaru".into(),
+            state: DepState::Installable("yaru-cursor-theme".into()),
+        }
     }
 
     fn facts<'a>(items: &'a [DepItem], in_official: &'a dyn Fn(&str) -> bool) -> DepsFacts<'a> {
@@ -5202,9 +6178,16 @@ mod deps_tests {
         assert_eq!(split.repo, vec!["yaru-cursor-theme".to_string()]);
         assert!(split.aur.is_empty() && split.skipped.is_empty());
         // Only the icons question — as before, no AUR window.
-        let icons = DepItem { role: DepRole::Icons, wanted: "mate".into(), state: DepState::Installed("mate".into()) };
+        let icons = DepItem {
+            role: DepRole::Icons,
+            wanted: "mate".into(),
+            state: DepState::Installed("mate".into()),
+        };
         let items = vec![icons];
-        assert!(matches!(deps_ask(&facts(&items, &official)), DepsAsk::Icons(_)));
+        assert!(matches!(
+            deps_ask(&facts(&items, &official)),
+            DepsAsk::Icons(_)
+        ));
     }
 
     /// (b) The cursor is only in the AUR: one window that names it, with the
@@ -5212,12 +6195,26 @@ mod deps_tests {
     #[test]
     fn part_only_in_aur_asks_one_window() {
         let only_aur = |p: &str| p != "yaru-cursor-theme";
-        let icons = DepItem { role: DepRole::Icons, wanted: "mate".into(), state: DepState::Installed("mate".into()) };
+        let icons = DepItem {
+            role: DepRole::Icons,
+            wanted: "mate".into(),
+            state: DepState::Installed("mate".into()),
+        };
         let items = vec![icons, yaru_cursor()];
-        let DepsAsk::Aur(q) = deps_ask(&facts(&items, &only_aur)) else { panic!("an AUR window") };
+        let DepsAsk::Aur(q) = deps_ask(&facts(&items, &only_aur)) else {
+            panic!("an AUR window")
+        };
         assert_eq!(q.aur.len(), 1);
-        assert!(q.aur[0].contains("Yaru") && q.aur[0].contains("yaru-cursor-theme"), "{:?}", q.aur);
-        assert!(q.text.contains("Yaru-MATE-dark") && q.text.contains("AUR"), "{}", q.text);
+        assert!(
+            q.aur[0].contains("Yaru") && q.aur[0].contains("yaru-cursor-theme"),
+            "{:?}",
+            q.aur
+        );
+        assert!(
+            q.text.contains("Yaru-MATE-dark") && q.text.contains("AUR"),
+            "{}",
+            q.text
+        );
         assert_eq!(q.skip, tr("Apply without the cursor"));
         assert_eq!(q.install, tr("Install from AUR"));
         let iq = q.icons.expect("the icons question in the same window");
@@ -5230,7 +6227,11 @@ mod deps_tests {
         f.aur_builder = false;
         assert!(matches!(deps_ask(&f), DepsAsk::Icons(_)));
         // Icons only from the AUR, «Keep mine» remembered: nothing from the AUR is needed.
-        let aur_icons = DepItem { role: DepRole::Icons, wanted: "Mint-Y".into(), state: DepState::Installable("mint-y-icons".into()) };
+        let aur_icons = DepItem {
+            role: DepRole::Icons,
+            wanted: "Mint-Y".into(),
+            state: DepState::Installable("mint-y-icons".into()),
+        };
         let items = vec![aur_icons];
         let mut f = facts(&items, &only_aur);
         f.remembered_icons = Some(false);
@@ -5241,9 +6242,19 @@ mod deps_tests {
     /// from the window or from what is remembered, and never by itself.
     #[test]
     fn aur_answers_and_memory() {
-        let ans = |button, remember| DepsAnswer { button, icons: None, remember };
-        assert_eq!(ans(DepsButton::InstallAur, true).to_remember(), Some(AurAnswer::Install));
-        assert_eq!(ans(DepsButton::Skip, true).to_remember(), Some(AurAnswer::Skip));
+        let ans = |button, remember| DepsAnswer {
+            button,
+            icons: None,
+            remember,
+        };
+        assert_eq!(
+            ans(DepsButton::InstallAur, true).to_remember(),
+            Some(AurAnswer::Install)
+        );
+        assert_eq!(
+            ans(DepsButton::Skip, true).to_remember(),
+            Some(AurAnswer::Skip)
+        );
         assert_eq!(ans(DepsButton::Cancel, true).to_remember(), None);
         assert_eq!(ans(DepsButton::Skip, false).to_remember(), None);
         assert_eq!(ans(DepsButton::Cancel, false).aur(), None);
@@ -5252,7 +6263,10 @@ mod deps_tests {
         assert!(aur_consent(None, Some(AurAnswer::Install)));
         assert!(!aur_consent(None, None));
         for a in [AurAnswer::Install, AurAnswer::Skip] {
-            assert_eq!(AurAnswer::from_setting(Some(&Value::from(a.as_str()))), Some(a));
+            assert_eq!(
+                AurAnswer::from_setting(Some(&Value::from(a.as_str()))),
+                Some(a)
+            );
         }
         assert_eq!(AurAnswer::from_setting(Some(&Value::Null)), None);
     }
@@ -5266,13 +6280,25 @@ mod deps_tests {
         let split = split_dep_packages(&wanted, &only_aur, false, true);
         assert!(split.repo.is_empty() && split.aur.is_empty());
         let left = deps_left_out(&wanted, &|_| false, &split, None, None, None);
-        assert_eq!(left, vec![(yaru_cursor(), DepSkip::AurDeclined("yaru-cursor-theme".into()))]);
+        assert_eq!(
+            left,
+            vec![(
+                yaru_cursor(),
+                DepSkip::AurDeclined("yaru-cursor-theme".into())
+            )]
+        );
         let line = dep_skipped_line(DepRole::Cursor, "Yaru", &left[0].1);
-        assert!(line.contains("Yaru") && line.contains("yaru-cursor-theme"), "{line}");
+        assert!(
+            line.contains("Yaru") && line.contains("yaru-cursor-theme"),
+            "{line}"
+        );
         assert!(!line.contains("wasn't applied"), "{line}");
         // Without a builder — the same, with its own reason.
         let split = split_dep_packages(&wanted, &only_aur, true, false);
-        assert_eq!(split.skipped[0].1, DepSkip::NoAurBuilder("yaru-cursor-theme".into()));
+        assert_eq!(
+            split.skipped[0].1,
+            DepSkip::NoAurBuilder("yaru-cursor-theme".into())
+        );
     }
 
     /// (d) «Install from AUR» and the build failed: the cursor is left out with
@@ -5280,15 +6306,35 @@ mod deps_tests {
     #[test]
     fn failed_aur_build_leaves_only_that_part_out() {
         let only_aur = |p: &str| p != "yaru-cursor-theme";
-        let icons = DepItem { role: DepRole::Icons, wanted: "Papirus".into(), state: DepState::Installable("papirus-icon-theme".into()) };
+        let icons = DepItem {
+            role: DepRole::Icons,
+            wanted: "Papirus".into(),
+            state: DepState::Installable("papirus-icon-theme".into()),
+        };
         let wanted = vec![icons.clone(), yaru_cursor()];
         let split = split_dep_packages(&wanted, &only_aur, true, true);
         assert_eq!(split.repo, vec!["papirus-icon-theme".to_string()]);
         assert_eq!(split.aur, vec!["yaru-cursor-theme".to_string()]);
         let installed = |i: &DepItem| i.role == DepRole::Icons;
-        let left = deps_left_out(&wanted, &installed, &split, None, Some("the package manager reported an error"), None);
-        assert_eq!(left, vec![(yaru_cursor(), DepSkip::Failed("the package manager reported an error".into()))]);
-        assert!(left[0].1.reason().contains("the package manager reported an error"));
+        let left = deps_left_out(
+            &wanted,
+            &installed,
+            &split,
+            None,
+            Some("the package manager reported an error"),
+            None,
+        );
+        assert_eq!(
+            left,
+            vec![(
+                yaru_cursor(),
+                DepSkip::Failed("the package manager reported an error".into())
+            )]
+        );
+        assert!(left[0]
+            .1
+            .reason()
+            .contains("the package manager reported an error"));
     }
 
     /// Live case 27.11.2026, MATE: the Yaru-MATE-dark theme asks for the
@@ -5296,33 +6342,79 @@ mod deps_tests {
     /// only icons, so the cursor is missing — and it can be installed.
     #[test]
     fn yaru_cursor_is_installable_and_icons_only_dir_does_not_count() {
-        assert_eq!(dep_package(DepRole::Cursor, "Yaru", "arch").as_deref(), Some("yaru-cursor-theme"));
-        assert_eq!(dep_package(DepRole::Cursor, "Yaru", "debian").as_deref(), Some("yaru-theme-icon"));
-        assert_eq!(dep_package(DepRole::Cursor, "Yaru", "fedora").as_deref(), Some("yaru-icon-theme"));
+        assert_eq!(
+            dep_package(DepRole::Cursor, "Yaru", "arch").as_deref(),
+            Some("yaru-cursor-theme")
+        );
+        assert_eq!(
+            dep_package(DepRole::Cursor, "Yaru", "debian").as_deref(),
+            Some("yaru-theme-icon")
+        );
+        assert_eq!(
+            dep_package(DepRole::Cursor, "Yaru", "fedora").as_deref(),
+            Some("yaru-icon-theme")
+        );
         let roots = vec!["/usr/share/icons".to_string()];
-        let only_icons = |p: &str| p == "/usr/share/icons/Yaru" || p == "/usr/share/icons/Yaru/scalable";
+        let only_icons =
+            |p: &str| p == "/usr/share/icons/Yaru" || p == "/usr/share/icons/Yaru/scalable";
         let none = |_: &str| -> Vec<String> { vec!["Yaru".into()] };
         let read = |_: &str| -> Option<String> { None };
-        assert_eq!(find_installed_dep(DepRole::Cursor, "Yaru", &roots, &only_icons, &none, &read), None);
-        let deps = ThemeDeps { icons: None, cursor: Some("Yaru".into()) };
+        assert_eq!(
+            find_installed_dep(DepRole::Cursor, "Yaru", &roots, &only_icons, &none, &read),
+            None
+        );
+        let deps = ThemeDeps {
+            icons: None,
+            cursor: Some("Yaru".into()),
+        };
         let plan = plan_theme_deps(&deps, "arch", &|_, _| None);
-        assert_eq!(plan[0].state, DepState::Installable("yaru-cursor-theme".into()));
+        assert_eq!(
+            plan[0].state,
+            DepState::Installable("yaru-cursor-theme".into())
+        );
         assert!(known_set_packages("arch").contains(&"yaru-cursor-theme"));
     }
 
     #[test]
     fn packages_by_family_and_variants() {
-        assert_eq!(dep_package(DepRole::Cursor, "DMZ-White", "debian").as_deref(), Some("dmz-cursor-theme"));
-        assert_eq!(dep_package(DepRole::Icons, "Mint-Y", "arch").as_deref(), Some("mint-y-icons"));
-        assert_eq!(dep_package(DepRole::Icons, "WhiteSur-Dark", "arch").as_deref(), Some("whitesur-icon-theme"));
-        assert_eq!(dep_package(DepRole::Cursor, "WhiteSur-cursors", "arch").as_deref(), Some("whitesur-cursor-theme-git"));
-        assert_eq!(dep_package(DepRole::Icons, "Papirus-Dark", "fedora").as_deref(), Some("papirus-icon-theme-dark"));
-        assert_eq!(dep_package(DepRole::Icons, "Papirus-Dark", "debian").as_deref(), Some("papirus-icon-theme"));
-        assert_eq!(dep_package(DepRole::Icons, "Papirus", "fedora").as_deref(), Some("papirus-icon-theme"));
+        assert_eq!(
+            dep_package(DepRole::Cursor, "DMZ-White", "debian").as_deref(),
+            Some("dmz-cursor-theme")
+        );
+        assert_eq!(
+            dep_package(DepRole::Icons, "Mint-Y", "arch").as_deref(),
+            Some("mint-y-icons")
+        );
+        assert_eq!(
+            dep_package(DepRole::Icons, "WhiteSur-Dark", "arch").as_deref(),
+            Some("whitesur-icon-theme")
+        );
+        assert_eq!(
+            dep_package(DepRole::Cursor, "WhiteSur-cursors", "arch").as_deref(),
+            Some("whitesur-cursor-theme-git")
+        );
+        assert_eq!(
+            dep_package(DepRole::Icons, "Papirus-Dark", "fedora").as_deref(),
+            Some("papirus-icon-theme-dark")
+        );
+        assert_eq!(
+            dep_package(DepRole::Icons, "Papirus-Dark", "debian").as_deref(),
+            Some("papirus-icon-theme")
+        );
+        assert_eq!(
+            dep_package(DepRole::Icons, "Papirus", "fedora").as_deref(),
+            Some("papirus-icon-theme")
+        );
         assert_eq!(dep_package(DepRole::Cursor, "DMZ-White", "fedora"), None);
-        assert_eq!(dep_package(DepRole::Cursor, "DMZ-White", "suse").as_deref(), Some("dmz-icon-theme-cursors"));
+        assert_eq!(
+            dep_package(DepRole::Cursor, "DMZ-White", "suse").as_deref(),
+            Some("dmz-icon-theme-cursors")
+        );
         assert_eq!(dep_package(DepRole::Icons, "Windows XP", "arch"), None);
-        assert_eq!(dep_package(DepRole::Icons, "Mint-Y-Dark", "debian").as_deref(), Some("mint-y-icons"));
+        assert_eq!(
+            dep_package(DepRole::Icons, "Mint-Y-Dark", "debian").as_deref(),
+            Some("mint-y-icons")
+        );
         assert_eq!(dep_package(DepRole::Icons, "WhiteSur", "debian"), None);
         // "Papirusoid" is not a Papirus variant.
         assert_eq!(dep_package(DepRole::Icons, "Papirusoid", "arch"), None);

@@ -67,7 +67,11 @@ pub fn en() -> MutexGuard<'static, ()> {
 pub fn ru() -> MutexGuard<'static, ()> {
     let guard = lock();
     locale_dir();
-    assert_eq!(i18n::set_language(Some("ru")), "ru", "русский каталог не подхватился");
+    assert_eq!(
+        i18n::set_language(Some("ru")),
+        "ru",
+        "русский каталог не подхватился"
+    );
     guard
 }
 
@@ -102,7 +106,9 @@ pub fn ru_only(text: &str) -> String {
 /// The language code of a system file line, or `None` if the line is not a language one.
 fn line_language(line: &str) -> Option<&str> {
     let code_ok = |c: &str| {
-        !c.is_empty() && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '@')
+        !c.is_empty()
+            && c.chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '@')
     };
     let t = line.trim_start();
     // <message xml:lang="de">…
@@ -114,7 +120,11 @@ fn line_language(line: &str) -> Option<&str> {
     let key_part = t.strip_prefix('"').unwrap_or(t);
     if let Some(open) = key_part.find('[') {
         let key = &key_part[..open];
-        if !key.is_empty() && key.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_') {
+        if !key.is_empty()
+            && key
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+        {
             if let Some(close) = key_part[open..].find(']') {
                 let code = &key_part[open + 1..open + close];
                 let after = &key_part[open + close + 1..];

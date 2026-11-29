@@ -15,9 +15,8 @@
 //! checked.
 
 use rexon_core::steam_profile_items::{
-    community_url_variants, finalize_items, parse_equipped_background,
-    parse_inventory_backgrounds, ProfileBackgroundItem, COMMUNITY_IMG_BASE,
-    COMMUNITY_IMG_BASE_LEGACY,
+    community_url_variants, finalize_items, parse_equipped_background, parse_inventory_backgrounds,
+    ProfileBackgroundItem, COMMUNITY_IMG_BASE, COMMUNITY_IMG_BASE_LEGACY,
 };
 use serde_json::{json, Value};
 
@@ -44,9 +43,10 @@ fn cases() -> Value {
 /// order — as in Python `_InventoryWorker.run`.
 #[test]
 fn parse_inventory_matches_python() {
-    let raw: Value =
-        serde_json::from_str(include_str!("golden/steam_profile_items_inventory_raw.json"))
-            .unwrap();
+    let raw: Value = serde_json::from_str(include_str!(
+        "golden/steam_profile_items_inventory_raw.json"
+    ))
+    .unwrap();
     let got = parse_inventory_backgrounds(&raw, None);
 
     let cases = cases();
@@ -66,8 +66,7 @@ fn parse_inventory_matches_python() {
 #[test]
 fn parse_equipped_matches_python() {
     let raw: Value =
-        serde_json::from_str(include_str!("golden/steam_profile_items_equipped_raw.json"))
-            .unwrap();
+        serde_json::from_str(include_str!("golden/steam_profile_items_equipped_raw.json")).unwrap();
     let got = parse_equipped_background(&raw).expect("надетый фон разобран");
 
     let want = item_from(&cases()["equipped_parsed"]);
@@ -221,7 +220,10 @@ fn finalize_without_equipped() {
     ];
     let got = finalize_items(items, None);
     assert_eq!(got.len(), 2);
-    assert!(got.iter().all(|i| !i.equipped), "без equipped никто не помечен");
+    assert!(
+        got.iter().all(|i| !i.equipped),
+        "без equipped никто не помечен"
+    );
     assert_eq!(got[0].id, "2", "g1 < g2");
     assert_eq!(got[1].id, "1");
 }
@@ -253,7 +255,10 @@ fn inventory_marks_eq_id() {
 /// old prefix on the live inventory on 28.09.2026 never worked (205 of 205).
 #[test]
 fn inventory_game_comes_from_the_game_tag() {
-    for ty in ["Необычный Фон профиля — Half-Life 2", "Half-Life 2 Uncommon Profile Background"] {
+    for ty in [
+        "Необычный Фон профиля — Half-Life 2",
+        "Half-Life 2 Uncommon Profile Background",
+    ] {
         let raw = json!({"descriptions": [{
             "classid": "1",
             "name": "Citadel Core",
@@ -286,10 +291,7 @@ fn url_variants_switch_cdn_hosts() {
     let legacy = format!("{COMMUNITY_IMG_BASE_LEGACY}items/abc.jpg");
     assert_eq!(
         community_url_variants(&legacy),
-        vec![
-            legacy.clone(),
-            format!("{COMMUNITY_IMG_BASE}items/abc.jpg")
-        ]
+        vec![legacy.clone(), format!("{COMMUNITY_IMG_BASE}items/abc.jpg")]
     );
 
     let other = "https://cdn.example/z.png".to_string();

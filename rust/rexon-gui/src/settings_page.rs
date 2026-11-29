@@ -389,11 +389,7 @@ fn parse_facts(raw: &str) -> (qs::SectionFacts, String) {
         .unwrap_or("")
         .to_string();
     (
-        qs::SectionFacts::new(
-            flag("onboarding"),
-            flag("panel"),
-            flag("aeroshell"),
-        ),
+        qs::SectionFacts::new(flag("onboarding"), flag("panel"), flag("aeroshell")),
         de_display,
     )
 }
@@ -581,7 +577,10 @@ impl qobject::SettingsModel {
             ("infoMarginV", num(qs::LIB_INFO_MARGIN_V)),
             ("infoSpacing", num(qs::LIB_INFO_SPACING)),
             ("buttonSpacing", num(qs::LIB_BUTTON_SPACING)),
-            ("placeholderBackground", col(&qs::lib_placeholder_color(dark))),
+            (
+                "placeholderBackground",
+                col(&qs::lib_placeholder_color(dark)),
+            ),
             ("placeholderPointSize", num(qs::LIB_PLACEHOLDER_POINT_SIZE)),
             ("emptyPadding", num(qs::LIB_EMPTY_PADDING)),
         ]);
@@ -717,7 +716,9 @@ impl qobject::SettingsModel {
     fn font_targets(&self) -> QList<QVariant> {
         let mut out = QList::<QVariant>::default();
         let de = crate::settings_actions::current_de();
-        for (target, available) in qs::font_targets_shown_wm(&de, crate::settings_actions::title_wm(&de)) {
+        for (target, available) in
+            qs::font_targets_shown_wm(&de, crate::settings_actions::title_wm(&de))
+        {
             let (label, tip, title) = qs::font_target_texts(target);
             out.append(QVariant::from(&vmap(vec![
                 ("id", qstr(target)),
@@ -852,8 +853,7 @@ impl qobject::SettingsModel {
         app_type: &QString,
         remembered: &QString,
     ) -> QMap<QMapPair_QString_QVariant> {
-        let (label, tip) =
-            qs::protection_row_texts(&app_type.to_string(), &remembered.to_string());
+        let (label, tip) = qs::protection_row_texts(&app_type.to_string(), &remembered.to_string());
         vmap(vec![("label", qstr(&label)), ("tip", qstr(&tip))])
     }
 

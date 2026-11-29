@@ -98,8 +98,7 @@ pub mod qobject {
         /// # Safety
         /// owner must be a live QObject with a Q_INVOKABLE `reload()`.
         #[allow(clippy::missing_safety_doc)]
-        unsafe fn rexon_new_reload_debounce(owner: *mut QObject, interval_ms: i32)
-            -> *mut QObject;
+        unsafe fn rexon_new_reload_debounce(owner: *mut QObject, interval_ms: i32) -> *mut QObject;
         /// # Safety
         /// timer must be a live QTimer created by the factory above.
         #[allow(clippy::missing_safety_doc)]
@@ -630,8 +629,8 @@ use rexon_core::remote_l10n::Localizer;
 use rexon_core::we_client;
 use rexon_core::we_query::{self, QuerySignal, QueryState, STATUS_ERROR, STATUS_FINISHED};
 
-use crate::remote_list_model::{acquisition, RemoteRow};
 use crate::qvalue::json_to_variant;
+use crate::remote_list_model::{acquisition, RemoteRow};
 use crate::we_transport;
 
 // ============================================================================
@@ -777,9 +776,15 @@ pub enum ModelCmd {
     /// loading more.
     SetHasMore(bool),
     /// A full replacement of the results.
-    Reset { rows: Vec<RemoteRow>, has_more: bool },
+    Reset {
+        rows: Vec<RemoteRow>,
+        has_more: bool,
+    },
     /// Loading a page more.
-    Append { rows: Vec<RemoteRow>, has_more: bool },
+    Append {
+        rows: Vec<RemoteRow>,
+        has_more: bool,
+    },
 }
 
 /// A request frame to the daemon in parsed form — that is how the golden
@@ -841,9 +846,9 @@ impl Request {
     pub fn encode(&self, request_id: u64) -> Vec<u8> {
         let rid = request_id;
         match self {
-            Request::Availability { refresh_browser_helpers } => {
-                we_client::remote_availability(rid, *refresh_browser_helpers)
-            }
+            Request::Availability {
+                refresh_browser_helpers,
+            } => we_client::remote_availability(rid, *refresh_browser_helpers),
             Request::Search {
                 source_id,
                 query,
@@ -879,7 +884,9 @@ impl Request {
     pub fn to_json(&self) -> Value {
         let mut map = Map::new();
         match self {
-            Request::Availability { refresh_browser_helpers } => {
+            Request::Availability {
+                refresh_browser_helpers,
+            } => {
                 // Printed only when set: older golden frames carry no field.
                 if *refresh_browser_helpers {
                     map.insert("refresh_browser_helpers".into(), Value::Bool(true));
@@ -1268,24 +1275,27 @@ fn source_info(s: &pb::RemoteSourceInfo) -> Value {
                         ),
                     );
                     item.insert("description".into(), Value::String(f.description.clone()));
-                    item.insert(
-                        "confirmation".into(),
-                        Value::String(f.confirmation.clone()),
-                    );
+                    item.insert("confirmation".into(), Value::String(f.confirmation.clone()));
                     // waywallen 0.6.0: matching modes of the chosen topics
                     // ("any" / "all"), the default mode and whether tags can be
                     // excluded (`TagPickerDialog`, `RemoteFilterDialog`).
                     item.insert(
                         "matchModes".into(),
                         Value::Array(
-                            f.match_modes.iter().map(|m| Value::String(m.clone())).collect(),
+                            f.match_modes
+                                .iter()
+                                .map(|m| Value::String(m.clone()))
+                                .collect(),
                         ),
                     );
                     item.insert(
                         "defaultMatchMode".into(),
                         Value::String(f.default_match_mode.clone()),
                     );
-                    item.insert("supportsExclusion".into(), Value::Bool(f.supports_exclusion));
+                    item.insert(
+                        "supportsExclusion".into(),
+                        Value::Bool(f.supports_exclusion),
+                    );
                     item.insert("titleText".into(), plugin_message(f.title_text.as_ref()));
                     item.insert(
                         "descriptionText".into(),
@@ -1451,7 +1461,10 @@ fn browser_helper(h: &pb::BrowserHelperInfo) -> Value {
     let mut map = Map::new();
     map.insert("id".into(), Value::String(h.id.clone()));
     map.insert("label".into(), Value::String(h.label.clone()));
-    map.insert("labelText".into(), plugin_message_or(h.label_text.as_ref(), &h.label));
+    map.insert(
+        "labelText".into(),
+        plugin_message_or(h.label_text.as_ref(), &h.label),
+    );
     map.insert("pluginId".into(), Value::String(h.plugin_id.clone()));
     map.insert("available".into(), Value::Bool(h.available));
     map.insert("error".into(), Value::String(h.error.clone()));
@@ -1479,7 +1492,9 @@ impl AvailabilityState {
         out.push(Cmd::Signal(Event::Sent {
             token,
             field: "remote_availability",
-            request: Request::Availability { refresh_browser_helpers },
+            request: Request::Availability {
+                refresh_browser_helpers,
+            },
         }));
         out
     }
@@ -1532,7 +1547,10 @@ impl AvailabilityState {
 /// understandable text (in Python this is the `except` branch in
 /// `_core_call`).
 fn decode_failed(state: &mut QueryState) -> Vec<Cmd> {
-    let mut out = we_query::set_error(state, &rexon_core::i18n::tr("could not parse the daemon response"));
+    let mut out = we_query::set_error(
+        state,
+        &rexon_core::i18n::tr("could not parse the daemon response"),
+    );
     out.extend(we_query::set_status(state, STATUS_ERROR));
     base_events(out)
 }
@@ -1618,11 +1636,7 @@ impl Default for SearchState {
 }
 
 impl SearchState {
-    fn set_text(
-        slot: &mut String,
-        value: &str,
-        signal: &'static str,
-    ) -> Vec<Cmd> {
+    fn set_text(slot: &mut String, value: &str, signal: &'static str) -> Vec<Cmd> {
         if slot == value {
             return Vec::new();
         }
@@ -1646,7 +1660,10 @@ impl SearchState {
         }
         self.excluded_tags = value;
         self.invalidate();
-        vec![Cmd::Signal(Event::Prop("excludedTagsChanged")), Cmd::RequestReload]
+        vec![
+            Cmd::Signal(Event::Prop("excludedTagsChanged")),
+            Cmd::RequestReload,
+        ]
     }
 
     pub fn set_filter_match_modes(&mut self, value: BTreeMap<String, String>) -> Vec<Cmd> {
@@ -1655,7 +1672,10 @@ impl SearchState {
         }
         self.filter_match_modes = value;
         self.invalidate();
-        vec![Cmd::Signal(Event::Prop("filterMatchModesChanged")), Cmd::RequestReload]
+        vec![
+            Cmd::Signal(Event::Prop("filterMatchModesChanged")),
+            Cmd::RequestReload,
+        ]
     }
 
     /// "Retry" (waywallen 0.6.0): only after an error; if loading more failed,
@@ -1842,7 +1862,11 @@ impl SearchState {
                     .expect("переводчик не отравлен")
                     .untranslate_tags(&self.excluded_tags, &self.source_id),
                 filter_match_modes: self.filter_match_modes.clone(),
-                cursor: if append { self.next_cursor.clone() } else { String::new() },
+                cursor: if append {
+                    self.next_cursor.clone()
+                } else {
+                    String::new()
+                },
                 artist_id: self.artist_id.clone(),
             },
         }));
@@ -1872,9 +1896,7 @@ impl SearchState {
             return out;
         }
         // A cursor the source has already issued — a closed loop.
-        if sr.has_more
-            && !sr.next_cursor.is_empty()
-            && self.seen_cursors.contains(&sr.next_cursor)
+        if sr.has_more && !sr.next_cursor.is_empty() && self.seen_cursors.contains(&sr.next_cursor)
         {
             out.extend(self.fail(&rexon_core::i18n::tr(REPEATED_CURSOR)));
             return out;
@@ -2041,7 +2063,10 @@ fn detail_field(f: &pb::RemoteDetailField) -> Value {
     let mut row = Map::new();
     row.insert("key".into(), Value::String(f.key.clone()));
     row.insert("label".into(), Value::String(f.label.clone()));
-    row.insert("labelText".into(), plugin_message_or(f.label_text.as_ref(), &f.label));
+    row.insert(
+        "labelText".into(),
+        plugin_message_or(f.label_text.as_ref(), &f.label),
+    );
     row.insert("value".into(), Value::String(f.value.clone()));
     if web_link(&f.url) {
         row.insert("url".into(), Value::String(f.url.clone()));
@@ -2078,7 +2103,10 @@ impl DetailsState {
             return Vec::new();
         }
         self.item_id = value.to_string();
-        vec![Cmd::Signal(Event::Prop("itemIdChanged")), Cmd::RequestReload]
+        vec![
+            Cmd::Signal(Event::Prop("itemIdChanged")),
+            Cmd::RequestReload,
+        ]
     }
 
     pub fn reload(&mut self, connected: bool) -> Vec<Cmd> {
@@ -2376,10 +2404,7 @@ macro_rules! impl_query_base {
             }
 
             fn set_forward_error(mut self: Pin<&mut Self>, value: bool) {
-                let cmds = set_forward_error_pure(
-                    &mut self.as_mut().rust_mut().$state.base,
-                    value,
-                );
+                let cmds = set_forward_error_pure(&mut self.as_mut().rust_mut().$state.base, value);
                 self.run(&cmds);
             }
 
@@ -2487,7 +2512,11 @@ impl qobject::RemoteAvailabilityQuery {
     }
 
     fn refresh_browser_helpers(mut self: Pin<&mut Self>) {
-        let cmds = self.as_mut().rust_mut().state.refresh_browser_helpers(connected());
+        let cmds = self
+            .as_mut()
+            .rust_mut()
+            .state
+            .refresh_browser_helpers(connected());
         self.run(&cmds);
     }
 
@@ -2634,7 +2663,11 @@ impl qobject::RemoteSearchQuery {
     }
 
     fn set_artist_id(mut self: Pin<&mut Self>, value: QString) {
-        let cmds = self.as_mut().rust_mut().state.set_artist_id(&value.to_string());
+        let cmds = self
+            .as_mut()
+            .rust_mut()
+            .state
+            .set_artist_id(&value.to_string());
         self.run(&cmds);
     }
 
@@ -2665,7 +2698,11 @@ impl qobject::RemoteSearchQuery {
     }
 
     fn set_excluded_tags(mut self: Pin<&mut Self>, value: QStringList) {
-        let cmds = self.as_mut().rust_mut().state.set_excluded_tags(strings_of(&value));
+        let cmds = self
+            .as_mut()
+            .rust_mut()
+            .state
+            .set_excluded_tags(strings_of(&value));
         self.run(&cmds);
     }
 
@@ -2705,7 +2742,9 @@ impl qobject::RemoteSearchQuery {
 
     fn has_more(&self) -> bool {
         // v0.2.5: hasMore lives in the model, the query only retells it.
-        let model = self.model.cast::<crate::remote_list_model::qobject::RemoteListModel>();
+        let model = self
+            .model
+            .cast::<crate::remote_list_model::qobject::RemoteListModel>();
         if model.is_null() {
             return false;
         }
@@ -3168,7 +3207,9 @@ pub mod golden {
         let mut problems = Vec::new();
         let mut seen = 0usize;
         for source in sources.as_array().into_iter().flatten() {
-            let Some(map) = source.as_object() else { continue };
+            let Some(map) = source.as_object() else {
+                continue;
+            };
             for key in ["displayNameText", "remoteHintText"] {
                 match map.get(key) {
                     None => problems.push(format!("у источника нет карты {key}")),
@@ -3181,7 +3222,12 @@ pub mod golden {
                     }
                 }
             }
-            for sort in map.get("sorts").into_iter().flat_map(|v| v.as_array()).flatten() {
+            for sort in map
+                .get("sorts")
+                .into_iter()
+                .flat_map(|v| v.as_array())
+                .flatten()
+            {
                 if sort.get("labelText").is_none() {
                     problems.push("у сортировки нет карты labelText".to_string());
                 }
@@ -3191,7 +3237,12 @@ pub mod golden {
             // pair. The folding half of the comparison
             // (`strip_message_maps`) looks only at `label`, so the loss
             // of `value`/`labelText` is caught here.
-            for filter in map.get("filters").into_iter().flat_map(|v| v.as_array()).flatten() {
+            for filter in map
+                .get("filters")
+                .into_iter()
+                .flat_map(|v| v.as_array())
+                .flatten()
+            {
                 for option in filter
                     .get("options")
                     .into_iter()
@@ -3214,11 +3265,14 @@ pub mod golden {
             // Without this check a translation of `value` would be
             // indistinguishable from losing the key by which the "Sources" page
             // translates.
-            for status in map.get("status").into_iter().flat_map(|v| v.as_array()).flatten() {
+            for status in map
+                .get("status")
+                .into_iter()
+                .flat_map(|v| v.as_array())
+                .flatten()
+            {
                 if status.get("valueText").is_none() {
-                    problems.push(format!(
-                        "у строки состояния нет ключа valueText: {status}"
-                    ));
+                    problems.push(format!("у строки состояния нет ключа valueText: {status}"));
                 }
                 seen += 1;
             }
@@ -3766,9 +3820,9 @@ pub mod golden {
                     let name = str_at(step, "name");
                     let value = step.get("value").cloned().unwrap_or(Value::Null);
                     let cmds = match (q.as_str(), name.as_str()) {
-                        ("search", "sourceId") => {
-                            self.search.set_source_id(value.as_str().unwrap_or_default())
-                        }
+                        ("search", "sourceId") => self
+                            .search
+                            .set_source_id(value.as_str().unwrap_or_default()),
                         ("search", "query") => {
                             self.search.set_query(value.as_str().unwrap_or_default())
                         }
@@ -3912,12 +3966,12 @@ pub mod golden {
 /// blindly.
 pub mod selftest {
     use super::golden::{self, Record, RecordKind};
+    use super::qobject::rexon_variant_to_json;
     use super::qobject::{
         rexon_new_remote_availability_query, rexon_new_remote_details_query,
-        rexon_new_remote_download_query, rexon_new_remote_search_query,
-        RemoteAvailabilityQuery, RemoteDetailsQuery, RemoteDownloadQuery, RemoteSearchQuery,
+        rexon_new_remote_download_query, rexon_new_remote_search_query, RemoteAvailabilityQuery,
+        RemoteDetailsQuery, RemoteDownloadQuery, RemoteSearchQuery,
     };
-    use super::qobject::rexon_variant_to_json;
     use super::{Event, Request};
     use crate::remote_list_model::qobject::{
         rexon_delete_object, rexon_process_events, RemoteListModel,
@@ -3954,7 +4008,8 @@ pub mod selftest {
 
     impl Page {
         fn new() -> Self {
-            let availability = unsafe { rexon_new_remote_availability_query(core::ptr::null_mut()) };
+            let availability =
+                unsafe { rexon_new_remote_availability_query(core::ptr::null_mut()) };
             let search = unsafe { rexon_new_remote_search_query(core::ptr::null_mut()) };
             let details = unsafe { rexon_new_remote_details_query(core::ptr::null_mut()) };
             let download = unsafe { rexon_new_remote_download_query(core::ptr::null_mut()) };
@@ -4128,30 +4183,32 @@ pub mod selftest {
         }));
         let sink = Arc::clone(journal);
         let wide = Arc::clone(wide);
-        guards.push(pin().on_data_changed(move |_, top_left, bottom_right, roles| {
-            let names: Vec<&'static str> = (0..roles.len())
-                .filter_map(|i| roles.get(i).copied())
-                .filter_map(|role| {
-                    usize::try_from(role - ROLE_BASE)
-                        .ok()
-                        .and_then(|slot| ROLE_NAMES.get(slot).copied())
-                })
-                .collect();
-            let role = if names.len() == 1 {
-                names[0]
-            } else {
-                *wide.lock().expect("счётчик широких") += 1;
-                "<широкий>"
-            };
-            push_model(
-                &sink,
-                ModelEvent::DataChanged {
-                    first: top_left.row() as usize,
-                    last: bottom_right.row() as usize,
-                    role,
-                },
-            );
-        }));
+        guards.push(
+            pin().on_data_changed(move |_, top_left, bottom_right, roles| {
+                let names: Vec<&'static str> = (0..roles.len())
+                    .filter_map(|i| roles.get(i).copied())
+                    .filter_map(|role| {
+                        usize::try_from(role - ROLE_BASE)
+                            .ok()
+                            .and_then(|slot| ROLE_NAMES.get(slot).copied())
+                    })
+                    .collect();
+                let role = if names.len() == 1 {
+                    names[0]
+                } else {
+                    *wide.lock().expect("счётчик широких") += 1;
+                    "<широкий>"
+                };
+                push_model(
+                    &sink,
+                    ModelEvent::DataChanged {
+                        first: top_left.row() as usize,
+                        last: bottom_right.row() as usize,
+                        role,
+                    },
+                );
+            }),
+        );
         guards
     }
 
@@ -4207,10 +4264,38 @@ pub mod selftest {
         let traces = Arc::new(Mutex::new(Traces::default()));
         let mut guards: Vec<QMetaObjectConnectionGuard> = Vec::new();
 
-        connect_base!(&mut guards, &journal, traces, page.availability(), RemoteAvailabilityQuery, "availability");
-        connect_base!(&mut guards, &journal, traces, page.search(), RemoteSearchQuery, "search");
-        connect_base!(&mut guards, &journal, traces, page.details(), RemoteDetailsQuery, "details");
-        connect_base!(&mut guards, &journal, traces, page.download(), RemoteDownloadQuery, "download");
+        connect_base!(
+            &mut guards,
+            &journal,
+            traces,
+            page.availability(),
+            RemoteAvailabilityQuery,
+            "availability"
+        );
+        connect_base!(
+            &mut guards,
+            &journal,
+            traces,
+            page.search(),
+            RemoteSearchQuery,
+            "search"
+        );
+        connect_base!(
+            &mut guards,
+            &journal,
+            traces,
+            page.details(),
+            RemoteDetailsQuery,
+            "details"
+        );
+        connect_base!(
+            &mut guards,
+            &journal,
+            traces,
+            page.download(),
+            RemoteDownloadQuery,
+            "download"
+        );
 
         // The queries' own signals.
         let sink = Arc::clone(&journal);
@@ -4321,17 +4406,20 @@ pub mod selftest {
             );
         }));
         let sink = Arc::clone(&journal);
-        guards.push(page.download().on_remove_failed(move |_, source_id, id, error| {
-            push(
-                &sink,
-                "download",
-                Event::RemoveFailed {
-                    source_id: source_id.to_string(),
-                    id: id.to_string(),
-                    error: error.to_string(),
-                },
-            );
-        }));
+        guards.push(
+            page.download()
+                .on_remove_failed(move |_, source_id, id, error| {
+                    push(
+                        &sink,
+                        "download",
+                        Event::RemoveFailed {
+                            source_id: source_id.to_string(),
+                            id: id.to_string(),
+                            error: error.to_string(),
+                        },
+                    );
+                }),
+        );
 
         let model_guards = connect_model(page.model(), &journal, &wide);
 
@@ -4380,9 +4468,9 @@ pub mod selftest {
                         ("availability", "forwardError") => page
                             .availability()
                             .set_forward_error(value.as_bool().unwrap_or(false)),
-                        (other_q, other_p) => {
-                            report.check(false, || format!("{name}: нет свойства {other_q}.{other_p}"))
-                        }
+                        (other_q, other_p) => report.check(false, || {
+                            format!("{name}: нет свойства {other_q}.{other_p}")
+                        }),
                     }
                 }
                 "call" => {
@@ -4402,9 +4490,8 @@ pub mod selftest {
                             &QString::from(&golden::str_at(step, "sourceId")),
                             &QString::from(&golden::str_at(step, "itemId")),
                         ),
-                        (other_q, other_m) => {
-                            report.check(false, || format!("{name}: нет метода {other_q}.{other_m}"))
-                        }
+                        (other_q, other_m) => report
+                            .check(false, || format!("{name}: нет метода {other_q}.{other_m}")),
                     }
                     // The acquisition state store delivers through the event loop queue (in
                     // Python this was a direct connection) — we spin it so that dataChanged
@@ -4420,26 +4507,20 @@ pub mod selftest {
                     let token = golden::i64_at(step, "token");
                     let frame = QByteArray::from(&golden::build_frame(step)[..]);
                     // Whom to give the answer to is known from the already recorded frame.
-                    let owner = journal
-                        .lock()
-                        .expect("журнал")
-                        .iter()
-                        .find_map(|record| match &record.kind {
+                    let owner = journal.lock().expect("журнал").iter().find_map(|record| {
+                        match &record.kind {
                             RecordKind::Query(Event::Sent { token: t, .. }) if *t == token => {
                                 Some(record.q.clone())
                             }
                             _ => None,
-                        });
-                    match owner.as_deref() {
-                        Some("availability") => {
-                            page.availability().deliver_response(token, &frame)
                         }
+                    });
+                    match owner.as_deref() {
+                        Some("availability") => page.availability().deliver_response(token, &frame),
                         Some("search") => page.search().deliver_response(token, &frame),
                         Some("details") => page.details().deliver_response(token, &frame),
                         Some("download") => page.download().deliver_response(token, &frame),
-                        _ => report.check(false, || {
-                            format!("{name}: некому отдать ответ {token}")
-                        }),
+                        _ => report.check(false, || format!("{name}: некому отдать ответ {token}")),
                     }
                     rexon_process_events(30);
                 }
@@ -4494,19 +4575,20 @@ pub mod selftest {
         // ── comparing the properties of LIVE objects ─────────────────────
         let want = golden::final_of(case, "availability");
         let availability = page.availability();
-        report.check(availability.status() == golden::i64_at(want, "status") as i32, || {
-            format!("{name}: статус доступности {}", availability.status())
-        });
-        report.check(availability.error().to_string() == golden::str_at(want, "error"), || {
-            format!("{name}: ошибка доступности «{}»", availability.error())
-        });
+        report.check(
+            availability.status() == golden::i64_at(want, "status") as i32,
+            || format!("{name}: статус доступности {}", availability.status()),
+        );
+        report.check(
+            availability.error().to_string() == golden::str_at(want, "error"),
+            || format!("{name}: ошибка доступности «{}»", availability.error()),
+        );
         report.check(
             availability.forward_error() == golden::bool_at(want, "forwardError"),
             || format!("{name}: forwardError доступности"),
         );
         report.check(
-            availability.default_source_id().to_string()
-                == golden::str_at(want, "defaultSourceId"),
+            availability.default_source_id().to_string() == golden::str_at(want, "defaultSourceId"),
             || format!("{name}: источник по умолчанию"),
         );
         // The source list checks exactly what QML will see: a QVariantList of
@@ -4544,28 +4626,34 @@ pub mod selftest {
 
         let want = golden::final_of(case, "search");
         let search = page.search();
-        report.check(search.status() == golden::i64_at(want, "status") as i32, || {
-            format!("{name}: статус поиска {}", search.status())
-        });
-        report.check(search.source_id().to_string() == golden::str_at(want, "sourceId"), || {
-            format!("{name}: источник поиска")
-        });
-        report.check(search.query().to_string() == golden::str_at(want, "query"), || {
-            format!("{name}: строка поиска")
-        });
-        report.check(search.sort_key().to_string() == golden::str_at(want, "sortKey"), || {
-            format!("{name}: сортировка")
-        });
-        report.check(strings_of(&search.tags()) == golden::strings_at(want, "tags"), || {
-            format!("{name}: фильтры")
-        });
+        report.check(
+            search.status() == golden::i64_at(want, "status") as i32,
+            || format!("{name}: статус поиска {}", search.status()),
+        );
+        report.check(
+            search.source_id().to_string() == golden::str_at(want, "sourceId"),
+            || format!("{name}: источник поиска"),
+        );
+        report.check(
+            search.query().to_string() == golden::str_at(want, "query"),
+            || format!("{name}: строка поиска"),
+        );
+        report.check(
+            search.sort_key().to_string() == golden::str_at(want, "sortKey"),
+            || format!("{name}: сортировка"),
+        );
+        report.check(
+            strings_of(&search.tags()) == golden::strings_at(want, "tags"),
+            || format!("{name}: фильтры"),
+        );
         report.check(
             search.browsing_enabled() == golden::bool_at(want, "browsingEnabled"),
             || format!("{name}: разрешение просмотра"),
         );
-        report.check(search.has_more() == golden::bool_at(want, "hasMore"), || {
-            format!("{name}: догрузка")
-        });
+        report.check(
+            search.has_more() == golden::bool_at(want, "hasMore"),
+            || format!("{name}: догрузка"),
+        );
         {
             let traces = traces.lock().expect("следы");
             report.check(
@@ -4577,9 +4665,10 @@ pub mod selftest {
                     )
                 },
             );
-            report.check(traces.error == golden::strings_at(want, "errorTrace"), || {
-                format!("{name}: след ошибки поиска {:?}", traces.error)
-            });
+            report.check(
+                traces.error == golden::strings_at(want, "errorTrace"),
+                || format!("{name}: след ошибки поиска {:?}", traces.error),
+            );
         }
         let rows = rows_json(unsafe { &*page.model });
         report.check(rows == want["rows"], || {
@@ -4588,46 +4677,57 @@ pub mod selftest {
 
         let want = golden::final_of(case, "details");
         let details = page.details();
-        report.check(details.status() == golden::i64_at(want, "status") as i32, || {
-            format!("{name}: статус деталей")
-        });
-        report.check(details.error().to_string() == golden::str_at(want, "error"), || {
-            format!("{name}: ошибка деталей")
-        });
-        report.check(details.source_id().to_string() == golden::str_at(want, "sourceId"), || {
-            format!("{name}: источник деталей")
-        });
-        report.check(details.item_id().to_string() == golden::str_at(want, "itemId"), || {
-            format!("{name}: предмет деталей")
-        });
+        report.check(
+            details.status() == golden::i64_at(want, "status") as i32,
+            || format!("{name}: статус деталей"),
+        );
+        report.check(
+            details.error().to_string() == golden::str_at(want, "error"),
+            || format!("{name}: ошибка деталей"),
+        );
+        report.check(
+            details.source_id().to_string() == golden::str_at(want, "sourceId"),
+            || format!("{name}: источник деталей"),
+        );
+        report.check(
+            details.item_id().to_string() == golden::str_at(want, "itemId"),
+            || format!("{name}: предмет деталей"),
+        );
         report.check(
             details.description().to_string() == golden::str_at(want, "description"),
             || format!("{name}: описание"),
         );
-        report.check(details.size().to_string() == golden::str_at(want, "size"), || {
-            format!("{name}: размер")
-        });
-        report.check(details.width() == golden::i64_at(want, "width") as i32, || {
-            format!("{name}: ширина")
-        });
-        report.check(details.height() == golden::i64_at(want, "height") as i32, || {
-            format!("{name}: высота")
-        });
-        report.check(strings_of(&details.tags()) == golden::strings_at(want, "tags"), || {
-            format!("{name}: теги деталей")
-        });
-        report.check(details.web_url().to_string() == golden::str_at(want, "webUrl"), || {
-            format!("{name}: ссылка на страницу")
-        });
+        report.check(
+            details.size().to_string() == golden::str_at(want, "size"),
+            || format!("{name}: размер"),
+        );
+        report.check(
+            details.width() == golden::i64_at(want, "width") as i32,
+            || format!("{name}: ширина"),
+        );
+        report.check(
+            details.height() == golden::i64_at(want, "height") as i32,
+            || format!("{name}: высота"),
+        );
+        report.check(
+            strings_of(&details.tags()) == golden::strings_at(want, "tags"),
+            || format!("{name}: теги деталей"),
+        );
+        report.check(
+            details.web_url().to_string() == golden::str_at(want, "webUrl"),
+            || format!("{name}: ссылка на страницу"),
+        );
 
         let want = golden::final_of(case, "download");
         let download = page.download();
-        report.check(download.status() == golden::i64_at(want, "status") as i32, || {
-            format!("{name}: статус скачивания")
-        });
-        report.check(download.error().to_string() == golden::str_at(want, "error"), || {
-            format!("{name}: ошибка скачивания")
-        });
+        report.check(
+            download.status() == golden::i64_at(want, "status") as i32,
+            || format!("{name}: статус скачивания"),
+        );
+        report.check(
+            download.error().to_string() == golden::str_at(want, "error"),
+            || format!("{name}: ошибка скачивания"),
+        );
 
         report.wide_updates += *wide.lock().expect("счётчик широких");
 
@@ -4761,7 +4861,10 @@ mod tests {
         state.apply(token, &frame);
         assert_eq!(state.author, "hypengw");
         state.reload(true);
-        assert_eq!(state.author, "", "прошлый автор не держится при новом запросе");
+        assert_eq!(
+            state.author, "",
+            "прошлый автор не держится при новом запросе"
+        );
     }
 
     /// waywallen 0.5.0: the author's avatar in the details
@@ -4786,13 +4889,20 @@ mod tests {
             }
         }));
         let cmds = state.apply(token, &frame);
-        assert_eq!(state.author_avatar_url, "https://example.invalid/hypengw.png");
+        assert_eq!(
+            state.author_avatar_url,
+            "https://example.invalid/hypengw.png"
+        );
         assert!(
-            cmds.iter().any(|c| matches!(c, Cmd::Signal(Event::Prop("loaded")))),
+            cmds.iter()
+                .any(|c| matches!(c, Cmd::Signal(Event::Prop("loaded")))),
             "свойство извещается сигналом loaded"
         );
         state.reload(true);
-        assert_eq!(state.author_avatar_url, "", "прошлый аватар не держится при новом запросе");
+        assert_eq!(
+            state.author_avatar_url, "",
+            "прошлый аватар не держится при новом запросе"
+        );
     }
 
     /// waywallen 0.5.0: a result row carries the author's avatar from
@@ -4805,7 +4915,10 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(row.author_avatar_url, "https://example.invalid/a1.png");
-        assert_eq!(row.to_json()["authorAvatarUrl"], "https://example.invalid/a1.png");
+        assert_eq!(
+            row.to_json()["authorAvatarUrl"],
+            "https://example.invalid/a1.png"
+        );
     }
 
     /// The name and the hint of a source without a plugin message reach the
@@ -4881,7 +4994,10 @@ mod tests {
         // so the golden file captures it as a separate table.
         let defaults = doc["pickDefault"].as_array().expect("голден: pickDefault");
         // An empty table would run the loop not once and turn green for nothing.
-        assert!(!defaults.is_empty(), "в эталоне нет ни одной строки pickDefault");
+        assert!(
+            !defaults.is_empty(),
+            "в эталоне нет ни одной строки pickDefault"
+        );
         for case in defaults {
             let sources: Vec<Value> = golden::strings_at(case, "sources")
                 .iter()
@@ -4906,14 +5022,20 @@ mod tests {
             }
             let harness = golden::replay_pure(case);
             let expected = golden::expected_records(case);
-            assert_eq!(harness.journal, expected, "{name}: последовательность сигналов");
+            assert_eq!(
+                harness.journal, expected,
+                "{name}: последовательность сигналов"
+            );
             records += harness.journal.len();
             sources_seen += check_final_json(&name, &harness, case);
         }
         // Insurance against "compared emptiness with emptiness": the journals must
         // be substantial (an empty journal is allowed only for a case that checks
         // PRECISELY silence).
-        assert!(records > 100, "проиграно всего {records} сигналов — эталон подозрительно пуст");
+        assert!(
+            records > 100,
+            "проиграно всего {records} сигналов — эталон подозрительно пуст"
+        );
         // The same insurance for source descriptions: most cases legitimately have
         // none at all, and if NOT A SINGLE one had them, the description comparison
         // would pass the whole run idly.
@@ -5138,7 +5260,10 @@ mod tests {
             assert!(v.get(*key).is_some(), "нет ключа {key}");
         }
         assert_eq!(v["pagination"], 2);
-        assert_eq!(v["downloadAction"]["enabled"], true, "без описания кнопка доступна");
+        assert_eq!(
+            v["downloadAction"]["enabled"], true,
+            "без описания кнопка доступна"
+        );
         let f = &v["filters"][0];
         assert_eq!(f["matchModes"], serde_json::json!(["any", "all"]));
         assert_eq!(f["defaultMatchMode"], "any");
@@ -5173,8 +5298,15 @@ mod tests {
                 _ => None,
             })
         };
-        let item = || pb::RemoteItem { id: "1".into(), source_id: "we".into(), ..Default::default() };
-        let mut st = SearchState { source_id: "we".into(), ..Default::default() };
+        let item = || pb::RemoteItem {
+            id: "1".into(),
+            source_id: "we".into(),
+            ..Default::default()
+        };
+        let mut st = SearchState {
+            source_id: "we".into(),
+            ..Default::default()
+        };
         let (t1, _) = sent(&st.reload(true)).expect("первая страница ушла");
         st.apply(
             t1,
@@ -5187,7 +5319,9 @@ mod tests {
         );
         assert_eq!(st.base.status, STATUS_FINISHED);
         let (t2, req) = sent(&st.load_more(true)).expect("догрузка ушла");
-        let Request::Search { cursor, .. } = req else { panic!("не поиск") };
+        let Request::Search { cursor, .. } = req else {
+            panic!("не поиск")
+        };
         assert_eq!(cursor, "c1", "догрузка несёт курсор");
         // The source issued the same cursor — an error, not eternal loading.
         st.apply(
@@ -5202,12 +5336,23 @@ mod tests {
         assert_eq!(st.base.status, STATUS_ERROR);
         // "Retry" loads more (the same cursor) rather than starting over.
         let (t3, req) = sent(&st.retry(true)).expect("повтор ушёл");
-        let Request::Search { cursor, page, .. } = req else { panic!("не поиск") };
+        let Request::Search { cursor, page, .. } = req else {
+            panic!("не поиск")
+        };
         assert_eq!((cursor.as_str(), page), ("c1", 2));
-        st.apply(t3, &frame(pb::RemoteSearchResponse { error: "лимит".into(), ..Default::default() }));
+        st.apply(
+            t3,
+            &frame(pb::RemoteSearchResponse {
+                error: "лимит".into(),
+                ..Default::default()
+            }),
+        );
         assert_eq!(st.base.status, STATUS_ERROR);
         assert_eq!(st.base.error, "лимит", "ошибка источника — ошибка запроса");
-        assert!(st.retry(true).iter().any(|c| matches!(c, Cmd::Signal(Event::Sent { .. }))));
+        assert!(st
+            .retry(true)
+            .iter()
+            .any(|c| matches!(c, Cmd::Signal(Event::Sent { .. }))));
     }
 
     #[test]
@@ -5216,8 +5361,12 @@ mod tests {
         // frame parses back into the same request. Otherwise "the search was sent"
         // could mean "an empty frame was sent".
         let cases = [
-            Request::Availability { refresh_browser_helpers: false },
-            Request::Availability { refresh_browser_helpers: true },
+            Request::Availability {
+                refresh_browser_helpers: false,
+            },
+            Request::Availability {
+                refresh_browser_helpers: true,
+            },
             Request::Search {
                 source_id: "wallhaven".into(),
                 query: "лес".into(),
@@ -5308,8 +5457,14 @@ mod tests {
             ("/0/displayNameText", "карта имени источника"),
             ("/0/remoteHintText", "карта подписи кнопки"),
             ("/0/sorts/0/labelText", "карта подписи сортировки"),
-            ("/0/filters/0/options/0/value", "машинный ключ варианта фильтра"),
-            ("/0/filters/0/options/0/labelText", "переводимая подпись варианта"),
+            (
+                "/0/filters/0/options/0/value",
+                "машинный ключ варианта фильтра",
+            ),
+            (
+                "/0/filters/0/options/0/labelText",
+                "переводимая подпись варианта",
+            ),
             ("/0/status/0/valueText", "машинный ключ строки состояния"),
         ] {
             let mut broken = good.clone();

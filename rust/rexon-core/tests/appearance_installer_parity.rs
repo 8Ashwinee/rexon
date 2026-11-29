@@ -20,8 +20,8 @@ use std::path::Path;
 mod i18n_pin;
 
 use rexon_core::appearance_installer as ai;
-use rexon_core::ext_manager::ExtStep;
 use rexon_core::categories::category_by_id;
+use rexon_core::ext_manager::ExtStep;
 use rexon_core::installed_scan::FsSnapshot;
 use rexon_core::models::ThemeItem;
 use serde_json::Value;
@@ -66,7 +66,12 @@ fn find_content_root_parity() {
         let fs = snap(case);
         let ed = case["extract_dir"].as_str().unwrap();
         let got = ai::find_content_root(&fs, ed);
-        assert_eq!(got, case["expected"].as_str().unwrap(), "find: {}", case["name"]);
+        assert_eq!(
+            got,
+            case["expected"].as_str().unwrap(),
+            "find: {}",
+            case["name"]
+        );
     }
 }
 
@@ -78,7 +83,12 @@ fn theme_id_from_parity() {
         let fs = snap(case);
         let cr = case["content_root"].as_str().unwrap();
         let got = ai::theme_id_from(&fs, cr);
-        assert_eq!(got, case["expected"].as_str().unwrap(), "theme_id: {}", case["name"]);
+        assert_eq!(
+            got,
+            case["expected"].as_str().unwrap(),
+            "theme_id: {}",
+            case["name"]
+        );
     }
 }
 
@@ -90,7 +100,12 @@ fn plymouth_theme_name_parity() {
         let fs = snap(case);
         let cr = case["content_root"].as_str().unwrap();
         let got = ai::plymouth_theme_name(&fs, cr);
-        assert_eq!(got, case["expected"].as_str().unwrap(), "plymouth: {}", case["name"]);
+        assert_eq!(
+            got,
+            case["expected"].as_str().unwrap(),
+            "plymouth: {}",
+            case["name"]
+        );
     }
 }
 
@@ -101,7 +116,11 @@ fn file_ext_parity() {
     for case in g["file_ext"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
         let got = ai::file_ext(name);
-        assert_eq!(got, case["expected"].as_str().unwrap(), "file_ext: {name:?}");
+        assert_eq!(
+            got,
+            case["expected"].as_str().unwrap(),
+            "file_ext: {name:?}"
+        );
     }
 }
 
@@ -119,7 +138,12 @@ fn looks_like_image_parity() {
             .map(|h| h.as_str().unwrap())
             .collect();
         let got = ai::looks_like_image(is_archive, &head, &hints);
-        assert_eq!(got, case["expected"].as_bool().unwrap(), "lli: {}", case["name"]);
+        assert_eq!(
+            got,
+            case["expected"].as_bool().unwrap(),
+            "lli: {}",
+            case["name"]
+        );
     }
 }
 
@@ -321,10 +345,17 @@ fn root_preflight_gates() {
     assert!(out.message.contains("Plasma Login Manager"));
 
     // no pkexec.
-    let env2 = ai::RootEnv { is_plasmalogin: false, has_pkexec: false, ..env };
+    let env2 = ai::RootEnv {
+        is_plasmalogin: false,
+        has_pkexec: false,
+        ..env
+    };
     let out2 = ai::root_preflight(&env2, &sddm).unwrap();
     // One text per product — the same as for restoring forks and themes.
-    assert_eq!(out2.message, rexon_core::system_plan::pkexec_missing_message());
+    assert_eq!(
+        out2.message,
+        rexon_core::system_plan::pkexec_missing_message()
+    );
     assert!(out2.message.contains("polkit"), "{}", out2.message);
 
     // all ok → None.
@@ -353,8 +384,14 @@ fn root_preflight_gates() {
         ..env_ok
     };
     let ply = category_by_id(home, 108).unwrap();
-    assert_eq!(ai::root_preflight(&deck, &sddm).unwrap().message, SteamOsBlock::LoginScreen.reason());
-    assert_eq!(ai::root_preflight(&deck, &ply).unwrap().message, SteamOsBlock::BootSplash.reason());
+    assert_eq!(
+        ai::root_preflight(&deck, &sddm).unwrap().message,
+        SteamOsBlock::LoginScreen.reason()
+    );
+    assert_eq!(
+        ai::root_preflight(&deck, &ply).unwrap().message,
+        SteamOsBlock::BootSplash.reason()
+    );
 }
 
 #[test]
@@ -400,7 +437,10 @@ fn root_plan_sddm_and_plymouth() {
     assert!(err.message.contains("<name>.plymouth"));
 
     // Plymouth with <name>.plymouth → theme_id from the file name, debian argv.
-    let env_deb = ai::RootEnv { family_is_debian: true, ..env };
+    let env_deb = ai::RootEnv {
+        family_is_debian: true,
+        ..env
+    };
     let fs3 = FsSnapshot::from_json(&serde_json::json!({
         "dirs": {"/x/P": ["cool.plymouth"]}, "files": {"/x/P/cool.plymouth": ""}
     }));
@@ -413,7 +453,10 @@ fn root_plan_sddm_and_plymouth() {
 #[test]
 fn root_error_messages() {
     let _lang = i18n_pin::ru();
-    assert_eq!(ai::root_cancelled_message(), "Установка отменена: пароль администратора не подтверждён.");
+    assert_eq!(
+        ai::root_cancelled_message(),
+        "Установка отменена: пароль администратора не подтверждён."
+    );
     assert_eq!(
         ai::root_error_message(1, "line1\nline2\nline3\nline4\nline5"),
         "Ошибка установки (код 1): line3 / line4 / line5"
@@ -429,7 +472,10 @@ fn apply_action_and_messages() {
     let _lang = i18n_pin::ru();
     let home = Path::new("/sb/home");
     let global = category_by_id(home, 722).unwrap();
-    assert_eq!(ai::apply_action_for(Some(&global), "x"), ai::ApplyAction::KdeGlobal);
+    assert_eq!(
+        ai::apply_action_for(Some(&global), "x"),
+        ai::ApplyAction::KdeGlobal
+    );
     assert_eq!(
         ai::apply_message(&ai::ApplyAction::KdeGlobal, true),
         "Глобальная тема применена"
@@ -470,7 +516,10 @@ fn apply_action_and_messages() {
     );
     // Fonts and widgets still have nothing to apply with.
     let fonts = category_by_id(home, 103).unwrap();
-    assert_eq!(ai::apply_action_for(Some(&fonts), "x.png"), ai::ApplyAction::Noop);
+    assert_eq!(
+        ai::apply_action_for(Some(&fonts), "x.png"),
+        ai::ApplyAction::Noop
+    );
     let plasmoids = category_by_id(home, 706).unwrap();
     assert_eq!(
         ai::apply_action_for(Some(&plasmoids), "Widget"),
@@ -479,7 +528,10 @@ fn apply_action_and_messages() {
     // A wallpaper plugin as a directory (kpackage) — nothing to apply, but
     // a single picture from the same section is set as the background.
     let wpp = category_by_id(home, 715).unwrap();
-    assert_eq!(ai::apply_action_for(Some(&wpp), "some-plugin"), ai::ApplyAction::Noop);
+    assert_eq!(
+        ai::apply_action_for(Some(&wpp), "some-plugin"),
+        ai::ApplyAction::Noop
+    );
     assert_eq!(
         ai::apply_action_for(Some(&wpp), "pic.png"),
         ai::ApplyAction::WallpaperBackground
@@ -492,13 +544,25 @@ fn apply_action_and_messages() {
 fn kind_flags() {
     let _lang = i18n_pin::ru();
     for k in ["sounds", "wallpapers", "icons", "global", "kvantum"] {
-        assert!(ai::kind_has_active_state(k), "{k} должен иметь активное состояние");
+        assert!(
+            ai::kind_has_active_state(k),
+            "{k} должен иметь активное состояние"
+        );
     }
-    for k in ["fonts", "plasmoids", "wallpaper_plugins", "none", "lockwallpaper"] {
+    for k in [
+        "fonts",
+        "plasmoids",
+        "wallpaper_plugins",
+        "none",
+        "lockwallpaper",
+    ] {
         assert!(!ai::kind_has_active_state(k), "{k} активным быть не может");
     }
     for k in ["wallpapers", "wallpaper_plugins", "lockwallpaper"] {
-        assert!(ai::kind_single_file_rule(k).is_some(), "{k} принимает одиночный файл");
+        assert!(
+            ai::kind_single_file_rule(k).is_some(),
+            "{k} принимает одиночный файл"
+        );
     }
     for k in ["colors", "fonts", "kvantum"] {
         assert!(
@@ -548,7 +612,12 @@ fn single_file_accepted_by_category_extension() {
         &["", ""]
     ));
     // But a color scheme without a name is not: it never has a signature.
-    assert!(!ai::single_file_accepted("colors", false, b"[General]", &["", ""]));
+    assert!(!ai::single_file_accepted(
+        "colors",
+        false,
+        b"[General]",
+        &["", ""]
+    ));
 }
 
 /// A color scheme as a single file: the theme name is the stem (expected by
@@ -710,8 +779,14 @@ fn apply_config_plans() {
     assert_eq!(
         ws.primary.argv,
         vec![
-            "kwriteconfig6", "--file", "kdeglobals", "--group", "KDE",
-            "--key", "widgetStyle", "Fusion"
+            "kwriteconfig6",
+            "--file",
+            "kdeglobals",
+            "--group",
+            "KDE",
+            "--key",
+            "widgetStyle",
+            "Fusion"
         ]
     );
     assert_eq!(ws.notify_if_ok.argv[0], "dbus-send");
@@ -721,10 +796,19 @@ fn apply_config_plans() {
     assert_eq!(sp.argv[2], "ksplashrc");
     // Splash screen: «Нет» — like the KDE module (Theme=None, Engine=none), any
     // other theme restores Engine=KSplashQML.
-    assert_eq!(*ai::splash_engine_plan("MySplash").argv.last().unwrap(), "KSplashQML");
+    assert_eq!(
+        *ai::splash_engine_plan("MySplash").argv.last().unwrap(),
+        "KSplashQML"
+    );
     assert_eq!(*ai::splash_engine_plan("None").argv.last().unwrap(), "none");
     assert_eq!(ai::splash_engine_plan("None").argv[6], "Engine");
-    assert_eq!(*ai::lnf_component_plan("splash", "None").argv.last().unwrap(), "None");
+    assert_eq!(
+        *ai::lnf_component_plan("splash", "None")
+            .argv
+            .last()
+            .unwrap(),
+        "None"
+    );
     let facts = ai::PressFacts::default();
     match ai::press_plan_with(&ai::ApplyAction::Splash, "None", &facts) {
         ai::PressPlan::Steps { steps, say, .. } => {
@@ -735,11 +819,26 @@ fn apply_config_plans() {
     }
     // The current tile: Engine is not KSplashQML — «Нет», whatever is in Theme.
     let t = || Some("Breeze".to_string());
-    assert_eq!(ai::splash_active_value(t(), Some("none")).as_deref(), Some("None"));
-    assert_eq!(ai::splash_active_value(t(), Some("None\n")).as_deref(), Some("None"));
-    assert_eq!(ai::splash_active_value(t(), Some("KSplashQML\n")).as_deref(), Some("Breeze"));
-    assert_eq!(ai::splash_active_value(t(), Some("")).as_deref(), Some("Breeze"));
-    assert_eq!(ai::splash_active_value(t(), None).as_deref(), Some("Breeze"));
+    assert_eq!(
+        ai::splash_active_value(t(), Some("none")).as_deref(),
+        Some("None")
+    );
+    assert_eq!(
+        ai::splash_active_value(t(), Some("None\n")).as_deref(),
+        Some("None")
+    );
+    assert_eq!(
+        ai::splash_active_value(t(), Some("KSplashQML\n")).as_deref(),
+        Some("Breeze")
+    );
+    assert_eq!(
+        ai::splash_active_value(t(), Some("")).as_deref(),
+        Some("Breeze")
+    );
+    assert_eq!(
+        ai::splash_active_value(t(), None).as_deref(),
+        Some("Breeze")
+    );
     assert_eq!(ai::splash_active_value(None, None), None);
     // «Продемонстрировать» — `ksplashqml <theme> --test`, «Нет» has no button.
     assert_eq!(
@@ -767,13 +866,9 @@ fn apply_config_plans() {
 fn lock_wallpaper_uri_encoding() {
     let _lang = i18n_pin::ru();
     // percent-encoding of non-ASCII (Cyrillic) like Path.as_uri().
-    let plan = ai::lock_wallpaper_plan(
-        "kde",
-        "/sb/home/.local/share/wallpapers",
-        "Закат.png",
-        true,
-    )
-    .unwrap();
+    let plan =
+        ai::lock_wallpaper_plan("kde", "/sb/home/.local/share/wallpapers", "Закат.png", true)
+            .unwrap();
     assert_eq!(
         plan.uri,
         "file:///sb/home/.local/share/wallpapers/%D0%97%D0%B0%D0%BA%D0%B0%D1%82.png"
@@ -795,9 +890,13 @@ fn lock_wallpaper_uri_encoding() {
 #[test]
 fn lock_wallpaper_deepin_outside_treeland_is_refused() {
     let _lang = i18n_pin::ru();
-    let err = ai::lock_wallpaper_plan("deepin", "/h/.local/share/wallpapers", "a.png", true).unwrap_err();
+    let err =
+        ai::lock_wallpaper_plan("deepin", "/h/.local/share/wallpapers", "a.png", true).unwrap_err();
     assert_eq!(err, rexon_core::dde::not_treeland_message());
-    assert!(err.starts_with("Rexon поддерживает Deepin только на Treeland"), "{err}");
+    assert!(
+        err.starts_with("Rexon поддерживает Deepin только на Treeland"),
+        "{err}"
+    );
     // Other desktops — the former KDE path.
     let kde = ai::lock_wallpaper_plan("", "/d", "a.png", true).unwrap();
     assert_eq!(kde.image.argv[0], "kwriteconfig6");
@@ -808,21 +907,35 @@ fn lock_wallpaper_deepin_outside_treeland_is_refused() {
     assert!(c::category_available("lockscreen", "kde"));
     assert!(!c::category_available("lockscreen", "gnome"));
     // Deepin has no full lock screen themes — only the wallpaper chip.
-    let keys = |de: &str| ap::lock_chips_for(de).iter().map(|ch| ch.key).collect::<Vec<_>>();
+    let keys = |de: &str| {
+        ap::lock_chips_for(de)
+            .iter()
+            .map(|ch| ch.key)
+            .collect::<Vec<_>>()
+    };
     assert_eq!(keys("deepin"), vec![ap::LOCK_MODE_WALLPAPER]);
-    assert_eq!(keys("kde"), vec![ap::LOCK_MODE_THEMES, ap::LOCK_MODE_WALLPAPER]);
+    assert_eq!(
+        keys("kde"),
+        vec![ap::LOCK_MODE_THEMES, ap::LOCK_MODE_WALLPAPER]
+    );
     let home = std::path::Path::new("/h");
     let mut view = ap::CatalogView::new(c::get_category(home, "lockscreen").unwrap(), "deepin");
     view.lock_mode = ap::LOCK_MODE_THEMES.to_string();
     assert_eq!(view.lock_mode_effective(), ap::LOCK_MODE_WALLPAPER);
-    assert_eq!(view.query_category_id(), ap::LOCK_STORE_WALLPAPER.to_string());
+    assert_eq!(
+        view.query_category_id(),
+        ap::LOCK_STORE_WALLPAPER.to_string()
+    );
     assert!(!view.de_blocked());
 }
 
 #[test]
 fn path_as_uri_ascii() {
     let _lang = i18n_pin::ru();
-    assert_eq!(ai::path_as_uri("/home/u/a b.png"), "file:///home/u/a%20b.png");
+    assert_eq!(
+        ai::path_as_uri("/home/u/a b.png"),
+        "file:///home/u/a%20b.png"
+    );
     assert_eq!(ai::path_as_uri("/a/b~c-d_e.png"), "file:///a/b~c-d_e.png");
 }
 
@@ -844,13 +957,17 @@ fn global_stale_and_uninstall_plan() {
         "dirs": {"/sb/home/.local/share/plasma/look-and-feel/old": ["metadata.desktop"]},
         "files": {"/sb/home/.local/share/plasma/look-and-feel/old/metadata.desktop": "x"}
     }));
-    assert!(ai::global_theme_missing_metadata_json(&fs, "/sb/home", "old"));
+    assert!(ai::global_theme_missing_metadata_json(
+        &fs, "/sb/home", "old"
+    ));
 
     let fs2 = FsSnapshot::from_json(&serde_json::json!({
         "dirs": {"/sb/home/.local/share/plasma/look-and-feel/new": ["metadata.json"]},
         "files": {"/sb/home/.local/share/plasma/look-and-feel/new/metadata.json": "{}"}
     }));
-    assert!(!ai::global_theme_missing_metadata_json(&fs2, "/sb/home", "new"));
+    assert!(!ai::global_theme_missing_metadata_json(
+        &fs2, "/sb/home", "new"
+    ));
 
     // uninstall: directory → RemoveTree, file → RemoveFile, none → skip.
     let paths = vec![
@@ -864,11 +981,20 @@ fn global_stale_and_uninstall_plan() {
     assert_eq!(
         steps,
         vec![
-            ExtStep::RemoveTree { path: "/d/theme".into(), safe: false, ignore_errors: true },
-            ExtStep::RemoveFile { path: "/d/scheme.colors".into() },
+            ExtStep::RemoveTree {
+                path: "/d/theme".into(),
+                safe: false,
+                ignore_errors: true
+            },
+            ExtStep::RemoveFile {
+                path: "/d/scheme.colors".into()
+            },
         ]
     );
-    assert_eq!(ai::uninstall_message(2, "Моя тема"), "Удалено (путей: 2): Моя тема");
+    assert_eq!(
+        ai::uninstall_message(2, "Моя тема"),
+        "Удалено (путей: 2): Моя тема"
+    );
 }
 
 /// Where a screenshot downloaded from the Store goes (`_save_ocs_preview`, «Вариант
@@ -896,7 +1022,11 @@ fn ocs_preview_dest_matches_python() {
             c["theme_dir_is_dir"].as_bool().unwrap(),
             c["item_name"].as_str().unwrap(),
         );
-        assert_eq!(got.as_deref(), c["dest"].as_str(), "ocs_preview_dest для {c:?}");
+        assert_eq!(
+            got.as_deref(),
+            c["dest"].as_str(),
+            "ocs_preview_dest для {c:?}"
+        );
         match c["dest"].as_str() {
             Some(d) if d.ends_with("/.rexon-preview.png") => in_dir += 1,
             Some(_) => sidecar += 1,
@@ -924,9 +1054,10 @@ fn ocs_preview_dest_matches_python() {
             assert_ne!(flipped, got, "каталога нет — путь обязан смениться");
             assert!(
                 flipped.is_none()
-                    || flipped.as_deref().unwrap().starts_with(&format!(
-                        "{home}/.cache/rexon/local_previews/"
-                    )),
+                    || flipped
+                        .as_deref()
+                        .unwrap()
+                        .starts_with(&format!("{home}/.cache/rexon/local_previews/")),
                 "без каталога превью ложится в сайдкар-кеш, получили {flipped:?}"
             );
         }
@@ -943,17 +1074,33 @@ fn english_messages() {
         ai::root_cancelled_message(),
         "Installation canceled: the administrator password was not confirmed."
     );
-    assert_eq!(ai::root_error_message(2, "   "), "Installation error (code 2): see the log");
-    assert_eq!(ai::apply_message(&ai::ApplyAction::KdeGlobal, true), "Global Theme applied");
+    assert_eq!(
+        ai::root_error_message(2, "   "),
+        "Installation error (code 2): see the log"
+    );
+    assert_eq!(
+        ai::apply_message(&ai::ApplyAction::KdeGlobal, true),
+        "Global Theme applied"
+    );
     assert_eq!(
         ai::apply_message(&ai::ApplyAction::SoundTheme, false),
         "Couldn't apply the sound theme"
     );
-    assert_eq!(ai::gtk_sanitizer_message(3), "🛡️ GTK sanitizer: fixed 3 links");
+    assert_eq!(
+        ai::gtk_sanitizer_message(3),
+        "🛡️ GTK sanitizer: fixed 3 links"
+    );
     let home = Path::new("/sb/home");
     let cat = category_by_id(home, 299).unwrap();
-    let item = ThemeItem { id: "42".into(), download_name: "a.png".into(), ..Default::default() };
-    assert_eq!(ai::plan_single_file(&item, &cat, "/dl/a").message, "Installed: a.png");
+    let item = ThemeItem {
+        id: "42".into(),
+        download_name: "a.png".into(),
+        ..Default::default()
+    };
+    assert_eq!(
+        ai::plan_single_file(&item, &cat, "/dl/a").message,
+        "Installed: a.png"
+    );
 }
 
 /// The «Install» button of the session guard notification (`theme_watch`) goes
@@ -964,7 +1111,9 @@ fn english_messages() {
 #[test]
 fn apply_dep_items_builds_from_the_aur_only_with_consent() {
     const SRC: &str = include_str!("../src/appearance_installer.rs");
-    let start = SRC.find("pub fn apply_dep_items(").expect("apply_dep_items exists");
+    let start = SRC
+        .find("pub fn apply_dep_items(")
+        .expect("apply_dep_items exists");
     let body = &SRC[start..];
     let body = &body[..body.find("\n    }\n").expect("end of apply_dep_items")];
     assert!(
@@ -972,8 +1121,13 @@ fn apply_dep_items_builds_from_the_aur_only_with_consent() {
         "apply_dep_items must ask the remembered AUR answer"
     );
     let aur_calls = body.matches("live_install_dep_packages(").count();
-    let guarded = body.matches("if allow_aur {\n                live_install_dep_packages(").count();
-    assert_eq!(aur_calls, guarded, "every AUR-capable install in apply_dep_items must be behind allow_aur");
+    let guarded = body
+        .matches("if allow_aur {\n                live_install_dep_packages(")
+        .count();
+    assert_eq!(
+        aur_calls, guarded,
+        "every AUR-capable install in apply_dep_items must be behind allow_aur"
+    );
     assert!(
         body.contains("live_install_repo_packages(&packages, PkgSource::ThemeSets)"),
         "without consent: official repositories only"

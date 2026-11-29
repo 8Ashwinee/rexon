@@ -138,7 +138,11 @@ fn main() {
         "REXON-WS-PROBE port={} version={} connected={} sent={} frames={} \
 events={} requestId={} health={} pending={} error={}",
         port,
-        if status.version.is_empty() { "-" } else { &status.version },
+        if status.version.is_empty() {
+            "-"
+        } else {
+            &status.version
+        },
         CONNECTED.with(Cell::get),
         SENT.with(Cell::get),
         FRAMES.with(Cell::get),

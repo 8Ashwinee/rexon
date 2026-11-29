@@ -11,13 +11,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-
 use rexon_core::axon_library as ax;
 use serde_json::{json, Value};
 
 /// An empty directory for one test.
 fn bench(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join("axon_library").join(name);
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("axon_library")
+        .join(name);
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -31,7 +32,10 @@ fn put(path: &Path, text: &str) {
 const BOM: &str = "\u{feff}";
 
 fn axon_root(prefix: &Path, user: &str) -> PathBuf {
-    prefix.join("drive_c/users").join(user).join("AppData/Local/Razer/RazerAxon")
+    prefix
+        .join("drive_c/users")
+        .join(user)
+        .join("AppData/Local/Razer/RazerAxon")
 }
 
 /// Config of a downloaded wallpaper: the new form (`WallPaperType`, on one line) or
@@ -39,14 +43,19 @@ fn axon_root(prefix: &Path, user: &str) -> PathBuf {
 fn resource_config(kind: &str, source: &str, old: bool) -> String {
     let source = source.replace('\\', "\\\\");
     if old {
-        format!("{{\n\t\"Type\":\"{kind}\",\n\t\"Version\":\"1.0.0.0\",\n\t\"Source\":\"{source}\"\n}}")
+        format!(
+            "{{\n\t\"Type\":\"{kind}\",\n\t\"Version\":\"1.0.0.0\",\n\t\"Source\":\"{source}\"\n}}"
+        )
     } else {
         format!("{BOM}{{\"WallPaperType\":\"{kind}\",\"Version\":\"1.0.0.0\",\"Source\":\"{source}\",\"ChromaPreset\":[]}}")
     }
 }
 
 fn download(dir: &Path, kind: &str, file: &str, old: bool) {
-    put(&dir.join(ax::RESOURCE_CONFIG), &resource_config(kind, &format!("Resource\\{file}"), old));
+    put(
+        &dir.join(ax::RESOURCE_CONFIG),
+        &resource_config(kind, &format!("Resource\\{file}"), old),
+    );
     put(&dir.join("Resource").join(file), "контейнер");
 }
 
@@ -121,47 +130,93 @@ fn home_with_axon(home: &Path) {
     put(&account.join(ax::LIBRARY_FILE), &format!("{BOM}{lib}"));
     put(
         &account.join(ax::PLAYLIST_FILE),
-        &format!("{BOM}{}", json!({
-            "SwitchIntervalSeconds": 3600,
-            "IsCustomInterval": false,
-            "PlayOrder": "Ordered",
-            "DefaultVolume": 50,
-            "PlayLists": [{"MonitorId": "\\\\.\\DISPLAY1", "WallpaperIds": ["13305", "10038", "12034"], "CurrentPlayIndex": 1, "IsMute": true, "MaxVolume": 80, "IsSelect": true, "IsStopped": false}],
-            "IsPauseWhenFullScreen": true,
-            "IsPauseAllWhenD3dFullScreen": false,
-            "PlayMode": "None",
-        })),
+        &format!(
+            "{BOM}{}",
+            json!({
+                "SwitchIntervalSeconds": 3600,
+                "IsCustomInterval": false,
+                "PlayOrder": "Ordered",
+                "DefaultVolume": 50,
+                "PlayLists": [{"MonitorId": "\\\\.\\DISPLAY1", "WallpaperIds": ["13305", "10038", "12034"], "CurrentPlayIndex": 1, "IsMute": true, "MaxVolume": 80, "IsSelect": true, "IsStopped": false}],
+                "IsPauseWhenFullScreen": true,
+                "IsPauseAllWhenD3dFullScreen": false,
+                "PlayMode": "None",
+            })
+        ),
     );
     put(
         &account.join(ax::USER_SETTING_FILE),
-        &format!("{BOM}{}", json!({"SourceSavedPath": "C:\\users\\wehrwolfmann\\AppData\\Local\\Razer\\RazerAxon\\WallpaperSource"})),
+        &format!(
+            "{BOM}{}",
+            json!({"SourceSavedPath": "C:\\users\\wehrwolfmann\\AppData\\Local\\Razer\\RazerAxon\\WallpaperSource"})
+        ),
     );
-    download(&store.join("1203421603840"), "VIDEO", "3840x2160.mp4", false);
-    download(&store.join("1003821603840"), "VIDEO", "RazerSpace_3840x2160.mp4", false);
+    download(
+        &store.join("1203421603840"),
+        "VIDEO",
+        "3840x2160.mp4",
+        false,
+    );
+    download(
+        &store.join("1003821603840"),
+        "VIDEO",
+        "RazerSpace_3840x2160.mp4",
+        false,
+    );
     // Layout of a third-party downloader (`{Id}`), the old `Type` key.
-    download(&store.join("10038"), "VIDEO", "RazerSpace_3840x2160.mp4", true);
-    download(&store.join("1347924003840"), "IMAGE", "3840x2400.jpg", false);
+    download(
+        &store.join("10038"),
+        "VIDEO",
+        "RazerSpace_3840x2160.mp4",
+        true,
+    );
+    download(
+        &store.join("1347924003840"),
+        "IMAGE",
+        "3840x2400.jpg",
+        false,
+    );
     // Service directories without a description are not wallpapers.
     fs::create_dir_all(store.join("ResourceTmp/12034")).unwrap();
     fs::create_dir_all(store.join("Extracted")).unwrap();
     // Guest (before login): the old library with the same wallpapers under a different name.
     let guest = root.join("guest-2b48d659");
-    put(&guest.join(ax::LIBRARY_FILE), &json!([entry("12034", "Skyline (гость)", "Type", "VIDEO", json!({}))]).to_string());
-    let old = fs::File::options().write(true).open(guest.join(ax::LIBRARY_FILE)).unwrap();
-    old.set_modified(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000)).unwrap();
+    put(
+        &guest.join(ax::LIBRARY_FILE),
+        &json!([entry(
+            "12034",
+            "Skyline (гость)",
+            "Type",
+            "VIDEO",
+            json!({})
+        )])
+        .to_string(),
+    );
+    let old = fs::File::options()
+        .write(true)
+        .open(guest.join(ax::LIBRARY_FILE))
+        .unwrap();
+    old.set_modified(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000))
+        .unwrap();
     // A guest without a library is not an account.
     put(&root.join("guest-0000/UserSetting"), "{}");
 
     // Proton: a broken library goes to the log, the rest is read.
     let pfx = home.join(".local/share/Steam/steamapps/compatdata/1493710/pfx");
-    put(&axon_root(&pfx, "steamuser").join("RZR_x/WallPaperData"), "[{\"Id\": \"1\",");
+    put(
+        &axon_root(&pfx, "steamuser").join("RZR_x/WallPaperData"),
+        "[{\"Id\": \"1\",",
+    );
     // Bottles without Axon.
     fs::create_dir_all(home.join(".local/share/bottles/bottles/Games/drive_c/users/u")).unwrap();
 }
 
 fn norm(home: &Path, p: &Option<PathBuf>) -> Value {
     match p {
-        Some(p) => Value::from(p.to_string_lossy().replace(&*home.to_string_lossy(), "$HOME")),
+        Some(p) => Value::from(
+            p.to_string_lossy()
+                .replace(&*home.to_string_lossy(), "$HOME"),
+        ),
         None => Value::Null,
     }
 }
@@ -239,7 +294,9 @@ fn play_setting(s: &ax::PlayListSetting) -> Value {
 }
 
 fn check_golden(name: &str, doc: &Value) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(name);
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden")
+        .join(name);
     let text = serde_json::to_string_pretty(doc).unwrap() + "\n";
     if std::env::var("REXON_UPDATE_GOLDEN").is_ok_and(|v| v == "1") {
         fs::write(&path, &text).unwrap();
@@ -261,10 +318,20 @@ fn golden_library_of_fake_home() {
     home_with_axon(&home);
     // A manual folder without a library next to it: the number comes from the directory name.
     let manual = home.join("Copies/AxonCopy/WallpaperSource");
-    download(&manual.join("1349424003840"), "IMAGE", "3840x2400.jpg", false);
+    download(
+        &manual.join("1349424003840"),
+        "IMAGE",
+        "3840x2400.jpg",
+        false,
+    );
     download(&manual.join("777"), "VIDEO", "clip.mp4", true);
     // The same wallpapers that are already in the prefix — without a repeat.
-    download(&manual.join("1203421603840"), "VIDEO", "3840x2160.mp4", false);
+    download(
+        &manual.join("1203421603840"),
+        "VIDEO",
+        "3840x2160.mp4",
+        false,
+    );
     let mut env = ax::AxonEnv::with_home(&home);
     env.source_dirs = vec![manual.clone(), home.join("нет-такой")];
     let lib = ax::load_library(&env);
@@ -314,7 +381,10 @@ fn source_shows_only_with_axon_or_a_chosen_folder() {
     fs::create_dir_all(empty.join(".wine/drive_c/users/u")).unwrap();
     assert!(!show_source(&ax::AxonEnv::with_home(&empty)));
     // An Axon directory without a library (never logged in) — none either.
-    put(&axon_root(&empty.join(".wine"), "u").join("guest-0/UserSetting"), "{}");
+    put(
+        &axon_root(&empty.join(".wine"), "u").join("guest-0/UserSetting"),
+        "{}",
+    );
     assert!(!show_source(&ax::AxonEnv::with_home(&empty)));
     // A folder given by hand keeps the source even if it is already gone.
     let mut env = ax::AxonEnv::with_home(&empty);
@@ -345,10 +415,19 @@ fn library_parses_both_type_fields_and_bom() {
     );
     let e = ax::parse_library(&text).unwrap();
     assert_eq!(e.len(), 3);
-    assert_eq!((e[0].kind.as_str(), e[0].audible, e[0].author.as_str()), ("VIDEO", true, "A"));
-    assert_eq!((e[1].id.as_str(), e[1].kind.as_str(), e[1].author.as_str()), ("2", "IMAGE", "B"));
+    assert_eq!(
+        (e[0].kind.as_str(), e[0].audible, e[0].author.as_str()),
+        ("VIDEO", true, "A")
+    );
+    assert_eq!(
+        (e[1].id.as_str(), e[1].kind.as_str(), e[1].author.as_str()),
+        ("2", "IMAGE", "B")
+    );
     assert_eq!(e[1].resolution, Some((1920, 1080)));
-    assert_eq!(e[2].kind, "WEB", "пустой `Type` не перебивает `WallPaperType`");
+    assert_eq!(
+        e[2].kind, "WEB",
+        "пустой `Type` не перебивает `WallPaperType`"
+    );
 }
 
 #[test]
@@ -359,7 +438,10 @@ fn broken_json_is_an_error_not_a_panic() {
     assert!(ax::parse_playlists("{}").is_err());
     assert!(ax::parse_resource_config("<xml/>").is_err());
     let c = ax::parse_resource_config(&resource_config("VIDEO", "Resource\\a.mp4", true)).unwrap();
-    assert_eq!((c.kind, c.source.as_str()), (ax::AxonKind::Video, "Resource\\a.mp4"));
+    assert_eq!(
+        (c.kind, c.source.as_str()),
+        (ax::AxonKind::Video, "Resource\\a.mp4")
+    );
 }
 
 #[test]
@@ -386,19 +468,33 @@ fn playlist_setting_reads_timer_order_mode_and_pauses() {
         })
     ))
     .unwrap();
-    assert_eq!((s.switch_interval_seconds, s.is_custom_interval), (5400, true));
-    assert_eq!((s.play_order, s.play_mode), (ax::PlayOrder::Random, ax::PlayMode::Span));
+    assert_eq!(
+        (s.switch_interval_seconds, s.is_custom_interval),
+        (5400, true)
+    );
+    assert_eq!(
+        (s.play_order, s.play_mode),
+        (ax::PlayOrder::Random, ax::PlayMode::Span)
+    );
     assert!(!s.pause_when_fullscreen && s.pause_all_when_game_fullscreen);
     assert_eq!(s.default_volume, 100, "громкость не выше 100");
     assert_eq!((s.playlists[0].volume, s.playlists[0].stopped), (30, true));
     // A bare file: «Никогда», in order, different wallpapers on the screens.
-    let bare = ax::parse_playlist_setting("{\"PlayLists\": [{\"SwitchIntervalSeconds\": 1}]}").unwrap();
+    let bare =
+        ax::parse_playlist_setting("{\"PlayLists\": [{\"SwitchIntervalSeconds\": 1}]}").unwrap();
     assert_eq!(bare.switch_interval_seconds, ax::SWITCH_NEVER);
-    assert_eq!((bare.play_order, bare.play_mode), (ax::PlayOrder::Ordered, ax::PlayMode::Separate));
+    assert_eq!(
+        (bare.play_order, bare.play_mode),
+        (ax::PlayOrder::Ordered, ax::PlayMode::Separate)
+    );
     assert_eq!((bare.default_volume, bare.playlists[0].volume), (50, 100));
-    let never = ax::parse_playlist_setting("{\"SwitchIntervalSeconds\": -1, \"PlayLists\": []}").unwrap();
+    let never =
+        ax::parse_playlist_setting("{\"SwitchIntervalSeconds\": -1, \"PlayLists\": []}").unwrap();
     assert_eq!(never.switch_interval_seconds, ax::SWITCH_NEVER);
-    assert!(ax::parse_playlist_setting("{\"SwitchIntervalSeconds\": 60}").is_err(), "без PlayLists — не тот файл");
+    assert!(
+        ax::parse_playlist_setting("{\"SwitchIntervalSeconds\": 60}").is_err(),
+        "без PlayLists — не тот файл"
+    );
 }
 
 #[test]
@@ -412,9 +508,16 @@ fn details_tolerate_strings_numbers_and_nulls() {
     .unwrap();
     let d = &e[0].details;
     assert!(d.is_favorite && d.is_redeemed && !d.is_ai());
-    assert_eq!((d.silver, d.upvoted, d.downloads, d.download_reward), (12, 7, 0, 2));
+    assert_eq!(
+        (d.silver, d.upvoted, d.downloads, d.download_reward),
+        (12, 7, 0, 2)
+    );
     assert_eq!(d.categories, ["3", "4"]);
-    assert_eq!(d.collections, [("9".to_string(), String::new())], "пустая серия отброшена");
+    assert_eq!(
+        d.collections,
+        [("9".to_string(), String::new())],
+        "пустая серия отброшена"
+    );
     assert!(d.play_effects.is_empty());
     assert_eq!(e[1].details, ax::AxonDetails::default());
     assert_eq!(ax::tag_list(" a, ,b ,"), ["a", "b"]);
@@ -431,8 +534,15 @@ fn windows_paths_map_into_the_prefix() {
         Some(pfx.join("drive_c/users/Wehrwolfmann/AppData/x.mp4")),
         "регистр сегментов — как на диске"
     );
-    assert_eq!(ax::windows_to_linux(&pfx, "Z:\\home\\u\\a.mp4"), Some(PathBuf::from("/home/u/a.mp4")));
-    assert_eq!(ax::windows_to_linux(&pfx, "D:\\x"), None, "нет такого диска");
+    assert_eq!(
+        ax::windows_to_linux(&pfx, "Z:\\home\\u\\a.mp4"),
+        Some(PathBuf::from("/home/u/a.mp4"))
+    );
+    assert_eq!(
+        ax::windows_to_linux(&pfx, "D:\\x"),
+        None,
+        "нет такого диска"
+    );
     assert_eq!(ax::windows_to_linux(&pfx, "relative\\x"), None);
     assert_eq!(ax::windows_to_linux(&pfx, ""), None);
 }
@@ -441,11 +551,25 @@ fn windows_paths_map_into_the_prefix() {
 fn chosen_folder_is_checked() {
     english();
     let d = bench("chosen");
-    assert_eq!(ax::check_source_dir(&d.join("нет")), Err(ax::folder_missing_text()));
+    assert_eq!(
+        ax::check_source_dir(&d.join("нет")),
+        Err(ax::folder_missing_text())
+    );
     fs::create_dir_all(d.join("Empty/1")).unwrap();
-    assert_eq!(ax::check_source_dir(&d.join("Empty")), Err(ax::folder_not_axon_text()));
-    download(&d.join("WallpaperSource/1203421603840"), "VIDEO", "3840x2160.mp4", false);
-    assert_eq!(ax::check_source_dir(&d.join("WallpaperSource")), Ok(d.join("WallpaperSource")));
+    assert_eq!(
+        ax::check_source_dir(&d.join("Empty")),
+        Err(ax::folder_not_axon_text())
+    );
+    download(
+        &d.join("WallpaperSource/1203421603840"),
+        "VIDEO",
+        "3840x2160.mp4",
+        false,
+    );
+    assert_eq!(
+        ax::check_source_dir(&d.join("WallpaperSource")),
+        Ok(d.join("WallpaperSource"))
+    );
     // The directory of a single wallpaper was chosen — take the folder above it.
     assert_eq!(
         ax::check_source_dir(&d.join("WallpaperSource/1203421603840")),
@@ -463,20 +587,38 @@ fn chosen_folder_takes_titles_from_library_next_to_it() {
     let ids: Vec<&str> = list.iter().map(|w| w.id.as_str()).collect();
     assert_eq!(ids, ["10038", "12034", "13479"], "по одному на номер");
     let sky = list.iter().find(|w| w.id == "12034").unwrap();
-    assert_eq!((sky.title.as_str(), sky.audible), ("Skyline", true), "из свежей библиотеки, не гостевой");
+    assert_eq!(
+        (sky.title.as_str(), sky.audible),
+        ("Skyline", true),
+        "из свежей библиотеки, не гостевой"
+    );
     assert_eq!(sky.prefix, home.join(".wine"));
     let space = list.iter().find(|w| w.id == "10038").unwrap();
-    assert!(space.resource_dir.as_ref().unwrap().ends_with("1003821603840"), "родная раскладка Axon");
+    assert!(
+        space
+            .resource_dir
+            .as_ref()
+            .unwrap()
+            .ends_with("1003821603840"),
+        "родная раскладка Axon"
+    );
     assert!(space.playing);
 }
 
 #[test]
 fn id_from_dir_name_without_library() {
-    assert_eq!(ax::id_from_dir_name("1203421603840", Some((3840, 2160))), "12034");
+    assert_eq!(
+        ax::id_from_dir_name("1203421603840", Some((3840, 2160))),
+        "12034"
+    );
     assert_eq!(ax::id_from_dir_name("1349424003840", None), "13494");
     assert_eq!(ax::id_from_dir_name("2010801920", None), "20");
     assert_eq!(ax::id_from_dir_name("777", None), "777");
-    assert_eq!(ax::id_from_dir_name("21603840", None), "21603840", "номер не бывает пустым");
+    assert_eq!(
+        ax::id_from_dir_name("21603840", None),
+        "21603840",
+        "номер не бывает пустым"
+    );
 }
 
 #[test]
@@ -485,8 +627,14 @@ fn settings_list_without_repeats() {
     m.insert(ax::SETTINGS_KEY.into(), json!(["/a", "", "/a", 5, "/b"]));
     let saved = ax::saved_source_dirs(&m);
     assert_eq!(saved, [PathBuf::from("/a"), PathBuf::from("/b")]);
-    assert_eq!(ax::with_source_dir(&saved, Path::new("/a")), json!(["/a", "/b"]));
-    assert_eq!(ax::with_source_dir(&saved, Path::new("/c")), json!(["/a", "/b", "/c"]));
+    assert_eq!(
+        ax::with_source_dir(&saved, Path::new("/a")),
+        json!(["/a", "/b"])
+    );
+    assert_eq!(
+        ax::with_source_dir(&saved, Path::new("/c")),
+        json!(["/a", "/b", "/c"])
+    );
     assert!(ax::saved_source_dirs(&serde_json::Map::new()).is_empty());
 }
 
@@ -502,18 +650,31 @@ struct Fake {
 
 impl Fake {
     fn ok(name: &'static str) -> Fake {
-        Fake { name, calls: AtomicUsize::new(0), result: None, outside: false }
+        Fake {
+            name,
+            calls: AtomicUsize::new(0),
+            result: None,
+            outside: false,
+        }
     }
 }
 
 impl ax::AxonExtractor for Fake {
-    fn extract(&self, resource_dir: &Path, out_dir: &Path) -> Result<PathBuf, ax::AxonExtractError> {
+    fn extract(
+        &self,
+        resource_dir: &Path,
+        out_dir: &Path,
+    ) -> Result<PathBuf, ax::AxonExtractError> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         assert!(resource_dir.join(ax::RESOURCE_CONFIG).is_file());
         if let Some(e) = &self.result {
             return Err(e.clone());
         }
-        let dir = if self.outside { out_dir.parent().unwrap().to_path_buf() } else { out_dir.to_path_buf() };
+        let dir = if self.outside {
+            out_dir.parent().unwrap().to_path_buf()
+        } else {
+            out_dir.to_path_buf()
+        };
         let p = dir.join(self.name);
         fs::write(&p, "готово").unwrap();
         Ok(p)
@@ -536,7 +697,10 @@ fn prepare_uses_extractor_once_then_cache() {
     let fake = Fake::ok("3840x2160.mp4");
     let got = ax::prepare(sky, Some(&fake), &cache).unwrap();
     assert_eq!(got.path, cache.join("12034/3840x2160.mp4"));
-    assert_eq!((got.format, got.audio, got.name.as_str()), ("video", true, "Skyline"));
+    assert_eq!(
+        (got.format, got.audio, got.name.as_str()),
+        ("video", true, "Skyline")
+    );
     let again = ax::prepare(sky, Some(&fake), &cache).unwrap();
     assert_eq!(again, got);
     assert_eq!(fake.calls.load(Ordering::SeqCst), 1, "второй раз — из кэша");
@@ -546,7 +710,12 @@ fn prepare_uses_extractor_once_then_cache() {
     ax::prepare(sky, Some(&fake), &cache).unwrap();
     assert_eq!(fake.calls.load(Ordering::SeqCst), 2);
     // A picture — "static", no sound.
-    let pic = ax::prepare(lib.get("13479").unwrap(), Some(&Fake::ok("3840x2400.jpg")), &cache).unwrap();
+    let pic = ax::prepare(
+        lib.get("13479").unwrap(),
+        Some(&Fake::ok("3840x2400.jpg")),
+        &cache,
+    )
+    .unwrap();
     assert_eq!((pic.format, pic.audio), ("static", false));
 }
 
@@ -557,31 +726,63 @@ fn prepare_refusals_have_human_reasons() {
     let cache = home.join(".cache/rexon/axon");
     let fake = Fake::ok("x.mp4");
     let gtr = lib.get("13300").unwrap();
-    assert_eq!(ax::prepare(gtr, Some(&fake), &cache), Err(ax::not_downloaded_text("Skyline GTR")));
+    assert_eq!(
+        ax::prepare(gtr, Some(&fake), &cache),
+        Err(ax::not_downloaded_text("Skyline GTR"))
+    );
     let web = lib.get("14001").unwrap();
-    assert_eq!(ax::prepare(web, Some(&fake), &cache), Err(ax::web_unsupported_text("Web demo")));
-    assert_eq!(fake.calls.load(Ordering::SeqCst), 0, "до подготовки не дошло");
+    assert_eq!(
+        ax::prepare(web, Some(&fake), &cache),
+        Err(ax::web_unsupported_text("Web demo"))
+    );
+    assert_eq!(
+        fake.calls.load(Ordering::SeqCst),
+        0,
+        "до подготовки не дошло"
+    );
     let sky = lib.get("12034").unwrap();
     assert_eq!(ax::prepare(sky, None, &cache), Err(ax::unavailable_text()));
     for (err, want) in [
         (ax::AxonExtractError::Unavailable, ax::unavailable_text()),
-        (ax::AxonExtractError::Unsupported("x".into()), ax::kind_unsupported_text("Skyline")),
-        (ax::AxonExtractError::Damaged("x".into()), ax::damaged_text("Skyline")),
-        (ax::AxonExtractError::Failed("x".into()), ax::prepare_failed_text("Skyline")),
+        (
+            ax::AxonExtractError::Unsupported("x".into()),
+            ax::kind_unsupported_text("Skyline"),
+        ),
+        (
+            ax::AxonExtractError::Damaged("x".into()),
+            ax::damaged_text("Skyline"),
+        ),
+        (
+            ax::AxonExtractError::Failed("x".into()),
+            ax::prepare_failed_text("Skyline"),
+        ),
     ] {
-        let f = Fake { result: Some(err), ..Fake::ok("x.mp4") };
+        let f = Fake {
+            result: Some(err),
+            ..Fake::ok("x.mp4")
+        };
         assert_eq!(ax::prepare(sky, Some(&f), &cache), Err(want));
     }
     // A file outside the given directory — not trusted.
-    let f = Fake { outside: true, ..Fake::ok("x.mp4") };
-    assert_eq!(ax::prepare(sky, Some(&f), &cache), Err(ax::prepare_failed_text("Skyline")));
+    let f = Fake {
+        outside: true,
+        ..Fake::ok("x.mp4")
+    };
+    assert_eq!(
+        ax::prepare(sky, Some(&f), &cache),
+        Err(ax::prepare_failed_text("Skyline"))
+    );
     // A file of an unknown kind.
     assert_eq!(
         ax::prepare(sky, Some(&Fake::ok("x.bin")), &cache),
         Err(ax::kind_unsupported_text("Skyline"))
     );
     // The refusal texts say nothing about the internals of Axon files.
-    for t in [ax::unavailable_text(), ax::prepare_failed_text("S"), ax::damaged_text("S")] {
+    for t in [
+        ax::unavailable_text(),
+        ax::prepare_failed_text("S"),
+        ax::damaged_text("S"),
+    ] {
         let low = t.to_lowercase();
         for word in ["module", "decrypt", "encrypt", "password", "key"] {
             assert!(!low.contains(word), "{t}");
@@ -607,11 +808,17 @@ fn builtin_extractor_through_prepare() {
         r#"{"WallPaperType":"VIDEO","Source":"Resource/3840x2160.mp4","SourceEncryptedTypes":"AES"}"#,
     );
     fs::write(sky.container.as_ref().unwrap(), "другой").unwrap();
-    assert_eq!(ax::prepare(sky, Some(ex.as_ref()), &cache), Err(ax::kind_unsupported_text("Skyline")));
+    assert_eq!(
+        ax::prepare(sky, Some(ex.as_ref()), &cache),
+        Err(ax::kind_unsupported_text("Skyline"))
+    );
     // ZIP is declared, but what lies there is not ZIP — "the files are incomplete".
     put(
         &dir.join(ax::RESOURCE_CONFIG),
         r#"{"WallPaperType":"VIDEO","Source":"Resource/3840x2160.mp4","SourceEncryptedTypes":"ZIP"}"#,
     );
-    assert_eq!(ax::prepare(sky, Some(ex.as_ref()), &cache), Err(ax::damaged_text("Skyline")));
+    assert_eq!(
+        ax::prepare(sky, Some(ex.as_ref()), &cache),
+        Err(ax::damaged_text("Skyline"))
+    );
 }

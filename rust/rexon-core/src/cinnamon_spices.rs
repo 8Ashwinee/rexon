@@ -77,11 +77,41 @@ pub struct SpiceType {
 
 /// Five types — one row per section.
 pub const TYPES: &[SpiceType] = &[
-    SpiceType { key: "applet", section: "cinnamonapplets", json: "applets", main_js: Some("applet.js"), xlet: Some("APPLET") },
-    SpiceType { key: "desklet", section: "cinnamondesklets", json: "desklets", main_js: Some("desklet.js"), xlet: Some("DESKLET") },
-    SpiceType { key: "extension", section: "cinnamonext", json: "extensions", main_js: Some("extension.js"), xlet: Some("EXTENSION") },
-    SpiceType { key: "theme", section: "cinnamontheme", json: "themes", main_js: None, xlet: None },
-    SpiceType { key: "action", section: "nemoactions", json: "actions", main_js: None, xlet: None },
+    SpiceType {
+        key: "applet",
+        section: "cinnamonapplets",
+        json: "applets",
+        main_js: Some("applet.js"),
+        xlet: Some("APPLET"),
+    },
+    SpiceType {
+        key: "desklet",
+        section: "cinnamondesklets",
+        json: "desklets",
+        main_js: Some("desklet.js"),
+        xlet: Some("DESKLET"),
+    },
+    SpiceType {
+        key: "extension",
+        section: "cinnamonext",
+        json: "extensions",
+        main_js: Some("extension.js"),
+        xlet: Some("EXTENSION"),
+    },
+    SpiceType {
+        key: "theme",
+        section: "cinnamontheme",
+        json: "themes",
+        main_js: None,
+        xlet: None,
+    },
+    SpiceType {
+        key: "action",
+        section: "nemoactions",
+        json: "actions",
+        main_js: None,
+        xlet: None,
+    },
 ];
 
 impl SpiceType {
@@ -184,7 +214,9 @@ pub fn valid_key(key: &str) -> bool {
         && key != "."
         && key != ".."
         && key.len() <= 255
-        && key.bytes().all(|b| b.is_ascii_alphanumeric() || b"@._+-".contains(&b))
+        && key
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"@._+-".contains(&b))
 }
 
 /// A path from the site root that is safe to append to [`HOME_URL`]:
@@ -194,7 +226,8 @@ fn site_path_ok(p: &str) -> bool {
     p.starts_with('/')
         && !p.starts_with("//")
         && !p.contains("..")
-        && p.bytes().all(|b| b.is_ascii_alphanumeric() || b"@._+-/%".contains(&b))
+        && p.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"@._+-/%".contains(&b))
 }
 
 fn str_field(v: &Value, key: &str) -> String {
@@ -207,7 +240,10 @@ fn str_field(v: &Value, key: &str) -> String {
 
 fn int_field(v: &Value, key: &str) -> i64 {
     match v.get(key) {
-        Some(Value::Number(n)) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)).unwrap_or(0),
+        Some(Value::Number(n)) => n
+            .as_i64()
+            .or_else(|| n.as_f64().map(|f| f as i64))
+            .unwrap_or(0),
         Some(Value::String(s)) => s.trim().parse().unwrap_or(0),
         _ => 0,
     }
@@ -215,7 +251,11 @@ fn int_field(v: &Value, key: &str) -> i64 {
 
 fn site_path_field(v: &Value, key: &str) -> String {
     let p = str_field(v, key);
-    if site_path_ok(&p) { p } else { String::new() }
+    if site_path_ok(&p) {
+        p
+    } else {
+        String::new()
+    }
 }
 
 /// Parse the index. Tolerant of an empty `{}`, of missing fields and of records
@@ -224,7 +264,9 @@ fn site_path_field(v: &Value, key: &str) -> String {
 /// as in the file.
 pub fn parse_index(body: &str) -> Result<Vec<Spice>, String> {
     let root: Value = serde_json::from_str(body).map_err(|e| format!("index not parsed: {e}"))?;
-    let obj = root.as_object().ok_or_else(|| "index is not an object".to_string())?;
+    let obj = root
+        .as_object()
+        .ok_or_else(|| "index is not an object".to_string())?;
     let mut out = Vec::with_capacity(obj.len());
     for (key, v) in obj {
         if !v.is_object() || !valid_key(key) {
@@ -235,13 +277,21 @@ pub fn parse_index(body: &str) -> Result<Vec<Spice>, String> {
             continue;
         }
         let author = str_field(v, "author_user");
-        let author = if matches!(author.as_str(), "none" | "unknown") { String::new() } else { author };
+        let author = if matches!(author.as_str(), "none" | "unknown") {
+            String::new()
+        } else {
+            author
+        };
         out.push(Spice {
             key: key.clone(),
             spices_id: v.get("spices-id").cloned().unwrap_or(Value::Null),
             name: str_field(v, "name"),
             description: str_field(v, "description"),
-            translations: v.get("translations").and_then(Value::as_object).cloned().unwrap_or_default(),
+            translations: v
+                .get("translations")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default(),
             score: int_field(v, "score"),
             created: int_field(v, "created"),
             last_edited: int_field(v, "last_edited"),
@@ -272,7 +322,12 @@ fn translated(s: &Spice, field: &str, lang_long: &str) -> Option<String> {
     }
     keys.iter()
         .filter(|_| !long.is_empty())
-        .find_map(|k| s.translations.get(k).and_then(Value::as_str).filter(|t| !t.trim().is_empty()))
+        .find_map(|k| {
+            s.translations
+                .get(k)
+                .and_then(Value::as_str)
+                .filter(|t| !t.trim().is_empty())
+        })
         .map(str::to_string)
 }
 
@@ -307,9 +362,16 @@ pub fn filter_sort_page(
         .map(|s| (s, localized(s, lang)))
         .filter(|(s, (name, desc))| {
             q.is_empty()
-                || [name.as_str(), desc.as_str(), &s.name, &s.description, &s.key, &s.author]
-                    .iter()
-                    .any(|f| f.to_lowercase().contains(&q))
+                || [
+                    name.as_str(),
+                    desc.as_str(),
+                    &s.name,
+                    &s.description,
+                    &s.key,
+                    &s.author,
+                ]
+                .iter()
+                .any(|f| f.to_lowercase().contains(&q))
         })
         .map(|(s, (name, _))| (s, name))
         .collect();
@@ -320,7 +382,12 @@ pub fn filter_sort_page(
     }
     let total = hits.len();
     let size = size.max(1);
-    let page = hits.into_iter().skip(page.saturating_mul(size)).take(size).map(|(s, _)| s.clone()).collect();
+    let page = hits
+        .into_iter()
+        .skip(page.saturating_mul(size))
+        .take(size)
+        .map(|(s, _)| s.clone())
+        .collect();
     (page, total)
 }
 
@@ -334,11 +401,19 @@ pub fn version_label(unix: i64) -> String {
 }
 
 fn iso(unix: i64) -> String {
-    if unix <= 0 { String::new() } else { crate::engine_update::now_iso(unix) }
+    if unix <= 0 {
+        String::new()
+    } else {
+        crate::engine_update::now_iso(unix)
+    }
 }
 
 fn site_url(path: &str) -> String {
-    if path.is_empty() { String::new() } else { format!("{HOME_URL}{path}") }
+    if path.is_empty() {
+        String::new()
+    } else {
+        format!("{HOME_URL}{path}")
+    }
 }
 
 /// Card id: `spices:<type>:<key>`.
@@ -406,7 +481,11 @@ pub fn theme_item(t: &SpiceType, s: &Spice, lang: &str) -> ThemeItem {
         category_id: t.cat_id(),
         created: iso(s.created),
         updated: iso(s.last_edited),
-        source_name: if localized(s, lang).0 != s.name { s.name.clone() } else { String::new() },
+        source_name: if localized(s, lang).0 != s.name {
+            s.name.clone()
+        } else {
+            String::new()
+        },
         ..Default::default()
     }
 }
@@ -430,9 +509,24 @@ mod index_tests {
     #[test]
     fn types_line_up_with_sections_and_matrix() {
         let want = [
-            ("applet", 915, "cinnamon-applet", ".local/share/cinnamon/applets"),
-            ("desklet", 916, "cinnamon-desklet", ".local/share/cinnamon/desklets"),
-            ("extension", 917, "cinnamon-extension", ".local/share/cinnamon/extensions"),
+            (
+                "applet",
+                915,
+                "cinnamon-applet",
+                ".local/share/cinnamon/applets",
+            ),
+            (
+                "desklet",
+                916,
+                "cinnamon-desklet",
+                ".local/share/cinnamon/desklets",
+            ),
+            (
+                "extension",
+                917,
+                "cinnamon-extension",
+                ".local/share/cinnamon/extensions",
+            ),
             ("theme", 909, "theme-cinnamon", ".themes"),
             ("action", 918, "nemo-action", ".local/share/nemo/actions"),
         ];
@@ -451,10 +545,19 @@ mod index_tests {
     fn urls() {
         let a = type_for_key("applet").unwrap();
         let th = type_for_key("theme").unwrap();
-        assert_eq!(index_url(a), "https://cinnamon-spices.linuxmint.com/json/applets.json");
+        assert_eq!(
+            index_url(a),
+            "https://cinnamon-spices.linuxmint.com/json/applets.json"
+        );
         assert!(!index_url(a).contains('?'));
-        assert_eq!(page_url(a, &Value::from(17)), "https://cinnamon-spices.linuxmint.com/applets/view/17");
-        assert_eq!(page_url(th, &Value::from("Adapta")), "https://cinnamon-spices.linuxmint.com/themes/view/Adapta");
+        assert_eq!(
+            page_url(a, &Value::from(17)),
+            "https://cinnamon-spices.linuxmint.com/applets/view/17"
+        );
+        assert_eq!(
+            page_url(th, &Value::from("Adapta")),
+            "https://cinnamon-spices.linuxmint.com/themes/view/Adapta"
+        );
     }
 
     #[test]
@@ -464,7 +567,12 @@ mod index_tests {
             assert_eq!(list.len(), 6, "{}", t.key);
             for s in &list {
                 assert!(valid_key(&s.key));
-                assert_eq!(s.file, format!("/files/{}/{}.zip", t.json, s.key), "{}", s.key);
+                assert_eq!(
+                    s.file,
+                    format!("/files/{}/{}.zip", t.json, s.key),
+                    "{}",
+                    s.key
+                );
                 assert!(s.last_edited > 1_500_000_000 || t.is_theme(), "{}", s.key);
                 assert!(s.file_size > 0);
                 if t.is_theme() {
@@ -480,11 +588,20 @@ mod index_tests {
             }
         }
         let applets = load(type_for_key("applet").unwrap());
-        let weather = applets.iter().find(|s| s.key == "weather@mockturtl").unwrap();
+        let weather = applets
+            .iter()
+            .find(|s| s.key == "weather@mockturtl")
+            .unwrap();
         assert_eq!(weather.author, "", "author_user = none is hidden");
         assert_eq!(weather.score, 270);
-        assert_eq!(weather.screenshot, "/git/applets/weather@mockturtl/screenshot.png");
-        let empty = applets.iter().find(|s| s.key == "1440@jvlianodorneles").unwrap();
+        assert_eq!(
+            weather.screenshot,
+            "/git/applets/weather@mockturtl/screenshot.png"
+        );
+        let empty = applets
+            .iter()
+            .find(|s| s.key == "1440@jvlianodorneles")
+            .unwrap();
         assert!(empty.translations.is_empty());
         assert_eq!(empty.author, "jvlianodorneles");
         // The order is as in the file.
@@ -499,8 +616,14 @@ mod index_tests {
         let th = type_for_key("theme").unwrap();
         let item = theme_item(th, adara, "ru");
         assert_eq!(item.id, "spices:theme:Adara-Dark");
-        assert_eq!(item.preview_url, "https://cinnamon-spices.linuxmint.com/uploads/themes/thumbs/Adara-Dark.png");
-        assert_eq!(item.download_url, "https://cinnamon-spices.linuxmint.com/files/themes/Adara-Dark.zip");
+        assert_eq!(
+            item.preview_url,
+            "https://cinnamon-spices.linuxmint.com/uploads/themes/thumbs/Adara-Dark.png"
+        );
+        assert_eq!(
+            item.download_url,
+            "https://cinnamon-spices.linuxmint.com/files/themes/Adara-Dark.zip"
+        );
         assert_eq!(parse_item_id(&item.id), Some((th, "Adara-Dark")));
     }
 
@@ -528,37 +651,61 @@ mod index_tests {
 
     #[test]
     fn valid_key_rule() {
-        for k in ["weather@mockturtl", "Adara-Dark", "a+b_c.d", "AlbumArt3.0@claudiux"] {
+        for k in [
+            "weather@mockturtl",
+            "Adara-Dark",
+            "a+b_c.d",
+            "AlbumArt3.0@claudiux",
+        ] {
             assert!(valid_key(k), "{k}");
         }
-        for k in ["", ".", "..", "a/b", "a b", "ключ", "a\\b", "a:b"] { // i18n-exempt: a non-ASCII key must be refused
+        // i18n-exempt: a non-ASCII key must be refused
+        for k in ["", ".", "..", "a/b", "a b", "ключ", "a\\b", "a:b"] {
             assert!(!valid_key(k), "{k}");
         }
     }
 
     #[test]
     fn localized_prefers_long_then_short() {
-        let mut s = Spice { name: "Weather".into(), description: "D".into(), ..Default::default() };
+        let mut s = Spice {
+            name: "Weather".into(),
+            description: "D".into(),
+            ..Default::default()
+        };
         s.translations.insert("name_zh".into(), "zh".into());
         s.translations.insert("name_zh_TW".into(), "zh_TW".into());
         s.translations.insert("name_ru".into(), "Погода".into()); // i18n-exempt: test data, a site translation
         s.translations.insert("description_ru".into(), "  ".into());
         assert_eq!(localized(&s, "zh_TW").0, "zh_TW");
         assert_eq!(localized(&s, "zh_CN").0, "zh");
-        assert_eq!(localized(&s, "ru_RU.UTF-8"), ("Погода".to_string(), "D".to_string()), "an empty translation is not taken"); // i18n-exempt: test data, a site translation
+        assert_eq!(
+            localized(&s, "ru_RU.UTF-8"),
+            // i18n-exempt: test data, a site translation
+            ("Погода".to_string(), "D".to_string()),
+            "an empty translation is not taken"
+        ); // i18n-exempt: test data, a site translation
         assert_eq!(localized(&s, "ru").0, "Погода"); // i18n-exempt: test data, a site translation
         assert_eq!(localized(&s, "de").0, "Weather");
         assert_eq!(localized(&s, "").0, "Weather");
 
         // A real record: zh_CN and zh_TW side by side.
         let applets = load(type_for_key("applet").unwrap());
-        let a = applets.iter().find(|s| s.key == "AutostartPrograms@spacy01").unwrap();
+        let a = applets
+            .iter()
+            .find(|s| s.key == "AutostartPrograms@spacy01")
+            .unwrap();
         let tw = a.translations["name_zh_TW"].as_str().unwrap();
         let cn = a.translations["name_zh_CN"].as_str().unwrap();
         assert_eq!(localized(a, "zh_TW").0, tw);
         assert_eq!(localized(a, "zh_CN").0, cn);
-        let w = applets.iter().find(|s| s.key == "weather@mockturtl").unwrap();
-        assert_eq!(localized(w, "ru").0, w.translations["name_ru"].as_str().unwrap());
+        let w = applets
+            .iter()
+            .find(|s| s.key == "weather@mockturtl")
+            .unwrap();
+        assert_eq!(
+            localized(w, "ru").0,
+            w.translations["name_ru"].as_str().unwrap()
+        );
     }
 
     #[test]
@@ -570,11 +717,17 @@ mod index_tests {
         assert_eq!(total, 6);
         assert_eq!(top[0].key, "weather@mockturtl");
         assert!(top[0].score >= top[1].score);
-        assert_eq!(keys(&filter_sort_page(&applets, "", "down", 0, 10, "en").0), keys(&filter_sort_page(&applets, "", "high", 0, 10, "en").0));
+        assert_eq!(
+            keys(&filter_sort_page(&applets, "", "down", 0, 10, "en").0),
+            keys(&filter_sort_page(&applets, "", "high", 0, 10, "en").0)
+        );
 
         let (new, _) = filter_sort_page(&applets, "", "new", 0, 10, "en");
         assert!(new.windows(2).all(|w| w[0].last_edited >= w[1].last_edited));
-        assert_eq!(keys(&filter_sort_page(&applets, "", "???", 0, 10, "en").0), keys(&new));
+        assert_eq!(
+            keys(&filter_sort_page(&applets, "", "???", 0, 10, "en").0),
+            keys(&new)
+        );
 
         let (alpha, _) = filter_sort_page(&applets, "", "alpha", 0, 10, "en");
         let names: Vec<String> = alpha.iter().map(|s| s.name.to_lowercase()).collect();
@@ -583,24 +736,47 @@ mod index_tests {
         assert_eq!(names, sorted);
 
         // Search: by the original name, by the translation, by the key, by the author.
-        assert_eq!(keys(&filter_sort_page(&applets, "WEATHER", "new", 0, 10, "ru").0), ["weather@mockturtl"]);
-        let w = applets.iter().find(|s| s.key == "weather@mockturtl").unwrap();
+        assert_eq!(
+            keys(&filter_sort_page(&applets, "WEATHER", "new", 0, 10, "ru").0),
+            ["weather@mockturtl"]
+        );
+        let w = applets
+            .iter()
+            .find(|s| s.key == "weather@mockturtl")
+            .unwrap();
         let ru = localized(w, "ru").0;
-        assert_eq!(keys(&filter_sort_page(&applets, &ru, "new", 0, 10, "ru").0), ["weather@mockturtl"]);
-        assert_eq!(keys(&filter_sort_page(&applets, "mockturtl", "new", 0, 10, "en").0), ["weather@mockturtl"]);
-        assert_eq!(filter_sort_page(&applets, "jvlianodorneles", "new", 0, 10, "en").1, 1);
-        assert_eq!(filter_sort_page(&applets, "no-such-thing", "new", 0, 10, "en").1, 0);
+        assert_eq!(
+            keys(&filter_sort_page(&applets, &ru, "new", 0, 10, "ru").0),
+            ["weather@mockturtl"]
+        );
+        assert_eq!(
+            keys(&filter_sort_page(&applets, "mockturtl", "new", 0, 10, "en").0),
+            ["weather@mockturtl"]
+        );
+        assert_eq!(
+            filter_sort_page(&applets, "jvlianodorneles", "new", 0, 10, "en").1,
+            1
+        );
+        assert_eq!(
+            filter_sort_page(&applets, "no-such-thing", "new", 0, 10, "en").1,
+            0
+        );
 
         // Page slicing.
         let (p1, t) = filter_sort_page(&applets, "", "new", 1, 4, "en");
         assert_eq!((p1.len(), t), (2, 6));
-        assert!(filter_sort_page(&applets, "", "new", 9, 4, "en").0.is_empty());
+        assert!(filter_sort_page(&applets, "", "new", 9, 4, "en")
+            .0
+            .is_empty());
     }
 
     #[test]
     fn theme_item_field_by_field() {
         let a = type_for_key("applet").unwrap();
-        let w = load(a).into_iter().find(|s| s.key == "weather@mockturtl").unwrap();
+        let w = load(a)
+            .into_iter()
+            .find(|s| s.key == "weather@mockturtl")
+            .unwrap();
         let item = theme_item(a, &w, "ru");
         let (name, desc) = localized(&w, "ru");
         let want = ThemeItem {
@@ -638,9 +814,15 @@ mod index_tests {
 
         // An action: the picture is the icon, there is no screenshot.
         let act = type_for_key("action").unwrap();
-        let b = load(act).into_iter().find(|s| s.key == "backup-this-file@h3nr1ke").unwrap();
+        let b = load(act)
+            .into_iter()
+            .find(|s| s.key == "backup-this-file@h3nr1ke")
+            .unwrap();
         let item = theme_item(act, &b, "en");
-        assert_eq!(item.preview_url, "https://cinnamon-spices.linuxmint.com/files/actions/backup-this-file@h3nr1ke.png");
+        assert_eq!(
+            item.preview_url,
+            "https://cinnamon-spices.linuxmint.com/files/actions/backup-this-file@h3nr1ke.png"
+        );
         assert_eq!(item.preview_urls, vec![item.preview_url.clone()]);
         assert_eq!(item.category_id, 918);
         assert_eq!(item.source_name, "");
@@ -656,8 +838,14 @@ mod index_tests {
 /// `6.6.9+mint`) is dropped.
 pub fn parse_version(s: &str) -> Option<(u32, u32, u32)> {
     let s = s.trim();
-    let core = s.split(|c: char| !(c.is_ascii_digit() || c == '.')).next().unwrap_or("");
-    let mut parts = core.split('.').filter(|p| !p.is_empty()).map(|p| p.parse::<u32>().ok());
+    let core = s
+        .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .next()
+        .unwrap_or("");
+    let mut parts = core
+        .split('.')
+        .filter(|p| !p.is_empty())
+        .map(|p| p.parse::<u32>().ok());
     let major = parts.next()??;
     let minor = parts.next()??;
     let patch = parts.next().unwrap_or(Some(0)).unwrap_or(0);
@@ -667,8 +855,12 @@ pub fn parse_version(s: &str) -> Option<(u32, u32, u32)> {
 /// The installed Cinnamon version: `cinnamon --version` ("Cinnamon 6.6.9",
 /// the second word), otherwise the package version (pacman, dpkg, rpm). `run` —
 /// running a command, returns stdout on success.
-pub fn running_cinnamon_version(run: &dyn Fn(&[&str]) -> Option<String>) -> Option<(u32, u32, u32)> {
-    if let Some(v) = run(&["cinnamon", "--version"]).and_then(|o| o.split_whitespace().nth(1).and_then(parse_version)) {
+pub fn running_cinnamon_version(
+    run: &dyn Fn(&[&str]) -> Option<String>,
+) -> Option<(u32, u32, u32)> {
+    if let Some(v) = run(&["cinnamon", "--version"])
+        .and_then(|o| o.split_whitespace().nth(1).and_then(parse_version))
+    {
         return Some(v);
     }
     let probes: &[(&[&str], usize)] = &[
@@ -677,7 +869,9 @@ pub fn running_cinnamon_version(run: &dyn Fn(&[&str]) -> Option<String>) -> Opti
         (&["rpm", "-q", "--qf", "%{VERSION}", "cinnamon"], 0),
     ];
     for (argv, word) in probes {
-        if let Some(v) = run(argv).and_then(|o| o.split_whitespace().nth(*word).and_then(parse_version)) {
+        if let Some(v) =
+            run(argv).and_then(|o| o.split_whitespace().nth(*word).and_then(parse_version))
+        {
             return Some(v);
         }
     }
@@ -687,8 +881,14 @@ pub fn running_cinnamon_version(run: &dyn Fn(&[&str]) -> Option<String>) -> Opti
 /// [`running_cinnamon_version`] on the live machine.
 pub fn live_cinnamon_version() -> Option<(u32, u32, u32)> {
     running_cinnamon_version(&|argv: &[&str]| {
-        let out = std::process::Command::new(argv[0]).args(&argv[1..]).stdin(std::process::Stdio::null()).output().ok()?;
-        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+        let out = std::process::Command::new(argv[0])
+            .args(&argv[1..])
+            .stdin(std::process::Stdio::null())
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
     })
 }
 
@@ -707,7 +907,10 @@ fn leading_int(s: &str) -> Option<u32> {
 pub fn version_check(required: &[String], current: (u32, u32, u32)) -> bool {
     required.iter().any(|r| {
         let mut it = r.split('.');
-        let (Some(maj), Some(min)) = (it.next().and_then(leading_int), it.next().and_then(leading_int)) else {
+        let (Some(maj), Some(min)) = (
+            it.next().and_then(leading_int),
+            it.next().and_then(leading_int),
+        ) else {
             return false;
         };
         current.0 > maj || (current.0 == maj && current.1 >= min)
@@ -734,7 +937,9 @@ fn version_dir(name: &str) -> Option<(u32, u32, u32)> {
     // ^[1-9][0-9]*\.[0-9]+(\.[0-9]+)?$
     let parts: Vec<&str> = name.split('.').collect();
     if !(2..=3).contains(&parts.len())
-        || parts.iter().any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()))
+        || parts
+            .iter()
+            .any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()))
         || parts[0].starts_with('0')
     {
         return None;
@@ -808,22 +1013,38 @@ mod version_tests {
     #[test]
     fn version_check_table() {
         let cur = (6, 6, 9);
-        let weather = s(&["2.2", "2.4", "2.6", "2.8", "3.0", "3.2", "3.4", "3.6", "3.8", "4.0", "4.2", "4.4", "4.6", "4.8"]);
+        let weather = s(&[
+            "2.2", "2.4", "2.6", "2.8", "3.0", "3.2", "3.4", "3.6", "3.8", "4.0", "4.2", "4.4",
+            "4.6", "4.8",
+        ]);
         assert!(version_check(&weather, cur), "the last 4.8 ≤ 6.6");
         assert!(!version_check(&s(&["6.8"]), cur));
         assert!(version_check(&s(&["6.6"]), cur));
         assert!(version_check(&s(&["6.6"]), (6, 6, 0)));
         assert!(!version_check(&s(&["6.6"]), (6, 4, 13)));
-        assert!(version_check(&s(&["5.8", "7.0"]), cur), "one matching version is enough");
-        assert!(version_check(&s(&["6.6.12"]), cur), "the third part is not compared");
-        assert!(!version_check(&s(&[]), cur), "an empty list is incompatible");
+        assert!(
+            version_check(&s(&["5.8", "7.0"]), cur),
+            "one matching version is enough"
+        );
+        assert!(
+            version_check(&s(&["6.6.12"]), cur),
+            "the third part is not compared"
+        );
+        assert!(
+            !version_check(&s(&[]), cur),
+            "an empty list is incompatible"
+        );
         assert!(!version_check(&s(&["abc", "6"]), cur));
-        assert!(version_check(&s(&["4.x2", "6.0beta"]), cur), "like parseInt: leading digits");
+        assert!(
+            version_check(&s(&["4.x2", "6.0beta"]), cur),
+            "like parseInt: leading digits"
+        );
     }
 
     #[test]
     fn versions_from_metadata() {
-        let m: Value = serde_json::from_str(r#"{"cinnamon-version": ["3.6", 4.0, "6.6"]}"#).unwrap();
+        let m: Value =
+            serde_json::from_str(r#"{"cinnamon-version": ["3.6", 4.0, "6.6"]}"#).unwrap();
         assert_eq!(cinnamon_versions(&m), Some(s(&["3.6", "4.0", "6.6"])));
         let one: Value = serde_json::from_str(r#"{"cinnamon-version": "6.0"}"#).unwrap();
         assert_eq!(cinnamon_versions(&one), Some(s(&["6.0"])));
@@ -834,14 +1055,37 @@ mod version_tests {
     fn subdir_table() {
         let cur = (6, 6, 9);
         // weather@mockturtl on 6.6.9 takes 3.8.
-        assert_eq!(pick_version_subdir(&s(&["3.0", "po", "icons", "3.8", "arrow-icons"]), cur).as_deref(), Some("3.8"));
+        assert_eq!(
+            pick_version_subdir(&s(&["3.0", "po", "icons", "3.8", "arrow-icons"]), cur).as_deref(),
+            Some("3.8")
+        );
         assert_eq!(pick_version_subdir(&s(&["po", "icons"]), cur), None);
-        assert_eq!(pick_version_subdir(&s(&["6.8", "7.0"]), cur), None, "all newer — the root");
-        assert_eq!(pick_version_subdir(&s(&["6.6", "6.6.9", "6.6.10"]), cur).as_deref(), Some("6.6.9"));
-        assert_eq!(pick_version_subdir(&s(&["6.6", "6.6.0"]), (6, 6, 0)).as_deref(), Some("6.6.0"));
-        assert_eq!(pick_version_subdir(&s(&["6.6.0", "6.6"]), (6, 6, 0)).as_deref(), Some("6.6.0"));
-        assert_eq!(pick_version_subdir(&s(&["5.4", "6.10", "6.2"]), cur).as_deref(), Some("6.2"), "6.10 > 6.6 numerically");
-        assert_eq!(pick_version_subdir(&s(&["4.0", "4.10"]), (4, 10, 0)).as_deref(), Some("4.10"));
+        assert_eq!(
+            pick_version_subdir(&s(&["6.8", "7.0"]), cur),
+            None,
+            "all newer — the root"
+        );
+        assert_eq!(
+            pick_version_subdir(&s(&["6.6", "6.6.9", "6.6.10"]), cur).as_deref(),
+            Some("6.6.9")
+        );
+        assert_eq!(
+            pick_version_subdir(&s(&["6.6", "6.6.0"]), (6, 6, 0)).as_deref(),
+            Some("6.6.0")
+        );
+        assert_eq!(
+            pick_version_subdir(&s(&["6.6.0", "6.6"]), (6, 6, 0)).as_deref(),
+            Some("6.6.0")
+        );
+        assert_eq!(
+            pick_version_subdir(&s(&["5.4", "6.10", "6.2"]), cur).as_deref(),
+            Some("6.2"),
+            "6.10 > 6.6 numerically"
+        );
+        assert_eq!(
+            pick_version_subdir(&s(&["4.0", "4.10"]), (4, 10, 0)).as_deref(),
+            Some("4.10")
+        );
         for bad in ["06.0", "6", "6.", ".6", "6.0.1.2", "6.a", "v6.0"] {
             assert_eq!(pick_version_subdir(&s(&[bad]), cur), None, "{bad}");
         }
@@ -889,7 +1133,9 @@ fn po_unquote(s: &str, line_no: usize) -> Result<Vec<u8>, String> {
             continue;
         }
         i += 1;
-        let e = *b.get(i).ok_or_else(|| format!("line {line_no}: truncated escape"))?;
+        let e = *b
+            .get(i)
+            .ok_or_else(|| format!("line {line_no}: truncated escape"))?;
         i += 1;
         match e {
             b'n' => out.push(b'\n'),
@@ -925,7 +1171,12 @@ fn po_unquote(s: &str, line_no: usize) -> Result<Vec<u8>, String> {
                 }
                 out.push(v as u8);
             }
-            other => return Err(format!("line {line_no}: unknown escape \\{}", other as char)),
+            other => {
+                return Err(format!(
+                    "line {line_no}: unknown escape \\{}",
+                    other as char
+                ))
+            }
         }
     }
     Ok(out)
@@ -972,10 +1223,16 @@ fn parse_po(po: &str) -> Result<Vec<PoEntry>, String> {
         let mut forms = draft.strs;
         forms.sort_by_key(|(n, _)| *n);
         if forms.iter().enumerate().any(|(i, (n, _))| i != *n) {
-            return Err(format!("line {}: msgstr[] forms out of order", draft.started_at));
+            return Err(format!(
+                "line {}: msgstr[] forms out of order",
+                draft.started_at
+            ));
         }
         if draft.plural.is_none() && forms.len() != 1 {
-            return Err(format!("line {}: msgstr[] without msgid_plural", draft.started_at));
+            return Err(format!(
+                "line {}: msgstr[] without msgid_plural",
+                draft.started_at
+            ));
         }
         let is_header = id.is_empty() && draft.ctx.is_none();
         if (draft.fuzzy && !is_header) || forms[0].1.is_empty() {
@@ -1002,7 +1259,10 @@ fn parse_po(po: &str) -> Result<Vec<PoEntry>, String> {
             // As in msgfmt: the template creation date does not go into the compiled catalog
             // (otherwise one and the same build would give different files).
             let text = String::from_utf8_lossy(&value).into_owned();
-            let kept: String = text.split_inclusive('\n').filter(|l| !l.starts_with("POT-Creation-Date:")).collect();
+            let kept: String = text
+                .split_inclusive('\n')
+                .filter(|l| !l.starts_with("POT-Creation-Date:"))
+                .collect();
             value = kept.into_bytes();
         }
         out.push(PoEntry { key, value });
@@ -1043,9 +1303,12 @@ fn parse_po(po: &str) -> Result<Vec<PoEntry>, String> {
             target.extend_from_slice(&bytes);
             continue;
         }
-        let (kw, rest) = line.split_once(|c: char| c.is_whitespace() || c == '"').map_or((line, ""), |(k, _)| (k, &line[k.len()..]));
+        let (kw, rest) = line
+            .split_once(|c: char| c.is_whitespace() || c == '"')
+            .map_or((line, ""), |(k, _)| (k, &line[k.len()..]));
         let value = po_unquote(rest, line_no)?;
-        let new_entry = matches!(kw, "msgctxt" | "msgid") && (!d.strs.is_empty() || (kw == "msgctxt" && d.id.is_some()));
+        let new_entry = matches!(kw, "msgctxt" | "msgid")
+            && (!d.strs.is_empty() || (kw == "msgctxt" && d.id.is_some()));
         if new_entry {
             finish(&mut d, &mut out)?;
         }
@@ -1081,11 +1344,14 @@ fn parse_po(po: &str) -> Result<Vec<PoEntry>, String> {
                         return Err(format!("line {line_no}: a plural form needs msgstr[N]"));
                     }
                     0
-                } else if let Some(num) = kw.strip_prefix("msgstr[").and_then(|r| r.strip_suffix(']')) {
+                } else if let Some(num) =
+                    kw.strip_prefix("msgstr[").and_then(|r| r.strip_suffix(']'))
+                {
                     if d.plural.is_none() {
                         return Err(format!("line {line_no}: msgstr[N] without msgid_plural"));
                     }
-                    num.parse::<usize>().map_err(|_| format!("line {line_no}: form number \"{num}\""))?
+                    num.parse::<usize>()
+                        .map_err(|_| format!("line {line_no}: form number \"{num}\""))?
                 } else {
                     return Err(format!("line {line_no}: unknown keyword \"{kw}\""));
                 };
@@ -1130,13 +1396,21 @@ fn next_prime(mut n: u32) -> u32 {
 pub fn po_to_mo(po: &str) -> Result<Vec<u8>, String> {
     let mut entries = parse_po(po)?;
     // The lookup key — up to the first NUL (without msgid_plural).
-    let lookup = |e: &PoEntry| -> Vec<u8> { e.key.split(|b| *b == 0).next().unwrap_or(&[]).to_vec() };
+    let lookup =
+        |e: &PoEntry| -> Vec<u8> { e.key.split(|b| *b == 0).next().unwrap_or(&[]).to_vec() };
     entries.sort_by_key(lookup);
     if let Some(w) = entries.windows(2).find(|w| lookup(&w[0]) == lookup(&w[1])) {
-        return Err(format!("duplicate entry \"{}\"", String::from_utf8_lossy(&lookup(&w[0]))));
+        return Err(format!(
+            "duplicate entry \"{}\"",
+            String::from_utf8_lossy(&lookup(&w[0]))
+        ));
     }
     let n = entries.len() as u32;
-    let hash_size = if n == 0 { 0 } else { next_prime(n * 4 / 3).max(3) };
+    let hash_size = if n == 0 {
+        0
+    } else {
+        next_prime(n * 4 / 3).max(3)
+    };
     let orig_at: u32 = 28;
     let trans_at = orig_at + n * 8;
     let hash_at = trans_at + n * 8;
@@ -1168,7 +1442,11 @@ pub fn po_to_mo(po: &str) -> Result<Vec<u8>, String> {
             let mut idx = h % hash_size;
             let incr = 1 + h % (hash_size - 2);
             while hash[idx as usize] != 0 {
-                idx = if idx >= hash_size - incr { idx - (hash_size - incr) } else { idx + incr };
+                idx = if idx >= hash_size - incr {
+                    idx - (hash_size - incr)
+                } else {
+                    idx + incr
+                };
             }
             hash[idx as usize] = i as u32 + 1;
         }
@@ -1196,7 +1474,10 @@ pub fn po_language(file_name: &str) -> Option<&str> {
         return None;
     }
     let lang = file_name.split('.').next().unwrap_or("");
-    let ok = !lang.is_empty() && lang.bytes().all(|b| b.is_ascii_alphanumeric() || b"_@-".contains(&b));
+    let ok = !lang.is_empty()
+        && lang
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_@-".contains(&b));
     ok.then_some(lang)
 }
 
@@ -1206,10 +1487,19 @@ mod po_tests {
     use crate::i18n::Catalog;
 
     fn fixture(name: &str) -> String {
-        std::fs::read_to_string(format!("{}/tests/data/cinnamon_spices/po/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+        std::fs::read_to_string(format!(
+            "{}/tests/data/cinnamon_spices/po/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
     }
 
-    const FIXTURES: &[&str] = &["powerman-cs.po", "1440-da.po", "backup-uk.po", "albumart-tr_TR.po"];
+    const FIXTURES: &[&str] = &[
+        "powerman-cs.po",
+        "1440-da.po",
+        "backup-uk.po",
+        "albumart-tr_TR.po",
+    ];
 
     // i18n-exempt-begin: test data, a catalog with non-ASCII translations
     const EDGE: &str = r#"
@@ -1279,17 +1569,26 @@ msgstr ""
         assert_eq!(cat.get(None, "esc"), Some("a\tb\\c\"dAB"));
         assert_eq!(cat.get(None, "multi line"), Some("многострок"));
         // i18n-exempt-end
-        assert_eq!(cat.get(None, "fuzzy one"), None, "a fuzzy entry is not taken");
+        assert_eq!(
+            cat.get(None, "fuzzy one"),
+            None,
+            "a fuzzy entry is not taken"
+        );
         assert_eq!(cat.get(None, "obsolete"), None);
         assert_eq!(cat.get(None, "allempty"), None);
-        assert_eq!(cat.get(None, "firstempty"), None, "the first form is empty — not translated");
+        assert_eq!(
+            cat.get(None, "firstempty"),
+            None,
+            "the first form is empty — not translated"
+        );
         assert_eq!(cat.plural_lookup("partempty", 1).as_deref(), Some("a"));
         assert_eq!(cat.plural_lookup("partempty", 7).as_deref(), Some("c"));
         assert_eq!(cat.nplurals(), 3);
 
         for name in FIXTURES {
             let po = fixture(name);
-            let cat = Catalog::parse_mo(&po_to_mo(&po).unwrap()).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let cat = Catalog::parse_mo(&po_to_mo(&po).unwrap())
+                .unwrap_or_else(|e| panic!("{name}: {e}"));
             // Every non-empty non-fuzzy entry was found.
             let entries = parse_po(&po).unwrap();
             assert!(entries.len() > 1, "{name}");
@@ -1300,7 +1599,8 @@ msgstr ""
                     None => (None, key.as_str()),
                 };
                 let id = id.split('\0').next().unwrap();
-                let first = String::from_utf8(e.value.split(|b| *b == 0).next().unwrap().to_vec()).unwrap();
+                let first =
+                    String::from_utf8(e.value.split(|b| *b == 0).next().unwrap().to_vec()).unwrap();
                 assert_eq!(cat.get(ctx, id), Some(first.as_str()), "{name}: {id}");
             }
         }
@@ -1308,7 +1608,10 @@ msgstr ""
         assert_eq!(cs.plural_lookup("hour", 1).as_deref(), Some("hodina"));
         assert_eq!(cs.plural_lookup("hour", 3).as_deref(), Some("hodiny"));
         assert_eq!(cs.plural_lookup("hour", 5).as_deref(), Some("hodin"));
-        assert_eq!(cs.get(Some("time of battery remaining"), "%d:%02d"), Some("%d:%02d"));
+        assert_eq!(
+            cs.get(Some("time of battery remaining"), "%d:%02d"),
+            Some("%d:%02d")
+        );
         // Fuzzy ones are dropped: tr_TR has four, the header is kept.
         let tr_po = fixture("albumart-tr_TR.po");
         let kept = parse_po(&tr_po).unwrap();
@@ -1320,7 +1623,10 @@ msgstr ""
     /// A byte-for-byte check against `msgfmt` (if it is on the system).
     #[test]
     fn byte_identical_with_msgfmt() {
-        let Ok(probe) = std::process::Command::new("msgfmt").arg("--version").output() else {
+        let Ok(probe) = std::process::Command::new("msgfmt")
+            .arg("--version")
+            .output()
+        else {
             eprintln!("no msgfmt — comparison NOT CHECKED");
             return;
         };
@@ -1330,13 +1636,21 @@ msgstr ""
         }
         let dir = std::env::temp_dir().join(format!("rexon-spices-po-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let mut cases: Vec<(String, String)> = FIXTURES.iter().map(|n| (n.to_string(), fixture(n))).collect();
+        let mut cases: Vec<(String, String)> = FIXTURES
+            .iter()
+            .map(|n| (n.to_string(), fixture(n)))
+            .collect();
         cases.push(("edge.po".into(), EDGE.into()));
         for (name, po) in cases {
             let src = dir.join(&name);
             let dst = dir.join(format!("{name}.mo"));
             std::fs::write(&src, &po).unwrap();
-            let st = std::process::Command::new("msgfmt").arg("-o").arg(&dst).arg(&src).status().unwrap();
+            let st = std::process::Command::new("msgfmt")
+                .arg("-o")
+                .arg(&dst)
+                .arg(&src)
+                .status()
+                .unwrap();
             assert!(st.success(), "{name}: msgfmt refused");
             let want = std::fs::read(&dst).unwrap();
             let got = po_to_mo(&po).unwrap();
@@ -1350,7 +1664,9 @@ msgstr ""
     #[test]
     #[ignore]
     fn msgfmt_on_directory() {
-        let Ok(root) = std::env::var("REXON_SPICES_PO_DIR") else { return };
+        let Ok(root) = std::env::var("REXON_SPICES_PO_DIR") else {
+            return;
+        };
         let out = std::env::temp_dir().join(format!("rexon-spices-po-dir-{}", std::process::id()));
         std::fs::create_dir_all(&out).unwrap();
         let mut stack = vec![std::path::PathBuf::from(root)];
@@ -1367,12 +1683,22 @@ msgstr ""
                 }
                 total += 1;
                 let dst = out.join("x.mo");
-                let ok = std::process::Command::new("msgfmt").arg("-o").arg(&dst).arg(&p).status().unwrap().success();
+                let ok = std::process::Command::new("msgfmt")
+                    .arg("-o")
+                    .arg(&dst)
+                    .arg(&p)
+                    .status()
+                    .unwrap()
+                    .success();
                 let ours = po_to_mo(&std::fs::read_to_string(&p).unwrap());
                 match (ok, ours) {
                     (true, Ok(m)) if m == std::fs::read(&dst).unwrap() => same += 1,
                     (false, Err(_)) => same += 1,
-                    (ok, ours) => eprintln!("DIFFERS {}: msgfmt={ok} ours={:?}", p.display(), ours.map(|m| m.len())),
+                    (ok, ours) => eprintln!(
+                        "DIFFERS {}: msgfmt={ok} ours={:?}",
+                        p.display(),
+                        ours.map(|m| m.len())
+                    ),
                 }
             }
         }
@@ -1395,7 +1721,10 @@ msgstr ""
         ] {
             assert!(po_to_mo(bad).is_err(), "{bad:?}");
         }
-        assert!(po_to_mo("").unwrap().len() == 28, "an empty catalog is one header");
+        assert!(
+            po_to_mo("").unwrap().len() == 28,
+            "an empty catalog is one header"
+        );
     }
 
     #[test]
@@ -1434,7 +1763,11 @@ pub struct CachedIndex {
 
 /// The cache path: `$XDG_CACHE_HOME/rexon/cinnamon-spices/<json>.json`.
 pub fn cache_path(xdg_cache_home: Option<&str>, home: &str, t: &SpiceType) -> String {
-    format!("{}/rexon/cinnamon-spices/{}.json", crate::utils::cache_home(xdg_cache_home, home), t.json)
+    format!(
+        "{}/rexon/cinnamon-spices/{}.json",
+        crate::utils::cache_home(xdg_cache_home, home),
+        t.json
+    )
 }
 
 /// [`cache_path`] of this process.
@@ -1451,11 +1784,24 @@ pub fn load_cache(path: &Path) -> Option<(CachedIndex, Vec<Spice>)> {
     if c.version != CACHE_VERSION {
         return None;
     }
-    let list = if c.body.is_empty() { None } else { parse_index(&c.body).ok() };
+    let list = if c.body.is_empty() {
+        None
+    } else {
+        parse_index(&c.body).ok()
+    };
     match list {
         Some(list) => Some((c, list)),
         // No body (only a failure mark) — the validators are no good.
-        None => Some((CachedIndex { etag: String::new(), last_modified: String::new(), body: String::new(), fetched: 0, ..c }, Vec::new())),
+        None => Some((
+            CachedIndex {
+                etag: String::new(),
+                last_modified: String::new(),
+                body: String::new(),
+                fetched: 0,
+                ..c
+            },
+            Vec::new(),
+        )),
     }
 }
 
@@ -1476,7 +1822,11 @@ pub enum CondReply {
     /// 304: we have the latest version.
     NotModified,
     /// 200 with a body and new validators (empty — the server did not give them).
-    Body { body: Vec<u8>, etag: String, last_modified: String },
+    Body {
+        body: Vec<u8>,
+        etag: String,
+        last_modified: String,
+    },
 }
 
 /// The conditional GET transport. The shared [`crate::net::NetIo`] has neither response
@@ -1534,38 +1884,110 @@ pub fn offline_message(have_saved: bool) -> String {
 /// 304 extends the cache, 200 replaces it. A network failure, a server error response
 /// or garbage instead of JSON — the previous cache with a mark, and no retry
 /// before [`FAIL_BACKOFF_SECS`] (except with `force`).
-pub fn refresh(net: &mut dyn ConditionalNet, path: &Path, t: &SpiceType, force: bool, now: i64) -> Refresh {
+pub fn refresh(
+    net: &mut dyn ConditionalNet,
+    path: &Path,
+    t: &SpiceType,
+    force: bool,
+    now: i64,
+) -> Refresh {
     let cached = load_cache(path);
-    let (meta, saved) = cached.unwrap_or_else(|| (CachedIndex { version: CACHE_VERSION, ..Default::default() }, Vec::new()));
+    let (meta, saved) = cached.unwrap_or_else(|| {
+        (
+            CachedIndex {
+                version: CACHE_VERSION,
+                ..Default::default()
+            },
+            Vec::new(),
+        )
+    });
     let have_body = !meta.body.is_empty();
-    let fresh = have_body && meta.fetched > 0 && now >= meta.fetched && now - meta.fetched < CACHE_TTL_SECS;
-    let backing_off = meta.failed > 0 && now >= meta.failed && now - meta.failed < FAIL_BACKOFF_SECS;
+    let fresh =
+        have_body && meta.fetched > 0 && now >= meta.fetched && now - meta.fetched < CACHE_TTL_SECS;
+    let backing_off =
+        meta.failed > 0 && now >= meta.failed && now - meta.failed < FAIL_BACKOFF_SECS;
     if !force && (fresh || backing_off) {
-        let note = if fresh { String::new() } else { offline_message(have_body) };
-        let source = if fresh { RefreshSource::Cache } else { RefreshSource::Stale };
-        return Refresh { spices: saved, source, fetched: meta.fetched, note };
+        let note = if fresh {
+            String::new()
+        } else {
+            offline_message(have_body)
+        };
+        let source = if fresh {
+            RefreshSource::Cache
+        } else {
+            RefreshSource::Stale
+        };
+        return Refresh {
+            spices: saved,
+            source,
+            fetched: meta.fetched,
+            note,
+        };
     }
 
-    let (etag, lm) = if have_body { (meta.etag.as_str(), meta.last_modified.as_str()) } else { ("", "") };
+    let (etag, lm) = if have_body {
+        (meta.etag.as_str(), meta.last_modified.as_str())
+    } else {
+        ("", "")
+    };
     let reply = net.conditional_get(&index_url(t), user_agent(), etag, lm, INDEX_TIMEOUT_SECS);
     let fail = |meta: CachedIndex, saved: Vec<Spice>| {
         let have = !meta.body.is_empty();
         let fetched = meta.fetched;
-        let _ = save_cache(path, &CachedIndex { failed: now, ..meta });
-        Refresh { spices: saved, source: RefreshSource::Stale, fetched, note: offline_message(have) }
+        let _ = save_cache(
+            path,
+            &CachedIndex {
+                failed: now,
+                ..meta
+            },
+        );
+        Refresh {
+            spices: saved,
+            source: RefreshSource::Stale,
+            fetched,
+            note: offline_message(have),
+        }
     };
     match reply {
         Ok(CondReply::NotModified) if have_body => {
-            let _ = save_cache(path, &CachedIndex { fetched: now, failed: 0, ..meta });
-            Refresh { spices: saved, source: RefreshSource::NotModified, fetched: now, note: String::new() }
+            let _ = save_cache(
+                path,
+                &CachedIndex {
+                    fetched: now,
+                    failed: 0,
+                    ..meta
+                },
+            );
+            Refresh {
+                spices: saved,
+                source: RefreshSource::NotModified,
+                fetched: now,
+                note: String::new(),
+            }
         }
-        Ok(CondReply::Body { body, etag, last_modified }) => {
+        Ok(CondReply::Body {
+            body,
+            etag,
+            last_modified,
+        }) => {
             let text = String::from_utf8_lossy(&body).into_owned();
             match parse_index(&text) {
                 Ok(list) => {
-                    let c = CachedIndex { version: CACHE_VERSION, fetched: now, failed: 0, etag, last_modified, body: text };
+                    let c = CachedIndex {
+                        version: CACHE_VERSION,
+                        fetched: now,
+                        failed: 0,
+                        etag,
+                        last_modified,
+                        body: text,
+                    };
                     let _ = save_cache(path, &c);
-                    Refresh { spices: list, source: RefreshSource::Downloaded, fetched: now, note: String::new() }
+                    Refresh {
+                        spices: list,
+                        source: RefreshSource::Downloaded,
+                        fetched: now,
+                        note: String::new(),
+                    }
                 }
                 // Garbage (an error page instead of JSON) does not overwrite the cache.
                 Err(_) => fail(meta, saved),
@@ -1597,12 +2019,20 @@ impl Default for UreqConditional {
 
 impl UreqConditional {
     pub fn new() -> Self {
-        UreqConditional { agent: None, limit: MAX_INDEX_BYTES, gzip: false }
+        UreqConditional {
+            agent: None,
+            limit: MAX_INDEX_BYTES,
+            gzip: false,
+        }
     }
 
     /// A compressed response and its own size ceiling (for [`THEME_TREE_URL`]).
     pub fn gzip_up_to(limit: u64) -> Self {
-        UreqConditional { agent: None, limit, gzip: true }
+        UreqConditional {
+            agent: None,
+            limit,
+            gzip: true,
+        }
     }
 
     fn agent(&mut self, timeout_secs: u64) -> ureq::Agent {
@@ -1643,7 +2073,10 @@ impl ConditionalNet for UreqConditional {
     ) -> Result<CondReply, crate::net::NetError> {
         use crate::net::NetError;
         use std::io::Read;
-        let mut req = self.agent(timeout_secs).get(url).header("User-Agent", user_agent);
+        let mut req = self
+            .agent(timeout_secs)
+            .get(url)
+            .header("User-Agent", user_agent);
         if !etag.is_empty() {
             req = req.header("If-None-Match", etag);
         }
@@ -1653,27 +2086,47 @@ impl ConditionalNet for UreqConditional {
         if self.gzip {
             req = req.header("Accept-Encoding", "gzip");
         }
-        let resp = req.call().map_err(|e| NetError::Transport { detail: format!("<urlopen error {e}>") })?;
+        let resp = req.call().map_err(|e| NetError::Transport {
+            detail: format!("<urlopen error {e}>"),
+        })?;
         let code = resp.status().as_u16();
         if code == 304 {
             return Ok(CondReply::NotModified);
         }
         if !(200..300).contains(&code) {
-            return Err(NetError::Status { code, reason: resp.status().canonical_reason().unwrap_or("").to_string() });
+            return Err(NetError::Status {
+                code,
+                reason: resp.status().canonical_reason().unwrap_or("").to_string(),
+            });
         }
-        let header = |name: &str| resp.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or("").trim().to_string();
+        let header = |name: &str| {
+            resp.headers()
+                .get(name)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("")
+                .trim()
+                .to_string()
+        };
         let (etag, last_modified) = (header("etag"), header("last-modified"));
         let gzipped = self.gzip && header("content-encoding").eq_ignore_ascii_case("gzip");
         let limit = self.limit;
         let mut body = Vec::new();
         let reader = resp.into_body().into_reader();
         let read = if gzipped {
-            flate2::read::GzDecoder::new(reader.take(limit)).take(limit).read_to_end(&mut body)
+            flate2::read::GzDecoder::new(reader.take(limit))
+                .take(limit)
+                .read_to_end(&mut body)
         } else {
             reader.take(limit).read_to_end(&mut body)
         };
-        read.map_err(|e| NetError::Transport { detail: e.to_string() })?;
-        Ok(CondReply::Body { body, etag, last_modified })
+        read.map_err(|e| NetError::Transport {
+            detail: e.to_string(),
+        })?;
+        Ok(CondReply::Body {
+            body,
+            etag,
+            last_modified,
+        })
     }
 }
 
@@ -1683,7 +2136,13 @@ pub fn live_refresh(t: &SpiceType, force: bool) -> Refresh {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
-    refresh(&mut UreqConditional::new(), Path::new(&live_cache_path(t)), t, force, now)
+    refresh(
+        &mut UreqConditional::new(),
+        Path::new(&live_cache_path(t)),
+        t,
+        force,
+        now,
+    )
 }
 
 #[cfg(test)]
@@ -1698,29 +2157,49 @@ mod cache_tests {
     }
 
     impl ConditionalNet for Replay {
-        fn conditional_get(&mut self, url: &str, ua: &str, etag: &str, lm: &str, _t: u64) -> Result<CondReply, NetError> {
-            self.asked.push((url.into(), ua.into(), etag.into(), lm.into()));
+        fn conditional_get(
+            &mut self,
+            url: &str,
+            ua: &str,
+            etag: &str,
+            lm: &str,
+            _t: u64,
+        ) -> Result<CondReply, NetError> {
+            self.asked
+                .push((url.into(), ua.into(), etag.into(), lm.into()));
             assert!(!self.answers.is_empty(), "an extra request to the site");
             self.answers.remove(0)
         }
     }
 
     fn replay(answers: Vec<Result<CondReply, NetError>>) -> Replay {
-        Replay { answers, asked: Vec::new() }
+        Replay {
+            answers,
+            asked: Vec::new(),
+        }
     }
 
     fn tmp(name: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("rexon-spices-cache-{}-{name}", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("rexon-spices-cache-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d.join("rexon/cinnamon-spices/applets.json")
     }
 
     fn body() -> Vec<u8> {
-        std::fs::read(format!("{}/tests/data/cinnamon_spices/applets.json", env!("CARGO_MANIFEST_DIR"))).unwrap()
+        std::fs::read(format!(
+            "{}/tests/data/cinnamon_spices/applets.json",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
     }
 
     fn ok200(etag: &str) -> Result<CondReply, NetError> {
-        Ok(CondReply::Body { body: body(), etag: etag.into(), last_modified: "Fri, 16 Oct 2026 22:15:06 GMT".into() })
+        Ok(CondReply::Body {
+            body: body(),
+            etag: etag.into(),
+            last_modified: "Fri, 16 Oct 2026 22:15:06 GMT".into(),
+        })
     }
 
     const T0: i64 = 1_792_000_000;
@@ -1731,8 +2210,14 @@ mod cache_tests {
 
     #[test]
     fn path_layout() {
-        assert_eq!(cache_path(None, "/home/u", applets()), "/home/u/.cache/rexon/cinnamon-spices/applets.json");
-        assert_eq!(cache_path(Some("/c"), "/home/u", type_for_key("theme").unwrap()), "/c/rexon/cinnamon-spices/themes.json");
+        assert_eq!(
+            cache_path(None, "/home/u", applets()),
+            "/home/u/.cache/rexon/cinnamon-spices/applets.json"
+        );
+        assert_eq!(
+            cache_path(Some("/c"), "/home/u", type_for_key("theme").unwrap()),
+            "/c/rexon/cinnamon-spices/themes.json"
+        );
     }
 
     #[test]
@@ -1740,9 +2225,20 @@ mod cache_tests {
         let p = tmp("flow");
         let mut net = replay(vec![ok200("W/\"ddfd-1\"")]);
         let r = refresh(&mut net, &p, applets(), false, T0);
-        assert_eq!((r.source, r.spices.len(), r.fetched), (RefreshSource::Downloaded, 6, T0));
+        assert_eq!(
+            (r.source, r.spices.len(), r.fetched),
+            (RefreshSource::Downloaded, 6, T0)
+        );
         assert!(r.note.is_empty());
-        assert_eq!(net.asked[0], ("https://cinnamon-spices.linuxmint.com/json/applets.json".into(), "Rexon/5.0".into(), String::new(), String::new()));
+        assert_eq!(
+            net.asked[0],
+            (
+                "https://cinnamon-spices.linuxmint.com/json/applets.json".into(),
+                "Rexon/5.0".into(),
+                String::new(),
+                String::new()
+            )
+        );
 
         // Younger than a day — not a single request.
         let mut quiet = replay(vec![]);
@@ -1753,7 +2249,10 @@ mod cache_tests {
         // A day passed — a conditional request with validators; 304 extends.
         let mut net = replay(vec![Ok(CondReply::NotModified)]);
         let r = refresh(&mut net, &p, applets(), false, T0 + CACHE_TTL_SECS);
-        assert_eq!((r.source, r.spices.len(), r.fetched), (RefreshSource::NotModified, 6, T0 + CACHE_TTL_SECS));
+        assert_eq!(
+            (r.source, r.spices.len(), r.fetched),
+            (RefreshSource::NotModified, 6, T0 + CACHE_TTL_SECS)
+        );
         assert_eq!(net.asked[0].2, "W/\"ddfd-1\"");
         assert_eq!(net.asked[0].3, "Fri, 16 Oct 2026 22:15:06 GMT");
         assert!(!net.asked[0].0.contains('?'), "without the time parameter");
@@ -1771,15 +2270,30 @@ mod cache_tests {
     #[test]
     fn server_error_and_broken_connection_keep_old_cache_and_back_off() {
         for (name, err) in [
-            ("500", NetError::Status { code: 500, reason: "Internal Server Error".into() }),
-            ("eof", NetError::Transport { detail: "<urlopen error connection closed>".into() }),
+            (
+                "500",
+                NetError::Status {
+                    code: 500,
+                    reason: "Internal Server Error".into(),
+                },
+            ),
+            (
+                "eof",
+                NetError::Transport {
+                    detail: "<urlopen error connection closed>".into(),
+                },
+            ),
         ] {
             let p = tmp(name);
             refresh(&mut replay(vec![ok200("e1")]), &p, applets(), false, T0);
             let later = T0 + CACHE_TTL_SECS + 10;
             let mut net = replay(vec![Err(err)]);
             let r = refresh(&mut net, &p, applets(), false, later);
-            assert_eq!((r.source, r.spices.len(), r.fetched), (RefreshSource::Stale, 6, T0), "{name}");
+            assert_eq!(
+                (r.source, r.spices.len(), r.fetched),
+                (RefreshSource::Stale, 6, T0),
+                "{name}"
+            );
             assert_eq!(r.note, offline_message(true));
             // Right away again — we do not knock (the pause after a failure).
             let mut quiet = replay(vec![]);
@@ -1788,8 +2302,12 @@ mod cache_tests {
             assert!(quiet.asked.is_empty());
             // "Refresh" tries right away; after the pause — too.
             let mut net = replay(vec![Ok(CondReply::NotModified)]);
-            assert_eq!(refresh(&mut net, &p, applets(), true, later + 61).source, RefreshSource::NotModified);
-            let _ = std::fs::remove_dir_all(p.parent().unwrap().parent().unwrap().parent().unwrap());
+            assert_eq!(
+                refresh(&mut net, &p, applets(), true, later + 61).source,
+                RefreshSource::NotModified
+            );
+            let _ =
+                std::fs::remove_dir_all(p.parent().unwrap().parent().unwrap().parent().unwrap());
         }
     }
 
@@ -1798,7 +2316,11 @@ mod cache_tests {
         let p = tmp("garbage");
         refresh(&mut replay(vec![ok200("e1")]), &p, applets(), false, T0);
         let later = T0 + CACHE_TTL_SECS;
-        let html = Ok(CondReply::Body { body: b"<html>Access Denied - Sucuri Website Firewall</html>".to_vec(), etag: "x".into(), last_modified: String::new() });
+        let html = Ok(CondReply::Body {
+            body: b"<html>Access Denied - Sucuri Website Firewall</html>".to_vec(),
+            etag: "x".into(),
+            last_modified: String::new(),
+        });
         let r = refresh(&mut replay(vec![html]), &p, applets(), false, later);
         assert_eq!((r.source, r.spices.len()), (RefreshSource::Stale, 6));
         let (c, list) = load_cache(&p).unwrap();
@@ -1809,9 +2331,14 @@ mod cache_tests {
     #[test]
     fn no_cache_and_no_network() {
         let p = tmp("offline");
-        let mut net = replay(vec![Err(NetError::Transport { detail: "dns".into() })]);
+        let mut net = replay(vec![Err(NetError::Transport {
+            detail: "dns".into(),
+        })]);
         let r = refresh(&mut net, &p, applets(), false, T0);
-        assert_eq!((r.source, r.spices.len(), r.fetched), (RefreshSource::Stale, 0, 0));
+        assert_eq!(
+            (r.source, r.spices.len(), r.fetched),
+            (RefreshSource::Stale, 0, 0)
+        );
         assert_eq!(r.note, offline_message(false));
         // A failure mark does not prevent a clean download later, without validators.
         let mut net = replay(vec![ok200("e")]);
@@ -1823,15 +2350,23 @@ mod cache_tests {
 
     #[test]
     fn broken_cache_file_counts_as_expired() {
-        for junk in ["not json", r#"{"version": 99, "fetched": 1, "body": "{}"}"#, r#"{"version": 1, "fetched": 1792000000, "etag": "e", "body": "[broken"}"#] {
+        for junk in [
+            "not json",
+            r#"{"version": 99, "fetched": 1, "body": "{}"}"#,
+            r#"{"version": 1, "fetched": 1792000000, "etag": "e", "body": "[broken"}"#,
+        ] {
             let p = tmp("junk");
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(&p, junk).unwrap();
             let mut net = replay(vec![ok200("e2")]);
             let r = refresh(&mut net, &p, applets(), false, T0 + 1);
             assert_eq!(r.source, RefreshSource::Downloaded, "{junk}");
-            assert_eq!(net.asked[0].2, "", "validators of a broken cache are not sent: {junk}");
-            let _ = std::fs::remove_dir_all(p.parent().unwrap().parent().unwrap().parent().unwrap());
+            assert_eq!(
+                net.asked[0].2, "",
+                "validators of a broken cache are not sent: {junk}"
+            );
+            let _ =
+                std::fs::remove_dir_all(p.parent().unwrap().parent().unwrap().parent().unwrap());
         }
     }
 
@@ -1868,13 +2403,36 @@ mod cache_tests {
         let url = format!("http://127.0.0.1:{port}/json/applets.json");
         let mut net = UreqConditional::new();
         let first = net.conditional_get(&url, "Rexon/5.0", "", "", 5).unwrap();
-        assert_eq!(first, CondReply::Body { body: b"{}".to_vec(), etag: "W/\"a1\"".into(), last_modified: "Fri, 16 Oct 2026 22:15:06 GMT".into() });
-        assert_eq!(net.conditional_get(&url, "Rexon/5.0", "W/\"a1\"", "Fri, 16 Oct 2026 22:15:06 GMT", 5).unwrap(), CondReply::NotModified);
-        assert!(matches!(net.conditional_get(&url, "Rexon/5.0", "", "", 5), Err(NetError::Status { code: 500, .. })));
+        assert_eq!(
+            first,
+            CondReply::Body {
+                body: b"{}".to_vec(),
+                etag: "W/\"a1\"".into(),
+                last_modified: "Fri, 16 Oct 2026 22:15:06 GMT".into()
+            }
+        );
+        assert_eq!(
+            net.conditional_get(
+                &url,
+                "Rexon/5.0",
+                "W/\"a1\"",
+                "Fri, 16 Oct 2026 22:15:06 GMT",
+                5
+            )
+            .unwrap(),
+            CondReply::NotModified
+        );
+        assert!(matches!(
+            net.conditional_get(&url, "Rexon/5.0", "", "", 5),
+            Err(NetError::Status { code: 500, .. })
+        ));
         let heads = server.join().unwrap();
         assert!(heads[0].contains("user-agent: rexon/5.0"));
         assert!(!heads[0].contains("if-none-match") && !heads[0].contains("if-modified-since"));
-        assert!(!heads[0].contains("accept-encoding"), "compression is not requested");
+        assert!(
+            !heads[0].contains("accept-encoding"),
+            "compression is not requested"
+        );
         assert!(heads[1].contains("if-none-match: w/\"a1\""));
         assert!(heads[1].contains("if-modified-since: fri, 16 oct 2026 22:15:06 gmt"));
     }
@@ -1904,7 +2462,10 @@ pub enum SpiceRefusal {
     /// A required `metadata.json` field is missing (`name`, `description`).
     MissingProperty { name: String },
     /// None of the `cinnamon-version` versions fits.
-    Incompatible { need: Vec<String>, current: (u32, u32, u32) },
+    Incompatible {
+        need: Vec<String>,
+        current: (u32, u32, u32),
+    },
     /// The extension has no `cinnamon-version`: Cinnamon does not load such a thing.
     MissingCinnamonVersion,
     /// No main file (`applet.js`…) in the directory Cinnamon will take.
@@ -1972,7 +2533,10 @@ impl SpiceRefusal {
 /// unpacking (the same check as the shared appearance unpacker's).
 pub fn check_entry_names(names: &[String]) -> Result<(), SpiceRefusal> {
     const PROBE: &str = "/rexon-spice-extract";
-    match names.iter().find(|n| n.contains('\\') || !crate::appearance_installer::safe_extract_entry(PROBE, n)) {
+    match names
+        .iter()
+        .find(|n| n.contains('\\') || !crate::appearance_installer::safe_extract_entry(PROBE, n))
+    {
         Some(bad) => Err(SpiceRefusal::UnsafePath { entry: bad.clone() }),
         None => Ok(()),
     }
@@ -2025,12 +2589,18 @@ pub fn check_layout(
         if !fs.is_file(&snap_join(&dir, "cinnamon/cinnamon.css")) {
             return Err(SpiceRefusal::NoCinnamonCss);
         }
-        return Ok(Layout { meta, version_subdir: None, po_files: Vec::new() });
+        return Ok(Layout {
+            meta,
+            version_subdir: None,
+            po_files: Vec::new(),
+        });
     }
 
     let uuid = meta.get("uuid").and_then(Value::as_str).unwrap_or("");
     if uuid != key {
-        return Err(SpiceRefusal::UuidMismatch { found: uuid.to_string() });
+        return Err(SpiceRefusal::UuidMismatch {
+            found: uuid.to_string(),
+        });
     }
     if t.is_action() && !fs.is_file(&snap_join(root, &format!("{key}.nemo_action"))) {
         return Err(SpiceRefusal::NoActionFile);
@@ -2040,7 +2610,9 @@ pub fn check_layout(
     if let Some(main) = t.main_js {
         for field in ["name", "description"] {
             if meta.get(field).is_none() {
-                return Err(SpiceRefusal::MissingProperty { name: field.to_string() });
+                return Err(SpiceRefusal::MissingProperty {
+                    name: field.to_string(),
+                });
             }
         }
         match (cinnamon_versions(&meta), current) {
@@ -2050,12 +2622,22 @@ pub fn check_layout(
             }
             _ => {}
         }
-        let subdirs: Vec<String> = fs.scandir(&dir).iter().filter(|n| fs.is_dir(&snap_join(&dir, n))).cloned().collect();
+        let subdirs: Vec<String> = fs
+            .scandir(&dir)
+            .iter()
+            .filter(|n| fs.is_dir(&snap_join(&dir, n)))
+            .cloned()
+            .collect();
         let candidates: Vec<Option<String>> = match current {
             Some(cur) => vec![pick_version_subdir(&subdirs, cur)],
             // The version is unknown: any version subdirectory or the root will do.
             None => {
-                let mut c: Vec<Option<String>> = subdirs.iter().filter(|n| version_dir(n).is_some()).cloned().map(Some).collect();
+                let mut c: Vec<Option<String>> = subdirs
+                    .iter()
+                    .filter(|n| version_dir(n).is_some())
+                    .cloned()
+                    .map(Some)
+                    .collect();
                 c.sort_by_key(|n| std::cmp::Reverse(n.as_deref().and_then(version_dir)));
                 c.push(None);
                 c
@@ -2068,7 +2650,9 @@ pub fn check_layout(
         match found {
             Some(sub) => version_subdir = sub.clone(),
             None => {
-                let shown = candidates[0].as_deref().map_or(main.to_string(), |s| format!("{s}/{main}"));
+                let shown = candidates[0]
+                    .as_deref()
+                    .map_or(main.to_string(), |s| format!("{s}/{main}"));
                 return Err(SpiceRefusal::NoMainJs { file: shown });
             }
         }
@@ -2082,7 +2666,11 @@ pub fn check_layout(
         .cloned()
         .collect();
     po_files.sort();
-    Ok(Layout { meta, version_subdir, po_files })
+    Ok(Layout {
+        meta,
+        version_subdir,
+        po_files,
+    })
 }
 
 /// Where the person lives: everything is installed under `home` (as Cinnamon looks for it:
@@ -2100,7 +2688,10 @@ impl SpiceEnv {
     /// Under the home directory `home`, settings — in `~/.config`.
     pub fn at_home(home: &str) -> Self {
         let home = home.trim_end_matches('/').to_string();
-        SpiceEnv { config: format!("{home}/.config"), home }
+        SpiceEnv {
+            config: format!("{home}/.config"),
+            home,
+        }
     }
 
     /// Under `home`: the live config directory if this is the process's home
@@ -2118,7 +2709,10 @@ impl SpiceEnv {
     pub fn live() -> Self {
         let home = std::env::var("HOME").unwrap_or_else(|_| "/".to_string());
         let mut env = Self::at_home(&home);
-        if let Some(c) = std::env::var("XDG_CONFIG_HOME").ok().filter(|c| c.starts_with('/')) {
+        if let Some(c) = std::env::var("XDG_CONFIG_HOME")
+            .ok()
+            .filter(|c| c.starts_with('/'))
+        {
             env.config = c.trim_end_matches('/').to_string();
         }
         env
@@ -2157,14 +2751,27 @@ pub enum SpiceStep {
     /// then create it from this single field.
     WriteLastEdited { meta: String, ts: i64, create: bool },
     /// Add a string to a gsettings list if it is not there.
-    GsettingsListAdd { schema: String, key: String, item: String },
+    GsettingsListAdd {
+        schema: String,
+        key: String,
+        item: String,
+    },
     /// Remove all of the spice's entries from a gsettings list ([`list_without`]):
     /// `field` — the number of the `:`-separated field of an entry (3 for applets, 0 for desklets),
     /// `None` — the whole entry (extensions, Nemo actions).
-    GsettingsListDrop { schema: String, key: String, item: String, field: Option<u32> },
+    GsettingsListDrop {
+        schema: String,
+        key: String,
+        item: String,
+        field: Option<u32>,
+    },
     /// Reset a gsettings key to the default if it currently equals `value`
     /// (the shell theme being removed is selected now).
-    GsettingsResetIf { schema: String, key: String, value: String },
+    GsettingsResetIf {
+        schema: String,
+        key: String,
+        value: String,
+    },
     /// Delete a directory only if it is empty (translation language directories).
     RemoveDirIfEmpty { path: String },
     /// Forget the installed log record.
@@ -2173,7 +2780,11 @@ pub enum SpiceStep {
     /// the new code without restarting the shell.
     ReloadXlet { uuid: String, xlet: String },
     /// A record in the installed log.
-    Record { content_id: String, provider: String, web_url: String },
+    Record {
+        content_id: String,
+        provider: String,
+        web_url: String,
+    },
 }
 
 /// The type's install directory (`~/.themes`, `~/.local/share/cinnamon/applets`…).
@@ -2184,7 +2795,10 @@ pub fn install_root(env: &SpiceEnv, t: &SpiceType) -> String {
 
 /// The translations directory: `~/.local/share/locale/<lang>/LC_MESSAGES`.
 pub fn locale_dir(env: &SpiceEnv, lang: &str) -> String {
-    format!("{}/.local/share/locale/{lang}/LC_MESSAGES", env.home.trim_end_matches('/'))
+    format!(
+        "{}/.local/share/locale/{lang}/LC_MESSAGES",
+        env.home.trim_end_matches('/')
+    )
 }
 
 /// The install plan of an unpacked archive `extracted` (with `<key>/` in it, for
@@ -2203,16 +2817,31 @@ pub fn plan_install(
     let root = install_root(env, t);
     let dest = snap_join(&root, key);
     let src = snap_join(extracted, key);
-    let mut steps = vec![SpiceStep::MakeDirs { path: root.clone() }, SpiceStep::RemoveTree { path: dest.clone() }];
+    let mut steps = vec![
+        SpiceStep::MakeDirs { path: root.clone() },
+        SpiceStep::RemoveTree { path: dest.clone() },
+    ];
     let action_file = format!("{key}.nemo_action");
     if t.is_action() {
-        steps.push(SpiceStep::RemoveFile { path: snap_join(&root, &action_file) });
+        steps.push(SpiceStep::RemoveFile {
+            path: snap_join(&root, &action_file),
+        });
     }
-    steps.push(SpiceStep::CopyTree { from: src.clone(), to: dest.clone() });
+    steps.push(SpiceStep::CopyTree {
+        from: src.clone(),
+        to: dest.clone(),
+    });
     if t.is_action() {
-        steps.push(SpiceStep::CopyFile { from: snap_join(extracted, &action_file), to: snap_join(&root, &action_file) });
+        steps.push(SpiceStep::CopyFile {
+            from: snap_join(extracted, &action_file),
+            to: snap_join(&root, &action_file),
+        });
     }
-    steps.push(SpiceStep::WriteLastEdited { meta: snap_join(&dest, "metadata.json"), ts: s.last_edited, create: t.is_theme() });
+    steps.push(SpiceStep::WriteLastEdited {
+        meta: snap_join(&dest, "metadata.json"),
+        ts: s.last_edited,
+        create: t.is_theme(),
+    });
     for po in &layout.po_files {
         let lang = po_language(po).unwrap_or_default();
         steps.push(SpiceStep::CompilePo {
@@ -2224,24 +2853,41 @@ pub fn plan_install(
         // A fresh action is put in DISABLED: Nemo shows in the menu everything
         // that is not in this list, and the person enables it themselves.
         let (schema, list_key) = crate::de_apply::NEMO_DISABLED;
-        steps.push(SpiceStep::GsettingsListAdd { schema: schema.into(), key: list_key.into(), item: action_file.clone() });
+        steps.push(SpiceStep::GsettingsListAdd {
+            schema: schema.into(),
+            key: list_key.into(),
+            item: action_file.clone(),
+        });
     }
     if let (Some(xlet), true) = (t.xlet, ctx.enabled) {
-        steps.push(SpiceStep::ReloadXlet { uuid: key.to_string(), xlet: xlet.to_string() });
+        steps.push(SpiceStep::ReloadXlet {
+            uuid: key.to_string(),
+            xlet: xlet.to_string(),
+        });
     }
-    steps.push(SpiceStep::Record { content_id: item_id(t, key), provider: PROVIDER_ID.into(), web_url: page_url(t, &s.spices_id) });
+    steps.push(SpiceStep::Record {
+        content_id: item_id(t, key),
+        provider: PROVIDER_ID.into(),
+        web_url: page_url(t, &s.spices_id),
+    });
     Ok(steps)
 }
 
 /// A tree snapshot from the list of zip entries (`dir/` — directories) with the texts
 /// of the needed files (`metadata.json`, `.nemo_action`); other files are
 /// empty. Parent directories appear by themselves.
-pub fn snapshot_from_entries(root: &str, entries: &[String], texts: &Map<String, Value>) -> FsSnapshot {
+pub fn snapshot_from_entries(
+    root: &str,
+    entries: &[String],
+    texts: &Map<String, Value>,
+) -> FsSnapshot {
     let root = root.trim_end_matches('/').to_string();
     let mut dirs: Map<String, Value> = Map::new();
     let mut files: Map<String, Value> = Map::new();
     fn add_child(dirs: &mut Map<String, Value>, parent: &str, name: &str) {
-        let list = dirs.entry(parent.to_string()).or_insert_with(|| Value::Array(Vec::new()));
+        let list = dirs
+            .entry(parent.to_string())
+            .or_insert_with(|| Value::Array(Vec::new()));
         if let Value::Array(a) = list {
             if !a.iter().any(|v| v.as_str() == Some(name)) {
                 a.push(Value::from(name));
@@ -2251,13 +2897,18 @@ pub fn snapshot_from_entries(root: &str, entries: &[String], texts: &Map<String,
     dirs.insert(root.clone(), Value::Array(Vec::new()));
     for e in entries {
         let is_dir = e.ends_with('/');
-        let parts: Vec<&str> = e.trim_end_matches('/').split('/').filter(|p| !p.is_empty()).collect();
+        let parts: Vec<&str> = e
+            .trim_end_matches('/')
+            .split('/')
+            .filter(|p| !p.is_empty())
+            .collect();
         let mut cur = root.clone();
         for (i, p) in parts.iter().enumerate() {
             add_child(&mut dirs, &cur, p);
             let next = format!("{cur}/{p}");
             if i + 1 < parts.len() || is_dir {
-                dirs.entry(next.clone()).or_insert_with(|| Value::Array(Vec::new()));
+                dirs.entry(next.clone())
+                    .or_insert_with(|| Value::Array(Vec::new()));
             } else {
                 let text = texts.get(e.as_str()).and_then(Value::as_str).unwrap_or("");
                 files.insert(next.clone(), Value::from(text));
@@ -2278,7 +2929,9 @@ pub fn live_snapshot(root: &Path) -> FsSnapshot {
             for e in rd.flatten() {
                 let name = e.file_name().to_string_lossy().into_owned();
                 let path = e.path();
-                let Ok(md) = std::fs::symlink_metadata(&path) else { continue };
+                let Ok(md) = std::fs::symlink_metadata(&path) else {
+                    continue;
+                };
                 names.push(Value::from(name.clone()));
                 if md.is_dir() {
                     walk(&path, dirs, files);
@@ -2391,7 +3044,12 @@ pub fn locale_root(env: &SpiceEnv) -> String {
 ///
 /// A Nemo action being "disabled" is its line in `disabled-actions`; after
 /// the file is removed it is not needed and is removed too.
-pub fn plan_uninstall(env: &SpiceEnv, t: &SpiceType, key: &str, fs: &FsSnapshot) -> Result<Vec<SpiceStep>, SpiceRefusal> {
+pub fn plan_uninstall(
+    env: &SpiceEnv,
+    t: &SpiceType,
+    key: &str,
+    fs: &FsSnapshot,
+) -> Result<Vec<SpiceStep>, SpiceRefusal> {
     use crate::de_customization::{Activate, EntryFmt};
     if !valid_key(key) {
         return Err(SpiceRefusal::InvalidKey);
@@ -2399,27 +3057,50 @@ pub fn plan_uninstall(env: &SpiceEnv, t: &SpiceType, key: &str, fs: &FsSnapshot)
     let root = install_root(env, t);
     let mut steps = Vec::new();
     match t.row().map(|r| &r.activate) {
-        Some(Activate::GsettingsList { schema, key: list, entry, .. }) => {
+        Some(Activate::GsettingsList {
+            schema,
+            key: list,
+            entry,
+            ..
+        }) => {
             let field = match entry {
                 EntryFmt::CinnamonApplet => Some(3),
                 EntryFmt::CinnamonDesklet => Some(0),
                 EntryFmt::Uuid => None,
             };
-            steps.push(SpiceStep::GsettingsListDrop { schema: (*schema).into(), key: (*list).into(), item: key.into(), field });
+            steps.push(SpiceStep::GsettingsListDrop {
+                schema: (*schema).into(),
+                key: (*list).into(),
+                item: key.into(),
+                field,
+            });
         }
         Some(Activate::Gsettings { schema, key: k }) => {
-            steps.push(SpiceStep::GsettingsResetIf { schema: (*schema).into(), key: (*k).into(), value: key.into() });
+            steps.push(SpiceStep::GsettingsResetIf {
+                schema: (*schema).into(),
+                key: (*k).into(),
+                value: key.into(),
+            });
         }
         _ => {}
     }
     let action_file = format!("{key}.nemo_action");
     if t.is_action() {
-        steps.push(SpiceStep::RemoveFile { path: snap_join(&root, &action_file) });
+        steps.push(SpiceStep::RemoveFile {
+            path: snap_join(&root, &action_file),
+        });
     }
-    steps.push(SpiceStep::RemoveTree { path: snap_join(&root, key) });
+    steps.push(SpiceStep::RemoveTree {
+        path: snap_join(&root, key),
+    });
     if t.is_action() {
         let (schema, list) = crate::de_apply::NEMO_DISABLED;
-        steps.push(SpiceStep::GsettingsListDrop { schema: schema.into(), key: list.into(), item: action_file, field: None });
+        steps.push(SpiceStep::GsettingsListDrop {
+            schema: schema.into(),
+            key: list.into(),
+            item: action_file,
+            field: None,
+        });
     }
     if !t.is_theme() {
         let locales = locale_root(env);
@@ -2431,13 +3112,21 @@ pub fn plan_uninstall(env: &SpiceEnv, t: &SpiceType, key: &str, fs: &FsSnapshot)
             if fs.is_file(&mo) {
                 steps.push(SpiceStep::RemoveFile { path: mo });
                 steps.push(SpiceStep::RemoveDirIfEmpty { path: dir });
-                steps.push(SpiceStep::RemoveDirIfEmpty { path: snap_join(&locales, lang) });
+                steps.push(SpiceStep::RemoveDirIfEmpty {
+                    path: snap_join(&locales, lang),
+                });
             }
         }
-        steps.push(SpiceStep::RemoveTree { path: format!("{}/cinnamon/spices/{key}", env.config.trim_end_matches('/')) });
-        steps.push(SpiceStep::RemoveTree { path: format!("{}/.cinnamon/configs/{key}", env.home.trim_end_matches('/')) });
+        steps.push(SpiceStep::RemoveTree {
+            path: format!("{}/cinnamon/spices/{key}", env.config.trim_end_matches('/')),
+        });
+        steps.push(SpiceStep::RemoveTree {
+            path: format!("{}/.cinnamon/configs/{key}", env.home.trim_end_matches('/')),
+        });
     }
-    steps.push(SpiceStep::Forget { content_id: item_id(t, key) });
+    steps.push(SpiceStep::Forget {
+        content_id: item_id(t, key),
+    });
     Ok(steps)
 }
 
@@ -2454,11 +3143,20 @@ mod plan_tests {
     /// entries, their permissions and the texts of `metadata.json` / `.nemo_action`.
     fn tree(archive: &str) -> Tree {
         let all: Value = serde_json::from_str(
-            &std::fs::read_to_string(format!("{}/tests/data/cinnamon_spices/trees.json", env!("CARGO_MANIFEST_DIR"))).unwrap(),
+            &std::fs::read_to_string(format!(
+                "{}/tests/data/cinnamon_spices/trees.json",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap(),
         )
         .unwrap();
         let t = &all[archive];
-        let names: Vec<String> = t["entries"].as_array().unwrap().iter().map(|e| e[0].as_str().unwrap().to_string()).collect();
+        let names: Vec<String> = t["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e[0].as_str().unwrap().to_string())
+            .collect();
         let snap = snapshot_from_entries(X, &names, t["texts"].as_object().unwrap());
         Tree { snap, names }
     }
@@ -2471,11 +3169,20 @@ mod plan_tests {
     }
 
     fn spice(key: &str, id: Value) -> Spice {
-        Spice { key: key.into(), spices_id: id, last_edited: 1_780_583_449, ..Default::default() }
+        Spice {
+            key: key.into(),
+            spices_id: id,
+            last_edited: 1_780_583_449,
+            ..Default::default()
+        }
     }
 
     fn ctx(is_update: bool, enabled: bool) -> InstallContext {
-        InstallContext { is_update, enabled, cinnamon: CUR }
+        InstallContext {
+            is_update,
+            enabled,
+            cinnamon: CUR,
+        }
     }
 
     fn po_steps(steps: &[SpiceStep]) -> Vec<(String, String)> {
@@ -2489,7 +3196,11 @@ mod plan_tests {
     }
 
     fn no_po(steps: &[SpiceStep]) -> Vec<SpiceStep> {
-        steps.iter().filter(|s| !matches!(s, SpiceStep::CompilePo { .. })).cloned().collect()
+        steps
+            .iter()
+            .filter(|s| !matches!(s, SpiceStep::CompilePo { .. }))
+            .cloned()
+            .collect()
     }
 
     fn all_archives() -> [&'static str; 7] {
@@ -2522,9 +3233,18 @@ mod plan_tests {
             no_po(&steps),
             vec![
                 SpiceStep::MakeDirs { path: d.into() },
-                SpiceStep::RemoveTree { path: format!("{d}/1440@jvlianodorneles") },
-                SpiceStep::CopyTree { from: "/tmp/x/1440@jvlianodorneles".into(), to: format!("{d}/1440@jvlianodorneles") },
-                SpiceStep::WriteLastEdited { meta: format!("{d}/1440@jvlianodorneles/metadata.json"), ts: 1_780_583_449, create: false },
+                SpiceStep::RemoveTree {
+                    path: format!("{d}/1440@jvlianodorneles")
+                },
+                SpiceStep::CopyTree {
+                    from: "/tmp/x/1440@jvlianodorneles".into(),
+                    to: format!("{d}/1440@jvlianodorneles")
+                },
+                SpiceStep::WriteLastEdited {
+                    meta: format!("{d}/1440@jvlianodorneles/metadata.json"),
+                    ts: 1_780_583_449,
+                    create: false
+                },
                 SpiceStep::Record {
                     content_id: "spices:applet:1440@jvlianodorneles".into(),
                     provider: "cinnamon-spices".into(),
@@ -2533,7 +3253,12 @@ mod plan_tests {
             ]
         );
         let po = po_steps(&steps);
-        let langs: Vec<&str> = tr.names.iter().filter_map(|n| n.strip_prefix("1440@jvlianodorneles/po/")).filter_map(po_language).collect();
+        let langs: Vec<&str> = tr
+            .names
+            .iter()
+            .filter_map(|n| n.strip_prefix("1440@jvlianodorneles/po/"))
+            .filter_map(po_language)
+            .collect();
         assert_eq!(po.len(), langs.len());
         assert!(po.len() >= 3);
         assert!(po.contains(&(
@@ -2542,7 +3267,10 @@ mod plan_tests {
         )));
         assert!(po.iter().all(|(p, _)| !p.ends_with(".pot")));
         // An applet without cinnamon-version is compatible; no version at all — too.
-        let unknown = InstallContext { cinnamon: None, ..ctx(false, false) };
+        let unknown = InstallContext {
+            cinnamon: None,
+            ..ctx(false, false)
+        };
         assert!(plan_install(&env(), a, &s, &tr.snap, X, &unknown).is_ok());
     }
 
@@ -2555,23 +3283,44 @@ mod plan_tests {
         assert!(lay.po_files.iter().any(|p| p == "ru.po"));
         assert!(lay.po_files.windows(2).all(|w| w[0] < w[1]));
         // On an old Cinnamon — 3.0; below 3.0 a root without applet.js will not do.
-        assert_eq!(check_layout(&tr.snap, X, a, "weather@mockturtl", Some((3, 6, 0))).unwrap().version_subdir.as_deref(), Some("3.0"));
+        assert_eq!(
+            check_layout(&tr.snap, X, a, "weather@mockturtl", Some((3, 6, 0)))
+                .unwrap()
+                .version_subdir
+                .as_deref(),
+            Some("3.0")
+        );
         assert_eq!(
             check_layout(&tr.snap, X, a, "weather@mockturtl", Some((2, 8, 0))),
-            Err(SpiceRefusal::NoMainJs { file: "applet.js".into() })
+            Err(SpiceRefusal::NoMainJs {
+                file: "applet.js".into()
+            })
         );
         // The version is unknown — any subdirectory will do.
-        assert_eq!(check_layout(&tr.snap, X, a, "weather@mockturtl", None).unwrap().version_subdir.as_deref(), Some("3.8"));
+        assert_eq!(
+            check_layout(&tr.snap, X, a, "weather@mockturtl", None)
+                .unwrap()
+                .version_subdir
+                .as_deref(),
+            Some("3.8")
+        );
 
         let s = spice("weather@mockturtl", Value::from(17));
         let steps = plan_install(&env(), a, &s, &tr.snap, X, &ctx(true, true)).unwrap();
         assert_eq!(
             steps.iter().rev().nth(1),
-            Some(&SpiceStep::ReloadXlet { uuid: "weather@mockturtl".into(), xlet: "APPLET".into() })
+            Some(&SpiceStep::ReloadXlet {
+                uuid: "weather@mockturtl".into(),
+                xlet: "APPLET".into()
+            })
         );
-        assert!(!steps.iter().any(|s| matches!(s, SpiceStep::GsettingsListAdd { .. })));
+        assert!(!steps
+            .iter()
+            .any(|s| matches!(s, SpiceStep::GsettingsListAdd { .. })));
         let not_enabled = plan_install(&env(), a, &s, &tr.snap, X, &ctx(true, false)).unwrap();
-        assert!(!not_enabled.iter().any(|s| matches!(s, SpiceStep::ReloadXlet { .. })));
+        assert!(!not_enabled
+            .iter()
+            .any(|s| matches!(s, SpiceStep::ReloadXlet { .. })));
     }
 
     #[test]
@@ -2600,15 +3349,40 @@ mod plan_tests {
         let steps = plan_install(&env(), d, &s, &tr.snap, X, &ctx(false, true)).unwrap();
         let root = "/home/u/.local/share/cinnamon/desklets";
         assert_eq!(steps[0], SpiceStep::MakeDirs { path: root.into() });
-        assert_eq!(steps[2], SpiceStep::CopyTree { from: "/tmp/x/AlbumArt3.0@claudiux".into(), to: format!("{root}/AlbumArt3.0@claudiux") });
-        assert!(steps.contains(&SpiceStep::ReloadXlet { uuid: "AlbumArt3.0@claudiux".into(), xlet: "DESKLET".into() }));
+        assert_eq!(
+            steps[2],
+            SpiceStep::CopyTree {
+                from: "/tmp/x/AlbumArt3.0@claudiux".into(),
+                to: format!("{root}/AlbumArt3.0@claudiux")
+            }
+        );
+        assert!(steps.contains(&SpiceStep::ReloadXlet {
+            uuid: "AlbumArt3.0@claudiux".into(),
+            xlet: "DESKLET".into()
+        }));
         assert!(!po_steps(&steps).is_empty());
         // Without desklet.js — a refusal.
         let mut names = tr.names.clone();
         names.retain(|n| n != "AlbumArt3.0@claudiux/desklet.js");
-        let all: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/data/cinnamon_spices/trees.json", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap();
-        let snap = snapshot_from_entries(X, &names, all["AlbumArt3.0@claudiux"]["texts"].as_object().unwrap());
-        assert_eq!(plan_install(&env(), d, &s, &snap, X, &ctx(false, false)), Err(SpiceRefusal::NoMainJs { file: "desklet.js".into() }));
+        let all: Value = serde_json::from_str(
+            &std::fs::read_to_string(format!(
+                "{}/tests/data/cinnamon_spices/trees.json",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let snap = snapshot_from_entries(
+            X,
+            &names,
+            all["AlbumArt3.0@claudiux"]["texts"].as_object().unwrap(),
+        );
+        assert_eq!(
+            plan_install(&env(), d, &s, &snap, X, &ctx(false, false)),
+            Err(SpiceRefusal::NoMainJs {
+                file: "desklet.js".into()
+            })
+        );
     }
 
     #[test]
@@ -2618,20 +3392,34 @@ mod plan_tests {
         let tr = tree(key);
         let s = spice(key, Value::from(107));
         let steps = plan_install(&env(), e, &s, &tr.snap, X, &ctx(false, false)).unwrap();
-        assert_eq!(steps[1], SpiceStep::RemoveTree { path: format!("/home/u/.local/share/cinnamon/extensions/{key}") });
-        assert_eq!(steps.last().unwrap(), &SpiceStep::Record {
-            content_id: format!("spices:extension:{key}"),
-            provider: PROVIDER_ID.into(),
-            web_url: "https://cinnamon-spices.linuxmint.com/extensions/view/107".into(),
-        });
+        assert_eq!(
+            steps[1],
+            SpiceStep::RemoveTree {
+                path: format!("/home/u/.local/share/cinnamon/extensions/{key}")
+            }
+        );
+        assert_eq!(
+            steps.last().unwrap(),
+            &SpiceStep::Record {
+                content_id: format!("spices:extension:{key}"),
+                provider: PROVIDER_ID.into(),
+                web_url: "https://cinnamon-spices.linuxmint.com/extensions/view/107".into(),
+            }
+        );
         // On Cinnamon 3.4 (before 3.6) — incompatible.
-        assert!(matches!(check_layout(&tr.snap, X, e, key, Some((3, 4, 0))), Err(SpiceRefusal::Incompatible { .. })));
+        assert!(matches!(
+            check_layout(&tr.snap, X, e, key, Some((3, 4, 0))),
+            Err(SpiceRefusal::Incompatible { .. })
+        ));
         // An extension without cinnamon-version — a refusal; an applet without it — allowed.
         let meta = format!("{{\"uuid\": \"{key}\", \"name\": \"n\", \"description\": \"d\"}}");
         let mut texts = Map::new();
         texts.insert(format!("{key}/metadata.json"), Value::from(meta));
         let snap = snapshot_from_entries(X, &tr.names, &texts);
-        assert_eq!(check_layout(&snap, X, e, key, CUR), Err(SpiceRefusal::MissingCinnamonVersion));
+        assert_eq!(
+            check_layout(&snap, X, e, key, CUR),
+            Err(SpiceRefusal::MissingCinnamonVersion)
+        );
     }
 
     #[test]
@@ -2643,10 +3431,21 @@ mod plan_tests {
         assert_eq!(
             steps,
             vec![
-                SpiceStep::MakeDirs { path: "/home/u/.themes".into() },
-                SpiceStep::RemoveTree { path: "/home/u/.themes/Adara-Dark".into() },
-                SpiceStep::CopyTree { from: "/tmp/x/Adara-Dark".into(), to: "/home/u/.themes/Adara-Dark".into() },
-                SpiceStep::WriteLastEdited { meta: "/home/u/.themes/Adara-Dark/metadata.json".into(), ts: 1_780_583_449, create: true },
+                SpiceStep::MakeDirs {
+                    path: "/home/u/.themes".into()
+                },
+                SpiceStep::RemoveTree {
+                    path: "/home/u/.themes/Adara-Dark".into()
+                },
+                SpiceStep::CopyTree {
+                    from: "/tmp/x/Adara-Dark".into(),
+                    to: "/home/u/.themes/Adara-Dark".into()
+                },
+                SpiceStep::WriteLastEdited {
+                    meta: "/home/u/.themes/Adara-Dark/metadata.json".into(),
+                    ts: 1_780_583_449,
+                    create: true
+                },
                 SpiceStep::Record {
                     content_id: "spices:theme:Adara-Dark".into(),
                     provider: PROVIDER_ID.into(),
@@ -2658,7 +3457,10 @@ mod plan_tests {
         let mut names = tr.names.clone();
         names.retain(|n| n != "Adara-Dark/cinnamon/cinnamon.css");
         let snap = snapshot_from_entries(X, &names, &Map::new());
-        assert_eq!(check_layout(&snap, X, th, "Adara-Dark", CUR), Err(SpiceRefusal::NoCinnamonCss));
+        assert_eq!(
+            check_layout(&snap, X, th, "Adara-Dark", CUR),
+            Err(SpiceRefusal::NoCinnamonCss)
+        );
     }
 
     #[test]
@@ -2673,11 +3475,25 @@ mod plan_tests {
             no_po(&fresh),
             vec![
                 SpiceStep::MakeDirs { path: d.into() },
-                SpiceStep::RemoveTree { path: format!("{d}/{key}") },
-                SpiceStep::RemoveFile { path: format!("{d}/{key}.nemo_action") },
-                SpiceStep::CopyTree { from: format!("/tmp/x/{key}"), to: format!("{d}/{key}") },
-                SpiceStep::CopyFile { from: format!("/tmp/x/{key}.nemo_action"), to: format!("{d}/{key}.nemo_action") },
-                SpiceStep::WriteLastEdited { meta: format!("{d}/{key}/metadata.json"), ts: 1_780_583_449, create: false },
+                SpiceStep::RemoveTree {
+                    path: format!("{d}/{key}")
+                },
+                SpiceStep::RemoveFile {
+                    path: format!("{d}/{key}.nemo_action")
+                },
+                SpiceStep::CopyTree {
+                    from: format!("/tmp/x/{key}"),
+                    to: format!("{d}/{key}")
+                },
+                SpiceStep::CopyFile {
+                    from: format!("/tmp/x/{key}.nemo_action"),
+                    to: format!("{d}/{key}.nemo_action")
+                },
+                SpiceStep::WriteLastEdited {
+                    meta: format!("{d}/{key}/metadata.json"),
+                    ts: 1_780_583_449,
+                    create: false
+                },
                 SpiceStep::GsettingsListAdd {
                     schema: "org.nemo.plugins".into(),
                     key: "disabled-actions".into(),
@@ -2690,15 +3506,35 @@ mod plan_tests {
                 },
             ]
         );
-        assert!(po_steps(&fresh).iter().any(|(_, mo)| mo == &format!("/home/u/.local/share/locale/pt_BR/LC_MESSAGES/{key}.mo")));
+        assert!(po_steps(&fresh).iter().any(
+            |(_, mo)| mo == &format!("/home/u/.local/share/locale/pt_BR/LC_MESSAGES/{key}.mo")
+        ));
         // An update: we do not touch the disabled list; being enabled does not matter.
         let update = plan_install(&env(), act, &s, &tr.snap, X, &ctx(true, true)).unwrap();
-        assert!(!update.iter().any(|s| matches!(s, SpiceStep::GsettingsListAdd { .. } | SpiceStep::ReloadXlet { .. })));
+        assert!(!update.iter().any(|s| matches!(
+            s,
+            SpiceStep::GsettingsListAdd { .. } | SpiceStep::ReloadXlet { .. }
+        )));
         // Without .nemo_action — a refusal.
-        let names: Vec<String> = tr.names.iter().filter(|n| !n.ends_with(".nemo_action")).cloned().collect();
-        let all: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/data/cinnamon_spices/trees.json", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap();
+        let names: Vec<String> = tr
+            .names
+            .iter()
+            .filter(|n| !n.ends_with(".nemo_action"))
+            .cloned()
+            .collect();
+        let all: Value = serde_json::from_str(
+            &std::fs::read_to_string(format!(
+                "{}/tests/data/cinnamon_spices/trees.json",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap(),
+        )
+        .unwrap();
         let snap = snapshot_from_entries(X, &names, all[key]["texts"].as_object().unwrap());
-        assert_eq!(check_layout(&snap, X, act, key, CUR), Err(SpiceRefusal::NoActionFile));
+        assert_eq!(
+            check_layout(&snap, X, act, key, CUR),
+            Err(SpiceRefusal::NoActionFile)
+        );
     }
 
     #[test]
@@ -2706,29 +3542,67 @@ mod plan_tests {
         let a = type_for_key("applet").unwrap();
         // ../ and absolute paths.
         for bad in ["../evil", "x/../../evil", "/etc/passwd", "a\\..\\b"] {
-            assert_eq!(check_entry_names(&[bad.to_string()]), Err(SpiceRefusal::UnsafePath { entry: bad.into() }), "{bad}");
+            assert_eq!(
+                check_entry_names(&[bad.to_string()]),
+                Err(SpiceRefusal::UnsafePath { entry: bad.into() }),
+                "{bad}"
+            );
         }
         assert!(check_entry_names(&["a/./b".into(), "a/b/../c".into()]).is_ok());
 
         // The directory in the archive is not named after the key.
         let tr = tree("1440@jvlianodorneles");
-        assert_eq!(check_layout(&tr.snap, X, a, "other@x", CUR), Err(SpiceRefusal::NotZipLayout));
-        assert_eq!(check_layout(&tr.snap, X, a, "../x", CUR), Err(SpiceRefusal::InvalidKey));
+        assert_eq!(
+            check_layout(&tr.snap, X, a, "other@x", CUR),
+            Err(SpiceRefusal::NotZipLayout)
+        );
+        assert_eq!(
+            check_layout(&tr.snap, X, a, "../x", CUR),
+            Err(SpiceRefusal::InvalidKey)
+        );
 
         // uuid in metadata.json ≠ the directory.
         let mut texts = Map::new();
-        texts.insert("1440@jvlianodorneles/metadata.json".into(), Value::from(r#"{"uuid": "1440@someone", "name": "n", "description": "d"}"#));
+        texts.insert(
+            "1440@jvlianodorneles/metadata.json".into(),
+            Value::from(r#"{"uuid": "1440@someone", "name": "n", "description": "d"}"#),
+        );
         let snap = snapshot_from_entries(X, &tr.names, &texts);
-        assert_eq!(check_layout(&snap, X, a, "1440@jvlianodorneles", CUR), Err(SpiceRefusal::UuidMismatch { found: "1440@someone".into() }));
+        assert_eq!(
+            check_layout(&snap, X, a, "1440@jvlianodorneles", CUR),
+            Err(SpiceRefusal::UuidMismatch {
+                found: "1440@someone".into()
+            })
+        );
         // No metadata.json, broken, without name.
         let snap = snapshot_from_entries(X, &tr.names, &Map::new());
-        assert_eq!(check_layout(&snap, X, a, "1440@jvlianodorneles", CUR), Err(SpiceRefusal::BadMetadata), "empty text is not JSON");
-        let names: Vec<String> = tr.names.iter().filter(|n| !n.ends_with("metadata.json")).cloned().collect();
+        assert_eq!(
+            check_layout(&snap, X, a, "1440@jvlianodorneles", CUR),
+            Err(SpiceRefusal::BadMetadata),
+            "empty text is not JSON"
+        );
+        let names: Vec<String> = tr
+            .names
+            .iter()
+            .filter(|n| !n.ends_with("metadata.json"))
+            .cloned()
+            .collect();
         let snap = snapshot_from_entries(X, &names, &Map::new());
-        assert_eq!(check_layout(&snap, X, a, "1440@jvlianodorneles", CUR), Err(SpiceRefusal::NoMetadata));
-        texts.insert("1440@jvlianodorneles/metadata.json".into(), Value::from(r#"{"uuid": "1440@jvlianodorneles", "description": "d"}"#));
+        assert_eq!(
+            check_layout(&snap, X, a, "1440@jvlianodorneles", CUR),
+            Err(SpiceRefusal::NoMetadata)
+        );
+        texts.insert(
+            "1440@jvlianodorneles/metadata.json".into(),
+            Value::from(r#"{"uuid": "1440@jvlianodorneles", "description": "d"}"#),
+        );
         let snap = snapshot_from_entries(X, &tr.names, &texts);
-        assert_eq!(check_layout(&snap, X, a, "1440@jvlianodorneles", CUR), Err(SpiceRefusal::MissingProperty { name: "name".into() }));
+        assert_eq!(
+            check_layout(&snap, X, a, "1440@jvlianodorneles", CUR),
+            Err(SpiceRefusal::MissingProperty {
+                name: "name".into()
+            })
+        );
         // An incompatible version — a clear text.
         texts.insert(
             "1440@jvlianodorneles/metadata.json".into(),
@@ -2736,21 +3610,39 @@ mod plan_tests {
         );
         let snap = snapshot_from_entries(X, &tr.names, &texts);
         let err = check_layout(&snap, X, a, "1440@jvlianodorneles", CUR).unwrap_err();
-        assert_eq!(err, SpiceRefusal::Incompatible { need: vec!["6.8".into()], current: (6, 6, 9) });
+        assert_eq!(
+            err,
+            SpiceRefusal::Incompatible {
+                need: vec!["6.8".into()],
+                current: (6, 6, 9)
+            }
+        );
         let msg = err.message("1440");
-        assert!(msg.contains("6.8") && msg.contains("6.6.9") && msg.contains("1440"), "{msg}");
+        assert!(
+            msg.contains("6.8") && msg.contains("6.6.9") && msg.contains("1440"),
+            "{msg}"
+        );
         // Every refusal gives a non-empty text with the name.
         for r in [
             SpiceRefusal::InvalidKey,
-            SpiceRefusal::UnsafePath { entry: "../x".into() },
+            SpiceRefusal::UnsafePath {
+                entry: "../x".into(),
+            },
             SpiceRefusal::NotZipLayout,
             SpiceRefusal::NoMetadata,
             SpiceRefusal::BadMetadata,
             SpiceRefusal::UuidMismatch { found: "f".into() },
-            SpiceRefusal::MissingProperty { name: "name".into() },
-            SpiceRefusal::Incompatible { need: vec![], current: (6, 6, 9) },
+            SpiceRefusal::MissingProperty {
+                name: "name".into(),
+            },
+            SpiceRefusal::Incompatible {
+                need: vec![],
+                current: (6, 6, 9),
+            },
             SpiceRefusal::MissingCinnamonVersion,
-            SpiceRefusal::NoMainJs { file: "applet.js".into() },
+            SpiceRefusal::NoMainJs {
+                file: "applet.js".into(),
+            },
             SpiceRefusal::NoCinnamonCss,
             SpiceRefusal::NoActionFile,
         ] {
@@ -2763,14 +3655,21 @@ mod plan_tests {
         let dir = std::env::temp_dir().join(format!("rexon-spices-snap-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("u@x/3.8/po")).unwrap();
-        std::fs::write(dir.join("u@x/metadata.json"), r#"{"uuid":"u@x","name":"n","description":"d"}"#).unwrap();
+        std::fs::write(
+            dir.join("u@x/metadata.json"),
+            r#"{"uuid":"u@x","name":"n","description":"d"}"#,
+        )
+        .unwrap();
         std::fs::write(dir.join("u@x/3.8/applet.js"), "x").unwrap();
         std::fs::write(dir.join("u@x/3.8/po/ru.po"), "").unwrap();
         let snap = live_snapshot(&dir);
         let root = dir.to_string_lossy().into_owned();
         let lay = check_layout(&snap, &root, type_for_key("applet").unwrap(), "u@x", CUR).unwrap();
         assert_eq!(lay.version_subdir.as_deref(), Some("3.8"));
-        assert!(lay.po_files.is_empty(), "po is looked for only in the spice root");
+        assert!(
+            lay.po_files.is_empty(),
+            "po is looked for only in the spice root"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2841,21 +3740,37 @@ fn run_out(argv: &[&str], timeout: f64) -> Result<String, String> {
 
 impl SpiceSys for LiveSys {
     fn list_get(&mut self, schema: &str, key: &str) -> Option<Vec<String>> {
-        run_out(&["gsettings", "get", schema, key], 10.0).ok().map(|o| crate::de_apply::parse_gsettings_list(&o))
+        run_out(&["gsettings", "get", schema, key], 10.0)
+            .ok()
+            .map(|o| crate::de_apply::parse_gsettings_list(&o))
     }
     fn list_set(&mut self, schema: &str, key: &str, items: &[String]) -> Result<(), String> {
         let v = crate::wallpaper_engine::gvariant_string_array(items);
         run_out(&["gsettings", "set", schema, key, &v], 10.0).map(|_| ())
     }
     fn string_get(&mut self, schema: &str, key: &str) -> Option<String> {
-        run_out(&["gsettings", "get", schema, key], 10.0).ok().map(|o| crate::de_apply::parse_gsettings_string(&o).unwrap_or_default())
+        run_out(&["gsettings", "get", schema, key], 10.0)
+            .ok()
+            .map(|o| crate::de_apply::parse_gsettings_string(&o).unwrap_or_default())
     }
     fn reset(&mut self, schema: &str, key: &str) -> Result<(), String> {
         run_out(&["gsettings", "reset", schema, key], 10.0).map(|_| ())
     }
     fn reload_xlet(&mut self, uuid: &str, xlet: &str) -> Result<(), String> {
         run_out(
-            &["gdbus", "call", "--session", "--dest", "org.Cinnamon", "--object-path", "/org/Cinnamon", "--method", "org.Cinnamon.ReloadXlet", uuid, xlet],
+            &[
+                "gdbus",
+                "call",
+                "--session",
+                "--dest",
+                "org.Cinnamon",
+                "--object-path",
+                "/org/Cinnamon",
+                "--method",
+                "org.Cinnamon.ReloadXlet",
+                uuid,
+                xlet,
+            ],
             10.0,
         )
         .map(|_| ())
@@ -2945,7 +3860,9 @@ pub fn with_last_edited(meta_text: Option<&str>, ts: i64) -> Result<String, Stri
     let mut out = Vec::new();
     let fmt = serde_json::ser::PrettyFormatter::with_indent(b"    ");
     let mut ser = serde_json::Serializer::with_formatter(&mut out, fmt);
-    Value::Object(obj).serialize(&mut ser).map_err(|e| e.to_string())?;
+    Value::Object(obj)
+        .serialize(&mut ser)
+        .map_err(|e| e.to_string())?;
     Ok(String::from_utf8_lossy(&out).into_owned())
 }
 
@@ -2965,7 +3882,10 @@ pub fn execute(
         if under(p, roots) {
             Ok(())
         } else {
-            Err(trf("refused to touch %1: it's outside the home folder", &[&p]))
+            Err(trf(
+                "refused to touch %1: it's outside the home folder",
+                &[&p],
+            ))
         }
     };
     let io = |p: &str, e: std::io::Error| format!("{p}: {e}");
@@ -3000,8 +3920,15 @@ pub fn execute(
             }
             SpiceStep::CompilePo { po, mo } => {
                 guard(mo)?;
-                let lang = Path::new(po).file_name().and_then(|n| n.to_str()).and_then(po_language).unwrap_or("?").to_string();
-                let built = std::fs::read(po).map_err(|e| e.to_string()).and_then(|b| po_to_mo(&String::from_utf8_lossy(&b)));
+                let lang = Path::new(po)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .and_then(po_language)
+                    .unwrap_or("?")
+                    .to_string();
+                let built = std::fs::read(po)
+                    .map_err(|e| e.to_string())
+                    .and_then(|b| po_to_mo(&String::from_utf8_lossy(&b)));
                 let written = built.and_then(|bytes| {
                     if let Some(dir) = Path::new(mo).parent() {
                         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -3019,28 +3946,37 @@ pub fn execute(
                 if text.is_none() && !create {
                     return Err(trf("%1 is missing", &[meta]));
                 }
-                let out = with_last_edited(text.as_deref(), *ts).map_err(|e| trf("%1 can't be read", &[&e]))?;
+                let out = with_last_edited(text.as_deref(), *ts)
+                    .map_err(|e| trf("%1 can't be read", &[&e]))?;
                 std::fs::write(meta, out).map_err(|e| io(meta, e))?;
             }
             SpiceStep::GsettingsListAdd { schema, key, item } => {
                 let mut list = sys.list_get(schema, key).unwrap_or_default();
                 if !list.iter().any(|e| e == item) {
                     list.push(item.clone());
-                    sys.list_set(schema, key, &list).map_err(|e| format!("{schema} {key}: {e}"))?;
+                    sys.list_set(schema, key, &list)
+                        .map_err(|e| format!("{schema} {key}: {e}"))?;
                 }
             }
-            SpiceStep::GsettingsListDrop { schema, key, item, field } => {
+            SpiceStep::GsettingsListDrop {
+                schema,
+                key,
+                item,
+                field,
+            } => {
                 // No schema (Cinnamon/Nemo are not installed) — nothing to disable either.
                 if let Some(list) = sys.list_get(schema, key) {
                     let kept = list_without(&list, item, *field);
                     if kept.len() != list.len() {
-                        sys.list_set(schema, key, &kept).map_err(|e| format!("{schema} {key}: {e}"))?;
+                        sys.list_set(schema, key, &kept)
+                            .map_err(|e| format!("{schema} {key}: {e}"))?;
                     }
                 }
             }
             SpiceStep::GsettingsResetIf { schema, key, value } => {
                 if sys.string_get(schema, key).as_deref() == Some(value.as_str()) {
-                    sys.reset(schema, key).map_err(|e| format!("{schema} {key}: {e}"))?;
+                    sys.reset(schema, key)
+                        .map_err(|e| format!("{schema} {key}: {e}"))?;
                 }
             }
             SpiceStep::ReloadXlet { uuid, xlet } => {
@@ -3072,7 +4008,9 @@ pub fn installed_state(env: &SpiceEnv, t: &SpiceType, key: &str) -> Option<Optio
     if !present {
         return None;
     }
-    let meta = std::fs::read_to_string(snap_join(&dir, "metadata.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok());
+    let meta = std::fs::read_to_string(snap_join(&dir, "metadata.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok());
     Some(meta.as_ref().and_then(installed_last_edited))
 }
 
@@ -3080,7 +4018,13 @@ pub fn installed_state(env: &SpiceEnv, t: &SpiceType, key: &str) -> Option<Optio
 /// there is nothing to reload for them after an update.
 pub fn is_enabled(sys: &mut dyn SpiceSys, t: &SpiceType, key: &str) -> bool {
     use crate::de_customization::{Activate, EntryFmt};
-    let Some(Activate::GsettingsList { schema, key: list, entry, .. }) = t.row().map(|r| &r.activate) else {
+    let Some(Activate::GsettingsList {
+        schema,
+        key: list,
+        entry,
+        ..
+    }) = t.row().map(|r| &r.activate)
+    else {
         return false;
     };
     let field = match entry {
@@ -3088,13 +4032,16 @@ pub fn is_enabled(sys: &mut dyn SpiceSys, t: &SpiceType, key: &str) -> bool {
         EntryFmt::CinnamonDesklet => Some(0),
         EntryFmt::Uuid => None,
     };
-    sys.list_get(schema, list).is_some_and(|l| list_without(&l, key, field).len() != l.len())
+    sys.list_get(schema, list)
+        .is_some_and(|l| list_without(&l, key, field).len() != l.len())
 }
 
 /// Names of zip entries; `None` — this is not a zip.
 fn zip_names(archive: &Path) -> Option<Vec<String>> {
     let mut zf = zip::ZipArchive::new(std::fs::File::open(archive).ok()?).ok()?;
-    (0..zf.len()).map(|i| zf.by_index(i).ok().map(|f| f.name().to_string())).collect()
+    (0..zf.len())
+        .map(|i| zf.by_index(i).ok().map(|f| f.name().to_string()))
+        .collect()
 }
 
 /// What the plan installed (for the log): the spice directory and, for an action, the file.
@@ -3109,13 +4056,25 @@ fn planned_paths(steps: &[SpiceStep]) -> Vec<String> {
 }
 
 /// The install result sentence.
-pub fn installed_message(t: &SpiceType, name: &str, is_update: bool, report: &ExecReport, reloaded: bool) -> String {
+pub fn installed_message(
+    t: &SpiceType,
+    name: &str,
+    is_update: bool,
+    report: &ExecReport,
+    reloaded: bool,
+) -> String {
     let mut text = if is_update {
         trf("%1 is updated.", &[&name])
     } else if t.is_theme() {
-        trf("%1 is installed. Press “Apply” on its card to use it.", &[&name])
+        trf(
+            "%1 is installed. Press “Apply” on its card to use it.",
+            &[&name],
+        )
     } else {
-        trf("%1 is installed. It isn't turned on yet: press “Enable” on its card.", &[&name])
+        trf(
+            "%1 is installed. It isn't turned on yet: press “Enable” on its card.",
+            &[&name],
+        )
     };
     if reloaded {
         text.push(' ');
@@ -3127,7 +4086,10 @@ pub fn installed_message(t: &SpiceType, name: &str, is_update: bool, report: &Ex
     }
     if !report.bad_po.is_empty() {
         text.push(' ');
-        text.push_str(&trf("Translations for these languages weren't installed: %1.", &[&report.bad_po.join(", ")]));
+        text.push_str(&trf(
+            "Translations for these languages weren't installed: %1.",
+            &[&report.bad_po.join(", ")],
+        ));
     }
     text
 }
@@ -3149,7 +4111,9 @@ pub fn install_archive(
     journal: &mut dyn FnMut(&SpiceStep, &[String]) -> Result<(), String>,
     log: &mut dyn FnMut(&str),
 ) -> (bool, String) {
-    install_archive_in(env, t, s, name, archive, work, cinnamon, None, sys, journal, log)
+    install_archive_in(
+        env, t, s, name, archive, work, cinnamon, None, sys, journal, log,
+    )
 }
 
 /// [`install_archive`] from the GTK or window frames section (`section`, see
@@ -3179,8 +4143,13 @@ pub fn install_archive_in(
     }
     let out = work.join("x");
     let out_s = out.to_string_lossy().into_owned();
-    if let Err(e) = crate::appearance_installer::live_safe_extract(&archive.to_string_lossy(), &out_s) {
-        return (false, trf("Couldn't unpack the archive of %1: %2", &[&name, &e]));
+    if let Err(e) =
+        crate::appearance_installer::live_safe_extract(&archive.to_string_lossy(), &out_s)
+    {
+        return (
+            false,
+            trf("Couldn't unpack the archive of %1: %2", &[&name, &e]),
+        );
     }
     let snap = live_snapshot(&out);
     if let Some(sec) = section.filter(|_| t.is_theme()) {
@@ -3195,7 +4164,11 @@ pub fn install_archive_in(
     }
     let is_update = installed_state(env, t, &s.key).is_some();
     let enabled = is_update && is_enabled(sys, t, &s.key);
-    let ctx = InstallContext { is_update, enabled, cinnamon };
+    let ctx = InstallContext {
+        is_update,
+        enabled,
+        cinnamon,
+    };
     let steps = match plan_install(env, t, s, &snap, &out_s, &ctx) {
         Ok(st) => st,
         Err(r) => return (false, r.message(name)),
@@ -3205,13 +4178,19 @@ pub fn install_archive_in(
     let roots = [env.home.as_str(), work_s.as_str()];
     log(&trf("Installing %1…", &[&name]));
     match execute(&steps, &roots, sys, &mut |st| journal(st, &paths), log) {
-        Ok(report) => (true, installed_message(t, name, is_update, &report, enabled)),
+        Ok(report) => (
+            true,
+            installed_message(t, name, is_update, &report, enabled),
+        ),
         Err(e) => (false, trf("Couldn't install %1: %2", &[&name, &e])),
     }
 }
 
 fn now_secs() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
 }
 
 /// Editing the installed log: the shared install log is written,
@@ -3225,7 +4204,13 @@ fn journal_edit(env: &SpiceEnv, edit: impl FnOnce(&mut Map<String, Value>)) -> R
 
 /// Record the spice in the installed log (`provider_id` —
 /// [`PROVIDER_ID`], the address — the site page).
-pub fn journal_record(env: &SpiceEnv, item: &ThemeItem, t: &SpiceType, web_url: &str, paths: &[String]) -> Result<(), String> {
+pub fn journal_record(
+    env: &SpiceEnv,
+    item: &ThemeItem,
+    t: &SpiceType,
+    web_url: &str,
+    paths: &[String],
+) -> Result<(), String> {
     let entry = crate::ocs_store::InstalledItem {
         content_id: item.id.clone(),
         name: item.name.clone(),
@@ -3241,7 +4226,12 @@ pub fn journal_record(env: &SpiceEnv, item: &ThemeItem, t: &SpiceType, web_url: 
         ..Default::default()
     };
     journal_edit(env, |data| {
-        crate::ocs_store::record_installed(data, &entry, paths, &crate::engine_update::now_iso(now_secs()));
+        crate::ocs_store::record_installed(
+            data,
+            &entry,
+            paths,
+            &crate::engine_update::now_iso(now_secs()),
+        );
     })
 }
 
@@ -3249,7 +4239,10 @@ pub fn journal_record(env: &SpiceEnv, item: &ThemeItem, t: &SpiceType, web_url: 
 /// can be close to a hundred megabytes).
 fn make_work_dir() -> Result<std::path::PathBuf, String> {
     let cache = live_cache_path(&TYPES[0]);
-    let base = Path::new(&cache).parent().map(Path::to_path_buf).unwrap_or_else(std::env::temp_dir);
+    let base = Path::new(&cache)
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(std::env::temp_dir);
     std::fs::create_dir_all(&base).map_err(|e| format!("{}: {e}", base.display()))?;
     for n in 0..100u32 {
         let p = base.join(format!("work-{}-{}-{n}", std::process::id(), now_secs()));
@@ -3257,17 +4250,30 @@ fn make_work_dir() -> Result<std::path::PathBuf, String> {
             return Ok(p);
         }
     }
-    Err(trf("couldn't create a temporary folder in %1", &[&base.display()]))
+    Err(trf(
+        "couldn't create a temporary folder in %1",
+        &[&base.display()],
+    ))
 }
 
 /// Install (or update) the spice of a storefront card: the index record — from
 /// the cache, the archive — from the site (only on a button press), then [`install_archive`].
-pub fn live_install(item: &ThemeItem, mut log: Box<dyn FnMut(&str) + Send>, progress: Option<Box<dyn FnMut(i64, i64) + Send>>) -> (bool, String) {
+pub fn live_install(
+    item: &ThemeItem,
+    mut log: Box<dyn FnMut(&str) + Send>,
+    progress: Option<Box<dyn FnMut(i64, i64) + Send>>,
+) -> (bool, String) {
     let Some((t, key)) = parse_item_id(&item.id) else {
         return (false, trf("%1 isn't from Cinnamon Spices.", &[&item.name]));
     };
-    let name = if item.name.is_empty() { key.to_string() } else { item.name.clone() };
-    let Some(s) = load_cache(Path::new(&live_cache_path(t))).and_then(|(_, list)| list.into_iter().find(|s| s.key == key)) else {
+    let name = if item.name.is_empty() {
+        key.to_string()
+    } else {
+        item.name.clone()
+    };
+    let Some(s) = load_cache(Path::new(&live_cache_path(t)))
+        .and_then(|(_, list)| list.into_iter().find(|s| s.key == key))
+    else {
         return (false, trf("Couldn't find %1 in the Cinnamon Spices catalog. Refresh the section and try again.", &[&name]));
     };
     let env = SpiceEnv::live();
@@ -3282,7 +4288,14 @@ pub fn live_install(item: &ThemeItem, mut log: Box<dyn FnMut(&str) + Send>, prog
         net = net.with_progress(cb);
     }
     let url = site_url(&s.file);
-    let result = if !crate::ocs::http_download(&mut net, &url, &archive.to_string_lossy(), with_progress, DOWNLOAD_TIMEOUT_SECS, MAX_ARCHIVE_BYTES) {
+    let result = if !crate::ocs::http_download(
+        &mut net,
+        &url,
+        &archive.to_string_lossy(),
+        with_progress,
+        DOWNLOAD_TIMEOUT_SECS,
+        MAX_ARCHIVE_BYTES,
+    ) {
         (false, trf("Couldn't download %1 from Cinnamon Spices. Check your internet connection and try again.", &[&name]))
     } else {
         let web_url = page_url(t, &s.spices_id);
@@ -3292,14 +4305,33 @@ pub fn live_install(item: &ThemeItem, mut log: Box<dyn FnMut(&str) + Send>, prog
         };
         let mut say = |l: &str| log(l);
         let section = part_section_of(item);
-        install_archive_in(&env, t, &s, &name, &archive, &work, live_cinnamon_version(), section, &mut LiveSys, &mut journal, &mut say)
+        install_archive_in(
+            &env,
+            t,
+            &s,
+            &name,
+            &archive,
+            &work,
+            live_cinnamon_version(),
+            section,
+            &mut LiveSys,
+            &mut journal,
+            &mut say,
+        )
     };
     let _ = std::fs::remove_dir_all(&work);
     result
 }
 
 /// Remove a spice by the [`plan_uninstall`] plan through `sys`.
-pub fn uninstall_with(env: &SpiceEnv, t: &SpiceType, key: &str, name: &str, sys: &mut dyn SpiceSys, log: &mut dyn FnMut(&str)) -> (bool, String) {
+pub fn uninstall_with(
+    env: &SpiceEnv,
+    t: &SpiceType,
+    key: &str,
+    name: &str,
+    sys: &mut dyn SpiceSys,
+    log: &mut dyn FnMut(&str),
+) -> (bool, String) {
     let locales = live_snapshot(Path::new(&locale_root(env)));
     let plan = match plan_uninstall(env, t, key, &locales) {
         Ok(s) => s,
@@ -3331,7 +4363,10 @@ fn with_journal_removal(plan: &[SpiceStep], log_path: &str, content_id: &str) ->
     use crate::ext_manager::ExtStep;
     use crate::install_journal as journal;
     let view = journal::store_view(log_path);
-    let Some(entry) = view.items.get(&journal::key_of(journal::Source::Store, content_id)) else {
+    let Some(entry) = view
+        .items
+        .get(&journal::key_of(journal::Source::Store, content_id))
+    else {
         return plan.to_vec();
     };
     let r = journal::removal_plan(entry, &journal::probe_live);
@@ -3344,7 +4379,11 @@ fn with_journal_removal(plan: &[SpiceStep], log_path: &str, content_id: &str) ->
             _ => None,
         })
         .collect();
-    ours.extend(r.prune.into_iter().map(|path| SpiceStep::RemoveDirIfEmpty { path }));
+    ours.extend(
+        r.prune
+            .into_iter()
+            .map(|path| SpiceStep::RemoveDirIfEmpty { path }),
+    );
     let path_of = |st: &SpiceStep| match st {
         SpiceStep::RemoveTree { path } | SpiceStep::RemoveFile { path } => Some(path.clone()),
         _ => None,
@@ -3360,7 +4399,13 @@ pub fn live_uninstall(content_id: &str, mut log: Box<dyn FnMut(&str) + Send>) ->
     let env = SpiceEnv::live();
     let path = crate::ocs_store::install_log_path_xdg(Some(&env.config), &env.home);
     let data = crate::install_journal::store_log_view(&path);
-    let name = data.get(content_id).and_then(|r| r.get("name")).and_then(Value::as_str).filter(|n| !n.is_empty()).unwrap_or(key).to_string();
+    let name = data
+        .get(content_id)
+        .and_then(|r| r.get("name"))
+        .and_then(Value::as_str)
+        .filter(|n| !n.is_empty())
+        .unwrap_or(key)
+        .to_string();
     uninstall_with(&env, t, key, &name, &mut LiveSys, &mut |l| log(l))
 }
 
@@ -3372,7 +4417,9 @@ pub fn live_uninstall(content_id: &str, mut log: Box<dyn FnMut(&str) + Send>) ->
 /// directories — does nothing.
 pub fn cleanup_after_removal(env: &SpiceEnv, path: &str) {
     let p = path.trim_end_matches('/');
-    let Some((parent, name)) = p.rsplit_once('/') else { return };
+    let Some((parent, name)) = p.rsplit_once('/') else {
+        return;
+    };
     for t in TYPES.iter().filter(|t| !t.is_theme()) {
         if install_root(env, t) != parent {
             continue;
@@ -3386,13 +4433,24 @@ pub fn cleanup_after_removal(env: &SpiceEnv, path: &str) {
             name
         };
         let locales = live_snapshot(Path::new(&locale_root(env)));
-        let Ok(steps) = plan_uninstall(env, t, key, &locales) else { continue };
+        let Ok(steps) = plan_uninstall(env, t, key, &locales) else {
+            continue;
+        };
         let files: Vec<SpiceStep> = steps
             .into_iter()
-            .filter(|s| matches!(s, SpiceStep::RemoveTree { .. } | SpiceStep::RemoveFile { .. } | SpiceStep::RemoveDirIfEmpty { .. }))
+            .filter(|s| {
+                matches!(
+                    s,
+                    SpiceStep::RemoveTree { .. }
+                        | SpiceStep::RemoveFile { .. }
+                        | SpiceStep::RemoveDirIfEmpty { .. }
+                )
+            })
             .collect();
         let roots = [env.home.as_str(), env.config.as_str()];
-        if let Err(e) = execute(&files, &roots, &mut NoSys, &mut |_| Ok(()), &mut |l| crate::log_warn!("theme", "{l}")) {
+        if let Err(e) = execute(&files, &roots, &mut NoSys, &mut |_| Ok(()), &mut |l| {
+            crate::log_warn!("theme", "{l}")
+        }) {
             crate::log_warn!("theme", "spice {key} leftovers not removed: {e}");
         }
     }
@@ -3405,26 +4463,38 @@ pub fn cleanup_after_removal(env: &SpiceEnv, path: &str) {
 /// Calls that Cinnamon executes while stopping until the answer: a spice with
 /// them can hang the shell (the same rule as in the Cinnamon settings
 /// window). This does not forbid installation — it warns.
-pub const BLOCKING_CALLS: [&str; 4] = ["spawn_sync", "spawn_command_line_sync", "GTop", "get_file_contents_utf8_sync"];
+pub const BLOCKING_CALLS: [&str; 4] = [
+    "spawn_sync",
+    "spawn_command_line_sync",
+    "GTop",
+    "get_file_contents_utf8_sync",
+];
 
 /// Whether the `.js` of an installed spice has blocking calls
 /// ([`BLOCKING_CALLS`]). No more than 4 MB per file and 2000 files are read;
 /// links are not followed.
 pub fn scan_for_danger(dir: &Path) -> bool {
     fn walk(dir: &Path, budget: &mut u32) -> bool {
-        let Ok(rd) = std::fs::read_dir(dir) else { return false };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return false;
+        };
         for e in rd.flatten() {
             if *budget == 0 {
                 return false;
             }
             *budget -= 1;
             let path = e.path();
-            let Ok(md) = std::fs::symlink_metadata(&path) else { continue };
+            let Ok(md) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
             if md.is_dir() {
                 if walk(&path, budget) {
                     return true;
                 }
-            } else if md.is_file() && md.len() <= 4 << 20 && path.extension().is_some_and(|x| x == "js") {
+            } else if md.is_file()
+                && md.len() <= 4 << 20
+                && path.extension().is_some_and(|x| x == "js")
+            {
                 if let Ok(text) = std::fs::read_to_string(&path) {
                     if BLOCKING_CALLS.iter().any(|c| text.contains(c)) {
                         return true;
@@ -3487,9 +4557,17 @@ pub fn card_button(installed: bool, has_update: bool) -> crate::appearance_page:
 /// theme behaves in the GTK and window frames sections ([`PART_SECTIONS`]) — an installed
 /// grid with its own button may not be there (a theme without GTK 3/4 is not visible in
 /// "GTK themes"), and the card itself enables it.
-pub fn card_button_for(installed: bool, has_update: bool, can_apply: bool) -> crate::appearance_page::CardButton {
+pub fn card_button_for(
+    installed: bool,
+    has_update: bool,
+    can_apply: bool,
+) -> crate::appearance_page::CardButton {
     if installed && has_update {
-        return crate::appearance_page::CardButton { text: tr("⬆ Update"), state: "false", enabled: true };
+        return crate::appearance_page::CardButton {
+            text: tr("⬆ Update"),
+            state: "false",
+            enabled: true,
+        };
     }
     crate::appearance_page::card_install_button(installed, false, can_apply)
 }
@@ -3500,7 +4578,11 @@ pub fn detail_button(installed: bool, has_update: bool) -> crate::appearance_pag
 }
 
 /// [`detail_button`] with "Apply" for an installed one (see [`card_button_for`]).
-pub fn detail_button_for(installed: bool, has_update: bool, can_apply: bool) -> crate::appearance_page::InstallButton {
+pub fn detail_button_for(
+    installed: bool,
+    has_update: bool,
+    can_apply: bool,
+) -> crate::appearance_page::InstallButton {
     if installed && has_update {
         return crate::appearance_page::InstallButton {
             text: tr("⬆ Update"),
@@ -3516,7 +4598,10 @@ mod uninstall_tests {
     use super::*;
 
     fn env() -> SpiceEnv {
-        SpiceEnv { home: "/home/u".into(), config: "/home/u/.cfg".into() }
+        SpiceEnv {
+            home: "/home/u".into(),
+            config: "/home/u/.cfg".into(),
+        }
     }
 
     fn none() -> FsSnapshot {
@@ -3538,12 +4623,30 @@ mod uninstall_tests {
         assert!(has_update(Some(100), 200));
         assert!(!has_update(Some(200), 200));
         assert!(!has_update(Some(300), 200));
-        assert!(!has_update(None, 200), "without a mark there is nothing to compare with");
-        assert_eq!(installed_last_edited(&serde_json::json!({"last-edited": 1_700_000_000})), Some(1_700_000_000));
-        assert_eq!(installed_last_edited(&serde_json::json!({"last-edited": " 42 "})), Some(42));
-        assert_eq!(installed_last_edited(&serde_json::json!({"last-edited": 4.2e1})), Some(42));
-        assert_eq!(installed_last_edited(&serde_json::json!({"uuid": "a@b"})), None);
-        assert_eq!(installed_last_edited(&serde_json::json!({"last-edited": "yesterday"})), None);
+        assert!(
+            !has_update(None, 200),
+            "without a mark there is nothing to compare with"
+        );
+        assert_eq!(
+            installed_last_edited(&serde_json::json!({"last-edited": 1_700_000_000})),
+            Some(1_700_000_000)
+        );
+        assert_eq!(
+            installed_last_edited(&serde_json::json!({"last-edited": " 42 "})),
+            Some(42)
+        );
+        assert_eq!(
+            installed_last_edited(&serde_json::json!({"last-edited": 4.2e1})),
+            Some(42)
+        );
+        assert_eq!(
+            installed_last_edited(&serde_json::json!({"uuid": "a@b"})),
+            None
+        );
+        assert_eq!(
+            installed_last_edited(&serde_json::json!({"last-edited": "yesterday"})),
+            None
+        );
     }
 
     #[test]
@@ -3559,12 +4662,21 @@ mod uninstall_tests {
         .collect();
         assert_eq!(
             list_without(&applets, "weather@mockturtl", Some(3)),
-            vec!["panel1:left:0:menu@cinnamon.org".to_string(), "panel1:right:2:xweather@mockturtl:10".to_string()]
+            vec![
+                "panel1:left:0:menu@cinnamon.org".to_string(),
+                "panel1:right:2:xweather@mockturtl:10".to_string()
+            ]
         );
         // A stock entry without an instance number is found too.
-        assert_eq!(list_without(&applets, "menu@cinnamon.org", Some(3)).len(), 3);
+        assert_eq!(
+            list_without(&applets, "menu@cinnamon.org", Some(3)).len(),
+            3
+        );
         let desklets = vec!["a@b:0:100:100".to_string(), "xa@b:1:10:10".to_string()];
-        assert_eq!(list_without(&desklets, "a@b", Some(0)), vec!["xa@b:1:10:10".to_string()]);
+        assert_eq!(
+            list_without(&desklets, "a@b", Some(0)),
+            vec!["xa@b:1:10:10".to_string()]
+        );
         let exts = vec!["e@x".to_string(), "e@xy".to_string()];
         assert_eq!(list_without(&exts, "e@x", None), vec!["e@xy".to_string()]);
     }
@@ -3572,22 +4684,48 @@ mod uninstall_tests {
     #[test]
     fn applet_disabled_then_files_translations_settings_journal() {
         let key = "weather@mockturtl";
-        let steps = plan_uninstall(&env(), type_for_key("applet").unwrap(), key, &locales(key)).unwrap();
+        let steps =
+            plan_uninstall(&env(), type_for_key("applet").unwrap(), key, &locales(key)).unwrap();
         let l = "/home/u/.local/share/locale";
         assert_eq!(
             steps,
             vec![
-                SpiceStep::GsettingsListDrop { schema: "org.cinnamon".into(), key: "enabled-applets".into(), item: key.into(), field: Some(3) },
-                SpiceStep::RemoveTree { path: format!("/home/u/.local/share/cinnamon/applets/{key}") },
-                SpiceStep::RemoveFile { path: format!("{l}/pt_BR/LC_MESSAGES/{key}.mo") },
-                SpiceStep::RemoveDirIfEmpty { path: format!("{l}/pt_BR/LC_MESSAGES") },
-                SpiceStep::RemoveDirIfEmpty { path: format!("{l}/pt_BR") },
-                SpiceStep::RemoveFile { path: format!("{l}/ru/LC_MESSAGES/{key}.mo") },
-                SpiceStep::RemoveDirIfEmpty { path: format!("{l}/ru/LC_MESSAGES") },
-                SpiceStep::RemoveDirIfEmpty { path: format!("{l}/ru") },
-                SpiceStep::RemoveTree { path: format!("/home/u/.cfg/cinnamon/spices/{key}") },
-                SpiceStep::RemoveTree { path: format!("/home/u/.cinnamon/configs/{key}") },
-                SpiceStep::Forget { content_id: format!("spices:applet:{key}") },
+                SpiceStep::GsettingsListDrop {
+                    schema: "org.cinnamon".into(),
+                    key: "enabled-applets".into(),
+                    item: key.into(),
+                    field: Some(3)
+                },
+                SpiceStep::RemoveTree {
+                    path: format!("/home/u/.local/share/cinnamon/applets/{key}")
+                },
+                SpiceStep::RemoveFile {
+                    path: format!("{l}/pt_BR/LC_MESSAGES/{key}.mo")
+                },
+                SpiceStep::RemoveDirIfEmpty {
+                    path: format!("{l}/pt_BR/LC_MESSAGES")
+                },
+                SpiceStep::RemoveDirIfEmpty {
+                    path: format!("{l}/pt_BR")
+                },
+                SpiceStep::RemoveFile {
+                    path: format!("{l}/ru/LC_MESSAGES/{key}.mo")
+                },
+                SpiceStep::RemoveDirIfEmpty {
+                    path: format!("{l}/ru/LC_MESSAGES")
+                },
+                SpiceStep::RemoveDirIfEmpty {
+                    path: format!("{l}/ru")
+                },
+                SpiceStep::RemoveTree {
+                    path: format!("/home/u/.cfg/cinnamon/spices/{key}")
+                },
+                SpiceStep::RemoveTree {
+                    path: format!("/home/u/.cinnamon/configs/{key}")
+                },
+                SpiceStep::Forget {
+                    content_id: format!("spices:applet:{key}")
+                },
             ]
         );
     }
@@ -3595,7 +4733,13 @@ mod uninstall_tests {
     #[test]
     fn desklet_and_extension_use_their_lists() {
         let empty = none();
-        let d = plan_uninstall(&env(), type_for_key("desklet").unwrap(), "AlbumArt3.0@claudiux", &empty).unwrap();
+        let d = plan_uninstall(
+            &env(),
+            type_for_key("desklet").unwrap(),
+            "AlbumArt3.0@claudiux",
+            &empty,
+        )
+        .unwrap();
         assert_eq!(
             d[0],
             SpiceStep::GsettingsListDrop {
@@ -3605,21 +4749,51 @@ mod uninstall_tests {
                 field: Some(0)
             }
         );
-        assert_eq!(d[1], SpiceStep::RemoveTree { path: "/home/u/.local/share/cinnamon/desklets/AlbumArt3.0@claudiux".into() });
+        assert_eq!(
+            d[1],
+            SpiceStep::RemoveTree {
+                path: "/home/u/.local/share/cinnamon/desklets/AlbumArt3.0@claudiux".into()
+            }
+        );
         let e = plan_uninstall(&env(), type_for_key("extension").unwrap(), "x@y", &empty).unwrap();
-        assert_eq!(e[0], SpiceStep::GsettingsListDrop { schema: "org.cinnamon".into(), key: "enabled-extensions".into(), item: "x@y".into(), field: None });
-        assert!(!e.iter().any(|s| matches!(s, SpiceStep::RemoveFile { .. })), "no translations — nothing to remove");
+        assert_eq!(
+            e[0],
+            SpiceStep::GsettingsListDrop {
+                schema: "org.cinnamon".into(),
+                key: "enabled-extensions".into(),
+                item: "x@y".into(),
+                field: None
+            }
+        );
+        assert!(
+            !e.iter().any(|s| matches!(s, SpiceStep::RemoveFile { .. })),
+            "no translations — nothing to remove"
+        );
     }
 
     #[test]
     fn theme_resets_only_if_current_and_keeps_others() {
-        let steps = plan_uninstall(&env(), type_for_key("theme").unwrap(), "Adara-Dark", &locales("Adara-Dark")).unwrap();
+        let steps = plan_uninstall(
+            &env(),
+            type_for_key("theme").unwrap(),
+            "Adara-Dark",
+            &locales("Adara-Dark"),
+        )
+        .unwrap();
         assert_eq!(
             steps,
             vec![
-                SpiceStep::GsettingsResetIf { schema: "org.cinnamon.theme".into(), key: "name".into(), value: "Adara-Dark".into() },
-                SpiceStep::RemoveTree { path: "/home/u/.themes/Adara-Dark".into() },
-                SpiceStep::Forget { content_id: "spices:theme:Adara-Dark".into() },
+                SpiceStep::GsettingsResetIf {
+                    schema: "org.cinnamon.theme".into(),
+                    key: "name".into(),
+                    value: "Adara-Dark".into()
+                },
+                SpiceStep::RemoveTree {
+                    path: "/home/u/.themes/Adara-Dark".into()
+                },
+                SpiceStep::Forget {
+                    content_id: "spices:theme:Adara-Dark".into()
+                },
             ]
         );
     }
@@ -3629,19 +4803,43 @@ mod uninstall_tests {
         let key = "backup-this-file@h3nr1ke";
         let steps = plan_uninstall(&env(), type_for_key("action").unwrap(), key, &none()).unwrap();
         let d = "/home/u/.local/share/nemo/actions";
-        assert_eq!(steps[0], SpiceStep::RemoveFile { path: format!("{d}/{key}.nemo_action") }, "the menu item goes first");
-        assert_eq!(steps[1], SpiceStep::RemoveTree { path: format!("{d}/{key}") });
+        assert_eq!(
+            steps[0],
+            SpiceStep::RemoveFile {
+                path: format!("{d}/{key}.nemo_action")
+            },
+            "the menu item goes first"
+        );
+        assert_eq!(
+            steps[1],
+            SpiceStep::RemoveTree {
+                path: format!("{d}/{key}")
+            }
+        );
         assert_eq!(
             steps[2],
-            SpiceStep::GsettingsListDrop { schema: "org.nemo.plugins".into(), key: "disabled-actions".into(), item: format!("{key}.nemo_action"), field: None }
+            SpiceStep::GsettingsListDrop {
+                schema: "org.nemo.plugins".into(),
+                key: "disabled-actions".into(),
+                item: format!("{key}.nemo_action"),
+                field: None
+            }
         );
-        assert_eq!(steps.last(), Some(&SpiceStep::Forget { content_id: format!("spices:action:{key}") }));
+        assert_eq!(
+            steps.last(),
+            Some(&SpiceStep::Forget {
+                content_id: format!("spices:action:{key}")
+            })
+        );
     }
 
     #[test]
     fn bad_key_refused_before_any_step() {
         for bad in ["", "..", "../x", "a/b"] {
-            assert_eq!(plan_uninstall(&env(), type_for_key("applet").unwrap(), bad, &none()), Err(SpiceRefusal::InvalidKey));
+            assert_eq!(
+                plan_uninstall(&env(), type_for_key("applet").unwrap(), bad, &none()),
+                Err(SpiceRefusal::InvalidKey)
+            );
         }
     }
 }
@@ -3663,10 +4861,16 @@ mod exec_tests {
 
     impl SpiceSys for MemSys {
         fn list_get(&mut self, schema: &str, key: &str) -> Option<Vec<String>> {
-            Some(self.lists.get(&(schema.into(), key.into())).cloned().unwrap_or_default())
+            Some(
+                self.lists
+                    .get(&(schema.into(), key.into()))
+                    .cloned()
+                    .unwrap_or_default(),
+            )
         }
         fn list_set(&mut self, schema: &str, key: &str, items: &[String]) -> Result<(), String> {
-            self.lists.insert((schema.into(), key.into()), items.to_vec());
+            self.lists
+                .insert((schema.into(), key.into()), items.to_vec());
             Ok(())
         }
         fn string_get(&mut self, schema: &str, key: &str) -> Option<String> {
@@ -3691,11 +4895,15 @@ mod exec_tests {
 
     impl Home {
         fn new(tag: &str) -> Self {
-            let root = std::env::temp_dir().join(format!("rexon-spices-exec-{tag}-{}", std::process::id()));
+            let root = std::env::temp_dir()
+                .join(format!("rexon-spices-exec-{tag}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
             std::fs::create_dir_all(root.join("home")).unwrap();
             let home = root.join("home").to_string_lossy().into_owned();
-            Home { env: SpiceEnv::at_home(&home), root }
+            Home {
+                env: SpiceEnv::at_home(&home),
+                root,
+            }
         }
         fn work(&self, n: u32) -> std::path::PathBuf {
             let w = self.root.join(format!("work{n}"));
@@ -3708,7 +4916,12 @@ mod exec_tests {
                 use std::os::unix::fs::PermissionsExt;
                 for e in std::fs::read_dir(dir).unwrap().flatten() {
                     let md = std::fs::symlink_metadata(e.path()).unwrap();
-                    let rel = e.path().strip_prefix(base).unwrap().to_string_lossy().into_owned();
+                    let rel = e
+                        .path()
+                        .strip_prefix(base)
+                        .unwrap()
+                        .to_string_lossy()
+                        .into_owned();
                     out.push(format!("{rel} {:o}", md.permissions().mode() & 0o777));
                     if md.is_dir() {
                         walk(base, &e.path(), out);
@@ -3730,7 +4943,14 @@ mod exec_tests {
     }
 
     fn trees() -> Value {
-        serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/data/cinnamon_spices/trees.json", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap()
+        serde_json::from_str(
+            &std::fs::read_to_string(format!(
+                "{}/tests/data/cinnamon_spices/trees.json",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap(),
+        )
+        .unwrap()
     }
 
     /// Build a zip from a fixture: names, permissions, the texts of `metadata.json` and
@@ -3748,9 +4968,17 @@ mod exec_tests {
             } else {
                 zw.start_file(name, opts).unwrap();
                 let body = if name == "1440@jvlianodorneles/po/da.po" {
-                    std::fs::read_to_string(format!("{}/tests/data/cinnamon_spices/po/1440-da.po", env!("CARGO_MANIFEST_DIR"))).unwrap()
+                    std::fs::read_to_string(format!(
+                        "{}/tests/data/cinnamon_spices/po/1440-da.po",
+                        env!("CARGO_MANIFEST_DIR")
+                    ))
+                    .unwrap()
                 } else {
-                    t["texts"].get(name).and_then(Value::as_str).unwrap_or("").to_string()
+                    t["texts"]
+                        .get(name)
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string()
                 };
                 zw.write_all(body.as_bytes()).unwrap();
             }
@@ -3759,12 +4987,26 @@ mod exec_tests {
     }
 
     fn spice(key: &str, id: Value, ts: i64) -> Spice {
-        Spice { key: key.into(), spices_id: id, last_edited: ts, name: key.into(), ..Default::default() }
+        Spice {
+            key: key.into(),
+            spices_id: id,
+            last_edited: ts,
+            name: key.into(),
+            ..Default::default()
+        }
     }
 
     type Journal = Vec<(String, Vec<String>)>;
 
-    fn install(h: &Home, n: u32, archive: &str, kind: &str, s: &Spice, sys: &mut MemSys, journal: &mut Journal) -> (bool, String) {
+    fn install(
+        h: &Home,
+        n: u32,
+        archive: &str,
+        kind: &str,
+        s: &Spice,
+        sys: &mut MemSys,
+        journal: &mut Journal,
+    ) -> (bool, String) {
         let work = h.work(n);
         let zip = work.join("a.zip");
         make_zip(archive, &zip);
@@ -3775,7 +5017,18 @@ mod exec_tests {
             }
             Ok::<(), String>(())
         };
-        install_archive(&h.env, t, s, &s.name, &zip, &work, Some((6, 6, 9)), sys, &mut j, &mut |_| {})
+        install_archive(
+            &h.env,
+            t,
+            s,
+            &s.name,
+            &zip,
+            &work,
+            Some((6, 6, 9)),
+            sys,
+            &mut j,
+            &mut |_| {},
+        )
     }
 
     #[test]
@@ -3784,50 +5037,109 @@ mod exec_tests {
         let mut sys = MemSys::default();
         let mut journal = Vec::new();
         let key = "1440@jvlianodorneles";
-        let (ok, msg) = install(&h, 0, key, "applet", &spice(key, Value::from(427), 1_700_000_000), &mut sys, &mut journal);
+        let (ok, msg) = install(
+            &h,
+            0,
+            key,
+            "applet",
+            &spice(key, Value::from(427), 1_700_000_000),
+            &mut sys,
+            &mut journal,
+        );
         assert!(ok, "{msg}");
         // The tree: every archive entry — with its permissions.
         let tree = h.tree();
         let all = trees();
         for e in all[key]["entries"].as_array().unwrap() {
             let name = e[0].as_str().unwrap().trim_end_matches('/');
-            let want = format!(".local/share/cinnamon/applets/{name} {:o}", e[1].as_u64().unwrap());
+            let want = format!(
+                ".local/share/cinnamon/applets/{name} {:o}",
+                e[1].as_u64().unwrap()
+            );
             assert!(tree.contains(&want), "missing {want}: {tree:#?}");
         }
-        assert!(tree.iter().any(|l| l.starts_with(&format!(".local/share/locale/da/LC_MESSAGES/{key}.mo "))), "{tree:#?}");
+        assert!(
+            tree.iter()
+                .any(|l| l.starts_with(&format!(".local/share/locale/da/LC_MESSAGES/{key}.mo "))),
+            "{tree:#?}"
+        );
         // last-edited is appended at the end, previous keys in the previous order, indent 4.
         let dir = format!(".local/share/cinnamon/applets/{key}");
         let meta = std::fs::read_to_string(format!("{}/{dir}/metadata.json", h.env.home)).unwrap();
         let v: Value = serde_json::from_str(&meta).unwrap();
         assert_eq!(installed_last_edited(&v), Some(1_700_000_000));
-        let orig: Value = serde_json::from_str(all[key]["texts"][format!("{key}/metadata.json")].as_str().unwrap()).unwrap();
+        let orig: Value = serde_json::from_str(
+            all[key]["texts"][format!("{key}/metadata.json")]
+                .as_str()
+                .unwrap(),
+        )
+        .unwrap();
         let keys: Vec<&String> = v.as_object().unwrap().keys().collect();
         let orig_keys: Vec<&String> = orig.as_object().unwrap().keys().collect();
         assert_eq!(&keys[..orig_keys.len()], &orig_keys[..]);
         assert_eq!(keys.last().map(|k| k.as_str()), Some("last-edited"));
         assert!(meta.contains("\n    \""), "indent 4: {meta}");
-        assert_eq!(journal, vec![(format!("spices:applet:{key}"), vec![format!("{}/{dir}", h.env.home)])]);
-        assert_eq!(installed_state(&h.env, type_for_key("applet").unwrap(), key), Some(Some(1_700_000_000)));
-        assert!(sys.reloads.is_empty(), "a fresh applet is not enabled — nothing to reload");
+        assert_eq!(
+            journal,
+            vec![(
+                format!("spices:applet:{key}"),
+                vec![format!("{}/{dir}", h.env.home)]
+            )]
+        );
+        assert_eq!(
+            installed_state(&h.env, type_for_key("applet").unwrap(), key),
+            Some(Some(1_700_000_000))
+        );
+        assert!(
+            sys.reloads.is_empty(),
+            "a fresh applet is not enabled — nothing to reload"
+        );
 
         // Updating an enabled one: the settings are intact, ReloadXlet was called.
         let cfg = format!("{}/cinnamon/spices/{key}", h.env.config);
         std::fs::create_dir_all(&cfg).unwrap();
         std::fs::write(format!("{cfg}/1.json"), "{}").unwrap();
-        sys.lists.insert(("org.cinnamon".into(), "enabled-applets".into()), vec![format!("panel1:right:0:{key}:3")]);
-        let (ok, msg) = install(&h, 1, key, "applet", &spice(key, Value::from(427), 1_800_000_000), &mut sys, &mut journal);
+        sys.lists.insert(
+            ("org.cinnamon".into(), "enabled-applets".into()),
+            vec![format!("panel1:right:0:{key}:3")],
+        );
+        let (ok, msg) = install(
+            &h,
+            1,
+            key,
+            "applet",
+            &spice(key, Value::from(427), 1_800_000_000),
+            &mut sys,
+            &mut journal,
+        );
         assert!(ok, "{msg}");
         assert_eq!(sys.reloads, vec![(key.to_string(), "APPLET".to_string())]);
-        assert!(Path::new(&format!("{cfg}/1.json")).is_file(), "settings survived the update");
-        assert_eq!(installed_state(&h.env, type_for_key("applet").unwrap(), key), Some(Some(1_800_000_000)));
+        assert!(
+            Path::new(&format!("{cfg}/1.json")).is_file(),
+            "settings survived the update"
+        );
+        assert_eq!(
+            installed_state(&h.env, type_for_key("applet").unwrap(), key),
+            Some(Some(1_800_000_000))
+        );
 
         // Removal: disabled, the directory, translation and settings removed.
-        let (ok, msg) = uninstall_with(&h.env, type_for_key("applet").unwrap(), key, key, &mut sys, &mut |_| {});
+        let (ok, msg) = uninstall_with(
+            &h.env,
+            type_for_key("applet").unwrap(),
+            key,
+            key,
+            &mut sys,
+            &mut |_| {},
+        );
         assert!(ok, "{msg}");
         assert!(sys.lists[&("org.cinnamon".to_string(), "enabled-applets".to_string())].is_empty());
         let left = h.tree();
         assert!(!left.iter().any(|l| l.contains(key)), "{left:#?}");
-        assert!(!left.iter().any(|l| l.starts_with(".local/share/locale/da")), "an empty language directory is removed: {left:#?}");
+        assert!(
+            !left.iter().any(|l| l.starts_with(".local/share/locale/da")),
+            "an empty language directory is removed: {left:#?}"
+        );
     }
 
     #[test]
@@ -3836,22 +5148,68 @@ mod exec_tests {
         let mut sys = MemSys::default();
         let mut journal = Vec::new();
         let key = "backup-this-file@h3nr1ke";
-        let (ok, msg) = install(&h, 0, key, "action", &spice(key, Value::from(37), 1_700_000_000), &mut sys, &mut journal);
+        let (ok, msg) = install(
+            &h,
+            0,
+            key,
+            "action",
+            &spice(key, Value::from(37), 1_700_000_000),
+            &mut sys,
+            &mut journal,
+        );
         assert!(ok, "{msg}");
         let d = ".local/share/nemo/actions";
         let tree = h.tree();
-        assert!(tree.iter().any(|l| l.starts_with(&format!("{d}/{key}.nemo_action "))), "{tree:#?}");
-        assert!(tree.iter().any(|l| l.starts_with(&format!("{d}/{key}/metadata.json "))), "{tree:#?}");
-        assert!(tree.iter().any(|l| l.starts_with(&format!("{d}/{key}/")) && l.ends_with(".sh 755")), "the script is executable: {tree:#?}");
-        let disabled = ("org.nemo.plugins".to_string(), "disabled-actions".to_string());
-        assert_eq!(sys.lists[&disabled], vec![format!("{key}.nemo_action")], "a fresh action is disabled");
-        assert_eq!(journal[0].1.len(), 2, "the journal remembers the directory and the file: {journal:?}");
+        assert!(
+            tree.iter()
+                .any(|l| l.starts_with(&format!("{d}/{key}.nemo_action "))),
+            "{tree:#?}"
+        );
+        assert!(
+            tree.iter()
+                .any(|l| l.starts_with(&format!("{d}/{key}/metadata.json "))),
+            "{tree:#?}"
+        );
+        assert!(
+            tree.iter()
+                .any(|l| l.starts_with(&format!("{d}/{key}/")) && l.ends_with(".sh 755")),
+            "the script is executable: {tree:#?}"
+        );
+        let disabled = (
+            "org.nemo.plugins".to_string(),
+            "disabled-actions".to_string(),
+        );
+        assert_eq!(
+            sys.lists[&disabled],
+            vec![format!("{key}.nemo_action")],
+            "a fresh action is disabled"
+        );
+        assert_eq!(
+            journal[0].1.len(),
+            2,
+            "the journal remembers the directory and the file: {journal:?}"
+        );
         // The person enabled it; an update does not touch the list.
         sys.lists.insert(disabled.clone(), Vec::new());
-        let (ok, _) = install(&h, 1, key, "action", &spice(key, Value::from(37), 1_800_000_000), &mut sys, &mut journal);
+        let (ok, _) = install(
+            &h,
+            1,
+            key,
+            "action",
+            &spice(key, Value::from(37), 1_800_000_000),
+            &mut sys,
+            &mut journal,
+        );
         assert!(ok);
         assert!(sys.lists[&disabled].is_empty());
-        let (ok, msg) = uninstall_with(&h.env, type_for_key("action").unwrap(), key, key, &mut sys, &mut |_| {});
+        let (ok, msg) = uninstall_with(
+            &h.env,
+            type_for_key("action").unwrap(),
+            key,
+            key,
+            &mut sys,
+            &mut |_| {},
+        );
         assert!(ok, "{msg}");
         assert!(!h.tree().iter().any(|l| l.contains(key)), "{:#?}", h.tree());
     }
@@ -3868,7 +5226,15 @@ mod exec_tests {
         let mut journal = Vec::new();
         let key = "backup-this-file@h3nr1ke";
         let t = type_for_key("action").unwrap();
-        let (ok, msg) = install(&h, 0, key, "action", &spice(key, Value::from(37), 1_700_000_000), &mut sys, &mut journal);
+        let (ok, msg) = install(
+            &h,
+            0,
+            key,
+            "action",
+            &spice(key, Value::from(37), 1_700_000_000),
+            &mut sys,
+            &mut journal,
+        );
         assert!(ok, "{msg}");
         let record = |paths: &[String]| {
             let log = crate::ocs_store::install_log_path_xdg(Some(&h.env.config), &h.env.home);
@@ -3884,14 +5250,29 @@ mod exec_tests {
         let (ok, msg) = uninstall_with(&h.env, t, key, key, &mut sys, &mut |_| {});
         assert!(ok, "{msg}");
         assert!(!h.tree().iter().any(|l| l.contains(key)), "{:#?}", h.tree());
-        assert!(crate::ocs_store::parse_installed_log(std::fs::read_to_string(&log).ok().as_deref()).is_empty());
-        let general = crate::install_journal::parse(std::fs::read_to_string(crate::install_journal::journal_path(&rexon)).ok().as_deref())
-            .expect("shared journal checked");
+        assert!(crate::ocs_store::parse_installed_log(
+            std::fs::read_to_string(&log).ok().as_deref()
+        )
+        .is_empty());
+        let general = crate::install_journal::parse(
+            std::fs::read_to_string(crate::install_journal::journal_path(&rexon))
+                .ok()
+                .as_deref(),
+        )
+        .expect("shared journal checked");
         assert!(general.items.is_empty(), "{general:#?}");
 
         // Something foreign in place of the directory: the person put a link to their own thing there.
         // The store log does not store path kinds, the check looks at the disk.
-        let (ok, msg) = install(&h, 1, key, "action", &spice(key, Value::from(37), 1_700_000_000), &mut sys, &mut journal);
+        let (ok, msg) = install(
+            &h,
+            1,
+            key,
+            "action",
+            &spice(key, Value::from(37), 1_700_000_000),
+            &mut sys,
+            &mut journal,
+        );
         assert!(ok, "{msg}");
         let dir = format!("{}/{key}", install_root(&h.env, t));
         record(&journal[1].1);
@@ -3914,26 +5295,70 @@ mod exec_tests {
         let mut journal = Vec::new();
         for (n, (archive, kind, dir)) in [
             ("Adara-Dark", "theme", ".themes/Adara-Dark"),
-            ("AlbumArt3.0@claudiux", "desklet", ".local/share/cinnamon/desklets/AlbumArt3.0@claudiux"),
-            ("ArrangementOfButtonsOnWindowTitleBar@claudiux", "extension", ".local/share/cinnamon/extensions/ArrangementOfButtonsOnWindowTitleBar@claudiux"),
-            ("weather@mockturtl", "applet", ".local/share/cinnamon/applets/weather@mockturtl"),
+            (
+                "AlbumArt3.0@claudiux",
+                "desklet",
+                ".local/share/cinnamon/desklets/AlbumArt3.0@claudiux",
+            ),
+            (
+                "ArrangementOfButtonsOnWindowTitleBar@claudiux",
+                "extension",
+                ".local/share/cinnamon/extensions/ArrangementOfButtonsOnWindowTitleBar@claudiux",
+            ),
+            (
+                "weather@mockturtl",
+                "applet",
+                ".local/share/cinnamon/applets/weather@mockturtl",
+            ),
         ]
         .into_iter()
         .enumerate()
         {
-            let (ok, msg) = install(&h, n as u32, archive, kind, &spice(archive, Value::from(1), 1_700_000_000), &mut sys, &mut journal);
+            let (ok, msg) = install(
+                &h,
+                n as u32,
+                archive,
+                kind,
+                &spice(archive, Value::from(1), 1_700_000_000),
+                &mut sys,
+                &mut journal,
+            );
             assert!(ok, "{archive}: {msg}");
-            let meta: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/{dir}/metadata.json", h.env.home)).unwrap()).unwrap();
-            assert_eq!(installed_last_edited(&meta), Some(1_700_000_000), "{archive}");
+            let meta: Value = serde_json::from_str(
+                &std::fs::read_to_string(format!("{}/{dir}/metadata.json", h.env.home)).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(
+                installed_last_edited(&meta),
+                Some(1_700_000_000),
+                "{archive}"
+            );
         }
         // The desklet scripts' permissions were preserved (0755 in the archive).
         let tree = h.tree();
-        assert!(tree.iter().any(|l| l.contains("AlbumArt3.0@claudiux/scripts/") && l.ends_with(" 755")), "{tree:#?}");
+        assert!(
+            tree.iter()
+                .any(|l| l.contains("AlbumArt3.0@claudiux/scripts/") && l.ends_with(" 755")),
+            "{tree:#?}"
+        );
         // The theme is selected — removal resets it to the default.
-        sys.strings.insert(("org.cinnamon.theme".into(), "name".into()), "Adara-Dark".into());
-        let (ok, _) = uninstall_with(&h.env, type_for_key("theme").unwrap(), "Adara-Dark", "Adara Dark", &mut sys, &mut |_| {});
+        sys.strings.insert(
+            ("org.cinnamon.theme".into(), "name".into()),
+            "Adara-Dark".into(),
+        );
+        let (ok, _) = uninstall_with(
+            &h.env,
+            type_for_key("theme").unwrap(),
+            "Adara-Dark",
+            "Adara Dark",
+            &mut sys,
+            &mut |_| {},
+        );
         assert!(ok);
-        assert_eq!(sys.resets, vec![("org.cinnamon.theme".to_string(), "name".to_string())]);
+        assert_eq!(
+            sys.resets,
+            vec![("org.cinnamon.theme".to_string(), "name".to_string())]
+        );
         assert!(!Path::new(&format!("{}/.themes/Adara-Dark", h.env.home)).exists());
     }
 
@@ -3943,7 +5368,15 @@ mod exec_tests {
         let mut sys = MemSys::default();
         let mut journal = Vec::new();
         // The index key does not match the directory in the archive.
-        let (ok, msg) = install(&h, 0, "1440@jvlianodorneles", "applet", &spice("other@x", Value::from(1), 1), &mut sys, &mut journal);
+        let (ok, msg) = install(
+            &h,
+            0,
+            "1440@jvlianodorneles",
+            "applet",
+            &spice("other@x", Value::from(1), 1),
+            &mut sys,
+            &mut journal,
+        );
         assert!(!ok && msg.contains("other@x"), "{msg}");
         // Not a zip (a WAF page instead of the archive).
         let work = h.work(1);
@@ -3968,18 +5401,32 @@ mod exec_tests {
     #[test]
     fn executor_refuses_paths_outside_roots() {
         let mut sys = MemSys::default();
-        for p in ["/etc/x", "/home/u/../etc", "/home/u/a/../../etc", "/home/uu/x", "/home/u"] {
+        for p in [
+            "/etc/x",
+            "/home/u/../etc",
+            "/home/u/a/../../etc",
+            "/home/uu/x",
+            "/home/u",
+        ] {
             let steps = [SpiceStep::RemoveTree { path: p.into() }];
-            let err = execute(&steps, &["/home/u"], &mut sys, &mut |_| Ok(()), &mut |_| {}).unwrap_err();
+            let err =
+                execute(&steps, &["/home/u"], &mut sys, &mut |_| Ok(()), &mut |_| {}).unwrap_err();
             assert!(err.contains(p), "{p}: {err}");
         }
     }
 
     #[test]
     fn last_edited_keeps_order_and_creates_for_themes() {
-        let out = with_last_edited(Some(r#"{"uuid":"a@b","name":"Ä","last-edited":1,"z":2}"#), 5).unwrap();
+        let out = with_last_edited(
+            Some(r#"{"uuid":"a@b","name":"Ä","last-edited":1,"z":2}"#),
+            5,
+        )
+        .unwrap();
         assert_eq!(out, "{\n    \"uuid\": \"a@b\",\n    \"name\": \"Ä\",\n    \"last-edited\": 5,\n    \"z\": 2\n}");
-        assert_eq!(with_last_edited(None, 7).unwrap(), "{\n    \"last-edited\": 7\n}");
+        assert_eq!(
+            with_last_edited(None, 7).unwrap(),
+            "{\n    \"last-edited\": 7\n}"
+        );
         assert!(with_last_edited(Some("[1]"), 7).is_err());
     }
 
@@ -3998,10 +5445,16 @@ mod exec_tests {
             std::fs::write(&p, "").unwrap();
         }
         // The tile was removed: the `.nemo_action` is already gone.
-        cleanup_after_removal(&h.env, &format!("{home}/.local/share/nemo/actions/{key}.nemo_action"));
+        cleanup_after_removal(
+            &h.env,
+            &format!("{home}/.local/share/nemo/actions/{key}.nemo_action"),
+        );
         let tree = h.tree();
         assert!(!tree.iter().any(|l| l.contains(key)), "{tree:#?}");
-        assert!(tree.iter().any(|l| l.contains("keep.mo")), "a foreign translation stays: {tree:#?}");
+        assert!(
+            tree.iter().any(|l| l.contains("keep.mo")),
+            "a foreign translation stays: {tree:#?}"
+        );
         // A path not from the spices directory — nothing.
         cleanup_after_removal(&h.env, &format!("{home}/.local/share/locale"));
         assert!(h.tree().iter().any(|l| l.contains("keep.mo")));
@@ -4020,28 +5473,58 @@ mod card_tests {
         std::fs::write(dir.join("applet.js"), "const x = 1;").unwrap();
         std::fs::write(dir.join("README.md"), "GLib.spawn_command_line_sync").unwrap();
         assert!(!scan_for_danger(&dir), "README is not code");
-        std::fs::write(dir.join("3.8/applet.js"), "let [ok, out] = GLib.spawn_command_line_sync('ls');").unwrap();
-        assert!(scan_for_danger(&dir), "a version subdirectory is checked too");
+        std::fs::write(
+            dir.join("3.8/applet.js"),
+            "let [ok, out] = GLib.spawn_command_line_sync('ls');",
+        )
+        .unwrap();
+        assert!(
+            scan_for_danger(&dir),
+            "a version subdirectory is checked too"
+        );
         let _ = std::fs::remove_dir_all(&dir);
         assert!(!scan_for_danger(Path::new("/nonexistent/rexon")));
         let env = SpiceEnv::at_home("/home/u");
-        assert_eq!(code_dir(&env, type_for_key("theme").unwrap(), "Adara-Dark"), None, "a theme has no code");
+        assert_eq!(
+            code_dir(&env, type_for_key("theme").unwrap(), "Adara-Dark"),
+            None,
+            "a theme has no code"
+        );
         assert_eq!(
             code_dir(&env, type_for_key("applet").unwrap(), "a@b").as_deref(),
             Some("/home/u/.local/share/cinnamon/applets/a@b")
         );
-        assert_eq!(code_dir(&env, type_for_key("applet").unwrap(), "../x"), None);
+        assert_eq!(
+            code_dir(&env, type_for_key("applet").unwrap(), "../x"),
+            None
+        );
     }
 
     #[test]
     fn card_lines_and_buttons() {
         let line = stats_line(42, 1_780_583_449);
-        assert!(line.contains("42") && line.contains("2026.06.04") && !line.contains('★'), "{line}");
+        assert!(
+            line.contains("42") && line.contains("2026.06.04") && !line.contains('★'),
+            "{line}"
+        );
         assert_eq!(stats_line(-3, 0), "\u{a0}0");
-        assert_ne!(card_button(true, true).text, crate::appearance_page::card_install_button(true, false, false).text);
-        assert_eq!(card_button(true, false).text, crate::appearance_page::card_install_button(true, false, false).text);
-        assert_eq!(card_button(false, true).text, crate::appearance_page::card_install_button(false, false, false).text, "not installed — Install, not Update");
-        assert_ne!(detail_button(true, true).text, crate::appearance_page::install_button(true, false, false).text);
+        assert_ne!(
+            card_button(true, true).text,
+            crate::appearance_page::card_install_button(true, false, false).text
+        );
+        assert_eq!(
+            card_button(true, false).text,
+            crate::appearance_page::card_install_button(true, false, false).text
+        );
+        assert_eq!(
+            card_button(false, true).text,
+            crate::appearance_page::card_install_button(false, false, false).text,
+            "not installed — Install, not Update"
+        );
+        assert_ne!(
+            detail_button(true, true).text,
+            crate::appearance_page::install_button(true, false, false).text
+        );
         assert!(!detail_button(true, true).tooltip.is_empty());
         assert_eq!(detail_stars(7), "⭐ 7");
         assert!(!danger_line().is_empty() && !danger_tooltip().is_empty());
@@ -4112,7 +5595,11 @@ fn part_subdir(section: &str) -> Option<&'static str> {
 fn part_markers(sub: &str) -> &'static [&'static str] {
     match sub {
         "xfwm4" => &["themerc"],
-        "metacity-1" => &["metacity-theme-3.xml", "metacity-theme-2.xml", "metacity-theme-1.xml"],
+        "metacity-1" => &[
+            "metacity-theme-3.xml",
+            "metacity-theme-2.xml",
+            "metacity-theme-1.xml",
+        ],
         "gnome-shell" => &["gnome-shell.css"],
         _ => &[],
     }
@@ -4128,12 +5615,15 @@ fn part_markers(sub: &str) -> &'static [&'static str] {
 /// will not be read by Marco.
 pub fn fits_section(section: &str, has: &dyn Fn(&str) -> bool) -> bool {
     if section == "gtk" {
-        return crate::installed_scan::GTK_PARTS.iter().any(|p| has(&format!("{p}/gtk.css")));
+        return crate::installed_scan::GTK_PARTS
+            .iter()
+            .any(|p| has(&format!("{p}/gtk.css")));
     }
     if !is_part_section(section) {
         return false;
     }
-    part_subdir(section).is_some_and(|sub| part_markers(sub).iter().any(|m| has(&format!("{sub}/{m}"))))
+    part_subdir(section)
+        .is_some_and(|sub| part_markers(sub).iter().any(|m| has(&format!("{sub}/{m}"))))
 }
 
 /// The theme contents for the card: which parts it has. The names are technology
@@ -4153,7 +5643,11 @@ pub fn parts_summary(has: &dyn Fn(&str) -> bool) -> Vec<&'static str> {
     if has("gtk-4.0/gtk.css") {
         out.push("GTK 4");
     }
-    if any(&["metacity-1/metacity-theme-3.xml", "metacity-1/metacity-theme-2.xml", "metacity-1/metacity-theme-1.xml"]) {
+    if any(&[
+        "metacity-1/metacity-theme-3.xml",
+        "metacity-1/metacity-theme-2.xml",
+        "metacity-1/metacity-theme-1.xml",
+    ]) {
         out.push("Metacity/Marco");
     }
     if has("xfwm4/themerc") {
@@ -4194,14 +5688,17 @@ pub fn parse_theme_tree(body: &str) -> Result<ThemeParts, String> {
         truncated: bool,
         tree: Vec<Entry>,
     }
-    let tree: Tree = serde_json::from_str(body).map_err(|e| format!("theme tree not parsed: {e}"))?;
+    let tree: Tree =
+        serde_json::from_str(body).map_err(|e| format!("theme tree not parsed: {e}"))?;
     if tree.truncated {
         return Err("theme tree arrived truncated".to_string());
     }
     let mut out = ThemeParts::new();
     for e in &tree.tree {
         let mut it = e.path.splitn(4, '/');
-        let (Some(k), Some("files"), Some(k2), Some(rest)) = (it.next(), it.next(), it.next(), it.next()) else {
+        let (Some(k), Some("files"), Some(k2), Some(rest)) =
+            (it.next(), it.next(), it.next(), it.next())
+        else {
             continue;
         };
         if k != k2 || !valid_key(k) || rest.is_empty() || rest.split('/').count() > 2 {
@@ -4231,7 +5728,10 @@ pub struct PartsCache {
 
 /// The contents cache path: `$XDG_CACHE_HOME/rexon/cinnamon-spices/theme-parts.json`.
 pub fn parts_cache_path(xdg_cache_home: Option<&str>, home: &str) -> String {
-    format!("{}/rexon/cinnamon-spices/theme-parts.json", crate::utils::cache_home(xdg_cache_home, home))
+    format!(
+        "{}/rexon/cinnamon-spices/theme-parts.json",
+        crate::utils::cache_home(xdg_cache_home, home)
+    )
 }
 
 /// The result of [`refresh_parts`].
@@ -4256,44 +5756,97 @@ pub fn parts_offline_message(have_saved: bool) -> String {
 /// a fresh cache (younger than a day) without network; otherwise (or with `force`) a conditional
 /// request; 304 extends, 200 replaces; a failure — the previous cache with a mark and
 /// no retry before [`FAIL_BACKOFF_SECS`].
-pub fn refresh_parts(net: &mut dyn ConditionalNet, path: &Path, force: bool, now: i64) -> PartsRefresh {
+pub fn refresh_parts(
+    net: &mut dyn ConditionalNet,
+    path: &Path,
+    force: bool,
+    now: i64,
+) -> PartsRefresh {
     let saved: PartsCache = std::fs::read_to_string(path)
         .ok()
         .and_then(|t| serde_json::from_str::<PartsCache>(&t).ok())
         .filter(|c| c.version == PARTS_CACHE_VERSION)
-        .unwrap_or(PartsCache { version: PARTS_CACHE_VERSION, ..Default::default() });
+        .unwrap_or(PartsCache {
+            version: PARTS_CACHE_VERSION,
+            ..Default::default()
+        });
     let have = !saved.parts.is_empty();
-    let fresh = have && saved.fetched > 0 && now >= saved.fetched && now - saved.fetched < CACHE_TTL_SECS;
-    let backing_off = saved.failed > 0 && now >= saved.failed && now - saved.failed < FAIL_BACKOFF_SECS;
+    let fresh =
+        have && saved.fetched > 0 && now >= saved.fetched && now - saved.fetched < CACHE_TTL_SECS;
+    let backing_off =
+        saved.failed > 0 && now >= saved.failed && now - saved.failed < FAIL_BACKOFF_SECS;
     let write = |c: &PartsCache| -> Result<(), String> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
         let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, serde_json::to_string(c).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        std::fs::write(&tmp, serde_json::to_string(c).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
         std::fs::rename(&tmp, path).map_err(|e| e.to_string())
     };
     if !force && (fresh || backing_off) {
-        let (source, note) = if fresh { (RefreshSource::Cache, String::new()) } else { (RefreshSource::Stale, parts_offline_message(have)) };
-        return PartsRefresh { parts: saved.parts, source, note };
+        let (source, note) = if fresh {
+            (RefreshSource::Cache, String::new())
+        } else {
+            (RefreshSource::Stale, parts_offline_message(have))
+        };
+        return PartsRefresh {
+            parts: saved.parts,
+            source,
+            note,
+        };
     }
-    let (etag, lm) = if have { (saved.etag.as_str(), saved.last_modified.as_str()) } else { ("", "") };
+    let (etag, lm) = if have {
+        (saved.etag.as_str(), saved.last_modified.as_str())
+    } else {
+        ("", "")
+    };
     let reply = net.conditional_get(THEME_TREE_URL, user_agent(), etag, lm, INDEX_TIMEOUT_SECS);
     let fail = |saved: PartsCache| {
         let have = !saved.parts.is_empty();
-        let _ = write(&PartsCache { failed: now, ..saved.clone() });
-        PartsRefresh { parts: saved.parts, source: RefreshSource::Stale, note: parts_offline_message(have) }
+        let _ = write(&PartsCache {
+            failed: now,
+            ..saved.clone()
+        });
+        PartsRefresh {
+            parts: saved.parts,
+            source: RefreshSource::Stale,
+            note: parts_offline_message(have),
+        }
     };
     match reply {
         Ok(CondReply::NotModified) if have => {
-            let _ = write(&PartsCache { fetched: now, failed: 0, ..saved.clone() });
-            PartsRefresh { parts: saved.parts, source: RefreshSource::NotModified, note: String::new() }
+            let _ = write(&PartsCache {
+                fetched: now,
+                failed: 0,
+                ..saved.clone()
+            });
+            PartsRefresh {
+                parts: saved.parts,
+                source: RefreshSource::NotModified,
+                note: String::new(),
+            }
         }
-        Ok(CondReply::Body { body, etag, last_modified }) => match parse_theme_tree(&String::from_utf8_lossy(&body)) {
+        Ok(CondReply::Body {
+            body,
+            etag,
+            last_modified,
+        }) => match parse_theme_tree(&String::from_utf8_lossy(&body)) {
             Ok(parts) if !parts.is_empty() => {
-                let c = PartsCache { version: PARTS_CACHE_VERSION, fetched: now, failed: 0, etag, last_modified, parts };
+                let c = PartsCache {
+                    version: PARTS_CACHE_VERSION,
+                    fetched: now,
+                    failed: 0,
+                    etag,
+                    last_modified,
+                    parts,
+                };
                 let _ = write(&c);
-                PartsRefresh { parts: c.parts, source: RefreshSource::Downloaded, note: String::new() }
+                PartsRefresh {
+                    parts: c.parts,
+                    source: RefreshSource::Downloaded,
+                    note: String::new(),
+                }
             }
             // Garbage, a truncated or empty tree do not overwrite the cache.
             _ => fail(saved),
@@ -4307,7 +5860,12 @@ pub fn refresh_parts(net: &mut dyn ConditionalNet, path: &Path, force: bool, now
 pub fn live_refresh_parts(force: bool) -> PartsRefresh {
     let home = std::env::var("HOME").unwrap_or_else(|_| "/".to_string());
     let path = parts_cache_path(std::env::var("XDG_CACHE_HOME").ok().as_deref(), &home);
-    refresh_parts(&mut UreqConditional::gzip_up_to(MAX_TREE_BYTES), Path::new(&path), force, now_secs())
+    refresh_parts(
+        &mut UreqConditional::gzip_up_to(MAX_TREE_BYTES),
+        Path::new(&path),
+        force,
+        now_secs(),
+    )
 }
 
 /// Index themes the section `section` will apply: by the contents `parts`.
@@ -4315,7 +5873,11 @@ pub fn live_refresh_parts(force: bool) -> PartsRefresh {
 /// and failing to apply is worse than not showing.
 pub fn themes_for_section(list: &[Spice], parts: &ThemeParts, section: &str) -> Vec<Spice> {
     list.iter()
-        .filter(|s| parts.get(&s.key).is_some_and(|p| fits_section(section, &has_in(p))))
+        .filter(|s| {
+            parts
+                .get(&s.key)
+                .is_some_and(|p| fits_section(section, &has_in(p)))
+        })
         .cloned()
         .collect()
 }
@@ -4354,7 +5916,10 @@ pub fn part_missing_message(name: &str, section: &str) -> String {
         "gnomeshell" => "GNOME Shell",
         _ => "Metacity/Marco",
     };
-    trf("%1 has no %2 part, so there's nothing to apply here — it wasn't installed.", &[&name, &part])
+    trf(
+        "%1 has no %2 part, so there's nothing to apply here — it wasn't installed.",
+        &[&name, &part],
+    )
 }
 
 /// The card of a Spices theme in the section `section` ([`PART_SECTIONS`]) of the desktop
@@ -4362,10 +5927,19 @@ pub fn part_missing_message(name: &str, section: &str) -> String {
 /// (a GTK theme, xfwm4 frames, Marco frames, the GNOME shell — the shared
 /// apply mechanism), in
 /// the description at the top — the [`part_note`] caveat and the theme contents.
-pub fn section_theme_item(s: &Spice, lang: &str, section: &str, de: &str, parts: &[String]) -> ThemeItem {
+pub fn section_theme_item(
+    s: &Spice,
+    lang: &str,
+    section: &str,
+    de: &str,
+    parts: &[String],
+) -> ThemeItem {
     let t = type_for_key("theme").expect("the theme type is in the table");
     let mut it = theme_item(t, s, lang);
-    if let Some(c) = crate::categories::categories(Path::new("")).into_iter().find(|c| c.key == section) {
+    if let Some(c) = crate::categories::categories(Path::new(""))
+        .into_iter()
+        .find(|c| c.key == section)
+    {
         it.category_id = c.id;
     }
     let summary = parts_summary(&has_in(parts));
@@ -4375,7 +5949,11 @@ pub fn section_theme_item(s: &Spice, lang: &str, section: &str, de: &str, parts:
     }
     if !head.is_empty() {
         let body = std::mem::take(&mut it.description);
-        it.description = if body.trim().is_empty() { head.join("\n") } else { format!("{}\n\n{body}", head.join("\n")) };
+        it.description = if body.trim().is_empty() {
+            head.join("\n")
+        } else {
+            format!("{}\n\n{body}", head.join("\n"))
+        };
     }
     it
 }
@@ -4387,7 +5965,10 @@ pub fn part_apply_name(env: &SpiceEnv, item: &ThemeItem, index: &[Spice]) -> Opt
     part_section_of(item)?;
     let (t, key) = parse_item_id(&item.id)?;
     let mark = installed_state(env, t, key)?;
-    let newer = index.iter().find(|s| s.key == key).is_some_and(|s| has_update(mark, s.last_edited));
+    let newer = index
+        .iter()
+        .find(|s| s.key == key)
+        .is_some_and(|s| has_update(mark, s.last_edited));
     (!newer).then(|| key.to_string())
 }
 
@@ -4395,7 +5976,9 @@ pub fn part_apply_name(env: &SpiceEnv, item: &ThemeItem, index: &[Spice]) -> Opt
 pub fn live_part_apply_name(item: &ThemeItem) -> Option<String> {
     part_section_of(item)?;
     let t = type_for_key("theme")?;
-    let index = load_cache(Path::new(&live_cache_path(t))).map(|(_, l)| l).unwrap_or_default();
+    let index = load_cache(Path::new(&live_cache_path(t)))
+        .map(|(_, l)| l)
+        .unwrap_or_default();
     part_apply_name(&SpiceEnv::live(), item, &index)
 }
 
@@ -4422,7 +6005,11 @@ mod part_tests {
     /// Cinnamon only; CBlack — GTK 2/3, Metacity, xfwm4. Plus foreign paths:
     /// `.github`, a directory with another key inside, a key with a space.
     fn tree_body() -> String {
-        std::fs::read_to_string(format!("{}/tests/data/cinnamon_spices/theme_tree.json", env!("CARGO_MANIFEST_DIR"))).unwrap()
+        std::fs::read_to_string(format!(
+            "{}/tests/data/cinnamon_spices/theme_tree.json",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
     }
 
     fn parts() -> ThemeParts {
@@ -4430,7 +6017,14 @@ mod part_tests {
     }
 
     fn spice(key: &str, ts: i64) -> Spice {
-        Spice { key: key.into(), name: key.into(), description: "Desc".into(), last_edited: ts, file: format!("/files/themes/{key}.zip"), ..Default::default() }
+        Spice {
+            key: key.into(),
+            name: key.into(),
+            description: "Desc".into(),
+            last_edited: ts,
+            file: format!("/files/themes/{key}.zip"),
+            ..Default::default()
+        }
     }
 
     fn keys(list: &[Spice]) -> Vec<&str> {
@@ -4440,11 +6034,23 @@ mod part_tests {
     #[test]
     fn tree_gives_parts_of_each_theme_and_nothing_else() {
         let p = parts();
-        assert_eq!(p.keys().map(String::as_str).collect::<Vec<_>>(), ["Adara-Dark", "Aune", "CBlack", "Orchidea", "Winterbloom"]);
+        assert_eq!(
+            p.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["Adara-Dark", "Aune", "CBlack", "Orchidea", "Winterbloom"]
+        );
         let w = &p["Winterbloom"];
-        assert!(w.contains(&"gtk-3.0".to_string()) && w.contains(&"gtk-3.0/gtk.css".to_string()), "{w:?}");
-        assert!(w.windows(2).all(|x| x[0] < x[1]), "alphabetical, no duplicates");
-        assert!(!p["CBlack"].iter().any(|x| x.split('/').count() > 2), "nothing deeper than two levels");
+        assert!(
+            w.contains(&"gtk-3.0".to_string()) && w.contains(&"gtk-3.0/gtk.css".to_string()),
+            "{w:?}"
+        );
+        assert!(
+            w.windows(2).all(|x| x[0] < x[1]),
+            "alphabetical, no duplicates"
+        );
+        assert!(
+            !p["CBlack"].iter().any(|x| x.split('/').count() > 2),
+            "nothing deeper than two levels"
+        );
         // A truncated tree is an error, not half the themes; garbage — too.
         let cut = tree_body().replacen("\"truncated\": false", "\"truncated\": true", 1);
         assert!(cut.contains("\"truncated\": true"));
@@ -4455,20 +6061,47 @@ mod part_tests {
     #[test]
     fn section_shows_only_themes_with_its_part() {
         let p = parts();
-        let index: Vec<Spice> = ["Adara-Dark", "Aune", "CBlack", "Orchidea", "Winterbloom", "NotInTree"].iter().map(|k| spice(k, 1)).collect();
-        assert_eq!(keys(&themes_for_section(&index, &p, "gtk")), ["Aune", "CBlack", "Winterbloom"]);
-        assert_eq!(keys(&themes_for_section(&index, &p, "xfwm4")), ["Aune", "CBlack"]);
+        let index: Vec<Spice> = [
+            "Adara-Dark",
+            "Aune",
+            "CBlack",
+            "Orchidea",
+            "Winterbloom",
+            "NotInTree",
+        ]
+        .iter()
+        .map(|k| spice(k, 1))
+        .collect();
+        assert_eq!(
+            keys(&themes_for_section(&index, &p, "gtk")),
+            ["Aune", "CBlack", "Winterbloom"]
+        );
+        assert_eq!(
+            keys(&themes_for_section(&index, &p, "xfwm4")),
+            ["Aune", "CBlack"]
+        );
         // Aune has a metacity-1 directory but no theme file in it: Marco will
         // not read it — it is not in "Window frames (MATE)".
-        assert_eq!(keys(&themes_for_section(&index, &p, "marco")), ["CBlack", "Orchidea"]);
+        assert_eq!(
+            keys(&themes_for_section(&index, &p, "marco")),
+            ["CBlack", "Orchidea"]
+        );
         // Foreign sections and the Cinnamon section itself — not by contents.
         assert!(themes_for_section(&index, &p, "cinnamontheme").is_empty());
         assert!(themes_for_section(&index, &p, "icons").is_empty());
         // None of the five has a GNOME shell; a theme with one does.
         assert!(themes_for_section(&index, &p, "gnomeshell").is_empty());
-        let shell = vec!["gnome-shell".to_string(), "gnome-shell/gnome-shell.css".to_string()];
-        assert!(fits_section("gnomeshell", &has_in(&shell)) && !fits_section("gtk", &has_in(&shell)));
-        assert!(!fits_section("gnomeshell", &has_in(&shell[..1])), "an empty directory is not a shell theme");
+        let shell = vec![
+            "gnome-shell".to_string(),
+            "gnome-shell/gnome-shell.css".to_string(),
+        ];
+        assert!(
+            fits_section("gnomeshell", &has_in(&shell)) && !fits_section("gtk", &has_in(&shell))
+        );
+        assert!(
+            !fits_section("gnomeshell", &has_in(&shell[..1])),
+            "an empty directory is not a shell theme"
+        );
         // Part subdirectories — from the matrix, not as a second copy.
         assert_eq!(part_subdir("xfwm4"), Some("xfwm4"));
         assert_eq!(part_subdir("marco"), Some("metacity-1"));
@@ -4478,23 +6111,44 @@ mod part_tests {
     #[test]
     fn parts_summary_names_what_is_inside() {
         let p = parts();
-        assert_eq!(parts_summary(&has_in(&p["CBlack"])), ["Cinnamon", "GTK 2", "GTK 3", "Metacity/Marco", "xfwm4"]);
+        assert_eq!(
+            parts_summary(&has_in(&p["CBlack"])),
+            ["Cinnamon", "GTK 2", "GTK 3", "Metacity/Marco", "xfwm4"]
+        );
         assert_eq!(parts_summary(&has_in(&p["Adara-Dark"])), ["Cinnamon"]);
-        assert_eq!(parts_summary(&has_in(&p["Aune"])), ["Cinnamon", "GTK 3", "GTK 4", "xfwm4"]);
+        assert_eq!(
+            parts_summary(&has_in(&p["Aune"])),
+            ["Cinnamon", "GTK 3", "GTK 4", "xfwm4"]
+        );
     }
 
     #[test]
     fn note_tells_honestly_what_applies_here() {
-        assert_eq!(part_note("gtk", "cinnamon"), None, "no note needed in Cinnamon");
+        assert_eq!(
+            part_note("gtk", "cinnamon"),
+            None,
+            "no note needed in Cinnamon"
+        );
         assert_eq!(part_note("cinnamontheme", "mate"), None);
         let apps = part_note("gtk", "kde").unwrap();
         let apps_borders = part_note("gtk", "gnome").unwrap();
         let borders = part_note("marco", "mate").unwrap();
         assert_ne!(apps, apps_borders);
         assert_ne!(apps, borders);
-        assert_eq!(part_note("gtk", "budgie").as_deref(), Some(apps_borders.as_str()), "Budgie: borders follow the GTK theme");
-        assert_eq!(part_note("gtk", "xfce").as_deref(), Some(apps.as_str()), "XFCE has its own borders section");
-        assert_eq!(part_note("xfwm4", "xfce").as_deref(), Some(borders.as_str()));
+        assert_eq!(
+            part_note("gtk", "budgie").as_deref(),
+            Some(apps_borders.as_str()),
+            "Budgie: borders follow the GTK theme"
+        );
+        assert_eq!(
+            part_note("gtk", "xfce").as_deref(),
+            Some(apps.as_str()),
+            "XFCE has its own borders section"
+        );
+        assert_eq!(
+            part_note("xfwm4", "xfce").as_deref(),
+            Some(borders.as_str())
+        );
         let shell = part_note("gnomeshell", "gnome").unwrap();
         assert!(shell != borders && shell != apps_borders);
     }
@@ -4506,37 +6160,82 @@ mod part_tests {
         for (section, id) in [("gtk", 135), ("xfwm4", 906), ("marco", 907)] {
             let it = section_theme_item(&s, "ru_RU", section, "mate", &p["CBlack"]);
             assert_eq!(it.category_id, id, "{section}");
-            assert_eq!(it.id, "spices:theme:CBlack", "{section}: the same journal entry and the same removal");
+            assert_eq!(
+                it.id, "spices:theme:CBlack",
+                "{section}: the same journal entry and the same removal"
+            );
             assert_eq!(part_section_of(&it), Some(section));
             let note = part_note(section, "mate").unwrap();
             assert!(it.description.starts_with(&note), "{}", it.description);
-            assert!(it.description.contains("GTK 3, Metacity/Marco") && it.description.ends_with("\n\nDesc"), "{}", it.description);
+            assert!(
+                it.description.contains("GTK 3, Metacity/Marco")
+                    && it.description.ends_with("\n\nDesc"),
+                "{}",
+                it.description
+            );
         }
         // In Cinnamon there is no caveat, the contents stay.
         let it = section_theme_item(&s, "ru_RU", "gtk", "cinnamon", &p["CBlack"]);
-        assert!(it.description.contains("Cinnamon, GTK 2") && !it.description.contains(&part_note("gtk", "kde").unwrap()));
+        assert!(
+            it.description.contains("Cinnamon, GTK 2")
+                && !it.description.contains(&part_note("gtk", "kde").unwrap())
+        );
         // The Cinnamon section card does not go by contents.
         let t = type_for_key("theme").unwrap();
         assert_eq!(part_section_of(&theme_item(t, &s, "ru_RU")), None);
-        assert_eq!(part_section_of(&theme_item(type_for_key("applet").unwrap(), &spice("a@b", 1), "ru_RU")), None);
+        assert_eq!(
+            part_section_of(&theme_item(
+                type_for_key("applet").unwrap(),
+                &spice("a@b", 1),
+                "ru_RU"
+            )),
+            None
+        );
     }
 
     #[test]
     fn buttons_offer_apply_only_where_the_card_applies() {
         use crate::appearance_page::{card_install_button, install_button};
-        assert_eq!(card_button_for(true, false, true).text, card_install_button(true, false, true).text, "installed — Apply");
-        assert_eq!(card_button_for(true, false, false).text, card_button(true, false).text);
-        assert_eq!(card_button_for(true, true, true).text, card_button(true, true).text, "newer on the site — Update");
-        assert_eq!(card_button_for(false, false, true).text, card_install_button(false, false, false).text);
-        assert_eq!(detail_button_for(true, false, true).text, install_button(true, false, true).text);
-        assert_eq!(detail_button_for(true, true, true).text, detail_button(true, true).text);
+        assert_eq!(
+            card_button_for(true, false, true).text,
+            card_install_button(true, false, true).text,
+            "installed — Apply"
+        );
+        assert_eq!(
+            card_button_for(true, false, false).text,
+            card_button(true, false).text
+        );
+        assert_eq!(
+            card_button_for(true, true, true).text,
+            card_button(true, true).text,
+            "newer on the site — Update"
+        );
+        assert_eq!(
+            card_button_for(false, false, true).text,
+            card_install_button(false, false, false).text
+        );
+        assert_eq!(
+            detail_button_for(true, false, true).text,
+            install_button(true, false, true).text
+        );
+        assert_eq!(
+            detail_button_for(true, true, true).text,
+            detail_button(true, true).text
+        );
     }
 
     /// Recorded responses in order.
     struct Replay(Vec<Result<CondReply, NetError>>, Vec<(String, String)>);
 
     impl ConditionalNet for Replay {
-        fn conditional_get(&mut self, url: &str, _ua: &str, etag: &str, _lm: &str, _t: u64) -> Result<CondReply, NetError> {
+        fn conditional_get(
+            &mut self,
+            url: &str,
+            _ua: &str,
+            etag: &str,
+            _lm: &str,
+            _t: u64,
+        ) -> Result<CondReply, NetError> {
             self.1.push((url.into(), etag.into()));
             assert!(!self.0.is_empty(), "an extra request");
             self.0.remove(0)
@@ -4544,30 +6243,47 @@ mod part_tests {
     }
 
     fn tmp(tag: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("rexon-spices-parts-{}-{tag}", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("rexon-spices-parts-{}-{tag}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d.join("theme-parts.json")
     }
 
     fn body200(etag: &str) -> Result<CondReply, NetError> {
-        Ok(CondReply::Body { body: tree_body().into_bytes(), etag: etag.into(), last_modified: String::new() })
+        Ok(CondReply::Body {
+            body: tree_body().into_bytes(),
+            etag: etag.into(),
+            last_modified: String::new(),
+        })
     }
 
     const T0: i64 = 1_792_000_000;
 
     #[test]
     fn parts_cache_day_304_failure_and_garbage() {
-        assert_eq!(parts_cache_path(None, "/home/u"), "/home/u/.cache/rexon/cinnamon-spices/theme-parts.json");
+        assert_eq!(
+            parts_cache_path(None, "/home/u"),
+            "/home/u/.cache/rexon/cinnamon-spices/theme-parts.json"
+        );
         let p = tmp("flow");
         let mut net = Replay(vec![body200("W/\"a\"")], Vec::new());
         let r = refresh_parts(&mut net, &p, false, T0);
-        assert_eq!((r.source, r.parts.len(), r.note.as_str()), (RefreshSource::Downloaded, 5, ""));
+        assert_eq!(
+            (r.source, r.parts.len(), r.note.as_str()),
+            (RefreshSource::Downloaded, 5, "")
+        );
         assert_eq!(net.1, [(THEME_TREE_URL.to_string(), String::new())]);
         let saved = std::fs::read_to_string(&p).unwrap();
-        assert!(saved.len() < 20_000 && !saved.contains("\"tree\""), "the cache holds the contents, not the tree");
+        assert!(
+            saved.len() < 20_000 && !saved.contains("\"tree\""),
+            "the cache holds the contents, not the tree"
+        );
         // A day — without network.
         let mut quiet = Replay(Vec::new(), Vec::new());
-        assert_eq!(refresh_parts(&mut quiet, &p, false, T0 + 3600).source, RefreshSource::Cache);
+        assert_eq!(
+            refresh_parts(&mut quiet, &p, false, T0 + 3600).source,
+            RefreshSource::Cache
+        );
         // A day passed — a conditional request with ETag, 304 extends.
         let mut net = Replay(vec![Ok(CondReply::NotModified)], Vec::new());
         let r = refresh_parts(&mut net, &p, false, T0 + CACHE_TTL_SECS + 1);
@@ -4575,11 +6291,24 @@ mod part_tests {
         assert_eq!(net.1[0].1, "W/\"a\"");
         // "Refresh": the answer is garbage (a rate limit page) and a truncated tree —
         // the previous contents stay, with a mark; no immediate retry.
-        let cut = tree_body().replacen("\"truncated\": false", "\"truncated\": true", 1).into_bytes();
+        let cut = tree_body()
+            .replacen("\"truncated\": false", "\"truncated\": true", 1)
+            .into_bytes();
         for answer in [
-            Ok(CondReply::Body { body: b"{\"message\":\"API rate limit exceeded\"}".to_vec(), etag: String::new(), last_modified: String::new() }),
-            Ok(CondReply::Body { body: cut, etag: String::new(), last_modified: String::new() }),
-            Err(NetError::Status { code: 403, reason: "rate limit exceeded".into() }),
+            Ok(CondReply::Body {
+                body: b"{\"message\":\"API rate limit exceeded\"}".to_vec(),
+                etag: String::new(),
+                last_modified: String::new(),
+            }),
+            Ok(CondReply::Body {
+                body: cut,
+                etag: String::new(),
+                last_modified: String::new(),
+            }),
+            Err(NetError::Status {
+                code: 403,
+                reason: "rate limit exceeded".into(),
+            }),
         ] {
             let mut net = Replay(vec![answer], Vec::new());
             let r = refresh_parts(&mut net, &p, true, T0 + 2 * CACHE_TTL_SECS);
@@ -4588,10 +6317,19 @@ mod part_tests {
         }
         let mut quiet = Replay(Vec::new(), Vec::new());
         let r = refresh_parts(&mut quiet, &p, false, T0 + 2 * CACHE_TTL_SECS + 60);
-        assert_eq!((r.source, r.parts.len()), (RefreshSource::Stale, 5), "after a failure do not knock right away");
+        assert_eq!(
+            (r.source, r.parts.len()),
+            (RefreshSource::Stale, 5),
+            "after a failure do not knock right away"
+        );
         // No cache at all and no network — empty and an explanation.
         let q = tmp("offline");
-        let mut net = Replay(vec![Err(NetError::Transport { detail: "dns".into() })], Vec::new());
+        let mut net = Replay(
+            vec![Err(NetError::Transport {
+                detail: "dns".into(),
+            })],
+            Vec::new(),
+        );
         let r = refresh_parts(&mut net, &q, false, T0);
         assert!(r.parts.is_empty() && r.note == parts_offline_message(false));
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
@@ -4603,7 +6341,10 @@ mod part_tests {
 
     impl Home {
         fn new(tag: &str) -> Self {
-            let root = std::env::temp_dir().join(format!("rexon-spices-partinst-{tag}-{}", std::process::id()));
+            let root = std::env::temp_dir().join(format!(
+                "rexon-spices-partinst-{tag}-{}",
+                std::process::id()
+            ));
             let _ = std::fs::remove_dir_all(&root);
             std::fs::create_dir_all(root.join("home")).unwrap();
             let env = SpiceEnv::at_home(&root.join("home").to_string_lossy());
@@ -4648,14 +6389,32 @@ mod part_tests {
         zw.finish().unwrap();
     }
 
-    fn install_in(h: &Home, n: u32, key: &str, extra: &[&str], section: Option<&str>) -> (bool, String) {
+    fn install_in(
+        h: &Home,
+        n: u32,
+        key: &str,
+        extra: &[&str],
+        section: Option<&str>,
+    ) -> (bool, String) {
         let work = h.0.join(format!("work{n}"));
         std::fs::create_dir_all(&work).unwrap();
         let zip = work.join("a.zip");
         theme_zip(&zip, key, extra);
         let t = type_for_key("theme").unwrap();
         let mut journal = |_: &SpiceStep, _: &[String]| Ok::<(), String>(());
-        install_archive_in(&h.1, t, &spice(key, 1_700_000_000), key, &zip, &work, None, section, &mut NoGsettings, &mut journal, &mut |_| {})
+        install_archive_in(
+            &h.1,
+            t,
+            &spice(key, 1_700_000_000),
+            key,
+            &zip,
+            &work,
+            None,
+            section,
+            &mut NoGsettings,
+            &mut journal,
+            &mut |_| {},
+        )
     }
 
     #[test]
@@ -4663,18 +6422,54 @@ mod part_tests {
         let h = Home::new("inst");
         let themes = format!("{}/.themes", h.1.home);
         // A theme with GTK 3 from "GTK themes" — installed into ~/.themes whole.
-        let (ok, msg) = install_in(&h, 0, "Winter", &["gtk-3.0/gtk.css", "index.theme"], Some("gtk"));
+        let (ok, msg) = install_in(
+            &h,
+            0,
+            "Winter",
+            &["gtk-3.0/gtk.css", "index.theme"],
+            Some("gtk"),
+        );
         assert!(ok, "{msg}");
         assert!(Path::new(&format!("{themes}/Winter/gtk-3.0/gtk.css")).is_file());
-        assert!(Path::new(&format!("{themes}/Winter/cinnamon/cinnamon.css")).is_file(), "the theme is installed whole");
+        assert!(
+            Path::new(&format!("{themes}/Winter/cinnamon/cinnamon.css")).is_file(),
+            "the theme is installed whole"
+        );
         // The archive diverged from the tree: no GTK — a refusal, nothing on disk.
-        let (ok, msg) = install_in(&h, 1, "OnlyShell", &["metacity-1/metacity-theme-3.xml"], Some("gtk"));
-        assert!(!ok && msg == part_missing_message("OnlyShell", "gtk"), "{msg}");
+        let (ok, msg) = install_in(
+            &h,
+            1,
+            "OnlyShell",
+            &["metacity-1/metacity-theme-3.xml"],
+            Some("gtk"),
+        );
+        assert!(
+            !ok && msg == part_missing_message("OnlyShell", "gtk"),
+            "{msg}"
+        );
         assert!(!Path::new(&format!("{themes}/OnlyShell")).exists());
         // The same theme installs in "Window frames (MATE)", but not in XFCE.
-        assert!(install_in(&h, 2, "OnlyShell", &["metacity-1/metacity-theme-3.xml"], Some("marco")).0);
-        let (ok, msg) = install_in(&h, 3, "Borderless", &["metacity-1/thumbnail.png", "gtk-2.0/gtkrc"], Some("xfwm4"));
-        assert!(!ok && msg == part_missing_message("Borderless", "xfwm4"), "{msg}");
+        assert!(
+            install_in(
+                &h,
+                2,
+                "OnlyShell",
+                &["metacity-1/metacity-theme-3.xml"],
+                Some("marco")
+            )
+            .0
+        );
+        let (ok, msg) = install_in(
+            &h,
+            3,
+            "Borderless",
+            &["metacity-1/thumbnail.png", "gtk-2.0/gtkrc"],
+            Some("xfwm4"),
+        );
+        assert!(
+            !ok && msg == part_missing_message("Borderless", "xfwm4"),
+            "{msg}"
+        );
         // From the Cinnamon section the contents are not checked — as before.
         assert!(install_in(&h, 4, "Borderless", &[], None).0);
     }
@@ -4688,10 +6483,25 @@ mod part_tests {
         let mut net = UreqConditional::gzip_up_to(MAX_TREE_BYTES);
         let r = refresh_parts(&mut net, &p, true, T0);
         assert_eq!(r.source, RefreshSource::Downloaded, "{}", r.note);
-        let gtk = r.parts.values().filter(|v| fits_section("gtk", &has_in(v))).count();
-        let marco = r.parts.values().filter(|v| fits_section("marco", &has_in(v))).count();
-        let xfwm = r.parts.values().filter(|v| fits_section("xfwm4", &has_in(v))).count();
-        eprintln!("themes {}, GTK {gtk}, Marco {marco}, xfwm4 {xfwm}", r.parts.len());
+        let gtk = r
+            .parts
+            .values()
+            .filter(|v| fits_section("gtk", &has_in(v)))
+            .count();
+        let marco = r
+            .parts
+            .values()
+            .filter(|v| fits_section("marco", &has_in(v)))
+            .count();
+        let xfwm = r
+            .parts
+            .values()
+            .filter(|v| fits_section("xfwm4", &has_in(v)))
+            .count();
+        eprintln!(
+            "themes {}, GTK {gtk}, Marco {marco}, xfwm4 {xfwm}",
+            r.parts.len()
+        );
         assert!(r.parts.len() > 50 && gtk > 20 && marco > 20 && xfwm > 5);
         let again = refresh_parts(&mut net, &p, true, T0 + 10);
         assert_eq!(again.source, RefreshSource::NotModified);
@@ -4702,12 +6512,33 @@ mod part_tests {
     fn press_applies_installed_theme_and_updates_stale_one() {
         let h = Home::new("press");
         let s = spice("Winter", 1_700_000_000);
-        let card = section_theme_item(&s, "ru_RU", "gtk", "kde", &["gtk-3.0".into(), "gtk-3.0/gtk.css".into()]);
-        assert_eq!(part_apply_name(&h.1, &card, &[s.clone()]), None, "not installed — install");
+        let card = section_theme_item(
+            &s,
+            "ru_RU",
+            "gtk",
+            "kde",
+            &["gtk-3.0".into(), "gtk-3.0/gtk.css".into()],
+        );
+        assert_eq!(
+            part_apply_name(&h.1, &card, &[s.clone()]),
+            None,
+            "not installed — install"
+        );
         assert!(install_in(&h, 0, "Winter", &["gtk-3.0/gtk.css"], Some("gtk")).0);
-        assert_eq!(part_apply_name(&h.1, &card, &[s.clone()]).as_deref(), Some("Winter"), "installed — apply");
-        let newer = Spice { last_edited: s.last_edited + 10, ..s.clone() };
-        assert_eq!(part_apply_name(&h.1, &card, &[newer]), None, "newer on the site — update");
+        assert_eq!(
+            part_apply_name(&h.1, &card, &[s.clone()]).as_deref(),
+            Some("Winter"),
+            "installed — apply"
+        );
+        let newer = Spice {
+            last_edited: s.last_edited + 10,
+            ..s.clone()
+        };
+        assert_eq!(
+            part_apply_name(&h.1, &card, &[newer]),
+            None,
+            "newer on the site — update"
+        );
         // The Cinnamon section card is not applied this way: there the installed tile
         // enables it.
         let cin = theme_item(type_for_key("theme").unwrap(), &s, "ru_RU");

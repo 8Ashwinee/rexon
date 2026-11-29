@@ -52,10 +52,7 @@ pub struct SonameDep {
 /// `>=`, `<` constraints) is `None`.
 pub fn parse_soname_dep(dep: &str) -> Option<SonameDep> {
     let (lib, value) = dep.trim().split_once('=')?;
-    if lib.is_empty()
-        || !lib.ends_with(".so")
-        || lib.ends_with(['<', '>'])
-        || !valid_pkg_name(lib)
+    if lib.is_empty() || !lib.ends_with(".so") || lib.ends_with(['<', '>']) || !valid_pkg_name(lib)
     {
         return None;
     }
@@ -117,7 +114,10 @@ pub fn si_field(stdout: &str, field: &str) -> Vec<String> {
         if inside {
             // Continuation: an indented line with no "Name :" in front.
             let continued = line.starts_with(' ')
-                && line.split_once(" : ").map(|(head, _)| head.trim().is_empty()).unwrap_or(true);
+                && line
+                    .split_once(" : ")
+                    .map(|(head, _)| head.trim().is_empty())
+                    .unwrap_or(true);
             if continued {
                 out.extend(line.split_whitespace().map(str::to_string));
                 continue;
@@ -167,9 +167,10 @@ pub fn classify(
     for dep in unsatisfied {
         let want = parse_soname_dep(dep)?;
         let (provider, provides) = provider_of(&want.lib)?;
-        let have = provides.iter().filter_map(|p| parse_soname_dep(p)).find(|p| {
-            p.lib == want.lib && p.bits == want.bits
-        })?;
+        let have = provides
+            .iter()
+            .filter_map(|p| parse_soname_dep(p))
+            .find(|p| p.lib == want.lib && p.bits == want.bits)?;
         if have.version == want.version {
             // The same version exists and pacman still refused — this is not about
             // a rebuild; we won't guess.
@@ -226,7 +227,11 @@ fn provider_of(lib: &str, run: &dyn Fn(&Cmd) -> PreviewAnswer) -> Option<(String
     if rc != 0 {
         return None;
     }
-    let names: Vec<&str> = stdout.lines().map(str::trim).filter(|l| valid_pkg_name(l)).collect();
+    let names: Vec<&str> = stdout
+        .lines()
+        .map(str::trim)
+        .filter(|l| valid_pkg_name(l))
+        .collect();
     for name in names.iter().rev() {
         let Some((0, info, _)) = run(&info_cmd(name)) else {
             continue;
@@ -288,8 +293,11 @@ pub fn find_candidates(
             if out.iter().any(|c| c.package == owner) {
                 continue;
             }
-            let deps: Vec<String> =
-                pairs.iter().filter(|(_, by)| *by == owner).map(|(d, _)| d.clone()).collect();
+            let deps: Vec<String> = pairs
+                .iter()
+                .filter(|(_, by)| *by == owner)
+                .map(|(d, _)| d.clone())
+                .collect();
             match classify(&owner, &deps, &|lib| provider_of(lib, run)) {
                 Some(c) => out.push(c),
                 None => return Vec::new(),
@@ -380,8 +388,8 @@ use std::sync::Arc;
 
 use crate::de_progress::{STAGE_ERROR, STAGE_RAW, STAGE_WARNING};
 use crate::i18n::{tr, trf};
-use crate::system_de_exec::{cancelled_message, CancelToken, DeOpOutcome, DeOpSink};
 use crate::privilege::op::{LocalFile, PrivOp};
+use crate::system_de_exec::{cancelled_message, CancelToken, DeOpOutcome, DeOpSink};
 use crate::system_exec::RunOut;
 
 /// URL of the official Arch packaging repository for `pkgbase`.
@@ -400,7 +408,11 @@ pub fn parse_db_base(desc: &str) -> Option<String> {
     let mut lines = desc.lines();
     while let Some(line) = lines.next() {
         if line.trim() == "%BASE%" {
-            return lines.next().map(str::trim).filter(|b| valid_pkg_name(b)).map(str::to_string);
+            return lines
+                .next()
+                .map(str::trim)
+                .filter(|b| valid_pkg_name(b))
+                .map(str::to_string);
         }
     }
     None
@@ -470,7 +482,9 @@ pub fn parse_srcinfo(text: &str, carch: &str) -> Option<SrcInfo> {
 /// A dependency string that can be passed to pacman as an argument: a name
 /// and possibly a version constraint. No leading `-`, no spaces, no paths.
 fn valid_dep(dep: &str) -> bool {
-    dep.chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
+    dep.chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphanumeric())
         && dep
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "@._+:<>=-".contains(c))
@@ -480,7 +494,13 @@ fn valid_dep(dep: &str) -> bool {
 /// (compiler, fakeroot — makepkg builds nothing without them).
 pub fn build_requirements(info: &SrcInfo) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for dep in info.depends.iter().chain(&info.makedepends).map(String::as_str).chain(["base-devel"]) {
+    for dep in info
+        .depends
+        .iter()
+        .chain(&info.makedepends)
+        .map(String::as_str)
+        .chain(["base-devel"])
+    {
         if valid_dep(dep) && !out.iter().any(|d| d == dep) {
             out.push(dep.to_string());
         }
@@ -525,7 +545,9 @@ pub fn parse_deptest(rc: i32, stdout: &str) -> Option<Vec<String>> {
 /// Shallow clone of the recipe: the version tag or (`tag = None`) the latest
 /// state.
 pub fn clone_argv(url: &str, dir: &str, tag: Option<&str>) -> Vec<String> {
-    let mut argv: Vec<String> = ["git", "clone", "--quiet", "--depth", "1"].map(String::from).to_vec();
+    let mut argv: Vec<String> = ["git", "clone", "--quiet", "--depth", "1"]
+        .map(String::from)
+        .to_vec();
     if let Some(tag) = tag {
         argv.extend(["--branch".to_string(), tag.to_string()]);
     }
@@ -535,7 +557,8 @@ pub fn clone_argv(url: &str, dir: &str, tag: Option<&str>) -> Vec<String> {
 
 /// Script for the root steps: output language is C (the log parses it),
 /// arguments come positionally, not through the script text.
-const ROOT_DEPS_SCRIPT: &str = "export LC_ALL=C; exec pacman -S --needed --noconfirm --asdeps -- \"$@\"";
+const ROOT_DEPS_SCRIPT: &str =
+    "export LC_ALL=C; exec pacman -S --needed --noconfirm --asdeps -- \"$@\"";
 ///
 /// ⛔ Since 27.11.2026 the built file is NOT handed to pacman where it lies:
 /// the rebuild folder belongs to the person, and a package swapped there after
@@ -554,9 +577,15 @@ const ROOT_SCRIPT_NAME: &str = "rexon-rebuild";
 /// Install what the build is missing — with one password prompt (without the
 /// package helper; with it — [`helper_deps_argv`]).
 pub fn deps_install_argv(missing: &[String]) -> Vec<String> {
-    let mut argv: Vec<String> = ["pkexec", "/bin/bash", "-c", ROOT_DEPS_SCRIPT, ROOT_SCRIPT_NAME]
-        .map(String::from)
-        .to_vec();
+    let mut argv: Vec<String> = [
+        "pkexec",
+        "/bin/bash",
+        "-c",
+        ROOT_DEPS_SCRIPT,
+        ROOT_SCRIPT_NAME,
+    ]
+    .map(String::from)
+    .to_vec();
     argv.extend(missing.iter().cloned());
     argv
 }
@@ -569,8 +598,15 @@ pub fn deps_install_argv(missing: &[String]) -> Vec<String> {
 /// replaced (`--ask=4`, see [`RecipeEdit::replace_conflicts`]).
 pub fn install_argv(file: &str, sha256: &str, build_only: &[String], replace: bool) -> Vec<String> {
     let ask = if replace { " --ask=4" } else { "" };
-    let script = format!("{ROOT_INSTALL_COPY}pacman -U --noconfirm{ask} -- \"$c\"{ROOT_INSTALL_TAIL}");
-    let mut argv: Vec<String> = vec!["pkexec".into(), "/bin/bash".into(), "-c".into(), script, ROOT_SCRIPT_NAME.into()];
+    let script =
+        format!("{ROOT_INSTALL_COPY}pacman -U --noconfirm{ask} -- \"$c\"{ROOT_INSTALL_TAIL}");
+    let mut argv: Vec<String> = vec![
+        "pkexec".into(),
+        "/bin/bash".into(),
+        "-c".into(),
+        script,
+        ROOT_SCRIPT_NAME.into(),
+    ];
     argv.push(file.to_string());
     argv.push(sha256.to_string());
     argv.extend(build_only.iter().cloned());
@@ -613,10 +649,21 @@ pub fn helper_deps_argv(helper: &[String], missing: &[String]) -> Vec<String> {
 /// The built file and removal of build packages — through the package helper
 /// (`install-built`). The helper accepts the file only from the caller's
 /// rebuild directory ([`rebuild_root`]).
-pub fn helper_install_argv(helper: &[String], file: &str, build_only: &[String], replace: bool) -> Vec<String> {
+pub fn helper_install_argv(
+    helper: &[String],
+    file: &str,
+    build_only: &[String],
+    replace: bool,
+) -> Vec<String> {
     let mut argv = helper.to_vec();
     argv.extend(
-        ["arch", "install-built", if replace { "replace" } else { "plain" }, file].map(String::from),
+        [
+            "arch",
+            "install-built",
+            if replace { "replace" } else { "plain" },
+            file,
+        ]
+        .map(String::from),
     );
     argv.extend(build_only.iter().cloned());
     argv
@@ -700,8 +747,15 @@ pub fn build_argv(dir: &str, pkgbase: &str, slice: bool) -> Vec<String> {
     let mut argv: Vec<String> = Vec::new();
     if slice {
         argv.extend(
-            ["systemd-run", "--user", "--scope", "--quiet", &format!("--slice={BUILD_SLICE}"), "--"]
-                .map(String::from),
+            [
+                "systemd-run",
+                "--user",
+                "--scope",
+                "--quiet",
+                &format!("--slice={BUILD_SLICE}"),
+                "--",
+            ]
+            .map(String::from),
         );
     }
     argv.extend([
@@ -712,14 +766,27 @@ pub fn build_argv(dir: &str, pkgbase: &str, slice: bool) -> Vec<String> {
     ]);
     argv.extend(
         [
-            "nice", "-n", "19", "ionice", "-c", "3", "makepkg", "-D", dir, "-f", "-C",
-            "--nocheck", "--noconfirm", "--noprogressbar",
+            "nice",
+            "-n",
+            "19",
+            "ionice",
+            "-c",
+            "3",
+            "makepkg",
+            "-D",
+            dir,
+            "-f",
+            "-C",
+            "--nocheck",
+            "--noconfirm",
+            "--noprogressbar",
         ]
         .map(String::from),
     );
     // pkgbase name by pacman rules: not starting with a dash/dot (otherwise
     // a compiler flag can't be built from the name).
-    let base_ok = valid_pkg_name(pkgbase) && pkgbase.starts_with(|c: char| c.is_ascii_alphanumeric());
+    let base_ok =
+        valid_pkg_name(pkgbase) && pkgbase.starts_with(|c: char| c.is_ascii_alphanumeric());
     if !dir.contains(char::is_whitespace) && base_ok {
         let map = format!("-ffile-prefix-map={dir}/src={DEBUG_SRC_ROOT}/{pkgbase}");
         argv.push(format!("CFLAGS+= {map}"));
@@ -744,17 +811,19 @@ pub fn packagelist_argv(dir: &str) -> Vec<String> {
 /// the form `<pkgname>-<version>-<release>-<arch>.pkg.tar.*`. Debug ones
 /// (`<pkgname>-debug-…`) and recipe siblings are not taken.
 pub fn pick_package_file(list: &str, pkgname: &str) -> Option<String> {
-    list.lines().map(str::trim).find(|path| {
-        let base = path.rsplit('/').next().unwrap_or(path);
-        let Some(rest) = base.strip_prefix(pkgname).and_then(|r| r.strip_prefix('-')) else {
-            return false;
-        };
-        let Some((stem, _)) = rest.split_once(".pkg.tar") else {
-            return false;
-        };
-        stem.split('-').count() == 3
-    })
-    .map(str::to_string)
+    list.lines()
+        .map(str::trim)
+        .find(|path| {
+            let base = path.rsplit('/').next().unwrap_or(path);
+            let Some(rest) = base.strip_prefix(pkgname).and_then(|r| r.strip_prefix('-')) else {
+                return false;
+            };
+            let Some((stem, _)) = rest.split_once(".pkg.tar") else {
+                return false;
+            };
+            stem.split('-').count() == 3
+        })
+        .map(str::to_string)
 }
 
 /// Why the build failed — from the makepkg log (LC_ALL=C.UTF-8, English).
@@ -837,8 +906,12 @@ fn sh_word(text: &str) -> String {
 fn valid_pkg_path(path: &str) -> bool {
     !path.is_empty()
         && !path.starts_with('/')
-        && !path.split('/').any(|s| s.is_empty() || s == "." || s == "..")
-        && path.chars().all(|c| c.is_ascii_alphanumeric() || "._+-/@".contains(c))
+        && !path
+            .split('/')
+            .any(|s| s.is_empty() || s == "." || s == "..")
+        && path
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._+-/@".contains(c))
 }
 
 /// `pkgrel` from the repository version, if the recipe is the same version:
@@ -875,7 +948,12 @@ pub fn matching_pkgrel(info: &SrcInfo, repo_version: &str) -> Option<String> {
 /// packages built from one recipe), and `pacman -U` installs them together
 /// with the package in one transaction, where the removed one is already
 /// covered by our `provides`.
-pub fn recipe_appendix(edit: &RecipeEdit, info: &SrcInfo, repo_version: &str, deferred: &[String]) -> Option<String> {
+pub fn recipe_appendix(
+    edit: &RecipeEdit,
+    info: &SrcInfo,
+    repo_version: &str,
+    deferred: &[String],
+) -> Option<String> {
     let [orig] = info.pkgnames.as_slice() else {
         return None;
     };
@@ -884,10 +962,11 @@ pub fn recipe_appendix(edit: &RecipeEdit, info: &SrcInfo, repo_version: &str, de
         || !edit.to_optdepends.iter().all(|(d, _)| valid_pkg_name(d))
         || !deferred.iter().all(|d| valid_pkg_name(d))
         || !edit.drop_files.iter().all(|p| valid_pkg_path(p))
-        || !edit
-            .add_files
-            .iter()
-            .all(|(p, mode, body)| valid_pkg_path(p) && (mode == "0644" || mode == "0755") && !body.lines().any(|l| l == HEREDOC_END))
+        || !edit.add_files.iter().all(|(p, mode, body)| {
+            valid_pkg_path(p)
+                && (mode == "0644" || mode == "0755")
+                && !body.lines().any(|l| l == HEREDOC_END)
+        })
     {
         return None;
     }
@@ -898,7 +977,10 @@ pub fn recipe_appendix(edit: &RecipeEdit, info: &SrcInfo, repo_version: &str, de
         s.push_str(&format!("pkgrel={rel}\n"));
     }
     if !edit.pkgdesc_note.is_empty() {
-        s.push_str(&format!("pkgdesc+={}\n", sh_word(&format!(" ({})", edit.pkgdesc_note))));
+        s.push_str(&format!(
+            "pkgdesc+={}\n",
+            sh_word(&format!(" ({})", edit.pkgdesc_note))
+        ));
     }
     if !edit.to_optdepends.is_empty() {
         let names: Vec<&str> = edit.to_optdepends.iter().map(|(d, _)| d.as_str()).collect();
@@ -906,24 +988,35 @@ pub fn recipe_appendix(edit: &RecipeEdit, info: &SrcInfo, repo_version: &str, de
         let pattern: Vec<String> = names.iter().map(|n| format!("{n}|{n}[\\<\\>=]*")).collect();
         s.push_str("_rexon_keep=()\n");
         s.push_str("for _rexon_dep in \"${depends[@]}\"; do\n");
-        s.push_str(&format!("  case \"$_rexon_dep\" in {}) ;; *) _rexon_keep+=(\"$_rexon_dep\") ;; esac\n", pattern.join("|")));
+        s.push_str(&format!(
+            "  case \"$_rexon_dep\" in {}) ;; *) _rexon_keep+=(\"$_rexon_dep\") ;; esac\n",
+            pattern.join("|")
+        ));
         s.push_str("done\n");
         s.push_str("depends=(\"${_rexon_keep[@]}\")\n");
         s.push_str("unset _rexon_keep _rexon_dep\n");
         for (dep, why) in &edit.to_optdepends {
-            s.push_str(&format!("optdepends+=({})\n", sh_word(&format!("{dep}: {why}"))));
+            s.push_str(&format!(
+                "optdepends+=({})\n",
+                sh_word(&format!("{dep}: {why}"))
+            ));
         }
     }
     if !deferred.is_empty() {
         s.push_str("_rexon_package_depends=(\"${depends[@]}\")\n");
         s.push_str("_rexon_keep=()\n");
         s.push_str("for _rexon_dep in \"${depends[@]}\"; do\n");
-        s.push_str(&format!("  case \"$_rexon_dep\" in {}) ;; *) _rexon_keep+=(\"$_rexon_dep\") ;; esac\n", deferred.join("|")));
+        s.push_str(&format!(
+            "  case \"$_rexon_dep\" in {}) ;; *) _rexon_keep+=(\"$_rexon_dep\") ;; esac\n",
+            deferred.join("|")
+        ));
         s.push_str("done\n");
         s.push_str("depends=(\"${_rexon_keep[@]}\")\n");
         s.push_str("unset _rexon_keep _rexon_dep\n");
     }
-    s.push_str(&format!("provides+=(\"{orig}=${{epoch:+$epoch:}}$pkgver-$pkgrel\")\n"));
+    s.push_str(&format!(
+        "provides+=(\"{orig}=${{epoch:+$epoch:}}$pkgver-$pkgrel\")\n"
+    ));
     s.push_str(&format!("conflicts+=({})\n", sh_word(orig)));
     if !edit.drop_files.is_empty() || !edit.add_files.is_empty() || !deferred.is_empty() {
         // Our package() on top of the recipe's: first the recipe installs everything
@@ -942,7 +1035,9 @@ pub fn recipe_appendix(edit: &RecipeEdit, info: &SrcInfo, repo_version: &str, de
             }
         }
         for (path, mode, body) in &edit.add_files {
-            s.push_str(&format!("  install -Dm{mode} /dev/stdin \"$pkgdir/{path}\" <<'{HEREDOC_END}'\n"));
+            s.push_str(&format!(
+                "  install -Dm{mode} /dev/stdin \"$pkgdir/{path}\" <<'{HEREDOC_END}'\n"
+            ));
             s.push_str(body);
             if !body.ends_with('\n') {
                 s.push('\n');
@@ -960,7 +1055,10 @@ pub fn recipe_appendix(edit: &RecipeEdit, info: &SrcInfo, repo_version: &str, de
 fn apply_edit_to_srcinfo(info: &mut SrcInfo, edit: &RecipeEdit) {
     let dropped = |dep: &String| {
         edit.to_optdepends.iter().any(|(d, _)| {
-            dep == d || dep.strip_prefix(d.as_str()).is_some_and(|rest| rest.starts_with(['<', '>', '=']))
+            dep == d
+                || dep
+                    .strip_prefix(d.as_str())
+                    .is_some_and(|rest| rest.starts_with(['<', '>', '=']))
         })
     };
     info.depends.retain(|d| !dropped(d));
@@ -971,12 +1069,21 @@ fn apply_edit_to_srcinfo(info: &mut SrcInfo, edit: &RecipeEdit) {
 /// edit removed. If the probe didn't answer, the dependency is not deferred
 /// (then we honestly hit the conflict at the password prompt rather than
 /// install something past the check).
-pub fn deferred_depends(missing: &[String], info: &SrcInfo, edit: &RecipeEdit, probes: &dyn Fn(&str) -> Option<String>) -> Vec<String> {
+pub fn deferred_depends(
+    missing: &[String],
+    info: &SrcInfo,
+    edit: &RecipeEdit,
+    probes: &dyn Fn(&str) -> Option<String>,
+) -> Vec<String> {
     missing
         .iter()
         .filter(|m| info.depends.contains(m) && !info.makedepends.contains(m))
         .filter(|m| {
-            probes(m).is_some_and(|out| out.lines().map(str::trim).any(|l| edit.to_optdepends.iter().any(|(d, _)| d == l)))
+            probes(m).is_some_and(|out| {
+                out.lines()
+                    .map(str::trim)
+                    .any(|l| edit.to_optdepends.iter().any(|(d, _)| d == l))
+            })
         })
         .cloned()
         .collect()
@@ -991,8 +1098,10 @@ pub fn offer_button() -> String {
 
 /// Explanation under the button.
 pub fn offer_hint() -> String {
-    tr("The official Arch recipe, built on your computer in a few minutes. \
-        When Arch releases its own rebuild, it will come with the regular update.")
+    tr(
+        "The official Arch recipe, built on your computer in a few minutes. \
+        When Arch releases its own rebuild, it will come with the regular update.",
+    )
 }
 
 /// The button was pressed, but there is nothing left to build (the system changed).
@@ -1048,13 +1157,22 @@ fn msg_version_differs(recipe: &str, repo: &str) -> String {
     )
 }
 fn msg_deps(list: &[String]) -> String {
-    trf("📦 Installing what the build needs: %1", &[&list.join(", ")])
+    trf(
+        "📦 Installing what the build needs: %1",
+        &[&list.join(", ")],
+    )
 }
 fn msg_key(fpr: &str) -> String {
-    trf("🔑 Getting the signing key %1 to check the sources…", &[&fpr])
+    trf(
+        "🔑 Getting the signing key %1 to check the sources…",
+        &[&fpr],
+    )
 }
 fn msg_build(pkg: &str) -> String {
-    trf("🔨 Building %1 — this usually takes a few minutes…", &[&pkg])
+    trf(
+        "🔨 Building %1 — this usually takes a few minutes…",
+        &[&pkg],
+    )
 }
 fn msg_install(pkg: &str) -> String {
     trf("📦 Installing the rebuilt %1…", &[&pkg])
@@ -1068,8 +1186,10 @@ fn msg_done(pkgs: &[String]) -> String {
     )
 }
 fn err_not_arch() -> String {
-    tr("Rebuilding from sources is only available on Arch Linux and its \
-        derivatives with a writable system.")
+    tr(
+        "Rebuilding from sources is only available on Arch Linux and its \
+        derivatives with a writable system.",
+    )
 }
 fn err_tools(tool: &str) -> String {
     trf(
@@ -1113,9 +1233,9 @@ fn err_build(pkg: &str, cause: &BuildFailure, tail: &[String], log: &str) -> Str
             "The downloaded sources don't match the checksums in the recipe — \
              they may have been changed on the way. Nothing was installed.",
         ),
-        BuildFailure::Signature => tr(
-            "The signature of the sources couldn't be confirmed. Nothing was installed.",
-        ),
+        BuildFailure::Signature => {
+            tr("The signature of the sources couldn't be confirmed. Nothing was installed.")
+        }
         BuildFailure::Download => tr(
             "A source file couldn't be downloaded. Check your internet connection \
              and try again.",
@@ -1132,7 +1252,10 @@ fn err_build(pkg: &str, cause: &BuildFailure, tail: &[String], log: &str) -> Str
     text
 }
 fn err_no_file(pkg: &str) -> String {
-    trf("The build finished, but the package file for %1 wasn't found.", &[&pkg])
+    trf(
+        "The build finished, but the package file for %1 wasn't found.",
+        &[&pkg],
+    )
 }
 fn err_install(pkg: &str) -> String {
     trf(
@@ -1266,7 +1389,9 @@ impl Run<'_> {
         let mut told = false;
         while paths.iter().any(|p| self.io.exists(p)) {
             if waited >= crate::system_plan::PKG_LOCK_TIMEOUT_SECS {
-                return Err(Stop::Failed(err_lock(crate::system_plan::PKG_LOCK_TIMEOUT_SECS)));
+                return Err(Stop::Failed(err_lock(
+                    crate::system_plan::PKG_LOCK_TIMEOUT_SECS,
+                )));
             }
             if !told {
                 self.emit(
@@ -1300,8 +1425,14 @@ impl Run<'_> {
         if info.rc() != Some(0) {
             return Err(Stop::Failed(err_not_in_repo(pkg)));
         }
-        let repo = si_field(&info.stdout, "Repository").into_iter().next().unwrap_or_default();
-        let version = si_field(&info.stdout, "Version").into_iter().next().unwrap_or_default();
+        let repo = si_field(&info.stdout, "Repository")
+            .into_iter()
+            .next()
+            .unwrap_or_default();
+        let version = si_field(&info.stdout, "Version")
+            .into_iter()
+            .next()
+            .unwrap_or_default();
         if !valid_pkg_name(&repo) || version.is_empty() {
             return Err(Stop::Failed(err_not_in_repo(pkg)));
         }
@@ -1325,14 +1456,22 @@ impl Run<'_> {
         // Recipe.
         let root = rebuild_root(&self.ctx.cache_dir);
         let dir = format!("{root}/{base}");
-        self.io.make_dirs(&root).map_err(|_| Stop::Failed(err_fetch(pkg)))?;
+        self.io
+            .make_dirs(&root)
+            .map_err(|_| Stop::Failed(err_fetch(pkg)))?;
         self.io.remove_tree(&dir);
         let url = packaging_url(&base);
         let tag = version_tag(&version);
-        let cloned = self.io.run(&clone_argv(&url, &dir, Some(&tag)), Some(NET_TIMEOUT_SECS), true);
+        let cloned = self.io.run(
+            &clone_argv(&url, &dir, Some(&tag)),
+            Some(NET_TIMEOUT_SECS),
+            true,
+        );
         if cloned.rc() != Some(0) {
             self.io.remove_tree(&dir);
-            let head = self.io.run(&clone_argv(&url, &dir, None), Some(NET_TIMEOUT_SECS), true);
+            let head = self
+                .io
+                .run(&clone_argv(&url, &dir, None), Some(NET_TIMEOUT_SECS), true);
             if head.rc() != Some(0) {
                 return Err(Stop::Failed(err_fetch(pkg)));
             }
@@ -1345,7 +1484,11 @@ impl Run<'_> {
             .filter(|s| s.pkgnames.iter().any(|n| n == pkg))
             .ok_or_else(|| Stop::Failed(err_recipe(pkg)))?;
         if srcinfo.version() != version {
-            self.emit(STAGE_WARNING, &msg_version_differs(&srcinfo.version(), &version), None);
+            self.emit(
+                STAGE_WARNING,
+                &msg_version_differs(&srcinfo.version(), &version),
+                None,
+            );
         }
         if let Some(edit) = edit {
             apply_edit_to_srcinfo(&mut srcinfo, edit);
@@ -1396,7 +1539,9 @@ impl Run<'_> {
             // downloading. The window's privilege session (one password for the whole
             // time the window is open); without it — the old path: the package helper,
             // otherwise `pkexec /bin/bash`.
-            let op = PrivOp::BuildDeps { names: missing.clone() };
+            let op = PrivOp::BuildDeps {
+                names: missing.clone(),
+            };
             let r = match self.io.run_priv(&op, &[], &log, self.pacman_line_sink()) {
                 Some(r) => r,
                 None => {
@@ -1404,7 +1549,12 @@ impl Run<'_> {
                         Some(helper) => helper_deps_argv(helper, &missing),
                         None => deps_install_argv(&missing),
                     };
-                    self.io.run_logged(&argv, Some(INSTALL_TIMEOUT_SECS), &log, self.pacman_line_sink())
+                    self.io.run_logged(
+                        &argv,
+                        Some(INSTALL_TIMEOUT_SECS),
+                        &log,
+                        self.pacman_line_sink(),
+                    )
                 }
             };
             if denied(r.rc()) {
@@ -1425,7 +1575,13 @@ impl Run<'_> {
                 return Err(Stop::Failed(err_key(fpr)));
             }
             let has = |io: &dyn RebuildIo| {
-                io.run(&["gpg".into(), "--list-keys".into(), fpr.clone()], None, true).rc() == Some(0)
+                io.run(
+                    &["gpg".into(), "--list-keys".into(), fpr.clone()],
+                    None,
+                    true,
+                )
+                .rc()
+                    == Some(0)
             };
             if has(self.io) {
                 continue;
@@ -1454,10 +1610,19 @@ impl Run<'_> {
         );
         if built.rc() != Some(0) {
             let text = self.io.read_text(&log).unwrap_or_default();
-            let lines: Vec<String> =
-                text.lines().map(str::trim_end).filter(|l| !l.trim().is_empty()).map(str::to_string).collect();
+            let lines: Vec<String> = text
+                .lines()
+                .map(str::trim_end)
+                .filter(|l| !l.trim().is_empty())
+                .map(str::to_string)
+                .collect();
             let tail = &lines[lines.len().saturating_sub(FAILURE_TAIL_LINES)..];
-            return Err(Stop::Failed(err_build(built_name, &build_failure(&text), tail, &log)));
+            return Err(Stop::Failed(err_build(
+                built_name,
+                &build_failure(&text),
+                tail,
+                &log,
+            )));
         }
         let list = self.io.run(&packagelist_argv(&dir), None, true);
         let file = pick_package_file(&list.stdout, built_name)
@@ -1477,12 +1642,20 @@ impl Run<'_> {
         // `remove` after the install: `install-built` removes only what `build-deps` installed.
         let (argv, then_remove) = match &self.ctx.pkg_helper {
             Some(helper) if file.starts_with(&format!("{root}/")) => (
-                helper_install_argv(helper, &file, &helper_build_only_names(&build_only_list), replace),
+                helper_install_argv(
+                    helper,
+                    &file,
+                    &helper_build_only_names(&build_only_list),
+                    replace,
+                ),
                 (!edit_remove.is_empty()).then(|| helper_remove_argv(helper, &edit_remove)),
             ),
             _ => {
                 // The sum of what lies there now — root accepts only a copy with it.
-                let sum = self.io.sha256(&file).ok_or_else(|| Stop::Failed(err_no_file(built_name)))?;
+                let sum = self
+                    .io
+                    .sha256(&file)
+                    .ok_or_else(|| Stop::Failed(err_no_file(built_name)))?;
                 (install_argv(&file, &sum, &remove_after, replace), None)
             }
         };
@@ -1492,21 +1665,36 @@ impl Run<'_> {
         // helper — it takes the old path, as above.
         let via_session = if file.starts_with(&format!("{root}/")) {
             let op = PrivOp::InstallBuilt {
-                package: LocalFile { slot: 0, label: file.clone() },
+                package: LocalFile {
+                    slot: 0,
+                    label: file.clone(),
+                },
                 build_only: helper_build_only_names(&build_only_list),
                 replace,
             };
-            self.io.run_priv(&op, std::slice::from_ref(&file), &install_log, self.pacman_line_sink())
+            self.io.run_priv(
+                &op,
+                std::slice::from_ref(&file),
+                &install_log,
+                self.pacman_line_sink(),
+            )
         } else {
             None
         };
         let session_used = via_session.is_some();
         let r = match via_session {
             Some(r) => r,
-            None => self.io.run_logged(&argv, Some(INSTALL_TIMEOUT_SECS), &install_log, self.pacman_line_sink()),
+            None => self.io.run_logged(
+                &argv,
+                Some(INSTALL_TIMEOUT_SECS),
+                &install_log,
+                self.pacman_line_sink(),
+            ),
         };
         if denied(r.rc()) {
-            return Err(Stop::Failed(self.denied_message(&format!("sudo pacman -U {file}"))));
+            return Err(Stop::Failed(
+                self.denied_message(&format!("sudo pacman -U {file}")),
+            ));
         }
         if r.rc() != Some(0) {
             return Err(Stop::Failed(err_install(built_name)));
@@ -1514,13 +1702,25 @@ impl Run<'_> {
         // Not removed — as with the old path, not an error: the built package is installed.
         let remove_log = format!("{root}/{base}-remove.log");
         if session_used && !edit_remove.is_empty() {
-            let op = PrivOp::PkgRemove { family: PkgFamily::Arch, packages: edit_remove.clone() };
-            if self.io.run_priv(&op, &[], &remove_log, self.pacman_line_sink()).is_some() {
+            let op = PrivOp::PkgRemove {
+                family: PkgFamily::Arch,
+                packages: edit_remove.clone(),
+            };
+            if self
+                .io
+                .run_priv(&op, &[], &remove_log, self.pacman_line_sink())
+                .is_some()
+            {
                 return Ok(());
             }
         }
         if let Some(argv) = then_remove {
-            let _ = self.io.run_logged(&argv, Some(INSTALL_TIMEOUT_SECS), &remove_log, self.pacman_line_sink());
+            let _ = self.io.run_logged(
+                &argv,
+                Some(INSTALL_TIMEOUT_SECS),
+                &remove_log,
+                self.pacman_line_sink(),
+            );
         }
         Ok(())
     }
@@ -1534,7 +1734,8 @@ pub fn rebuild_with(
     ctx: &RebuildCtx,
     packages: &[String],
 ) -> DeOpOutcome {
-    let jobs: Vec<(String, Option<RecipeEdit>)> = packages.iter().map(|p| (p.clone(), None)).collect();
+    let jobs: Vec<(String, Option<RecipeEdit>)> =
+        packages.iter().map(|p| (p.clone(), None)).collect();
     rebuild_jobs(io, sink, cancel, ctx, &jobs, msg_done(packages))
 }
 
@@ -1549,7 +1750,14 @@ pub fn rebuild_edited_with(
     edit: &RecipeEdit,
     done: String,
 ) -> DeOpOutcome {
-    rebuild_jobs(io, sink, cancel, ctx, &[(pkg.to_string(), Some(edit.clone()))], done)
+    rebuild_jobs(
+        io,
+        sink,
+        cancel,
+        ctx,
+        &[(pkg.to_string(), Some(edit.clone()))],
+        done,
+    )
 }
 
 fn rebuild_jobs(
@@ -1658,7 +1866,9 @@ impl RebuildIo for LiveRebuildIo {
     }
 
     fn sha256(&self, path: &str) -> Option<String> {
-        std::fs::read(path).ok().map(|b| crate::installer_exec::sha256_hex(&b))
+        std::fs::read(path)
+            .ok()
+            .map(|b| crate::installer_exec::sha256_hex(&b))
     }
     fn read_text(&self, path: &str) -> Option<String> {
         std::fs::read_to_string(path).ok()
@@ -1717,7 +1927,9 @@ pub fn rebuild_ctx_live() -> Result<RebuildCtx, String> {
     if distro.family_live() != PkgFamily::Arch
         || distro.is_immutable()
         || distro.is_steamos()
-        || crate::distro_compat::SteamOsBlock::Desktops.live().is_some()
+        || crate::distro_compat::SteamOsBlock::Desktops
+            .live()
+            .is_some()
     {
         return Err(err_not_arch());
     }
@@ -1760,7 +1972,11 @@ pub fn refuse(sink: &Arc<dyn DeOpSink>, message: String) -> DeOpOutcome {
 
 /// Rebuild on a live machine: refusal on non-Arch and immutable systems
 /// — before the first side effect.
-pub fn rebuild_live(sink: Arc<dyn DeOpSink>, cancel: CancelToken, packages: &[String]) -> DeOpOutcome {
+pub fn rebuild_live(
+    sink: Arc<dyn DeOpSink>,
+    cancel: CancelToken,
+    packages: &[String],
+) -> DeOpOutcome {
     match rebuild_ctx_live() {
         Ok(ctx) => rebuild_with(&LiveRebuildIo::new(), sink, &cancel, &ctx, packages),
         Err(message) => refuse(&sink, message),
@@ -1789,7 +2005,9 @@ Depends On      : cairo  dconf  glib2  glibc  gtk3\n\
 Optional Deps   : None\n\
 Conflicts With  : None\n";
 
-    fn answers(table: Vec<(String, (i32, &'static str, &'static str))>) -> impl Fn(&Cmd) -> PreviewAnswer {
+    fn answers(
+        table: Vec<(String, (i32, &'static str, &'static str))>,
+    ) -> impl Fn(&Cmd) -> PreviewAnswer {
         move |cmd: &Cmd| {
             let key = cmd.argv.join(" ");
             table
@@ -1815,7 +2033,10 @@ Conflicts With  : None\n";
                 bits: "64".into()
             })
         );
-        assert_eq!(parse_soname_dep("libfoo.so=1.2-32").map(|d| d.version), Some("1.2".into()));
+        assert_eq!(
+            parse_soname_dep("libfoo.so=1.2-32").map(|d| d.version),
+            Some("1.2".into())
+        );
         for plain in [
             "evolution-data-server",
             "glib2>=2.80",
@@ -1834,8 +2055,14 @@ Conflicts With  : None\n";
         assert_eq!(
             parse_unsatisfied(PROBE_SWITCHBOARD),
             vec![
-                ("libcamel-1.2.so=67-64".to_string(), "switchboard-plug-online-accounts".to_string()),
-                ("libedataserver-1.2.so=27-64".to_string(), "switchboard-plug-online-accounts".to_string()),
+                (
+                    "libcamel-1.2.so=67-64".to_string(),
+                    "switchboard-plug-online-accounts".to_string()
+                ),
+                (
+                    "libedataserver-1.2.so=27-64".to_string(),
+                    "switchboard-plug-online-accounts".to_string()
+                ),
             ]
         );
         assert!(parse_unsatisfied("error: target not found: nosuchpkg\n").is_empty());
@@ -1848,16 +2075,28 @@ Conflicts With  : None\n";
         assert_eq!(provides[0], "libcamel-1.2.so=68-64");
         assert!(si_field(SI_EDS, "Optional Deps").is_empty());
         let wrapped = "Provides        : liba.so=1-64\n                  libb.so=2-64\nDepends On      : glibc\n";
-        assert_eq!(si_field(wrapped, "Provides"), vec!["liba.so=1-64", "libb.so=2-64"]);
+        assert_eq!(
+            si_field(wrapped, "Provides"),
+            vec!["liba.so=1-64", "libb.so=2-64"]
+        );
     }
 
     #[test]
     fn pantheon_plug_waits_for_rebuild_against_new_eds() {
         let run = answers(vec![
-            (probe("switchboard-plug-online-accounts"), (1, "", PROBE_SWITCHBOARD)),
+            (
+                probe("switchboard-plug-online-accounts"),
+                (1, "", PROBE_SWITCHBOARD),
+            ),
             (probe("libcamel-1.2.so"), (0, "evolution-data-server\n", "")),
-            (probe("libedataserver-1.2.so"), (0, "evolution-data-server\n", "")),
-            ("pacman -Si evolution-data-server".to_string(), (0, SI_EDS, "")),
+            (
+                probe("libedataserver-1.2.so"),
+                (0, "evolution-data-server\n", ""),
+            ),
+            (
+                "pacman -Si evolution-data-server".to_string(),
+                (0, SI_EDS, ""),
+            ),
         ]);
         let found = find_candidates(
             PkgFamily::Arch,
@@ -1892,32 +2131,54 @@ Conflicts With  : None\n";
         // The library is not in the repository at all: a rebuild would fail on it too.
         let out = ":: unable to satisfy dependency 'libgone.so=3-64' required by foo\n";
         let run = answers(vec![
-            ("pacman -Sp --noconfirm --print-format %n foo".to_string(), (1, out, "")),
-            ("pacman -Sp --noconfirm --print-format %n libgone.so".to_string(), (1, "", "error: target not found: libgone.so\n")),
+            (
+                "pacman -Sp --noconfirm --print-format %n foo".to_string(),
+                (1, out, ""),
+            ),
+            (
+                "pacman -Sp --noconfirm --print-format %n libgone.so".to_string(),
+                (1, "", "error: target not found: libgone.so\n"),
+            ),
         ]);
         assert!(find_candidates(PkgFamily::Arch, false, &["foo".to_string()], &run).is_empty());
 
         // An ordinary (non-library) dependency that is missing.
         let out = ":: unable to satisfy dependency 'python-gone' required by foo\n";
-        let run = answers(vec![("pacman -Sp --noconfirm --print-format %n foo".to_string(), (1, out, ""))]);
+        let run = answers(vec![(
+            "pacman -Sp --noconfirm --print-format %n foo".to_string(),
+            (1, out, ""),
+        )]);
         assert!(find_candidates(PkgFamily::Arch, false, &["foo".to_string()], &run).is_empty());
 
         // One dependency is curable, the other isn't — no button.
         let out = ":: unable to satisfy dependency 'libcamel-1.2.so=67-64' required by foo\n\
                    :: unable to satisfy dependency 'python-gone' required by foo\n";
         let run = answers(vec![
-            ("pacman -Sp --noconfirm --print-format %n foo".to_string(), (1, out, "")),
+            (
+                "pacman -Sp --noconfirm --print-format %n foo".to_string(),
+                (1, out, ""),
+            ),
             (probe("libcamel-1.2.so"), (0, "evolution-data-server\n", "")),
-            ("pacman -Si evolution-data-server".to_string(), (0, SI_EDS, "")),
+            (
+                "pacman -Si evolution-data-server".to_string(),
+                (0, SI_EDS, ""),
+            ),
         ]);
         assert!(find_candidates(PkgFamily::Arch, false, &["foo".to_string()], &run).is_empty());
     }
 
     #[test]
     fn same_version_or_other_bits_is_not_a_rebuild_case() {
-        let provider = |_: &str| Some(("eds".to_string(), vec!["libcamel-1.2.so=68-64".to_string()]));
-        assert_eq!(classify("foo", &["libcamel-1.2.so=68-64".to_string()], &provider), None);
-        assert_eq!(classify("foo", &["libcamel-1.2.so=67-32".to_string()], &provider), None);
+        let provider =
+            |_: &str| Some(("eds".to_string(), vec!["libcamel-1.2.so=68-64".to_string()]));
+        assert_eq!(
+            classify("foo", &["libcamel-1.2.so=68-64".to_string()], &provider),
+            None
+        );
+        assert_eq!(
+            classify("foo", &["libcamel-1.2.so=67-32".to_string()], &provider),
+            None
+        );
         assert!(classify("foo", &["libcamel-1.2.so=67-64".to_string()], &provider).is_some());
         assert_eq!(classify("foo", &[], &provider), None);
     }
@@ -1926,13 +2187,33 @@ Conflicts With  : None\n";
     fn deeper_breakage_names_the_dependency_as_candidate() {
         let out = ":: unable to satisfy dependency 'libcamel-1.2.so=67-64' required by plug\n";
         let run = answers(vec![
-            ("pacman -Sp --noconfirm --print-format %n pantheon-settings".to_string(), (1, out, "")),
-            (probe("libcamel-1.2.so"), (0, "nss\nevolution-data-server\n", "")),
-            ("pacman -Si nss".to_string(), (0, "Name            : nss\nProvides        : None\n", "")),
-            ("pacman -Si evolution-data-server".to_string(), (0, SI_EDS, "")),
+            (
+                "pacman -Sp --noconfirm --print-format %n pantheon-settings".to_string(),
+                (1, out, ""),
+            ),
+            (
+                probe("libcamel-1.2.so"),
+                (0, "nss\nevolution-data-server\n", ""),
+            ),
+            (
+                "pacman -Si nss".to_string(),
+                (0, "Name            : nss\nProvides        : None\n", ""),
+            ),
+            (
+                "pacman -Si evolution-data-server".to_string(),
+                (0, SI_EDS, ""),
+            ),
         ]);
-        let found = find_candidates(PkgFamily::Arch, false, &["pantheon-settings".to_string()], &run);
-        assert_eq!(found.iter().map(|c| c.package.as_str()).collect::<Vec<_>>(), vec!["plug"]);
+        let found = find_candidates(
+            PkgFamily::Arch,
+            false,
+            &["pantheon-settings".to_string()],
+            &run,
+        );
+        assert_eq!(
+            found.iter().map(|c| c.package.as_str()).collect::<Vec<_>>(),
+            vec!["plug"]
+        );
     }
 
     #[test]
@@ -1945,7 +2226,10 @@ Conflicts With  : None\n";
 
     #[test]
     fn installable_package_is_not_a_candidate() {
-        let run = answers(vec![("pacman -Sp --noconfirm --print-format %n foo".to_string(), (0, "foo\n", ""))]);
+        let run = answers(vec![(
+            "pacman -Sp --noconfirm --print-format %n foo".to_string(),
+            (0, "foo\n", ""),
+        )]);
         assert!(find_candidates(PkgFamily::Arch, false, &["foo".to_string()], &run).is_empty());
     }
 }
@@ -1994,7 +2278,11 @@ pkgname = switchboard-plug-online-accounts\n";
 
     fn out(rc: i32, stdout: &str) -> RunOut {
         RunOut {
-            outcome: if rc == 0 { RunOutcome::Ok } else { RunOutcome::Failed },
+            outcome: if rc == 0 {
+                RunOutcome::Ok
+            } else {
+                RunOutcome::Failed
+            },
             returncode: Some(rc),
             stdout: stdout.to_string(),
             stderr: String::new(),
@@ -2039,7 +2327,13 @@ pkgname = switchboard-plug-online-accounts\n";
         fn run(&self, argv: &[String], _: Option<u64>, _: bool) -> RunOut {
             self.reply(argv)
         }
-        fn run_logged(&self, argv: &[String], timeout: Option<u64>, _: &str, line: Arc<dyn Fn(&str) + Send + Sync>) -> RunOut {
+        fn run_logged(
+            &self,
+            argv: &[String],
+            timeout: Option<u64>,
+            _: &str,
+            line: Arc<dyn Fn(&str) + Send + Sync>,
+        ) -> RunOut {
             self.timeouts.borrow_mut().push((argv.join(" "), timeout));
             let r = self.reply(argv);
             line("строка журнала");
@@ -2056,7 +2350,9 @@ pkgname = switchboard-plug-online-accounts\n";
             if !self.files.contains_key(path) {
                 return Err("нет файла".into());
             }
-            self.appended.borrow_mut().push((path.to_string(), text.to_string()));
+            self.appended
+                .borrow_mut()
+                .push((path.to_string(), text.to_string()));
             Ok(())
         }
         fn exists(&self, path: &str) -> bool {
@@ -2073,11 +2369,19 @@ pkgname = switchboard-plug-online-accounts\n";
             vec!["/var/lib/pacman/db.lck".to_string()]
         }
         fn sleep_secs(&self, _: u64) {}
-        fn run_priv(&self, op: &PrivOp, files: &[String], _: &str, line: Arc<dyn Fn(&str) + Send + Sync>) -> Option<RunOut> {
+        fn run_priv(
+            &self,
+            op: &PrivOp,
+            files: &[String],
+            _: &str,
+            line: Arc<dyn Fn(&str) + Send + Sync>,
+        ) -> Option<RunOut> {
             if !self.session {
                 return None;
             }
-            self.priv_ops.borrow_mut().push((op.clone(), files.to_vec()));
+            self.priv_ops
+                .borrow_mut()
+                .push((op.clone(), files.to_vec()));
             line("строка помощника");
             Some(out(0, ""))
         }
@@ -2091,7 +2395,10 @@ pkgname = switchboard-plug-online-accounts\n";
 
     impl DeOpSink for Sink {
         fn progress(&self, stage: &str, message: &str, _: Option<f64>) {
-            self.0.lock().unwrap().push((stage.to_string(), message.to_string()));
+            self.0
+                .lock()
+                .unwrap()
+                .push((stage.to_string(), message.to_string()));
         }
         fn cancellable(&self, _: bool) {}
     }
@@ -2128,7 +2435,8 @@ pkgname = switchboard-plug-online-accounts\n";
         f.answer("tar -xOf", 0, "%FILENAME%\nx.pkg.tar.zst\n\n%NAME%\nswitchboard-plug-online-accounts\n\n%BASE%\nswitchboard-plug-online-accounts\n");
         f.answer("pacman -T", 127, "libgranite-7.so\nlibswitchboard-3.so\n");
         f.answer("env PKGDEST=", 0, PACKAGELIST);
-        f.files.insert(format!("{DIR}/.SRCINFO"), SRCINFO.to_string());
+        f.files
+            .insert(format!("{DIR}/.SRCINFO"), SRCINFO.to_string());
         f.files.insert(
             format!("{DIR}/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst"),
             String::new(),
@@ -2175,7 +2483,10 @@ pkgname = switchboard-plug-online-accounts\n";
 
     #[test]
     fn pkgbase_comes_from_sync_db_entry() {
-        assert_eq!(parse_db_base("%NAME%\nfoo-docs\n\n%BASE%\nfoo\n\n").as_deref(), Some("foo"));
+        assert_eq!(
+            parse_db_base("%NAME%\nfoo-docs\n\n%BASE%\nfoo\n\n").as_deref(),
+            Some("foo")
+        );
         assert_eq!(parse_db_base("%NAME%\nfoo\n"), None);
         assert_eq!(
             packaging_url("switchboard-plug-online-accounts"),
@@ -2187,10 +2498,16 @@ pkgname = switchboard-plug-online-accounts\n";
     fn package_file_skips_debug_and_siblings() {
         assert_eq!(
             pick_package_file(PACKAGELIST, PKG).as_deref(),
-            Some(format!("{DIR}/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst").as_str())
+            Some(
+                format!("{DIR}/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst")
+                    .as_str()
+            )
         );
         assert_eq!(pick_package_file(PACKAGELIST, "switchboard-plug"), None);
-        assert_eq!(pick_package_file("/x/foo-docs-1-1-any.pkg.tar.zst\n", "foo"), None);
+        assert_eq!(
+            pick_package_file("/x/foo-docs-1-1-any.pkg.tar.zst\n", "foo"),
+            None
+        );
         assert!(pick_package_file("/x/foo-1:2-1-any.pkg.tar.zst\n", "foo").is_some());
     }
 
@@ -2198,14 +2515,25 @@ pkgname = switchboard-plug-online-accounts\n";
     fn build_runs_as_user_in_build_slice_at_low_priority() {
         let argv = build_argv(DIR, PKG, true);
         let line = argv.join(" ");
-        assert!(line.starts_with("systemd-run --user --scope --quiet --slice=rexon-build.slice -- "));
         assert!(
-            line.contains(&format!("env LC_ALL=C.UTF-8 PKGDEST={DIR} BUILDDIR={DIR} nice -n 19 ionice -c 3 makepkg -D")),
+            line.starts_with("systemd-run --user --scope --quiet --slice=rexon-build.slice -- ")
+        );
+        assert!(
+            line.contains(&format!(
+                "env LC_ALL=C.UTF-8 PKGDEST={DIR} BUILDDIR={DIR} nice -n 19 ionice -c 3 makepkg -D"
+            )),
             "{line}"
         );
-        assert_eq!(packagelist_argv(DIR).join(" "), format!("env PKGDEST={DIR} makepkg -D {DIR} --packagelist"));
-        assert!(!argv.iter().any(|a| a == "pkexec" || a == "sudo" || a == "-s" || a == "--syncdeps"));
-        assert!(!build_argv(DIR, PKG, false).iter().any(|a| a == "systemd-run"));
+        assert_eq!(
+            packagelist_argv(DIR).join(" "),
+            format!("env PKGDEST={DIR} makepkg -D {DIR} --packagelist")
+        );
+        assert!(!argv
+            .iter()
+            .any(|a| a == "pkexec" || a == "sudo" || a == "-s" || a == "--syncdeps"));
+        assert!(!build_argv(DIR, PKG, false)
+            .iter()
+            .any(|a| a == "systemd-run"));
     }
 
     /// Build locale is UTF-8 (Qt tools stay quiet about the encoding), but not
@@ -2214,7 +2542,12 @@ pkgname = switchboard-plug-online-accounts\n";
     fn build_locale_is_utf8_but_untranslated() {
         let argv = build_argv(DIR, PKG, false);
         assert!(argv.iter().any(|a| a == "LC_ALL=C.UTF-8"), "{argv:?}");
-        assert!(!argv.iter().any(|a| a == "LC_ALL=C" || a.starts_with("LANG=")), "{argv:?}");
+        assert!(
+            !argv
+                .iter()
+                .any(|a| a == "LC_ALL=C" || a.starts_with("LANG=")),
+            "{argv:?}"
+        );
     }
 
     /// Build paths are mapped to the same place makepkg maps them with
@@ -2232,8 +2565,13 @@ pkgname = switchboard-plug-online-accounts\n";
         let pos = argv.iter().position(|a| a == "--noprogressbar").unwrap();
         assert_eq!(pos, n - 3);
         let spaced = build_argv("/home/a b/.cache/rexon/rebuild/x", "x", false);
-        assert!(!spaced.iter().any(|a| a.contains("file-prefix-map")), "{spaced:?}");
-        assert!(!build_argv(DIR, "-bad", false).iter().any(|a| a.contains("file-prefix-map")));
+        assert!(
+            !spaced.iter().any(|a| a.contains("file-prefix-map")),
+            "{spaced:?}"
+        );
+        assert!(!build_argv(DIR, "-bad", false)
+            .iter()
+            .any(|a| a.contains("file-prefix-map")));
     }
 
     /// Questions pacman answers by itself don't go to the person's log; the
@@ -2252,7 +2590,10 @@ pkgname = switchboard-plug-online-accounts\n";
             assert_eq!(pacman_log_line(hidden), None, "{hidden}");
         }
         let head = pacman_log_line(":: There are 2 providers available for gsettings-qt:").unwrap();
-        assert!(head.contains("gsettings-qt") && !head.contains("There are"), "{head}");
+        assert!(
+            head.contains("gsettings-qt") && !head.contains("There are"),
+            "{head}"
+        );
         for shown in [
             "resolving dependencies...",
             "cachyos-extra-znver4/gsettings-qt5               1.1.1-2.1             0.10 MiB       0.03 MiB",
@@ -2288,7 +2629,11 @@ pkgname = switchboard-plug-online-accounts\n";
     /// `pacman` stubbed by a function — nothing is installed).
     #[test]
     fn built_package_is_installed_from_a_checked_copy() {
-        if std::process::Command::new("bash").arg("--version").output().is_err() {
+        if std::process::Command::new("bash")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
             return;
         }
         let dir = std::env::temp_dir().join(format!("rexon_rebuild_copy_{}", std::process::id()));
@@ -2305,16 +2650,29 @@ pkgname = switchboard-plug-online-accounts\n";
                 dir.display(),
                 argv[3]
             );
-            std::process::Command::new("bash").arg("-c").arg(stub).args(&argv[4..]).output().unwrap()
+            std::process::Command::new("bash")
+                .arg("-c")
+                .arg(stub)
+                .args(&argv[4..])
+                .output()
+                .unwrap()
         };
         let ok = run(&sum);
         let text = String::from_utf8_lossy(&ok.stdout);
-        assert!(ok.status.success() && text.contains("good package") && !text.contains(&pkg.to_string_lossy().to_string()), "{text}");
+        assert!(
+            ok.status.success()
+                && text.contains("good package")
+                && !text.contains(&pkg.to_string_lossy().to_string()),
+            "{text}"
+        );
         std::fs::write(&pkg, b"evil package").unwrap();
         let bad = run(&sum);
         assert!(!bad.status.success());
         assert!(String::from_utf8_lossy(&bad.stderr).contains("checksum mismatch"));
-        assert!(!String::from_utf8_lossy(&bad.stdout).contains("pacman"), "pacman was not called");
+        assert!(
+            !String::from_utf8_lossy(&bad.stdout).contains("pacman"),
+            "pacman was not called"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2323,8 +2681,19 @@ pkgname = switchboard-plug-online-accounts\n";
         let plain = install_argv("/x/f.pkg.tar.zst", SUM, &["deepin-kwin".to_string()], false);
         let replacing = install_argv("/x/f.pkg.tar.zst", SUM, &["deepin-kwin".to_string()], true);
         assert!(!plain[3].contains("--ask"));
-        assert!(replacing[3].contains("pacman -U --noconfirm --ask=4 -- \"$c\""), "{}", replacing[3]);
-        assert_eq!(&replacing[5..], &["/x/f.pkg.tar.zst".to_string(), SUM.to_string(), "deepin-kwin".to_string()]);
+        assert!(
+            replacing[3].contains("pacman -U --noconfirm --ask=4 -- \"$c\""),
+            "{}",
+            replacing[3]
+        );
+        assert_eq!(
+            &replacing[5..],
+            &[
+                "/x/f.pkg.tar.zst".to_string(),
+                SUM.to_string(),
+                "deepin-kwin".to_string()
+            ]
+        );
     }
 
     #[test]
@@ -2334,8 +2703,16 @@ pkgname = switchboard-plug-online-accounts\n";
             deps_install_argv(&["vala".to_string()]),
             install_argv("/x/f.pkg.tar.zst", SUM, &["vala".to_string()], false),
             install_argv("/x/f.pkg.tar.zst", SUM, &[], true),
-            helper_deps_argv(&["pkexec".to_string(), HELPER.to_string()], &["vala".to_string()]),
-            helper_install_argv(&["pkexec".to_string(), HELPER.to_string()], "/x/f.pkg.tar.zst", &["vala".to_string()], true),
+            helper_deps_argv(
+                &["pkexec".to_string(), HELPER.to_string()],
+                &["vala".to_string()],
+            ),
+            helper_install_argv(
+                &["pkexec".to_string(), HELPER.to_string()],
+                "/x/f.pkg.tar.zst",
+                &["vala".to_string()],
+                true,
+            ),
             deptest_argv(&["vala".to_string()]),
             clone_argv("u", "d", Some("t")),
             packagelist_argv(DIR),
@@ -2343,10 +2720,7 @@ pkgname = switchboard-plug-online-accounts\n";
         for argv in &all {
             for a in argv {
                 for bad in ["-d", "-dd", "--nodeps", "-Udd", "-Sdd"] {
-                    assert!(
-                        !a.split_whitespace().any(|w| w == bad),
-                        "{bad} в {argv:?}"
-                    );
+                    assert!(!a.split_whitespace().any(|w| w == bad), "{bad} в {argv:?}");
                 }
             }
         }
@@ -2359,14 +2733,20 @@ pkgname = switchboard-plug-online-accounts\n";
         assert!(outcome.ok, "{outcome:?}");
         let calls = f.calls();
         let pos = |prefix: &str| {
-            calls.iter().position(|c| c.starts_with(prefix)).unwrap_or_else(|| panic!("нет {prefix}: {calls:#?}"))
+            calls
+                .iter()
+                .position(|c| c.starts_with(prefix))
+                .unwrap_or_else(|| panic!("нет {prefix}: {calls:#?}"))
         };
         assert!(calls.contains(&format!(
             "git clone --quiet --depth 1 --branch 8.0.2-3 -- {} {DIR}",
             packaging_url(PKG)
         )));
         let deps = &calls[pos("pkexec /bin/bash -c export LC_ALL=C; exec pacman -S")];
-        assert!(deps.ends_with("rexon-rebuild libgranite-7.so libswitchboard-3.so"), "{deps}");
+        assert!(
+            deps.ends_with("rexon-rebuild libgranite-7.so libswitchboard-3.so"),
+            "{deps}"
+        );
         assert!(deps.contains("--asdeps"));
         // Dependencies before the build, the build before the install.
         assert!(pos("pkexec /bin/bash -c export LC_ALL=C; exec") < pos("systemd-run"));
@@ -2377,8 +2757,13 @@ pkgname = switchboard-plug-online-accounts\n";
         // After the file — its sum taken before the prompt (the fake: of the path).
         let file = format!("{DIR}/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst");
         let sum = crate::installer_exec::sha256_hex(file.as_bytes());
-        assert!(install.ends_with(&format!("rexon-rebuild {file} {sum}")), "{install}");
-        assert!(log.iter().any(|(s, m)| s == STAGE_RAW && m == "строка журнала"));
+        assert!(
+            install.ends_with(&format!("rexon-rebuild {file} {sum}")),
+            "{install}"
+        );
+        assert!(log
+            .iter()
+            .any(|(s, m)| s == STAGE_RAW && m == "строка журнала"));
         assert!(outcome.message.contains(PKG));
     }
 
@@ -2390,8 +2775,15 @@ pkgname = switchboard-plug-online-accounts\n";
         let (outcome, _) = rebuild(&f, &CancelToken::new());
         assert!(outcome.ok);
         let timeouts = f.timeouts.borrow();
-        let root: Vec<&Option<u64>> = timeouts.iter().filter(|(c, _)| c.starts_with("pkexec")).map(|(_, t)| t).collect();
-        assert_eq!(root, vec![&Some(INSTALL_TIMEOUT_SECS), &Some(INSTALL_TIMEOUT_SECS)]);
+        let root: Vec<&Option<u64>> = timeouts
+            .iter()
+            .filter(|(c, _)| c.starts_with("pkexec"))
+            .map(|(_, t)| t)
+            .collect();
+        assert_eq!(
+            root,
+            vec![&Some(INSTALL_TIMEOUT_SECS), &Some(INSTALL_TIMEOUT_SECS)]
+        );
     }
 
     /// The package helper exists — both root steps go through it (one polkit
@@ -2403,7 +2795,13 @@ pkgname = switchboard-plug-online-accounts\n";
         f.answers.retain(|(p, _)| p != "pacman -T");
         f.answer("pacman -T", 127, "libgranite-7.so\nvala\n");
         let sink = Arc::new(Sink::default());
-        let outcome = rebuild_with(&f, sink, &CancelToken::new(), &helper_ctx(), &[PKG.to_string()]);
+        let outcome = rebuild_with(
+            &f,
+            sink,
+            &CancelToken::new(),
+            &helper_ctx(),
+            &[PKG.to_string()],
+        );
         assert!(outcome.ok, "{outcome:?}");
         let calls = f.calls();
         assert!(!calls.iter().any(|c| c.contains("/bin/bash")), "{calls:#?}");
@@ -2422,9 +2820,15 @@ pkgname = switchboard-plug-online-accounts\n";
         assert!(pos(&format!("pkexec {HELPER} arch build-deps")) < pos("systemd-run"));
         assert!(pos("systemd-run") < pos(&format!("pkexec {HELPER} arch install-built")));
         let timeouts = f.timeouts.borrow();
-        let root_t: Vec<Option<u64>> =
-            timeouts.iter().filter(|(c, _)| c.starts_with("pkexec")).map(|(_, t)| *t).collect();
-        assert_eq!(root_t, vec![Some(INSTALL_TIMEOUT_SECS), Some(INSTALL_TIMEOUT_SECS)]);
+        let root_t: Vec<Option<u64>> = timeouts
+            .iter()
+            .filter(|(c, _)| c.starts_with("pkexec"))
+            .map(|(_, t)| *t)
+            .collect();
+        assert_eq!(
+            root_t,
+            vec![Some(INSTALL_TIMEOUT_SECS), Some(INSTALL_TIMEOUT_SECS)]
+        );
     }
 
     /// A window privilege session exists: both root steps go to the session
@@ -2441,16 +2845,28 @@ pkgname = switchboard-plug-online-accounts\n";
             let sink = Arc::new(Sink::default());
             let outcome = rebuild_with(&f, sink, &CancelToken::new(), &ctx, &[PKG.to_string()]);
             assert!(outcome.ok, "{outcome:?}");
-            assert!(!f.calls().iter().any(|c| c.starts_with("pkexec")), "{:#?}", f.calls());
+            assert!(
+                !f.calls().iter().any(|c| c.starts_with("pkexec")),
+                "{:#?}",
+                f.calls()
+            );
             let file = format!("{DIR}/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst");
             let ops = f.priv_ops.borrow();
             assert_eq!(
                 ops.as_slice(),
                 [
-                    (PrivOp::BuildDeps { names: vec!["libgranite-7.so".into(), "vala".into()] }, vec![]),
+                    (
+                        PrivOp::BuildDeps {
+                            names: vec!["libgranite-7.so".into(), "vala".into()]
+                        },
+                        vec![]
+                    ),
                     (
                         PrivOp::InstallBuilt {
-                            package: LocalFile { slot: 0, label: file.clone() },
+                            package: LocalFile {
+                                slot: 0,
+                                label: file.clone()
+                            },
                             build_only: vec!["vala".into()],
                             replace: false,
                         },
@@ -2465,11 +2881,29 @@ pkgname = switchboard-plug-online-accounts\n";
     /// file and what's removed go positionally after it.
     #[test]
     fn helper_install_argv_modes() {
-        let h = ["pkexec".to_string(), HELPER.to_string(), "--lang=ru".to_string()];
+        let h = [
+            "pkexec".to_string(),
+            HELPER.to_string(),
+            "--lang=ru".to_string(),
+        ];
         let plain = helper_install_argv(&h, "/x/f.pkg.tar.zst", &[], false);
-        assert_eq!(plain.join(" "), format!("pkexec {HELPER} --lang=ru arch install-built plain /x/f.pkg.tar.zst"));
-        let replacing = helper_install_argv(&h, "/x/f.pkg.tar.zst", &["deepin-kwin".to_string()], true);
-        assert_eq!(&replacing[3..], &["arch", "install-built", "replace", "/x/f.pkg.tar.zst", "deepin-kwin"].map(String::from));
+        assert_eq!(
+            plain.join(" "),
+            format!("pkexec {HELPER} --lang=ru arch install-built plain /x/f.pkg.tar.zst")
+        );
+        let replacing =
+            helper_install_argv(&h, "/x/f.pkg.tar.zst", &["deepin-kwin".to_string()], true);
+        assert_eq!(
+            &replacing[3..],
+            &[
+                "arch",
+                "install-built",
+                "replace",
+                "/x/f.pkg.tar.zst",
+                "deepin-kwin"
+            ]
+            .map(String::from)
+        );
         assert_eq!(
             helper_deps_argv(&h, &["cmake>=3.20".to_string()]).join(" "),
             format!("pkexec {HELPER} --lang=ru arch build-deps cmake>=3.20")
@@ -2483,15 +2917,35 @@ pkgname = switchboard-plug-online-accounts\n";
     fn package_outside_rebuild_root_falls_back_to_bash() {
         let mut f = pantheon_fake();
         f.answers.retain(|(p, _)| p != "env PKGDEST=");
-        f.answer("env PKGDEST=", 0, "/home/u/packages/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst\n");
-        f.files.insert("/home/u/packages/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst".into(), String::new());
+        f.answer(
+            "env PKGDEST=",
+            0,
+            "/home/u/packages/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst\n",
+        );
+        f.files.insert(
+            "/home/u/packages/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst".into(),
+            String::new(),
+        );
         let sink = Arc::new(Sink::default());
-        let outcome = rebuild_with(&f, sink, &CancelToken::new(), &helper_ctx(), &[PKG.to_string()]);
+        let outcome = rebuild_with(
+            &f,
+            sink,
+            &CancelToken::new(),
+            &helper_ctx(),
+            &[PKG.to_string()],
+        );
         assert!(outcome.ok, "{outcome:?}");
         let calls = f.calls();
-        assert!(calls.iter().any(|c| c.starts_with(&format!("pkexec {HELPER} arch build-deps"))));
-        assert!(!calls.iter().any(|c| c.contains("install-built")), "{calls:#?}");
-        assert!(calls.iter().any(|c| c.starts_with("pkexec /bin/bash -c export LC_ALL=C; f=")));
+        assert!(calls
+            .iter()
+            .any(|c| c.starts_with(&format!("pkexec {HELPER} arch build-deps"))));
+        assert!(
+            !calls.iter().any(|c| c.contains("install-built")),
+            "{calls:#?}"
+        );
+        assert!(calls
+            .iter()
+            .any(|c| c.starts_with("pkexec /bin/bash -c export LC_ALL=C; f=")));
     }
 
     /// The helper's password dialog was closed — the same honest refusal, the
@@ -2499,12 +2953,25 @@ pkgname = switchboard-plug-online-accounts\n";
     #[test]
     fn closed_password_window_of_helper_says_so() {
         let mut f = pantheon_fake();
-        f.answers.insert(0, (format!("pkexec {HELPER} arch build-deps"), out(126, "")));
+        f.answers.insert(
+            0,
+            (format!("pkexec {HELPER} arch build-deps"), out(126, "")),
+        );
         let sink = Arc::new(Sink::default());
-        let outcome = rebuild_with(&f, sink, &CancelToken::new(), &helper_ctx(), &[PKG.to_string()]);
+        let outcome = rebuild_with(
+            &f,
+            sink,
+            &CancelToken::new(),
+            &helper_ctx(),
+            &[PKG.to_string()],
+        );
         assert!(!outcome.ok);
         // No terminal command for the person (27.11.2026): retry and enter the password.
-        assert!(!outcome.message.contains("sudo ") && outcome.message.contains("Try again"), "{}", outcome.message);
+        assert!(
+            !outcome.message.contains("sudo ") && outcome.message.contains("Try again"),
+            "{}",
+            outcome.message
+        );
         assert!(!f.calls().iter().any(|c| c.starts_with("systemd-run")));
     }
 
@@ -2519,16 +2986,28 @@ pkgname = switchboard-plug-online-accounts\n";
         let install = calls.iter().find(|c| c.contains("; f=")).unwrap();
         let file = format!("{DIR}/switchboard-plug-online-accounts-8.0.2-3-x86_64.pkg.tar.zst");
         let sum = crate::installer_exec::sha256_hex(file.as_bytes());
-        assert!(install.ends_with(&format!("{file} {sum} vala base-devel")), "{install}");
+        assert!(
+            install.ends_with(&format!("{file} {sum} vala base-devel")),
+            "{install}"
+        );
     }
 
     #[test]
     fn missing_tag_falls_back_to_latest_recipe_with_a_note() {
         let mut f = pantheon_fake();
-        f.answers.insert(0, ("git clone --quiet --depth 1 --branch".to_string(), out(128, "")));
+        f.answers.insert(
+            0,
+            (
+                "git clone --quiet --depth 1 --branch".to_string(),
+                out(128, ""),
+            ),
+        );
         let (outcome, log) = rebuild(&f, &CancelToken::new());
         assert!(outcome.ok);
-        assert!(f.calls().iter().any(|c| c.starts_with("git clone --quiet --depth 1 -- ")));
+        assert!(f
+            .calls()
+            .iter()
+            .any(|c| c.starts_with("git clone --quiet --depth 1 -- ")));
         assert!(log.iter().any(|(s, _)| s == STAGE_WARNING));
     }
 
@@ -2546,11 +3025,21 @@ pkgname = switchboard-plug-online-accounts\n";
     #[test]
     fn closed_password_window_says_so() {
         let mut f = pantheon_fake();
-        f.answers.insert(0, ("pkexec /bin/bash -c export LC_ALL=C; exec".to_string(), out(126, "")));
+        f.answers.insert(
+            0,
+            (
+                "pkexec /bin/bash -c export LC_ALL=C; exec".to_string(),
+                out(126, ""),
+            ),
+        );
         let (outcome, _) = rebuild(&f, &CancelToken::new());
         assert!(!outcome.ok);
         // No terminal command for the person (27.11.2026): retry and enter the password.
-        assert!(!outcome.message.contains("sudo ") && outcome.message.contains("Try again"), "{}", outcome.message);
+        assert!(
+            !outcome.message.contains("sudo ") && outcome.message.contains("Try again"),
+            "{}",
+            outcome.message
+        );
         assert!(!f.calls().iter().any(|c| c.starts_with("systemd-run")));
     }
 
@@ -2565,7 +3054,9 @@ pkgname = switchboard-plug-online-accounts\n";
         let (outcome, _) = rebuild(&f, &CancelToken::new());
         assert!(!outcome.ok);
         assert!(outcome.message.contains("validity check"));
-        assert!(outcome.message.contains(&format!("/home/u/.cache/rexon/rebuild/{PKG}.log")));
+        assert!(outcome
+            .message
+            .contains(&format!("/home/u/.cache/rexon/rebuild/{PKG}.log")));
         assert!(!f.calls().iter().any(|c| c.contains("; f=")));
     }
 
@@ -2575,14 +3066,21 @@ pkgname = switchboard-plug-online-accounts\n";
         let mut f = pantheon_fake();
         f.files.insert(
             format!("{DIR}/.SRCINFO"),
-            SRCINFO.replace("\tmakedepends = git\n", &format!("\tmakedepends = git\n\tvalidpgpkeys = {fpr}\n")),
+            SRCINFO.replace(
+                "\tmakedepends = git\n",
+                &format!("\tmakedepends = git\n\tvalidpgpkeys = {fpr}\n"),
+            ),
         );
-        f.files.insert(format!("{DIR}/keys/pgp/{fpr}.asc"), String::new());
-        f.answers.insert(0, (format!("gpg --list-keys {fpr}"), out(2, "")));
+        f.files
+            .insert(format!("{DIR}/keys/pgp/{fpr}.asc"), String::new());
+        f.answers
+            .insert(0, (format!("gpg --list-keys {fpr}"), out(2, "")));
         let (outcome, _) = rebuild(&f, &CancelToken::new());
         // The key never showed up — no build without verification.
         assert!(!outcome.ok);
-        assert!(f.calls().contains(&format!("gpg --import {DIR}/keys/pgp/{fpr}.asc")));
+        assert!(f
+            .calls()
+            .contains(&format!("gpg --import {DIR}/keys/pgp/{fpr}.asc")));
         assert!(!f.calls().iter().any(|c| c.starts_with("systemd-run")));
         assert!(outcome.message.contains(fpr));
     }
@@ -2600,7 +3098,10 @@ pkgname = switchboard-plug-online-accounts\n";
     #[test]
     fn deptest_answers_are_read() {
         assert_eq!(parse_deptest(0, ""), Some(vec![]));
-        assert_eq!(parse_deptest(127, "vala\nlibgee>=0.20\n"), Some(vec!["vala".into(), "libgee>=0.20".into()]));
+        assert_eq!(
+            parse_deptest(127, "vala\nlibgee>=0.20\n"),
+            Some(vec!["vala".into(), "libgee>=0.20".into()])
+        );
         assert_eq!(parse_deptest(1, "error"), None);
     }
 
@@ -2643,9 +3144,16 @@ pkgname = deepin-session\n";
         RecipeEdit {
             pkgname: "deepin-session-treeland".into(),
             pkgdesc_note: "Rexon build without deepin-kwin".into(),
-            to_optdepends: vec![("deepin-kwin".into(), "X11 session (conflicts with kwin)".into())],
+            to_optdepends: vec![(
+                "deepin-kwin".into(),
+                "X11 session (conflicts with kwin)".into(),
+            )],
             drop_files: vec!["usr/share/xsessions/deepin.desktop".into()],
-            add_files: vec![("usr/share/libalpm/scripts/check".into(), "0755".into(), "#!/bin/sh\necho 'it''s' \"$x\"\n".into())],
+            add_files: vec![(
+                "usr/share/libalpm/scripts/check".into(),
+                "0755".into(),
+                "#!/bin/sh\necho 'it''s' \"$x\"\n".into(),
+            )],
             ..RecipeEdit::default()
         }
     }
@@ -2682,7 +3190,13 @@ pkgname = deepin-session\n";
     #[test]
     fn edited_recipe_is_read_by_bash_as_intended() {
         let info = parse_srcinfo(DEEPIN_SESSION_SRCINFO, "x86_64").unwrap();
-        let appendix = recipe_appendix(&treeland_edit(), &info, "2.0.33-1.1", &["deepin-shell".to_string()]).unwrap();
+        let appendix = recipe_appendix(
+            &treeland_edit(),
+            &info,
+            "2.0.33-1.1",
+            &["deepin-shell".to_string()],
+        )
+        .unwrap();
         let dir = std::env::temp_dir().join(format!("rexon-recipe-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("PKGBUILD");
@@ -2693,10 +3207,18 @@ printf 'dep=%s\n' "${depends[@]}"; printf 'opt=%s\n' "${optdepends[@]}"
 printf 'prov=%s\n' "${provides[@]}"; printf 'conf=%s\n' "${conflicts[@]}"
 printf 'grp=%s\n' "${groups[@]}"; printf 'pkgdep=%s\n' "${_rexon_package_depends[@]}"
 declare -f package"#;
-        let out = std::process::Command::new("bash").args(["-c", script, "bash"]).arg(&path).output().unwrap();
+        let out = std::process::Command::new("bash")
+            .args(["-c", script, "bash"])
+            .arg(&path)
+            .output()
+            .unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         let text = String::from_utf8_lossy(&out.stdout);
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         let lines: Vec<&str> = text.lines().collect();
         assert!(lines.contains(&"name=deepin-session-treeland"));
         assert!(lines.contains(&"rel=1.1"));
@@ -2704,19 +3226,33 @@ declare -f package"#;
         assert!(!lines.contains(&"dep=deepin-kwin"), "{text}");
         // A deferred dependency isn't checked before the build but is recorded
         // in the package: package() returns the full list.
-        assert!(!lines.contains(&"dep=deepin-shell") && lines.contains(&"dep=bash"), "{text}");
+        assert!(
+            !lines.contains(&"dep=deepin-shell") && lines.contains(&"dep=bash"),
+            "{text}"
+        );
         assert_eq!(lines.iter().filter(|l| l.starts_with("dep=")).count(), 19);
         assert!(lines.contains(&"pkgdep=deepin-shell") && !lines.contains(&"pkgdep=deepin-kwin"));
-        assert_eq!(lines.iter().filter(|l| l.starts_with("pkgdep=")).count(), 20);
-        assert!(text.contains("depends=(\"${_rexon_package_depends[@]}\")"), "{text}");
+        assert_eq!(
+            lines.iter().filter(|l| l.starts_with("pkgdep=")).count(),
+            20
+        );
+        assert!(
+            text.contains("depends=(\"${_rexon_package_depends[@]}\")"),
+            "{text}"
+        );
         assert!(lines.contains(&"opt=deepin-kwin: X11 session (conflicts with kwin)"));
         assert!(lines.contains(&"prov=deepin-session=2.0.33-1.1"));
         assert!(lines.contains(&"conf=deepin-session"));
-        assert!(lines.contains(&"grp=deepin"), "группа остаётся — по ней снимается стол");
+        assert!(
+            lines.contains(&"grp=deepin"),
+            "группа остаётся — по ней снимается стол"
+        );
         // package(): first the Arch recipe, then removals and our own files.
         assert!(text.contains("_rexon_package_recipe"));
         assert!(text.contains("rm -f -- \"$pkgdir/usr/share/xsessions/deepin.desktop\""));
-        assert!(text.contains("install -Dm0755 /dev/stdin \"$pkgdir/usr/share/libalpm/scripts/check\""));
+        assert!(
+            text.contains("install -Dm0755 /dev/stdin \"$pkgdir/usr/share/libalpm/scripts/check\"")
+        );
     }
 
     /// Rebuild with an edit: the recipe is appended, `deepin-kwin` is requested
@@ -2735,15 +3271,28 @@ declare -f package"#;
         f.answer("pacman -T", 127, "deepin-shell\ncmake\n");
         // deepin-shell pulls deepin-session, which pulls deepin-kwin (live answer
         // in a container 20.10.2026, trimmed): it can't be installed before the build.
-        f.answer("pacman -Sp --noconfirm --print-format %n deepin-shell", 0, "deepin-session-shell\ndeepin-session\ndeepin-kwin\ndeepin-shell\n");
+        f.answer(
+            "pacman -Sp --noconfirm --print-format %n deepin-shell",
+            0,
+            "deepin-session-shell\ndeepin-session\ndeepin-kwin\ndeepin-shell\n",
+        );
         f.answer(
             "env PKGDEST=",
             0,
             &format!("{DIR}/deepin-session-treeland-2.0.33-1.1-x86_64.pkg.tar.zst\n{DIR}/deepin-session-treeland-debug-2.0.33-1.1-x86_64.pkg.tar.zst\n"),
         );
-        f.files.insert(format!("{DIR}/.SRCINFO"), DEEPIN_SESSION_SRCINFO.to_string());
-        f.files.insert(format!("{DIR}/PKGBUILD"), DEEPIN_SESSION_PKGBUILD.to_string());
-        f.files.insert(format!("{DIR}/deepin-session-treeland-2.0.33-1.1-x86_64.pkg.tar.zst"), String::new());
+        f.files.insert(
+            format!("{DIR}/.SRCINFO"),
+            DEEPIN_SESSION_SRCINFO.to_string(),
+        );
+        f.files.insert(
+            format!("{DIR}/PKGBUILD"),
+            DEEPIN_SESSION_PKGBUILD.to_string(),
+        );
+        f.files.insert(
+            format!("{DIR}/deepin-session-treeland-2.0.33-1.1-x86_64.pkg.tar.zst"),
+            String::new(),
+        );
         f
     }
 
@@ -2759,9 +3308,21 @@ declare -f package"#;
             ..treeland_edit()
         };
         let sink = Arc::new(Sink::default());
-        let outcome = rebuild_edited_with(&f, sink, &CancelToken::new(), &helper_ctx(), "deepin-session", &edit, "готово".into());
+        let outcome = rebuild_edited_with(
+            &f,
+            sink,
+            &CancelToken::new(),
+            &helper_ctx(),
+            "deepin-session",
+            &edit,
+            "готово".into(),
+        );
         assert!(outcome.ok, "{outcome:?}");
-        let root: Vec<String> = f.calls().into_iter().filter(|c| c.starts_with("pkexec")).collect();
+        let root: Vec<String> = f
+            .calls()
+            .into_iter()
+            .filter(|c| c.starts_with("pkexec"))
+            .collect();
         assert_eq!(
             root,
             vec![
@@ -2777,8 +3338,13 @@ declare -f package"#;
 
     #[test]
     fn build_only_names_drop_version_constraints() {
-        let deps: Vec<String> = ["cmake>=3.20", "vala", "cmake", "libfoo.so=1-64"].map(String::from).to_vec();
-        assert_eq!(helper_build_only_names(&deps), ["cmake", "vala", "libfoo.so"].map(String::from).to_vec());
+        let deps: Vec<String> = ["cmake>=3.20", "vala", "cmake", "libfoo.so=1-64"]
+            .map(String::from)
+            .to_vec();
+        assert_eq!(
+            helper_build_only_names(&deps),
+            ["cmake", "vala", "libfoo.so"].map(String::from).to_vec()
+        );
     }
 
     #[test]
@@ -2786,31 +3352,60 @@ declare -f package"#;
         const DIR: &str = DEEPIN_DIR;
         let f = deepin_fake();
         let sink = Arc::new(Sink::default());
-        let outcome = rebuild_edited_with(&f, sink, &CancelToken::new(), &ctx(), "deepin-session", &treeland_edit(), "готово".into());
+        let outcome = rebuild_edited_with(
+            &f,
+            sink,
+            &CancelToken::new(),
+            &ctx(),
+            "deepin-session",
+            &treeland_edit(),
+            "готово".into(),
+        );
         assert!(outcome.ok, "{outcome:?}");
         assert_eq!(outcome.message, "готово");
         let appended = f.appended.borrow();
         assert_eq!(appended.len(), 1);
         assert_eq!(appended[0].0, format!("{DIR}/PKGBUILD"));
-        assert!(appended[0].1.contains("pkgname=deepin-session-treeland\npkgrel=1.1\n"));
+        assert!(appended[0]
+            .1
+            .contains("pkgname=deepin-session-treeland\npkgrel=1.1\n"));
         let calls = f.calls();
         let deptest = calls.iter().find(|c| c.starts_with("pacman -T")).unwrap();
         assert!(!deptest.contains("deepin-kwin"), "{deptest}");
         assert!(deptest.contains("deepin-shell"));
         let deps = calls.iter().find(|c| c.contains("exec pacman -S")).unwrap();
-        assert!(deps.ends_with("rexon-rebuild cmake"), "отложенная deepin-shell не ставится до сборки: {deps}");
-        assert!(appended[0].1.contains("in deepin-shell) ;;"), "{}", appended[0].1);
+        assert!(
+            deps.ends_with("rexon-rebuild cmake"),
+            "отложенная deepin-shell не ставится до сборки: {deps}"
+        );
+        assert!(
+            appended[0].1.contains("in deepin-shell) ;;"),
+            "{}",
+            appended[0].1
+        );
         let install = calls.iter().find(|c| c.contains("; f=")).unwrap();
         let file = format!("{DIR}/deepin-session-treeland-2.0.33-1.1-x86_64.pkg.tar.zst");
         let sum = crate::installer_exec::sha256_hex(file.as_bytes());
-        assert!(install.ends_with(&format!("{file} {sum} cmake")), "{install}");
-        assert!(!calls.iter().any(|c| c.contains("deepin-kwin")), "{calls:#?}");
+        assert!(
+            install.ends_with(&format!("{file} {sum} cmake")),
+            "{install}"
+        );
+        assert!(
+            !calls.iter().any(|c| c.contains("deepin-kwin")),
+            "{calls:#?}"
+        );
     }
 
     #[test]
     fn build_failure_causes() {
-        assert_eq!(build_failure("==> ERROR: One or more PGP signatures could not be verified!"), BuildFailure::Signature);
-        assert_eq!(build_failure("==> ERROR: Failure while downloading x"), BuildFailure::Download);
+        assert_eq!(
+            build_failure("==> ERROR: One or more PGP signatures could not be verified!"),
+            BuildFailure::Signature
+        );
+        assert_eq!(
+            build_failure("==> ERROR: Failure while downloading x"),
+            BuildFailure::Download
+        );
         assert_eq!(build_failure("error: meson failed"), BuildFailure::Other);
     }
 
@@ -2828,24 +3423,52 @@ declare -f package"#;
                 assert_ne!(argv[0], "pkexec");
                 self.0.run(argv, t, c)
             }
-            fn run_logged(&self, argv: &[String], t: Option<u64>, log: &str, line: Arc<dyn Fn(&str) + Send + Sync>) -> RunOut {
+            fn run_logged(
+                &self,
+                argv: &[String],
+                t: Option<u64>,
+                log: &str,
+                line: Arc<dyn Fn(&str) + Send + Sync>,
+            ) -> RunOut {
                 if argv[0] == "pkexec" {
                     return out(126, "");
                 }
                 self.0.run_logged(argv, t, log, line)
             }
-            fn read_text(&self, p: &str) -> Option<String> { self.0.read_text(p) }
-            fn sha256(&self, p: &str) -> Option<String> { self.0.sha256(p) }
-            fn append_text(&self, p: &str, t: &str) -> Result<(), String> { self.0.append_text(p, t) }
-            fn exists(&self, p: &str) -> bool { self.0.exists(p) }
-            fn which(&self, n: &str) -> bool { self.0.which(n) }
-            fn make_dirs(&self, p: &str) -> Result<(), String> { self.0.make_dirs(p) }
-            fn remove_tree(&self, p: &str) { self.0.remove_tree(p) }
-            fn lock_paths(&self) -> Vec<String> { self.0.lock_paths() }
-            fn sleep_secs(&self, s: u64) { self.0.sleep_secs(s) }
+            fn read_text(&self, p: &str) -> Option<String> {
+                self.0.read_text(p)
+            }
+            fn sha256(&self, p: &str) -> Option<String> {
+                self.0.sha256(p)
+            }
+            fn append_text(&self, p: &str, t: &str) -> Result<(), String> {
+                self.0.append_text(p, t)
+            }
+            fn exists(&self, p: &str) -> bool {
+                self.0.exists(p)
+            }
+            fn which(&self, n: &str) -> bool {
+                self.0.which(n)
+            }
+            fn make_dirs(&self, p: &str) -> Result<(), String> {
+                self.0.make_dirs(p)
+            }
+            fn remove_tree(&self, p: &str) {
+                self.0.remove_tree(p)
+            }
+            fn lock_paths(&self) -> Vec<String> {
+                self.0.lock_paths()
+            }
+            fn sleep_secs(&self, s: u64) {
+                self.0.sleep_secs(s)
+            }
         }
-        let cache = std::env::var("REXON_REBUILD_STAND")
-            .unwrap_or_else(|_| format!("{}/research/rebuild-stand/cache", std::env::var("HOME").unwrap()));
+        let cache = std::env::var("REXON_REBUILD_STAND").unwrap_or_else(|_| {
+            format!(
+                "{}/research/rebuild-stand/cache",
+                std::env::var("HOME").unwrap()
+            )
+        });
         let ctx = RebuildCtx {
             cache_dir: cache.clone(),
             carch: std::env::consts::ARCH.to_string(),
@@ -2854,7 +3477,13 @@ declare -f package"#;
             pkg_helper: None,
         };
         let sink = Arc::new(Sink::default());
-        let outcome = rebuild_with(&NoRoot(LiveRebuildIo::new()), sink.clone(), &CancelToken::new(), &ctx, &[PKG.to_string()]);
+        let outcome = rebuild_with(
+            &NoRoot(LiveRebuildIo::new()),
+            sink.clone(),
+            &CancelToken::new(),
+            &ctx,
+            &[PKG.to_string()],
+        );
         for (stage, message) in sink.0.lock().unwrap().iter() {
             eprintln!("[{stage}] {message}");
         }

@@ -123,7 +123,10 @@ impl DrmCard {
     }
     /// A connected built-in panel (the first one).
     pub fn connected_panel(&self) -> Option<&str> {
-        self.connectors.iter().find(|c| c.connected && is_internal_panel(&c.name)).map(|c| c.name.as_str())
+        self.connectors
+            .iter()
+            .find(|c| c.connected && is_internal_panel(&c.name))
+            .map(|c| c.name.as_str())
     }
     /// Whether there is any connected display at all.
     pub fn any_connected(&self) -> bool {
@@ -145,18 +148,26 @@ impl DrmCard {
 
 /// The built-in panel of a laptop/console: eDP, LVDS, DSI.
 pub fn is_internal_panel(connector: &str) -> bool {
-    ["eDP-", "LVDS-", "DSI-"].iter().any(|p| connector.starts_with(p))
+    ["eDP-", "LVDS-", "DSI-"]
+        .iter()
+        .any(|p| connector.starts_with(p))
 }
 
 fn parse_hex_id(text: &str) -> Option<u16> {
     let t = text.trim();
-    let t = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")).unwrap_or(t);
+    let t = t
+        .strip_prefix("0x")
+        .or_else(|| t.strip_prefix("0X"))
+        .unwrap_or(t);
     u16::from_str_radix(t, 16).ok()
 }
 
 /// `card12` → 12; `card1-eDP-1`, `renderD128` → None.
 fn card_number(name: &str) -> Option<u32> {
-    name.strip_prefix("card").filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))?.parse().ok()
+    name.strip_prefix("card")
+        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))?
+        .parse()
+        .ok()
 }
 
 /// PCI address from the device directory name (`0000:06:00.0`).
@@ -168,16 +179,24 @@ fn looks_like_pci(name: &str) -> bool {
 /// Read the cards from `/sys/class/drm` (in tests — from a substitute directory).
 /// Read-only; cards without `device/vendor` (virtual ones) are skipped.
 pub fn scan_drm(class_drm: &Path) -> Vec<DrmCard> {
-    let Ok(rd) = std::fs::read_dir(class_drm) else { return Vec::new() };
-    let names: Vec<String> = rd.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    let Ok(rd) = std::fs::read_dir(class_drm) else {
+        return Vec::new();
+    };
+    let names: Vec<String> = rd
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
     let mut cards: Vec<(u32, DrmCard)> = Vec::new();
     for name in &names {
-        let Some(num) = card_number(name) else { continue };
+        let Some(num) = card_number(name) else {
+            continue;
+        };
         let dev = class_drm.join(name).join("device");
         let read = |f: &str| std::fs::read_to_string(dev.join(f)).ok();
-        let (Some(vendor), Some(device)) =
-            (read("vendor").as_deref().and_then(parse_hex_id), read("device").as_deref().and_then(parse_hex_id))
-        else {
+        let (Some(vendor), Some(device)) = (
+            read("vendor").as_deref().and_then(parse_hex_id),
+            read("device").as_deref().and_then(parse_hex_id),
+        ) else {
             continue;
         };
         let pci = std::fs::canonicalize(&dev)
@@ -195,13 +214,26 @@ pub fn scan_drm(class_drm: &Path) -> Vec<DrmCard> {
             .filter(|c| !c.starts_with("Writeback"))
             .map(|c| Connector {
                 name: c.to_string(),
-                connected: std::fs::read_to_string(class_drm.join(format!("{prefix}{c}")).join("status"))
-                    .map(|s| s.trim() == "connected")
-                    .unwrap_or(false),
+                connected: std::fs::read_to_string(
+                    class_drm.join(format!("{prefix}{c}")).join("status"),
+                )
+                .map(|s| s.trim() == "connected")
+                .unwrap_or(false),
             })
             .collect();
         connectors.sort_by(|a, b| a.name.cmp(&b.name));
-        cards.push((num, DrmCard { card: name.clone(), pci, vendor, device, driver, boot_vga, connectors }));
+        cards.push((
+            num,
+            DrmCard {
+                card: name.clone(),
+                pci,
+                vendor,
+                device,
+                driver,
+                boot_vga,
+                connectors,
+            },
+        ));
     }
     cards.sort_by_key(|(n, _)| *n);
     cards.into_iter().map(|(_, c)| c).collect()
@@ -210,7 +242,11 @@ pub fn scan_drm(class_drm: &Path) -> Vec<DrmCard> {
 /// Parse `VULKAN_ADAPTER` the same way gamescope does (`%X:%X`): `1002:15bf`,
 /// `0x1002:0x15BF`. If it does not parse — None (gamescope then takes the first).
 pub fn parse_adapter(text: &str) -> Option<(u16, u16)> {
-    let (v, d) = text.trim().trim_matches('"').trim_matches('\'').split_once(':')?;
+    let (v, d) = text
+        .trim()
+        .trim_matches('"')
+        .trim_matches('\'')
+        .split_once(':')?;
     Some((parse_hex_id(v)?, parse_hex_id(d)?))
 }
 
@@ -313,7 +349,11 @@ impl FailReason {
 pub enum Preflight {
     Keep(KeepReason),
     /// Set `VULKAN_ADAPTER` (`replaced` — what it was, if anything).
-    Set { adapter: String, card: String, replaced: Option<String> },
+    Set {
+        adapter: String,
+        card: String,
+        replaced: Option<String>,
+    },
     Fail(FailReason),
 }
 
@@ -371,7 +411,9 @@ pub fn decide_preflight(input: &PreflightInput) -> Preflight {
     // whether there will be a picture.
     if let Some(env) = input.environment_adapter.filter(|s| !s.trim().is_empty()) {
         return match card_by_adapter(cards, env) {
-            Some(c) if !c.any_connected() => Preflight::Fail(FailReason::EnvironmentAdapterWithoutScreen(env.to_string())),
+            Some(c) if !c.any_connected() => {
+                Preflight::Fail(FailReason::EnvironmentAdapterWithoutScreen(env.to_string()))
+            }
             // There is such a card with a display — the person's choice. There is no
             // such card — gamescope will take the first; the guard decides from the
             // journal.
@@ -387,23 +429,51 @@ pub fn decide_preflight(input: &PreflightInput) -> Preflight {
     }
     let current = input.adapter.map(str::trim).filter(|s| !s.is_empty());
     match current.map(|a| (a, card_by_adapter(cards, a))) {
-        None => Preflight::Set { adapter: target_id, card: target.card.clone(), replaced: None },
-        Some((_, Some(c))) if c.vk_id() == target_id => Preflight::Keep(KeepReason::AlreadyScreenCard),
-        Some((a, Some(c))) if c.any_connected() => Preflight::Keep(KeepReason::ChosenCardHasScreen(a.to_string())),
+        None => Preflight::Set {
+            adapter: target_id,
+            card: target.card.clone(),
+            replaced: None,
+        },
+        Some((_, Some(c))) if c.vk_id() == target_id => {
+            Preflight::Keep(KeepReason::AlreadyScreenCard)
+        }
+        Some((a, Some(c))) if c.any_connected() => {
+            Preflight::Keep(KeepReason::ChosenCardHasScreen(a.to_string()))
+        }
         // A card without a display, or no such device (a typo, the MUX turned it
         // off): gamescope would be left without a display.
-        Some((a, _)) => Preflight::Set { adapter: target_id, card: target.card.clone(), replaced: Some(a.to_string()) },
+        Some((a, _)) => Preflight::Set {
+            adapter: target_id,
+            card: target.card.clone(),
+            replaced: Some(a.to_string()),
+        },
     }
 }
 
 /// What to tell the person (the unit journal / the console).
-pub fn preflight_lines(input: &PreflightInput, decision: &Preflight, hiding: &[String]) -> Vec<String> {
+pub fn preflight_lines(
+    input: &PreflightInput,
+    decision: &Preflight,
+    hiding: &[String],
+) -> Vec<String> {
     let mut out = Vec::new();
     for c in input.cards {
-        let connected: Vec<&str> = c.connectors.iter().filter(|x| x.connected).map(|x| x.name.as_str()).collect();
-        let screens = if connected.is_empty() { "-".to_string() } else { connected.join(", ") };
-        // TRANSLATORS: game mode check, one line per video card. %1 = "card1 (0000:06:00.0, 1002:15bf, amdgpu)", %2 = connected screens like "eDP-1".
-        out.push(trf("Video card %1: connected screens: %2", &[&c.describe(), &screens]));
+        let connected: Vec<&str> = c
+            .connectors
+            .iter()
+            .filter(|x| x.connected)
+            .map(|x| x.name.as_str())
+            .collect();
+        let screens = if connected.is_empty() {
+            "-".to_string()
+        } else {
+            connected.join(", ")
+        };
+        out.push(trf(
+            // TRANSLATORS: game mode check, one line per video card. %1 = "card1 (0000:06:00.0, 1002:15bf, amdgpu)", %2 = connected screens like "eDP-1".
+            "Video card %1: connected screens: %2",
+            &[&c.describe(), &screens],
+        ));
     }
     out.push(match decision {
         // TRANSLATORS: game mode check result. %1 = "1002:15bf", %2 = "card1".
@@ -483,7 +553,11 @@ pub fn classify_log(text: &str) -> OutputSignal {
     for raw in text.lines() {
         let line = strip_ansi(raw);
         if let Some(rest) = line.split("opening DRM node ").nth(1) {
-            node = Some(rest.trim().trim_matches(|c| c == '\'' || c == '"').to_string());
+            node = Some(
+                rest.trim()
+                    .trim_matches(|c| c == '\'' || c == '"')
+                    .to_string(),
+            );
         }
         if line.contains("cannot find any connected connector") {
             return OutputSignal::NoConnector { node };
@@ -497,7 +571,9 @@ pub fn classify_log(text: &str) -> OutputSignal {
             }
         }
     }
-    selected.map(OutputSignal::Selected).unwrap_or(OutputSignal::Pending)
+    selected
+        .map(OutputSignal::Selected)
+        .unwrap_or(OutputSignal::Pending)
 }
 
 /// Guard deadlines, in seconds.
@@ -513,7 +589,11 @@ pub struct Timeouts {
 
 impl Default for Timeouts {
     fn default() -> Self {
-        Timeouts { output: 20, steam: 180, slow: 600 }
+        Timeouts {
+            output: 20,
+            steam: 180,
+            slow: 600,
+        }
     }
 }
 
@@ -540,7 +620,10 @@ impl WatchFailure {
     /// Whether this is an unambiguous black screen (by the journal) rather than
     /// "loading for a long time".
     pub fn is_certain(&self) -> bool {
-        matches!(self, WatchFailure::NoConnectedOutput { .. } | WatchFailure::ModesetFailed(_))
+        matches!(
+            self,
+            WatchFailure::NoConnectedOutput { .. } | WatchFailure::ModesetFailed(_)
+        )
     }
     /// For the person.
     pub fn text(&self) -> String {
@@ -550,8 +633,10 @@ impl WatchFailure {
                 // TRANSLATORS: game mode watcher. %1 = DRM node like "/dev/dri/card2".
                 trf("gamescope opened the video card %1, which has no screen connected: the screen is black.", &[&node])
             }
-            // TRANSLATORS: game mode watcher. %1 = the gamescope log line.
-            WatchFailure::ModesetFailed(line) => trf("gamescope could not turn the screen on: %1", &[line]),
+            WatchFailure::ModesetFailed(line) => {
+                // TRANSLATORS: game mode watcher. %1 = the gamescope log line.
+                trf("gamescope could not turn the screen on: %1", &[line])
+            }
             WatchFailure::NoOutputDecision => tr("gamescope did not pick a screen in time."),
             WatchFailure::SteamNotShown => tr("Steam did not show any window in time."),
             WatchFailure::SteamNotReady => tr("Steam did not finish starting in time."),
@@ -572,17 +657,27 @@ pub enum WatchStep {
 /// Stage 1: whether a real connector was selected.
 pub fn output_step(signal: &OutputSignal, elapsed: u64, t: &Timeouts) -> WatchStep {
     match signal {
-        OutputSignal::NoConnector { node } => WatchStep::Fail(WatchFailure::NoConnectedOutput { node: node.clone() }),
+        OutputSignal::NoConnector { node } => {
+            WatchStep::Fail(WatchFailure::NoConnectedOutput { node: node.clone() })
+        }
         OutputSignal::ModesetFailed(l) => WatchStep::Fail(WatchFailure::ModesetFailed(l.clone())),
         OutputSignal::Selected(c) => WatchStep::Proceed(c.clone()),
-        OutputSignal::Pending if elapsed > t.output => WatchStep::Fail(WatchFailure::NoOutputDecision),
+        OutputSignal::Pending if elapsed > t.output => {
+            WatchStep::Fail(WatchFailure::NoOutputDecision)
+        }
         OutputSignal::Pending => WatchStep::Wait,
     }
 }
 
 /// Stage 2: whether Steam is shown. `focused_app`/`focused_window` — gamescope's
 /// root properties; `seen_window` — a focused window has already appeared.
-pub fn ready_step(elapsed: u64, focused_app: Option<u64>, focused_window: Option<u64>, seen_window: bool, t: &Timeouts) -> WatchStep {
+pub fn ready_step(
+    elapsed: u64,
+    focused_app: Option<u64>,
+    focused_window: Option<u64>,
+    seen_window: bool,
+    t: &Timeouts,
+) -> WatchStep {
     if focused_app == Some(STEAM_APPID) {
         return WatchStep::Ready;
     }
@@ -668,9 +763,14 @@ pub fn hook_script(program: &str, hook_path: &str) -> String {
 
 /// Whether the system script has the hooks we rely on.
 pub fn session_script_supported(text: &str) -> bool {
-    ["post_gamescope_start", "short_session_recover", "CLIENT_CONFIG_DIR_LOCAL", "--prefer-vk-device $VULKAN_ADAPTER"]
-        .iter()
-        .all(|n| text.contains(n))
+    [
+        "post_gamescope_start",
+        "short_session_recover",
+        "CLIENT_CONFIG_DIR_LOCAL",
+        "--prefer-vk-device $VULKAN_ADAPTER",
+    ]
+    .iter()
+    .all(|n| text.contains(n))
 }
 
 /// What to do with the script.
@@ -689,7 +789,12 @@ pub fn is_our_hook(text: &str) -> bool {
 }
 
 /// Plan: `wanted` — the guard is needed; `program` — the absolute path of the binary.
-pub fn hook_change(wanted: bool, program: Option<&str>, hook_path: &str, existing: Option<&str>) -> HookChange {
+pub fn hook_change(
+    wanted: bool,
+    program: Option<&str>,
+    hook_path: &str,
+    existing: Option<&str>,
+) -> HookChange {
     if existing.is_some_and(|e| !is_our_hook(e)) {
         return HookChange::ForeignFile;
     }
@@ -717,12 +822,19 @@ pub struct GamemodePaths {
 
 impl GamemodePaths {
     pub fn new(config_home: impl Into<PathBuf>, state_dir: impl Into<PathBuf>) -> Self {
-        Self { config_home: config_home.into(), state_dir: state_dir.into() }
+        Self {
+            config_home: config_home.into(),
+            state_dir: state_dir.into(),
+        }
     }
     pub fn live() -> Self {
         let home = std::env::var("HOME").unwrap_or_default();
-        let state = crate::utils::state_home(std::env::var("XDG_STATE_HOME").ok().as_deref(), &home);
-        Self::new(crate::utils::config_home_env(), Path::new(&state).join("rexon/gamemode"))
+        let state =
+            crate::utils::state_home(std::env::var("XDG_STATE_HOME").ok().as_deref(), &home);
+        Self::new(
+            crate::utils::config_home_env(),
+            Path::new(&state).join("rexon/gamemode"),
+        )
     }
     pub fn hook(&self) -> PathBuf {
         self.config_home.join(HOOK_REL_PATH)
@@ -738,22 +850,39 @@ impl GamemodePaths {
 }
 
 /// Apply the script plan.
-pub fn sync_hook(paths: &GamemodePaths, wanted: bool, program: Option<&str>) -> Result<HookChange, String> {
+pub fn sync_hook(
+    paths: &GamemodePaths,
+    wanted: bool,
+    program: Option<&str>,
+) -> Result<HookChange, String> {
     let path = paths.hook();
     let existing = std::fs::read_to_string(&path).ok();
-    let change = hook_change(wanted, program, &path.to_string_lossy(), existing.as_deref());
+    let change = hook_change(
+        wanted,
+        program,
+        &path.to_string_lossy(),
+        existing.as_deref(),
+    );
     match &change {
         HookChange::Nothing | HookChange::ForeignFile => {}
         HookChange::Write(text) => crate::session_guard::write_atomic(&path, text)?,
-        HookChange::Remove => std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?,
+        HookChange::Remove => {
+            std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?
+        }
     }
     Ok(change)
 }
 
 /// Append a failure to the log.
-pub fn record_failure(paths: &GamemodePaths, when: &str, code: &str, text: &str) -> Result<(), String> {
+pub fn record_failure(
+    paths: &GamemodePaths,
+    when: &str,
+    code: &str,
+    text: &str,
+) -> Result<(), String> {
     use std::io::Write;
-    std::fs::create_dir_all(&paths.state_dir).map_err(|e| format!("{}: {e}", paths.state_dir.display()))?;
+    std::fs::create_dir_all(&paths.state_dir)
+        .map_err(|e| format!("{}: {e}", paths.state_dir.display()))?;
     let path = paths.failures();
     let mut f = std::fs::OpenOptions::new()
         .create(true)
@@ -769,7 +898,10 @@ pub fn record_failure(paths: &GamemodePaths, when: &str, code: &str, text: &str)
 // ============================================================================
 
 fn now_epoch() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 fn now_stamp() -> String {
@@ -786,18 +918,32 @@ fn arg_value<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
 fn environment_d_live() -> Vec<(String, String)> {
     let home = std::env::var("HOME").unwrap_or_default();
     let mut files: Vec<PathBuf> = Vec::new();
-    for dir in [PathBuf::from("/etc/environment.d"), Path::new(&home).join(".config/environment.d")] {
+    for dir in [
+        PathBuf::from("/etc/environment.d"),
+        Path::new(&home).join(".config/environment.d"),
+    ] {
         let mut part: Vec<PathBuf> = std::fs::read_dir(&dir)
-            .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "conf")).collect())
+            .map(|rd| {
+                rd.filter_map(|e| e.ok())
+                    .map(|e| e.path())
+                    .filter(|p| p.extension().is_some_and(|x| x == "conf"))
+                    .collect()
+            })
             .unwrap_or_default();
         part.sort();
         files.extend(part);
     }
-    files.iter().filter_map(|f| std::fs::read_to_string(f).ok()).flat_map(|t| parse_env_lines(&t)).collect()
+    files
+        .iter()
+        .filter_map(|f| std::fs::read_to_string(f).ok())
+        .flat_map(|t| parse_env_lines(&t))
+        .collect()
 }
 
 fn nvidia_modeset_live() -> Option<bool> {
-    std::fs::read_to_string("/sys/module/nvidia_drm/parameters/modeset").ok().map(|s| s.trim() == "Y")
+    std::fs::read_to_string("/sys/module/nvidia_drm/parameters/modeset")
+        .ok()
+        .map(|s| s.trim() == "Y")
 }
 
 /// `rexon --gamemode-preflight`: lines for the person go to stderr (the unit
@@ -805,7 +951,11 @@ fn nvidia_modeset_live() -> Option<bool> {
 pub fn preflight_route_live(dry_run: bool, out: &mut dyn FnMut(&str)) -> i32 {
     let cards = scan_drm(Path::new("/sys/class/drm"));
     let env_d = environment_d_live();
-    let env_adapter = env_d.iter().rev().find(|(k, _)| k == "VULKAN_ADAPTER").map(|(_, v)| v.clone());
+    let env_adapter = env_d
+        .iter()
+        .rev()
+        .find(|(k, _)| k == "VULKAN_ADAPTER")
+        .map(|(_, v)| v.clone());
     let mut all_env: Vec<(String, String)> = std::env::vars().collect();
     all_env.extend(env_d.iter().cloned());
     let adapter = std::env::var("VULKAN_ADAPTER").ok();
@@ -821,7 +971,12 @@ pub fn preflight_route_live(dry_run: bool, out: &mut dyn FnMut(&str)) -> i32 {
     }
     if let Preflight::Fail(r) = &decision {
         if !dry_run {
-            let _ = record_failure(&GamemodePaths::live(), &now_stamp(), r.code(), &fail_text(r));
+            let _ = record_failure(
+                &GamemodePaths::live(),
+                &now_stamp(),
+                r.code(),
+                &fail_text(r),
+            );
         }
     }
     out(&decision.machine_line());
@@ -830,7 +985,16 @@ pub fn preflight_route_live(dry_run: bool, out: &mut dyn FnMut(&str)) -> i32 {
 
 fn journal_since_live(since: u64) -> String {
     std::process::Command::new("journalctl")
-        .args(["--user", "--no-pager", "-o", "cat", "-u", &unit_name(), "--since", &format!("@{since}")])
+        .args([
+            "--user",
+            "--no-pager",
+            "-o",
+            "cat",
+            "-u",
+            &unit_name(),
+            "--since",
+            &format!("@{since}"),
+        ])
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default()
@@ -839,7 +1003,10 @@ fn journal_since_live(since: u64) -> String {
 /// `None` — no xprop or no display.
 fn root_prop_live(name: &str) -> Option<Option<u64>> {
     let display = std::env::var("DISPLAY").ok().filter(|d| !d.is_empty())?;
-    let o = std::process::Command::new("xprop").args(["-display", &display, "-root", name]).output().ok()?;
+    let o = std::process::Command::new("xprop")
+        .args(["-display", &display, "-root", name])
+        .output()
+        .ok()?;
     Some(parse_xprop_cardinal(&String::from_utf8_lossy(&o.stdout)))
 }
 
@@ -848,7 +1015,9 @@ pub fn watch_route_live(args: &[String], out: &mut dyn FnMut(&str)) -> i32 {
     let dry_run = args.iter().any(|a| a == DRY_RUN_FLAG);
     let log_file = arg_value(args, LOG_FLAG).map(PathBuf::from);
     let start = now_epoch();
-    let since = arg_value(args, SINCE_FLAG).and_then(|s| s.parse().ok()).unwrap_or(start.saturating_sub(30));
+    let since = arg_value(args, SINCE_FLAG)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(start.saturating_sub(30));
     let t = Timeouts::default();
     let paths = GamemodePaths::live();
     let read_log = || match &log_file {
@@ -868,7 +1037,9 @@ pub fn watch_route_live(args: &[String], out: &mut dyn FnMut(&str)) -> i32 {
         if end {
             // TRANSLATORS: game mode watcher, the session is being ended.
             out(&tr("Ending the game mode session: you will get back to the login screen, choose your desktop there."));
-            let _ = std::process::Command::new("systemctl").args(["--user", "stop", "--no-block", &unit_name()]).status();
+            let _ = std::process::Command::new("systemctl")
+                .args(["--user", "stop", "--no-block", &unit_name()])
+                .status();
         }
         1
     };
@@ -914,7 +1085,12 @@ pub fn watch_route_live(args: &[String], out: &mut dyn FnMut(&str)) -> i32 {
 pub fn recover_route_live(out: &mut dyn FnMut(&str)) -> i32 {
     // TRANSLATORS: game mode, five short sessions in a row.
     let text = tr("Game mode stopped right after the start five times in a row.");
-    let _ = record_failure(&GamemodePaths::live(), &now_stamp(), "short-sessions", &text);
+    let _ = record_failure(
+        &GamemodePaths::live(),
+        &now_stamp(),
+        "short-sessions",
+        &text,
+    );
     out(&format!("rexon: {text}"));
     0
 }
@@ -922,9 +1098,13 @@ pub fn recover_route_live(out: &mut dyn FnMut(&str)) -> i32 {
 /// `rexon --gamemode-guard-install|--gamemode-guard-remove`.
 pub fn hook_route_live(install: bool, out: &mut dyn FnMut(&str)) -> i32 {
     let paths = GamemodePaths::live();
-    let program = std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned());
+    let program = std::env::current_exe()
+        .ok()
+        .map(|p| p.to_string_lossy().into_owned());
     if install {
-        let supported = std::fs::read_to_string(SESSION_SCRIPT).map(|t| session_script_supported(&t)).unwrap_or(false);
+        let supported = std::fs::read_to_string(SESSION_SCRIPT)
+            .map(|t| session_script_supported(&t))
+            .unwrap_or(false);
         if !supported {
             // TRANSLATORS: %1 = path of the gamescope-session-plus script.
             out(&trf("gamescope-session-plus is not installed or has changed (%1): the game mode guard can't be set up.", &[&SESSION_SCRIPT]));
@@ -933,13 +1113,19 @@ pub fn hook_route_live(install: bool, out: &mut dyn FnMut(&str)) -> i32 {
     }
     match sync_hook(&paths, install, program.as_deref()) {
         Ok(HookChange::ForeignFile) => {
-            // TRANSLATORS: %1 = path of the user's own sessions.d/steam file.
-            out(&trf("%1 is your own file: Rexon doesn't touch it.", &[&paths.hook().display()]));
+            out(&trf(
+                // TRANSLATORS: %1 = path of the user's own sessions.d/steam file.
+                "%1 is your own file: Rexon doesn't touch it.",
+                &[&paths.hook().display()],
+            ));
             1
         }
         Ok(HookChange::Write(_)) | Ok(HookChange::Nothing) if install => {
-            // TRANSLATORS: %1 = path of the file Rexon wrote.
-            out(&trf("Game mode guard is set up: %1", &[&paths.hook().display()]));
+            out(&trf(
+                // TRANSLATORS: %1 = path of the file Rexon wrote.
+                "Game mode guard is set up: %1",
+                &[&paths.hook().display()],
+            ));
             0
         }
         Ok(_) => {
@@ -982,8 +1168,12 @@ mod tests {
     struct Tmp(PathBuf);
     impl Tmp {
         fn new(tag: &str) -> Self {
-            let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-            let p = std::env::temp_dir().join(format!("rexon-gamemode-{tag}-{}-{n}", std::process::id()));
+            let n = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let p = std::env::temp_dir()
+                .join(format!("rexon-gamemode-{tag}-{}-{n}", std::process::id()));
             std::fs::create_dir_all(&p).unwrap();
             Tmp(p)
         }
@@ -1007,8 +1197,28 @@ mod tests {
         let class = t.0.join("class/drm");
         std::fs::create_dir_all(&class).unwrap();
         for (card, pci, vendor, device, driver, boot, conns) in [
-            ("card1", "0000:00:08.1/0000:06:00.0", "0x1002", "0x15bf", "amdgpu", "1", &[("eDP-1", "connected"), ("DP-1", "disconnected"), ("Writeback-1", "unknown")][..]),
-            ("card2", "0000:00:01.1/0000:01:00.0", "0x10de", "0x2820", "nvidia", "0", &[("HDMI-A-1", "disconnected")][..]),
+            (
+                "card1",
+                "0000:00:08.1/0000:06:00.0",
+                "0x1002",
+                "0x15bf",
+                "amdgpu",
+                "1",
+                &[
+                    ("eDP-1", "connected"),
+                    ("DP-1", "disconnected"),
+                    ("Writeback-1", "unknown"),
+                ][..],
+            ),
+            (
+                "card2",
+                "0000:00:01.1/0000:01:00.0",
+                "0x10de",
+                "0x2820",
+                "nvidia",
+                "0",
+                &[("HDMI-A-1", "disconnected")][..],
+            ),
         ] {
             let dev = devices.join(pci);
             put(&dev.join("vendor"), &format!("{vendor}\n"));
@@ -1020,7 +1230,10 @@ mod tests {
             std::fs::create_dir_all(class.join(card)).unwrap();
             std::os::unix::fs::symlink(&dev, class.join(card).join("device")).unwrap();
             for (c, st) in conns {
-                put(&class.join(format!("{card}-{c}")).join("status"), &format!("{st}\n"));
+                put(
+                    &class.join(format!("{card}-{c}")).join("status"),
+                    &format!("{st}\n"),
+                );
             }
         }
         // junk that is not a card
@@ -1037,16 +1250,29 @@ mod tests {
             device,
             driver: None,
             boot_vga: false,
-            connectors: conns.iter().map(|(n, c)| Connector { name: n.to_string(), connected: *c }).collect(),
+            connectors: conns
+                .iter()
+                .map(|(n, c)| Connector {
+                    name: n.to_string(),
+                    connected: *c,
+                })
+                .collect(),
         }
     }
 
     fn hybrid() -> Vec<DrmCard> {
-        vec![card("card1", 0x1002, 0x15bf, &[("eDP-1", true)]), card("card2", 0x10de, 0x2820, &[("HDMI-A-1", false)])]
+        vec![
+            card("card1", 0x1002, 0x15bf, &[("eDP-1", true)]),
+            card("card2", 0x10de, 0x2820, &[("HDMI-A-1", false)]),
+        ]
     }
 
     fn input<'a>(cards: &'a [DrmCard], adapter: Option<&'a str>) -> PreflightInput<'a> {
-        PreflightInput { cards, adapter, ..Default::default() }
+        PreflightInput {
+            cards,
+            adapter,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -1055,13 +1281,22 @@ mod tests {
         let cards = scan_drm(&owner_sysfs(&t));
         assert_eq!(cards.len(), 2);
         let amd = &cards[0];
-        assert_eq!((amd.card.as_str(), amd.pci.as_deref(), amd.vk_id().as_str()), ("card1", Some("0000:06:00.0"), "1002:15bf"));
+        assert_eq!(
+            (amd.card.as_str(), amd.pci.as_deref(), amd.vk_id().as_str()),
+            ("card1", Some("0000:06:00.0"), "1002:15bf")
+        );
         assert_eq!(amd.driver.as_deref(), Some("amdgpu"));
         assert!(amd.boot_vga);
         assert_eq!(amd.connected_panel(), Some("eDP-1"));
-        assert!(amd.connectors.iter().all(|c| !c.name.starts_with("Writeback")));
+        assert!(amd
+            .connectors
+            .iter()
+            .all(|c| !c.name.starts_with("Writeback")));
         let nv = &cards[1];
-        assert_eq!((nv.pci.as_deref(), nv.vk_id().as_str()), (Some("0000:01:00.0"), "10de:2820"));
+        assert_eq!(
+            (nv.pci.as_deref(), nv.vk_id().as_str()),
+            (Some("0000:01:00.0"), "10de:2820")
+        );
         assert!(!nv.any_connected());
         assert_eq!(screen_card(&cards).map(|c| c.card.as_str()), Some("card1"));
     }
@@ -1075,10 +1310,20 @@ mod tests {
     fn hybrid_without_adapter_gets_panel_card() {
         let cards = hybrid();
         let d = decide_preflight(&input(&cards, None));
-        assert_eq!(d, Preflight::Set { adapter: "1002:15bf".into(), card: "card1".into(), replaced: None });
+        assert_eq!(
+            d,
+            Preflight::Set {
+                adapter: "1002:15bf".into(),
+                card: "card1".into(),
+                replaced: None
+            }
+        );
         assert_eq!(d.machine_line(), "set VULKAN_ADAPTER=1002:15bf");
         // empty value = not set
-        assert_eq!(decide_preflight(&input(&cards, Some("  "))).machine_line(), "set VULKAN_ADAPTER=1002:15bf");
+        assert_eq!(
+            decide_preflight(&input(&cards, Some("  "))).machine_line(),
+            "set VULKAN_ADAPTER=1002:15bf"
+        );
     }
 
     #[test]
@@ -1087,7 +1332,11 @@ mod tests {
         for bad in ["10de:2820", "dead:beef", "ffff:0001", "не-адрес"] {
             assert_eq!(
                 decide_preflight(&input(&cards, Some(bad))),
-                Preflight::Set { adapter: "1002:15bf".into(), card: "card1".into(), replaced: Some(bad.into()) },
+                Preflight::Set {
+                    adapter: "1002:15bf".into(),
+                    card: "card1".into(),
+                    replaced: Some(bad.into())
+                },
                 "{bad}"
             );
         }
@@ -1096,7 +1345,10 @@ mod tests {
     #[test]
     fn adapter_already_right_or_users_card_with_screen_is_kept() {
         let cards = hybrid();
-        assert_eq!(decide_preflight(&input(&cards, Some("0x1002:0x15BF"))), Preflight::Keep(KeepReason::AlreadyScreenCard));
+        assert_eq!(
+            decide_preflight(&input(&cards, Some("0x1002:0x15BF"))),
+            Preflight::Keep(KeepReason::AlreadyScreenCard)
+        );
         // MUX: external monitor on NVIDIA, the person chose it themselves
         let mut cards = hybrid();
         cards[1].connectors[0].connected = true;
@@ -1109,14 +1361,23 @@ mod tests {
     #[test]
     fn single_card_and_no_cards_change_nothing() {
         let one = vec![card("card0", 0x1002, 0x1435, &[("eDP-1", true)])];
-        assert_eq!(decide_preflight(&input(&one, None)), Preflight::Keep(KeepReason::SingleCard));
-        assert_eq!(decide_preflight(&input(&[], None)), Preflight::Keep(KeepReason::NoCards));
+        assert_eq!(
+            decide_preflight(&input(&one, None)),
+            Preflight::Keep(KeepReason::SingleCard)
+        );
+        assert_eq!(
+            decide_preflight(&input(&[], None)),
+            Preflight::Keep(KeepReason::NoCards)
+        );
         assert_eq!(decide_preflight(&input(&[], None)).machine_line(), "keep");
     }
 
     #[test]
     fn no_connected_screen_anywhere_fails() {
-        let cards = vec![card("card0", 0x1002, 0x15bf, &[("eDP-1", false)]), card("card1", 0x10de, 0x2820, &[])];
+        let cards = vec![
+            card("card0", 0x1002, 0x15bf, &[("eDP-1", false)]),
+            card("card1", 0x10de, 0x2820, &[]),
+        ];
         let d = decide_preflight(&input(&cards, None));
         assert_eq!(d, Preflight::Fail(FailReason::NoConnectedOutput));
         assert_eq!(d.machine_line(), "fail no-connected-output");
@@ -1129,24 +1390,42 @@ mod tests {
         b.boot_vga = true;
         a.boot_vga = false;
         let cards = vec![a, b];
-        assert_eq!(decide_preflight(&input(&cards, None)).machine_line(), "set VULKAN_ADAPTER=1002:744c");
+        assert_eq!(
+            decide_preflight(&input(&cards, None)).machine_line(),
+            "set VULKAN_ADAPTER=1002:744c"
+        );
     }
 
     #[test]
     fn two_identical_cards_cannot_be_told_apart() {
-        let cards = vec![card("card0", 0x1002, 0x73bf, &[("eDP-1", true)]), card("card1", 0x1002, 0x73bf, &[])];
-        assert_eq!(decide_preflight(&input(&cards, None)), Preflight::Keep(KeepReason::SameIdTwice("1002:73bf".into())));
+        let cards = vec![
+            card("card0", 0x1002, 0x73bf, &[("eDP-1", true)]),
+            card("card1", 0x1002, 0x73bf, &[]),
+        ];
+        assert_eq!(
+            decide_preflight(&input(&cards, None)),
+            Preflight::Keep(KeepReason::SameIdTwice("1002:73bf".into()))
+        );
     }
 
     #[test]
     fn panel_on_nvidia_needs_modeset() {
         // MUX "discrete only": the panel is on NVIDIA
-        let cards = vec![card("card0", 0x10de, 0x2820, &[("eDP-1", true)]), card("card1", 0x1002, 0x15bf, &[])];
+        let cards = vec![
+            card("card0", 0x10de, 0x2820, &[("eDP-1", true)]),
+            card("card1", 0x1002, 0x15bf, &[]),
+        ];
         let mut i = input(&cards, None);
         i.nvidia_modeset = Some(false);
-        assert_eq!(decide_preflight(&i), Preflight::Fail(FailReason::NvidiaModesetOff));
+        assert_eq!(
+            decide_preflight(&i),
+            Preflight::Fail(FailReason::NvidiaModesetOff)
+        );
         i.nvidia_modeset = Some(true);
-        assert_eq!(decide_preflight(&i).machine_line(), "set VULKAN_ADAPTER=10de:2820");
+        assert_eq!(
+            decide_preflight(&i).machine_line(),
+            "set VULKAN_ADAPTER=10de:2820"
+        );
     }
 
     #[test]
@@ -1156,10 +1435,15 @@ mod tests {
         i.environment_adapter = Some("10de:2820");
         assert_eq!(
             decide_preflight(&i),
-            Preflight::Fail(FailReason::EnvironmentAdapterWithoutScreen("10de:2820".into()))
+            Preflight::Fail(FailReason::EnvironmentAdapterWithoutScreen(
+                "10de:2820".into()
+            ))
         );
         i.environment_adapter = Some("1002:15bf");
-        assert_eq!(decide_preflight(&i), Preflight::Keep(KeepReason::ChosenCardHasScreen("1002:15bf".into())));
+        assert_eq!(
+            decide_preflight(&i),
+            Preflight::Keep(KeepReason::ChosenCardHasScreen("1002:15bf".into()))
+        );
     }
 
     #[test]
@@ -1171,12 +1455,21 @@ mod tests {
             env,
             vec![
                 ("DRI_PRIME".to_string(), "1".to_string()),
-                ("__VK_LAYER_NV_optimus".to_string(), "NVIDIA_only".to_string()),
+                (
+                    "__VK_LAYER_NV_optimus".to_string(),
+                    "NVIDIA_only".to_string()
+                ),
                 ("VULKAN_ADAPTER".to_string(), "10de:2820".to_string()),
             ]
         );
-        assert_eq!(device_hiding_vars(&env), vec!["__VK_LAYER_NV_optimus=NVIDIA_only".to_string()]);
-        assert!(device_hiding_vars(&parse_env_lines("DRI_PRIME=1\n__NV_PRIME_RENDER_OFFLOAD=1\n")).is_empty());
+        assert_eq!(
+            device_hiding_vars(&env),
+            vec!["__VK_LAYER_NV_optimus=NVIDIA_only".to_string()]
+        );
+        assert!(device_hiding_vars(&parse_env_lines(
+            "DRI_PRIME=1\n__NV_PRIME_RENDER_OFFLOAD=1\n"
+        ))
+        .is_empty());
     }
 
     #[test]
@@ -1218,39 +1511,72 @@ mod tests {
     #[test]
     fn log_signals() {
         assert_eq!(classify_log(LOG_OK), OutputSignal::Selected("eDP-1".into()));
-        assert_eq!(classify_log(LOG_BLACK), OutputSignal::NoConnector { node: Some("/dev/dri/card2".into()) });
+        assert_eq!(
+            classify_log(LOG_BLACK),
+            OutputSignal::NoConnector {
+                node: Some("/dev/dri/card2".into())
+            }
+        );
         assert_eq!(classify_log("+ gamescope ...\n"), OutputSignal::Pending);
         assert_eq!(classify_log(""), OutputSignal::Pending);
         let modeset = format!("{LOG_OK}[gamescope] [Error] drm: We failed our modeset and have no mode to fall back to!\n");
-        assert!(matches!(classify_log(&modeset), OutputSignal::ModesetFailed(l) if l.contains("We failed our modeset")));
+        assert!(
+            matches!(classify_log(&modeset), OutputSignal::ModesetFailed(l) if l.contains("We failed our modeset"))
+        );
     }
 
     #[test]
     fn output_stage_decisions() {
         let t = Timeouts::default();
-        assert_eq!(output_step(&classify_log(LOG_OK), 3, &t), WatchStep::Proceed("eDP-1".into()));
+        assert_eq!(
+            output_step(&classify_log(LOG_OK), 3, &t),
+            WatchStep::Proceed("eDP-1".into())
+        );
         let black = output_step(&classify_log(LOG_BLACK), 1, &t);
-        assert!(matches!(&black, WatchStep::Fail(f) if f.code() == "no-connected-output" && f.is_certain()));
+        assert!(
+            matches!(&black, WatchStep::Fail(f) if f.code() == "no-connected-output" && f.is_certain())
+        );
         assert_eq!(output_step(&OutputSignal::Pending, 5, &t), WatchStep::Wait);
-        assert_eq!(output_step(&OutputSignal::Pending, 21, &t), WatchStep::Fail(WatchFailure::NoOutputDecision));
+        assert_eq!(
+            output_step(&OutputSignal::Pending, 21, &t),
+            WatchStep::Fail(WatchFailure::NoOutputDecision)
+        );
     }
 
     #[test]
     fn ready_stage_decisions() {
         let t = Timeouts::default();
-        assert_eq!(ready_step(10, Some(STEAM_APPID), Some(0x400001), false, &t), WatchStep::Ready);
+        assert_eq!(
+            ready_step(10, Some(STEAM_APPID), Some(0x400001), false, &t),
+            WatchStep::Ready
+        );
         assert_eq!(ready_step(10, None, None, false, &t), WatchStep::Wait);
-        assert_eq!(ready_step(181, None, Some(0), false, &t), WatchStep::Fail(WatchFailure::SteamNotShown));
+        assert_eq!(
+            ready_step(181, None, Some(0), false, &t),
+            WatchStep::Fail(WatchFailure::SteamNotShown)
+        );
         // there was a window (a Steam update) — wait until the ceiling
-        assert_eq!(ready_step(300, Some(0), Some(0x400001), false, &t), WatchStep::Wait);
+        assert_eq!(
+            ready_step(300, Some(0), Some(0x400001), false, &t),
+            WatchStep::Wait
+        );
         assert_eq!(ready_step(300, Some(0), Some(0), true, &t), WatchStep::Wait);
-        assert_eq!(ready_step(601, Some(0), Some(0x400001), true, &t), WatchStep::Fail(WatchFailure::SteamNotReady));
+        assert_eq!(
+            ready_step(601, Some(0), Some(0x400001), true, &t),
+            WatchStep::Fail(WatchFailure::SteamNotReady)
+        );
     }
 
     #[test]
     fn slow_steam_ends_session_only_before_first_success() {
-        assert!(should_end_session(&WatchFailure::NoConnectedOutput { node: None }, true));
-        assert!(should_end_session(&WatchFailure::ModesetFailed(String::new()), true));
+        assert!(should_end_session(
+            &WatchFailure::NoConnectedOutput { node: None },
+            true
+        ));
+        assert!(should_end_session(
+            &WatchFailure::ModesetFailed(String::new()),
+            true
+        ));
         assert!(should_end_session(&WatchFailure::SteamNotShown, false));
         assert!(!should_end_session(&WatchFailure::SteamNotShown, true));
         assert!(!should_end_session(&WatchFailure::SteamNotReady, true));
@@ -1258,20 +1584,34 @@ mod tests {
 
     #[test]
     fn xprop_values() {
-        assert_eq!(parse_xprop_cardinal("GAMESCOPE_FOCUSED_APP(CARDINAL) = 769\n"), Some(769));
-        assert_eq!(parse_xprop_cardinal("GAMESCOPE_FOCUSED_WINDOW(CARDINAL) = 4194305, 0\n"), Some(4194305));
-        assert_eq!(parse_xprop_cardinal("GAMESCOPE_FOCUSED_APP:  not found.\n"), None);
+        assert_eq!(
+            parse_xprop_cardinal("GAMESCOPE_FOCUSED_APP(CARDINAL) = 769\n"),
+            Some(769)
+        );
+        assert_eq!(
+            parse_xprop_cardinal("GAMESCOPE_FOCUSED_WINDOW(CARDINAL) = 4194305, 0\n"),
+            Some(4194305)
+        );
+        assert_eq!(
+            parse_xprop_cardinal("GAMESCOPE_FOCUSED_APP:  not found.\n"),
+            None
+        );
         assert_eq!(parse_xprop_cardinal(""), None);
     }
 
     #[test]
     fn hook_text_keeps_system_hooks_and_cleans_up() {
-        let s = hook_script("/usr/bin/rexon-main-window", "/home/u/.config/gamescope-session-plus/sessions.d/steam");
+        let s = hook_script(
+            "/usr/bin/rexon-main-window",
+            "/home/u/.config/gamescope-session-plus/sessions.d/steam",
+        );
         assert!(is_our_hook(&s));
         assert_eq!(s.matches(PREFLIGHT_FLAG).count(), 1, "{s}");
         assert!(s.contains("eval \"_rexon_system_$(declare -f post_gamescope_start)\""));
         assert!(s.contains("eval \"_rexon_system_$(declare -f short_session_recover)\""));
-        assert!(s.contains("'set VULKAN_ADAPTER='*) VULKAN_ADAPTER=\"${_rexon_pf#set VULKAN_ADAPTER=}\""));
+        assert!(s.contains(
+            "'set VULKAN_ADAPTER='*) VULKAN_ADAPTER=\"${_rexon_pf#set VULKAN_ADAPTER=}\""
+        ));
         assert!(s.contains("rm -f '/home/u/.config/gamescope-session-plus/sessions.d/steam'"));
         // CLIENT is readonly in the session — we do not touch it
         assert!(!s.contains("CLIENT="));
@@ -1283,7 +1623,11 @@ mod tests {
     /// answers with a line, the hooks are called — the system body runs first.
     #[test]
     fn hook_runs_in_bash_like_the_session() {
-        if std::process::Command::new("bash").arg("--version").output().is_err() {
+        if std::process::Command::new("bash")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
             return;
         }
         let t = Tmp::new("bash");
@@ -1299,7 +1643,10 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         let hook = t.0.join("steam");
-        put(&hook, &hook_script(&fake.to_string_lossy(), &hook.to_string_lossy()));
+        put(
+            &hook,
+            &hook_script(&fake.to_string_lossy(), &hook.to_string_lossy()),
+        );
         let driver = format!(
             "declare -r CLIENT=steam\n\
              post_gamescope_start() {{ :; }}\nshort_session_recover() {{ :; }}\n\
@@ -1311,14 +1658,24 @@ mod tests {
             calls = sh_quote(&calls.to_string_lossy()),
             hook = sh_quote(&hook.to_string_lossy())
         );
-        let o = std::process::Command::new("bash").arg("-c").arg(&driver).output().unwrap();
+        let o = std::process::Command::new("bash")
+            .arg("-c")
+            .arg(&driver)
+            .output()
+            .unwrap();
         assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-        assert_eq!(String::from_utf8_lossy(&o.stdout).trim(), "adapter=1002:15bf");
+        assert_eq!(
+            String::from_utf8_lossy(&o.stdout).trim(),
+            "adapter=1002:15bf"
+        );
         let log = std::fs::read_to_string(&calls).unwrap();
         let lines: Vec<&str> = log.lines().collect();
         assert_eq!(lines[0], PREFLIGHT_FLAG);
         assert_eq!(lines[1], "system-post");
-        assert!(lines[2].starts_with(&format!("{WATCH_FLAG} {SINCE_FLAG} ")), "{log}");
+        assert!(
+            lines[2].starts_with(&format!("{WATCH_FLAG} {SINCE_FLAG} ")),
+            "{log}"
+        );
         assert_eq!(&lines[3..], ["system-recover", RECOVER_FLAG]);
     }
 
@@ -1326,20 +1683,33 @@ mod tests {
     /// file removes itself.
     #[test]
     fn hook_fail_exits_and_missing_binary_removes_hook() {
-        if std::process::Command::new("bash").arg("--version").output().is_err() {
+        if std::process::Command::new("bash")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
             return;
         }
         let t = Tmp::new("bashfail");
         let fake = t.0.join("rexon");
-        put(&fake, &format!("#!/bin/bash\necho '{FAIL_PREFIX}no-connected-output'\n"));
+        put(
+            &fake,
+            &format!("#!/bin/bash\necho '{FAIL_PREFIX}no-connected-output'\n"),
+        );
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         let hook = t.0.join("steam");
-        put(&hook, &hook_script(&fake.to_string_lossy(), &hook.to_string_lossy()));
+        put(
+            &hook,
+            &hook_script(&fake.to_string_lossy(), &hook.to_string_lossy()),
+        );
         let run = |h: &Path| {
             std::process::Command::new("bash")
                 .arg("-c")
-                .arg(format!("set -a; . {}; set +a; echo reached-gamescope", sh_quote(&h.to_string_lossy())))
+                .arg(format!(
+                    "set -a; . {}; set +a; echo reached-gamescope",
+                    sh_quote(&h.to_string_lossy())
+                ))
                 .output()
                 .unwrap()
         };
@@ -1349,7 +1719,13 @@ mod tests {
         assert!(String::from_utf8_lossy(&o.stderr).contains("no-connected-output"));
 
         let gone = t.0.join("steam-gone");
-        put(&gone, &hook_script(&t.0.join("нет-такого").to_string_lossy(), &gone.to_string_lossy()));
+        put(
+            &gone,
+            &hook_script(
+                &t.0.join("нет-такого").to_string_lossy(),
+                &gone.to_string_lossy(),
+            ),
+        );
         let o = run(&gone);
         assert!(String::from_utf8_lossy(&o.stdout).contains("reached-gamescope"));
         assert!(!gone.exists());
@@ -1358,13 +1734,36 @@ mod tests {
     #[test]
     fn hook_plan_never_touches_foreign_file() {
         let p = "/h/.config/gamescope-session-plus/sessions.d/steam";
-        assert_eq!(hook_change(true, Some("/usr/bin/rexon"), p, Some("export VULKAN_ADAPTER=1002:15bf\n")), HookChange::ForeignFile);
-        assert_eq!(hook_change(false, None, p, Some("# my own\n")), HookChange::ForeignFile);
-        assert!(matches!(hook_change(true, Some("/usr/bin/rexon"), p, None), HookChange::Write(_)));
+        assert_eq!(
+            hook_change(
+                true,
+                Some("/usr/bin/rexon"),
+                p,
+                Some("export VULKAN_ADAPTER=1002:15bf\n")
+            ),
+            HookChange::ForeignFile
+        );
+        assert_eq!(
+            hook_change(false, None, p, Some("# my own\n")),
+            HookChange::ForeignFile
+        );
+        assert!(matches!(
+            hook_change(true, Some("/usr/bin/rexon"), p, None),
+            HookChange::Write(_)
+        ));
         let ours = hook_script("/usr/bin/rexon", p);
-        assert_eq!(hook_change(true, Some("/usr/bin/rexon"), p, Some(&ours)), HookChange::Nothing);
-        assert_eq!(hook_change(false, Some("/usr/bin/rexon"), p, Some(&ours)), HookChange::Remove);
-        assert_eq!(hook_change(true, Some("rexon"), p, Some(&ours)), HookChange::Remove);
+        assert_eq!(
+            hook_change(true, Some("/usr/bin/rexon"), p, Some(&ours)),
+            HookChange::Nothing
+        );
+        assert_eq!(
+            hook_change(false, Some("/usr/bin/rexon"), p, Some(&ours)),
+            HookChange::Remove
+        );
+        assert_eq!(
+            hook_change(true, Some("rexon"), p, Some(&ours)),
+            HookChange::Remove
+        );
         assert_eq!(hook_change(false, None, p, None), HookChange::Nothing);
     }
 
@@ -1372,21 +1771,39 @@ mod tests {
     fn sync_hook_writes_and_removes() {
         let t = Tmp::new("sync");
         let paths = GamemodePaths::new(t.0.join("config"), t.0.join("state/rexon/gamemode"));
-        assert!(matches!(sync_hook(&paths, true, Some("/usr/bin/rexon")).unwrap(), HookChange::Write(_)));
+        assert!(matches!(
+            sync_hook(&paths, true, Some("/usr/bin/rexon")).unwrap(),
+            HookChange::Write(_)
+        ));
         assert!(is_our_hook(&std::fs::read_to_string(paths.hook()).unwrap()));
-        assert_eq!(sync_hook(&paths, true, Some("/usr/bin/rexon")).unwrap(), HookChange::Nothing);
+        assert_eq!(
+            sync_hook(&paths, true, Some("/usr/bin/rexon")).unwrap(),
+            HookChange::Nothing
+        );
         assert_eq!(sync_hook(&paths, false, None).unwrap(), HookChange::Remove);
         assert!(!paths.hook().exists());
         put(&paths.hook(), "# мой файл\n");
-        assert_eq!(sync_hook(&paths, true, Some("/usr/bin/rexon")).unwrap(), HookChange::ForeignFile);
-        assert_eq!(std::fs::read_to_string(paths.hook()).unwrap(), "# мой файл\n");
+        assert_eq!(
+            sync_hook(&paths, true, Some("/usr/bin/rexon")).unwrap(),
+            HookChange::ForeignFile
+        );
+        assert_eq!(
+            std::fs::read_to_string(paths.hook()).unwrap(),
+            "# мой файл\n"
+        );
     }
 
     #[test]
     fn failures_are_appended_one_per_line() {
         let t = Tmp::new("fail");
         let paths = GamemodePaths::new(t.0.join("config"), t.0.join("state/rexon/gamemode"));
-        record_failure(&paths, "2026-11-14T03:00:00+01:00", "no-connected-output", "a\nb").unwrap();
+        record_failure(
+            &paths,
+            "2026-11-14T03:00:00+01:00",
+            "no-connected-output",
+            "a\nb",
+        )
+        .unwrap();
         record_failure(&paths, "2026-11-14T03:01:00+01:00", "steam-not-shown", "c").unwrap();
         let text = std::fs::read_to_string(paths.failures()).unwrap();
         assert_eq!(text, "2026-11-14T03:00:00+01:00 no-connected-output a b\n2026-11-14T03:01:00+01:00 steam-not-shown c\n");
@@ -1397,7 +1814,11 @@ mod tests {
     #[ignore]
     fn live_preflight_on_this_machine() {
         let cards = scan_drm(Path::new("/sys/class/drm"));
-        let i = PreflightInput { cards: &cards, nvidia_modeset: nvidia_modeset_live(), ..Default::default() };
+        let i = PreflightInput {
+            cards: &cards,
+            nvidia_modeset: nvidia_modeset_live(),
+            ..Default::default()
+        };
         let d = decide_preflight(&i);
         for l in preflight_lines(&i, &d, &[]) {
             println!("{l}");

@@ -43,7 +43,9 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::axon_extract::{self, ExtractError};
-use crate::axon_library::{self as ax, AxonEnv, AxonExtractor, AxonKind, AxonLibrary, AxonWallpaper, Prepared};
+use crate::axon_library::{
+    self as ax, AxonEnv, AxonExtractor, AxonKind, AxonLibrary, AxonWallpaper, Prepared,
+};
 use crate::i18n::{tr, trf};
 
 /// Setting: prepare wallpapers in advance (on by default).
@@ -118,7 +120,8 @@ fn scan_value(b: &[u8], i: usize) -> Option<usize> {
         }
         _ => {
             let mut j = i;
-            while j < b.len() && !matches!(b[j], b',' | b'}' | b']' | b' ' | b'\t' | b'\r' | b'\n') {
+            while j < b.len() && !matches!(b[j], b',' | b'}' | b']' | b' ' | b'\t' | b'\r' | b'\n')
+            {
                 j += 1;
             }
             (j > i).then_some(j)
@@ -154,7 +157,11 @@ fn top_members(b: &[u8]) -> Option<Vec<Member>> {
         }
         i = skip_ws(b, i + 1);
         let value_end = scan_value(b, i)?;
-        out.push(Member { key_start, value_end, key });
+        out.push(Member {
+            key_start,
+            value_end,
+            key,
+        });
         i = skip_ws(b, value_end);
         match b.get(i)? {
             b',' => i = skip_ws(b, i + 1),
@@ -174,7 +181,8 @@ fn parse_loose(b: &[u8]) -> Option<Value> {
 /// are absent and there is nothing to edit. An error means the description
 /// cannot be parsed (or the result did not match the expectation).
 pub fn strip_encryption_fields(raw: &[u8]) -> Result<Option<Vec<u8>>, String> {
-    let members = top_members(raw).ok_or_else(|| "ResourceConfig.txt: not a JSON object".to_string())?;
+    let members =
+        top_members(raw).ok_or_else(|| "ResourceConfig.txt: not a JSON object".to_string())?;
     let gone = |m: &Member| ENCRYPTION_FIELDS.contains(&m.key.as_str());
     if !members.iter().any(gone) {
         return Ok(None);
@@ -298,7 +306,11 @@ fn clean_stale_temps(file: &Path) {
     for e in rd.flatten() {
         let n = e.file_name().to_string_lossy().into_owned();
         if n.starts_with(&prefix) {
-            crate::log_info!("axon", "убран брошенный временный файл {}", e.path().display());
+            crate::log_info!(
+                "axon",
+                "убран брошенный временный файл {}",
+                e.path().display()
+            );
             let _ = fs::remove_file(e.path());
         }
     }
@@ -337,7 +349,10 @@ pub fn prepare_dir_with_key(
     match info.zip_encrypted {
         None => return Ok(Outcome::NotEncrypted),
         Some(false) => {
-            return Err(format!("unsupported encryption {:?}", info.scheme.unwrap_or_default()));
+            return Err(format!(
+                "unsupported encryption {:?}",
+                info.scheme.unwrap_or_default()
+            ));
         }
         Some(true) => {}
     }
@@ -349,14 +364,19 @@ pub fn prepare_dir_with_key(
         .ok_or_else(|| "ResourceConfig.txt: encryption field not found".to_string())?;
     let backup_config = backup.join(ax::RESOURCE_CONFIG);
 
-    let is_zip = axon_extract::is_zip_file(&container).map_err(|e| format!("{}: {e}", container.display()))?;
+    let is_zip = axon_extract::is_zip_file(&container)
+        .map_err(|e| format!("{}: {e}", container.display()))?;
     if !is_zip {
         // The video is already decrypted, the description is old: interrupted before
         // step 4. We finish only if the description is exactly the one in the backup.
         if fs::read(&backup_config).ok().as_deref() == Some(raw.as_slice()) {
             write_bytes_atomically(&config_path, &stripped)
                 .map_err(|e| format!("{}: {e}", config_path.display()))?;
-            crate::log_info!("axon", "дописано описание после обрыва: {}", resource_dir.display());
+            crate::log_info!(
+                "axon",
+                "дописано описание после обрыва: {}",
+                resource_dir.display()
+            );
             return Ok(Outcome::Prepared);
         }
         return Err(format!("{}: not a ZIP container", container.display()));
@@ -364,7 +384,8 @@ pub fn prepare_dir_with_key(
 
     // 1. Backup of the description (and where it came from).
     fs::create_dir_all(backup).map_err(|e| format!("{}: {e}", backup.display()))?;
-    write_bytes_atomically(&backup_config, &raw).map_err(|e| format!("{}: {e}", backup_config.display()))?;
+    write_bytes_atomically(&backup_config, &raw)
+        .map_err(|e| format!("{}: {e}", backup_config.display()))?;
     let origin = serde_json::json!({
         "dir": resource_dir.to_string_lossy(),
         "source": info.source.to_string_lossy(),
@@ -380,12 +401,15 @@ pub fn prepare_dir_with_key(
 
     // 3. Decryption over the container.
     clean_stale_temps(&container);
-    axon_extract::decrypt_resource_with_key(key, &raw, &container, &container).map_err(|e| match e {
-        ExtractError::Config(m) | ExtractError::Format(m) | ExtractError::Write(m) => m,
-    })?;
+    axon_extract::decrypt_resource_with_key(key, &raw, &container, &container).map_err(
+        |e| match e {
+            ExtractError::Config(m) | ExtractError::Format(m) | ExtractError::Write(m) => m,
+        },
+    )?;
 
     // 4. The description without the encryption fields.
-    write_bytes_atomically(&config_path, &stripped).map_err(|e| format!("{}: {e}", config_path.display()))?;
+    write_bytes_atomically(&config_path, &stripped)
+        .map_err(|e| format!("{}: {e}", config_path.display()))?;
     Ok(Outcome::Prepared)
 }
 
@@ -401,13 +425,25 @@ pub enum State {
 }
 
 pub fn state_of(w: &AxonWallpaper, originals_root: &Path) -> State {
-    let Some(dir) = w.resource_dir.as_ref().filter(|_| w.downloaded && w.kind != AxonKind::Web) else {
+    let Some(dir) = w
+        .resource_dir
+        .as_ref()
+        .filter(|_| w.downloaded && w.kind != AxonKind::Web)
+    else {
         return State::Other;
     };
-    let Ok(raw) = fs::read(dir.join(ax::RESOURCE_CONFIG)) else { return State::Other };
+    let Ok(raw) = fs::read(dir.join(ax::RESOURCE_CONFIG)) else {
+        return State::Other;
+    };
     match axon_extract::parse_config(&raw).map(|i| i.zip_encrypted) {
         Ok(Some(true)) => State::Encrypted,
-        Ok(None) if backup_dir(originals_root, w).join(ax::RESOURCE_CONFIG).is_file() => State::Prepared,
+        Ok(None)
+            if backup_dir(originals_root, w)
+                .join(ax::RESOURCE_CONFIG)
+                .is_file() =>
+        {
+            State::Prepared
+        }
         _ => State::Other,
     }
 }
@@ -434,7 +470,12 @@ pub fn prepare_for_apply(
     if let Some(path) = ready_in_place(w, &env.originals_root()) {
         if let Some(format) = ax::apply_format(&path) {
             let audio = w.audible && w.kind == AxonKind::Video;
-            return Ok(Prepared { path, format, audio, name: ax::display_title(w) });
+            return Ok(Prepared {
+                path,
+                format,
+                audio,
+                name: ax::display_title(w),
+            });
         }
     }
     ax::prepare(w, extractor, &env.cache_root())
@@ -448,12 +489,21 @@ pub fn prepare_for_apply(
 /// one of `roots`.
 pub fn open_files_under(roots: &[PathBuf]) -> HashSet<PathBuf> {
     let mut out = HashSet::new();
-    let Ok(procs) = fs::read_dir("/proc") else { return out };
+    let Ok(procs) = fs::read_dir("/proc") else {
+        return out;
+    };
     for p in procs.flatten() {
-        if !p.file_name().to_string_lossy().bytes().all(|c| c.is_ascii_digit()) {
+        if !p
+            .file_name()
+            .to_string_lossy()
+            .bytes()
+            .all(|c| c.is_ascii_digit())
+        {
             continue;
         }
-        let Ok(fds) = fs::read_dir(p.path().join("fd")) else { continue };
+        let Ok(fds) = fs::read_dir(p.path().join("fd")) else {
+            continue;
+        };
         for fd in fds.flatten() {
             if let Ok(target) = fs::read_link(fd.path()) {
                 if roots.iter().any(|r| target.starts_with(r)) {
@@ -491,7 +541,10 @@ impl Options {
     pub fn from_settings(env: &AxonEnv, settings: &serde_json::Map<String, Value>) -> Options {
         Options {
             originals_root: env.originals_root(),
-            keep_media: settings.get(KEEP_ORIGINALS_KEY).and_then(Value::as_bool).unwrap_or(false),
+            keep_media: settings
+                .get(KEEP_ORIGINALS_KEY)
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             pause: PAUSE_BETWEEN,
         }
     }
@@ -499,7 +552,10 @@ impl Options {
 
 /// Whether advance preparation is enabled.
 pub fn enabled(settings: &serde_json::Map<String, Value>) -> bool {
-    settings.get(PREPARE_AHEAD_KEY).and_then(Value::as_bool).unwrap_or(true)
+    settings
+        .get(PREPARE_AHEAD_KEY)
+        .and_then(Value::as_bool)
+        .unwrap_or(true)
 }
 
 /// The result of a pass.
@@ -540,14 +596,29 @@ pub fn run_pass_with_key(
         first = false;
         let Some(dir) = &w.resource_dir else { continue };
         let _guard = WORK_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        match prepare_dir_with_key(key, dir, &backup_dir(&opts.originals_root, w), opts.keep_media) {
+        match prepare_dir_with_key(
+            key,
+            dir,
+            &backup_dir(&opts.originals_root, w),
+            opts.keep_media,
+        ) {
             Ok(Outcome::Prepared) => {
-                crate::log_info!("axon", "обои {} подготовлены заранее: {}", w.id, dir.display());
+                crate::log_info!(
+                    "axon",
+                    "обои {} подготовлены заранее: {}",
+                    w.id,
+                    dir.display()
+                );
                 report.prepared += 1;
             }
             Ok(Outcome::NotEncrypted) => {}
             Err(why) => {
-                crate::log_warn!("axon", "обои {} ({}) не подготовлены заранее: {why}", w.id, dir.display());
+                crate::log_warn!(
+                    "axon",
+                    "обои {} ({}) не подготовлены заранее: {why}",
+                    w.id,
+                    dir.display()
+                );
                 report.failed += 1;
             }
         }
@@ -594,8 +665,14 @@ pub struct RestoreReport {
 pub fn restore_originals(originals_root: &Path) -> RestoreReport {
     let _guard = WORK_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut r = RestoreReport::default();
-    let Ok(rd) = fs::read_dir(originals_root) else { return r };
-    let mut dirs: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+    let Ok(rd) = fs::read_dir(originals_root) else {
+        return r;
+    };
+    let mut dirs: Vec<PathBuf> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
     dirs.sort();
     for b in dirs {
         match restore_one(&b) {
@@ -618,10 +695,20 @@ pub fn restore_originals(originals_root: &Path) -> RestoreReport {
 /// `Ok(None)` means there is nothing to restore; `Ok(Some(with the video?))`.
 fn restore_one(backup: &Path) -> Result<Option<bool>, String> {
     let origin = fs::read(backup.join(ORIGIN_FILE)).map_err(|e| format!("{ORIGIN_FILE}: {e}"))?;
-    let origin: Value = serde_json::from_slice(&origin).map_err(|e| format!("{ORIGIN_FILE}: {e}"))?;
-    let dir = PathBuf::from(origin.get("dir").and_then(Value::as_str).unwrap_or_default());
-    let source = origin.get("source").and_then(Value::as_str).unwrap_or_default();
-    let saved = fs::read(backup.join(ax::RESOURCE_CONFIG)).map_err(|e| format!("{}: {e}", ax::RESOURCE_CONFIG))?;
+    let origin: Value =
+        serde_json::from_slice(&origin).map_err(|e| format!("{ORIGIN_FILE}: {e}"))?;
+    let dir = PathBuf::from(
+        origin
+            .get("dir")
+            .and_then(Value::as_str)
+            .unwrap_or_default(),
+    );
+    let source = origin
+        .get("source")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let saved = fs::read(backup.join(ax::RESOURCE_CONFIG))
+        .map_err(|e| format!("{}: {e}", ax::RESOURCE_CONFIG))?;
     let config_path = dir.join(ax::RESOURCE_CONFIG);
     let current = fs::read(&config_path).map_err(|e| format!("{}: {e}", config_path.display()))?;
     if current == saved {
@@ -638,7 +725,8 @@ fn restore_one(backup: &Path) -> Result<Option<bool>, String> {
     if with_media {
         put_back(&media, &container).map_err(|e| format!("{}: {e}", container.display()))?;
     }
-    write_bytes_atomically(&config_path, &saved).map_err(|e| format!("{}: {e}", config_path.display()))?;
+    write_bytes_atomically(&config_path, &saved)
+        .map_err(|e| format!("{}: {e}", config_path.display()))?;
     Ok(Some(with_media))
 }
 
@@ -654,7 +742,10 @@ struct Bg {
     rerun: bool,
 }
 
-static BG: Mutex<Bg> = Mutex::new(Bg { running: false, rerun: false });
+static BG: Mutex<Bg> = Mutex::new(Bg {
+    running: false,
+    rerun: false,
+});
 static STOP: AtomicBool = AtomicBool::new(false);
 
 /// Whether background preparation is running.
@@ -682,7 +773,12 @@ fn lower_priority() {
         let tid = libc::syscall(libc::SYS_gettid) as libc::id_t;
         libc::setpriority(libc::PRIO_PROCESS, tid, 19);
         // IOPRIO_WHO_PROCESS = 1, IOPRIO_CLASS_IDLE = 3 << 13.
-        libc::syscall(libc::SYS_ioprio_set, 1, tid as libc::c_long, (3 << 13) as libc::c_long);
+        libc::syscall(
+            libc::SYS_ioprio_set,
+            1,
+            tid as libc::c_long,
+            (3 << 13) as libc::c_long,
+        );
     }
 }
 
@@ -702,11 +798,13 @@ pub fn spawn_background(delay: Duration) {
         bg.running = true;
         bg.rerun = false;
     }
-    let spawned = std::thread::Builder::new().name("rexon-axon-prepare".into()).spawn(move || {
-        std::thread::sleep(delay);
-        lower_priority();
-        background_loop();
-    });
+    let spawned = std::thread::Builder::new()
+        .name("rexon-axon-prepare".into())
+        .spawn(move || {
+            std::thread::sleep(delay);
+            lower_priority();
+            background_loop();
+        });
     if let Err(e) = spawned {
         crate::log_warn!("axon", "фоновая подготовка не запущена: {e}");
         BG.lock().unwrap_or_else(|e| e.into_inner()).running = false;
@@ -724,11 +822,19 @@ fn background_loop() {
                 .wallpapers
                 .iter()
                 .filter_map(|w| w.resource_dir.as_ref())
-                .filter_map(|d| d.parent().map(|p| p.canonicalize().unwrap_or_else(|_| p.to_path_buf())))
+                .filter_map(|d| {
+                    d.parent()
+                        .map(|p| p.canonicalize().unwrap_or_else(|_| p.to_path_buf()))
+                })
                 .collect::<HashSet<_>>()
                 .into_iter()
                 .collect();
-            let stop = || STOP.load(Ordering::SeqCst) || !enabled(&crate::settings::load_settings(&crate::settings::settings_file()));
+            let stop = || {
+                STOP.load(Ordering::SeqCst)
+                    || !enabled(&crate::settings::load_settings(
+                        &crate::settings::settings_file(),
+                    ))
+            };
             // Open files are checked before each wallpaper: the player may have
             // switched while the previous ones were being prepared.
             let busy = |w: &AxonWallpaper| is_busy(w, &open_files_under(&roots));
@@ -810,9 +916,12 @@ pub fn restore_done_text(r: RestoreReport) -> String {
     if r.restored == 0 && r.failed == 0 {
         return tr("No saved descriptions to restore.");
     }
-    // TRANSLATORS: %1 — descriptions restored, %2 — of them together with the
-    // original encrypted file, %3 — failures.
-    trf("Descriptions restored: %1 (with original files: %2). Failed: %3.", &[&r.restored, &r.with_media, &r.failed])
+    trf(
+        // TRANSLATORS: %1 — descriptions restored, %2 — of them together with the
+        // original encrypted file, %3 — failures.
+        "Descriptions restored: %1 (with original files: %2). Failed: %3.",
+        &[&r.restored, &r.with_media, &r.failed],
+    )
 }
 
 #[cfg(test)]
@@ -855,13 +964,28 @@ mod tests {
         assert!(strip_encryption_fields(b"[1]").is_err());
         assert!(strip_encryption_fields(b"{\"a\":").is_err());
         // A field deeper than the top level is left alone.
-        assert_eq!(strip_encryption_fields(br#"{"x":{"SourceEncryptedTypes":"ZIP"}}"#).unwrap(), None);
+        assert_eq!(
+            strip_encryption_fields(br#"{"x":{"SourceEncryptedTypes":"ZIP"}}"#).unwrap(),
+            None
+        );
     }
 
     #[test]
     fn status_line() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        assert_eq!(status_text(Counts { prepared: 2, remaining: 1 }, false), "Prepared: 2, remaining: 1.");
-        assert_eq!(restore_done_text(RestoreReport::default()), "No saved descriptions to restore.");
+        assert_eq!(
+            status_text(
+                Counts {
+                    prepared: 2,
+                    remaining: 1
+                },
+                false
+            ),
+            "Prepared: 2, remaining: 1."
+        );
+        assert_eq!(
+            restore_done_text(RestoreReport::default()),
+            "No saved descriptions to restore."
+        );
     }
 }

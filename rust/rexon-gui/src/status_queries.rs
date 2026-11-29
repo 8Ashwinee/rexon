@@ -133,8 +133,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut HealthQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut HealthQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut HealthQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "serviceChanged"]
         fn service_changed(self: Pin<&mut HealthQuery>);
@@ -167,8 +171,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut DaemonLogQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut DaemonLogQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut DaemonLogQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "pathChanged"]
         fn path_changed(self: Pin<&mut DaemonLogQuery>);
@@ -201,8 +209,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut RendererListQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut RendererListQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut RendererListQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "renderersChanged"]
         fn renderers_changed(self: Pin<&mut RendererListQuery>);
@@ -232,8 +244,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut RendererPluginListQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut RendererPluginListQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut RendererPluginListQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "renderersChanged"]
         fn renderers_changed(self: Pin<&mut RendererPluginListQuery>);
@@ -266,8 +282,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut RendererKillQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut RendererKillQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut RendererKillQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "rendererIdChanged"]
         fn renderer_id_changed(self: Pin<&mut RendererKillQuery>);
@@ -356,8 +376,11 @@ pub mod qobject {
         fn reload(self: Pin<&mut RendererPluginListQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut RendererPluginListQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(
+            self: Pin<&mut RendererPluginListQuery>,
+            token: i64,
+            frame: &QByteArray,
+        );
 
         #[qinvokable]
         fn reload(self: Pin<&mut RendererKillQuery>);
@@ -574,7 +597,11 @@ impl qobject::RendererListQuery {
 
     pub fn instances(&self) -> QVariant {
         json_to_variant(&Value::Array(
-            self.data.instances.iter().map(renderer_instance_map).collect(),
+            self.data
+                .instances
+                .iter()
+                .map(renderer_instance_map)
+                .collect(),
         ))
     }
 
@@ -677,7 +704,11 @@ impl_query_base!(RendererPluginListQuery);
 impl qobject::RendererPluginListQuery {
     pub fn renderers(&self) -> QVariant {
         json_to_variant(&Value::Array(
-            self.data.renderers.iter().map(renderer_plugin_map).collect(),
+            self.data
+                .renderers
+                .iter()
+                .map(renderer_plugin_map)
+                .collect(),
         ))
     }
 

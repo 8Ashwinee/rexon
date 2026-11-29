@@ -219,9 +219,9 @@ pub fn run_headless(args: &[String], out: &mut dyn FnMut(&str)) -> Option<i32> {
         Route::SanitizeGtk => Some(sanitize_gtk_route(out)),
         Route::SessionSplash => Some(session_splash_route()),
         Route::RecoverKde => Some(recover_kde_route(out)),
-        Route::AeroshellCheck { login } => {
-            Some(crate::system_de_exec::aeroshell_check_route_live(login, out))
-        }
+        Route::AeroshellCheck { login } => Some(crate::system_de_exec::aeroshell_check_route_live(
+            login, out,
+        )),
         Route::UpdateCheck { login } => Some(crate::update_guard::check_route_live(login, out)),
         Route::ConkySet => Some(crate::conky_sets::cli_route(args, out)),
         Route::Doctor => Some(crate::login_rescue::doctor_live(out)),
@@ -249,7 +249,10 @@ pub fn help_lines() -> Vec<String> {
     let row = |cmd: &str, what: String| format!("  {cmd:<32}{what}");
     // Pages come from the same table that parses the flag: a new shortcut
     // page gets into the help by itself.
-    let pages: Vec<&str> = crate::app::PAGE_TARGETS.iter().map(|(p, _, _)| *p).collect();
+    let pages: Vec<&str> = crate::app::PAGE_TARGETS
+        .iter()
+        .map(|(p, _, _)| *p)
+        .collect();
     let page_flags = format!("{}{}", crate::app::PAGE_FLAG, pages.join("|"));
     vec![
         // TRANSLATORS: first line of `rexon --help`. "rexon [COMMAND]" is typed literally, keep it.
@@ -261,23 +264,44 @@ pub fn help_lines() -> Vec<String> {
         row("rexon", tr("open Rexon")),
         // TRANSLATORS: `rexon --help`, explains the --page=install|backups|compare option.
         row(&page_flags, tr("open Rexon on this page")),
-        // TRANSLATORS: `rexon --help`, explains the --tray option.
-        row(crate::tray::START_HIDDEN_FLAG, tr("start hidden, with only the tray icon")),
+        row(
+            crate::tray::START_HIDDEN_FLAG,
+            // TRANSLATORS: `rexon --help`, explains the --tray option.
+            tr("start hidden, with only the tray icon"),
+        ),
         String::new(),
         // TRANSLATORS: `rexon --help`, heading of the list of commands that work in a text console.
         tr("Work without a window (also from a text console):"),
-        // TRANSLATORS: `rexon --help`, explains `rexon doctor`.
-        row(crate::login_rescue::DOCTOR_WORD, tr("find out why the login screen doesn't start (changes nothing)")),
-        // TRANSLATORS: `rexon --help`, explains the --recover-kde option.
-        row(crate::app::RECOVER_KDE_FLAG, tr("roll back a broken Plasma look to the standard one")),
-        // TRANSLATORS: `rexon --help`, explains the --session-guard-restore option.
-        row(crate::session_guard::RESTORE_FLAG, tr("bring back the Plasma look that Rexon set aside after a crash")),
-        // TRANSLATORS: `rexon --help`, explains the --gamemode-preflight option.
-        row(crate::gamemode_guard::PREFLIGHT_FLAG, tr("check which video card game mode will show the picture on (changes nothing)")),
-        // TRANSLATORS: `rexon --help`, explains the --sanitize-gtk option.
-        row("--sanitize-gtk", tr("fix links to deleted themes in GTK settings")),
-        // TRANSLATORS: `rexon --help`, explains the --conky-set option; NAME is typed literally.
-        row(&format!("{} NAME", crate::conky_sets::CLI_FLAG), tr("apply a saved set of Conky widgets")),
+        row(
+            crate::login_rescue::DOCTOR_WORD,
+            // TRANSLATORS: `rexon --help`, explains `rexon doctor`.
+            tr("find out why the login screen doesn't start (changes nothing)"),
+        ),
+        row(
+            crate::app::RECOVER_KDE_FLAG,
+            // TRANSLATORS: `rexon --help`, explains the --recover-kde option.
+            tr("roll back a broken Plasma look to the standard one"),
+        ),
+        row(
+            crate::session_guard::RESTORE_FLAG,
+            // TRANSLATORS: `rexon --help`, explains the --session-guard-restore option.
+            tr("bring back the Plasma look that Rexon set aside after a crash"),
+        ),
+        row(
+            crate::gamemode_guard::PREFLIGHT_FLAG,
+            // TRANSLATORS: `rexon --help`, explains the --gamemode-preflight option.
+            tr("check which video card game mode will show the picture on (changes nothing)"),
+        ),
+        row(
+            "--sanitize-gtk",
+            // TRANSLATORS: `rexon --help`, explains the --sanitize-gtk option.
+            tr("fix links to deleted themes in GTK settings"),
+        ),
+        row(
+            &format!("{} NAME", crate::conky_sets::CLI_FLAG),
+            // TRANSLATORS: `rexon --help`, explains the --conky-set option; NAME is typed literally.
+            tr("apply a saved set of Conky widgets"),
+        ),
         // TRANSLATORS: `rexon --help`, explains the --version option.
         row("--version", tr("show the Rexon version")),
         // TRANSLATORS: `rexon --help`, explains the --help option.
@@ -426,7 +450,11 @@ fn startup_snapshot_report(
 /// Fields of the Rexon announcement to the bridge, a port of
 /// `announce_self` (`rexon/rexon_bridge.py`): the version always, the
 /// environment and its human name if known.
-fn announce_fields(version: &str, current_de: &str, display: &str) -> serde_json::Map<String, serde_json::Value> {
+fn announce_fields(
+    version: &str,
+    current_de: &str,
+    display: &str,
+) -> serde_json::Map<String, serde_json::Value> {
     let mut fields = serde_json::Map::new();
     fields.insert("rexon_version".into(), version.into());
     if !current_de.is_empty() {
@@ -453,7 +481,11 @@ pub fn announce_to_bridge() -> std::io::Result<()> {
         !env("WAYLAND_DISPLAY").is_empty(),
     )
     .unwrap_or_default();
-    let display = if de.is_empty() { String::new() } else { crate::screenshots::display_name(&de) };
+    let display = if de.is_empty() {
+        String::new()
+    } else {
+        crate::screenshots::display_name(&de)
+    };
     let fields = announce_fields(&crate::window_menu::version_string(), &de, &display);
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -494,10 +526,8 @@ pub fn session_splash_route() -> i32 {
     // The interpreter is not the original's `sys.executable`: a Rust process
     // has none. It is needed only for rolling back the autostart line to the
     // Python entry.
-    let mut io = crate::splash_exec::LiveSplashIo::new(
-        &home,
-        crate::installer::PYTHON_FALLBACK_EXE,
-    );
+    let mut io =
+        crate::splash_exec::LiveSplashIo::new(&home, crate::installer::PYTHON_FALLBACK_EXE);
     let mut splash = crate::session_splash::Splash::new(&mut io, &home);
     splash.main(&repo) as i32
 }
@@ -632,7 +662,12 @@ pub const QT_TRANSLATION_SEPARATOR: &str = "_";
 /// `"pt_BR"`, `"en"`); an encoding and modifier (`.UTF-8`, `@euro`), if
 /// they happen to arrive, are dropped.
 pub fn qt_translation_candidates(catalog: &str, language: &str) -> Vec<String> {
-    let code = language.split(['.', '@']).next().unwrap_or("").trim().replace('-', "_");
+    let code = language
+        .split(['.', '@'])
+        .next()
+        .unwrap_or("")
+        .trim()
+        .replace('-', "_");
     let base = code.split('_').next().unwrap_or("").to_string();
     if base.is_empty() || base == crate::i18n::SOURCE_LANGUAGE || code == "C" || code == "POSIX" {
         return Vec::new();
@@ -678,7 +713,9 @@ pub fn qt_translation_missing_note(language: &str, files: &[PathBuf]) -> Option<
     }
     let prefix = format!("{QT_BASE_CATALOG}{QT_TRANSLATION_SEPARATOR}");
     let has_base = files.iter().any(|p| {
-        p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix))
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.starts_with(&prefix))
     });
     (!has_base).then(|| format!("каталога Qt для {language} нет, стандартные надписи по-английски"))
 }
@@ -707,7 +744,12 @@ pub const LINK_PROBE_ENV: &str = "REXON_LINK_PROBE";
 /// (a code from [`crate::i18n::current_language`]): the code itself without
 /// the encoding; empty or `C` means English, the source language.
 pub fn qt_ui_language_env(language: &str) -> String {
-    let code = language.split(['.', '@']).next().unwrap_or("").trim().replace('-', "_");
+    let code = language
+        .split(['.', '@'])
+        .next()
+        .unwrap_or("")
+        .trim()
+        .replace('-', "_");
     if code.is_empty() || code == "C" || code == "POSIX" {
         crate::i18n::SOURCE_LANGUAGE.to_string()
     } else {
@@ -733,7 +775,9 @@ pub fn tray_status_lines(icon_shown: bool, starts_hidden: bool) -> Vec<String> {
     if starts_hidden && !icon_shown {
         // Asked to minimise, but there is no icon: the window is the only door
         // into the program and must not be hidden (rule #13).
-        lines.push(tr("⚠️ Starting minimized was canceled: there's no tray icon"));
+        lines.push(tr(
+            "⚠️ Starting minimized was canceled: there's no tray icon",
+        ));
     }
     lines
 }
@@ -837,22 +881,34 @@ mod tests {
         let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(
             crash_dialog_request(&a(&["--crash-dialog", "/c/crash_1.log"])),
-            Some(CrashDialogRequest { report_path: "/c/crash_1.log".into(), fatal: true })
+            Some(CrashDialogRequest {
+                report_path: "/c/crash_1.log".into(),
+                fatal: true
+            })
         );
         assert_eq!(
             crash_dialog_request(&a(&["--crash-nonfatal", "--crash-dialog=/c/Отчёт 1.log"])),
-            Some(CrashDialogRequest { report_path: "/c/Отчёт 1.log".into(), fatal: false })
+            Some(CrashDialogRequest {
+                report_path: "/c/Отчёт 1.log".into(),
+                fatal: false
+            })
         );
         // A flag without a file is not a window process: there is nothing to show.
         assert_eq!(crash_dialog_request(&a(&["--crash-dialog"])), None);
-        assert_eq!(crash_dialog_request(&a(&["--crash-dialog", "--tray"])), None);
+        assert_eq!(
+            crash_dialog_request(&a(&["--crash-dialog", "--tray"])),
+            None
+        );
         assert_eq!(crash_dialog_request(&a(&["--crash-dialog="])), None);
         assert_eq!(crash_dialog_request(&a(&["--section=appearance"])), None);
         for fatal in [true, false] {
             let argv = crash_dialog_argv("/r/crash_2.log", fatal);
             assert_eq!(
                 crash_dialog_request(&argv),
-                Some(CrashDialogRequest { report_path: "/r/crash_2.log".into(), fatal })
+                Some(CrashDialogRequest {
+                    report_path: "/r/crash_2.log".into(),
+                    fatal
+                })
             );
         }
     }
@@ -888,14 +944,17 @@ mod tests {
         let keys: Vec<&str> = full.keys().map(String::as_str).collect();
         assert_eq!(keys, ["rexon_version", "current_de", "current_de_display"]);
         let bare = announce_fields("0.0.1", "", "");
-        assert_eq!(bare.keys().map(String::as_str).collect::<Vec<_>>(), ["rexon_version"]);
+        assert_eq!(
+            bare.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["rexon_version"]
+        );
     }
 
     #[test]
     fn each_single_tab_flag_leads_to_section() {
         for (flag, module) in crate::app::SINGLE_TAB_FLAGS {
-            let (section, _sub) = single_tab_section(module)
-                .unwrap_or_else(|| panic!("у флага {flag} нет раздела"));
+            let (section, _sub) =
+                single_tab_section(module).unwrap_or_else(|| panic!("у флага {flag} нет раздела"));
             assert!(
                 crate::qt_main::SECTIONS.contains(&section),
                 "раздел {section} флага {flag} не из состава окна"
@@ -905,10 +964,15 @@ mod tests {
 
     #[test]
     fn sections_have_no_extra_entries() {
-        assert_eq!(SINGLE_TAB_SECTIONS.len(), crate::app::SINGLE_TAB_FLAGS.len());
+        assert_eq!(
+            SINGLE_TAB_SECTIONS.len(),
+            crate::app::SINGLE_TAB_FLAGS.len()
+        );
         for (module, _, _) in SINGLE_TAB_SECTIONS {
             assert!(
-                crate::app::SINGLE_TAB_FLAGS.iter().any(|(_, m)| m == module),
+                crate::app::SINGLE_TAB_FLAGS
+                    .iter()
+                    .any(|(_, m)| m == module),
                 "модуль {module} не соответствует ни одному флагу"
             );
         }
@@ -917,7 +981,11 @@ mod tests {
     #[test]
     fn section_beats_tab_flag_and_launcher() {
         assert_eq!(
-            start_section(&argv(&["--section=steam", "--settings-qt", "--page=install"])),
+            start_section(&argv(&[
+                "--section=steam",
+                "--settings-qt",
+                "--page=install"
+            ])),
             Some(("steam".into(), String::new()))
         );
     }
@@ -970,24 +1038,55 @@ mod tests {
     #[test]
     fn help_and_version_without_window_and_with_zero() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        for args in [&["--help"][..], &["-h"], &["help"], &["--recover-kde", "--help"], &["--session-guard", "-h"]] {
+        for args in [
+            &["--help"][..],
+            &["-h"],
+            &["help"],
+            &["--recover-kde", "--help"],
+            &["--session-guard", "-h"],
+        ] {
             assert_eq!(crate::app::route(&argv(args)), Route::Help, "{args:?}");
             let mut said: Vec<String> = Vec::new();
-            assert_eq!(run_headless(&argv(args), &mut |s| said.push(s.to_string())), Some(0), "{args:?}");
+            assert_eq!(
+                run_headless(&argv(args), &mut |s| said.push(s.to_string())),
+                Some(0),
+                "{args:?}"
+            );
             assert_eq!(said, help_lines(), "{args:?}");
         }
-        for args in [&["--version"][..], &["-V"], &["--apply-defaults", "--version"]] {
+        for args in [
+            &["--version"][..],
+            &["-V"],
+            &["--apply-defaults", "--version"],
+        ] {
             assert_eq!(crate::app::route(&argv(args)), Route::Version, "{args:?}");
             let mut said: Vec<String> = Vec::new();
-            assert_eq!(run_headless(&argv(args), &mut |s| said.push(s.to_string())), Some(0), "{args:?}");
+            assert_eq!(
+                run_headless(&argv(args), &mut |s| said.push(s.to_string())),
+                Some(0),
+                "{args:?}"
+            );
             assert_eq!(said, vec![version_text()]);
         }
         assert!(version_text().starts_with("Rexon "), "{}", version_text());
         // The word `help` counts only in first position: a Conky set may be called that.
-        assert_eq!(crate::app::route(&argv(&["--conky-set", "help"])), Route::ConkySet);
+        assert_eq!(
+            crate::app::route(&argv(&["--conky-set", "help"])),
+            Route::ConkySet
+        );
         // The help contains every console command worth knowing.
         let text = help_lines().join("\n");
-        for cmd in ["doctor", "--recover-kde", "--session-guard-restore", "--sanitize-gtk", "--conky-set", "--version", "--help", "--page=", "--tray"] {
+        for cmd in [
+            "doctor",
+            "--recover-kde",
+            "--session-guard-restore",
+            "--sanitize-gtk",
+            "--conky-set",
+            "--version",
+            "--help",
+            "--page=",
+            "--tray",
+        ] {
             assert!(text.contains(cmd), "в справке нет {cmd}:\n{text}");
         }
     }
@@ -997,17 +1096,37 @@ mod tests {
     #[test]
     fn window_without_display_not_raised() {
         let env_of = |pairs: &'static [(&'static str, &'static str)]| {
-            move |k: &str| pairs.iter().find(|(n, _)| *n == k).map(|(_, v)| v.to_string())
+            move |k: &str| {
+                pairs
+                    .iter()
+                    .find(|(n, _)| *n == k)
+                    .map(|(_, v)| v.to_string())
+            }
         };
         assert!(!window_can_open(&env_of(&[])));
-        assert!(!window_can_open(&env_of(&[("WAYLAND_DISPLAY", ""), ("DISPLAY", "")])));
-        assert!(!window_can_open(&env_of(&[("QT_QPA_PLATFORM", "wayland;xcb")])));
-        assert!(window_can_open(&env_of(&[("WAYLAND_DISPLAY", "wayland-0")])));
+        assert!(!window_can_open(&env_of(&[
+            ("WAYLAND_DISPLAY", ""),
+            ("DISPLAY", "")
+        ])));
+        assert!(!window_can_open(&env_of(&[(
+            "QT_QPA_PLATFORM",
+            "wayland;xcb"
+        )])));
+        assert!(window_can_open(&env_of(&[(
+            "WAYLAND_DISPLAY",
+            "wayland-0"
+        )])));
         assert!(window_can_open(&env_of(&[("DISPLAY", ":0")])));
-        assert!(window_can_open(&env_of(&[("QT_QPA_PLATFORM", "offscreen")])));
+        assert!(window_can_open(&env_of(&[(
+            "QT_QPA_PLATFORM",
+            "offscreen"
+        )])));
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let lines = no_display_lines();
-        assert!(lines.iter().any(|l| l.contains("rexon doctor")), "{lines:?}");
+        assert!(
+            lines.iter().any(|l| l.contains("rexon doctor")),
+            "{lines:?}"
+        );
     }
 
     /// `--recover-kde` is a route with an exit code, not a window. The run
@@ -1029,20 +1148,21 @@ mod tests {
     fn qt_has(files: &'static [&'static str]) -> impl Fn(&Path) -> bool {
         move |p: &Path| {
             p.parent() == Some(Path::new(QT_DIR))
-                && files.iter().any(|f| p.file_name().and_then(|n| n.to_str()) == Some(*f))
+                && files
+                    .iter()
+                    .any(|f| p.file_name().and_then(|n| n.to_str()) == Some(*f))
         }
     }
-    const SHIPPED: &[&str] =
-        &[
-            "qtbase_ru.qm",
-            "qt_ru.qm",
-            "qtbase_de.qm",
-            "qtdeclarative_de.qm",
-            "qtbase_en.qm",
-            "qt_en.qm",
-            "qtbase_pt_BR.qm",
-            "qtbase_zh.qm",
-        ];
+    const SHIPPED: &[&str] = &[
+        "qtbase_ru.qm",
+        "qt_ru.qm",
+        "qtbase_de.qm",
+        "qtdeclarative_de.qm",
+        "qtbase_en.qm",
+        "qt_en.qm",
+        "qtbase_pt_BR.qm",
+        "qtbase_zh.qm",
+    ];
 
     fn qm(names: &[&str]) -> Vec<PathBuf> {
         names.iter().map(|n| Path::new(QT_DIR).join(n)).collect()
@@ -1051,10 +1171,19 @@ mod tests {
     #[test]
     fn qt_catalog_candidates_by_rexon_language() {
         assert_eq!(qt_translation_candidates("qtbase", "ru"), vec!["qtbase_ru"]);
-        assert_eq!(qt_translation_candidates("qtbase", "pt_BR"), vec!["qtbase_pt_BR", "qtbase_pt"]);
-        assert_eq!(qt_translation_candidates("qt", "de_DE.UTF-8"), vec!["qt_de_DE", "qt_de"]);
+        assert_eq!(
+            qt_translation_candidates("qtbase", "pt_BR"),
+            vec!["qtbase_pt_BR", "qtbase_pt"]
+        );
+        assert_eq!(
+            qt_translation_candidates("qt", "de_DE.UTF-8"),
+            vec!["qt_de_DE", "qt_de"]
+        );
         for english in ["en", "en_GB", "", "C", "POSIX"] {
-            assert!(qt_translation_candidates("qtbase", english).is_empty(), "{english:?}");
+            assert!(
+                qt_translation_candidates("qtbase", english).is_empty(),
+                "{english:?}"
+            );
         }
     }
 
@@ -1064,15 +1193,24 @@ mod tests {
         let exists = qt_has(SHIPPED);
         let dir = Path::new(QT_DIR);
         // Rexon in Russian: both catalogs.
-        assert_eq!(qt_translation_files("ru", dir, &exists), qm(&["qtbase_ru.qm", "qt_ru.qm"]));
+        assert_eq!(
+            qt_translation_files("ru", dir, &exists),
+            qm(&["qtbase_ru.qm", "qt_ru.qm"])
+        );
         // In German: only what exists (there is no `qt_de`).
         assert_eq!(
             qt_translation_files("de", dir, &exists),
             qm(&["qtbase_de.qm", "qtdeclarative_de.qm"])
         );
         // No catalog for the full code: fall back to the language without the region.
-        assert_eq!(qt_translation_files("zh_CN", dir, &exists), qm(&["qtbase_zh.qm"]));
-        assert_eq!(qt_translation_files("pt_BR", dir, &exists), qm(&["qtbase_pt_BR.qm"]));
+        assert_eq!(
+            qt_translation_files("zh_CN", dir, &exists),
+            qm(&["qtbase_zh.qm"])
+        );
+        assert_eq!(
+            qt_translation_files("pt_BR", dir, &exists),
+            qm(&["qtbase_pt_BR.qm"])
+        );
         // In English: NOTHING, although `qtbase_en.qm` is on disk.
         assert!(qt_translation_files("en", dir, &exists).is_empty());
         // Qt lacks the language: fall back to English (empty), NOT to Russian.
@@ -1106,12 +1244,15 @@ mod tests {
     /// End-to-end check: environment ▸ Rexon language (as `i18n::activate`
     /// chooses it) ▸ Qt files. In this build only Russian has a Rexon catalog.
     fn qt_files_for(setting: Option<&str>, env: &[(&str, &str)]) -> Vec<PathBuf> {
-        let env: Vec<(String, String)> =
-            env.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let env: Vec<(String, String)> = env
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
         let lookup = |k: &str| env.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone());
         let candidates = crate::i18n::language_candidates(setting, &lookup);
         let dirs = vec![PathBuf::from("/rexon/locale")];
-        let rexon_has = |p: &Path| p == crate::i18n::catalog_file(Path::new("/rexon/locale"), "ru", "mo");
+        let rexon_has =
+            |p: &Path| p == crate::i18n::catalog_file(Path::new("/rexon/locale"), "ru", "mo");
         let language = crate::i18n::resolve(&candidates, &dirs, &rexon_has)
             .map(|(lang, _)| lang)
             .unwrap_or_else(|| crate::i18n::SOURCE_LANGUAGE.to_string());
@@ -1134,7 +1275,10 @@ mod tests {
     fn english_rexon_on_russian_system_without_qt_catalog() {
         let ru_system = [("LANG", "ru_RU.UTF-8")];
         // A Russian system, Rexon in Russian: Russian Qt buttons.
-        assert_eq!(qt_files_for(None, &ru_system), qm(&["qtbase_ru.qm", "qt_ru.qm"]));
+        assert_eq!(
+            qt_files_for(None, &ru_system),
+            qm(&["qtbase_ru.qm", "qt_ru.qm"])
+        );
         // `LANGUAGE=en` on a Russian system: English buttons.
         assert!(qt_files_for(None, &[("LANGUAGE", "en"), ("LANG", "ru_RU.UTF-8")]).is_empty());
         // The Rexon setting "English" on a Russian system: the same.
@@ -1153,14 +1297,18 @@ mod tests {
     }
 
     fn cyrillic(s: &str) -> bool {
-        s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+        s.chars()
+            .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
     }
 
     #[test]
     fn english_terminal_lines_have_no_russian() {
         english();
         let mut all = Vec::new();
-        all.extend(startup_gtk_report(&["gtk-3.0: icon theme".into(), "kdeglobals: x".into()]));
+        all.extend(startup_gtk_report(&[
+            "gtk-3.0: icon theme".into(),
+            "kdeglobals: x".into(),
+        ]));
         all.extend(startup_snapshot_report(&Some(Ok(7)), 142));
         all.extend(startup_snapshot_report(&Some(Err("disk full".into())), 3));
         for icon in [true, false] {
@@ -1188,8 +1336,14 @@ mod tests {
                 "⚠️ Starting minimized was canceled: there's no tray icon".to_string(),
             ]
         );
-        assert_eq!(tray_status_lines(true, false), vec!["🔔 Tray: icon added".to_string()]);
-        assert_eq!(players_stopped_line(2), "⏹️ Media players stopped before exit: 2");
+        assert_eq!(
+            tray_status_lines(true, false),
+            vec!["🔔 Tray: icon added".to_string()]
+        );
+        assert_eq!(
+            players_stopped_line(2),
+            "⏹️ Media players stopped before exit: 2"
+        );
     }
 
     /// The logger is idempotent: a second call does nothing (otherwise

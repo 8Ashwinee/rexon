@@ -22,7 +22,11 @@ fn golden() -> Value {
 
 fn rgb(v: &Value) -> (u8, u8, u8) {
     let a = v.as_array().unwrap();
-    (a[0].as_u64().unwrap() as u8, a[1].as_u64().unwrap() as u8, a[2].as_u64().unwrap() as u8)
+    (
+        a[0].as_u64().unwrap() as u8,
+        a[1].as_u64().unwrap() as u8,
+        a[2].as_u64().unwrap() as u8,
+    )
 }
 
 fn check(label: &str, text: &str, want: &Value) {
@@ -42,10 +46,18 @@ fn check(label: &str, text: &str, want: &Value) {
     for (name, value) in fields {
         assert_eq!(value, rgb(&want[name]), "{label}: {name}");
     }
-    assert_eq!(lp::q_gray(got.window) as u64, want["gray"].as_u64().unwrap(), "{label}: gray");
+    assert_eq!(
+        lp::q_gray(got.window) as u64,
+        want["gray"].as_u64().unwrap(),
+        "{label}: gray"
+    );
     let dark = want["dark"].as_bool().unwrap();
     assert_eq!(lp::is_dark(&got), dark, "{label}: dark");
-    let tone = if dark { lp::Tone::Dark } else { lp::Tone::Light };
+    let tone = if dark {
+        lp::Tone::Dark
+    } else {
+        lp::Tone::Light
+    };
     assert_eq!(lp::tone_of_text(text), tone, "{label}: tone");
 }
 
@@ -55,21 +67,28 @@ fn synthetic_cases_match_kde() {
     let cases = g["synthetic"].as_array().unwrap();
     assert!(cases.len() >= 15);
     for case in cases {
-        check(case["label"].as_str().unwrap(), case["text"].as_str().unwrap(), case);
+        check(
+            case["label"].as_str().unwrap(),
+            case["text"].as_str().unwrap(),
+            case,
+        );
     }
 }
 
 #[test]
 fn real_schemes_match_kde() {
     let g = golden();
-    let texts: Value = serde_json::from_str(include_str!("golden/local_preview_cases.json")).unwrap();
+    let texts: Value =
+        serde_json::from_str(include_str!("golden/local_preview_cases.json")).unwrap();
     let texts = texts["parse_colors_real"].as_array().unwrap();
     let real = g["real"].as_array().unwrap();
     assert_eq!(real.len(), texts.len());
     let (mut dark, mut light) = (0, 0);
     for want in real {
         let file = want["file"].as_str().unwrap();
-        let text = texts.iter().find(|t| t["file"] == want["file"]).unwrap()["text"].as_str().unwrap();
+        let text = texts.iter().find(|t| t["file"] == want["file"]).unwrap()["text"]
+            .as_str()
+            .unwrap();
         check(file, text, want);
         if want["dark"].as_bool().unwrap() {
             dark += 1;
@@ -77,7 +96,10 @@ fn real_schemes_match_kde() {
             light += 1;
         }
     }
-    assert!(dark >= 10 && light >= 10, "в эталоне должны быть и светлые, и тёмные: {light}/{dark}");
+    assert!(
+        dark >= 10 && light >= 10,
+        "в эталоне должны быть и светлые, и тёмные: {light}/{dark}"
+    );
 }
 
 #[test]
@@ -99,13 +121,28 @@ fn plasma_style_tones_match_kde() {
         assert_eq!(lp::plasma_style_tone(&dir).key(), want, "стиль {name}");
         let id = format!("local:plasma:{name}");
         let path = dir.to_string_lossy();
-        assert_eq!(lp::item_tone(&id, &path).map(|t| t.key()), Some(want), "стиль {name}");
+        assert_eq!(
+            lp::item_tone(&id, &path).map(|t| t.key()),
+            Some(want),
+            "стиль {name}"
+        );
         // The «Supports color schemes» label — exactly on styles without their own
         // colours, and not when only those are filtered.
-        assert_eq!(lp::follows_scheme_badge(&id, &path, lp::TONE_ALL).is_some(), want == "follows", "{name}");
-        assert!(lp::follows_scheme_badge(&id, &path, lp::TONE_FOLLOWS).is_none(), "{name}");
+        assert_eq!(
+            lp::follows_scheme_badge(&id, &path, lp::TONE_ALL).is_some(),
+            want == "follows",
+            "{name}"
+        );
+        assert!(
+            lp::follows_scheme_badge(&id, &path, lp::TONE_FOLLOWS).is_none(),
+            "{name}"
+        );
         for filter in [lp::TONE_LIGHT, lp::TONE_DARK, lp::TONE_FOLLOWS] {
-            assert_eq!(lp::tone_passes(&id, &path, filter), filter == want, "{name} при {filter}");
+            assert_eq!(
+                lp::tone_passes(&id, &path, filter),
+                filter == want,
+                "{name} при {filter}"
+            );
         }
         assert!(lp::tone_passes(&id, &path, lp::TONE_ALL));
     }
@@ -120,20 +157,36 @@ fn scheme_files_filter_by_tone() {
     std::fs::create_dir_all(&root).unwrap();
     for case in g["synthetic"].as_array().unwrap() {
         let label = case["label"].as_str().unwrap();
-        std::fs::write(root.join(format!("{label}.colors")), case["text"].as_str().unwrap()).unwrap();
+        std::fs::write(
+            root.join(format!("{label}.colors")),
+            case["text"].as_str().unwrap(),
+        )
+        .unwrap();
         // The scan returns the scheme path without the `.colors` suffix.
         let path = root.join(label).to_string_lossy().into_owned();
         let id = format!("local:colors:{label}");
         let dark = case["dark"].as_bool().unwrap();
         assert_eq!(lp::tone_passes(&id, &path, lp::TONE_DARK), dark, "{label}");
-        assert_eq!(lp::tone_passes(&id, &path, lp::TONE_LIGHT), !dark, "{label}");
+        assert_eq!(
+            lp::tone_passes(&id, &path, lp::TONE_LIGHT),
+            !dark,
+            "{label}"
+        );
         assert!(!lp::tone_passes(&id, &path, lp::TONE_FOLLOWS), "{label}");
         assert!(lp::follows_scheme_badge(&id, &path, lp::TONE_ALL).is_none());
     }
     // A theme of another kind has no tone: hidden with a filter selected,
     // visible with «All».
-    assert!(lp::tone_passes("local:gtk:Adwaita", "/nowhere", lp::TONE_ALL));
-    assert!(!lp::tone_passes("local:gtk:Adwaita", "/nowhere", lp::TONE_DARK));
+    assert!(lp::tone_passes(
+        "local:gtk:Adwaita",
+        "/nowhere",
+        lp::TONE_ALL
+    ));
+    assert!(!lp::tone_passes(
+        "local:gtk:Adwaita",
+        "/nowhere",
+        lp::TONE_DARK
+    ));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -141,13 +194,20 @@ fn scheme_files_filter_by_tone() {
 fn filter_bar_and_chips() {
     assert!(lp::tone_bar_applies("colors", true));
     assert!(lp::tone_bar_applies("plasma", true));
-    assert!(!lp::tone_bar_applies("colors", false), "в магазине тон неизвестен");
+    assert!(
+        !lp::tone_bar_applies("colors", false),
+        "в магазине тон неизвестен"
+    );
     assert!(!lp::tone_bar_applies("gtk", true));
     let keys = |k: &str| lp::tone_chips(k).iter().map(|c| c.key).collect::<Vec<_>>();
     assert_eq!(keys("colors"), ["all", "light", "dark"]);
     assert_eq!(keys("plasma"), ["all", "light", "dark", "follows"]);
     assert!(keys("icons").is_empty());
-    assert_eq!(lp::tone_filter("colors", "follows"), "all", "у схем такого фильтра нет");
+    assert_eq!(
+        lp::tone_filter("colors", "follows"),
+        "all",
+        "у схем такого фильтра нет"
+    );
     assert_eq!(lp::tone_filter("plasma", "follows"), "follows");
     assert_eq!(lp::tone_filter("colors", "мусор"), "all");
 }

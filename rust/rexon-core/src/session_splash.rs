@@ -126,8 +126,13 @@ pub const BUILTIN_NAMES: &[(&str, &str)] = &[
 ];
 
 /// Binaries required for the hybrid — port of the list in `hybrid_supported`.
-pub const HYBRID_REQUIRED_BINARIES: &[&str] =
-    &["ffmpeg", "kwriteconfig6", "kreadconfig6", "ksplashqml", "systemctl"];
+pub const HYBRID_REQUIRED_BINARIES: &[&str] = &[
+    "ffmpeg",
+    "kwriteconfig6",
+    "kreadconfig6",
+    "ksplashqml",
+    "systemctl",
+];
 
 /// request_id of the `get_property` request in mpv-IPC — port of the literal 700.
 pub const MPV_IPC_REQUEST_ID: i64 = 700;
@@ -350,7 +355,11 @@ pub fn parse_startup_movie_names(vdf_text: &str) -> Value {
         } else {
             Value::from("")
         };
-        let item_title = if truthy(&title_v) { title_v } else { Value::from("") };
+        let item_title = if truthy(&title_v) {
+            title_v
+        } else {
+            Value::from("")
+        };
         let mut m = Map::new();
         m.insert("name".into(), name);
         m.insert("item_title".into(), item_title);
@@ -519,7 +528,11 @@ pub fn shop_movie_file_name(cid: &str, asset: &str) -> Option<String> {
         return None;
     }
     let stem = &base[..base.len() - ext.len()];
-    if stem.is_empty() || !stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+    if stem.is_empty()
+        || !stem
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
         return None;
     }
     Some(format!("{cid}_{stem}{ext}"))
@@ -542,7 +555,11 @@ pub fn shop_movie_url(asset: &str) -> String {
 ///
 /// `items` — the result of [`parse_startup_movie_items`] (merged across
 /// users), `on_disk` — ids already found on disk.
-pub fn shop_movie_downloads(items: &Value, on_disk: &[String], shop_dir: &str) -> Vec<(String, String)> {
+pub fn shop_movie_downloads(
+    items: &Value,
+    on_disk: &[String],
+    shop_dir: &str,
+) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let Some(map) = items.as_object() else {
         return out;
@@ -702,9 +719,8 @@ fn le_u32(data: &[u8], pos: usize) -> Option<u32> {
 }
 
 fn le_i64(data: &[u8], pos: usize) -> Option<i64> {
-    data.get(pos..pos + 8).map(|s| {
-        i64::from_le_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]])
-    })
+    data.get(pos..pos + 8)
+        .map(|s| i64::from_le_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]))
 }
 
 /// A string up to the zero byte starting at `pos` → (string, position past the zero).
@@ -734,11 +750,7 @@ fn appinfo_string_table(data: &[u8]) -> Option<Vec<String>> {
 }
 
 /// Field key: an index into the string table or a C string in place.
-fn appinfo_key(
-    blob: &[u8],
-    pos: usize,
-    strings: Option<&[String]>,
-) -> Option<(String, usize)> {
+fn appinfo_key(blob: &[u8], pos: usize, strings: Option<&[String]>) -> Option<(String, usize)> {
     match strings {
         Some(tbl) => {
             let idx = le_u32(blob, pos)? as usize;
@@ -830,8 +842,7 @@ pub fn parse_appinfo_names(data: &[u8], appids: &[i64]) -> Vec<(i64, String)> {
 
     let mut out: Vec<(i64, String)> = Vec::new();
     while off + 8 <= data.len() && !want.is_empty() {
-        let (Some(appid), Some(size)) = (le_u32(data, off), le_u32(data, off + 4))
-        else {
+        let (Some(appid), Some(size)) = (le_u32(data, off), le_u32(data, off + 4)) else {
             break;
         };
         if appid == 0 {
@@ -863,9 +874,9 @@ pub fn parse_appinfo_names(data: &[u8], appids: &[i64]) -> Vec<(i64, String)> {
 /// `int(x)` for a JSON value where Python accepts both a number and a string.
 fn as_int(v: Option<&Value>) -> i64 {
     match v {
-        Some(Value::Number(n)) => n.as_i64().unwrap_or_else(|| {
-            n.as_f64().map(|f| f.trunc() as i64).unwrap_or(0)
-        }),
+        Some(Value::Number(n)) => n
+            .as_i64()
+            .unwrap_or_else(|| n.as_f64().map(|f| f.trunc() as i64).unwrap_or(0)),
         Some(Value::String(s)) => s.trim().parse::<i64>().unwrap_or(0),
         Some(Value::Bool(b)) => i64::from(*b),
         _ => 0,
@@ -897,17 +908,17 @@ fn first_truthy_str(meta: &Value, keys: &[&str]) -> String {
 ///
 /// `items` — the result of [`parse_startup_movie_items`], `names` — the result of
 /// [`parse_appinfo_names`].
-pub fn enrich_movies(
-    movies: &[Value],
-    items: &Value,
-    names: &[(i64, String)],
-) -> Vec<Value> {
+pub fn enrich_movies(movies: &[Value], items: &Value, names: &[(i64, String)]) -> Vec<Value> {
     let mut out = Vec::with_capacity(movies.len());
     for m in movies {
         let mut rec = m.as_object().cloned().unwrap_or_default();
         let builtin = rec.get("builtin").map(truthy).unwrap_or(false);
         // A custom clip comes from the scan already with its origin and label.
-        let preset = rec.get("origin").and_then(Value::as_str).unwrap_or_default().to_string();
+        let preset = rec
+            .get("origin")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
         if preset.is_empty() {
             let origin = if builtin { ORIGIN_BUILTIN } else { ORIGIN_SHOP };
             rec.insert("origin".into(), Value::from(origin));
@@ -978,7 +989,10 @@ pub fn describe_custom(path: &str, basename: &str, stem: &str) -> Value {
     m.insert("path".into(), Value::from(path));
     m.insert("builtin".into(), Value::from(false));
     m.insert("origin".into(), Value::from(ORIGIN_CUSTOM));
-    m.insert("origin_label".into(), Value::from(origin_label(ORIGIN_CUSTOM)));
+    m.insert(
+        "origin_label".into(),
+        Value::from(origin_label(ORIGIN_CUSTOM)),
+    );
     m.insert("title".into(), Value::from(stem));
     m.insert("game".into(), Value::from(""));
     m.insert("appid".into(), Value::from(0));
@@ -1024,7 +1038,11 @@ pub fn ffprobe_duration_argv(exe: &str, path: &str) -> Vec<String> {
 
 /// Duration from ffprobe output: negative and non-numeric → 0.0.
 pub fn parse_duration(stdout: &str) -> f64 {
-    stdout.trim().parse::<f64>().map(|v| v.max(0.0)).unwrap_or(0.0)
+    stdout
+        .trim()
+        .parse::<f64>()
+        .map(|v| v.max(0.0))
+        .unwrap_or(0.0)
 }
 
 // ── Accepting a custom clip: checking the file with ffprobe ─────────────
@@ -1049,10 +1067,19 @@ const WEBM_AUDIO_CODECS: &[&str] = &["opus", "vorbis"];
 /// ffprobe argv for checking a custom clip: all streams and the container as JSON.
 /// The same call as [`ffprobe_duration_argv`], only with full parsing.
 pub fn ffprobe_streams_argv(exe: &str, path: &str) -> Vec<String> {
-    [exe, "-v", "error", "-show_streams", "-show_format", "-of", "json", path]
-        .iter()
-        .map(|s| (*s).to_string())
-        .collect()
+    [
+        exe,
+        "-v",
+        "error",
+        "-show_streams",
+        "-show_format",
+        "-of",
+        "json",
+        path,
+    ]
+    .iter()
+    .map(|s| (*s).to_string())
+    .collect()
 }
 
 /// What to do with the chosen file.
@@ -1213,7 +1240,14 @@ pub fn check_movie_probe(json_text: &str) -> MovieCheck {
     let audio_ok = audios
         .iter()
         .all(|a| WEBM_AUDIO_CODECS.contains(&probe_str(a, "codec_name")));
-    if webm && only_av && videos.len() == 1 && audios.len() <= 1 && video_ok && audio_ok && duration > 0.0 {
+    if webm
+        && only_av
+        && videos.len() == 1
+        && audios.len() <= 1
+        && video_ok
+        && audio_ok
+        && duration > 0.0
+    {
         check.verdict = MovieVerdict::AsIs;
     }
     check
@@ -1315,7 +1349,10 @@ pub fn rexon_movie_records(dir: &str, files: &[String]) -> Vec<Value> {
         m.insert("path".into(), Value::from(path));
         m.insert("builtin".into(), Value::from(false));
         m.insert("origin".into(), Value::from(ORIGIN_CUSTOM));
-        m.insert("origin_label".into(), Value::from(origin_label(ORIGIN_CUSTOM)));
+        m.insert(
+            "origin_label".into(),
+            Value::from(origin_label(ORIGIN_CUSTOM)),
+        );
         m.insert("title".into(), Value::from(stem));
         m.insert("thumb".into(), Value::from(""));
         out.push(Value::Object(m));
@@ -1349,7 +1386,8 @@ pub fn is_own_movie_path(path: &str, dirs: &[String]) -> bool {
 pub fn safe_movie_stem(original_stem: &str) -> String {
     let lowered = original_stem.to_lowercase();
     let has_letters = lowered.chars().any(|c| {
-        c.is_ascii_alphanumeric() || ('а'..='я').contains(&c) || "ёґєіїў".contains(c) // i18n-exempt: Cyrillic letters the file name transliteration accepts
+        // i18n-exempt: Cyrillic letters the file name transliteration accepts
+        c.is_ascii_alphanumeric() || ('а'..='я').contains(&c) || "ёґєіїў".contains(c)
     });
     if !has_letters {
         if original_stem.trim().is_empty() {
@@ -1404,12 +1442,42 @@ pub fn movie_part_name(final_name: &str) -> String {
 /// temporary name has no `.webm` extension.
 pub fn transcode_argv(exe: &str, src: &str, out: &str) -> Vec<String> {
     [
-        exe, "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", src,
-        "-map", "0:v:0", "-map", "0:a:0?", "-sn", "-dn",
-        "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-row-mt", "1",
-        "-deadline", "good", "-cpu-used", "4",
-        "-c:a", "libopus", "-b:a", "128k",
-        "-progress", "pipe:1", "-nostats", "-f", "webm", out,
+        exe,
+        "-hide_banner",
+        "-nostdin",
+        "-y",
+        "-loglevel",
+        "error",
+        "-i",
+        src,
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a:0?",
+        "-sn",
+        "-dn",
+        "-c:v",
+        "libvpx-vp9",
+        "-crf",
+        "32",
+        "-b:v",
+        "0",
+        "-row-mt",
+        "1",
+        "-deadline",
+        "good",
+        "-cpu-used",
+        "4",
+        "-c:a",
+        "libopus",
+        "-b:a",
+        "128k",
+        "-progress",
+        "pipe:1",
+        "-nostats",
+        "-f",
+        "webm",
+        out,
     ]
     .iter()
     .map(|s| (*s).to_string())
@@ -1518,7 +1586,11 @@ pub struct ImportOutcome {
 
 impl ImportOutcome {
     pub fn failed(message: String) -> Self {
-        ImportOutcome { ok: false, path: String::new(), message }
+        ImportOutcome {
+            ok: false,
+            path: String::new(),
+            message,
+        }
     }
 }
 
@@ -1547,8 +1619,11 @@ pub fn msg_import_failed(why: &str) -> String {
 
 /// ffmpeg could not be installed — nothing is done (all or nothing).
 pub fn msg_tools_missing(why: &str) -> String {
-    // TRANSLATORS: adding a startup movie needs ffmpeg, and installing it failed; %1 is the reason.
-    trf("Adding a video needs the video tools (ffmpeg), and they couldn't be installed: %1", &[&why])
+    trf(
+        // TRANSLATORS: adding a startup movie needs ffmpeg, and installing it failed; %1 is the reason.
+        "Adding a video needs the video tools (ffmpeg), and they couldn't be installed: %1",
+        &[&why],
+    )
 }
 
 /// An old selection was copied into our folder.
@@ -1584,12 +1659,19 @@ pub fn msg_delete_not_own() -> String {
 /// Whether the current selection must be copied into our folder: it is set,
 /// the file exists, and it lies neither in our folders nor inside Steam (a
 /// built-in or bought clip is Steam's business).
-pub fn needs_migration(current: &str, exists: bool, own_dirs: &[String], steam_root: Option<&str>) -> bool {
+pub fn needs_migration(
+    current: &str,
+    exists: bool,
+    own_dirs: &[String],
+    steam_root: Option<&str>,
+) -> bool {
     if current.is_empty() || !exists || is_own_movie_path(current, own_dirs) {
         return false;
     }
     match steam_root {
-        Some(root) if !root.is_empty() => !current.starts_with(&format!("{}/", root.trim_end_matches('/'))),
+        Some(root) if !root.is_empty() => {
+            !current.starts_with(&format!("{}/", root.trim_end_matches('/')))
+        }
         _ => true,
     }
 }
@@ -1607,7 +1689,10 @@ pub fn config_with_replaced_movie(cfg: &Value, old: &str, new: &str) -> Value {
         }
     }
     fav.dedup();
-    m.insert("favorites".into(), Value::Array(fav.into_iter().map(Value::from).collect()));
+    m.insert(
+        "favorites".into(),
+        Value::Array(fav.into_iter().map(Value::from).collect()),
+    );
     Value::Object(m)
 }
 
@@ -1633,7 +1718,9 @@ pub fn steam_config_vdf_path(root: &str) -> String {
 /// (then there is no single chosen clip). The block is looked for at any
 /// depth: the nesting differs between client versions.
 pub fn parse_steam_startup_movie(vdf_text: &str) -> Option<String> {
-    fn find<'a>(node: &'a crate::steam_screensaver::Kv) -> Option<&'a crate::steam_screensaver::Kv> {
+    fn find<'a>(
+        node: &'a crate::steam_screensaver::Kv,
+    ) -> Option<&'a crate::steam_screensaver::Kv> {
         if let Some(sm) = node.path(&["Customization", "StartupMovie"]) {
             return Some(sm);
         }
@@ -1664,7 +1751,11 @@ pub fn steam_choice_path(root: &str, local_path: &str) -> String {
 /// `deletable` — the clip lies in one of our folders ([`is_own_movie_path`]).
 pub fn mark_movies(movies: &mut [Value], steam_choice: Option<&str>, own_dirs: &[String]) {
     for m in movies.iter_mut() {
-        let path = m.get("path").and_then(Value::as_str).unwrap_or_default().to_string();
+        let path = m
+            .get("path")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
         let chosen = steam_choice.is_some_and(|c| !c.is_empty() && c.eq_ignore_ascii_case(&path));
         let own = is_own_movie_path(&path, own_dirs);
         if let Some(obj) = m.as_object_mut() {
@@ -1936,7 +2027,10 @@ pub fn lnf_metadata_json() -> String {
     for (code, text) in crate::system_l10n::translations(LNF_DESCRIPTION) {
         plugin.insert(format!("Description[{code}]"), text.into());
     }
-    plugin.insert("Authors".into(), serde_json::json!([{"Name": "Wehrwolfmann"}]));
+    plugin.insert(
+        "Authors".into(),
+        serde_json::json!([{"Name": "Wehrwolfmann"}]),
+    );
     plugin.insert("License".into(), "LGPL-2.1+".into());
     let meta = serde_json::json!({
         "KPackageStructure": "Plasma/LookAndFeel",
@@ -2284,7 +2378,9 @@ pub fn splash_slot_conflict(
                  “Yes” — turn off the splash screen and the Rexon startup movie.\n\n\
                  “No” — keep the Rexon startup movie.",
             ),
-            kept: tr("The splash screen wasn't turned off — the Rexon startup movie stays at login."),
+            kept: tr(
+                "The splash screen wasn't turned off — the Rexon startup movie stays at login.",
+            ),
             keep_applies_rest: false,
         });
     }
@@ -2412,7 +2508,10 @@ pub fn kwin_rule_desc_line() -> String {
 /// the permission to rewrite the name into the current language: a name not from this
 /// list is the person's own, and we do not touch it.
 pub fn kwin_rule_known_titles() -> Vec<String> {
-    let mut all = vec![KWIN_RULE_TITLE.to_string(), KWIN_RULE_TITLE_LEGACY_RU.to_string()];
+    let mut all = vec![
+        KWIN_RULE_TITLE.to_string(),
+        KWIN_RULE_TITLE_LEGACY_RU.to_string(),
+    ];
     all.extend(crate::i18n::translations_everywhere(KWIN_RULE_TITLE));
     all.push(tr(KWIN_RULE_TITLE));
     let mut out: Vec<String> = Vec::new();
@@ -2454,8 +2553,18 @@ fn kwin_rule_body_with(desc_line: &str) -> String {
 /// after it a ~0.5 s pause before mpv starts).
 pub fn kwin_reconfigure_candidates() -> Vec<Vec<String>> {
     vec![
-        vec!["qdbus6".into(), "org.kde.KWin".into(), "/KWin".into(), "reconfigure".into()],
-        vec!["qdbus".into(), "org.kde.KWin".into(), "/KWin".into(), "reconfigure".into()],
+        vec![
+            "qdbus6".into(),
+            "org.kde.KWin".into(),
+            "/KWin".into(),
+            "reconfigure".into(),
+        ],
+        vec![
+            "qdbus".into(),
+            "org.kde.KWin".into(),
+            "/KWin".into(),
+            "reconfigure".into(),
+        ],
         vec![
             "gdbus".into(),
             "call".into(),
@@ -2491,7 +2600,9 @@ fn split_sections(txt: &str) -> Vec<&str> {
 fn rule_numbers(txt: &str) -> Vec<u64> {
     let mut nums = Vec::new();
     for line in txt.lines() {
-        let Some(rest) = line.strip_prefix('[') else { continue };
+        let Some(rest) = line.strip_prefix('[') else {
+            continue;
+        };
         let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
         if !digits.is_empty() && rest[digits.len()..].starts_with(']') {
             if let Ok(n) = digits.parse() {
@@ -2606,7 +2717,13 @@ pub fn ensure_kwin_rule_text_with(
         if !updated.contains("fsplevel=") {
             let at = find_line_with_prefix(&updated, "Description=")
                 .or_else(|| find_line_with_prefix(&updated, "["))
-                .map(|(_, e)| if updated[e..].starts_with('\n') { e + 1 } else { e })
+                .map(|(_, e)| {
+                    if updated[e..].starts_with('\n') {
+                        e + 1
+                    } else {
+                        e
+                    }
+                })
                 .unwrap_or(updated.len());
             let mut fsp = KWIN_RULE_FSP.to_string();
             if at == updated.len() && !updated.ends_with('\n') {
@@ -2995,8 +3112,7 @@ pub fn mpv_argv(
         }
         MpvTarget::Window { wayland } => {
             cmd.extend(
-                ["--fullscreen", "--no-border", "--ontop", "--keep-open=no"]
-                    .map(String::from),
+                ["--fullscreen", "--no-border", "--ontop", "--keep-open=no"].map(String::from),
             );
             if *wayland {
                 // --ontop is dead on Wayland — staying on top is ensured by the KWin rule by
@@ -3095,7 +3211,10 @@ pub fn helper_exit_message(rc: i64) -> String {
 /// The «hybrid failed» fallback message — port of the tail of `install_autostart`.
 pub fn hybrid_fallback_message(hybrid_msg: &str, plain_ok: bool, plain_msg: &str) -> String {
     if plain_ok {
-        trf("The hybrid didn't work (%1) — regular autostart is on instead", &[&hybrid_msg])
+        trf(
+            "The hybrid didn't work (%1) — regular autostart is on instead",
+            &[&hybrid_msg],
+        )
     } else {
         plain_msg.to_string()
     }
@@ -3805,7 +3924,10 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
             let files = self.io.listdir(&own);
             for rec in rexon_movie_records(&own, &files) {
                 let path = rec["path"].as_str().unwrap_or_default().to_string();
-                if !out.iter().any(|m| m["path"].as_str() == Some(path.as_str())) {
+                if !out
+                    .iter()
+                    .any(|m| m["path"].as_str() == Some(path.as_str()))
+                {
                     out.push(rec);
                 }
             }
@@ -3826,9 +3948,17 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
             Vec::new()
         };
         let sm_dir = steam_inventory_dir(&root);
-        let inventory = if self.io.is_dir(&sm_dir) { self.io.listdir(&sm_dir) } else { Vec::new() };
+        let inventory = if self.io.is_dir(&sm_dir) {
+            self.io.listdir(&sm_dir)
+        } else {
+            Vec::new()
+        };
         let shop_dir = self.shop_movies_dir();
-        let shop = if self.io.is_dir(&shop_dir) { self.io.listdir(&shop_dir) } else { Vec::new() };
+        let shop = if self.io.is_dir(&shop_dir) {
+            self.io.listdir(&shop_dir)
+        } else {
+            Vec::new()
+        };
         let names = if inventory.is_empty() && shop.is_empty() {
             Value::Object(Map::new())
         } else {
@@ -3867,7 +3997,10 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
     /// Rexon's folder of Points Shop clips ([`shop_movies_dir`]).
     pub fn shop_movies_dir(&mut self) -> String {
         let x = self.io.env("XDG_DATA_HOME");
-        shop_movies_dir(if x.is_empty() { None } else { Some(&x) }, &self.home.clone())
+        shop_movies_dir(
+            if x.is_empty() { None } else { Some(&x) },
+            &self.home.clone(),
+        )
     }
 
     /// Owned Points Shop clips that are not on disk yet — what the tab
@@ -3931,7 +4064,10 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
     /// Rexon's own folder of startup movies ([`rexon_movies_dir`]).
     pub fn rexon_movies_dir(&mut self) -> String {
         let x = self.io.env("XDG_DATA_HOME");
-        rexon_movies_dir(if x.is_empty() { None } else { Some(&x) }, &self.home.clone())
+        rexon_movies_dir(
+            if x.is_empty() { None } else { Some(&x) },
+            &self.home.clone(),
+        )
     }
 
     /// Folders whose clips are the person's own (they may be deleted):
@@ -3974,22 +4110,35 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
     /// (the owner's rule: missing programs are installed without a yes/no
     /// question, the password window is the safeguard). All or nothing:
     /// `Err` — the reason, and the caller does nothing.
-    fn ensure_program(&mut self, binary: &str, progress: &mut dyn FnMut(ImportStage)) -> Result<String, String> {
+    fn ensure_program(
+        &mut self,
+        binary: &str,
+        progress: &mut dyn FnMut(ImportStage),
+    ) -> Result<String, String> {
         let exe = self.io.which(binary);
         if !exe.is_empty() {
             return Ok(exe);
         }
         progress(ImportStage::Installing);
-        self.io.log("info", &format!("startup movie: {binary} is missing, installing it"));
+        self.io.log(
+            "info",
+            &format!("startup movie: {binary} is missing, installing it"),
+        );
         if let Err(why) = self.io.install_program(binary) {
-            self.io.log("warning", &format!("startup movie: {binary} was not installed: {why}"));
+            self.io.log(
+                "warning",
+                &format!("startup movie: {binary} was not installed: {why}"),
+            );
             return Err(msg_tools_missing(&why));
         }
         let exe = self.io.which(binary);
         if exe.is_empty() {
             // TRANSLATORS: %1 is a program name (ffmpeg/ffprobe) that is still missing after its package was installed.
             let why = trf("%1 is still not found after installing", &[&binary]);
-            self.io.log("warning", &format!("startup movie: {binary} still missing after install"));
+            self.io.log(
+                "warning",
+                &format!("startup movie: {binary} still missing after install"),
+            );
             return Err(msg_tools_missing(&why));
         }
         Ok(exe)
@@ -4017,7 +4166,11 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
         if is_own_movie_path(src, &own_dirs) {
             let (_, stem) = split_name(src);
             return match self.save_config(src, sound) {
-                None => ImportOutcome { ok: true, path: src.to_string(), message: msg_import_done(&stem, false) },
+                None => ImportOutcome {
+                    ok: true,
+                    path: src.to_string(),
+                    message: msg_import_done(&stem, false),
+                },
                 Some(e) => ImportOutcome::failed(msg_import_failed(&e)),
             };
         }
@@ -4034,7 +4187,12 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
             "info",
             &format!(
                 "startup movie: probe {}x{} {:.1}s video={} audio={} → {:?}",
-                check.width, check.height, check.duration, check.video_codec, check.audio_codec, action
+                check.width,
+                check.height,
+                check.duration,
+                check.video_codec,
+                check.audio_codec,
+                action
             ),
         );
         if let ImportAction::Refuse(reason) = &action {
@@ -4054,7 +4212,10 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
             None => self.rexon_movies_dir(),
         };
         if let Some(e) = self.io.makedirs(&dest_dir) {
-            self.io.log("warning", &format!("startup movie: cannot create {dest_dir}: {e}"));
+            self.io.log(
+                "warning",
+                &format!("startup movie: cannot create {dest_dir}: {e}"),
+            );
             return ImportOutcome::failed(msg_import_failed(&e));
         }
         let (src_name, src_stem) = split_name(src);
@@ -4062,7 +4223,11 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
             ".webm".to_string()
         } else {
             let e = splitext_ext_lower(&src_name);
-            if root.is_some() || e.is_empty() { ".webm".to_string() } else { e }
+            if root.is_some() || e.is_empty() {
+                ".webm".to_string()
+            } else {
+                e
+            }
         };
         let existing = self.io.listdir(&dest_dir);
         let name = unique_movie_file_name(&safe_movie_stem(&src_stem), &ext, &existing);
@@ -4071,7 +4236,10 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
 
         let written = match action {
             ImportAction::Transcode => {
-                progress(ImportStage::Converting(progress_fraction(0.0, check.duration)));
+                progress(ImportStage::Converting(progress_fraction(
+                    0.0,
+                    check.duration,
+                )));
                 let argv = transcode_argv(&ffmpeg, src, &part);
                 let duration = check.duration;
                 let mut on_line = |line: &str| {
@@ -4103,7 +4271,8 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
                     ImportOutcome::failed(msg_import_cancelled())
                 }
                 Some(why) => {
-                    self.io.log("warning", &format!("startup movie: {src} not added: {why}"));
+                    self.io
+                        .log("warning", &format!("startup movie: {src} not added: {why}"));
                     ImportOutcome::failed(msg_import_failed(&why))
                 }
             };
@@ -4121,17 +4290,30 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
             let _ = self.io.remove_file(&part);
             return ImportOutcome::failed(msg_import_failed(&e));
         }
-        self.io.log("info", &format!("startup movie: {src} → {dest}"));
+        self.io
+            .log("info", &format!("startup movie: {src} → {dest}"));
         if let Some(e) = self.save_config(&dest, sound) {
-            return ImportOutcome { ok: false, path: dest, message: msg_import_failed(&e) };
+            return ImportOutcome {
+                ok: false,
+                path: dest,
+                message: msg_import_failed(&e),
+            };
         }
-        let title = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(&name).to_string();
+        let title = name
+            .rsplit_once('.')
+            .map(|(s, _)| s)
+            .unwrap_or(&name)
+            .to_string();
         let mut message = msg_import_done(&title, root.is_some());
         for w in &check.warnings {
             message.push(' ');
             message.push_str(w);
         }
-        ImportOutcome { ok: true, path: dest, message }
+        ImportOutcome {
+            ok: true,
+            path: dest,
+            message,
+        }
     }
 
     /// The sound flag of the current config (on by default — as the tab reads it).
@@ -4146,7 +4328,12 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
     /// 24.11.2026 the original was stored, not a copy) — `Some(path)` if it
     /// must be copied ([`needs_migration`]).
     pub fn migration_candidate(&mut self) -> Option<String> {
-        let current = self.load_config().get("path").and_then(Value::as_str).unwrap_or("").to_string();
+        let current = self
+            .load_config()
+            .get("path")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
         let exists = !current.is_empty() && self.io.is_file(&current);
         let mut dirs = self.own_movie_dirs();
         // A Points Shop copy is ours too: it must not be copied once more.
@@ -4161,12 +4348,19 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
     /// Steam plays goes into Steam's folder, anything else — into Rexon's own
     /// (our splash plays it there just the same).
     pub fn migrate_movie(&mut self, src: &str) -> ImportOutcome {
-        self.io.log("info", &format!("startup movie: keeping a copy of the old selection {src}"));
+        self.io.log(
+            "info",
+            &format!("startup movie: keeping a copy of the old selection {src}"),
+        );
         let root = self.steam_root();
         let (src_name, src_stem) = split_name(src);
         let ext = {
             let e = splitext_ext_lower(&src_name);
-            if e.is_empty() { ".webm".to_string() } else { e }
+            if e.is_empty() {
+                ".webm".to_string()
+            } else {
+                e
+            }
         };
         let steam_ok = root.is_some()
             && ext == ".webm"
@@ -4185,7 +4379,10 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
         let part = format!("{dest_dir}/{}", movie_part_name(&name));
         if let Some(e) = self.io.copy_file(src, &part) {
             let _ = self.io.remove_file(&part);
-            self.io.log("warning", &format!("startup movie: old selection not copied: {e}"));
+            self.io.log(
+                "warning",
+                &format!("startup movie: old selection not copied: {e}"),
+            );
             return ImportOutcome::failed(msg_import_failed(&e));
         }
         if let Some(e) = self.io.replace(&part, &dest) {
@@ -4195,10 +4392,21 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
         let cfg = self.load_config();
         let new_cfg = config_with_replaced_movie(&cfg, src, &dest);
         if let Some(e) = self.write_config(&new_cfg) {
-            return ImportOutcome { ok: false, path: dest, message: msg_import_failed(&e) };
+            return ImportOutcome {
+                ok: false,
+                path: dest,
+                message: msg_import_failed(&e),
+            };
         }
-        self.io.log("info", &format!("startup movie: old selection {src} → {dest}"));
-        ImportOutcome { ok: true, path: dest, message: msg_migrated(&src_stem) }
+        self.io.log(
+            "info",
+            &format!("startup movie: old selection {src} → {dest}"),
+        );
+        ImportOutcome {
+            ok: true,
+            path: dest,
+            message: msg_migrated(&src_stem),
+        }
     }
 
     /// The deletion question for a clip (with a warning if Steam plays it).
@@ -4219,16 +4427,26 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
         // A symlink in our folder is removed as a link: the file it points to
         // stays untouched.
         if !is_own_movie_path(path, &dirs) || !self.io.is_file(path) {
-            self.io.log("warning", &format!("startup movie: refused to delete {path}"));
+            self.io.log(
+                "warning",
+                &format!("startup movie: refused to delete {path}"),
+            );
             return Err(msg_delete_not_own());
         }
         if let Some(e) = self.io.remove_file(path) {
-            self.io.log("warning", &format!("startup movie: cannot delete {path}: {e}"));
+            self.io.log(
+                "warning",
+                &format!("startup movie: cannot delete {path}: {e}"),
+            );
             return Err(msg_import_failed(&e));
         }
-        self.io.log("info", &format!("startup movie: deleted {path}"));
+        self.io
+            .log("info", &format!("startup movie: deleted {path}"));
         let (name, stem) = split_name(path);
-        let dir = path.rsplit_once('/').map(|(d, _)| d.to_string()).unwrap_or_default();
+        let dir = path
+            .rsplit_once('/')
+            .map(|(d, _)| d.to_string())
+            .unwrap_or_default();
         for thumb in [format!("{dir}/{stem}.jpg"), format!("{dir}/{name}.jpg")] {
             if self.io.is_file(&thumb) {
                 let _ = self.io.remove_file(&thumb);
@@ -4280,7 +4498,10 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
         let abs = self.io.abspath(video);
         let cache_dir = {
             let x = self.io.env("XDG_CACHE_HOME");
-            preview_cache_dir(if x.is_empty() { None } else { Some(&x) }, &self.home.clone())
+            preview_cache_dir(
+                if x.is_empty() { None } else { Some(&x) },
+                &self.home.clone(),
+            )
         };
         let out = preview_cache_path(&cache_dir, &abs, stamp);
         if self.io.is_file(&out) && self.io.file_size(&out) > 0 {
@@ -4291,7 +4512,8 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
             return None;
         }
         if let Some(err) = self.io.makedirs(&cache_dir) {
-            self.io.log("debug", &format!("preview_frame: не создать кэш: {err}"));
+            self.io
+                .log("debug", &format!("preview_frame: не создать кэш: {err}"));
             return None;
         }
         let seek = self.video_duration(video) * PREVIEW_AT;
@@ -4439,7 +4661,11 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
     /// not KDE → we do not look for binaries, no binaries → we do not call systemctl).
     pub fn hybrid_supported(&mut self) -> bool {
         let xdg = self.io.env("XDG_CURRENT_DESKTOP");
-        let xdg_opt = if xdg.is_empty() { None } else { Some(xdg.clone()) };
+        let xdg_opt = if xdg.is_empty() {
+            None
+        } else {
+            Some(xdg.clone())
+        };
         if !is_kde_desktop(xdg_opt.as_deref()) {
             return false;
         }
@@ -4793,7 +5019,10 @@ impl<'a, IO: SplashIo> Splash<'a, IO> {
         } else {
             msg_slot_released()
         };
-        SplashSlotPlan::Apply { keep_video: None, note }
+        SplashSlotPlan::Apply {
+            keep_video: None,
+            note,
+        }
     }
 
     /// Finish the plan after applying: return the slot to the clip if
@@ -4967,8 +5196,7 @@ fn fmt_g(v: f64) -> String {
 pub const MSG_X11_OVERLAY_FALLBACK: &str =
     "x11 overlay не создан — откат на --fullscreen/--ontop (панель/попапы могут пробиться)";
 /// The Rust helper did not take off — fall back to windowed mpv.
-pub const MSG_HELPER_NO_LIFTOFF: &str =
-    "rexon-splash-overlay не взлетел — фолбэк на mpv-окно";
+pub const MSG_HELPER_NO_LIFTOFF: &str = "rexon-splash-overlay не взлетел — фолбэк на mpv-окно";
 /// Neither the bus nor the binaries gave the live KWin a reconfigure.
 pub const MSG_KWIN_RECONFIGURE_FAILED: &str =
     "KWin reconfigure не прошёл: ни сессионная шина, ни бинари qdbus/gdbus не \
@@ -4987,8 +5215,7 @@ impl<IO: SplashIo> Splash<'_, IO> {
             PosterSource::Extract(out) => {
                 let (ok, msg) = self.extract_poster(video, &out);
                 if !ok {
-                    self.io
-                        .log("debug", &format!("_poster_for_video: {msg}"));
+                    self.io.log("debug", &format!("_poster_for_video: {msg}"));
                     return None;
                 }
                 Some(out)
@@ -5211,8 +5438,10 @@ impl<IO: SplashIo> Splash<'_, IO> {
         let proc = match self.io.spawn(&argv, false) {
             Ok(p) => p,
             Err(e) => {
-                self.io
-                    .log("warning", &format!("rexon-splash-overlay не запустился: {e}"));
+                self.io.log(
+                    "warning",
+                    &format!("rexon-splash-overlay не запустился: {e}"),
+                );
                 return None;
             }
         };
@@ -5303,8 +5532,16 @@ impl<IO: SplashIo> Splash<'_, IO> {
         }
         let display = self.io.env("DISPLAY");
         let wayland = self.io.env("WAYLAND_DISPLAY");
-        let disp_opt = if display.is_empty() { None } else { Some(display.as_str()) };
-        let wl_opt = if wayland.is_empty() { None } else { Some(wayland.as_str()) };
+        let disp_opt = if display.is_empty() {
+            None
+        } else {
+            Some(display.as_str())
+        };
+        let wl_opt = if wayland.is_empty() {
+            None
+        } else {
+            Some(wayland.as_str())
+        };
         // Wayland + a real run: the Rust helper is preferred (layer-shell
         // OVERLAY — above the KDE panels, its own libmpv inside). A test from the UI goes
         // through windowed mpv: the helper holds the last frame until we close it, and in

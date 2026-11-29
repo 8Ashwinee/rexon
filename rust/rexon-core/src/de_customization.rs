@@ -219,7 +219,11 @@ impl Caveat {
 
     /// Desktops where the caveat applies — for the interface and documentation.
     pub fn list(&self) -> Vec<De> {
-        De::ALL.iter().copied().filter(|d| self.covers(*d)).collect()
+        De::ALL
+            .iter()
+            .copied()
+            .filter(|d| self.covers(*d))
+            .collect()
     }
 
     /// The condition text in the interface language.
@@ -273,7 +277,11 @@ impl Applies {
 
     /// The list of applicable desktops — for the interface and documentation.
     pub fn list(self) -> Vec<De> {
-        De::ALL.iter().copied().filter(|d| self.covers(*d)).collect()
+        De::ALL
+            .iter()
+            .copied()
+            .filter(|d| self.covers(*d))
+            .collect()
     }
 
     /// The desktops listed comma-separated in the interface language.
@@ -355,10 +363,16 @@ pub enum Payload {
     Dir,
     /// The destination directory name is taken from the metadata, not from the folder name:
     /// GNOME/Cinnamon require the directory to be named exactly as the `uuid`.
-    DirUuid { meta: &'static str, field: &'static str },
+    DirUuid {
+        meta: &'static str,
+        field: &'static str,
+    },
     /// A KDE package: installed with `kpackagetool6 --type <ptype>`, the directory name is
     /// `KPlugin.Id` from `metadata.json`. Copying is the fallback path.
-    KPackage { ptype: &'static str, id_field: &'static str },
+    KPackage {
+        ptype: &'static str,
+        id_field: &'static str,
+    },
     /// A theme "add-on" over the `~/.themes/<Name>` directory: the `.rxn` contains
     /// a ready theme directory, what matters is the `sub` subdirectory.
     ThemeSubdir { sub: &'static str },
@@ -394,7 +408,10 @@ pub enum Activate {
     /// The `<id>Enabled` key in `kwinrc` of the `Plugins` group (KWin scripts and effects).
     KwinPlugin,
     /// `gsettings set <schema> <key> '<name>'`.
-    Gsettings { schema: &'static str, key: &'static str },
+    Gsettings {
+        schema: &'static str,
+        key: &'static str,
+    },
     /// Append an element to a `gsettings` list (applets/desklets/extensions).
     GsettingsList {
         schema: &'static str,
@@ -407,9 +424,16 @@ pub enum Activate {
     /// `org.gnome.shell enabled-extensions` list.
     GnomeExtension,
     /// `xfconf-query -c <channel> -p <prop> -s <name>`.
-    Xfconf { channel: &'static str, prop: &'static str },
+    Xfconf {
+        channel: &'static str,
+        prop: &'static str,
+    },
     /// A key in an ini configuration file (`~/.config/lxqt/lxqt.conf`).
-    IniKey { file: &'static str, group: &'static str, key: &'static str },
+    IniKey {
+        file: &'static str,
+        group: &'static str,
+        key: &'static str,
+    },
     /// `<theme><name>` in the `rc.xml` of the session's window manager — Openbox
     /// (`openbox/rc.xml`) or labwc (`labwc/rc.xml`), then its
     /// `--reconfigure`. Which one is decided by the session
@@ -435,8 +459,14 @@ impl Activate {
             Activate::Auto => "picked up automatically".into(),
             Activate::Rexon => "Rexon applies it itself (the “Apply” button)".into(),
             Activate::Manual(where_) => format!("manually: {where_}"),
-            Activate::KdeConfig { file, group, key, extra } => {
-                let mut s = format!("kwriteconfig6 --file {file} --group {group} --key {key} <name>");
+            Activate::KdeConfig {
+                file,
+                group,
+                key,
+                extra,
+            } => {
+                let mut s =
+                    format!("kwriteconfig6 --file {file} --group {group} --key {key} <name>");
                 if let Some((k, v)) = extra {
                     s.push_str(&format!(" (+ {k}={v})"));
                 }
@@ -448,7 +478,12 @@ impl Activate {
             Activate::Gsettings { schema, key } => {
                 format!("gsettings set {schema} {key} '<name>'")
             }
-            Activate::GsettingsList { schema, key, entry, counter } => {
+            Activate::GsettingsList {
+                schema,
+                key,
+                entry,
+                counter,
+            } => {
                 let e = match entry {
                     EntryFmt::Uuid => "<uuid>",
                     EntryFmt::CinnamonApplet => "panel1:<zone>:<order>:<uuid>:<number>",
@@ -585,10 +620,12 @@ pub const ROWS: &[Row] = &[
         de: De::Any,
         applies: Applies::EverywhereWith(Caveat {
             at: CaveatAt::In(&[De::Pantheon]),
-            msgid: n_("Pantheon's own settings service puts the elementary style back \
+            msgid: n_(
+                "Pantheon's own settings service puts the elementary style back \
                  over the GTK theme: at every login, whenever you change the accent \
                  color and — with the automatic accent — whenever the wallpaper \
-                 changes. Until then your theme stays."),
+                 changes. Until then your theme stays.",
+            ),
         }),
         what: "GTK theme (the look of GTK app windows and widgets)",
         dest: ".themes",
@@ -666,13 +703,16 @@ pub const ROWS: &[Row] = &[
         de: De::Any,
         // Deepin: a session-wide Qt style would take Chameleon away from DTK programs
         // (`themes::QtStyleWay::Deepin`) — the section is absent there, the reason is named.
-        applies: Applies::EverywhereWithExcept(&[De::Deepin], Caveat {
-            at: CaveatAt::Except(&[De::Kde, De::Lxqt, De::Deepin]),
-            msgid: n_("Every Qt app (VLC, qBittorrent, Krita, OBS) will pick \
+        applies: Applies::EverywhereWithExcept(
+            &[De::Deepin],
+            Caveat {
+                at: CaveatAt::Except(&[De::Kde, De::Lxqt, De::Deepin]),
+                msgid: n_("Every Qt app (VLC, qBittorrent, Krita, OBS) will pick \
                  the theme up. This desktop has no Qt style switch of its own, \
                  so Rexon sets one up for you — but the change only shows up \
                  after your next login."),
-        }),
+            },
+        ),
         what: "Kvantum theme (the look of Qt apps)",
         dest: ".config/Kvantum",
         payload: Payload::Dir,
@@ -770,10 +810,12 @@ pub const ROWS: &[Row] = &[
         de: De::Any,
         applies: Applies::EverywhereWith(Caveat {
             at: CaveatAt::In(&[De::Pantheon]),
-            msgid: n_("Live wallpapers work in the Pantheon “Classic Session” (X11). \
+            msgid: n_(
+                "Live wallpapers work in the Pantheon “Classic Session” (X11). \
                  In the “Secure Session” (Wayland) the Gala window manager doesn't \
                  let other programs draw the desktop background, so only a still \
-                 picture can be set there."),
+                 picture can be set there.",
+            ),
         }),
         what: "Live wallpapers (video per resolution and language)",
         dest: ".local/share/rexon/wallpapers",
@@ -812,9 +854,11 @@ pub const ROWS: &[Row] = &[
         // carry over, the "Apply "X"?" window names with a reason.
         applies: Applies::EverywhereWith(Caveat {
             at: CaveatAt::Except(&[De::Kde]),
-            msgid: n_("A global theme is a Plasma package. Here Rexon applies its parts one by one — \
+            msgid: n_(
+                "A global theme is a Plasma package. Here Rexon applies its parts one by one — \
                  colors, application style, icons, pointers, fonts and title bar buttons; \
-                 the window that opens before applying says what carries over."),
+                 the window that opens before applying says what carries over.",
+            ),
         }),
         what: "Full Plasma theme (Global Theme)",
         dest: ".local/share/plasma/look-and-feel",
@@ -834,15 +878,20 @@ pub const ROWS: &[Row] = &[
         // kdeglobals for KDE programs, the qt6ct palette (in LXQt — its native
         // palette) for other Qt programs. In Deepin the section is absent — the reason
         // is in `UNAVAILABLE_REASONS`.
-        applies: Applies::EverywhereWithExcept(&[De::Deepin], Caveat {
-            at: CaveatAt::Except(&[De::Kde, De::Deepin]),
-            // TRANSLATORS: Outside Plasma: the Color Schemes section note (GTK apps can't see KDE color schemes).
-            msgid: n_("Outside Plasma, Rexon passes the scheme to KDE apps (Dolphin, \
+        applies: Applies::EverywhereWithExcept(
+            &[De::Deepin],
+            Caveat {
+                at: CaveatAt::Except(&[De::Kde, De::Deepin]),
+                msgid: n_(
+                    // TRANSLATORS: Outside Plasma: the Color Schemes section note (GTK apps can't see KDE color schemes).
+                    "Outside Plasma, Rexon passes the scheme to KDE apps (Dolphin, \
                  Kate, Okular) and to the other Qt apps — some of them only pick it up \
                  after your next login. GTK apps (Firefox, GIMP) and most of the \
                  desktop's own apps don't read KDE color schemes and keep their own \
-                 colors — for GTK apps, pick a matching theme in “GTK Themes”."),
-        }),
+                 colors — for GTK apps, pick a matching theme in “GTK Themes”.",
+                ),
+            },
+        ),
         what: "Color scheme",
         dest: ".local/share/color-schemes",
         payload: Payload::Files { ext: ".colors" },
@@ -946,7 +995,10 @@ pub const ROWS: &[Row] = &[
         applies: Applies::Only(&[De::Kde]),
         what: "KWin script (window behavior, tiling, gestures)",
         dest: ".local/share/kwin/scripts",
-        payload: Payload::KPackage { ptype: "KWin/Script", id_field: "KPlugin.Id" },
+        payload: Payload::KPackage {
+            ptype: "KWin/Script",
+            id_field: "KPlugin.Id",
+        },
         activate: Activate::KwinPlugin,
         refresh: Refresh::KwinReconfigure,
         support: Support::Rxn,
@@ -959,7 +1011,10 @@ pub const ROWS: &[Row] = &[
         applies: Applies::Only(&[De::Kde]),
         what: "KWin desktop effect",
         dest: ".local/share/kwin/effects",
-        payload: Payload::KPackage { ptype: "KWin/Effect", id_field: "KPlugin.Id" },
+        payload: Payload::KPackage {
+            ptype: "KWin/Effect",
+            id_field: "KPlugin.Id",
+        },
         activate: Activate::KwinPlugin,
         refresh: Refresh::KwinReconfigure,
         support: Support::Rxn,
@@ -973,7 +1028,10 @@ pub const ROWS: &[Row] = &[
         applies: Applies::Only(&[De::Kde]),
         what: "Window switcher (Alt+Tab)",
         dest: ".local/share/kwin/tabbox",
-        payload: Payload::KPackage { ptype: "KWin/WindowSwitcher", id_field: "KPlugin.Id" },
+        payload: Payload::KPackage {
+            ptype: "KWin/WindowSwitcher",
+            id_field: "KPlugin.Id",
+        },
         activate: Activate::KdeConfig {
             file: "kwinrc",
             group: "TabBox",
@@ -991,7 +1049,10 @@ pub const ROWS: &[Row] = &[
         applies: Applies::Only(&[De::Kde]),
         what: "Plasma wallpaper plugin (a custom background engine)",
         dest: ".local/share/plasma/wallpapers",
-        payload: Payload::KPackage { ptype: "Plasma/Wallpaper", id_field: "KPlugin.Id" },
+        payload: Payload::KPackage {
+            ptype: "Plasma/Wallpaper",
+            id_field: "KPlugin.Id",
+        },
         activate: Activate::Manual(
             "right-click the desktop → “Configure Desktop” → wallpaper type",
         ),
@@ -1009,7 +1070,10 @@ pub const ROWS: &[Row] = &[
         applies: Applies::Only(&[De::Gnome]),
         what: "GNOME Shell extension",
         dest: ".local/share/gnome-shell/extensions",
-        payload: Payload::DirUuid { meta: "metadata.json", field: "uuid" },
+        payload: Payload::DirUuid {
+            meta: "metadata.json",
+            field: "uuid",
+        },
         activate: Activate::GnomeExtension,
         refresh: Refresh::GnomeShell,
         support: Support::Rxn,
@@ -1061,7 +1125,10 @@ pub const ROWS: &[Row] = &[
         applies: Applies::Only(&[De::Cinnamon]),
         what: "Cinnamon panel applet",
         dest: ".local/share/cinnamon/applets",
-        payload: Payload::DirUuid { meta: "metadata.json", field: "uuid" },
+        payload: Payload::DirUuid {
+            meta: "metadata.json",
+            field: "uuid",
+        },
         activate: Activate::GsettingsList {
             schema: "org.cinnamon",
             key: "enabled-applets",
@@ -1081,7 +1148,10 @@ pub const ROWS: &[Row] = &[
         applies: Applies::Only(&[De::Cinnamon]),
         what: "Desklet (a widget on the desktop)",
         dest: ".local/share/cinnamon/desklets",
-        payload: Payload::DirUuid { meta: "metadata.json", field: "uuid" },
+        payload: Payload::DirUuid {
+            meta: "metadata.json",
+            field: "uuid",
+        },
         activate: Activate::GsettingsList {
             schema: "org.cinnamon",
             key: "enabled-desklets",
@@ -1101,7 +1171,10 @@ pub const ROWS: &[Row] = &[
         applies: Applies::Only(&[De::Cinnamon]),
         what: "Cinnamon extension",
         dest: ".local/share/cinnamon/extensions",
-        payload: Payload::DirUuid { meta: "metadata.json", field: "uuid" },
+        payload: Payload::DirUuid {
+            meta: "metadata.json",
+            field: "uuid",
+        },
         activate: Activate::GsettingsList {
             schema: "org.cinnamon",
             key: "enabled-extensions",
@@ -1121,7 +1194,10 @@ pub const ROWS: &[Row] = &[
         what: "Cinnamon Shell theme",
         dest: ".themes",
         payload: Payload::ThemeSubdir { sub: "cinnamon" },
-        activate: Activate::Gsettings { schema: "org.cinnamon.theme", key: "name" },
+        activate: Activate::Gsettings {
+            schema: "org.cinnamon.theme",
+            key: "name",
+        },
         refresh: Refresh::Nothing,
         support: Support::Rxn,
         setup: Setup::Matrix,
@@ -1134,7 +1210,9 @@ pub const ROWS: &[Row] = &[
         applies: Applies::Only(&[De::Cinnamon]),
         what: "Context menu action for the Nemo file manager",
         dest: ".local/share/nemo/actions",
-        payload: Payload::Files { ext: ".nemo_action" },
+        payload: Payload::Files {
+            ext: ".nemo_action",
+        },
         activate: Activate::Auto,
         refresh: Refresh::Nothing,
         support: Support::Rxn,
@@ -1149,7 +1227,10 @@ pub const ROWS: &[Row] = &[
         what: "xfwm4 window decoration theme",
         dest: ".themes",
         payload: Payload::ThemeSubdir { sub: "xfwm4" },
-        activate: Activate::Xfconf { channel: "xfwm4", prop: "/general/theme" },
+        activate: Activate::Xfconf {
+            channel: "xfwm4",
+            prop: "/general/theme",
+        },
         refresh: Refresh::Nothing,
         support: Support::Rxn,
         setup: Setup::Matrix,
@@ -1182,7 +1263,10 @@ pub const ROWS: &[Row] = &[
         what: "Marco window decoration theme",
         dest: ".themes",
         payload: Payload::ThemeSubdir { sub: "metacity-1" },
-        activate: Activate::Gsettings { schema: "org.mate.Marco.general", key: "theme" },
+        activate: Activate::Gsettings {
+            schema: "org.mate.Marco.general",
+            key: "theme",
+        },
         refresh: Refresh::Nothing,
         support: Support::Rxn,
         setup: Setup::Matrix,
@@ -1439,20 +1523,24 @@ pub const UNAVAILABLE_REASONS: &[(&str, De, &str)] = &[
     (
         "theme-kvantum",
         De::Deepin,
-        // TRANSLATORS: Why the Kvantum / Application Style sections are missing in Deepin.
-        n_("Deepin's own apps (Control Center, file manager and the rest) draw \
+        n_(
+            // TRANSLATORS: Why the Kvantum / Application Style sections are missing in Deepin.
+            "Deepin's own apps (Control Center, file manager and the rest) draw \
             themselves with Deepin's Chameleon style. Switching the Qt style for the \
             whole session would take it away from them and break their look, so in \
-            Deepin Rexon leaves the Qt style alone."),
+            Deepin Rexon leaves the Qt style alone.",
+        ),
     ),
     (
         "theme-kde-colors",
         De::Deepin,
-        // TRANSLATORS: Why the Color Schemes section is missing in Deepin.
-        n_("Deepin colors its apps itself, with its Chameleon style and its own \
+        n_(
+            // TRANSLATORS: Why the Color Schemes section is missing in Deepin.
+            "Deepin colors its apps itself, with its Chameleon style and its own \
             accent color in the Control Center. A KDE color scheme would only reach \
             a few KDE apps and leave the rest of the desktop mismatched, so in Deepin \
-            Rexon leaves the colors to Deepin."),
+            Rexon leaves the colors to Deepin.",
+        ),
     ),
     // Metacity/Marco and xfwm4 frames in Cinnamon: the generic "this exists only in
     // MATE" would suggest that Cinnamon has no frames at all. It does, but since
@@ -1466,11 +1554,13 @@ pub const UNAVAILABLE_REASONS: &[(&str, De, &str)] = &[
     ("theme-xfwm4", De::Cinnamon, CINNAMON_BORDERS_FROM_GTK),
 ];
 
-// TRANSLATORS: Why the Metacity/Marco and xfwm4 window border sections are missing in Cinnamon. “GTK Themes” is the Rexon section name, “Applications” the item in Cinnamon's own Themes settings.
-const CINNAMON_BORDERS_FROM_GTK: &str = n_("In Cinnamon, window borders come from the GTK theme: since Cinnamon 5.4 \
+const CINNAMON_BORDERS_FROM_GTK: &str = n_(
+    // TRANSLATORS: Why the Metacity/Marco and xfwm4 window border sections are missing in Cinnamon. “GTK Themes” is the Rexon section name, “Applications” the item in Cinnamon's own Themes settings.
+    "In Cinnamon, window borders come from the GTK theme: since Cinnamon 5.4 \
      its window manager Muffin no longer loads separate border themes (Metacity, Marco, xfwm4). \
      To change the borders, pick a theme in “GTK Themes” — it's the same as “Applications” in \
-     Cinnamon's own Themes settings.");
+     Cinnamon's own Themes settings.",
+);
 
 /// Why this appearance is absent on the chosen desktop — text for the person
 /// (rule #13: explain rather than show an empty screen). `None` — the type
@@ -1484,11 +1574,18 @@ pub fn unavailable_note(kind: &str, de: De, here: &str) -> Option<String> {
     if row.applies.covers(de) {
         return None;
     }
-    if let Some((_, _, why)) = UNAVAILABLE_REASONS.iter().find(|(k, d, _)| *k == kind && *d == de) {
+    if let Some((_, _, why)) = UNAVAILABLE_REASONS
+        .iter()
+        .find(|(k, d, _)| *k == kind && *d == de)
+    {
         return Some(tr(why));
     }
     let where_ = row.applies.hint();
-    let here = if here.is_empty() { de.display_label() } else { here.to_string() };
+    let here = if here.is_empty() {
+        de.display_label()
+    } else {
+        here.to_string()
+    };
     Some(trf(
         // TRANSLATORS: %1 is a list of desktops, %2 the desktop selected now.
         "This kind of customization only exists in: %1.\n\
@@ -1516,14 +1613,18 @@ pub fn condition_note(kind: &str, de: De) -> Option<String> {
 /// `compositor_autostart::sync_session_env`).
 const NO_SESSION_ENV_IDS: &[&str] = &["sway", "river", "wayfire"];
 
-// TRANSLATORS: Appended to the Qt-style caveat on window managers Rexon can't pass environment variables to. %1 is the window manager (sway, river…).
-const NO_SESSION_ENV_NOTE: &str = n_("%1 is the exception: it has no setting Rexon could put this in. \
+const NO_SESSION_ENV_NOTE: &str = n_(
+    // TRANSLATORS: Appended to the Qt-style caveat on window managers Rexon can't pass environment variables to. %1 is the window manager (sway, river…).
+    "%1 is the exception: it has no setting Rexon could put this in. \
      Start %1 through uwsm, or add the lines from \
-     ~/.config/environment.d/rexon-qt-style.conf to its environment yourself.");
+     ~/.config/environment.d/rexon-qt-style.conf to its environment yourself.",
+);
 
-// TRANSLATORS: Appended to the Qt-style caveat on window managers Rexon can't pass environment variables to, while KDE Plasma, LXQt or Deepin is also installed. %1 is the window manager (sway, river…), %2 a file path.
-const NO_SESSION_ENV_BOUND_NOTE: &str = n_("%1 is the exception: it has no setting Rexon could put this in. \
-     Add the lines from %2 to its environment yourself.");
+const NO_SESSION_ENV_BOUND_NOTE: &str = n_(
+    // TRANSLATORS: Appended to the Qt-style caveat on window managers Rexon can't pass environment variables to, while KDE Plasma, LXQt or Deepin is also installed. %1 is the window manager (sway, river…), %2 a file path.
+    "%1 is the exception: it has no setting Rexon could put this in. \
+     Add the lines from %2 to its environment yourself.",
+);
 
 /// The variables file as the person sees it while a desktop with its own Qt
 /// integration is installed (`themes::DESKTOP_BOUND_ENV_DIR`).
@@ -1587,12 +1688,7 @@ fn read_list_snippet(schema: &str, key: &str) -> String {
 /// `dup_marker` — the substring by which an already added element is looked up (for
 /// Cinnamon applets it is `:uuid:`, otherwise the uuid itself): a repeated installation must
 /// not multiply duplicates in the panel.
-pub fn gsettings_list_add_script(
-    schema: &str,
-    key: &str,
-    entry: &str,
-    dup_marker: &str,
-) -> String {
+pub fn gsettings_list_add_script(schema: &str, key: &str, entry: &str, dup_marker: &str) -> String {
     format!(
         "{read}\
          if printf '%s\\n' \"$items\" | grep -qF {marker}; then exit 0; fi\n\
@@ -1715,9 +1811,9 @@ pub fn gnome_extension_enable_script(uuid: &str, dest_dir: &str) -> String {
         uuid_q = sq(uuid),
         // First from `disabled-extensions`: it is stronger than `enabled-extensions`,
         // and a system one disabled earlier would otherwise stay disabled.
-        undisable = gsettings_list_drop_exact_script("org.gnome.shell", "disabled-extensions", uuid),
-        fallback =
-            gsettings_list_add_script("org.gnome.shell", "enabled-extensions", uuid, uuid),
+        undisable =
+            gsettings_list_drop_exact_script("org.gnome.shell", "disabled-extensions", uuid),
+        fallback = gsettings_list_add_script("org.gnome.shell", "enabled-extensions", uuid, uuid),
     )
 }
 
@@ -1737,8 +1833,12 @@ pub fn gnome_extension_disable_script(uuid: &str) -> String {
          {disable}",
         uuid_q = sq(uuid),
         unenable = gsettings_list_drop_exact_script("org.gnome.shell", "enabled-extensions", uuid),
-        disable =
-            gsettings_list_add_script("org.gnome.shell", "disabled-extensions", uuid, &format!("'{uuid}'")),
+        disable = gsettings_list_add_script(
+            "org.gnome.shell",
+            "disabled-extensions",
+            uuid,
+            &format!("'{uuid}'")
+        ),
     )
 }
 
@@ -1767,12 +1867,7 @@ pub fn ini_set_script(path: &str, group: &str, key: &str, value: &str) -> String
 /// This is not cosmetics but foolproofing (rule #13): if the lock screen
 /// package is removed while `kscreenlockerrc` still points to it, the lock
 /// screen will not build — the person will be locked out in front of a black screen.
-pub fn kde_config_reset_if_script(
-    file: &str,
-    group: &str,
-    key: &str,
-    value: &str,
-) -> String {
+pub fn kde_config_reset_if_script(file: &str, group: &str, key: &str, value: &str) -> String {
     format!(
         "cur=$(kreadconfig6 --file {file} --group {group} --key {key} 2>/dev/null)\n\
          if [ \"$cur\" = {value} ]; then\n\
@@ -1803,10 +1898,22 @@ mod tests {
     fn every_installable_row_has_kind_and_dest() {
         for r in ROWS {
             if r.support.installable() {
-                assert!(!r.kind.is_empty(), "installable row without a type: {}", r.what);
-                assert!(!r.dest.starts_with('/'), "{}: a user type cannot install into a system directory", r.kind);
+                assert!(
+                    !r.kind.is_empty(),
+                    "installable row without a type: {}",
+                    r.what
+                );
+                assert!(
+                    !r.dest.starts_with('/'),
+                    "{}: a user type cannot install into a system directory",
+                    r.kind
+                );
             } else {
-                assert!(r.kind.is_empty(), "non-installable row with a type: {}", r.kind);
+                assert!(
+                    r.kind.is_empty(),
+                    "non-installable row with a type: {}",
+                    r.kind
+                );
                 assert!(r.support.reason().is_some());
             }
         }
@@ -1842,7 +1949,11 @@ mod tests {
     fn gtk_theme_applies_everywhere() {
         let gtk = row("theme-gtk").unwrap();
         for de in De::ALL {
-            assert!(gtk.covers(*de), "the GTK theme is missing from {}", de.label());
+            assert!(
+                gtk.covers(*de),
+                "the GTK theme is missing from {}",
+                de.label()
+            );
         }
         assert!(row("theme-plasmoid").unwrap().covers(De::Kde));
         assert!(!row("theme-plasmoid").unwrap().covers(De::Gnome));
@@ -1877,7 +1988,9 @@ mod tests {
         for de in De::ALL {
             if *de == De::Deepin {
                 assert!(!kv.covers(*de), "Kvantum in Deepin would break Chameleon");
-                assert!(UNAVAILABLE_REASONS.iter().any(|(k, d, _)| *k == "theme-kvantum" && *d == De::Deepin));
+                assert!(UNAVAILABLE_REASONS
+                    .iter()
+                    .any(|(k, d, _)| *k == "theme-kvantum" && *d == De::Deepin));
                 continue;
             }
             assert!(kv.covers(*de), "Kvantum is missing from {}", de.label());
@@ -1914,7 +2027,10 @@ mod tests {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         assert!(unavailable_note("theme-gtk", De::Kde, "").is_none());
         let note = unavailable_note("theme-plasmoid", De::Gnome, "").unwrap();
-        assert!(note.contains("KDE Plasma") && note.contains("GNOME"), "{note}");
+        assert!(
+            note.contains("KDE Plasma") && note.contains("GNOME"),
+            "{note}"
+        );
         // The person chose Sway — no need to tell them about "tiling".
         let sway = unavailable_note("theme-cinnamon", De::Wlroots, "Sway").unwrap();
         assert!(sway.contains("Sway") && !sway.contains("Tiling"), "{sway}");
@@ -1928,18 +2044,32 @@ mod tests {
         for kind in ["theme-marco", "theme-xfwm4"] {
             assert!(!row(kind).unwrap().covers(De::Cinnamon), "{kind}");
             let note = unavailable_note(kind, De::Cinnamon, "Cinnamon").unwrap();
-            assert!(note.contains("GTK Themes") && note.contains("Muffin"), "{kind}: {note}");
+            assert!(
+                note.contains("GTK Themes") && note.contains("Muffin"),
+                "{kind}: {note}"
+            );
             assert!(!note.contains("only exists in"), "{kind}: {note}");
         }
         // The same — on the sidebar section screen.
         for key in ["marco", "xfwm4"] {
-            assert!(!crate::categories::category_available(key, "cinnamon"), "{key}");
-            let note = crate::categories::category_note(std::path::Path::new("/h"), key, "cinnamon").unwrap();
-            assert!(note.contains("GTK Themes") && !note.contains("only exists in"), "{key}: {note}");
+            assert!(
+                !crate::categories::category_available(key, "cinnamon"),
+                "{key}"
+            );
+            let note =
+                crate::categories::category_note(std::path::Path::new("/h"), key, "cinnamon")
+                    .unwrap();
+            assert!(
+                note.contains("GTK Themes") && !note.contains("only exists in"),
+                "{key}: {note}"
+            );
         }
         // On other desktops — the old generic explanation.
         let gnome = unavailable_note("theme-marco", De::Gnome, "").unwrap();
-        assert!(gnome.contains("only exists in") && gnome.contains("MATE"), "{gnome}");
+        assert!(
+            gnome.contains("only exists in") && gnome.contains("MATE"),
+            "{gnome}"
+        );
     }
 
     #[test]
@@ -1964,7 +2094,10 @@ mod tests {
     fn lookup_ignores_empty_kind() {
         assert!(row("").is_none());
         assert!(row("kde-kwin-script").is_some());
-        assert_eq!(dest_suffix("cinnamon-applet"), Some(".local/share/cinnamon/applets"));
+        assert_eq!(
+            dest_suffix("cinnamon-applet"),
+            Some(".local/share/cinnamon/applets")
+        );
     }
 
     #[test]
@@ -1988,7 +2121,10 @@ mod tests {
         let s = cinnamon_applet_enable_script("weather@mockturtl");
         assert!(s.contains("':weather@mockturtl:'"));
         assert!(s.contains("next-applet-id $((id + 1))"));
-        assert!(s.contains("panel1:right:0:weather@mockturtl:$id"), "at the start of the right zone");
+        assert!(
+            s.contains("panel1:right:0:weather@mockturtl:$id"),
+            "at the start of the right zone"
+        );
         assert!(s.contains("{$3=$3+1}"), "zone neighbours are shifted");
     }
 
@@ -1997,7 +2133,13 @@ mod tests {
     #[test]
     fn applet_script_runs_and_puts_new_applet_first() {
         use std::os::unix::fs::PermissionsExt;
-        let have = |c: &str| std::process::Command::new("sh").arg("-c").arg(format!("command -v {c}")).output().is_ok_and(|o| o.status.success());
+        let have = |c: &str| {
+            std::process::Command::new("sh")
+                .arg("-c")
+                .arg(format!("command -v {c}"))
+                .output()
+                .is_ok_and(|o| o.status.success())
+        };
         if !(have("bash") && have("awk") && have("paste")) {
             return;
         }
@@ -2015,7 +2157,11 @@ mod tests {
         )
         .unwrap();
         std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let path = format!("{}:{}", dir.display(), std::env::var("PATH").unwrap_or_default());
+        let path = format!(
+            "{}:{}",
+            dir.display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
         let out = std::process::Command::new("bash")
             .arg("-c")
             .arg(cinnamon_applet_enable_script("weather@mockturtl"))
@@ -2024,7 +2170,11 @@ mod tests {
             .unwrap();
         let log = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
         let _ = std::fs::remove_dir_all(&dir);
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         assert!(
             log.contains(
                 "set org.cinnamon enabled-applets ['panel1:left:0:menu@cinnamon.org','panel1:right:1:systray@cinnamon.org:3',\
@@ -2045,7 +2195,8 @@ mod tests {
 
     #[test]
     fn gnome_script_compiles_schemas_and_falls_back() {
-        let s = gnome_extension_enable_script("e@x", "/home/t/.local/share/gnome-shell/extensions/e@x");
+        let s =
+            gnome_extension_enable_script("e@x", "/home/t/.local/share/gnome-shell/extensions/e@x");
         assert!(s.contains("glib-compile-schemas"));
         assert!(s.contains("gnome-extensions enable 'e@x'"));
         assert!(s.contains("gsettings set org.gnome.shell enabled-extensions"));
@@ -2059,7 +2210,13 @@ mod tests {
     #[test]
     fn gnome_disable_without_tool_uses_disabled_list_and_is_reversible() {
         use std::os::unix::fs::PermissionsExt;
-        let have = |c: &str| std::process::Command::new("sh").arg("-c").arg(format!("command -v {c}")).output().is_ok_and(|o| o.status.success());
+        let have = |c: &str| {
+            std::process::Command::new("sh")
+                .arg("-c")
+                .arg(format!("command -v {c}"))
+                .output()
+                .is_ok_and(|o| o.status.success())
+        };
         if !(have("bash") && have("paste") && have("sed")) {
             return;
         }
@@ -2081,21 +2238,48 @@ mod tests {
         tool("gnome-shell", "#!/bin/sh\necho 'GNOME Shell 47.0'\n");
         std::fs::write(dir.join("enabled-extensions"), "['a@x', 'sys@gnome.org']\n").unwrap();
         std::fs::write(dir.join("disabled-extensions"), "['xsys@gnome.org']\n").unwrap();
-        let path = format!("{}:{}", dir.display(), std::env::var("PATH").unwrap_or_default());
+        let path = format!(
+            "{}:{}",
+            dir.display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
         let run = |script: String| {
-            let out = std::process::Command::new("bash").arg("-c").arg(script).env("PATH", &path).output().unwrap();
-            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            let out = std::process::Command::new("bash")
+                .arg("-c")
+                .arg(script)
+                .env("PATH", &path)
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
         };
-        let read = |key: &str| std::fs::read_to_string(dir.join(key)).unwrap().trim().to_string();
+        let read = |key: &str| {
+            std::fs::read_to_string(dir.join(key))
+                .unwrap()
+                .trim()
+                .to_string()
+        };
 
         run(gnome_extension_disable_script("sys@gnome.org"));
         assert_eq!(read("enabled-extensions"), "['a@x']");
-        assert_eq!(read("disabled-extensions"), "['xsys@gnome.org','sys@gnome.org']");
+        assert_eq!(
+            read("disabled-extensions"),
+            "['xsys@gnome.org','sys@gnome.org']"
+        );
         // A repeat duplicates nothing.
         run(gnome_extension_disable_script("sys@gnome.org"));
-        assert_eq!(read("disabled-extensions"), "['xsys@gnome.org','sys@gnome.org']");
+        assert_eq!(
+            read("disabled-extensions"),
+            "['xsys@gnome.org','sys@gnome.org']"
+        );
 
-        run(gnome_extension_enable_script("sys@gnome.org", "/nonexistent/sys@gnome.org"));
+        run(gnome_extension_enable_script(
+            "sys@gnome.org",
+            "/nonexistent/sys@gnome.org",
+        ));
         assert_eq!(read("disabled-extensions"), "['xsys@gnome.org']");
         assert_eq!(read("enabled-extensions"), "['a@x','sys@gnome.org']");
         // Enabling something that is not in disabled-extensions does not write that key.
@@ -2103,7 +2287,10 @@ mod tests {
         run(gnome_extension_enable_script("b@x", "/nonexistent/b@x"));
         let log = std::fs::read_to_string(dir.join("log")).unwrap_or_default();
         let _ = std::fs::remove_dir_all(&dir);
-        assert!(!log[log_before.len()..].contains("set disabled-extensions"), "{log}");
+        assert!(
+            !log[log_before.len()..].contains("set disabled-extensions"),
+            "{log}"
+        );
     }
 
     #[test]

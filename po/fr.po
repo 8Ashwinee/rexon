@@ -8094,6 +8094,7 @@ msgstr "le fichier de réglages est en lecture seule"
 msgid "the settings file could not be written"
 msgstr "impossible d'écrire le fichier de réglages"
 
+#. TRANSLATORS: %1 is the shell name (Noctalia, DankMaterialShell).
 #: rust/rexon-core/src/desktop_shell.rs
 msgid ""
 "The wallpaper of %1 is turned off — the background now belongs to Rexon. If "
@@ -10347,7 +10348,6 @@ msgstr "« %1 »"
 msgid "the %1 package"
 msgstr "le paquet %1"
 
-#. TRANSLATORS: %1 is a list of quoted package names joined with “and”.
 #: rust/rexon-core/src/importers.rs
 msgctxt "joining package names"
 msgid " and "
@@ -16836,6 +16836,7 @@ msgid_plural "✅ %n font families added to %1"
 msgstr[0] "✅ %n famille ajoutée au groupe « %1 »"
 msgstr[1] "✅ %n familles ajoutées au groupe « %1 »"
 
+#. TRANSLATORS: %n is the number of font families, %1 the name of a font group.
 #: rust/rexon-core/src/qt_settings.rs
 msgid "✅ %n font family removed from %1; the font stays installed"
 msgid_plural "✅ %n font families removed from %1; the fonts stay installed"
@@ -16893,6 +16894,7 @@ msgstr ""
 "Supprimer le groupe « %1 » ? Seul le groupe sera supprimé — ses polices "
 "resteront installées."
 
+#. TRANSLATORS: %n is the number of font families, %1 the name of a font group.
 #: rust/rexon-core/src/qt_settings.rs
 msgid "✅ Group %1: %n font family enabled. Apps will see it after a restart"
 msgid_plural ""
@@ -16904,6 +16906,7 @@ msgstr[1] ""
 "✅ Groupe « %1 » : %n familles activées. Les applications verront les "
 "polices après un redémarrage"
 
+#. TRANSLATORS: %n is the number of font families, %1 the name of a font group.
 #: rust/rexon-core/src/qt_settings.rs
 msgid ""
 "⏸️ Group %1: %n font family disabled. Apps stop seeing it after a restart; "
@@ -22487,6 +22490,7 @@ msgid ""
 "then makes its own copy of this slideshow for Steam."
 msgstr ""
 
+#. TRANSLATORS: %1 is the name of the Rexon screensaver in the Steam list, e.g. «rexon (User Created)».
 #: rust/rexon-core/src/steam_screensaver.rs
 msgid ""
 "Steam's own slideshow can't do these extra settings, so Rexon puts its own "
@@ -23561,6 +23565,7 @@ msgstr "code %1"
 msgid "🗑️ Removing %1"
 msgstr "🗑️ Suppression de %1"
 
+#. TRANSLATORS: %1 is a desktop environment name.
 #: rust/rexon-core/src/system_de_exec.rs
 msgid ""
 "Nothing to remove: everything %1 consists of is also used by your current "
@@ -26787,6 +26792,7 @@ msgstr "Ne plus demander"
 msgid "it's only in the AUR (%1), and you chose to apply the theme without it"
 msgstr ""
 
+#. TRANSLATORS: why a theme part was left out; %1 an AUR package.
 #: rust/rexon-core/src/themes.rs
 msgid ""
 "it's only in the AUR (%1), and no AUR package builder (paru or yay) is "
@@ -30972,4 +30978,3 @@ msgstr "Taille de la bordure des fenêtres :"
 #~| msgid "🗑️ Removed: %1"
 #~ msgid "🗑 Removed: %1"
 #~ msgstr "🗑️ Supprimé : %1"
-

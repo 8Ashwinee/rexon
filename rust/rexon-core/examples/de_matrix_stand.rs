@@ -44,7 +44,9 @@
 //!   system-apply sddm|plymouth <theme> <helper> — «Apply» of a system theme
 //!                                with a FAKE pkexec first in PATH (no password)
 
-use rexon_core::{appearance_installer, categories, defaults, gtk_sanitizer, qt_settings as qs, utils};
+use rexon_core::{
+    appearance_installer, categories, defaults, gtk_sanitizer, qt_settings as qs, utils,
+};
 
 fn env(name: &str) -> String {
     std::env::var(name).unwrap_or_default()
@@ -70,13 +72,20 @@ fn config_home() -> String {
 
 fn data_home() -> String {
     let xdg = env("XDG_DATA_HOME");
-    if xdg.is_empty() { format!("{}/.local/share", home()) } else { xdg }
+    if xdg.is_empty() {
+        format!("{}/.local/share", home())
+    } else {
+        xdg
+    }
 }
 
 // ── «Settings» → font management: as settings_actions ───────────────
 
 fn font_library() -> Vec<qs::InstalledFont> {
-    qs::parse_fc_list_fonts(&run(&qs::fc_list_fonts_argv(), true).1, &qs::font_user_dirs(&home(), &data_home()))
+    qs::parse_fc_list_fonts(
+        &run(&qs::fc_list_fonts_argv(), true).1,
+        &qs::font_user_dirs(&home(), &data_home()),
+    )
 }
 
 fn install_font(source: &str) -> qs::FontInstallOutcome {
@@ -92,7 +101,10 @@ fn install_font(source: &str) -> qs::FontInstallOutcome {
         return qs::FontInstallOutcome::CopyFailed(name);
     };
     if std::path::Path::new(&dest).exists() {
-        let same = std::fs::read(&dest).ok().zip(std::fs::read(source).ok()).is_some_and(|(a, b)| a == b);
+        let same = std::fs::read(&dest)
+            .ok()
+            .zip(std::fs::read(source).ok())
+            .is_some_and(|(a, b)| a == b);
         return if same {
             qs::FontInstallOutcome::AlreadyInstalled(name)
         } else {
@@ -126,7 +138,10 @@ fn run(argv: &[String], lang_c: bool) -> (bool, String) {
         None,
     );
     eprintln!("  $ {}  → {:?}", argv.join(" "), report.returncode);
-    (report.returncode == Some(0), utils::decode_text(&report.stdout))
+    (
+        report.returncode == Some(0),
+        utils::decode_text(&report.stdout),
+    )
 }
 
 fn write_file(path: &str, text: &str) -> bool {
@@ -139,24 +154,41 @@ fn write_file(path: &str, text: &str) -> bool {
 // ── «Settings» → fonts: as settings_actions::apply_font ────────────────
 
 fn font_file_path(file: &qs::FontFile) -> String {
-    format!("{}/{}", config_home().trim_end_matches('/'), file.rel_path())
+    format!(
+        "{}/{}",
+        config_home().trim_end_matches('/'),
+        file.rel_path()
+    )
 }
 
 fn write_font_store(store: &qs::FontStore, family: &str, size: i32, face: qs::FontFace) -> bool {
     match store {
-        qs::FontStore::Cmd(_) => match qs::font_store_write_argv(store, family, size, &tool("kwriteconfig6")) {
-            Some(argv) => run(&argv, false).0,
-            None => false,
-        },
+        qs::FontStore::Cmd(_) => {
+            match qs::font_store_write_argv(store, family, size, &tool("kwriteconfig6")) {
+                Some(argv) => run(&argv, false).0,
+                None => false,
+            }
+        }
         qs::FontStore::File(file) => {
             let base = config_home();
-            let Some(writes) = file.file_writes_face(&base, &ConfigFiles, family, size, face) else {
-                eprintln!("  (файл {} не тронут: его нет и заводить нельзя, либо блок разорван)", font_file_path(file));
+            let Some(writes) = file.file_writes_face(&base, &ConfigFiles, family, size, face)
+            else {
+                eprintln!(
+                    "  (файл {} не тронут: его нет и заводить нельзя, либо блок разорван)",
+                    font_file_path(file)
+                );
                 return false;
             };
             writes.iter().all(|w| {
                 let path = format!("{}/{}", base.trim_end_matches('/'), w.rel_path);
-                eprintln!("  > {path}{}", if w.replace_link { " (ссылка заменена файлом)" } else { "" });
+                eprintln!(
+                    "  > {path}{}",
+                    if w.replace_link {
+                        " (ссылка заменена файлом)"
+                    } else {
+                        ""
+                    }
+                );
                 if w.replace_link && std::fs::remove_file(&path).is_err() {
                     return false;
                 }
@@ -171,7 +203,11 @@ struct ConfigFiles;
 
 impl qs::FontFileIo for ConfigFiles {
     fn read(&self, rel_path: &str) -> Option<String> {
-        std::fs::read_to_string(format!("{}/{rel_path}", config_home().trim_end_matches('/'))).ok()
+        std::fs::read_to_string(format!(
+            "{}/{rel_path}",
+            config_home().trim_end_matches('/')
+        ))
+        .ok()
     }
 
     fn link_target(&self, rel_path: &str) -> Option<String> {
@@ -180,7 +216,9 @@ impl qs::FontFileIo for ConfigFiles {
         if !meta.file_type().is_symlink() {
             return None;
         }
-        std::fs::canonicalize(&path).ok().map(|p| p.to_string_lossy().into_owned())
+        std::fs::canonicalize(&path)
+            .ok()
+            .map(|p| p.to_string_lossy().into_owned())
     }
 }
 
@@ -209,10 +247,17 @@ fn apply_font(de: &str, target: &str, family: &str, size: i32, face: qs::FontFac
             let _ = write_file(&path, &text);
         }
         for (dir, ini) in qs::stray_gtk_font_dirs(&config_home()) {
-            let Ok(read) = std::fs::read_dir(&dir) else { continue };
-            let entries: Vec<String> =
-                read.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
-            if qs::stray_gtk_font_dir_removable(&entries, std::fs::read_to_string(&ini).ok().as_deref()) {
+            let Ok(read) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            let entries: Vec<String> = read
+                .filter_map(|e| e.ok())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            if qs::stray_gtk_font_dir_removable(
+                &entries,
+                std::fs::read_to_string(&ini).ok().as_deref(),
+            ) {
                 eprintln!("  - снят мусорный {dir}");
                 let _ = std::fs::remove_file(&ini);
                 let _ = std::fs::remove_dir(&dir);
@@ -225,13 +270,19 @@ fn apply_font(de: &str, target: &str, family: &str, size: i32, face: qs::FontFac
 // ── «Settings» → antialiasing: as settings_actions::apply_rendering ───────
 
 fn fontconfig_path() -> String {
-    format!("{}/{}", config_home().trim_end_matches('/'), qs::FONTCONFIG_REL_PATH)
+    format!(
+        "{}/{}",
+        config_home().trim_end_matches('/'),
+        qs::FONTCONFIG_REL_PATH
+    )
 }
 
 fn apply_rendering(de: &str, r: &qs::FontRendering) -> qs::RenderingOutcome {
     let path = fontconfig_path();
     let existing = std::fs::read_to_string(&path).ok();
-    let dpi = existing.as_deref().and_then(|t| qs::fontconfig_rendering(t).dpi);
+    let dpi = existing
+        .as_deref()
+        .and_then(|t| qs::fontconfig_rendering(t).dpi);
     let text = match qs::fontconfig_with_block(existing.as_deref(), &qs::fontconfig_block(r, dpi)) {
         Ok(text) => text,
         Err(e) => {
@@ -269,13 +320,18 @@ fn apply_rendering(de: &str, r: &qs::FontRendering) -> qs::RenderingOutcome {
 
 /// As `settings_actions::legacy_render_available`.
 fn legacy_render_available() -> bool {
-    !tool("gsettings").is_empty() && qs::legacy_render_available(&run(&qs::legacy_render_probe_argv(), true).1)
+    !tool("gsettings").is_empty()
+        && qs::legacy_render_available(&run(&qs::legacy_render_probe_argv(), true).1)
 }
 
 /// As `settings_actions::apply_xresources_dpi` (the live X database is not touched:
 /// the bench runs without DISPLAY).
 fn apply_xresources_dpi(dpi: Option<i32>) -> bool {
-    let path = format!("{}/{}", home().trim_end_matches('/'), qs::XRESOURCES_REL_PATH);
+    let path = format!(
+        "{}/{}",
+        home().trim_end_matches('/'),
+        qs::XRESOURCES_REL_PATH
+    );
     let existing = std::fs::read_to_string(&path).ok();
     if existing.is_none() && dpi.is_none() {
         return true;
@@ -292,16 +348,20 @@ fn apply_xresources_dpi(dpi: Option<i32>) -> bool {
 fn read_rendering(de: &str) -> qs::FontRendering {
     let native = match qs::rendering_read_argv(de, &tool("kreadconfig6")) {
         Some((dialect, reads)) => {
-            let answers: Vec<(qs::RenderKey, String)> =
-                reads.into_iter().map(|(k, argv)| (k, run(&argv, true).1)).collect();
+            let answers: Vec<(qs::RenderKey, String)> = reads
+                .into_iter()
+                .map(|(k, argv)| (k, run(&argv, true).1))
+                .collect();
             qs::parse_render_answers(dialect, &answers)
         }
         None => Default::default(),
     };
     let native = if qs::rendering_needs_legacy(&native, legacy_render_available()) {
         let (dialect, reads) = qs::legacy_rendering_read_argv();
-        let answers: Vec<(qs::RenderKey, String)> =
-            reads.into_iter().map(|(k, argv)| (k, run(&argv, true).1)).collect();
+        let answers: Vec<(qs::RenderKey, String)> = reads
+            .into_iter()
+            .map(|(k, argv)| (k, run(&argv, true).1))
+            .collect();
         qs::parse_render_answers(dialect, &answers)
     } else {
         native
@@ -323,7 +383,9 @@ fn apply_sound(de: &str, setting: qs::SoundSetting, value: &str) -> bool {
         &tool("kreadconfig6"),
         !tool("gsettings").is_empty(),
     );
-    let Some(primary) = plan.write.first() else { return false };
+    let Some(primary) = plan.write.first() else {
+        return false;
+    };
     let primary_ok = run(primary, false).0;
     for argv in plan.write.iter().skip(1) {
         let _ = run(argv, false);
@@ -343,7 +405,11 @@ fn apply_sound(de: &str, setting: qs::SoundSetting, value: &str) -> bool {
 // ── «Settings» → terminal: as settings_actions::run_terminal_plan ────────
 
 fn apply_terminal(desktop_id: &str) -> bool {
-    run_steps(&defaults::set_terminal_plan(desktop_id, &env("XDG_CURRENT_DESKTOP"), &home()));
+    run_steps(&defaults::set_terminal_plan(
+        desktop_id,
+        &env("XDG_CURRENT_DESKTOP"),
+        &home(),
+    ));
     true
 }
 
@@ -363,10 +429,18 @@ fn run_steps(plan: &[defaults::TermStep]) {
             defaults::TermStep::Run { argv } => {
                 let _ = run(argv, false);
             }
-            defaults::TermStep::SetIni { path, section, key, value } => {
+            defaults::TermStep::SetIni {
+                path,
+                section,
+                key,
+                value,
+            } => {
                 eprintln!("  > {path} {section} {key}={value}");
                 let existing = std::fs::read_to_string(path).ok();
-                let _ = write_file(path, &defaults::set_ini_value(existing.as_deref(), section, key, value));
+                let _ = write_file(
+                    path,
+                    &defaults::set_ini_value(existing.as_deref(), section, key, value),
+                );
             }
         }
     }
@@ -380,7 +454,11 @@ fn run_steps(plan: &[defaults::TermStep]) {
 // ── «Settings» → file manager: as settings_actions::set_file_manager_default
 
 fn apply_file_manager(desktop_id: &str) -> bool {
-    let ok = run(&rexon_core::appdefaults::xdg_mime_default_cmd(desktop_id), false).0;
+    let ok = run(
+        &rexon_core::appdefaults::xdg_mime_default_cmd(desktop_id),
+        false,
+    )
+    .0;
     let steps = rexon_core::appdefaults::file_manager_home_steps(
         desktop_id,
         &env("XDG_CURRENT_DESKTOP"),
@@ -409,7 +487,10 @@ fn category_id(action: &str) -> Option<i64> {
 }
 
 fn installer(de: &str) -> appearance_installer::LiveInstaller {
-    appearance_installer::LiveInstaller::new(de, Box::new(|line: &str| eprintln!("  [журнал] {line}")))
+    appearance_installer::LiveInstaller::new(
+        de,
+        Box::new(|line: &str| eprintln!("  [журнал] {line}")),
+    )
 }
 
 fn main() {
@@ -417,7 +498,10 @@ fn main() {
     let action = args.first().map(String::as_str).unwrap_or("de");
     let value = args.get(1).cloned().unwrap_or_default();
     let de = current_de();
-    eprintln!("окружение: {de:?} (XDG_CURRENT_DESKTOP={:?})", env("XDG_CURRENT_DESKTOP"));
+    eprintln!(
+        "окружение: {de:?} (XDG_CURRENT_DESKTOP={:?})",
+        env("XDG_CURRENT_DESKTOP")
+    );
 
     let (ok, message) = match action {
         "de" => (true, de.clone()),
@@ -427,21 +511,44 @@ fn main() {
             for cat in categories::categories(&home) {
                 let shown = categories::category_available(&cat.key, &de);
                 let cond = categories::category_condition(&cat.key, &de).unwrap_or_default();
-                out.push(format!("{}={}{}", cat.key, if shown { "показан" } else { "скрыт" },
-                    if cond.is_empty() { String::new() } else { format!(" [{cond}]") }));
+                out.push(format!(
+                    "{}={}{}",
+                    cat.key,
+                    if shown {
+                        "показан"
+                    } else {
+                        "скрыт"
+                    },
+                    if cond.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" [{cond}]")
+                    }
+                ));
             }
             (true, out.join("\n"))
         }
         "cursor-size" => installer(&de).apply_cursor_size(value.parse().unwrap_or(24)),
-        "font-system" | "font-mono" | "font-small" | "font-toolbar" | "font-menu" | "font-title" => {
+        "font-system" | "font-mono" | "font-small" | "font-toolbar" | "font-menu"
+        | "font-title" => {
             let target = &action[5..];
             let (family, size) = qs::parse_font_spec(&value);
-            (apply_font(&de, target, &family, if size > 0 { size } else { 10 }, qs::parse_font_face(&value)), String::new())
+            (
+                apply_font(
+                    &de,
+                    target,
+                    &family,
+                    if size > 0 { size } else { 10 },
+                    qs::parse_font_face(&value),
+                ),
+                String::new(),
+            )
         }
         "font-render" => {
-            let exclude = args.get(2).and_then(|r| r.split_once('-')).and_then(|(a, b)| {
-                Some((a.parse().ok()?, b.parse().ok()?))
-            });
+            let exclude = args
+                .get(2)
+                .and_then(|r| r.split_once('-'))
+                .and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)));
             let r = qs::FontRendering {
                 antialias: value == "on",
                 exclude,
@@ -450,7 +557,10 @@ fn main() {
             }
             .normalized();
             let outcome = apply_rendering(&de, &r);
-            (outcome == qs::RenderingOutcome::Saved, qs::rendering_status(&outcome))
+            (
+                outcome == qs::RenderingOutcome::Saved,
+                qs::rendering_status(&outcome),
+            )
         }
         "font-render-state" => (true, format!("{:?}", read_rendering(&de))),
         "font-list" => {
@@ -459,13 +569,33 @@ fn main() {
             let mine: Vec<String> = groups
                 .iter()
                 .filter(|g| g.has_user())
-                .map(|g| format!("{} [{}]", g.family, g.styles.iter().map(|f| f.style.clone()).collect::<Vec<_>>().join(", ")))
+                .map(|g| {
+                    format!(
+                        "{} [{}]",
+                        g.family,
+                        g.styles
+                            .iter()
+                            .map(|f| f.style.clone())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                })
                 .collect();
-            (true, format!("{} | свои: {}", qs::font_manager_summary(groups.len(), mine.len()), mine.join("; ")))
+            (
+                true,
+                format!(
+                    "{} | свои: {}",
+                    qs::font_manager_summary(groups.len(), mine.len()),
+                    mine.join("; ")
+                ),
+            )
         }
         "font-install" => {
             let outcome = install_font(&value);
-            (matches!(outcome, qs::FontInstallOutcome::Installed(_)), qs::font_install_status(&outcome))
+            (
+                matches!(outcome, qs::FontInstallOutcome::Installed(_)),
+                qs::font_install_status(&outcome),
+            )
         }
         "font-remove" => {
             // As settings_actions::remove_font, without the question window.
@@ -488,9 +618,15 @@ fn main() {
                 }
             }
             if removed > 0 {
-                let _ = run(&qs::fc_cache_argv(&qs::font_install_dir(&data_home())), false);
+                let _ = run(
+                    &qs::fc_cache_argv(&qs::font_install_dir(&data_home())),
+                    false,
+                );
             }
-            (failed == 0 && removed > 0, qs::font_remove_status(&value, removed, failed))
+            (
+                failed == 0 && removed > 0,
+                qs::font_remove_status(&value, removed, failed),
+            )
         }
         "font-dpi" => {
             let wayland = std::env::var("WAYLAND_DISPLAY").is_ok();
@@ -499,10 +635,17 @@ fn main() {
                 None => (false, qs::font_dpi_note_for(&de, None)),
                 Some(qs::FontDpiStore::Xresources) => {
                     let ok = apply_xresources_dpi(dpi);
-                    let back = std::fs::read_to_string(format!("{}/{}", home(), qs::XRESOURCES_REL_PATH))
-                        .ok()
-                        .and_then(|t| qs::xresources_dpi(&t));
-                    (ok, format!("{} | прочитано обратно: {back:?}", qs::font_dpi_status(ok, dpi)))
+                    let back =
+                        std::fs::read_to_string(format!("{}/{}", home(), qs::XRESOURCES_REL_PATH))
+                            .ok()
+                            .and_then(|t| qs::xresources_dpi(&t));
+                    (
+                        ok,
+                        format!(
+                            "{} | прочитано обратно: {back:?}",
+                            qs::font_dpi_status(ok, dpi)
+                        ),
+                    )
                 }
                 Some(qs::FontDpiStore::Fontconfig) => {
                     let path = fontconfig_path();
@@ -522,17 +665,32 @@ fn main() {
                         .unwrap_or(false);
                     let back = qs::font_dpi_read_argv(&store, &tool("kreadconfig6"))
                         .map(|a| qs::parse_font_dpi(&store, &run(&a, true).1));
-                    (ok, format!("{} | прочитано обратно: {back:?}", qs::font_dpi_status(ok, dpi)))
+                    (
+                        ok,
+                        format!(
+                            "{} | прочитано обратно: {back:?}",
+                            qs::font_dpi_status(ok, dpi)
+                        ),
+                    )
                 }
             }
         }
-        "sound-theme" => (apply_sound(&de, qs::SoundSetting::Theme, &value), String::new()),
-        "event-sounds" => (apply_sound(&de, qs::SoundSetting::EventSounds, &value), String::new()),
+        "sound-theme" => (
+            apply_sound(&de, qs::SoundSetting::Theme, &value),
+            String::new(),
+        ),
+        "event-sounds" => (
+            apply_sound(&de, qs::SoundSetting::EventSounds, &value),
+            String::new(),
+        ),
         "terminal" => (apply_terminal(&value), String::new()),
         "dde-look-state" => (
             true,
-            serde_json::to_string(&rexon_core::dde::read_state(&de, rexon_core::dde::treeland_session_live()))
-                .unwrap_or_default(),
+            serde_json::to_string(&rexon_core::dde::read_state(
+                &de,
+                rexon_core::dde::treeland_session_live(),
+            ))
+            .unwrap_or_default(),
         ),
         "file-manager" => (apply_file_manager(&value), String::new()),
         "section" | "section-state" => {
@@ -550,7 +708,11 @@ fn main() {
                 (true, format!("включено: {names:?}"))
             } else {
                 let name = args.get(2).cloned().unwrap_or_default();
-                let item = rexon_core::models::ThemeItem { category_id: cat.id, name: name.clone(), ..Default::default() };
+                let item = rexon_core::models::ThemeItem {
+                    category_id: cat.id,
+                    name: name.clone(),
+                    ..Default::default()
+                };
                 installer(&de).apply(&item, &name)
             }
         }
@@ -599,7 +761,11 @@ fn main() {
         }
         other => match category_id(other) {
             Some(id) => {
-                let item = rexon_core::models::ThemeItem { category_id: id, name: value.clone(), ..Default::default() };
+                let item = rexon_core::models::ThemeItem {
+                    category_id: id,
+                    name: value.clone(),
+                    ..Default::default()
+                };
                 installer(&de).apply(&item, &value)
             }
             None => (false, format!("незнакомое действие {other}")),
@@ -607,4 +773,3 @@ fn main() {
     };
     println!("ИТОГ ok={ok} {message}");
 }
-

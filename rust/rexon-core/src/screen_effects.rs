@@ -47,8 +47,8 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::animations::{
-    argv, gsettings_get, gsettings_set, kconfig_value, kwrite, parse_state_line, run_steps, state_line, without_block,
-    wm_include, wm_targets, LookCtx, LookIo, LookStep,
+    argv, gsettings_get, gsettings_set, kconfig_value, kwrite, parse_state_line, run_steps,
+    state_line, without_block, wm_include, wm_targets, LookCtx, LookIo, LookStep,
 };
 use crate::i18n::{n_, tr, trf};
 use crate::themes::WmSyntax;
@@ -150,7 +150,10 @@ impl Preset {
     /// On per-window methods this is turned off — otherwise every window would bend
     /// separately.
     pub fn warps(self) -> bool {
-        matches!(self, Preset::Crt | Preset::CrtGreen | Preset::CrtAmber | Preset::Film)
+        matches!(
+            self,
+            Preset::Crt | Preset::CrtGreen | Preset::CrtAmber | Preset::Film
+        )
     }
 
     /// Body of this preset's `rx_effect`.
@@ -185,13 +188,17 @@ pub const MAX_SPEED: f64 = 3.0;
 
 impl Default for EffectParams {
     fn default() -> Self {
-        EffectParams { strength: DEFAULT_STRENGTH, speed: DEFAULT_SPEED }
+        EffectParams {
+            strength: DEFAULT_STRENGTH,
+            speed: DEFAULT_SPEED,
+        }
     }
 }
 
 impl EffectParams {
     pub fn clamped(self) -> Self {
-        let fix = |v: f64, lo: f64, hi: f64, def: f64| if v.is_finite() { v.clamp(lo, hi) } else { def };
+        let fix =
+            |v: f64, lo: f64, hi: f64, def: f64| if v.is_finite() { v.clamp(lo, hi) } else { def };
         EffectParams {
             strength: fix(self.strength, 0.0, 1.0, DEFAULT_STRENGTH),
             speed: fix(self.speed, 0.0, MAX_SPEED, DEFAULT_SPEED),
@@ -423,7 +430,11 @@ vec4 rx_effect(vec2 uv, vec2 res, float t) {
 fn glsl_float(v: f64) -> String {
     let s = format!("{v:.4}");
     let s = s.trim_end_matches('0');
-    if s.ends_with('.') { format!("{s}0") } else { s.to_string() }
+    if s.ends_with('.') {
+        format!("{s}0")
+    } else {
+        s.to_string()
+    }
 }
 
 /// The preset core: constants, helpers and `rx_effect`. Before it the wrapper
@@ -431,9 +442,15 @@ fn glsl_float(v: f64) -> String {
 pub fn core_glsl(preset: Preset, params: EffectParams, window_mode: bool) -> String {
     let p = params.clamped();
     let mut out = String::new();
-    out.push_str(&format!("// Rexon screen effect \"{}\" (Rexon, Apache-2.0)\n", preset.id()));
+    out.push_str(&format!(
+        "// Rexon screen effect \"{}\" (Rexon, Apache-2.0)\n",
+        preset.id()
+    ));
     out.push_str(&format!("const float RX_S = {};\n", glsl_float(p.strength)));
-    out.push_str(&format!("const float RX_WINDOW = {};\n", if window_mode { "1.0" } else { "0.0" }));
+    out.push_str(&format!(
+        "const float RX_WINDOW = {};\n",
+        if window_mode { "1.0" } else { "0.0" }
+    ));
     out.push_str(CORE_HELPERS);
     out.push_str(&preset.body());
     out
@@ -467,7 +484,13 @@ pub enum Host {
 }
 
 impl Host {
-    pub const ALL: [Host; 5] = [Host::Cogl, Host::Hyprland, Host::Picom, Host::Wayfire, Host::KWin];
+    pub const ALL: [Host; 5] = [
+        Host::Cogl,
+        Host::Hyprland,
+        Host::Picom,
+        Host::Wayfire,
+        Host::KWin,
+    ];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -522,7 +545,13 @@ pub fn generate(host: Host, preset: Preset, params: EffectParams) -> Shader {
     let window_mode = host.per_window();
     let core = core_glsl(preset, p, window_mode);
     let speed = glsl_float(p.speed);
-    let time_expr = |base: &str| if animated { format!("{base} * {speed}") } else { "0.0".to_string() };
+    let time_expr = |base: &str| {
+        if animated {
+            format!("{base} * {speed}")
+        } else {
+            "0.0".to_string()
+        }
+    };
     let mut uniforms: Vec<&'static str> = Vec::new();
     let mut s = String::new();
     let mut cogl_code = None;
@@ -589,7 +618,15 @@ pub fn generate(host: Host, preset: Preset, params: EffectParams) -> Shader {
             );
         }
     }
-    Shader { host, preset, source: s, cogl_code, uniforms, animated, window_mode }
+    Shader {
+        host,
+        preset,
+        source: s,
+        cogl_code,
+        uniforms,
+        animated,
+        window_mode,
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -654,10 +691,14 @@ const N_WAYFIRE: &str = n_(
 );
 // TRANSLATORS: What must be installed for screen effects on Wayfire. "filters" is a plugin name.
 const NEED_WAYFIRE: &str = n_("the filters plugin for Wayfire (from the AUR)");
-// TRANSLATORS: Screen effects support note for Pantheon.
-const N_PANTHEON: &str = n_("Pantheon can't add effects to the screen; only its own black and white filter is available.");
-// TRANSLATORS: Screen effects support note for COSMIC.
-const N_COSMIC: &str = n_("COSMIC can't add effects to the screen; only its own black and white filter is available.");
+const N_PANTHEON: &str = n_(
+    // TRANSLATORS: Screen effects support note for Pantheon.
+    "Pantheon can't add effects to the screen; only its own black and white filter is available.",
+);
+const N_COSMIC: &str = n_(
+    // TRANSLATORS: Screen effects support note for COSMIC.
+    "COSMIC can't add effects to the screen; only its own black and white filter is available.",
+);
 // TRANSLATORS: Screen effects support note for sway, river, labwc.
 const N_WLROOTS: &str = n_("This compositor has no way to apply effects to the screen.");
 // TRANSLATORS: Screen effects support note for niri.
@@ -676,14 +717,23 @@ const N_UNKNOWN: &str = n_("Rexon doesn't know how to add screen effects on this
 /// The support table for an environment (`wayland` — a Wayland session).
 pub fn support(de: &str, wayland: bool) -> Support {
     use Coverage::*;
-    let row = |coverage: Coverage, host: Option<Host>, mono: bool, ready: bool, needs: &str, note: &str| Support {
+    let row = |coverage: Coverage,
+               host: Option<Host>,
+               mono: bool,
+               ready: bool,
+               needs: &str,
+               note: &str| Support {
         de: de.to_string(),
         coverage,
         host,
         animated: host.is_some_and(Host::has_time),
         native_monochrome: mono,
         ready,
-        needs: if needs.is_empty() { String::new() } else { tr(needs) },
+        needs: if needs.is_empty() {
+            String::new()
+        } else {
+            tr(needs)
+        },
         note: tr(note),
     };
     match de {
@@ -691,9 +741,18 @@ pub fn support(de: &str, wayland: bool) -> Support {
         "cinnamon-mint" => row(Screen, Some(Host::Cogl), false, true, "", N_CINNAMON),
         "hyprland" => row(Screen, Some(Host::Hyprland), false, true, "", N_HYPRLAND),
         "kde" => row(Windows, Some(Host::KWin), true, false, "", N_KDE),
-        "mate" | "xfce" | "lxqt" if !wayland => row(Windows, Some(Host::Picom), false, true, NEED_PICOM, N_PICOM),
+        "mate" | "xfce" | "lxqt" if !wayland => {
+            row(Windows, Some(Host::Picom), false, true, NEED_PICOM, N_PICOM)
+        }
         "mate" | "xfce" | "lxqt" => row(None, Option::None, false, false, "", N_NOT_WAYLAND),
-        "wayfire" => row(Screen, Some(Host::Wayfire), false, false, NEED_WAYFIRE, N_WAYFIRE),
+        "wayfire" => row(
+            Screen,
+            Some(Host::Wayfire),
+            false,
+            false,
+            NEED_WAYFIRE,
+            N_WAYFIRE,
+        ),
         "pantheon" => row(MonochromeOnly, Option::None, true, false, "", N_PANTHEON),
         "cosmic" => row(MonochromeOnly, Option::None, true, false, "", N_COSMIC),
         "sway" | "river" | "labwc" => row(None, Option::None, false, false, "", N_WLROOTS),
@@ -737,7 +796,10 @@ pub const KNOWN_DESKTOPS: &[(&str, bool)] = &[
 
 /// The whole table (for the interface and the help).
 pub fn support_table() -> Vec<Support> {
-    KNOWN_DESKTOPS.iter().map(|(de, w)| support(de, *w)).collect()
+    KNOWN_DESKTOPS
+        .iter()
+        .map(|(de, w)| support(de, *w))
+        .collect()
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -754,7 +816,10 @@ pub struct EffectSettings {
 
 impl Default for EffectSettings {
     fn default() -> Self {
-        EffectSettings { preset: None, params: EffectParams::default() }
+        EffectSettings {
+            preset: None,
+            params: EffectParams::default(),
+        }
     }
 }
 
@@ -790,7 +855,13 @@ fn lua_string(s: &str) -> String {
 /// Our Hyprland file: the state line, the shader path and — for moving
 /// effects — disabled damage tracking (without it Hyprland does not
 /// redraw the screen every frame and shows an error about `time`).
-pub fn hypr_content(syntax: WmSyntax, preset: Preset, params: EffectParams, shader: &Shader, shader_path: &str) -> String {
+pub fn hypr_content(
+    syntax: WmSyntax,
+    preset: Preset,
+    params: EffectParams,
+    shader: &Shader,
+    shader_path: &str,
+) -> String {
     let p = params.clamped();
     let c = syntax.comment();
     let mut state = BTreeMap::new();
@@ -803,12 +874,17 @@ pub fn hypr_content(syntax: WmSyntax, preset: Preset, params: EffectParams, shad
         "{c} Rexon: screen effects. This file is rewritten by Rexon; change screen effects in Rexon instead.\n"
     ));
     if syntax == WmSyntax::HyprLua {
-        out.push_str(&format!("hl.config({{ decoration = {{ screen_shader = {} }} }})\n", lua_string(shader_path)));
+        out.push_str(&format!(
+            "hl.config({{ decoration = {{ screen_shader = {} }} }})\n",
+            lua_string(shader_path)
+        ));
         if shader.animated {
             out.push_str("hl.config({ debug = { damage_tracking = 0 } })\n");
         }
     } else {
-        out.push_str(&format!("decoration {{\n    screen_shader = {shader_path}\n}}\n"));
+        out.push_str(&format!(
+            "decoration {{\n    screen_shader = {shader_path}\n}}\n"
+        ));
         if shader.animated {
             out.push_str("debug {\n    damage_tracking = 0\n}\n");
         }
@@ -817,8 +893,16 @@ pub fn hypr_content(syntax: WmSyntax, preset: Preset, params: EffectParams, shad
 }
 
 fn params_from_state(map: &BTreeMap<String, String>) -> EffectParams {
-    let num = |k: &str, def: f64| map.get(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(def);
-    EffectParams { strength: num("strength", DEFAULT_STRENGTH), speed: num("speed", DEFAULT_SPEED) }.clamped()
+    let num = |k: &str, def: f64| {
+        map.get(k)
+            .and_then(|v| v.parse::<f64>().ok())
+            .unwrap_or(def)
+    };
+    EffectParams {
+        strength: num("strength", DEFAULT_STRENGTH),
+        speed: num("speed", DEFAULT_SPEED),
+    }
+    .clamped()
 }
 
 /// Snapshot: what is enabled now. Strength and speed are remembered even for a disabled
@@ -843,8 +927,14 @@ fn read_hyprland(io: &dyn LookIo, ctx: &LookCtx) -> EffectSettings {
     };
     let state = parse_state_line(&own);
     let params = params_from_state(&state);
-    let included = io.read(&target.config).is_some_and(|c| c.contains(&target.include_line));
-    let preset = if included { state.get("preset").and_then(|id| Preset::from_id(id)) } else { None };
+    let included = io
+        .read(&target.config)
+        .is_some_and(|c| c.contains(&target.include_line));
+    let preset = if included {
+        state.get("preset").and_then(|id| Preset::from_id(id))
+    } else {
+        None
+    };
     EffectSettings { preset, params }
 }
 
@@ -880,7 +970,10 @@ pub fn cogl_file_content(shader: &Shader) -> String {
 
 /// Two slots for the shader file: the new one is written where the key is not pointing.
 pub fn shell_shader_slots(ctx: &LookCtx) -> [String; 2] {
-    [ctx.cfg("rexon/screen-effects/shell-a.glsl"), ctx.cfg("rexon/screen-effects/shell-b.glsl")]
+    [
+        ctx.cfg("rexon/screen-effects/shell-a.glsl"),
+        ctx.cfg("rexon/screen-effects/shell-b.glsl"),
+    ]
 }
 
 /// Our state file (preset, strength, speed).
@@ -897,7 +990,8 @@ fn gvariant_str(s: &str) -> String {
 fn parse_gvariant_str(out: &str) -> String {
     let t = out.trim();
     let t = t.strip_prefix("@s ").unwrap_or(t);
-    let quoted = (t.starts_with('\'') && t.ends_with('\'')) || (t.starts_with('"') && t.ends_with('"'));
+    let quoted =
+        (t.starts_with('\'') && t.ends_with('\'')) || (t.starts_with('"') && t.ends_with('"'));
     if t.len() < 2 || !quoted {
         return t.to_string();
     }
@@ -923,12 +1017,21 @@ fn parse_gvariant_str(out: &str) -> String {
 /// an older version, and the copy itself will be removed.
 fn shell_gsettings(io: &dyn LookIo, ctx: &LookCtx) -> Option<(Vec<String>, &'static str)> {
     let schema = crate::wallpaper_engine::shell_ext_schema(&ctx.de)?;
-    let dirs = crate::wallpaper_engine::shell_ext_schema_dirs(&ctx.de, &ctx.home, &ctx.data_home, &ctx.data_dirs.join(":"));
+    let dirs = crate::wallpaper_engine::shell_ext_schema_dirs(
+        &ctx.de,
+        &ctx.home,
+        &ctx.data_home,
+        &ctx.data_dirs.join(":"),
+    );
     let orphan = orphan_user_copy(io, ctx);
     let mut cmd = vec!["gsettings".to_string()];
     if let Some(dir) = dirs
         .into_iter()
-        .filter(|d| orphan.as_deref().is_none_or(|o| !d.starts_with(&format!("{o}/"))))
+        .filter(|d| {
+            orphan
+                .as_deref()
+                .is_none_or(|o| !d.starts_with(&format!("{o}/")))
+        })
         .find(|d| io.list_dir(d).iter().any(|n| n == "gschemas.compiled"))
     {
         cmd.push("--schemadir".to_string());
@@ -964,10 +1067,17 @@ fn shell_state_content(preset: Option<Preset>, params: EffectParams) -> String {
 
 /// What is enabled now in GNOME or Cinnamon.
 pub fn read_gnome_cinnamon(io: &dyn LookIo, ctx: &LookCtx) -> EffectSettings {
-    let state = io.read(&shell_state_path(ctx)).map(|t| parse_state_line(&t)).unwrap_or_default();
+    let state = io
+        .read(&shell_state_path(ctx))
+        .map(|t| parse_state_line(&t))
+        .unwrap_or_default();
     let params = params_from_state(&state);
     let on = shell_current_path(io, ctx).is_some_and(|p| !p.is_empty() && io.read(&p).is_some());
-    let preset = if on { state.get("preset").and_then(|id| Preset::from_id(id)) } else { None };
+    let preset = if on {
+        state.get("preset").and_then(|id| Preset::from_id(id))
+    } else {
+        None
+    };
     EffectSettings { preset, params }
 }
 
@@ -1000,12 +1110,14 @@ fn shell_enable_steps(io: &dyn LookIo, ctx: &LookCtx) -> Result<Vec<LookStep>, S
         // GNOME — `gnome-extensions enable`; Cinnamon — append ourselves to the
         // list of enabled ones (the shell picks it up immediately), a decision shared with
         // wallpapers (`shell_ext_enable_argv`).
-        ShellExtState::Disabled => {
-            Ok(wpe::shell_ext_enable_argv(&ctx.de, out.as_deref()).map(LookStep::Cmd).into_iter().collect())
-        }
-        ShellExtState::NotLoaded | ShellExtState::Error | ShellExtState::OutOfDate => {
-            Err(trf(MSG_SHELL_EXT_NOT_RUNNING, &[&wpe::shell_ext_place(&ctx.de)]))
-        }
+        ShellExtState::Disabled => Ok(wpe::shell_ext_enable_argv(&ctx.de, out.as_deref())
+            .map(LookStep::Cmd)
+            .into_iter()
+            .collect()),
+        ShellExtState::NotLoaded | ShellExtState::Error | ShellExtState::OutOfDate => Err(trf(
+            MSG_SHELL_EXT_NOT_RUNNING,
+            &[&wpe::shell_ext_place(&ctx.de)],
+        )),
     }
 }
 
@@ -1025,7 +1137,16 @@ fn shell_enable_steps(io: &dyn LookIo, ctx: &LookCtx) -> Result<Vec<LookStep>, S
 // restarted).
 
 fn cinnamon_dbus_argv(method: &str, args: &[&str]) -> Vec<String> {
-    let mut cmd = argv(&["gdbus", "call", "--session", "--dest", "org.Cinnamon", "--object-path", "/org/Cinnamon", "--method"]);
+    let mut cmd = argv(&[
+        "gdbus",
+        "call",
+        "--session",
+        "--dest",
+        "org.Cinnamon",
+        "--object-path",
+        "/org/Cinnamon",
+        "--method",
+    ]);
     cmd.push(format!("org.Cinnamon.{method}"));
     cmd.extend(args.iter().map(|a| a.to_string()));
     cmd
@@ -1038,7 +1159,10 @@ pub fn cinnamon_running_argv() -> Vec<String> {
 
 /// Ask Cinnamon to reload our extension from disk.
 pub fn cinnamon_reload_argv() -> Vec<String> {
-    cinnamon_dbus_argv("ReloadXlet", &[crate::wallpaper_engine::SHELL_EXT_ID, "EXTENSION"])
+    cinnamon_dbus_argv(
+        "ReloadXlet",
+        &[crate::wallpaper_engine::SHELL_EXT_ID, "EXTENSION"],
+    )
 }
 
 /// The `GetRunningXletUUIDs` reply: `Some(true)` — ours is running, `Some(false)` —
@@ -1060,15 +1184,33 @@ pub fn orphan_user_copy(io: &dyn LookIo, ctx: &LookCtx) -> Option<String> {
         return None;
     }
     let id = crate::wallpaper_engine::SHELL_EXT_ID;
-    let user = format!("{}/cinnamon/extensions/{id}", ctx.data_home.trim_end_matches('/'));
+    let user = format!(
+        "{}/cinnamon/extensions/{id}",
+        ctx.data_home.trim_end_matches('/')
+    );
     let user_js = io.read(&format!("{user}/extension.js"))?;
-    if !io.list_dir(&format!("{}/.local/lib/rexon", ctx.home.trim_end_matches('/'))).is_empty() {
+    if !io
+        .list_dir(&format!(
+            "{}/.local/lib/rexon",
+            ctx.home.trim_end_matches('/')
+        ))
+        .is_empty()
+    {
         return None;
     }
-    let dirs = if ctx.data_dirs.is_empty() { crate::plugin_journal::data_dirs("") } else { ctx.data_dirs.clone() };
+    let dirs = if ctx.data_dirs.is_empty() {
+        crate::plugin_journal::data_dirs("")
+    } else {
+        ctx.data_dirs.clone()
+    };
     let system_js = dirs
         .iter()
-        .map(|d| format!("{}/cinnamon/extensions/{id}/extension.js", d.trim_end_matches('/')))
+        .map(|d| {
+            format!(
+                "{}/cinnamon/extensions/{id}/extension.js",
+                d.trim_end_matches('/')
+            )
+        })
         .find_map(|p| io.read(&p))?;
     (system_js != user_js).then_some(user)
 }
@@ -1076,7 +1218,10 @@ pub fn orphan_user_copy(io: &dyn LookIo, ctx: &LookCtx) -> Option<String> {
 /// The log line about removing the orphaned copy — one for both paths (screen
 /// effects and wallpapers).
 fn log_orphan_removal(path: &str) {
-    crate::log_info!("screen-effects", "снимаю брошенную копию расширения, заслонявшую системную: {path}");
+    crate::log_info!(
+        "screen-effects",
+        "снимаю брошенную копию расширения, заслонявшую системную: {path}"
+    );
 }
 
 /// Remove the orphaned copy of our Cinnamon extension ([`orphan_user_copy`]),
@@ -1138,7 +1283,8 @@ pub enum Confirm {
 }
 
 fn status_field<'a>(text: &'a str, key: &str) -> Option<&'a str> {
-    text.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
+    text.lines()
+        .find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
 }
 
 /// What the extension replied about the `expected` shader. `None` — no reply yet.
@@ -1149,7 +1295,11 @@ pub fn shell_confirmation(io: &dyn LookIo, ctx: &LookCtx, expected: &str) -> Opt
     }
     match status_field(&text, "state")? {
         "on" => Some(Confirm::Shown),
-        "error" => Some(Confirm::Failed(status_field(&text, "detail").unwrap_or_default().to_string())),
+        "error" => Some(Confirm::Failed(
+            status_field(&text, "detail")
+                .unwrap_or_default()
+                .to_string(),
+        )),
         _ => None,
     }
 }
@@ -1163,7 +1313,11 @@ fn shell_set_key_step(io: &dyn LookIo, ctx: &LookCtx, value: &str) -> Option<Loo
 }
 
 /// Write plan for GNOME or Cinnamon. `Err` — a ready phrase explaining why not.
-pub fn plan_gnome_cinnamon(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings) -> Result<Vec<LookStep>, String> {
+pub fn plan_gnome_cinnamon(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    new: &EffectSettings,
+) -> Result<Vec<LookStep>, String> {
     if shell_gsettings(io, ctx).is_none() {
         return Err(support(&ctx.de, ctx.wayland).note);
     }
@@ -1180,7 +1334,10 @@ pub fn plan_gnome_cinnamon(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings)
         }
         let state = shell_state_content(None, params);
         if io.read(&state_path).as_deref() != Some(state.as_str()) {
-            steps.push(LookStep::WriteFile { path: state_path, content: state });
+            steps.push(LookStep::WriteFile {
+                path: state_path,
+                content: state,
+            });
         }
         return Ok(steps);
     };
@@ -1188,7 +1345,10 @@ pub fn plan_gnome_cinnamon(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings)
         if !io.have("gsettings") {
             return Err(trf("The program %1 is not installed.", &[&"gsettings"]));
         }
-        return Err(trf(MSG_SHELL_EXT_OLD, &[&crate::wallpaper_engine::shell_ext_place(&ctx.de)]));
+        return Err(trf(
+            MSG_SHELL_EXT_OLD,
+            &[&crate::wallpaper_engine::shell_ext_place(&ctx.de)],
+        ));
     };
     let enable = shell_enable_steps(io, ctx)?;
     let content = cogl_file_content(&generate(Host::Cogl, preset, params));
@@ -1205,7 +1365,10 @@ pub fn plan_gnome_cinnamon(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings)
     if !shown {
         let [a, b] = shell_shader_slots(ctx);
         let slot = if current == a { b } else { a };
-        steps.push(LookStep::WriteFile { path: slot.clone(), content });
+        steps.push(LookStep::WriteFile {
+            path: slot.clone(),
+            content,
+        });
         steps.push(LookStep::WriteFile {
             path: shell_status_path(ctx),
             content: format!("state=pending\npath={slot}\n"),
@@ -1213,7 +1376,10 @@ pub fn plan_gnome_cinnamon(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings)
         steps.push(set_key(&slot));
     }
     if !state_same {
-        steps.push(LookStep::WriteFile { path: state_path, content: state });
+        steps.push(LookStep::WriteFile {
+            path: state_path,
+            content: state,
+        });
     }
     steps.extend(enable);
     Ok(steps)
@@ -1280,7 +1446,10 @@ pub fn cosmic_filter_path(state_home: &str, home: &str) -> String {
 }
 
 fn cosmic_filter_path_env(ctx: &LookCtx) -> String {
-    cosmic_filter_path(&std::env::var("XDG_STATE_HOME").unwrap_or_default(), &ctx.home)
+    cosmic_filter_path(
+        &std::env::var("XDG_STATE_HOME").unwrap_or_default(),
+        &ctx.home,
+    )
 }
 
 /// COSMIC file text (RON, in the same form cosmic-comp writes).
@@ -1296,7 +1465,10 @@ fn cosmic_filter_content(inverted: bool, greyscale: bool) -> String {
 /// From the COSMIC file: (inversion, grayscale).
 fn parse_cosmic_filter(text: &str) -> (bool, bool) {
     let flat: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-    (flat.contains("inverted:true"), flat.contains("color_filter:Some(Greyscale)"))
+    (
+        flat.contains("inverted:true"),
+        flat.contains("color_filter:Some(Greyscale)"),
+    )
 }
 
 /// A call to `org.kde.kwin.Effects` with the effect name (outside KDE — silently skipped).
@@ -1304,7 +1476,14 @@ fn kwin_effects_call(method: &str) -> LookStep {
     let method = format!("org.kde.kwin.Effects.{method}");
     let arg = [crate::utils::DbusArg::Str(KWIN_CB_EFFECT.to_string())];
     LookStep::Notify(vec![
-        crate::utils::dbus_call_argv("dbus-send", "dbus-send", "org.kde.KWin", "/Effects", &method, &arg),
+        crate::utils::dbus_call_argv(
+            "dbus-send",
+            "dbus-send",
+            "org.kde.KWin",
+            "/Effects",
+            &method,
+            &arg,
+        ),
         crate::utils::dbus_call_argv("qdbus", "qdbus6", "org.kde.KWin", "/Effects", &method, &arg),
     ])
 }
@@ -1317,27 +1496,49 @@ fn strength_value(strength: f64) -> String {
 /// What is enabled now via the stock filter.
 pub fn read_native_mono(io: &dyn LookIo, ctx: &LookCtx) -> EffectSettings {
     // Stock filters default to full strength (as in KDE and Gala).
-    let mut s = EffectSettings { preset: None, params: EffectParams { strength: 1.0, ..EffectParams::default() } };
-    let strength = |v: Option<String>| v.and_then(|v| v.parse::<f64>().ok()).map(|v| v.clamp(0.0, 1.0));
+    let mut s = EffectSettings {
+        preset: None,
+        params: EffectParams {
+            strength: 1.0,
+            ..EffectParams::default()
+        },
+    };
+    let strength = |v: Option<String>| {
+        v.and_then(|v| v.parse::<f64>().ok())
+            .map(|v| v.clamp(0.0, 1.0))
+    };
     match ctx.de.as_str() {
         "kde" => {
-            let on = kconfig_value(io, ctx, "kwinrc", "Plugins", KWIN_CB_ENABLED).as_deref() == Some("true")
-                && kconfig_value(io, ctx, "kwinrc", KWIN_CB_GROUP, "Mode").as_deref() == Some(KWIN_CB_MONO);
+            let on = kconfig_value(io, ctx, "kwinrc", "Plugins", KWIN_CB_ENABLED).as_deref()
+                == Some("true")
+                && kconfig_value(io, ctx, "kwinrc", KWIN_CB_GROUP, "Mode").as_deref()
+                    == Some(KWIN_CB_MONO);
             if on {
                 s.preset = Some(Preset::Monochrome);
-                s.params.strength = strength(kconfig_value(io, ctx, "kwinrc", KWIN_CB_GROUP, "Intensity")).unwrap_or(1.0);
+                s.params.strength =
+                    strength(kconfig_value(io, ctx, "kwinrc", KWIN_CB_GROUP, "Intensity"))
+                        .unwrap_or(1.0);
             }
         }
         "pantheon" => {
-            if gsettings_get(io, GALA_A11Y_SCHEMA, "enable-monochrome-filter").as_deref() == Some("true") {
+            if gsettings_get(io, GALA_A11Y_SCHEMA, "enable-monochrome-filter").as_deref()
+                == Some("true")
+            {
                 s.preset = Some(Preset::Monochrome);
             }
-            if let Some(v) = strength(gsettings_get(io, GALA_A11Y_SCHEMA, "monochrome-filter-strength")) {
+            if let Some(v) = strength(gsettings_get(
+                io,
+                GALA_A11Y_SCHEMA,
+                "monochrome-filter-strength",
+            )) {
                 s.params.strength = v;
             }
         }
         "cosmic" => {
-            if io.read(&cosmic_filter_path_env(ctx)).is_some_and(|t| parse_cosmic_filter(&t).1) {
+            if io
+                .read(&cosmic_filter_path_env(ctx))
+                .is_some_and(|t| parse_cosmic_filter(&t).1)
+            {
                 s.preset = Some(Preset::Monochrome);
             }
         }
@@ -1347,7 +1548,11 @@ pub fn read_native_mono(io: &dyn LookIo, ctx: &LookCtx) -> EffectSettings {
 }
 
 /// Plan for the stock filter. `Err` — a ready phrase explaining why not.
-pub fn plan_native_mono(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings) -> Result<Vec<LookStep>, String> {
+pub fn plan_native_mono(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    new: &EffectSettings,
+) -> Result<Vec<LookStep>, String> {
     let want = match new.preset {
         None => false,
         Some(Preset::Monochrome) => true,
@@ -1360,7 +1565,8 @@ pub fn plan_native_mono(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings) ->
     let mut steps = Vec::new();
     match ctx.de.as_str() {
         "kde" => {
-            let enabled = kconfig_value(io, ctx, "kwinrc", "Plugins", KWIN_CB_ENABLED).as_deref() == Some("true");
+            let enabled = kconfig_value(io, ctx, "kwinrc", "Plugins", KWIN_CB_ENABLED).as_deref()
+                == Some("true");
             if !want {
                 if on_now {
                     // The KDE module's defaults — by deleting the keys: kwinrc
@@ -1378,25 +1584,54 @@ pub fn plan_native_mono(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings) ->
             if on_now && same_strength {
                 return Ok(steps);
             }
-            steps.push(kwrite("kwinrc", "Plugins", KWIN_CB_ENABLED, Some("true"), true));
-            steps.push(kwrite("kwinrc", KWIN_CB_GROUP, "Mode", Some(KWIN_CB_MONO), false));
-            steps.push(kwrite("kwinrc", KWIN_CB_GROUP, "Intensity", Some(&strength_value(strength)), false));
+            steps.push(kwrite(
+                "kwinrc",
+                "Plugins",
+                KWIN_CB_ENABLED,
+                Some("true"),
+                true,
+            ));
+            steps.push(kwrite(
+                "kwinrc",
+                KWIN_CB_GROUP,
+                "Mode",
+                Some(KWIN_CB_MONO),
+                false,
+            ));
+            steps.push(kwrite(
+                "kwinrc",
+                KWIN_CB_GROUP,
+                "Intensity",
+                Some(&strength_value(strength)),
+                false,
+            ));
             steps.push(kwin_effects_call("loadEffect"));
             steps.push(kwin_effects_call("reconfigureEffect"));
         }
         "pantheon" => {
             if want && !(on_now && same_strength) {
-                steps.push(gsettings_set(GALA_A11Y_SCHEMA, "monochrome-filter-strength", &strength_value(strength)));
+                steps.push(gsettings_set(
+                    GALA_A11Y_SCHEMA,
+                    "monochrome-filter-strength",
+                    &strength_value(strength),
+                ));
             }
             if want != on_now {
-                steps.push(gsettings_set(GALA_A11Y_SCHEMA, "enable-monochrome-filter", if want { "true" } else { "false" }));
+                steps.push(gsettings_set(
+                    GALA_A11Y_SCHEMA,
+                    "enable-monochrome-filter",
+                    if want { "true" } else { "false" },
+                ));
             }
         }
         "cosmic" => {
             if want != on_now {
                 let path = cosmic_filter_path_env(ctx);
                 let inverted = io.read(&path).is_some_and(|t| parse_cosmic_filter(&t).0);
-                steps.push(LookStep::WriteFile { path, content: cosmic_filter_content(inverted, want) });
+                steps.push(LookStep::WriteFile {
+                    path,
+                    content: cosmic_filter_content(inverted, want),
+                });
             }
         }
         _ => return Err(support(&ctx.de, ctx.wayland).note),
@@ -1409,7 +1644,11 @@ fn hypr_reload() -> LookStep {
 }
 
 /// Write plan. `Err` — a ready phrase explaining why it is not possible here.
-pub fn plan_settings(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings) -> Result<Vec<LookStep>, String> {
+pub fn plan_settings(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    new: &EffectSettings,
+) -> Result<Vec<LookStep>, String> {
     match ctx.de.as_str() {
         "hyprland" => plan_hyprland(io, ctx, new),
         "gnome" | "cinnamon-mint" => plan_gnome_cinnamon(io, ctx, new),
@@ -1419,7 +1658,11 @@ pub fn plan_settings(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings) -> Re
     }
 }
 
-fn plan_hyprland(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings) -> Result<Vec<LookStep>, String> {
+fn plan_hyprland(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    new: &EffectSettings,
+) -> Result<Vec<LookStep>, String> {
     let mut steps = Vec::new();
     let Some(preset) = new.preset else {
         // Turning off: remove our block from every config that has it.
@@ -1430,7 +1673,10 @@ fn plan_hyprland(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings) -> Result
             if let Some(text) = io.read(&t.config) {
                 let back = without_block(&text, t.syntax, SE_TAG);
                 if back != text {
-                    steps.push(LookStep::WriteFile { path: t.config.clone(), content: back });
+                    steps.push(LookStep::WriteFile {
+                        path: t.config.clone(),
+                        content: back,
+                    });
                 }
             }
         }
@@ -1452,12 +1698,17 @@ fn plan_hyprland(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings) -> Result
     let unchanged = io.read(&path).as_deref() == Some(shader.source.as_str())
         && current.is_some_and(|t| {
             io.read(&t.own_path).as_deref() == Some(t.own_content.as_str())
-                && io.read(&t.config).is_some_and(|c| c.contains(&t.include_line))
+                && io
+                    .read(&t.config)
+                    .is_some_and(|c| c.contains(&t.include_line))
         });
     if unchanged {
         return Ok(steps);
     }
-    steps.push(LookStep::WriteFile { path, content: shader.source });
+    steps.push(LookStep::WriteFile {
+        path,
+        content: shader.source,
+    });
     steps.push(LookStep::Wm(inc));
     steps.push(hypr_reload());
     Ok(steps)
@@ -1538,11 +1789,22 @@ pub fn install_packages(io: &dyn LookIo, ctx: &LookCtx, family: Option<&str>) ->
 fn builtin_compositor(de: &str) -> Option<(Vec<String>, fn(&str) -> LookStep)> {
     match de {
         "mate" => Some((
-            argv(&["gsettings", "get", "org.mate.Marco.general", "compositing-manager"]),
+            argv(&[
+                "gsettings",
+                "get",
+                "org.mate.Marco.general",
+                "compositing-manager",
+            ]),
             |v| gsettings_set("org.mate.Marco.general", "compositing-manager", v),
         )),
         "xfce" => Some((
-            argv(&["xfconf-query", "-c", "xfwm4", "-p", "/general/use_compositing"]),
+            argv(&[
+                "xfconf-query",
+                "-c",
+                "xfwm4",
+                "-p",
+                "/general/use_compositing",
+            ]),
             |v| crate::animations::xfconf_set("xfwm4", "/general/use_compositing", "bool", v),
         )),
         _ => None,
@@ -1571,12 +1833,24 @@ fn builtin_compositor_on(io: &dyn LookIo, de: &str) -> Option<bool> {
 /// config turns on shadows and fading, which would change the look of the
 /// whole desktop; only the effect is wanted.
 pub fn picom_argv(ctx: &LookCtx) -> Vec<String> {
-    argv(&["picom", "--config", "/dev/null", "--backend", "glx", "--vsync", "--window-shader-fg", &picom_shader_path(ctx)])
+    argv(&[
+        "picom",
+        "--config",
+        "/dev/null",
+        "--backend",
+        "glx",
+        "--vsync",
+        "--window-shader-fg",
+        &picom_shader_path(ctx),
+    ])
 }
 
 /// Our autostart record: on — picom with the shader at login, off — hidden.
 pub fn picom_autostart_content(ctx: &LookCtx, on: bool) -> String {
-    let exec: Vec<String> = picom_argv(ctx).iter().map(|a| crate::installer::desktop_exec_arg(a)).collect();
+    let exec: Vec<String> = picom_argv(ctx)
+        .iter()
+        .map(|a| crate::installer::desktop_exec_arg(a))
+        .collect();
     format!(
         "[Desktop Entry]\nType=Application\nName=Rexon screen effects\nComment=picom with the screen effect chosen in Rexon\n\
          Exec={}\nNoDisplay=true\nOnlyShowIn=MATE;XFCE;LXQt;\nX-GNOME-Autostart-enabled={}\nHidden={}\n",
@@ -1590,11 +1864,15 @@ pub fn picom_autostart_content(ctx: &LookCtx, on: bool) -> String {
 /// program is picom and the shader after `--window-shader-fg` is ours.
 pub fn is_our_picom(cmdline: &str, shader_path: &str) -> bool {
     let args: Vec<&str> = cmdline.split('\0').filter(|a| !a.is_empty()).collect();
-    is_picom(&args) && args.windows(2).any(|w| w[0] == "--window-shader-fg" && w[1] == shader_path)
+    is_picom(&args)
+        && args
+            .windows(2)
+            .any(|w| w[0] == "--window-shader-fg" && w[1] == shader_path)
 }
 
 fn is_picom(args: &[&str]) -> bool {
-    args.first().is_some_and(|a| a.rsplit('/').next() == Some(PICOM))
+    args.first()
+        .is_some_and(|a| a.rsplit('/').next() == Some(PICOM))
 }
 
 /// Running picom processes: (pid, ours).
@@ -1614,18 +1892,32 @@ fn picom_processes(io: &dyn LookIo, ctx: &LookCtx) -> Vec<(String, bool)> {
         .collect()
 }
 
-fn picom_state_content(preset: Option<Preset>, params: EffectParams, builtin: Option<bool>) -> String {
+fn picom_state_content(
+    preset: Option<Preset>,
+    params: EffectParams,
+    builtin: Option<bool>,
+) -> String {
     let p = params.clamped();
     let mut state = BTreeMap::new();
-    state.insert("preset".to_string(), preset.map(|p| p.id()).unwrap_or("").to_string());
+    state.insert(
+        "preset".to_string(),
+        preset.map(|p| p.id()).unwrap_or("").to_string(),
+    );
     state.insert("strength".to_string(), fmt_num(p.strength));
     state.insert("speed".to_string(), fmt_num(p.speed));
-    state.insert("on".to_string(), if preset.is_some() { "1" } else { "0" }.to_string());
-    state.insert("builtin".to_string(), match builtin {
-        Some(true) => "on",
-        Some(false) => "off",
-        None => "",
-    }.to_string());
+    state.insert(
+        "on".to_string(),
+        if preset.is_some() { "1" } else { "0" }.to_string(),
+    );
+    state.insert(
+        "builtin".to_string(),
+        match builtin {
+            Some(true) => "on",
+            Some(false) => "off",
+            None => "",
+        }
+        .to_string(),
+    );
     let mut out = state_line("#", &state);
     out.push_str("# Rexon: screen effects through picom. This file is rewritten by Rexon.\n");
     out
@@ -1638,7 +1930,11 @@ fn read_picom(io: &dyn LookIo, ctx: &LookCtx) -> EffectSettings {
     let state = parse_state_line(&text);
     let params = params_from_state(&state);
     let on = state.get("on").is_some_and(|v| v == "1");
-    let preset = if on { state.get("preset").and_then(|id| Preset::from_id(id)) } else { None };
+    let preset = if on {
+        state.get("preset").and_then(|id| Preset::from_id(id))
+    } else {
+        None
+    };
     EffectSettings { preset, params }
 }
 
@@ -1659,13 +1955,18 @@ const MSG_PICOM_FOREIGN: &str = n_(
 );
 // TRANSLATORS: Screen effects on MATE/Xfce/LXQt: picom exited right after start. picom is a program name.
 const MSG_PICOM_FAILED: &str = n_("picom couldn't start, so the desktop's own compositor was turned back on and the screen was left as it was.");
-// TRANSLATORS: Screen effects prepared for a desktop chosen in "Current desktop" that is not running now.
-const MSG_NEXT_LOGIN: &str = n_("Done. The effect will show the next time you log in to this desktop.");
+const MSG_NEXT_LOGIN: &str =
+    // TRANSLATORS: Screen effects prepared for a desktop chosen in "Current desktop" that is not running now.
+    n_("Done. The effect will show the next time you log in to this desktop.");
 
 /// The file and key part of the picom path. `builtin_before` — what the
 /// built-in compositor is set to now (it is remembered on the first
 /// enabling, so "Off" can return it).
-fn plan_picom(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings) -> Result<Vec<LookStep>, String> {
+fn plan_picom(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    new: &EffectSettings,
+) -> Result<Vec<LookStep>, String> {
     if ctx.wayland {
         return Err(support(&ctx.de, ctx.wayland).note);
     }
@@ -1676,14 +1977,24 @@ fn plan_picom(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings) -> Result<Ve
         Some(preset) => {
             // Remember the built-in compositor only while ours is not in charge:
             // after our first enabling the switch already says «off».
-            let builtin = if cur.preset.is_some() { recorded } else { builtin_compositor_on(io, &ctx.de) };
+            let builtin = if cur.preset.is_some() {
+                recorded
+            } else {
+                builtin_compositor_on(io, &ctx.de)
+            };
             let shader = generate(Host::Picom, preset, new.params);
-            steps.push(LookStep::WriteFile { path: picom_shader_path(ctx), content: shader.source });
+            steps.push(LookStep::WriteFile {
+                path: picom_shader_path(ctx),
+                content: shader.source,
+            });
             steps.push(LookStep::WriteFile {
                 path: picom_state_path(ctx),
                 content: picom_state_content(Some(preset), new.params, builtin),
             });
-            steps.push(LookStep::WriteFile { path: picom_autostart_path(ctx), content: picom_autostart_content(ctx, true) });
+            steps.push(LookStep::WriteFile {
+                path: picom_autostart_path(ctx),
+                content: picom_autostart_content(ctx, true),
+            });
             if let Some((_, set)) = builtin_compositor(&ctx.de) {
                 if builtin.unwrap_or(true) {
                     steps.push(set("false"));
@@ -1694,9 +2005,15 @@ fn plan_picom(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings) -> Result<Ve
             if cur.preset.is_none() && io.read(&picom_state_path(ctx)).is_none() {
                 return Ok(Vec::new());
             }
-            steps.push(LookStep::WriteFile { path: picom_state_path(ctx), content: picom_state_content(None, new.params, None) });
+            steps.push(LookStep::WriteFile {
+                path: picom_state_path(ctx),
+                content: picom_state_content(None, new.params, None),
+            });
             if io.read(&picom_autostart_path(ctx)).is_some() {
-                steps.push(LookStep::WriteFile { path: picom_autostart_path(ctx), content: picom_autostart_content(ctx, false) });
+                steps.push(LookStep::WriteFile {
+                    path: picom_autostart_path(ctx),
+                    content: picom_autostart_content(ctx, false),
+                });
             }
         }
     }
@@ -1729,8 +2046,17 @@ fn our_picom_running(io: &dyn LookIo, ctx: &LookCtx) -> bool {
 /// start it with the new shader and check that it stayed up.
 ///
 /// ⚠️ Waits (up to about 2 s): call ONLY from a worker thread.
-fn apply_picom(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings, sleep: &dyn Fn(std::time::Duration)) -> ApplyOutcome {
-    let fail = |text: String| ApplyOutcome { text, changed: false, shown: false };
+fn apply_picom(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    new: &EffectSettings,
+    sleep: &dyn Fn(std::time::Duration),
+) -> ApplyOutcome {
+    let fail = |text: String| ApplyOutcome {
+        text,
+        changed: false,
+        shown: false,
+    };
     let live = io.session_desktop().as_deref() == Some(ctx.de.as_str());
     if new.preset.is_some() && live && picom_processes(io, ctx).iter().any(|(_, ours)| !ours) {
         return fail(tr(MSG_PICOM_FOREIGN));
@@ -1741,7 +2067,11 @@ fn apply_picom(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings, sleep: &dyn
         Err(e) => return fail(e),
     };
     if steps.is_empty() && !(live && new.preset.is_some() && !our_picom_running(io, ctx)) {
-        return ApplyOutcome { text: String::new(), changed: false, shown: new.preset.is_some() };
+        return ApplyOutcome {
+            text: String::new(),
+            changed: false,
+            shown: new.preset.is_some(),
+        };
     }
     // The built-in compositor is switched off only after the files are in
     // place; turning off goes the other way: first our picom stops, then the
@@ -1754,7 +2084,11 @@ fn apply_picom(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings, sleep: &dyn
         let mut all = steps;
         all.extend(builtin_restore_steps(&ctx.de, recorded_before));
         return match run_steps(io, ctx, &all) {
-            Ok(()) => ApplyOutcome { text: tr(MSG_APPLIED), changed: true, shown: false },
+            Ok(()) => ApplyOutcome {
+                text: tr(MSG_APPLIED),
+                changed: true,
+                shown: false,
+            },
             Err(e) => fail(e),
         };
     }
@@ -1762,7 +2096,11 @@ fn apply_picom(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings, sleep: &dyn
         return fail(e);
     }
     if !live {
-        return ApplyOutcome { text: tr(MSG_NEXT_LOGIN), changed: true, shown: false };
+        return ApplyOutcome {
+            text: tr(MSG_NEXT_LOGIN),
+            changed: true,
+            shown: false,
+        };
     }
     // picom reads the shader only at start: restart ours.
     stop_our_picom(io, ctx);
@@ -1782,18 +2120,35 @@ fn apply_picom(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings, sleep: &dyn
         }
     }
     if up {
-        return ApplyOutcome { text: tr(MSG_APPLIED), changed: true, shown: true };
+        return ApplyOutcome {
+            text: tr(MSG_APPLIED),
+            changed: true,
+            shown: true,
+        };
     }
     // Foolproofing: never leave the desktop without a compositor.
-    crate::log_info!("screen-effects", "picom did not start; returning the built-in compositor");
+    crate::log_info!(
+        "screen-effects",
+        "picom did not start; returning the built-in compositor"
+    );
     let recorded = recorded_builtin(io, ctx);
     let mut back = vec![
-        LookStep::WriteFile { path: picom_state_path(ctx), content: picom_state_content(None, new.params, None) },
-        LookStep::WriteFile { path: picom_autostart_path(ctx), content: picom_autostart_content(ctx, false) },
+        LookStep::WriteFile {
+            path: picom_state_path(ctx),
+            content: picom_state_content(None, new.params, None),
+        },
+        LookStep::WriteFile {
+            path: picom_autostart_path(ctx),
+            content: picom_autostart_content(ctx, false),
+        },
     ];
     back.extend(builtin_restore_steps(&ctx.de, recorded));
     let _ = run_steps(io, ctx, &back);
-    ApplyOutcome { text: tr(MSG_PICOM_FAILED), changed: true, shown: false }
+    ApplyOutcome {
+        text: tr(MSG_PICOM_FAILED),
+        changed: true,
+        shown: false,
+    }
 }
 
 /// The pause between stopping/starting picom and looking at it.
@@ -1816,15 +2171,33 @@ pub fn install_then_apply(
 ) -> ApplyOutcome {
     if let Some(program) = missing_program(io, ctx) {
         if packages.is_empty() {
-            // TRANSLATORS: %1 is a program name, e.g. picom.
-            return ApplyOutcome { text: trf("Rexon can't install %1 on this system by itself.", &[&program]), changed: false, shown: false };
+            return ApplyOutcome {
+                text: trf(
+                    // TRANSLATORS: %1 is a program name, e.g. picom.
+                    "Rexon can't install %1 on this system by itself.",
+                    &[&program],
+                ),
+                changed: false,
+                shown: false,
+            };
         }
         if let Err(e) = install(packages) {
-            return ApplyOutcome { text: e, changed: false, shown: false };
+            return ApplyOutcome {
+                text: e,
+                changed: false,
+                shown: false,
+            };
         }
         if missing_program(io, ctx).is_some() {
-            // TRANSLATORS: %1 is a program name, e.g. picom.
-            return ApplyOutcome { text: trf("%1 was installed, but Rexon still can't find it.", &[&program]), changed: false, shown: false };
+            return ApplyOutcome {
+                text: trf(
+                    // TRANSLATORS: %1 is a program name, e.g. picom.
+                    "%1 was installed, but Rexon still can't find it.",
+                    &[&program],
+                ),
+                changed: false,
+                shown: false,
+            };
         }
     }
     apply_confirmed(io, ctx, new, sleep)
@@ -1943,7 +2316,11 @@ pub fn read_state_for(io: &dyn LookIo, ctx: &LookCtx, family: Option<&str>) -> S
         trial: sup.ready,
         note: sup.note,
         // Everything is in place — nothing to say about what is needed.
-        needs: if sup.ready && missing.is_empty() { String::new() } else { sup.needs },
+        needs: if sup.ready && missing.is_empty() {
+            String::new()
+        } else {
+            sup.needs
+        },
         install: install_packages(io, ctx, family),
         missing,
         per_window: sup.host.is_some_and(Host::per_window),
@@ -1984,8 +2361,9 @@ const MSG_SHELL_NO_ANSWER: &str = n_(
     "Rexon's shell extension didn't confirm the effect, so the screen was left as it was. \
      Log out and back in; if that doesn't help, reinstall the extension in “%1”.",
 );
-// TRANSLATORS: Screen effects on GNOME/Cinnamon: the shell couldn't build the shader. %1 is the reason as the shell reported it (may be in English).
-const MSG_SHELL_EFFECT_FAILED: &str = n_("The desktop couldn't show this effect (%1), so the screen was left as it was.");
+const MSG_SHELL_EFFECT_FAILED: &str =
+    // TRANSLATORS: Screen effects on GNOME/Cinnamon: the shell couldn't build the shader. %1 is the reason as the shell reported it (may be in English).
+    n_("The desktop couldn't show this effect (%1), so the screen was left as it was.");
 
 /// «Apply» with the extension's reply: on GNOME and Cinnamon «applied» — only
 /// if the extension confirmed that the effect is on screen; if it did not confirm within
@@ -1995,19 +2373,35 @@ const MSG_SHELL_EFFECT_FAILED: &str = n_("The desktop couldn't show this effect 
 ///
 /// ⚠️ Waits up to [`CONFIRM_WAIT`]: call ONLY from a worker thread, not from
 /// the main one (window hang 15.11.2026).
-pub fn apply_confirmed(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings, sleep: &dyn Fn(std::time::Duration)) -> ApplyOutcome {
+pub fn apply_confirmed(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    new: &EffectSettings,
+    sleep: &dyn Fn(std::time::Duration),
+) -> ApplyOutcome {
     if uses_picom(ctx) {
         return apply_picom(io, ctx, new, sleep);
     }
-    let fail = |text: String| ApplyOutcome { text, changed: false, shown: false };
+    let fail = |text: String| ApplyOutcome {
+        text,
+        changed: false,
+        shown: false,
+    };
     let steps = match plan_settings(io, ctx, new) {
         Ok(s) => s,
         Err(e) => return fail(e),
     };
     if steps.is_empty() {
-        return ApplyOutcome { text: String::new(), changed: false, shown: new.preset.is_some() };
+        return ApplyOutcome {
+            text: String::new(),
+            changed: false,
+            shown: new.preset.is_some(),
+        };
     }
-    if let Some(LookStep::RemoveTree { path }) = steps.iter().find(|s| matches!(s, LookStep::RemoveTree { .. })) {
+    if let Some(LookStep::RemoveTree { path }) = steps
+        .iter()
+        .find(|s| matches!(s, LookStep::RemoveTree { .. }))
+    {
         log_orphan_removal(path);
     }
     if let Err(e) = run_steps(io, ctx, &steps) {
@@ -2020,7 +2414,11 @@ pub fn apply_confirmed(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings, sle
         _ => tr(MSG_APPLIED),
     };
     if !shell || new.preset.is_none() {
-        return ApplyOutcome { text: applied(), changed: true, shown: new.preset.is_some() };
+        return ApplyOutcome {
+            text: applied(),
+            changed: true,
+            shown: new.preset.is_some(),
+        };
     }
     let expected = shell_current_path(io, ctx).unwrap_or_default();
     let mut answer = None;
@@ -2034,15 +2432,31 @@ pub fn apply_confirmed(io: &dyn LookIo, ctx: &LookCtx, new: &EffectSettings, sle
         waited += CONFIRM_POLL;
     }
     let text = match answer {
-        Some(Confirm::Shown) => return ApplyOutcome { text: applied(), changed: true, shown: true },
+        Some(Confirm::Shown) => {
+            return ApplyOutcome {
+                text: applied(),
+                changed: true,
+                shown: true,
+            }
+        }
         Some(Confirm::Failed(detail)) => trf(MSG_SHELL_EFFECT_FAILED, &[&detail]),
-        None => trf(MSG_SHELL_NO_ANSWER, &[&crate::wallpaper_engine::shell_ext_place(&ctx.de)]),
+        None => trf(
+            MSG_SHELL_NO_ANSWER,
+            &[&crate::wallpaper_engine::shell_ext_place(&ctx.de)],
+        ),
     };
-    crate::log_info!("screen-effects", "эффект не подтверждён расширением ({expected}): {text}");
+    crate::log_info!(
+        "screen-effects",
+        "эффект не подтверждён расширением ({expected}): {text}"
+    );
     if let Some(step) = shell_set_key_step(io, ctx, "") {
         let _ = run_steps(io, ctx, &[step]);
     }
-    ApplyOutcome { text, changed: true, shown: false }
+    ApplyOutcome {
+        text,
+        changed: true,
+        shown: false,
+    }
 }
 
 /// The window's «last one wins» action queue: while one action is running,
@@ -2056,7 +2470,9 @@ pub struct LatestQueue<T> {
 
 impl<T> Default for LatestQueue<T> {
     fn default() -> Self {
-        LatestQueue { inner: std::sync::Mutex::new((false, None)) }
+        LatestQueue {
+            inner: std::sync::Mutex::new((false, None)),
+        }
     }
 }
 
@@ -2094,12 +2510,21 @@ impl<T> LatestQueue<T> {
 
 /// Preset by name (`""` — turn off), strength and speed → settings.
 pub fn settings_from_ui(preset: &str, strength: f64, speed: f64) -> EffectSettings {
-    EffectSettings { preset: Preset::from_id(preset), params: EffectParams { strength, speed } }
+    EffectSettings {
+        preset: Preset::from_id(preset),
+        params: EffectParams { strength, speed },
+    }
 }
 
 /// «Apply» from the window: preset by name (`""` — turn off), strength and speed.
 /// The reply is a ready phrase for the popup message.
-pub fn apply_from_ui(io: &dyn LookIo, ctx: &LookCtx, preset: &str, strength: f64, speed: f64) -> String {
+pub fn apply_from_ui(
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    preset: &str,
+    strength: f64,
+    speed: f64,
+) -> String {
     apply(io, ctx, &settings_from_ui(preset, strength, speed))
 }
 
@@ -2125,7 +2550,10 @@ pub fn preview_glsl() -> String {
     s.push_str("vec4 rx_tex(vec2 uv) {\n    return texture(source, uv);\n}\n");
     s.push_str(CORE_HELPERS);
     for (i, p) in Preset::ALL.iter().enumerate() {
-        s.push_str(&p.body().replace("vec4 rx_effect(", &format!("vec4 rx_effect_{i}(")));
+        s.push_str(
+            &p.body()
+                .replace("vec4 rx_effect(", &format!("vec4 rx_effect_{i}(")),
+        );
     }
     s.push_str("\nvoid main() {\n    vec2 uv = qt_TexCoord0;\n    vec4 c;\n");
     for i in 0..Preset::ALL.len() {
@@ -2133,7 +2561,10 @@ pub fn preview_glsl() -> String {
         if i == 0 {
             s.push_str(&format!("    if (rx_preset < 0.5) {{\n        {call}\n"));
         } else if i + 1 < Preset::ALL.len() {
-            s.push_str(&format!("    }} else if (rx_preset < {}.5) {{\n        {call}\n", i));
+            s.push_str(&format!(
+                "    }} else if (rx_preset < {}.5) {{\n        {call}\n",
+                i
+            ));
         } else {
             s.push_str(&format!("    }} else {{\n        {call}\n    }}\n"));
         }
@@ -2159,7 +2590,10 @@ mod tests {
         kde.wayland = true;
         let wf = ctx_for(kde.clone(), "wayfire");
         assert_eq!((wf.de.as_str(), wf.wayland), ("wayfire", true));
-        assert_eq!(support(&wf.de, wf.wayland).note, support("wayfire", true).note);
+        assert_eq!(
+            support(&wf.de, wf.wayland).note,
+            support("wayfire", true).note
+        );
         assert_ne!(support(&wf.de, wf.wayland).note, support("kde", true).note);
         // MATE is an X11 session: advice about picom, not «no Wayland».
         let mate = ctx_for(kde.clone(), "mate");
@@ -2196,33 +2630,54 @@ mod tests {
                     assert_eq!(count(src, "vec4 rx_tex("), 1, "{tag}");
                     assert_eq!(count(&all, "{"), count(&all, "}"), "{tag}");
                     assert_eq!(count(&all, "("), count(&all, ")"), "{tag}");
-                    assert_eq!(count(src, "#version"), usize::from(host != Host::Cogl), "{tag}");
+                    assert_eq!(
+                        count(src, "#version"),
+                        usize::from(host != Host::Cogl),
+                        "{tag}"
+                    );
                     if host != Host::Cogl {
                         assert!(src.starts_with("#version"), "{tag}");
                     }
                     let want_anim = preset.animated() && speed > 0.0 && host.has_time();
                     assert_eq!(sh.animated, want_anim, "{tag}");
                     assert_eq!(sh.window_mode, host.per_window(), "{tag}");
-                    assert!(src.contains(&format!("RX_WINDOW = {}", if host.per_window() { "1.0" } else { "0.0" })));
+                    assert!(src.contains(&format!(
+                        "RX_WINDOW = {}",
+                        if host.per_window() { "1.0" } else { "0.0" }
+                    )));
                     assert!(src.contains("const float RX_S = 0.7;"), "{tag}");
                     match host {
                         Host::Cogl => {
                             let code = sh.cogl_code.as_deref().unwrap();
-                            assert!(code.starts_with("cogl_color_out = rx_effect(cogl_tex_coord_in[0].xy, rx_res,"));
-                            assert!(src.contains("uniform vec2 rx_res;") && src.contains("texture2D(rx_sampler"));
+                            assert!(code.starts_with(
+                                "cogl_color_out = rx_effect(cogl_tex_coord_in[0].xy, rx_res,"
+                            ));
+                            assert!(
+                                src.contains("uniform vec2 rx_res;")
+                                    && src.contains("texture2D(rx_sampler")
+                            );
                             assert!(!src.contains("texture("), "{tag}");
                             assert_eq!(src.contains("uniform float rx_time;"), want_anim, "{tag}");
                             assert_eq!(code.contains("rx_time"), want_anim, "{tag}");
                         }
                         Host::Hyprland => {
                             assert!(src.starts_with("#version 300 es\n"));
-                            assert!(src.contains("in vec2 v_texcoord;") && src.contains("uniform sampler2D tex;"));
-                            assert!(src.contains("void main()") && src.contains("fragColor = rx_effect(v_texcoord"));
+                            assert!(
+                                src.contains("in vec2 v_texcoord;")
+                                    && src.contains("uniform sampler2D tex;")
+                            );
+                            assert!(
+                                src.contains("void main()")
+                                    && src.contains("fragColor = rx_effect(v_texcoord")
+                            );
                             assert_eq!(src.contains("uniform float time;"), want_anim, "{tag}");
                         }
                         Host::Picom => {
                             assert!(src.starts_with("#version 330\n"));
-                            assert!(src.contains("vec4 window_shader()") && src.contains("default_post_processing("));
+                            assert!(
+                                src.contains("vec4 window_shader()")
+                                    && src.contains("default_post_processing(")
+                            );
                             assert!(src.contains("texcoord / res"), "{tag}");
                             assert!(!src.contains("void main"), "{tag}");
                             assert_eq!(src.contains("uniform float time;"), want_anim, "{tag}");
@@ -2232,13 +2687,19 @@ mod tests {
                         }
                         Host::Wayfire => {
                             assert!(src.starts_with("#version 300 es\n@builtin_ext@\n@builtin@\n"));
-                            assert!(src.contains("get_pixel(uv)") && src.contains("uniform float progress;"));
+                            assert!(
+                                src.contains("get_pixel(uv)")
+                                    && src.contains("uniform float progress;")
+                            );
                             assert!(src.contains("out_color = mix(get_pixel(uvpos)"));
                             assert!(!src.contains("time"), "{tag}");
                         }
                         Host::KWin => {
                             assert!(src.starts_with("#version 140\n"));
-                            assert!(src.contains("uniform sampler2D sampler;") && src.contains("in vec2 texcoord0;"));
+                            assert!(
+                                src.contains("uniform sampler2D sampler;")
+                                    && src.contains("in vec2 texcoord0;")
+                            );
                             assert!(src.contains("* modulation;"));
                             assert!(!src.contains("time"), "{tag}");
                         }
@@ -2246,7 +2707,11 @@ mod tests {
                     if host != Host::Cogl {
                         assert!(!src.contains("texture2D"), "{tag}");
                     }
-                    assert_eq!(sh.uniforms.iter().any(|u| u.contains("time")), want_anim, "{tag}");
+                    assert_eq!(
+                        sh.uniforms.iter().any(|u| u.contains("time")),
+                        want_anim,
+                        "{tag}"
+                    );
                 }
             }
         }
@@ -2258,7 +2723,14 @@ mod tests {
     fn core_is_portable() {
         for preset in Preset::ALL {
             let core = core_glsl(preset, EffectParams::default(), false);
-            for bad in ["texture(", "texture2D(", "textureSize(", "uniform ", "#version", "precision "] {
+            for bad in [
+                "texture(",
+                "texture2D(",
+                "textureSize(",
+                "uniform ",
+                "#version",
+                "precision ",
+            ] {
                 assert!(!core.contains(bad), "{preset:?}: {bad}");
             }
             assert!(!core.contains("RX_TINT_VALUE"), "{preset:?}");
@@ -2289,7 +2761,9 @@ mod tests {
     /// environment with its own stubs for what the host substitutes.
     #[test]
     fn compiles_with_glslang() {
-        let Some(tool) = crate::utils::which("glslangValidator", std::env::var("PATH").ok().as_deref()) else {
+        let Some(tool) =
+            crate::utils::which("glslangValidator", std::env::var("PATH").ok().as_deref())
+        else {
             eprintln!("glslangValidator нет — пропуск");
             return;
         };
@@ -2316,9 +2790,16 @@ mod tests {
                     };
                     let path = dir.join(format!("{}-{}-{speed}.frag", host.id(), preset.id()));
                     std::fs::write(&path, &text).unwrap();
-                    let out = std::process::Command::new(&tool).arg(&path).output().unwrap();
+                    let out = std::process::Command::new(&tool)
+                        .arg(&path)
+                        .output()
+                        .unwrap();
                     if !out.status.success() {
-                        failures.push(format!("{}: {}", path.display(), String::from_utf8_lossy(&out.stdout)));
+                        failures.push(format!(
+                            "{}: {}",
+                            path.display(),
+                            String::from_utf8_lossy(&out.stdout)
+                        ));
                     }
                 }
             }
@@ -2353,14 +2834,26 @@ mod tests {
         }
         assert_eq!(cov("deepin", true), Coverage::None);
         assert_eq!(cov("deepin", false), Coverage::None);
-        assert!(!KNOWN_DESKTOPS.contains(&("deepin", false)), "Deepin X11 Rexon не поддерживает");
+        assert!(
+            !KNOWN_DESKTOPS.contains(&("deepin", false)),
+            "Deepin X11 Rexon не поддерживает"
+        );
         // Time exists only where the host provides it.
         assert!(support("hyprland", true).animated && support("gnome", true).animated);
         assert!(!support("kde", true).animated && !support("wayfire", true).animated);
         // Applied: GNOME and Cinnamon (our own extensions), Hyprland, and
         // MATE/Xfce/LXQt on X11 through picom.
-        let ready: Vec<_> = support_table().into_iter().filter(|s| s.ready).map(|s| s.de).collect();
-        assert_eq!(ready, ["gnome", "cinnamon-mint", "hyprland", "mate", "xfce", "lxqt"].map(String::from).to_vec());
+        let ready: Vec<_> = support_table()
+            .into_iter()
+            .filter(|s| s.ready)
+            .map(|s| s.de)
+            .collect();
+        assert_eq!(
+            ready,
+            ["gnome", "cinnamon-mint", "hyprland", "mate", "xfce", "lxqt"]
+                .map(String::from)
+                .to_vec()
+        );
         for s in support_table() {
             assert!(!s.note.is_empty(), "{}", s.de);
             // On per-window methods curvature is off — and the explanation says so.
@@ -2405,7 +2898,10 @@ mod tests {
     }
 
     fn on(preset: Preset, strength: f64, speed: f64) -> EffectSettings {
-        EffectSettings { preset: Some(preset), params: params(strength, speed) }
+        EffectSettings {
+            preset: Some(preset),
+            params: params(strength, speed),
+        }
     }
 
     fn run(io: &FakeIo, c: &LookCtx, s: &EffectSettings) {
@@ -2419,12 +2915,17 @@ mod tests {
         let io = FakeIo::default();
         let c = hypr();
         let mine = "-- mine\nhl.config({ general = { gaps_in = 5 } })\n";
-        io.files.borrow_mut().insert("/h/.config/hypr/hyprland.lua".into(), mine.into());
+        io.files
+            .borrow_mut()
+            .insert("/h/.config/hypr/hyprland.lua".into(), mine.into());
 
         // Static CRT: a shader without time, damage tracking is left alone.
         run(&io, &c, &on(Preset::Crt, 0.5, 1.0));
         let shader = io.files.borrow()["/h/.config/rexon/screen-effects/hyprland.frag"].clone();
-        assert!(shader.starts_with("#version 300 es") && !shader.contains("uniform float time"), "{shader}");
+        assert!(
+            shader.starts_with("#version 300 es") && !shader.contains("uniform float time"),
+            "{shader}"
+        );
         let own = io.files.borrow()["/h/.config/hypr/rexon-screen-effects.lua"].clone();
         assert!(
             own.contains("hl.config({ decoration = { screen_shader = \"/h/.config/rexon/screen-effects/hyprland.frag\" } })"),
@@ -2432,22 +2933,40 @@ mod tests {
         );
         assert!(!own.contains("damage_tracking"), "{own}");
         let cfg = io.files.borrow()["/h/.config/hypr/hyprland.lua"].clone();
-        assert!(cfg.starts_with(mine) && cfg.contains("pcall(require, \"rexon-screen-effects\")"), "{cfg}");
-        assert!(io.ran.borrow().iter().any(|a| a == &argv(&["hyprctl", "reload"])));
+        assert!(
+            cfg.starts_with(mine) && cfg.contains("pcall(require, \"rexon-screen-effects\")"),
+            "{cfg}"
+        );
+        assert!(io
+            .ran
+            .borrow()
+            .iter()
+            .any(|a| a == &argv(&["hyprctl", "reload"])));
         let s = read_settings(&io, &c);
         assert_eq!(s.preset, Some(Preset::Crt));
         assert_eq!(s.params.strength, 0.5);
 
         // A repeat — an empty plan.
-        assert!(plan_settings(&io, &c, &on(Preset::Crt, 0.5, 1.0)).unwrap().is_empty());
+        assert!(plan_settings(&io, &c, &on(Preset::Crt, 0.5, 1.0))
+            .unwrap()
+            .is_empty());
 
         // Moving cassette: time in the shader, damage tracking off.
         run(&io, &c, &on(Preset::Vhs, 0.8, 2.0));
         let shader = io.files.borrow()["/h/.config/rexon/screen-effects/hyprland.frag"].clone();
-        assert!(shader.contains("uniform float time;") && shader.contains("time * 2.0"), "{shader}");
+        assert!(
+            shader.contains("uniform float time;") && shader.contains("time * 2.0"),
+            "{shader}"
+        );
         let own = io.files.borrow()["/h/.config/hypr/rexon-screen-effects.lua"].clone();
-        assert!(own.contains("hl.config({ debug = { damage_tracking = 0 } })"), "{own}");
-        assert!(own.contains("preset=vhs") && own.contains("speed=2") && own.contains("strength=0.8"), "{own}");
+        assert!(
+            own.contains("hl.config({ debug = { damage_tracking = 0 } })"),
+            "{own}"
+        );
+        assert!(
+            own.contains("preset=vhs") && own.contains("speed=2") && own.contains("strength=0.8"),
+            "{own}"
+        );
         // One block, it does not multiply.
         let cfg = io.files.borrow()["/h/.config/hypr/hyprland.lua"].clone();
         assert_eq!(cfg.matches(">>> Rexon: screen-effects").count(), 1, "{cfg}");
@@ -2458,13 +2977,22 @@ mod tests {
         assert!(!own.contains("damage_tracking"), "{own}");
 
         // Turning off: the person's config is byte for byte the same as before.
-        run(&io, &c, &EffectSettings { preset: None, params: params(0.8, 0.0) });
+        run(
+            &io,
+            &c,
+            &EffectSettings {
+                preset: None,
+                params: params(0.8, 0.0),
+            },
+        );
         assert_eq!(io.files.borrow()["/h/.config/hypr/hyprland.lua"], mine);
         let s = read_settings(&io, &c);
         assert_eq!(s.preset, None);
         assert_eq!(s.params.strength, 0.8, "ползунки помнятся");
         // Turning off again — nothing.
-        assert!(plan_settings(&io, &c, &EffectSettings::default()).unwrap().is_empty());
+        assert!(plan_settings(&io, &c, &EffectSettings::default())
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
@@ -2473,13 +3001,18 @@ mod tests {
         let io = FakeIo::default();
         let c = hypr();
         let mine = "monitor = , preferred, auto, 1\n";
-        io.files.borrow_mut().insert("/h/.config/hypr/hyprland.conf".into(), mine.into());
+        io.files
+            .borrow_mut()
+            .insert("/h/.config/hypr/hyprland.conf".into(), mine.into());
         run(&io, &c, &on(Preset::Film, 0.6, 1.0));
         let own = io.files.borrow()["/h/.config/hypr/rexon-screen-effects.conf"].clone();
         assert!(own.contains("decoration {\n    screen_shader = /h/.config/rexon/screen-effects/hyprland.frag\n}"), "{own}");
         assert!(own.contains("debug {\n    damage_tracking = 0\n}"), "{own}");
         let cfg = io.files.borrow()["/h/.config/hypr/hyprland.conf"].clone();
-        assert!(cfg.contains("source = /h/.config/hypr/rexon-screen-effects.conf"), "{cfg}");
+        assert!(
+            cfg.contains("source = /h/.config/hypr/rexon-screen-effects.conf"),
+            "{cfg}"
+        );
         run(&io, &c, &EffectSettings::default());
         assert_eq!(io.files.borrow()["/h/.config/hypr/hyprland.conf"], mine);
 
@@ -2488,12 +3021,21 @@ mod tests {
         let steps = plan_settings(&io, &c, &on(Preset::Crt, 0.5, 1.0)).unwrap();
         let err = run_steps(&io, &c, &steps).unwrap_err();
         assert!(err.contains("Hyprland"), "{err}");
-        assert!(!io.files.borrow().contains_key("/h/.config/hypr/hyprland.conf"));
+        assert!(!io
+            .files
+            .borrow()
+            .contains_key("/h/.config/hypr/hyprland.conf"));
 
         // An environment where it is not possible yet — the explanation from the table.
         let k = LookCtx::new("sway", "/h", Some("/h/.config"));
-        assert_eq!(plan_settings(&io, &k, &on(Preset::Crt, 0.5, 1.0)).unwrap_err(), support("sway", true).note);
-        assert_eq!(apply(&io, &k, &on(Preset::Crt, 0.5, 1.0)), support("sway", true).note);
+        assert_eq!(
+            plan_settings(&io, &k, &on(Preset::Crt, 0.5, 1.0)).unwrap_err(),
+            support("sway", true).note
+        );
+        assert_eq!(
+            apply(&io, &k, &on(Preset::Crt, 0.5, 1.0)),
+            support("sway", true).note
+        );
     }
 
     // ── window ─────────────────────────────────────────────────────────────
@@ -2502,7 +3044,9 @@ mod tests {
     /// Regenerate: `REXON_WRITE_PREVIEW_SHADER=1 cargo test -p rexon-core preview_shader_is_current`.
     #[test]
     fn preview_shader_is_current() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(PREVIEW_SHADER_REL);
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join(PREVIEW_SHADER_REL);
         let want = preview_glsl();
         if std::env::var_os("REXON_WRITE_PREVIEW_SHADER").is_some() {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -2519,7 +3063,9 @@ mod tests {
     /// Vulkan GLSL — the same dialect qsb accepts.
     #[test]
     fn preview_shader_compiles() {
-        let Some(tool) = crate::utils::which("glslangValidator", std::env::var("PATH").ok().as_deref()) else {
+        let Some(tool) =
+            crate::utils::which("glslangValidator", std::env::var("PATH").ok().as_deref())
+        else {
             eprintln!("glslangValidator нет — пропуск");
             return;
         };
@@ -2527,9 +3073,19 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("preview.frag");
         std::fs::write(&path, preview_glsl()).unwrap();
-        let out = std::process::Command::new(&tool).arg("-G").arg(&path).arg("-o").arg(dir.join("p.spv")).output().unwrap();
+        let out = std::process::Command::new(&tool)
+            .arg("-G")
+            .arg(&path)
+            .arg("-o")
+            .arg(dir.join("p.spv"))
+            .output()
+            .unwrap();
         let _ = std::fs::remove_dir_all(&dir);
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stdout));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
     }
 
     /// Window snapshot: Hyprland — with «Apply» and the enabled preset; sway —
@@ -2539,16 +3095,33 @@ mod tests {
         crate::i18n::set_language(Some("en"));
         let io = FakeIo::default();
         let c = hypr();
-        io.files.borrow_mut().insert("/h/.config/hypr/hyprland.conf".into(), "# mine\n".into());
+        io.files
+            .borrow_mut()
+            .insert("/h/.config/hypr/hyprland.conf".into(), "# mine\n".into());
         let st = read_state(&io, &c);
         assert!(st.can_apply && st.preset.is_empty() && st.moving && !st.per_window);
-        assert_eq!(st.presets.iter().map(|t| t.id).collect::<Vec<_>>(), Preset::ALL.map(Preset::id));
+        assert_eq!(
+            st.presets.iter().map(|t| t.id).collect::<Vec<_>>(),
+            Preset::ALL.map(Preset::id)
+        );
         assert!(st.presets.iter().enumerate().all(|(i, t)| t.index == i));
-        assert_eq!(apply_from_ui(&io, &c, "crt-amber", 0.4, 0.0), "Screen effects applied.");
+        assert_eq!(
+            apply_from_ui(&io, &c, "crt-amber", 0.4, 0.0),
+            "Screen effects applied."
+        );
         let st = read_state(&io, &c);
-        assert_eq!((st.preset.as_str(), st.strength, st.speed), ("crt-amber", 0.4, 0.0));
-        assert_eq!(apply_from_ui(&io, &c, "", 0.4, 0.0), "Screen effects applied.");
-        assert_eq!(io.files.borrow()["/h/.config/hypr/hyprland.conf"], "# mine\n");
+        assert_eq!(
+            (st.preset.as_str(), st.strength, st.speed),
+            ("crt-amber", 0.4, 0.0)
+        );
+        assert_eq!(
+            apply_from_ui(&io, &c, "", 0.4, 0.0),
+            "Screen effects applied."
+        );
+        assert_eq!(
+            io.files.borrow()["/h/.config/hypr/hyprland.conf"],
+            "# mine\n"
+        );
         assert!(read_state(&io, &c).preset.is_empty());
 
         let k = LookCtx::new("kde", "/h", Some("/h/.config"));
@@ -2556,7 +3129,13 @@ mod tests {
         // KDE: no own shader yet — only the stock black-and-white filter.
         assert!(st.can_apply && st.monochrome_only && !st.trial && st.has_strength);
         assert!(st.per_window && !st.moving && st.note.contains("KWin"));
-        assert_eq!(st.presets.iter().map(|t| (t.id, t.index)).collect::<Vec<_>>(), vec![("monochrome", 7)]);
+        assert_eq!(
+            st.presets
+                .iter()
+                .map(|t| (t.id, t.index))
+                .collect::<Vec<_>>(),
+            vec![("monochrome", 7)]
+        );
         assert!(read_state(&io, &c).trial, "свой шейдер — на пробу");
         let sway = read_state(&io, &LookCtx::new("sway", "/h", Some("/h/.config")));
         assert_eq!(sway.coverage, Coverage::None);
@@ -2577,8 +3156,10 @@ mod shell_ext_tests {
     use std::cell::RefCell;
     use std::collections::{HashMap, HashSet};
 
-    const GNOME_JS: &str = include_str!("../../../data/gnome-extension/rexon-wallpaper@rexon.app/extension.js");
-    const CINNAMON_JS: &str = include_str!("../../../data/cinnamon-extension/rexon-wallpaper@rexon.app/extension.js");
+    const GNOME_JS: &str =
+        include_str!("../../../data/gnome-extension/rexon-wallpaper@rexon.app/extension.js");
+    const CINNAMON_JS: &str =
+        include_str!("../../../data/cinnamon-extension/rexon-wallpaper@rexon.app/extension.js");
     const GNOME_SCHEMA: &str = include_str!(
         "../../../data/gnome-extension/rexon-wallpaper@rexon.app/schemas/org.gnome.shell.extensions.rexon-wallpaper.gschema.xml"
     );
@@ -2610,7 +3191,11 @@ mod shell_ext_tests {
             self.ran.borrow_mut().push(a.to_vec());
             match a[0].as_str() {
                 "gsettings" => {
-                    let a: Vec<&String> = if a[1] == "--schemadir" { a[3..].iter().collect() } else { a[1..].iter().collect() };
+                    let a: Vec<&String> = if a[1] == "--schemadir" {
+                        a[3..].iter().collect()
+                    } else {
+                        a[1..].iter().collect()
+                    };
                     let k = format!("{} {}", a[1], a[2]);
                     let mut gs = self.gs.borrow_mut();
                     match (a[0].as_str(), gs.get(&k).cloned()) {
@@ -2619,22 +3204,29 @@ mod shell_ext_tests {
                             gs.insert(k.clone(), a[3].clone());
                             // The extension answers a change of the effect key.
                             let path = parse_gvariant_str(a[3]);
-                            if let (true, Some(state), false) = (k.ends_with(SHELL_EFFECT_KEY), self.answer, path.is_empty()) {
+                            if let (true, Some(state), false) =
+                                (k.ends_with(SHELL_EFFECT_KEY), self.answer, path.is_empty())
+                            {
                                 let ctx = LookCtx::new("gnome", "/home/u", None);
-                                self.files
-                                    .borrow_mut()
-                                    .insert(shell_status_path(&ctx), format!("state={state}\npath={path}\ndetail=compile\n"));
+                                self.files.borrow_mut().insert(
+                                    shell_status_path(&ctx),
+                                    format!("state={state}\npath={path}\ndetail=compile\n"),
+                                );
                             }
                             (true, String::new())
                         }
                         _ => (false, "No such key".to_string()),
                     }
                 }
-                "gdbus" if a.iter().any(|x| x == "org.Cinnamon.ReloadXlet") => (true, "()".to_string()),
-                "gdbus" if a.iter().any(|x| x == "org.Cinnamon.GetRunningXletUUIDs") => match &self.running {
-                    Some(out) => (true, out.clone()),
-                    None => (false, String::new()),
-                },
+                "gdbus" if a.iter().any(|x| x == "org.Cinnamon.ReloadXlet") => {
+                    (true, "()".to_string())
+                }
+                "gdbus" if a.iter().any(|x| x == "org.Cinnamon.GetRunningXletUUIDs") => {
+                    match &self.running {
+                        Some(out) => (true, out.clone()),
+                        None => (false, String::new()),
+                    }
+                }
                 "gdbus" => match &self.gdbus {
                     Some(out) => (true, out.clone()),
                     None => (false, String::new()),
@@ -2649,7 +3241,9 @@ mod shell_ext_tests {
             self.files.borrow().get(path).cloned()
         }
         fn write(&self, path: &str, text: &str) -> bool {
-            self.files.borrow_mut().insert(path.to_string(), text.to_string());
+            self.files
+                .borrow_mut()
+                .insert(path.to_string(), text.to_string());
             true
         }
         fn list_dir(&self, path: &str) -> Vec<String> {
@@ -2657,7 +3251,9 @@ mod shell_ext_tests {
         }
         fn remove_tree(&self, path: &str) -> bool {
             self.removed.borrow_mut().push(path.to_string());
-            self.files.borrow_mut().retain(|k, _| !k.starts_with(&format!("{path}/")));
+            self.files
+                .borrow_mut()
+                .retain(|k, _| !k.starts_with(&format!("{path}/")));
             true
         }
     }
@@ -2676,9 +3272,20 @@ mod shell_ext_tests {
     /// extension directory) and an empty effect key.
     fn machine(de: &str, gdbus: Option<&str>) -> ShellIo {
         let c = ctx(de);
-        let sub = if de == "gnome" { "gnome-shell" } else { "cinnamon" };
-        let dir = format!("{}/{sub}/extensions/rexon-wallpaper@rexon.app/schemas", c.data_home);
-        let schema = if de == "gnome" { GNOME_SCHEMA_ID } else { CINNAMON_SCHEMA_ID };
+        let sub = if de == "gnome" {
+            "gnome-shell"
+        } else {
+            "cinnamon"
+        };
+        let dir = format!(
+            "{}/{sub}/extensions/rexon-wallpaper@rexon.app/schemas",
+            c.data_home
+        );
+        let schema = if de == "gnome" {
+            GNOME_SCHEMA_ID
+        } else {
+            CINNAMON_SCHEMA_ID
+        };
         let io = ShellIo {
             dirs: HashMap::from([(dir, vec!["gschemas.compiled".to_string()])]),
             tools: HashSet::from(["gsettings", "gdbus", "gnome-extensions"]),
@@ -2686,13 +3293,24 @@ mod shell_ext_tests {
             answer: Some("on"),
             ..Default::default()
         };
-        io.gs.borrow_mut().insert(format!("{schema} {SHELL_EFFECT_KEY}"), "''".to_string());
-        io.gs.borrow_mut().insert("org.cinnamon enabled-extensions".to_string(), "['rexon-wallpaper@rexon.app']".to_string());
+        io.gs
+            .borrow_mut()
+            .insert(format!("{schema} {SHELL_EFFECT_KEY}"), "''".to_string());
+        io.gs.borrow_mut().insert(
+            "org.cinnamon enabled-extensions".to_string(),
+            "['rexon-wallpaper@rexon.app']".to_string(),
+        );
         io
     }
 
     fn on(preset: Preset) -> EffectSettings {
-        EffectSettings { preset: Some(preset), params: EffectParams { strength: 0.5, speed: 1.0 } }
+        EffectSettings {
+            preset: Some(preset),
+            params: EffectParams {
+                strength: 0.5,
+                speed: 1.0,
+            },
+        }
     }
 
     fn key(io: &ShellIo, schema: &str) -> String {
@@ -2726,27 +3344,57 @@ mod shell_ext_tests {
     fn shell_extensions_share_screen_effect() {
         let block = |src: &str, de: &str| {
             let begin = "[rexon-wp:screen-effect:begin]";
-            let from = src.find(begin).unwrap_or_else(|| panic!("{de}: нет начала блока эффекта")) + begin.len();
-            let to = src[from..].find("[rexon-wp:screen-effect:end]").unwrap_or_else(|| panic!("{de}: нет конца блока")) + from;
+            let from = src
+                .find(begin)
+                .unwrap_or_else(|| panic!("{de}: нет начала блока эффекта"))
+                + begin.len();
+            let to = src[from..]
+                .find("[rexon-wp:screen-effect:end]")
+                .unwrap_or_else(|| panic!("{de}: нет конца блока"))
+                + from;
             src[from..to].to_string()
         };
         let g = block(GNOME_JS, "GNOME");
         let c = block(CINNAMON_JS, "Cinnamon");
-        assert_eq!(g, c, "блоки эффекта экрана в расширениях GNOME и Cinnamon разошлись");
+        assert_eq!(
+            g, c,
+            "блоки эффекта экрана в расширениях GNOME и Cinnamon разошлись"
+        );
         assert!(g.contains(&format!("const EFFECT_KEY = '{SHELL_EFFECT_KEY}';")));
         assert!(g.contains(&format!("const EFFECT_CODE_MARKER = '{COGL_CODE_MARKER}';")));
-        for (de, src, schema) in [("GNOME", GNOME_JS, GNOME_SCHEMA), ("Cinnamon", CINNAMON_JS, CINNAMON_SCHEMA)] {
-            assert!(src.contains("key === EFFECT_KEY"), "{de}: смена эффекта перезапускала бы обои");
-            assert!(src.contains("new ScreenEffect(") && src.contains("target: Main.uiGroup"), "{de}");
-            assert!(src.contains("effectShaderPath("), "{de}: ключ читается мимо проверки схемы");
-            let at = schema.find(&format!("<key name=\"{SHELL_EFFECT_KEY}\" type=\"s\">")).unwrap_or_else(|| panic!("{de}: в схеме нет ключа"));
-            assert!(schema[at..].contains("<default>\"\"</default>"), "{de}: эффект обязан быть выключен по умолчанию");
+        for (de, src, schema) in [
+            ("GNOME", GNOME_JS, GNOME_SCHEMA),
+            ("Cinnamon", CINNAMON_JS, CINNAMON_SCHEMA),
+        ] {
+            assert!(
+                src.contains("key === EFFECT_KEY"),
+                "{de}: смена эффекта перезапускала бы обои"
+            );
+            assert!(
+                src.contains("new ScreenEffect(") && src.contains("target: Main.uiGroup"),
+                "{de}"
+            );
+            assert!(
+                src.contains("effectShaderPath("),
+                "{de}: ключ читается мимо проверки схемы"
+            );
+            let at = schema
+                .find(&format!("<key name=\"{SHELL_EFFECT_KEY}\" type=\"s\">"))
+                .unwrap_or_else(|| panic!("{de}: в схеме нет ключа"));
+            assert!(
+                schema[at..].contains("<default>\"\"</default>"),
+                "{de}: эффект обязан быть выключен по умолчанию"
+            );
         }
     }
 
     #[test]
     fn gvariant_strings_round_trip() {
-        for s in ["", "/home/u/.config/rexon/screen-effects/shell-a.glsl", "/дом/it's \\ x"] {
+        for s in [
+            "",
+            "/home/u/.config/rexon/screen-effects/shell-a.glsl",
+            "/дом/it's \\ x",
+        ] {
             assert_eq!(parse_gvariant_str(&gvariant_str(s)), s);
         }
         assert_eq!(parse_gvariant_str("@s ''\n"), "");
@@ -2757,13 +3405,19 @@ mod shell_ext_tests {
         let c = ctx("gnome");
         let io = machine("gnome", Some(GNOME_ON));
         let [a, b] = shell_shader_slots(&c);
-        assert_eq!(read_settings(&io, &c).preset, None, "по умолчанию выключено");
+        assert_eq!(
+            read_settings(&io, &c).preset,
+            None,
+            "по умолчанию выключено"
+        );
 
         apply_ok(&io, &c, &on(Preset::Crt));
         assert_eq!(key(&io, GNOME_SCHEMA_ID), a);
         assert!(io.read(&a).unwrap().contains(COGL_CODE_MARKER));
         // Written through the schema from the extension directory.
-        assert!(io.ran.borrow().iter().any(|r| r[0] == "gsettings" && r[1] == "--schemadir" && r.contains(&"set".to_string())));
+        assert!(io.ran.borrow().iter().any(|r| r[0] == "gsettings"
+            && r[1] == "--schemadir"
+            && r.contains(&"set".to_string())));
         let now = read_settings(&io, &c);
         assert_eq!((now.preset, now.params.strength), (Some(Preset::Crt), 0.5));
 
@@ -2779,7 +3433,13 @@ mod shell_ext_tests {
         assert!(plan_settings(&io, &c, &on(Preset::Vhs)).unwrap().is_empty());
 
         // Turning off: the key is empty, strength and speed are remembered.
-        let off = EffectSettings { preset: None, params: EffectParams { strength: 0.5, speed: 1.0 } };
+        let off = EffectSettings {
+            preset: None,
+            params: EffectParams {
+                strength: 0.5,
+                speed: 1.0,
+            },
+        };
         apply_ok(&io, &c, &off);
         assert_eq!(key(&io, GNOME_SCHEMA_ID), "");
         let now = read_settings(&io, &c);
@@ -2792,13 +3452,21 @@ mod shell_ext_tests {
         let c = ctx("gnome");
         let io = machine("gnome", Some(GNOME_OFF));
         let steps = plan_settings(&io, &c, &on(Preset::Scanlines)).unwrap();
-        assert!(steps.iter().any(|s| matches!(s, LookStep::Cmd(a) if a[..2] == ["gnome-extensions", "enable"])));
+        assert!(steps
+            .iter()
+            .any(|s| matches!(s, LookStep::Cmd(a) if a[..2] == ["gnome-extensions", "enable"])));
 
         let c = ctx("cinnamon-mint");
         let io = machine("cinnamon-mint", None);
-        io.gs.borrow_mut().insert("org.cinnamon enabled-extensions".to_string(), "['other@x']".to_string());
+        io.gs.borrow_mut().insert(
+            "org.cinnamon enabled-extensions".to_string(),
+            "['other@x']".to_string(),
+        );
         apply_ok(&io, &c, &on(Preset::Film));
-        assert_eq!(io.gs.borrow()["org.cinnamon enabled-extensions"], "[\"other@x\",\"rexon-wallpaper@rexon.app\"]");
+        assert_eq!(
+            io.gs.borrow()["org.cinnamon enabled-extensions"],
+            "[\"other@x\",\"rexon-wallpaper@rexon.app\"]"
+        );
         assert_eq!(key(&io, CINNAMON_SCHEMA_ID), shell_shader_slots(&c)[0]);
         assert_eq!(read_settings(&io, &c).preset, Some(Preset::Film));
     }
@@ -2814,23 +3482,45 @@ mod shell_ext_tests {
         let id = crate::wallpaper_engine::SHELL_EXT_ID;
         let user = format!("{}/cinnamon/extensions/{id}", c.data_home);
         let system_schemas = format!("/usr/share/cinnamon/extensions/{id}/schemas");
-        io.dirs.insert(system_schemas.clone(), vec!["gschemas.compiled".to_string()]);
-        io.files.borrow_mut().insert(format!("{user}/extension.js"), "old".into());
-        io.files.borrow_mut().insert(format!("/usr/share/cinnamon/extensions/{id}/extension.js"), "new".into());
+        io.dirs.insert(
+            system_schemas.clone(),
+            vec!["gschemas.compiled".to_string()],
+        );
+        io.files
+            .borrow_mut()
+            .insert(format!("{user}/extension.js"), "old".into());
+        io.files.borrow_mut().insert(
+            format!("/usr/share/cinnamon/extensions/{id}/extension.js"),
+            "new".into(),
+        );
         io.running = Some("(@as [],)".to_string());
 
         assert_eq!(orphan_user_copy(&io, &c).as_deref(), Some(user.as_str()));
         let steps = plan_settings(&io, &c, &on(Preset::Crt)).unwrap();
-        assert!(steps.contains(&LookStep::RemoveTree { path: user.clone() }), "{steps:?}");
-        assert!(steps.contains(&LookStep::Cmd(cinnamon_reload_argv())), "{steps:?}");
+        assert!(
+            steps.contains(&LookStep::RemoveTree { path: user.clone() }),
+            "{steps:?}"
+        );
+        assert!(
+            steps.contains(&LookStep::Cmd(cinnamon_reload_argv())),
+            "{steps:?}"
+        );
         let set = steps
             .iter()
             .find_map(|s| match s {
-                LookStep::Cmd(a) if a.contains(&"set".to_string()) && a.contains(&SHELL_EFFECT_KEY.to_string()) => Some(a.clone()),
+                LookStep::Cmd(a)
+                    if a.contains(&"set".to_string())
+                        && a.contains(&SHELL_EFFECT_KEY.to_string()) =>
+                {
+                    Some(a.clone())
+                }
                 _ => None,
             })
             .expect("ключ эффекта пишется");
-        assert_eq!(set[2], system_schemas, "схема брошенной копии не годится: {set:?}");
+        assert_eq!(
+            set[2], system_schemas,
+            "схема брошенной копии не годится: {set:?}"
+        );
 
         let out = apply_confirmed(&io, &c, &on(Preset::Crt), &|_| {});
         assert!(out.shown && out.changed, "{out:?}");
@@ -2838,17 +3528,31 @@ mod shell_ext_tests {
 
         // A running extension is left alone, even if the copy differs.
         let mut io = machine("cinnamon-mint", None);
-        io.files.borrow_mut().insert(format!("{user}/extension.js"), "old".into());
-        io.files.borrow_mut().insert(format!("/usr/share/cinnamon/extensions/{id}/extension.js"), "new".into());
+        io.files
+            .borrow_mut()
+            .insert(format!("{user}/extension.js"), "old".into());
+        io.files.borrow_mut().insert(
+            format!("/usr/share/cinnamon/extensions/{id}/extension.js"),
+            "new".into(),
+        );
         io.running = Some(format!("(['{id}'],)"));
         let steps = plan_settings(&io, &c, &on(Preset::Crt)).unwrap();
-        assert!(!steps.iter().any(|s| matches!(s, LookStep::RemoveTree { .. }) || *s == LookStep::Cmd(cinnamon_reload_argv())));
+        assert!(!steps
+            .iter()
+            .any(|s| matches!(s, LookStep::RemoveTree { .. })
+                || *s == LookStep::Cmd(cinnamon_reload_argv())));
 
         // Rexon is installed into the home directory — the copy is its own, not orphaned.
         let mut io = machine("cinnamon-mint", None);
-        io.files.borrow_mut().insert(format!("{user}/extension.js"), "old".into());
-        io.files.borrow_mut().insert(format!("/usr/share/cinnamon/extensions/{id}/extension.js"), "new".into());
-        io.dirs.insert("/home/u/.local/lib/rexon".into(), vec!["rexon".into()]);
+        io.files
+            .borrow_mut()
+            .insert(format!("{user}/extension.js"), "old".into());
+        io.files.borrow_mut().insert(
+            format!("/usr/share/cinnamon/extensions/{id}/extension.js"),
+            "new".into(),
+        );
+        io.dirs
+            .insert("/home/u/.local/lib/rexon".into(), vec!["rexon".into()]);
         assert_eq!(orphan_user_copy(&io, &c), None);
         assert_eq!(remove_orphan_user_copy(&io, &c), None);
         assert!(io.removed.borrow().is_empty(), "не брошенную не снимаем");
@@ -2856,9 +3560,17 @@ mod shell_ext_tests {
         // Shared point for wallpapers (Cinnamon with layer-shell): the same copy
         // is removed without an effect plan.
         let io = machine("cinnamon-mint", None);
-        io.files.borrow_mut().insert(format!("{user}/extension.js"), "old".into());
-        io.files.borrow_mut().insert(format!("/usr/share/cinnamon/extensions/{id}/extension.js"), "new".into());
-        assert_eq!(remove_orphan_user_copy(&io, &c).as_deref(), Some(user.as_str()));
+        io.files
+            .borrow_mut()
+            .insert(format!("{user}/extension.js"), "old".into());
+        io.files.borrow_mut().insert(
+            format!("/usr/share/cinnamon/extensions/{id}/extension.js"),
+            "new".into(),
+        );
+        assert_eq!(
+            remove_orphan_user_copy(&io, &c).as_deref(),
+            Some(user.as_str())
+        );
         assert_eq!(io.removed.borrow().as_slice(), [user.clone()]);
     }
 
@@ -2866,7 +3578,10 @@ mod shell_ext_tests {
     fn cinnamon_running_answer_parses() {
         let id = crate::wallpaper_engine::SHELL_EXT_ID;
         assert_eq!(parse_cinnamon_running("(@as [],)\n"), Some(false));
-        assert_eq!(parse_cinnamon_running(&format!("(['a@b', '{id}'],)")), Some(true));
+        assert_eq!(
+            parse_cinnamon_running(&format!("(['a@b', '{id}'],)")),
+            Some(true)
+        );
         assert_eq!(parse_cinnamon_running("Error: no such method"), None);
     }
 
@@ -2879,7 +3594,10 @@ mod shell_ext_tests {
         let c = ctx("cinnamon-mint");
         let io = machine("cinnamon-mint", None);
         let out = apply_confirmed(&io, &c, &on(Preset::Crt), &|_| {});
-        assert_eq!((out.text.as_str(), out.shown), ("Screen effects applied.", true));
+        assert_eq!(
+            (out.text.as_str(), out.shown),
+            ("Screen effects applied.", true)
+        );
         assert_eq!(key(&io, CINNAMON_SCHEMA_ID), shell_shader_slots(&c)[0]);
 
         // Silent: we waited no longer than CONFIRM_WAIT and reset the key.
@@ -2888,9 +3606,17 @@ mod shell_ext_tests {
         let slept = std::cell::Cell::new(std::time::Duration::ZERO);
         let out = apply_confirmed(&io, &c, &on(Preset::Crt), &|d| slept.set(slept.get() + d));
         assert!(!out.shown && out.text.contains("didn't confirm"), "{out:?}");
-        assert!(slept.get() >= CONFIRM_WAIT && slept.get() <= CONFIRM_WAIT + CONFIRM_POLL, "{:?}", slept.get());
+        assert!(
+            slept.get() >= CONFIRM_WAIT && slept.get() <= CONFIRM_WAIT + CONFIRM_POLL,
+            "{:?}",
+            slept.get()
+        );
         assert_eq!(key(&io, CINNAMON_SCHEMA_ID), "");
-        assert_eq!(read_settings(&io, &c).preset, None, "окно не покажет эффект «текущим»");
+        assert_eq!(
+            read_settings(&io, &c).preset,
+            None,
+            "окно не покажет эффект «текущим»"
+        );
 
         // Could not apply — the reason in its own words.
         let mut io = machine("gnome", Some(GNOME_ON));
@@ -2904,7 +3630,9 @@ mod shell_ext_tests {
         // the key it holds «pending» with the new path.
         let mut io = machine("cinnamon-mint", None);
         let [a, b] = shell_shader_slots(&c);
-        io.files.borrow_mut().insert(shell_status_path(&c), format!("state=on\npath={a}\n"));
+        io.files
+            .borrow_mut()
+            .insert(shell_status_path(&c), format!("state=on\npath={a}\n"));
         io.answer = None;
         let out = apply_confirmed(&io, &c, &on(Preset::Film), &|_| {});
         assert!(!out.shown, "{out:?}");
@@ -2913,9 +3641,16 @@ mod shell_ext_tests {
         // anyway so the extension notices the change.
         let io = machine("cinnamon-mint", None);
         apply_ok(&io, &c, &on(Preset::Crt));
-        io.files.borrow_mut().insert(shell_status_path(&c), "state=error\npath=x\n".into());
+        io.files
+            .borrow_mut()
+            .insert(shell_status_path(&c), "state=error\npath=x\n".into());
         let steps = plan_settings(&io, &c, &on(Preset::Crt)).unwrap();
-        assert!(steps.iter().any(|s| matches!(s, LookStep::WriteFile { path, .. } if *path == b)), "{steps:?}");
+        assert!(
+            steps
+                .iter()
+                .any(|s| matches!(s, LookStep::WriteFile { path, .. } if *path == b)),
+            "{steps:?}"
+        );
     }
 
     /// The window queue: putting an action is instant while the current one runs;
@@ -2946,7 +3681,11 @@ mod shell_ext_tests {
         for n in 2..=6 {
             assert!(!q.push(n), "поток уже идёт");
         }
-        assert!(t.elapsed() < Duration::from_millis(50), "нажатие ждало действие: {:?}", t.elapsed());
+        assert!(
+            t.elapsed() < Duration::from_millis(50),
+            "нажатие ждало действие: {:?}",
+            t.elapsed()
+        );
         assert!(q.busy());
         h.join().unwrap();
         assert_eq!(*done.lock().unwrap(), vec![1, 6]);
@@ -2961,12 +3700,28 @@ mod shell_ext_tests {
     fn window_actions_go_through_worker() {
         const QML: &str = include_str!("../../rexon-gui/qml/ScreenEffectsSection.qml");
         const ACTIONS: &str = include_str!("../../rexon-gui/src/screen_effects_actions.rs");
-        assert!(!QML.contains("actions.apply("), "синхронный вызов записи из QML");
-        assert!(QML.matches("actions.request(").count() >= 3, "Применить, Вернуть как было, откат пробы");
-        for button in ["screenEffectsApply", "screenEffectsRestore", "screenEffectsKeep", "screenEffectsRevert"] {
-            let at = QML.find(&format!("objectName: \"{button}\"")).unwrap_or_else(|| panic!("нет кнопки {button}"));
+        assert!(
+            !QML.contains("actions.apply("),
+            "синхронный вызов записи из QML"
+        );
+        assert!(
+            QML.matches("actions.request(").count() >= 3,
+            "Применить, Вернуть как было, откат пробы"
+        );
+        for button in [
+            "screenEffectsApply",
+            "screenEffectsRestore",
+            "screenEffectsKeep",
+            "screenEffectsRevert",
+        ] {
+            let at = QML
+                .find(&format!("objectName: \"{button}\""))
+                .unwrap_or_else(|| panic!("нет кнопки {button}"));
             let body = &QML[at..at + QML[at..].find("onClicked").unwrap()];
-            assert!(body.contains("!section.busy"), "{button} активна во время действия");
+            assert!(
+                body.contains("!section.busy"),
+                "{button} активна во время действия"
+            );
         }
         assert!(ACTIONS.contains("std::thread::spawn") && ACTIONS.contains("apply_confirmed"));
         assert!(ACTIONS.contains("LatestQueue"));
@@ -2987,7 +3742,10 @@ mod shell_ext_tests {
         let err = plan_settings(&io, &c, &on(Preset::Crt)).unwrap_err();
         assert!(err.contains("older version"), "{err}");
         // And there is nothing to turn off there — no error.
-        assert!(plan_settings(&io, &c, &EffectSettings::default()).unwrap().iter().all(|s| matches!(s, LookStep::WriteFile { .. })));
+        assert!(plan_settings(&io, &c, &EffectSettings::default())
+            .unwrap()
+            .iter()
+            .all(|s| matches!(s, LookStep::WriteFile { .. })));
         assert_eq!(read_settings(&io, &c).preset, None);
     }
 }
@@ -3012,7 +3770,12 @@ mod native_mono_tests {
 
     impl NativeIo {
         fn kwrite(&self, a: &[String]) {
-            let at = |flag: &str| a.iter().position(|x| x == flag).map(|i| a[i + 1].clone()).unwrap();
+            let at = |flag: &str| {
+                a.iter()
+                    .position(|x| x == flag)
+                    .map(|i| a[i + 1].clone())
+                    .unwrap()
+            };
             let (group, key) = (at("--group"), at("--key"));
             let value = (!a.contains(&"--delete".to_string())).then(|| a.last().unwrap().clone());
             let mut cfg: Vec<(String, Vec<(String, String)>)> = Vec::new();
@@ -3021,7 +3784,10 @@ mod native_mono_tests {
                 if let Some(g) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
                     cfg.push((g.to_string(), Vec::new()));
                 } else if let Some((k, v)) = line.split_once('=') {
-                    cfg.last_mut().unwrap().1.push((k.to_string(), v.to_string()));
+                    cfg.last_mut()
+                        .unwrap()
+                        .1
+                        .push((k.to_string(), v.to_string()));
                 }
             }
             if !cfg.iter().any(|(g, _)| *g == group) {
@@ -3051,7 +3817,11 @@ mod native_mono_tests {
                 "gsettings" => {
                     let k = format!("{} {}", a[2], a[3]);
                     if a[1] == "get" {
-                        return self.gs.borrow().get(&k).map_or((false, String::new()), |v| (true, v.clone()));
+                        return self
+                            .gs
+                            .borrow()
+                            .get(&k)
+                            .map_or((false, String::new()), |v| (true, v.clone()));
                     }
                     self.gs.borrow_mut().insert(k, a[4].clone());
                 }
@@ -3081,11 +3851,21 @@ mod native_mono_tests {
     }
 
     fn mono(strength: f64) -> EffectSettings {
-        EffectSettings { preset: Some(Preset::Monochrome), params: EffectParams { strength, speed: 1.0 } }
+        EffectSettings {
+            preset: Some(Preset::Monochrome),
+            params: EffectParams {
+                strength,
+                speed: 1.0,
+            },
+        }
     }
 
     fn calls(io: &NativeIo, method: &str) -> usize {
-        io.ran.borrow().iter().filter(|r| r.iter().any(|x| x.ends_with(method))).count()
+        io.ran
+            .borrow()
+            .iter()
+            .filter(|r| r.iter().any(|x| x.ends_with(method)))
+            .count()
     }
 
     #[test]
@@ -3100,11 +3880,17 @@ mod native_mono_tests {
         assert_eq!(apply(&io, &c, &mono(0.7)), "Screen effects applied.");
         let rc = io.read(KWINRC).unwrap();
         assert!(rc.contains("colorblindnesscorrectionEnabled=true"), "{rc}");
-        assert!(rc.contains("[Effect-colorblindnesscorrection]\nMode=3\nIntensity=0.70\n"), "{rc}");
+        assert!(
+            rc.contains("[Effect-colorblindnesscorrection]\nMode=3\nIntensity=0.70\n"),
+            "{rc}"
+        );
         assert_eq!(calls(&io, "loadEffect"), 1);
         assert_eq!(calls(&io, "reconfigureEffect"), 1);
         let now = read_settings(&io, &c);
-        assert_eq!((now.preset, now.params.strength), (Some(Preset::Monochrome), 0.7));
+        assert_eq!(
+            (now.preset, now.params.strength),
+            (Some(Preset::Monochrome), 0.7)
+        );
 
         // The same again — nothing to do; a different strength — rewrite.
         assert!(plan_settings(&io, &c, &mono(0.7)).unwrap().is_empty());
@@ -3114,10 +3900,20 @@ mod native_mono_tests {
         apply(&io, &c, &EffectSettings::default());
         assert_eq!(io.read(KWINRC).unwrap(), before);
         assert_eq!(calls(&io, "unloadEffect"), 1);
-        assert!(plan_settings(&io, &c, &EffectSettings::default()).unwrap().is_empty());
+        assert!(plan_settings(&io, &c, &EffectSettings::default())
+            .unwrap()
+            .is_empty());
 
         // Our own shaders are not applied here yet — an honest refusal.
-        let err = plan_settings(&io, &c, &EffectSettings { preset: Some(Preset::Crt), ..mono(0.5) }).unwrap_err();
+        let err = plan_settings(
+            &io,
+            &c,
+            &EffectSettings {
+                preset: Some(Preset::Crt),
+                ..mono(0.5)
+            },
+        )
+        .unwrap_err();
         assert!(err.contains("KWin"), "{err}");
     }
 
@@ -3133,7 +3929,9 @@ mod native_mono_tests {
         assert_eq!(read_settings(&io, &c).preset, None);
         let err = plan_settings(&io, &c, &mono(1.0)).unwrap_err();
         assert!(err.contains("Accessibility"), "{err}");
-        assert!(plan_settings(&io, &c, &EffectSettings::default()).unwrap().is_empty());
+        assert!(plan_settings(&io, &c, &EffectSettings::default())
+            .unwrap()
+            .is_empty());
         assert_eq!(io.read(KWINRC).unwrap(), mine);
     }
 
@@ -3142,8 +3940,14 @@ mod native_mono_tests {
         crate::i18n::set_language(Some("en"));
         let c = ctx("pantheon");
         let io = NativeIo::default();
-        io.gs.borrow_mut().insert(format!("{GALA_A11Y_SCHEMA} enable-monochrome-filter"), "false".into());
-        io.gs.borrow_mut().insert(format!("{GALA_A11Y_SCHEMA} monochrome-filter-strength"), "1.0".into());
+        io.gs.borrow_mut().insert(
+            format!("{GALA_A11Y_SCHEMA} enable-monochrome-filter"),
+            "false".into(),
+        );
+        io.gs.borrow_mut().insert(
+            format!("{GALA_A11Y_SCHEMA} monochrome-filter-strength"),
+            "1.0".into(),
+        );
         let st = read_state(&io, &c);
         assert!(st.can_apply && st.monochrome_only && st.has_strength && !st.trial);
         assert_eq!(st.presets.len(), 1);
@@ -3151,12 +3955,18 @@ mod native_mono_tests {
 
         assert_eq!(apply(&io, &c, &mono(1.0)), "Screen effects applied.");
         // Strength as a number with a dot — the `d` type of the Gala schema.
-        assert_eq!(io.gs.borrow()[&format!("{GALA_A11Y_SCHEMA} monochrome-filter-strength")], "1.00");
+        assert_eq!(
+            io.gs.borrow()[&format!("{GALA_A11Y_SCHEMA} monochrome-filter-strength")],
+            "1.00"
+        );
         assert_eq!(read_settings(&io, &c).preset, Some(Preset::Monochrome));
         assert!(plan_settings(&io, &c, &mono(1.0)).unwrap().is_empty());
 
         apply(&io, &c, &EffectSettings::default());
-        assert_eq!(io.gs.borrow()[&format!("{GALA_A11Y_SCHEMA} enable-monochrome-filter")], "false");
+        assert_eq!(
+            io.gs.borrow()[&format!("{GALA_A11Y_SCHEMA} enable-monochrome-filter")],
+            "false"
+        );
         // Strength is remembered even for a disabled filter.
         let now = read_settings(&io, &c);
         assert_eq!((now.preset, now.params.strength), (None, 1.0));
@@ -3167,20 +3977,41 @@ mod native_mono_tests {
         crate::i18n::set_language(Some("en"));
         let c = ctx("cosmic");
         let io = NativeIo::default();
-        let path = cosmic_filter_path(&std::env::var("XDG_STATE_HOME").unwrap_or_default(), &c.home);
-        assert_eq!(cosmic_filter_path("", "/h"), "/h/.local/state/cosmic-comp/a11y_screen_filter.ron");
-        assert_eq!(cosmic_filter_path("/s/", "/h"), "/s/cosmic-comp/a11y_screen_filter.ron");
+        let path = cosmic_filter_path(
+            &std::env::var("XDG_STATE_HOME").unwrap_or_default(),
+            &c.home,
+        );
+        assert_eq!(
+            cosmic_filter_path("", "/h"),
+            "/h/.local/state/cosmic-comp/a11y_screen_filter.ron"
+        );
+        assert_eq!(
+            cosmic_filter_path("/s/", "/h"),
+            "/s/cosmic-comp/a11y_screen_filter.ron"
+        );
         let st = read_state(&io, &c);
         assert!(st.can_apply && st.monochrome_only && !st.has_strength && !st.trial);
 
         // Turning on says honestly: it will work from the next login.
-        assert_eq!(apply(&io, &c, &mono(0.5)), "COSMIC will apply this the next time you log in.");
-        assert_eq!(io.read(&path).unwrap(), "(\n    inverted: false,\n    color_filter: Some(Greyscale),\n)");
+        assert_eq!(
+            apply(&io, &c, &mono(0.5)),
+            "COSMIC will apply this the next time you log in."
+        );
+        assert_eq!(
+            io.read(&path).unwrap(),
+            "(\n    inverted: false,\n    color_filter: Some(Greyscale),\n)"
+        );
         assert_eq!(read_settings(&io, &c).preset, Some(Preset::Monochrome));
-        assert!(plan_settings(&io, &c, &mono(0.9)).unwrap().is_empty(), "силы у COSMIC нет");
+        assert!(
+            plan_settings(&io, &c, &mono(0.9)).unwrap().is_empty(),
+            "силы у COSMIC нет"
+        );
 
         // The person's inversion is kept.
-        io.files.borrow_mut().insert(path.clone(), "(\n    inverted: true,\n    color_filter: Some(Greyscale),\n)".into());
+        io.files.borrow_mut().insert(
+            path.clone(),
+            "(\n    inverted: true,\n    color_filter: Some(Greyscale),\n)".into(),
+        );
         apply(&io, &c, &EffectSettings::default());
         assert_eq!(io.read(&path).unwrap(), "(\n    inverted: true,\n)");
         assert_eq!(read_settings(&io, &c).preset, None);
@@ -3220,7 +4051,10 @@ mod picom_tests {
             }
         }
         fn ran_with(&self, words: &[&str]) -> bool {
-            self.ran.borrow().iter().any(|a| words.iter().all(|w| a.iter().any(|x| x == w)))
+            self.ran
+                .borrow()
+                .iter()
+                .any(|a| words.iter().all(|w| a.iter().any(|x| x == w)))
         }
     }
 
@@ -3228,7 +4062,9 @@ mod picom_tests {
         fn run(&self, a: &[String]) -> (bool, String) {
             self.ran.borrow_mut().push(a.to_vec());
             match a.first().map(String::as_str) {
-                Some("gsettings") if a.get(1).map(String::as_str) == Some("get") => (true, self.builtin.borrow().clone()),
+                Some("gsettings") if a.get(1).map(String::as_str) == Some("get") => {
+                    (true, self.builtin.borrow().clone())
+                }
                 Some("gsettings") if a.get(1).map(String::as_str) == Some("set") => {
                     *self.builtin.borrow_mut() = a[4].clone();
                     (true, String::new())
@@ -3244,7 +4080,10 @@ mod picom_tests {
             tool != "picom" || self.have_picom.get()
         }
         fn read(&self, p: &str) -> Option<String> {
-            if let Some(pid) = p.strip_prefix("/proc/").and_then(|r| r.strip_suffix("/cmdline")) {
+            if let Some(pid) = p
+                .strip_prefix("/proc/")
+                .and_then(|r| r.strip_suffix("/cmdline"))
+            {
                 return self.procs.borrow().get(pid).cloned();
             }
             self.files.borrow().get(p).cloned()
@@ -3278,7 +4117,13 @@ mod picom_tests {
     }
 
     fn crt() -> EffectSettings {
-        EffectSettings { preset: Some(Preset::Crt), params: EffectParams { strength: 0.5, speed: 1.0 } }
+        EffectSettings {
+            preset: Some(Preset::Crt),
+            params: EffectParams {
+                strength: 0.5,
+                speed: 1.0,
+            },
+        }
     }
 
     #[test]
@@ -3297,7 +4142,9 @@ mod picom_tests {
         // picom is there: a plain «Apply», nothing «needed».
         io.have_picom.set(true);
         let st = read_state_for(&io, &mate(), Some("arch"));
-        assert!(st.can_apply && st.missing.is_empty() && st.install.is_empty() && st.needs.is_empty());
+        assert!(
+            st.can_apply && st.missing.is_empty() && st.install.is_empty() && st.needs.is_empty()
+        );
         assert!(st.trial && st.per_window);
         // Wayfire: the plugin comes from the AUR and Rexon can't apply there —
         // no install button, the need is said.
@@ -3315,13 +4162,27 @@ mod picom_tests {
         let out = apply_confirmed(&io, &c, &crt(), &|_| {});
         assert!(out.changed && out.shown, "{out:?}");
         assert_eq!(*io.builtin.borrow(), "false", "marco's compositor is off");
-        assert!(io.read(&picom_shader_path(&c)).unwrap().contains("window_shader"));
+        assert!(io
+            .read(&picom_shader_path(&c))
+            .unwrap()
+            .contains("window_shader"));
         let auto = io.read(&picom_autostart_path(&c)).unwrap();
-        assert!(auto.contains("Hidden=false") && auto.contains("--window-shader-fg"), "{auto}");
+        assert!(
+            auto.contains("Hidden=false") && auto.contains("--window-shader-fg"),
+            "{auto}"
+        );
         assert!(our_picom_running(&io, &c));
         assert_eq!(read_settings(&io, &c).preset, Some(Preset::Crt));
         // Another preset: our picom is restarted, the remembered switch stays «on».
-        let out = apply_confirmed(&io, &c, &EffectSettings { preset: Some(Preset::Vhs), ..crt() }, &|_| {});
+        let out = apply_confirmed(
+            &io,
+            &c,
+            &EffectSettings {
+                preset: Some(Preset::Vhs),
+                ..crt()
+            },
+            &|_| {},
+        );
         assert!(out.shown);
         assert_eq!(io.procs.borrow().len(), 1, "one picom, not two");
         assert_eq!(recorded_builtin(&io, &c), Some(true));
@@ -3330,7 +4191,10 @@ mod picom_tests {
         assert!(out.changed && !out.shown);
         assert!(io.procs.borrow().is_empty());
         assert_eq!(*io.builtin.borrow(), "true");
-        assert!(io.read(&picom_autostart_path(&c)).unwrap().contains("Hidden=true"));
+        assert!(io
+            .read(&picom_autostart_path(&c))
+            .unwrap()
+            .contains("Hidden=true"));
         assert_eq!(read_settings(&io, &c).preset, None);
     }
 
@@ -3350,15 +4214,29 @@ mod picom_tests {
     fn someone_elses_picom_is_never_stopped() {
         crate::i18n::set_language(Some("en"));
         let io = PicomIo::new("mate");
-        io.procs.borrow_mut().insert("77".into(), "picom\0--config\0/home/x/my.conf\0".into());
+        io.procs
+            .borrow_mut()
+            .insert("77".into(), "picom\0--config\0/home/x/my.conf\0".into());
         let c = mate();
         let out = apply_confirmed(&io, &c, &crt(), &|_| {});
         assert_eq!(out.text, tr(MSG_PICOM_FOREIGN));
         assert!(!out.changed && !io.ran_with(&["kill"]));
         assert_eq!(*io.builtin.borrow(), "true", "nothing switched");
-        assert!(is_our_picom(&format!("/usr/bin/picom\0--window-shader-fg\0{}\0", picom_shader_path(&c)), &picom_shader_path(&c)));
-        assert!(!is_our_picom("picom\0--window-shader-fg\0/other.frag\0", &picom_shader_path(&c)));
-        assert!(!is_our_picom(&format!("vim\0--window-shader-fg\0{}\0", picom_shader_path(&c)), &picom_shader_path(&c)));
+        assert!(is_our_picom(
+            &format!(
+                "/usr/bin/picom\0--window-shader-fg\0{}\0",
+                picom_shader_path(&c)
+            ),
+            &picom_shader_path(&c)
+        ));
+        assert!(!is_our_picom(
+            "picom\0--window-shader-fg\0/other.frag\0",
+            &picom_shader_path(&c)
+        ));
+        assert!(!is_our_picom(
+            &format!("vim\0--window-shader-fg\0{}\0", picom_shader_path(&c)),
+            &picom_shader_path(&c)
+        ));
     }
 
     /// Foolproofing: picom did not come up — the desktop gets its own
@@ -3373,7 +4251,10 @@ mod picom_tests {
         assert_eq!(out.text, tr(MSG_PICOM_FAILED));
         assert!(!out.shown);
         assert_eq!(*io.builtin.borrow(), "true");
-        assert!(io.read(&picom_autostart_path(&c)).unwrap().contains("Hidden=true"));
+        assert!(io
+            .read(&picom_autostart_path(&c))
+            .unwrap()
+            .contains("Hidden=true"));
         assert_eq!(read_settings(&io, &c).preset, None);
     }
 
@@ -3387,7 +4268,10 @@ mod picom_tests {
         let out = apply_confirmed(&io, &c, &crt(), &|_| {});
         assert_eq!(out.text, tr(MSG_NEXT_LOGIN));
         assert!(io.procs.borrow().is_empty());
-        assert!(io.read(&picom_autostart_path(&c)).unwrap().contains("Hidden=false"));
+        assert!(io
+            .read(&picom_autostart_path(&c))
+            .unwrap()
+            .contains("Hidden=false"));
     }
 
     #[test]

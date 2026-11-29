@@ -80,7 +80,12 @@ pub mod qobject {
         /// an optional two-way choice, an optional box, buttons); the answer is
         /// JSON `{"button", "choice", "check"}`, empty — the window didn't come up.
         #[rust_name = "ask_choice_skinned"]
-        fn rexon_ext_choose(title: &QString, text: &QString, spec: &QString, skin: &QString) -> QString;
+        fn rexon_ext_choose(
+            title: &QString,
+            text: &QString,
+            spec: &QString,
+            skin: &QString,
+        ) -> QString;
 
         #[rust_name = "open_folder_url"]
         fn rexon_ext_open_folder(path: &QString) -> bool;
@@ -231,7 +236,11 @@ pub fn ask_confirm(title: &QString, text: &QString) -> bool {
 /// mine"). `false` means the second button, a closed window, or a window
 /// that did not come up.
 pub fn ask_confirm_labeled(title: &str, text: &str, yes: &str, no: &str) -> bool {
-    qobject::ask_confirm_skinned(&QString::from(title), &QString::from(text), &QString::from(&confirm_skin_labeled(yes, no)))
+    qobject::ask_confirm_skinned(
+        &QString::from(title),
+        &QString::from(text),
+        &QString::from(&confirm_skin_labeled(yes, no)),
+    )
 }
 
 /// The theme parts AUR window ([`rexon_core::themes::DepsQuestion`]): the parts
@@ -271,9 +280,20 @@ pub fn ask_theme_deps(q: &rexon_core::themes::DepsQuestion) -> rexon_core::theme
         Some(1) => DepsButton::Skip,
         _ => DepsButton::Cancel,
     };
-    let icons = q.icons.as_ref().and_then(|_| answer.get("choice").and_then(serde_json::Value::as_i64)).map(|c| c == 0);
-    let remember = answer.get("check").and_then(serde_json::Value::as_bool).unwrap_or(false);
-    DepsAnswer { button, icons, remember }
+    let icons = q
+        .icons
+        .as_ref()
+        .and_then(|_| answer.get("choice").and_then(serde_json::Value::as_i64))
+        .map(|c| c == 0);
+    let remember = answer
+        .get("check")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+    DepsAnswer {
+        button,
+        icons,
+        remember,
+    }
 }
 
 impl qobject::ExtensionsActions {
@@ -355,7 +375,8 @@ impl qobject::ExtensionsActions {
             .file_name()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let applying = qs::library_applying_status(&basename, &wallpaper_engine::format_label(&first.format));
+        let applying =
+            qs::library_applying_status(&basename, &wallpaper_engine::format_label(&first.format));
         let handle = self.as_mut().qt_thread();
         std::thread::spawn(move || {
             // The same core door as for the "Wallpaper library" in "Settings": one
@@ -371,7 +392,10 @@ impl qobject::ExtensionsActions {
                 object.as_mut().apply_finished(QString::from(&status));
             }) {
                 if !matches!(e, ThreadingQueueError::ObjectDestroyed) {
-                    rexon_core::log_warn!("extensions", "итог применения обоев не доставлен: {e:?}");
+                    rexon_core::log_warn!(
+                        "extensions",
+                        "итог применения обоев не доставлен: {e:?}"
+                    );
                 }
             }
         });
@@ -427,7 +451,10 @@ fn report(
         if !matches!(e, ThreadingQueueError::ObjectDestroyed) {
             // Staying silent is not allowed: the installation result was lost, and the
             // tab would be left with the "Installing…" line forever.
-            rexon_core::log_warn!("extensions", "итог действия «Расширений» не доставлен: {e:?}");
+            rexon_core::log_warn!(
+                "extensions",
+                "итог действия «Расширений» не доставлен: {e:?}"
+            );
         }
     }
 }

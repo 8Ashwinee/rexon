@@ -208,9 +208,8 @@ pub mod toast {
     /// `ui_base::toast_colors` and the `TOAST_*` constants next to it.
     pub fn style_map(dark: bool) -> QMap<QMapPair_QString_QVariant> {
         let skin = ui_base::toast_colors(dark);
-        let col = |css: &str| {
-            QVariant::from(&QString::from(ui_base::css_color_to_qml(css).as_str()))
-        };
+        let col =
+            |css: &str| QVariant::from(&QString::from(ui_base::css_color_to_qml(css).as_str()));
         let mut out = QMap::<QMapPair_QString_QVariant>::default();
         for (key, value) in [
             ("background", col(skin.background)),
@@ -266,7 +265,10 @@ type AppTranslate = unsafe extern "C" fn(
 ) -> bool;
 
 unsafe extern "C" {
-    fn rexon_install_app_translator(context: *const std::ffi::c_char, lookup: Option<AppTranslate>) -> bool;
+    fn rexon_install_app_translator(
+        context: *const std::ffi::c_char,
+        lookup: Option<AppTranslate>,
+    ) -> bool;
 }
 
 /// The window translator's callback: a QML string → `i18n::qt_translate`.
@@ -292,7 +294,9 @@ unsafe extern "C" fn app_translate(
     let disambiguation = if disambiguation.is_null() {
         None
     } else {
-        unsafe { std::ffi::CStr::from_ptr(disambiguation) }.to_str().ok()
+        unsafe { std::ffi::CStr::from_ptr(disambiguation) }
+            .to_str()
+            .ok()
     };
     let Some(text) = rexon_core::i18n::qt_translate(disambiguation, source, n) else {
         return false;
@@ -315,15 +319,19 @@ unsafe extern "C" fn app_translate(
 /// core's language changes (the translator has a string cache).
 pub fn install_app_translator() -> bool {
     let context = std::ffi::CString::new(rexon_core::i18n::QT_CONTEXT).expect("контекст без нуля");
-    let lookup: Option<AppTranslate> =
-        rexon_core::i18n::mo_path().is_some().then_some(app_translate as AppTranslate);
+    let lookup: Option<AppTranslate> = rexon_core::i18n::mo_path()
+        .is_some()
+        .then_some(app_translate as AppTranslate);
     // The translator copies the context for itself (a QByteArray); the string
     // may die.
     unsafe { rexon_install_app_translator(context.as_ptr(), lookup) }
 }
 
 unsafe extern "C" {
-    fn rexon_qt_translations_dir(buf: *mut std::ffi::c_char, len: std::ffi::c_int) -> std::ffi::c_int;
+    fn rexon_qt_translations_dir(
+        buf: *mut std::ffi::c_char,
+        len: std::ffi::c_int,
+    ) -> std::ffi::c_int;
     fn rexon_install_qt_translations(
         paths: *const *const std::ffi::c_char,
         count: std::ffi::c_int,
@@ -379,42 +387,73 @@ fn qt_translations_dir() -> String {
     }
 }
 
+/// "Accent colour" above the "Colour schemes" grid.
+pub mod accent_actions;
 /// Journal of the user's actions (the `ActionJournal` singleton) and the
 /// window heartbeat for the main thread watchdog (`rexon_core::ui_watch`).
 pub mod action_journal;
-/// Links from third-party text: a card, a question, trusted sites (the `LinkGuard` singleton).
-pub mod link_guard;
 /// Side-actions object of the "Appearance" tab: the store, the disk
 /// overview, pictures, installing, applying and removing themes. Before it
 /// the page got `actions` only from Python.
 pub mod animations_actions;
-pub mod screen_effects_actions;
 pub mod app_widgets_actions;
 pub mod appearance_actions;
 pub mod appearance_page;
+pub mod autostart_queries;
+/// The "Razer Axon" source of the "Appearance" wallpaper section and its
+/// settings block.
+pub mod axon_actions;
 pub mod compare_page;
 pub mod crash_report;
+/// Scheduled "Light and dark" above "Global themes" and "Colour schemes".
+pub mod day_night_actions;
+pub mod dde_look_actions;
 pub mod desktops_actions;
 pub mod desktops_page;
+pub mod discover_queries;
+pub mod display_queries;
 pub mod extensions_actions;
+pub mod extensions_page;
 /// The first-run wizard for the Rust window: the core's decision "whether to
 /// offer installation", the wizard's labels, background installation and
 /// "do not ask again". `request_show` is the door of the "Install Rexon into
 /// the system…" button from "Settings".
 pub mod first_run_wizard;
-pub mod extensions_page;
-pub mod discover_queries;
-pub mod display_queries;
+pub mod global_pause_queries;
+/// "Save current look…" above "Global themes".
+pub mod global_save_actions;
+/// "Launch feedback": the cursor and the task bar while a program is
+/// starting.
+pub mod launch_feedback_actions;
 pub mod layer_shell;
-pub mod local_preview_render;
 pub mod layer_shell_selftest;
+/// Links from third-party text: a card, a question, trusted sites (the `LinkGuard` singleton).
+pub mod link_guard;
+pub mod local_preview_render;
 /// The main window host in Rust: an `ApplicationWindow` instead of a
 /// `QMainWindow`.
 pub mod main_window;
+pub mod mate_panel_actions;
 /// The first-run tutorial for the Rust window; `request_replay` is the door
 /// of the "Take the tutorial again" button.
 pub mod onboarding_overlay;
+pub mod playlist_item_select_storage;
+pub mod playlist_queries;
+pub mod plugin_queries;
+pub mod plugin_translations;
+/// The "64-bit integer in QML" probe: a live engine against the bridges. Not
+/// a cxx-qt bridge — a bench, like `layer_shell_selftest`. Its static
+/// counterpart is the `qml_int64` guard at the end of this file.
+pub mod qml_int64_probe;
 pub mod query_base;
+pub mod qvalue;
+pub mod remote_list_model;
+pub mod remote_store_queries;
+pub mod screen_effects_actions;
+/// The "do not blank the screen" bridge (org.freedesktop.ScreenSaver). NOT a
+/// cxx-qt bridge: only the `cpp/rexon_screensaver_bridge.cpp` shim in
+/// `.cpp_files()`.
+pub mod screensaver_bridge;
 /// Shared engine of the selection storages: the `SelectStorage` base and the
 /// `WallpaperSelectStorage` layer with one macro for both bridges. Not a
 /// cxx-qt bridge.
@@ -425,104 +464,73 @@ pub mod select_storage_base;
 /// only from Python.
 pub mod settings_actions;
 pub mod settings_page;
+pub mod settings_queries;
+/// "Listen" buttons of sound themes: five sounds, the Store before
+/// installation.
+pub mod sound_preview_actions;
+pub mod source_queries;
+pub mod status_queries;
+/// Side-actions object of the "Steam" tab: the splash showcase snapshot,
+/// choosing your own clip, stars, three toggles, the full-screen show and
+/// the WebAPI token. Before it the page got `actions` only from Python.
+pub mod steam_actions;
+/// The "Steam" tab — a class B tab in QML.
+pub mod steam_page;
+/// The "Screensaver" sub-tab: a Rexon screensaver for the Steam Big Picture
+/// idle screen.
+pub mod steam_screensaver_actions;
+/// The "Profile showcases" sub-tab: cutting a picture for a Steam profile
+/// showcase.
+pub mod steam_showcase_actions;
 /// Background tasks of the "Steam" tab: a port of the original's five
 /// `QThread`s to async (tokio) — the inventory, splash markers, preview
 /// frames, thumbnails and applying a background as a wallpaper. Not a
 /// cxx-qt bridge: there is no Qt here at all.
 pub mod steam_workers;
-/// Side-actions object of the "Steam" tab: the splash showcase snapshot,
-/// choosing your own clip, stars, three toggles, the full-screen show and
-/// the WebAPI token. Before it the page got `actions` only from Python.
-pub mod steam_actions;
-/// The "Profile showcases" sub-tab: cutting a picture for a Steam profile
-/// showcase.
-pub mod steam_showcase_actions;
-/// The "Screensaver" sub-tab: a Rexon screensaver for the Steam Big Picture
-/// idle screen.
-pub mod steam_screensaver_actions;
-/// The "Steam" tab — a class B tab in QML.
-pub mod steam_page;
-/// The "64-bit integer in QML" probe: a live engine against the bridges. Not
-/// a cxx-qt bridge — a bench, like `layer_shell_selftest`. Its static
-/// counterpart is the `qml_int64` guard at the end of this file.
-pub mod qml_int64_probe;
-pub mod qvalue;
-pub mod remote_list_model;
 pub mod tag_queries;
-pub mod user_property_model;
-pub mod wallpaper_actions;
-pub mod wallpaper_audio;
-pub mod wallpaper_host;
-pub mod web_host;
-/// "Listen" buttons of sound themes: five sounds, the Store before
-/// installation.
-pub mod sound_preview_actions;
-pub mod window_buttons_actions;
-/// "Launch feedback": the cursor and the task bar while a program is
-/// starting.
-pub mod launch_feedback_actions;
-/// The "Razer Axon" source of the "Appearance" wallpaper section and its
-/// settings block.
-pub mod axon_actions;
-/// The Rexon wallpaper playlist: the block in "⚙️ Settings" of the "HD
-/// Wallpapers" section.
-pub mod wallpaper_playlist_actions;
-/// "Accent colour" above the "Colour schemes" grid.
-pub mod accent_actions;
-/// Scheduled "Light and dark" above "Global themes" and "Colour schemes".
-pub mod day_night_actions;
-/// "Save current look…" above "Global themes".
-pub mod global_save_actions;
-pub mod dde_look_actions;
-pub mod mate_panel_actions;
-pub mod window_menu;
-pub mod wallpaper_list_model;
-pub mod wallpaper_page_golden;
-pub mod wallpaper_page_selftest;
-pub mod wallpaper_queries;
-pub mod wallpaper_select_storage;
-pub mod autostart_queries;
-pub mod playlist_queries;
-pub mod playlist_item_select_storage;
-pub mod plugin_queries;
-pub mod plugin_translations;
-pub mod remote_store_queries;
-pub mod source_queries;
-pub mod settings_queries;
-pub mod status_queries;
-pub mod global_pause_queries;
 pub mod thumbnail_request;
 /// The Rexon system tray icon. NOT a cxx-qt bridge: QML has nothing to do
 /// with it, and this file has no place in `.files()` in build.rs — only the
 /// `cpp/rexon_tray.cpp` shim in `.cpp_files()`.
 pub mod tray;
-/// The "do not blank the screen" bridge (org.freedesktop.ScreenSaver). NOT a
-/// cxx-qt bridge: only the `cpp/rexon_screensaver_bridge.cpp` shim in
-/// `.cpp_files()`.
-pub mod screensaver_bridge;
-pub mod we_env;
-pub mod we_stop_selftest;
-pub mod we_transport;
+pub mod user_property_model;
+pub mod wallpaper_actions;
+pub mod wallpaper_audio;
+pub mod wallpaper_host;
+pub mod wallpaper_list_model;
+pub mod wallpaper_page_golden;
+pub mod wallpaper_page_selftest;
+/// The Rexon wallpaper playlist: the block in "⚙️ Settings" of the "HD
+/// Wallpapers" section.
+pub mod wallpaper_playlist_actions;
+pub mod wallpaper_queries;
+pub mod wallpaper_select_storage;
 pub mod we_action;
 pub mod we_actions;
 pub mod we_app;
 pub mod we_daemon_dbus;
-pub mod we_notify;
-pub mod we_objmodel;
 /// The "Wallpaper Engine" tab shell in QML: the rail and the place of the
 /// vendored page.
 // The hidden "Developer" page of the wallpaper tab: upstream updates and UI
 // parity reconciliation.
 pub mod we_dev_page;
+pub mod we_env;
+pub mod we_notify;
+pub mod we_objmodel;
 pub mod we_page;
+pub mod we_singletons;
+pub mod we_socket;
+pub mod we_stop_selftest;
+pub mod we_transport;
 /// Background tasks of the WE tab's "Developer" page: a port of the
 /// original's three `QThread`s to async (tokio) — checking upstream,
 /// installing the engine AppImage and the OWE plugin archive. Not a cxx-qt
 /// bridge: there is no Qt here at all.
 pub mod we_update_workers;
 pub mod we_util;
-pub mod we_singletons;
-pub mod we_socket;
+pub mod web_host;
+pub mod window_buttons_actions;
+pub mod window_menu;
 
 /// Build composition guard: the lists in `build.rs` against the contents of
 /// the directories.
@@ -758,9 +766,7 @@ mod qml_int64 {
             text.match_indices(ty).any(|(at, _)| {
                 let before = text[..at].chars().next_back();
                 let after = text[at + ty.len()..].chars().next();
-                let word = |c: Option<char>| {
-                    c.is_some_and(|c| c.is_alphanumeric() || c == '_')
-                };
+                let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
                 !word(before) && !word(after)
             })
         })
@@ -876,7 +882,11 @@ mod qml_int64 {
         let crate_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let mut hits = Vec::new();
         let mut checked = 0usize;
-        for rel in BRIDGE_MANIFEST.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        for rel in BRIDGE_MANIFEST
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+        {
             let path = crate_dir.join(rel);
             let src = std::fs::read_to_string(&path)
                 .unwrap_or_else(|e| panic!("не читается {}: {e}", path.display()));

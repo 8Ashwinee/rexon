@@ -55,7 +55,11 @@ pub mod qobject {
         /// Reads only the markers — instant.
         #[qinvokable]
         #[cxx_name = "installPlan"]
-        fn install_plan(self: &SteamScreensaverActions, key: &QString, request: &QString) -> QString;
+        fn install_plan(
+            self: &SteamScreensaverActions,
+            key: &QString,
+            request: &QString,
+        ) -> QString;
 
         /// Take snapshots of the HTML screensavers that have none in the cache yet.
         /// The result goes into `poll()` under the key `snapshots`.
@@ -198,7 +202,11 @@ fn options_of(request: &QString, base: &ss::Options) -> ss::Options {
 
 /// Settings of the installed screensaver (the first one found).
 fn installed() -> Option<ss::Options> {
-    roots().iter().map(|r| ss::status(r)).find(|s| s.installed).map(|s| s.options)
+    roots()
+        .iter()
+        .map(|r| ss::status(r))
+        .find(|s| s.installed)
+        .map(|s| s.options)
 }
 
 /// Settings of the installed screensaver, otherwise the defaults.
@@ -317,9 +325,15 @@ impl qobject::SteamScreensaverActions {
         let st = root.as_deref().map(ss::status);
         let entries = ss::catalog(root.as_deref(), lang, st.as_ref());
         // How the Steam list names our screensaver — in the Steam client language.
-        let names = root.as_deref().map(|r| ss::steam_names(r, lang)).unwrap_or_default();
+        let names = root
+            .as_deref()
+            .map(|r| ss::steam_names(r, lang))
+            .unwrap_or_default();
         let our_name = ss::steam_title(ss::STEAM_ID, &names);
-        let inst = st.as_ref().filter(|s| s.installed).map(|s| s.options.clone());
+        let inst = st
+            .as_ref()
+            .filter(|s| s.installed)
+            .map(|s| s.options.clone());
         let snap_cache = cache();
         let dark = rexon_core::ui_base::active_skin_is_dark();
         let mut pages = HashMap::new();
@@ -344,10 +358,18 @@ impl qobject::SteamScreensaverActions {
                 }
                 // The Rexon card and the Steam game slideshow take the hint of the
                 // install plan (it follows the settings on screen: `installPlan()`).
-                let mode = if e.key == ss::STEAM_SLIDESHOW_ID { ss::Mode::Slideshow } else { ss::Mode::Bounce };
+                let mode = if e.key == ss::STEAM_SLIDESHOW_ID {
+                    ss::Mode::Slideshow
+                } else {
+                    ss::Mode::Bounce
+                };
                 let start = ss::card_options(mode, inst.as_ref());
                 let plan_hint = ss::install_plan(e, &start, inst.as_ref(), &our_name).hint;
-                let hint = if plan_hint.is_empty() { ss::steam_choice_hint(&e.title, e.current) } else { plan_hint };
+                let hint = if plan_hint.is_empty() {
+                    ss::steam_choice_hint(&e.title, e.current)
+                } else {
+                    plan_hint
+                };
                 // Badge tones of the «Video splash» cards: Steam — accent, Rexon — gold,
                 // the person's own — neutral.
                 let tone = match e.origin {
@@ -358,7 +380,8 @@ impl qobject::SteamScreensaverActions {
                 // The tones are QSS `rgba(…)`, which QML reads as an invalid colour
                 // and paints black: translate them like the «Video splash» cards do.
                 let (badge_bg, badge_fg) = qs::badge_colors(tone, dark);
-                let (badge_bg, badge_fg) = (css_color_to_qml(&badge_bg), css_color_to_qml(&badge_fg));
+                let (badge_bg, badge_fg) =
+                    (css_color_to_qml(&badge_bg), css_color_to_qml(&badge_fg));
                 let mut v = serde_json::to_value(e).unwrap_or(Value::Null);
                 v["thumb"] = json!(thumb);
                 v["hint"] = json!(hint);
@@ -377,13 +400,26 @@ impl qobject::SteamScreensaverActions {
 
     fn install_plan(&self, key: &QString, request: &QString) -> QString {
         let key = key.to_string();
-        let Some(entry) = self.rust().entries.lock().unwrap().iter().find(|e| e.key == key).cloned() else {
+        let Some(entry) = self
+            .rust()
+            .entries
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|e| e.key == key)
+            .cloned()
+        else {
             return qjson(&Value::Null);
         };
         let installed = installed();
         let opts = options_of(request, &installed.clone().unwrap_or_default());
         let name = self.rust().our_name.lock().unwrap().clone();
-        qjson(&json!(ss::install_plan(&entry, &opts, installed.as_ref(), &name)))
+        qjson(&json!(ss::install_plan(
+            &entry,
+            &opts,
+            installed.as_ref(),
+            &name
+        )))
     }
 
     fn start_snapshots(&self) -> QString {
@@ -418,7 +454,11 @@ impl qobject::SteamScreensaverActions {
                         break;
                     };
                     if let Err(e) = ss::take_snapshot((*name, bin.as_str()), &page, &out) {
-                        rexon_core::log_warn!("steam-screensaver", "snapshot of {} failed: {e}", page.display());
+                        rexon_core::log_warn!(
+                            "steam-screensaver",
+                            "snapshot of {} failed: {e}",
+                            page.display()
+                        );
                         continue;
                     }
                 }
@@ -445,15 +485,23 @@ impl qobject::SteamScreensaverActions {
         std::thread::spawn(move || {
             let lang = qs::steam_language();
             let mut res = ScanResult::default();
-            let (g, s) = richest_root(lang).map(|(_, g, s)| (g, s)).unwrap_or_default();
+            let (g, s) = richest_root(lang)
+                .map(|(_, g, s)| (g, s))
+                .unwrap_or_default();
             if !g.is_empty() || !s.is_empty() {
                 (res.art, res.shots) = ss::planned_counts(&g, &s, &opts);
                 res.pictures = viewer_items(&ss::viewer_pictures(&g, &s, &opts));
-                let all = ss::Options { game_art: true, screenshots: true, ..ss::Options::default() };
+                let all = ss::Options {
+                    game_art: true,
+                    screenshots: true,
+                    ..ss::Options::default()
+                };
                 res.steam_pictures = viewer_items(&ss::viewer_pictures(&g, &s, &all));
             }
             // The games come from the same collection the page is built from.
-            res.games_bounce = ss::rexon_card_bounce_look(ss::LogoChoice::Games, &g, &opts, &cache()).map(live_urls);
+            res.games_bounce =
+                ss::rexon_card_bounce_look(ss::LogoChoice::Games, &g, &opts, &cache())
+                    .map(live_urls);
             res.text = ss::found_text(res.art, res.shots);
             let mut job = slot.lock().unwrap();
             // The user has already changed the settings — the old count is not needed.
@@ -486,7 +534,10 @@ impl qobject::SteamScreensaverActions {
                     Err(e) => errors.push(e),
                 }
             }
-            (!reports.is_empty(), ss::installed_message(&reports, &errors))
+            (
+                !reports.is_empty(),
+                ss::installed_message(&reports, &errors),
+            )
         })
     }
 
@@ -545,7 +596,10 @@ impl qobject::SteamScreensaverActions {
         };
         // A Rexon mode: the page is built into the cache with the settings on
         // screen, so the person sees it before installing.
-        let opts = ss::Options { mode, ..options_of(request, &installed_options()) };
+        let opts = ss::Options {
+            mode,
+            ..options_of(request, &installed_options())
+        };
         let slot = self.rust().show.clone();
         {
             let mut job = slot.lock().unwrap();
@@ -598,7 +652,9 @@ impl qobject::SteamScreensaverActions {
         };
         let show = match &w.result {
             None => json!({"busy": w.busy, "serial": w.serial, "done": false}),
-            Some((ok, message)) => json!({"busy": false, "serial": w.serial, "done": true, "ok": ok, "message": message}),
+            Some((ok, message)) => {
+                json!({"busy": false, "serial": w.serial, "done": true, "ok": ok, "message": message})
+            }
         };
         qjson(&json!({
             "scan": scan,

@@ -67,8 +67,16 @@ fn anchors_point_to_real_tabs() {
 #[test]
 fn texts_are_filled() {
     for step in ob::STEPS {
-        assert!(!step.title.trim().is_empty(), "шаг {}: пустой заголовок", step.id);
-        assert!(step.text.len() > 40, "шаг {}: текст слишком короткий", step.id);
+        assert!(
+            !step.title.trim().is_empty(),
+            "шаг {}: пустой заголовок",
+            step.id
+        );
+        assert!(
+            step.text.len() > 40,
+            "шаг {}: текст слишком короткий",
+            step.id
+        );
         // Jargon is not allowed in the tutorial — it is exactly for those who do not know it.
         for word in ["QSS", "kpackage", "layer-shell", "mmap", "D-Bus"] {
             assert!(
@@ -93,7 +101,10 @@ fn start_distinguishes_first_run_from_refusal() {
         ob::Start::Show("appearance_catalog")
     );
     // Completed in full — we do not get in the way.
-    assert_eq!(ob::on_start(Some(true), &ob::skip_all()), ob::Start::Nothing);
+    assert_eq!(
+        ob::on_start(Some(true), &ob::skip_all()),
+        ob::Start::Nothing
+    );
 }
 
 #[test]
@@ -229,7 +240,10 @@ fn card_content_switches_buttons_on_the_last_step() {
 
     // On the last step there is nothing left to refuse (rule #13).
     let last = ob::card_content("finish").unwrap();
-    assert_eq!(last.progress, format!("Step {} of {}", ob::total_steps(), ob::total_steps()));
+    assert_eq!(
+        last.progress,
+        format!("Step {} of {}", ob::total_steps(), ob::total_steps())
+    );
     assert_eq!(last.next_text, ob::btn_done());
     assert_eq!(last.skip_text, "");
     assert!(!last.skip_visible);
@@ -263,14 +277,20 @@ fn seen_from_settings_survives_garbage() {
     assert_eq!(ob::normalize_seen(None), Vec::<String>::new());
     assert_eq!(ob::normalize_seen(Some(&json!(null))), Vec::<String>::new());
     // Not a list — we start from a clean slate rather than crash.
-    assert_eq!(ob::normalize_seen(Some(&json!("welcome"))), Vec::<String>::new());
+    assert_eq!(
+        ob::normalize_seen(Some(&json!("welcome"))),
+        Vec::<String>::new()
+    );
     assert_eq!(ob::normalize_seen(Some(&json!(7))), Vec::<String>::new());
     assert_eq!(
         ob::normalize_seen(Some(&json!(["welcome", "finish"]))),
         vec!["welcome".to_string(), "finish".to_string()]
     );
     // Non-string elements are converted to a string, as `str(x)` did.
-    assert_eq!(ob::normalize_seen(Some(&json!([1, true]))), vec!["1", "true"]);
+    assert_eq!(
+        ob::normalize_seen(Some(&json!([1, true]))),
+        vec!["1", "true"]
+    );
 }
 
 // ── card style: colors from the skin, numbers from the core ─────────────
@@ -306,13 +326,22 @@ fn no_skin_makes_the_card_unreadable() {
     for (id, _) in rexon_core::ui_base::available_skins() {
         let p = ob::overlay_palette_for(id);
         assert_ne!(p.card_text, p.card_background, "{id}: текст слился с фоном");
-        assert_ne!(p.card_muted, p.card_background, "{id}: подпись слилась с фоном");
+        assert_ne!(
+            p.card_muted, p.card_background,
+            "{id}: подпись слилась с фоном"
+        );
         assert_ne!(p.on_accent, p.halo_hex, "{id}: надпись слилась с кнопкой");
         // Hover must be NOTICEABLE: on the default skin
         // the muted and the main text are the same (only white on
         // dark), and the former switch to white changed nothing.
-        assert_ne!(p.halo_hex, p.card_muted, "{id}: наведение на «Пропустить» невидимо");
-        assert_ne!(p.halo_hover, p.halo_hex, "{id}: наведение на «Далее» невидимо");
+        assert_ne!(
+            p.halo_hex, p.card_muted,
+            "{id}: наведение на «Пропустить» невидимо"
+        );
+        assert_ne!(
+            p.halo_hover, p.halo_hex,
+            "{id}: наведение на «Далее» невидимо"
+        );
         // The text on the accent button is chosen by the brightness of the accent itself.
         let (r, g, b) = p.halo;
         let want = if rexon_core::ui_base::is_dark_rgb(r, g, b) {
@@ -342,7 +371,10 @@ fn card_point_sizes_keep_their_floor() {
 fn card_qss_is_built_from_the_palette() {
     let p = ob::overlay_palette_for("light");
     let card = ob::card_qss(&p);
-    assert!(card.contains(&p.card_background), "фон карточки не из палитры");
+    assert!(
+        card.contains(&p.card_background),
+        "фон карточки не из палитры"
+    );
     assert!(card.contains(&p.halo_hex), "рамка карточки не из палитры");
     assert!(
         card.contains(&format!("border-radius: {}px", ob::CARD_RADIUS)),
@@ -350,14 +382,27 @@ fn card_qss_is_built_from_the_palette() {
     );
     let next = ob::next_button_qss(&p);
     assert!(next.contains(p.on_accent), "надпись кнопки не из палитры");
-    assert!(next.contains(&p.halo_hover), "наведение кнопки не из палитры");
     assert!(
-        next.contains(&format!("padding: {}px {}px", ob::NEXT_PADDING.0, ob::NEXT_PADDING.1)),
+        next.contains(&p.halo_hover),
+        "наведение кнопки не из палитры"
+    );
+    assert!(
+        next.contains(&format!(
+            "padding: {}px {}px",
+            ob::NEXT_PADDING.0,
+            ob::NEXT_PADDING.1
+        )),
         "отступы кнопки не из ядра"
     );
     let skip = ob::skip_button_qss(&p);
-    assert!(skip.contains(&p.card_muted), "цвет «Пропустить» не из палитры");
-    assert!(skip.contains(&p.halo_hex), "наведение «Пропустить» не из палитры");
+    assert!(
+        skip.contains(&p.card_muted),
+        "цвет «Пропустить» не из палитры"
+    );
+    assert!(
+        skip.contains(&p.halo_hex),
+        "наведение «Пропустить» не из палитры"
+    );
 }
 
 // ── Session over the settings file (shared by the Rust and Python windows) ─
@@ -535,7 +580,8 @@ const RU_BEFORE: &[(&str, &str, &str)] = &[
 /// as the product.
 fn compiled_catalog(lang: &str) -> i18n::Catalog {
     let po = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../po/{lang}.po"));
-    let out = std::env::temp_dir().join(format!("rexon-onboarding-{lang}-{}.mo", std::process::id()));
+    let out =
+        std::env::temp_dir().join(format!("rexon-onboarding-{lang}-{}.mo", std::process::id()));
     let status = std::process::Command::new("msgfmt")
         .arg("--check")
         .arg("-o")
@@ -550,10 +596,17 @@ fn compiled_catalog(lang: &str) -> i18n::Catalog {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn russian_catalog_keeps_old_texts() {
     let ru = compiled_catalog("ru");
-    let t = |msgid: &str| ru.get(None, msgid).unwrap_or_else(|| panic!("нет перевода «{msgid}»")).to_string();
+    let t = |msgid: &str| {
+        ru.get(None, msgid)
+            .unwrap_or_else(|| panic!("нет перевода «{msgid}»"))
+            .to_string()
+    };
     for (id, title, text) in RU_BEFORE {
         let step = ob::step(id).unwrap();
         assert_eq!(t(step.title), *title, "{id}: заголовок");

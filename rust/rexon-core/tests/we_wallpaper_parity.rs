@@ -63,8 +63,7 @@ fn full_entry() -> pb::WallpaperEntry {
         user_property_overrides: "{\"u_speed\":\"2\"}".into(),
         description: "Волны и чайки".into(),
         external_id: "1234567890".into(),
-        web_url: "https://steamcommunity.com/sharedfiles/filedetails/?id=1234567890"
-            .into(),
+        web_url: "https://steamcommunity.com/sharedfiles/filedetails/?id=1234567890".into(),
         wallpaper_layout_override: Some(pb::LayoutPrefs {
             fillmode: 2,
             align: 3,
@@ -305,8 +304,12 @@ fn filter_logics_setter_does_not_touch_has_active_filters() {
     let mut d = w::WallpaperListData::default();
     // The original's hasActiveFilters does not take group logic into account.
     assert_eq!(
-        w::set_property(&mut d, "filterLogics", &json!([{"op": 1, "groupA": 0, "groupB": 1}]))
-            .unwrap(),
+        w::set_property(
+            &mut d,
+            "filterLogics",
+            &json!([{"op": 1, "groupA": 0, "groupB": 1}])
+        )
+        .unwrap(),
         vec![prop("filterLogics"), prop("filterState")]
     );
     assert!(!d.has_active_filters());
@@ -334,7 +337,11 @@ fn quick_filter_setters_emit_has_active_filters_on_flip() {
         let mut d = w::WallpaperListData::default();
         assert_eq!(
             w::set_property(&mut d, name, &value).unwrap(),
-            vec![prop(name), prop("hasOtherFilters"), prop("hasActiveFilters")],
+            vec![
+                prop(name),
+                prop("hasOtherFilters"),
+                prop("hasActiveFilters")
+            ],
             "свойство {name}"
         );
         assert!(d.has_active_filters());
@@ -343,7 +350,11 @@ fn quick_filter_setters_emit_has_active_filters_on_flip() {
         // Back to empty — the flag flipped back.
         assert_eq!(
             w::set_property(&mut d, name, &json!([])).unwrap(),
-            vec![prop(name), prop("hasOtherFilters"), prop("hasActiveFilters")]
+            vec![
+                prop(name),
+                prop("hasOtherFilters"),
+                prop("hasActiveFilters")
+            ]
         );
         assert!(!d.has_active_filters());
     }
@@ -423,7 +434,12 @@ fn request_carries_every_property_and_no_pagination() {
     w::set_property(&mut d, "filterTags", &json!(["природа"])).unwrap();
     w::set_property(&mut d, "skipContentRatings", &json!(["mature"])).unwrap();
     w::set_property(&mut d, "sorts", &json!([{"key": 3, "direction": 2}])).unwrap();
-    w::set_property(&mut d, "filterLogics", &json!([{"op": 1, "groupA": 0, "groupB": 1}])).unwrap();
+    w::set_property(
+        &mut d,
+        "filterLogics",
+        &json!([{"op": 1, "groupA": 0, "groupB": 1}]),
+    )
+    .unwrap();
     w::set_property(
         &mut d,
         "filters",
@@ -438,7 +454,10 @@ fn request_carries_every_property_and_no_pagination() {
     assert_eq!(req.wp_type, "scene");
     assert_eq!(req.search_text, "закат");
     // WE tab boundaries: hidden types (gltf) are appended to the frame after the person's choice.
-    assert_eq!(req.skip_types, vec!["video".to_string(), "gltf".to_string()]);
+    assert_eq!(
+        req.skip_types,
+        vec!["video".to_string(), "gltf".to_string()]
+    );
     assert_eq!(req.filter_tags, vec!["природа".to_string()]);
     assert_eq!(req.skip_content_ratings, vec!["mature".to_string()]);
     assert_eq!(req.sorts.len(), 1);
@@ -580,7 +599,10 @@ fn request_carries_rules_as_is_like_upstream() {
     assert_eq!(req.filters, want);
     assert_eq!(req.filters.len(), 7, "ни одно правило не пропало");
     assert_eq!(
-        req.filter_logics.iter().map(|l| (l.op, l.group_a, l.group_b)).collect::<Vec<_>>(),
+        req.filter_logics
+            .iter()
+            .map(|l| (l.op, l.group_a, l.group_b))
+            .collect::<Vec<_>>(),
         vec![(2, 0, 5), (1, 8, 9), (0, 0, 5)]
     );
     assert_eq!(
@@ -816,7 +838,9 @@ fn layout_set_clamps_percentages() {
             location_y: y,
             ..Default::default()
         };
-        let l = layout_of(&w::encode_layout_set(&d).unwrap()).layout.unwrap();
+        let l = layout_of(&w::encode_layout_set(&d).unwrap())
+            .layout
+            .unwrap();
         assert_eq!((l.location_x, l.location_y), want);
     }
 }
@@ -938,7 +962,9 @@ fn hidden_filter_counts_as_active_filter_and_goes_into_request() {
         ]
     );
     assert!(d.has_active_filters());
-    assert!(w::set_property(&mut d, "hiddenFilter", &json!(1)).unwrap().is_empty());
+    assert!(w::set_property(&mut d, "hiddenFilter", &json!(1))
+        .unwrap()
+        .is_empty());
     let req = pb::WallpaperListRequest::decode(&w::encode_list_request(&d)[..]).unwrap();
     assert_eq!(req.hidden_filter, pb::WallpaperHiddenFilter::Only as i32);
     // 2 = INCLUDE: the filter flag does not flip — only the property.
@@ -983,8 +1009,8 @@ fn layout_set_sends_flip() {
         ..Default::default()
     };
     w::set_layout_property(&mut d, "flip", &json!(pb::Flip::Both as i32)).unwrap();
-    let req = pb::WallpaperLayoutSetRequest::decode(&w::encode_layout_set(&d).unwrap()[..])
-        .unwrap();
+    let req =
+        pb::WallpaperLayoutSetRequest::decode(&w::encode_layout_set(&d).unwrap()[..]).unwrap();
     assert_eq!(req.layout.unwrap().flip, pb::Flip::Both as i32);
 }
 
@@ -1043,7 +1069,10 @@ fn stopped_playlists_use_keys_the_detail_panel_reads() {
             {"playlistId": 8, "playlistName": "", "allDisplays": true, "displayIds": []},
         ])
     );
-    assert!(PANEL.contains("applyQuery.stoppedPlaylists"), "панель больше не читает список");
+    assert!(
+        PANEL.contains("applyQuery.stoppedPlaylists"),
+        "панель больше не читает список"
+    );
     for key in list[0].as_object().expect("карта").keys() {
         assert!(
             PANEL.contains(&format!("playlist.{key}")),
@@ -1056,7 +1085,10 @@ fn stopped_playlists_use_keys_the_detail_panel_reads() {
 /// markup takes its `length`.
 #[test]
 fn stopped_playlists_empty_response_is_empty_list() {
-    assert_eq!(w::stopped_playlists(&pb::WallpaperApplyResponse::default()), json!([]));
+    assert_eq!(
+        w::stopped_playlists(&pb::WallpaperApplyResponse::default()),
+        json!([])
+    );
 }
 
 // ── waywallen 0.5.0: hidden libraries ─────────────────────────────────
@@ -1075,9 +1107,11 @@ fn hidden_library_ids_are_normalized_and_raise_only_active_filters() {
     assert!(d.has_active_filters());
     assert!(!d.has_other_filters());
     // The same set in another order and with a repeat — silence.
-    assert!(w::set_property(&mut d, "hiddenLibraryIds", &json!([3.0, 1.0]))
-        .unwrap()
-        .is_empty());
+    assert!(
+        w::set_property(&mut d, "hiddenLibraryIds", &json!([3.0, 1.0]))
+            .unwrap()
+            .is_empty()
+    );
     // A string with a number (that is how the id comes from the map) — the same
     // id, garbage is dropped.
     assert_eq!(
@@ -1133,8 +1167,12 @@ fn other_and_active_filter_flags_follow_upstream_table() {
     assert!(d.has_other_filters() && d.has_active_filters());
     // Group logic is not a filter — it does not touch the flags.
     assert_eq!(
-        w::set_property(&mut d, "filterLogics", &json!([{"op": 1, "groupA": 0, "groupB": 1}]))
-            .unwrap(),
+        w::set_property(
+            &mut d,
+            "filterLogics",
+            &json!([{"op": 1, "groupA": 0, "groupB": 1}])
+        )
+        .unwrap(),
         vec![prop("filterLogics"), prop("filterState")]
     );
 }
@@ -1147,13 +1185,17 @@ fn list_request_carries_library_visibility() {
     let req = pb::WallpaperListRequest::decode(&w::encode_list_request(&d)[..]).unwrap();
     assert_eq!(
         req.library_visibility,
-        Some(pb::WallpaperLibraryVisibility { hidden_library_ids: vec![] })
+        Some(pb::WallpaperLibraryVisibility {
+            hidden_library_ids: vec![]
+        })
     );
     w::set_property(&mut d, "hiddenLibraryIds", &json!([5, 2])).unwrap();
     let req = pb::WallpaperListRequest::decode(&w::encode_list_request(&d)[..]).unwrap();
     assert_eq!(
         req.library_visibility,
-        Some(pb::WallpaperLibraryVisibility { hidden_library_ids: vec![2, 5] })
+        Some(pb::WallpaperLibraryVisibility {
+            hidden_library_ids: vec![2, 5]
+        })
     );
 }
 
@@ -1197,7 +1239,10 @@ fn full_selection() -> pb::WallpaperSelection {
             group_a: 0,
             group_b: 1,
         }],
-        sorts: vec![pb::WallpaperSortRule { key: 3, direction: 2 }],
+        sorts: vec![pb::WallpaperSortRule {
+            key: 3,
+            direction: 2,
+        }],
         search_text: "волны".into(),
         wp_type: "scene".into(),
         skip_types: vec!["video".into()],
@@ -1320,7 +1365,10 @@ fn list_request_is_selection() {
     assert_eq!(req.search_text, s.search_text);
     assert_eq!(req.wp_type, s.wp_type);
     // The only divergence of the frame from the selection is the WE tab's hidden types.
-    assert_eq!(req.skip_types, rexon_core::we_query::we_tab_skip_types(&s.skip_types));
+    assert_eq!(
+        req.skip_types,
+        rexon_core::we_query::we_tab_skip_types(&s.skip_types)
+    );
     assert_eq!(req.filter_tags, s.filter_tags);
     assert_eq!(req.skip_content_ratings, s.skip_content_ratings);
     assert_eq!(req.hidden_filter, s.hidden_filter);
@@ -1365,7 +1413,8 @@ fn pages_follow_query_list_base() {
     assert_eq!((req.page, req.page_size), (0, 50));
 
     st.status = q::STATUS_QUERYING;
-    let signals = w::apply_wallpaper_list(&mut st, &mut d, &list_frame(entries(0, 50), 120)).unwrap();
+    let signals =
+        w::apply_wallpaper_list(&mut st, &mut d, &list_frame(entries(0, 50), 120)).unwrap();
     assert!(signals.contains(&prop("items")));
     assert!(!signals.contains(&prop("noMore")), "ещё есть страницы");
     assert!(!d.no_more);
@@ -1468,10 +1517,16 @@ fn limit_reloads_only_after_first_start() {
     assert_eq!(signals, vec![prop("limit"), prop("selection")]);
     assert!(!reload);
     assert!(!d.reload_pending);
-    assert_eq!(w::set_limit(&mut d, 50, q::STATUS_FINISHED), (vec![], false));
+    assert_eq!(
+        w::set_limit(&mut d, 50, q::STATUS_FINISHED),
+        (vec![], false)
+    );
     d.offset = 1;
     let (signals, reload) = w::set_limit(&mut d, 100, q::STATUS_FINISHED);
-    assert_eq!(signals, vec![prop("limit"), prop("selection"), prop("offset")]);
+    assert_eq!(
+        signals,
+        vec![prop("limit"), prop("selection"), prop("offset")]
+    );
     assert!(reload);
     assert!(d.reload_pending);
 }
@@ -1484,16 +1539,24 @@ fn checked_get_rejects_a_foreign_entry() {
     let mut st = q::QueryState::default();
     let mut d = w::WallpaperGetData::default();
     q::begin_call(&mut st, true);
-    let frame = ok_frame(pb::response::Payload::WallpaperGet(pb::WallpaperGetResponse {
-        entry: Some(full_entry()),
-    }));
+    let frame = ok_frame(pb::response::Payload::WallpaperGet(
+        pb::WallpaperGetResponse {
+            entry: Some(full_entry()),
+        },
+    ));
     let sig = w::apply_wallpaper_get_checked(&mut st, &mut d, &frame, "another").unwrap();
-    assert!(sig.contains(&q::QuerySignal::StatusChanged(q::STATUS_ERROR)), "{sig:?}");
+    assert!(
+        sig.contains(&q::QuerySignal::StatusChanged(q::STATUS_ERROR)),
+        "{sig:?}"
+    );
     assert!(!sig.contains(&prop("wallpaper")));
     assert!(d.wallpaper.is_empty());
 
     q::begin_call(&mut st, true);
     let id = full_entry().id;
     let sig = w::apply_wallpaper_get_checked(&mut st, &mut d, &frame, &id).unwrap();
-    assert!(sig.contains(&prop("wallpaper")) && sig.contains(&q::QuerySignal::Finished), "{sig:?}");
+    assert!(
+        sig.contains(&prop("wallpaper")) && sig.contains(&q::QuerySignal::Finished),
+        "{sig:?}"
+    );
 }

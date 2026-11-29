@@ -40,7 +40,9 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::NoOutputs => write!(f, "no outputs"),
-            Error::InvalidSize { width, height } => write!(f, "invalid output size {width}x{height}"),
+            Error::InvalidSize { width, height } => {
+                write!(f, "invalid output size {width}x{height}")
+            }
             Error::OutputIndex(i) => write!(f, "no output #{i}"),
             Error::MovieLoad(e) => write!(f, "movie: {e}"),
             Error::Surface(e) => write!(f, "surface: {e}"),

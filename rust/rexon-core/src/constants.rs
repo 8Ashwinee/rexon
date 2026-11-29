@@ -245,26 +245,53 @@ const TYPE_GRADIENT_COLORS: &[(&str, [[f64; 3]; 2])] = &[
     ("theme-kde-colors", [[0.40, 0.20, 0.75], [0.20, 0.10, 0.45]]),
     ("theme-kde-plasma", [[0.15, 0.50, 0.70], [0.08, 0.28, 0.42]]),
     ("theme-kvantum", [[0.35, 0.35, 0.55], [0.18, 0.18, 0.32]]),
-    ("theme-window-decoration", [[0.60, 0.40, 0.15], [0.35, 0.20, 0.08]]),
-    ("theme-login-screen", [[0.15, 0.15, 0.35], [0.05, 0.05, 0.18]]),
+    (
+        "theme-window-decoration",
+        [[0.60, 0.40, 0.15], [0.35, 0.20, 0.08]],
+    ),
+    (
+        "theme-login-screen",
+        [[0.15, 0.15, 0.35], [0.05, 0.05, 0.18]],
+    ),
     ("theme-plymouth", [[0.08, 0.08, 0.20], [0.02, 0.02, 0.08]]),
     ("theme-conky", [[0.10, 0.45, 0.25], [0.04, 0.22, 0.12]]),
     ("theme-bundle", [[0.75, 0.55, 0.15], [0.45, 0.28, 0.05]]),
     ("theme-plasmoid", [[0.20, 0.50, 0.80], [0.10, 0.28, 0.50]]),
     ("wallpaper-pack", [[0.18, 0.60, 0.85], [0.08, 0.30, 0.55]]),
-    ("wallpaper-video-adaptive", [[0.20, 0.65, 0.90], [0.05, 0.25, 0.45]]),
+    (
+        "wallpaper-video-adaptive",
+        [[0.20, 0.65, 0.90], [0.05, 0.25, 0.45]],
+    ),
     ("font-pack", [[0.70, 0.70, 0.75], [0.35, 0.35, 0.42]]),
     ("kde-kwin-script", [[0.14, 0.52, 0.74], [0.07, 0.26, 0.44]]),
     ("kde-kwin-effect", [[0.30, 0.60, 0.85], [0.12, 0.30, 0.52]]),
-    ("kde-window-switcher", [[0.22, 0.45, 0.72], [0.10, 0.22, 0.40]]),
-    ("kde-wallpaper-plugin", [[0.16, 0.58, 0.78], [0.06, 0.28, 0.46]]),
+    (
+        "kde-window-switcher",
+        [[0.22, 0.45, 0.72], [0.10, 0.22, 0.40]],
+    ),
+    (
+        "kde-wallpaper-plugin",
+        [[0.16, 0.58, 0.78], [0.06, 0.28, 0.46]],
+    ),
     ("theme-kde-splash", [[0.90, 0.55, 0.25], [0.55, 0.28, 0.10]]),
-    ("theme-kde-lockscreen", [[0.20, 0.22, 0.42], [0.08, 0.09, 0.22]]),
-    ("gnome-shell-extension", [[0.45, 0.35, 0.72], [0.22, 0.16, 0.42]]),
-    ("theme-gnome-shell", [[0.35, 0.30, 0.62], [0.16, 0.13, 0.34]]),
+    (
+        "theme-kde-lockscreen",
+        [[0.20, 0.22, 0.42], [0.08, 0.09, 0.22]],
+    ),
+    (
+        "gnome-shell-extension",
+        [[0.45, 0.35, 0.72], [0.22, 0.16, 0.42]],
+    ),
+    (
+        "theme-gnome-shell",
+        [[0.35, 0.30, 0.62], [0.16, 0.13, 0.34]],
+    ),
     ("cinnamon-applet", [[0.72, 0.42, 0.22], [0.42, 0.22, 0.10]]),
     ("cinnamon-desklet", [[0.65, 0.38, 0.28], [0.36, 0.19, 0.13]]),
-    ("cinnamon-extension", [[0.58, 0.34, 0.20], [0.32, 0.17, 0.09]]),
+    (
+        "cinnamon-extension",
+        [[0.58, 0.34, 0.20], [0.32, 0.17, 0.09]],
+    ),
     ("theme-cinnamon", [[0.78, 0.48, 0.20], [0.46, 0.25, 0.08]]),
     ("nemo-action", [[0.40, 0.45, 0.30], [0.20, 0.23, 0.14]]),
     ("theme-xfwm4", [[0.20, 0.55, 0.62], [0.09, 0.27, 0.32]]),
@@ -327,19 +354,17 @@ pub fn wallpaper_format_icon(f: &str) -> Option<&'static str> {
 
 // ── Supported file formats (lowercase extensions) ────────────────────
 
-pub const SUPPORTED_IMAGE_FORMATS: &[&str] =
-    &[".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff"];
+pub const SUPPORTED_IMAGE_FORMATS: &[&str] = &[".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff"];
 pub const SUPPORTED_ANIMATED_FORMATS: &[&str] = &[".gif", ".apng", ".webp"];
 pub const SUPPORTED_VIDEO_FORMATS: &[&str] = &[
-    ".mp4", ".webm", ".avi", ".m4v", ".mov", ".mkv", ".flv", ".bik", ".bk2",
-    ".wmv", ".mpg", ".mpeg",
+    ".mp4", ".webm", ".avi", ".m4v", ".mov", ".mkv", ".flv", ".bik", ".bk2", ".wmv", ".mpg",
+    ".mpeg",
 ];
 pub const SUPPORTED_FLASH_FORMATS: &[&str] = &[".swf"];
-pub const SUPPORTED_AUDIO_FORMATS: &[&str] =
-    &[".mp3", ".ogg", ".wav", ".flac", ".opus", ".m4a"];
+pub const SUPPORTED_AUDIO_FORMATS: &[&str] = &[".mp3", ".ogg", ".wav", ".flac", ".opus", ".m4a"];
 pub const SUPPORTED_FONT_FORMATS: &[&str] = &[
     ".ttf", ".otf", ".woff", ".woff2", // modern
-    ".ttc", // TrueType Collection (CJK, Noto)
+    ".ttc",   // TrueType Collection (CJK, Noto)
     ".pfb", ".pfm", ".pfa", // PostScript Type 1 (Adobe legacy)
     ".bdf", ".pcf", ".pcf.gz", // Bitmap (Terminus, retro terminals)
     ".fon", ".fnt", // Windows bitmap (Win 3.1/95/XP legacy)
@@ -356,7 +381,9 @@ pub const SUPPORTED_FONT_FORMATS: &[&str] = &[
 /// `font_count`.
 pub fn is_supported_font(name: &str) -> bool {
     let lower = name.to_lowercase();
-    SUPPORTED_FONT_FORMATS.iter().any(|fmt| lower.ends_with(fmt))
+    SUPPORTED_FONT_FORMATS
+        .iter()
+        .any(|fmt| lower.ends_with(fmt))
 }
 
 // ── Recommended extensions (placeholder catalog) ─────────────────────

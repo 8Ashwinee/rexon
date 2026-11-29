@@ -126,18 +126,31 @@ pub fn needs(
             });
             let (item, from_theme) = match theme_other {
                 Some(t) if !matches!(s.state, DepState::Installable(_)) => (t.clone(), true),
-                _ => (s.clone(), t.is_some_and(|t| same_name(&t.wanted, &s.wanted))),
+                _ => (
+                    s.clone(),
+                    t.is_some_and(|t| same_name(&t.wanted, &s.wanted)),
+                ),
             };
             let fallback = theme_installed
                 .or_else(|| standard(role))
                 .filter(|f| !same_name(f, &item.wanted));
             let home = crate::themes::dep_home_source(item.role, &item.wanted).is_some();
-            out.push(Need { item, from_theme, fallback, home });
+            out.push(Need {
+                item,
+                from_theme,
+                fallback,
+                home,
+            });
             continue;
         }
         if let Some(t) = t.filter(|t| !matches!(t.state, DepState::Installed(_))) {
             let home = crate::themes::dep_home_source(t.role, &t.wanted).is_some();
-            out.push(Need { item: t.clone(), from_theme: true, fallback: None, home });
+            out.push(Need {
+                item: t.clone(),
+                from_theme: true,
+                fallback: None,
+                home,
+            });
         }
     }
     out
@@ -169,11 +182,19 @@ impl Asked {
     pub fn from_value(v: Option<&Value>) -> Self {
         let Some(v) = v else { return Self::default() };
         Asked {
-            theme: v.get("theme").and_then(Value::as_str).unwrap_or("").to_string(),
+            theme: v
+                .get("theme")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
             keys: v
                 .get("asked")
                 .and_then(Value::as_array)
-                .map(|a| a.iter().filter_map(|k| k.as_str().map(str::to_string)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|k| k.as_str().map(str::to_string))
+                        .collect()
+                })
                 .unwrap_or_default(),
         }
     }
@@ -188,7 +209,10 @@ impl Asked {
         if self.theme == theme || theme.trim().is_empty() {
             self
         } else {
-            Asked { theme: theme.to_string(), keys: Vec::new() }
+            Asked {
+                theme: theme.to_string(),
+                keys: Vec::new(),
+            }
         }
     }
 
@@ -251,7 +275,9 @@ fn join_labels(labels: &[String]) -> String {
 }
 
 fn labels<'a>(needs: impl Iterator<Item = &'a Need>) -> Vec<String> {
-    needs.map(|n| set_label(n.item.role, &n.item.wanted)).collect()
+    needs
+        .map(|n| set_label(n.item.role, &n.item.wanted))
+        .collect()
 }
 
 /// Title of the watcher's notifications.
@@ -279,15 +305,20 @@ pub fn notice(theme: &str, needs: &[Need]) -> Option<Notice> {
         .iter()
         .filter(|n| !n.home && matches!(n.item.state, DepState::Installable(_)))
         .collect();
-    let missing: Vec<&Need> =
-        needs.iter().filter(|n| !n.home && matches!(n.item.state, DepState::Missing)).collect();
+    let missing: Vec<&Need> = needs
+        .iter()
+        .filter(|n| !n.home && matches!(n.item.state, DepState::Missing))
+        .collect();
     let of_theme = |n: &&&Need| n.from_theme && !theme.is_empty();
     let mut parts: Vec<String> = Vec::new();
     let ask = |group: &[&Need], parts: &mut Vec<String>| {
         let by_theme = labels(group.iter().filter(of_theme).copied());
         if !by_theme.is_empty() {
-            // TRANSLATORS: %1 is a GTK theme name, %2 is e.g. “icons “X” and cursor “Y””.
-            parts.push(trf("The theme “%1” needs %2 — install?", &[&theme, &join_labels(&by_theme)]));
+            parts.push(trf(
+                // TRANSLATORS: %1 is a GTK theme name, %2 is e.g. “icons “X” and cursor “Y””.
+                "The theme “%1” needs %2 — install?",
+                &[&theme, &join_labels(&by_theme)],
+            ));
         }
         let by_setting = labels(group.iter().filter(|n| !of_theme(n)).copied());
         if !by_setting.is_empty() {
@@ -300,7 +331,9 @@ pub fn notice(theme: &str, needs: &[Need]) -> Option<Notice> {
     };
     ask(&home, &mut parts);
     if !home.is_empty() {
-        parts.push(tr("It is downloaded into your home folder, no password needed."));
+        parts.push(tr(
+            "It is downloaded into your home folder, no password needed.",
+        ));
     }
     ask(&package, &mut parts);
     let mut packages: Vec<String> = Vec::new();
@@ -324,8 +357,10 @@ pub fn notice(theme: &str, needs: &[Need]) -> Option<Notice> {
             &[&join_labels(&labels(missing.iter().copied()))],
         ));
     }
-    let fallbacks: Vec<String> =
-        needs.iter().filter_map(|n| n.fallback.as_ref().map(|f| set_label(n.item.role, f))).collect();
+    let fallbacks: Vec<String> = needs
+        .iter()
+        .filter_map(|n| n.fallback.as_ref().map(|f| set_label(n.item.role, f)))
+        .collect();
     if !fallbacks.is_empty() {
         parts.push(trf(
             // TRANSLATORS: %1 is e.g. “icons “Menta” and cursor “mate-black””.
@@ -343,12 +378,21 @@ pub fn notice(theme: &str, needs: &[Need]) -> Option<Notice> {
         actions.push((ACTION_STANDARD.to_string(), tr("Use standard")));
     }
     actions.push((ACTION_KEEP.to_string(), tr("Keep as is")));
-    Some(Notice { summary: notice_title(), body: parts.join("\n"), actions })
+    Some(Notice {
+        summary: notice_title(),
+        body: parts.join("\n"),
+        actions,
+    })
 }
 
 /// Result of the silent download: "For the theme “X” the icons “A” and the cursor “B” were downloaded."
 pub fn downloaded_text(theme: &str, done: &[(DepRole, String)]) -> String {
-    let list = join_labels(&done.iter().map(|(r, n)| set_label(*r, n)).collect::<Vec<_>>());
+    let list = join_labels(
+        &done
+            .iter()
+            .map(|(r, n)| set_label(*r, n))
+            .collect::<Vec<_>>(),
+    );
     if theme.is_empty() {
         // TRANSLATORS: %1 is e.g. “icons “X” and cursor “Y””.
         trf("Downloaded and applied %1.", &[&list])
@@ -374,7 +418,9 @@ pub fn notify_argv(exe: &str, notice: &Notice) -> Vec<String> {
 /// without an answer (that is an answer too: "not now", we won't ask again).
 pub fn answer_from_stdout(stdout: &str) -> Option<&'static str> {
     let last = stdout.lines().map(str::trim).rfind(|l| !l.is_empty())?;
-    [ACTION_INSTALL, ACTION_STANDARD, ACTION_KEEP].into_iter().find(|a| *a == last)
+    [ACTION_INSTALL, ACTION_STANDARD, ACTION_KEEP]
+        .into_iter()
+        .find(|a| *a == last)
 }
 
 /// Result after «Use standard»: a line per set.
@@ -403,14 +449,20 @@ const WATCH_EVENTS: u32 = libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO | libc::IN_CR
 pub fn watch_targets(home: &str, config_home: &str) -> Vec<WatchTarget> {
     let c = config_home.trim_end_matches('/');
     let h = home.trim_end_matches('/');
-    let t = |dir: String, names: &[&str]| WatchTarget { dir, names: names.iter().map(|n| n.to_string()).collect() };
+    let t = |dir: String, names: &[&str]| WatchTarget {
+        dir,
+        names: names.iter().map(|n| n.to_string()).collect(),
+    };
     vec![
         t(c.to_string(), &["kdeglobals", "kcminputrc"]),
         t(format!("{c}/dconf"), &["user"]),
         t(format!("{c}/glib-2.0/settings"), &["keyfile"]),
         t(format!("{c}/gtk-3.0"), &["settings.ini"]),
         t(format!("{c}/gtk-4.0"), &["settings.ini"]),
-        t(format!("{c}/xfce4/xfconf/xfce-perchannel-xml"), &["xsettings.xml"]),
+        t(
+            format!("{c}/xfce4/xfconf/xfce-perchannel-xml"),
+            &["xsettings.xml"],
+        ),
         t(format!("{c}/lxqt"), &["lxqt.conf"]),
         t(format!("{h}/.icons/default"), &["index.theme"]),
     ]
@@ -451,7 +503,11 @@ pub fn remember_icons_choice(theme: &str, yes: bool) {
     let _guard = asked_lock().lock();
     match crate::settings::SettingsManager::new() {
         Ok(mut m) => {
-            let value = crate::themes::icons_choice_with(m.get(crate::themes::THEME_ICONS_CHOICE_KEY), theme, yes);
+            let value = crate::themes::icons_choice_with(
+                m.get(crate::themes::THEME_ICONS_CHOICE_KEY),
+                theme,
+                yes,
+            );
             if let Err(e) = m.set(crate::themes::THEME_ICONS_CHOICE_KEY, value) {
                 crate::log_warn!("theme", "ответ о значках темы не записан: {e}");
             }
@@ -471,7 +527,10 @@ fn is_theme_icons(n: &Need) -> bool {
 /// button. Returns `(what to ask about, whether the theme icons may be
 /// downloaded silently)`.
 pub fn apply_icons_choice(ask: Vec<Need>, choice: Option<bool>) -> (Vec<Need>, bool) {
-    let ask = ask.into_iter().filter(|n| !(is_theme_icons(n) && choice == Some(false))).collect();
+    let ask = ask
+        .into_iter()
+        .filter(|n| !(is_theme_icons(n) && choice == Some(false)))
+        .collect();
     (ask, choice == Some(true))
 }
 
@@ -485,7 +544,10 @@ fn save_asked(asked: &Asked) {
     match crate::settings::SettingsManager::new() {
         Ok(mut m) => {
             if let Err(e) = m.set(ASKED_KEY, asked.to_value()) {
-                crate::log_warn!("theme", "сторож оформления: память ответов не записана: {e}");
+                crate::log_warn!(
+                    "theme",
+                    "сторож оформления: память ответов не записана: {e}"
+                );
             }
         }
         Err(e) => crate::log_warn!("theme", "сторож оформления: настройки не открылись: {e}"),
@@ -544,7 +606,10 @@ pub fn live_looks(de: &str) -> Looks {
 /// Setting values that do not count as a request for a set (as with a
 /// metatheme): the fallback set and the link to the chosen cursor.
 fn is_real_set_name(name: &str) -> bool {
-    !name.is_empty() && !["hicolor", "default"].iter().any(|n| n.eq_ignore_ascii_case(name))
+    !name.is_empty()
+        && !["hicolor", "default"]
+            .iter()
+            .any(|n| n.eq_ignore_ascii_case(name))
 }
 
 /// The settings hold a set that is installed under a DIFFERENT spelling
@@ -560,19 +625,42 @@ pub fn spelling_fix(setting: &str, on_disk: Option<&str>) -> Option<String> {
 /// look again).
 fn live_fix_spelling(de: &str, looks: &Looks) -> bool {
     let home = std::env::var("HOME").unwrap_or_default();
-    let data = crate::utils::data_home(std::env::var("XDG_DATA_HOME").ok().as_deref().filter(|v| !v.is_empty()), &home);
-    let roots = crate::themes::dep_search_roots(&home, &data, &std::env::var("XDG_DATA_DIRS").unwrap_or_default());
+    let data = crate::utils::data_home(
+        std::env::var("XDG_DATA_HOME")
+            .ok()
+            .as_deref()
+            .filter(|v| !v.is_empty()),
+        &home,
+    );
+    let roots = crate::themes::dep_search_roots(
+        &home,
+        &data,
+        &std::env::var("XDG_DATA_DIRS").unwrap_or_default(),
+    );
     let mut fixed = false;
-    for (role, name) in [(DepRole::Icons, &looks.icons), (DepRole::Cursor, &looks.cursor)] {
+    for (role, name) in [
+        (DepRole::Icons, &looks.icons),
+        (DepRole::Cursor, &looks.cursor),
+    ] {
         if !is_real_set_name(name) {
             continue;
         }
         let found = crate::appearance_installer::live_find_dep(role, name, &roots);
-        let Some(right) = spelling_fix(name, found.as_deref()) else { continue };
+        let Some(right) = spelling_fix(name, found.as_deref()) else {
+            continue;
+        };
         let log = Box::new(|line: &str| crate::log_info!("theme", "{line}"));
         let mut installer = crate::appearance_installer::LiveInstaller::new(de, log);
         let ok = installer.apply_installed_set(role, &right);
-        crate::log_info!("theme", "сторож оформления: «{name}» на диске зовётся «{right}» — {}", if ok { "исправлено" } else { "исправить не вышло" });
+        crate::log_info!(
+            "theme",
+            "сторож оформления: «{name}» на диске зовётся «{right}» — {}",
+            if ok {
+                "исправлено"
+            } else {
+                "исправить не вышло"
+            }
+        );
         fixed |= ok;
     }
     fixed
@@ -581,21 +669,47 @@ fn live_fix_spelling(de: &str, looks: &Looks) -> bool {
 /// What is missing in a session with `looks` — on the live disk.
 fn live_needs(installer: &crate::appearance_installer::LiveInstaller, looks: &Looks) -> Vec<Need> {
     let home = std::env::var("HOME").unwrap_or_default();
-    let data = crate::utils::data_home(std::env::var("XDG_DATA_HOME").ok().as_deref().filter(|v| !v.is_empty()), &home);
-    let roots = crate::themes::dep_search_roots(&home, &data, &std::env::var("XDG_DATA_DIRS").unwrap_or_default());
+    let data = crate::utils::data_home(
+        std::env::var("XDG_DATA_HOME")
+            .ok()
+            .as_deref()
+            .filter(|v| !v.is_empty()),
+        &home,
+    );
+    let roots = crate::themes::dep_search_roots(
+        &home,
+        &data,
+        &std::env::var("XDG_DATA_DIRS").unwrap_or_default(),
+    );
     let family = crate::appearance_installer::live_deps_family();
-    let find = |role: DepRole, name: &str| crate::appearance_installer::live_find_dep(role, name, &roots);
-    let theme_items = if looks.gtk.is_empty() { Vec::new() } else { installer.theme_deps_plan(&looks.gtk) };
+    let find =
+        |role: DepRole, name: &str| crate::appearance_installer::live_find_dep(role, name, &roots);
+    let theme_items = if looks.gtk.is_empty() {
+        Vec::new()
+    } else {
+        installer.theme_deps_plan(&looks.gtk)
+    };
     let mut setting_items = Vec::new();
-    for (role, name) in [(DepRole::Icons, &looks.icons), (DepRole::Cursor, &looks.cursor)] {
+    for (role, name) in [
+        (DepRole::Icons, &looks.icons),
+        (DepRole::Cursor, &looks.cursor),
+    ] {
         if !is_real_set_name(name) {
             continue;
         }
         let deps = match role {
-            DepRole::Icons => crate::themes::ThemeDeps { icons: Some(name.clone()), cursor: None },
-            DepRole::Cursor => crate::themes::ThemeDeps { icons: None, cursor: Some(name.clone()) },
+            DepRole::Icons => crate::themes::ThemeDeps {
+                icons: Some(name.clone()),
+                cursor: None,
+            },
+            DepRole::Cursor => crate::themes::ThemeDeps {
+                icons: None,
+                cursor: Some(name.clone()),
+            },
         };
-        setting_items.extend(crate::themes::plan_theme_deps(&deps, &family, &|r, w| find(r, w)));
+        setting_items.extend(crate::themes::plan_theme_deps(&deps, &family, &|r, w| {
+            find(r, w)
+        }));
     }
     let de = installer.de_id().to_string();
     let standard = |role: DepRole| {
@@ -624,7 +738,13 @@ fn live_ask(notice: &Notice) -> Option<&'static str> {
     // Wait for an answer even for a day: the notification is important and doesn't
     // expire on its own. No buttons (no `notify-send` or it is old) — a hint on
     // what to do yourself.
-    let key = crate::utils::notify_ask_live(&notice.summary, &notice.body, &notice.actions, &no_buttons_hint(), 24 * 3600)?;
+    let key = crate::utils::notify_ask_live(
+        &notice.summary,
+        &notice.body,
+        &notice.actions,
+        &no_buttons_hint(),
+        24 * 3600,
+    )?;
     answer_from_stdout(&key)
 }
 
@@ -632,7 +752,11 @@ fn live_ask(notice: &Notice) -> Option<&'static str> {
 fn live_act(answer: &str, theme: &str, asked_needs: &[Need]) {
     let now = live_looks(&live_de());
     if now.gtk != theme {
-        crate::log_info!("theme", "сторож оформления: тема уже другая («{}»), ответ «{answer}» не исполняется", now.gtk);
+        crate::log_info!(
+            "theme",
+            "сторож оформления: тема уже другая («{}»), ответ «{answer}» не исполняется",
+            now.gtk
+        );
         return;
     }
     let log = Box::new(|line: &str| crate::log_info!("theme", "{line}"));
@@ -693,7 +817,10 @@ fn silent_step(n: Need, result: Result<(String, bool), String>) -> Silent {
     match result {
         Ok((name, true)) => Silent::Done(n.item.role, name),
         Ok((name, false)) => {
-            crate::log_warn!("theme", "сторож оформления: «{name}» докачан, но не применился");
+            crate::log_warn!(
+                "theme",
+                "сторож оформления: «{name}» докачан, но не применился"
+            );
             Silent::Settled
         }
         Err(_) => Silent::Ask(n),
@@ -726,7 +853,11 @@ fn live_silent_downloads(de: &str, theme: &str, ask: Vec<Need>) -> Vec<Need> {
                 (name, applied)
             });
         if let Err(e) = &result {
-            crate::log_warn!("theme", "сторож оформления: «{}» не докачан: {e}", n.item.wanted);
+            crate::log_warn!(
+                "theme",
+                "сторож оформления: «{}» не докачан: {e}",
+                n.item.wanted
+            );
         }
         match silent_step(n, result) {
             Silent::Done(role, name) => done.push((role, name)),
@@ -775,8 +906,15 @@ fn live_check(last: &mut Option<Looks>) {
         ask
     };
     let ask = live_silent_downloads(&de, &looks.gtk, ask);
-    let Some(notice) = notice(&looks.gtk, &ask) else { return };
-    crate::log_info!("theme", "сторож оформления: тема «{}», не хватает: {:?}", looks.gtk, ask);
+    let Some(notice) = notice(&looks.gtk, &ask) else {
+        return;
+    };
+    crate::log_info!(
+        "theme",
+        "сторож оформления: тема «{}», не хватает: {:?}",
+        looks.gtk,
+        ask
+    );
     if let Some(answer) = live_ask(&notice) {
         crate::log_info!("theme", "сторож оформления: ответ «{answer}»");
         live_act(answer, &looks.gtk, &ask);
@@ -794,7 +932,13 @@ pub fn run_forever() {
 fn watch_loop(delay_secs: u64, idle_ms: i32) {
     std::thread::sleep(std::time::Duration::from_secs(delay_secs));
     let home = std::env::var("HOME").unwrap_or_default();
-    let config = crate::utils::config_home(std::env::var("XDG_CONFIG_HOME").ok().as_deref().filter(|v| !v.is_empty()), &home);
+    let config = crate::utils::config_home(
+        std::env::var("XDG_CONFIG_HOME")
+            .ok()
+            .as_deref()
+            .filter(|v| !v.is_empty()),
+        &home,
+    );
     let Some(mut watch) = Watch::with_events(watch_targets(&home, &config), WATCH_EVENTS) else {
         crate::log_warn!("theme", "сторож оформления не запущен: inotify недоступен");
         return;
@@ -804,7 +948,10 @@ fn watch_loop(delay_secs: u64, idle_ms: i32) {
     let mut deadline: Option<std::time::Instant> = None;
     loop {
         let timeout = match deadline {
-            Some(d) => d.saturating_duration_since(std::time::Instant::now()).as_millis().min(i32::MAX as u128) as i32,
+            Some(d) => d
+                .saturating_duration_since(std::time::Instant::now())
+                .as_millis()
+                .min(i32::MAX as u128) as i32,
             None => idle_ms,
         };
         let wake = watch.wait_wake(timeout);
@@ -836,7 +983,10 @@ fn loop_step(
     now: std::time::Instant,
 ) -> (Option<std::time::Instant>, LoopDo) {
     match (wake, deadline) {
-        (Wake::Relevant, _) => (Some(now + std::time::Duration::from_millis(DEBOUNCE_MS as u64)), LoopDo::Wait),
+        (Wake::Relevant, _) => (
+            Some(now + std::time::Duration::from_millis(DEBOUNCE_MS as u64)),
+            LoopDo::Wait,
+        ),
         (_, Some(d)) if now >= d => (None, LoopDo::Check),
         (_, Some(d)) => (Some(d), LoopDo::Wait),
         (Wake::Other, None) => (None, LoopDo::Wait),
@@ -848,7 +998,10 @@ fn loop_step(
 pub fn spawn_once() {
     static STARTED: std::sync::Once = std::sync::Once::new();
     STARTED.call_once(|| {
-        if let Err(e) = std::thread::Builder::new().name("theme-watch".into()).spawn(run_forever) {
+        if let Err(e) = std::thread::Builder::new()
+            .name("theme-watch".into())
+            .spawn(run_forever)
+        {
             crate::log_warn!("theme", "сторож оформления не запущен: {e}");
         }
     });
@@ -859,7 +1012,11 @@ mod tests {
     use super::*;
 
     fn item(role: DepRole, wanted: &str, state: DepState) -> DepItem {
-        DepItem { role, wanted: wanted.to_string(), state }
+        DepItem {
+            role,
+            wanted: wanted.to_string(),
+            state,
+        }
     }
     fn pkg(p: &str) -> DepState {
         DepState::Installable(p.to_string())
@@ -883,10 +1040,18 @@ mod tests {
             fallback: None,
             home: true,
         };
-        let all = || vec![n(true, DepRole::Icons), n(false, DepRole::Icons), n(true, DepRole::Cursor)];
+        let all = || {
+            vec![
+                n(true, DepRole::Icons),
+                n(false, DepRole::Icons),
+                n(true, DepRole::Cursor),
+            ]
+        };
         let (ask, silent) = apply_icons_choice(all(), Some(false));
         assert_eq!(ask.len(), 2);
-        assert!(!ask.iter().any(|x| x.from_theme && x.item.role == DepRole::Icons));
+        assert!(!ask
+            .iter()
+            .any(|x| x.from_theme && x.item.role == DepRole::Icons));
         assert!(!silent);
         let (ask, silent) = apply_icons_choice(all(), None);
         assert_eq!(ask.len(), 3);
@@ -898,22 +1063,35 @@ mod tests {
     /// says the person's own ones stayed.
     #[test]
     fn keep_mine_leaves_icons_untouched() {
-        let mut installer = crate::appearance_installer::LiveInstaller::new("kde", Box::new(|_: &str| {}));
+        let mut installer =
+            crate::appearance_installer::LiveInstaller::new("kde", Box::new(|_: &str| {}));
         installer.set_icons_choice(Some(false));
-        let lines = installer.apply_dep_items(&[item(DepRole::Icons, "Windows XP", installed("Windows XP"))]);
+        let lines = installer.apply_dep_items(&[item(
+            DepRole::Icons,
+            "Windows XP",
+            installed("Windows XP"),
+        )]);
         assert_eq!(lines, [crate::themes::dep_icons_kept_line("Windows XP")]);
         // Undecided — also not touched, but nothing is said either.
         installer.set_icons_choice(None);
-        assert!(installer.apply_dep_items(&[item(DepRole::Icons, "Windows XP", installed("Windows XP"))]).is_empty());
+        assert!(installer
+            .apply_dep_items(&[item(DepRole::Icons, "Windows XP", installed("Windows XP"))])
+            .is_empty());
     }
 
     /// A one-off empty theme read (gsettings didn't answer at login) doesn't erase
     /// the answers memory: otherwise the same sets would be asked about again.
     #[test]
     fn empty_theme_reading_keeps_the_answers() {
-        let a = Asked { theme: "X".into(), keys: vec!["icons:y".into()] };
+        let a = Asked {
+            theme: "X".into(),
+            keys: vec!["icons:y".into()],
+        };
         assert_eq!(a.clone().for_theme(""), a);
-        assert!(a.for_theme("Z").keys.is_empty(), "смена темы — память с нуля");
+        assert!(
+            a.for_theme("Z").keys.is_empty(),
+            "смена темы — память с нуля"
+        );
     }
 
     /// The silent download failed (the network isn't up yet) — the item stays
@@ -931,12 +1109,26 @@ mod tests {
             panic!("неудача докачки должна остаться вопросом");
         };
         let note = notice("WhiteSur-Dark", &[left]).expect("есть о чём сказать");
-        assert!(note.actions.iter().any(|(id, _)| id == ACTION_INSTALL), "{note:?}");
+        assert!(
+            note.actions.iter().any(|(id, _)| id == ACTION_INSTALL),
+            "{note:?}"
+        );
         assert!(!note.body.contains("Not found"), "{}", note.body);
         // Downloaded and applied / downloaded but not applied.
-        let n2 = Need { item: item(DepRole::Cursor, "c", DepState::Missing), from_theme: true, fallback: None, home: true };
-        assert!(matches!(silent_step(n2.clone(), Ok(("c".into(), true))), Silent::Done(DepRole::Cursor, _)));
-        assert!(matches!(silent_step(n2, Ok(("c".into(), false))), Silent::Settled));
+        let n2 = Need {
+            item: item(DepRole::Cursor, "c", DepState::Missing),
+            from_theme: true,
+            fallback: None,
+            home: true,
+        };
+        assert!(matches!(
+            silent_step(n2.clone(), Ok(("c".into(), true))),
+            Silent::Done(DepRole::Cursor, _)
+        ));
+        assert!(matches!(
+            silent_step(n2, Ok(("c".into(), false))),
+            Silent::Settled
+        ));
     }
 
     /// An unrelated write into a watched directory doesn't cut the quiet pause short:
@@ -945,13 +1137,22 @@ mod tests {
     fn unrelated_write_does_not_cut_the_pause_short() {
         let now = std::time::Instant::now();
         let later = now + std::time::Duration::from_millis(DEBOUNCE_MS as u64);
-        assert_eq!(loop_step(Some(later), Wake::Other, now), (Some(later), LoopDo::Wait));
-        assert_eq!(loop_step(Some(now), Wake::Timeout, now), (None, LoopDo::Check));
+        assert_eq!(
+            loop_step(Some(later), Wake::Other, now),
+            (Some(later), LoopDo::Wait)
+        );
+        assert_eq!(
+            loop_step(Some(now), Wake::Timeout, now),
+            (None, LoopDo::Check)
+        );
         assert_eq!(loop_step(None, Wake::Timeout, now), (None, LoopDo::Rescan));
         let (d, act) = loop_step(None, Wake::Relevant, now);
         assert!(d.is_some() && act == LoopDo::Wait);
         // The pause is over, and unrelated writes keep coming — check anyway.
-        assert_eq!(loop_step(Some(now), Wake::Other, now), (None, LoopDo::Check));
+        assert_eq!(
+            loop_step(Some(now), Wake::Other, now),
+            (None, LoopDo::Check)
+        );
     }
 
     /// The owner's live case: MATE, the theme asks for WhiteSur-Dark and
@@ -960,7 +1161,11 @@ mod tests {
     fn whitesur_case_asks_once_about_both() {
         let theme = [
             item(DepRole::Icons, "WhiteSur-Dark", pkg("whitesur-icon-theme")),
-            item(DepRole::Cursor, "WhiteSur-cursors", pkg("whitesur-cursor-theme-git")),
+            item(
+                DepRole::Cursor,
+                "WhiteSur-cursors",
+                pkg("whitesur-cursor-theme-git"),
+            ),
         ];
         let setting = theme.clone();
         let std_ = |r: DepRole| match r {
@@ -982,7 +1187,10 @@ mod tests {
         let mut asked = Asked::default().for_theme("WhiteSur-Dark-nord");
         assert_eq!(asked.unasked(&n).len(), 2);
         asked.remember(&n);
-        assert!(asked.unasked(&n).is_empty(), "второй раз о той же теме не спрашиваем");
+        assert!(
+            asked.unasked(&n).is_empty(),
+            "второй раз о той же теме не спрашиваем"
+        );
         // The memory survives the settings.
         let back = Asked::from_value(Some(&asked.to_value())).for_theme("WhiteSur-Dark-nord");
         assert!(back.unasked(&n).is_empty());
@@ -995,7 +1203,11 @@ mod tests {
     /// directory.
     #[test]
     fn package_only_set_is_asked_with_packages() {
-        let theme = [item(DepRole::Icons, "Papirus-Dark", pkg("papirus-icon-theme"))];
+        let theme = [item(
+            DepRole::Icons,
+            "Papirus-Dark",
+            pkg("papirus-icon-theme"),
+        )];
         let n = needs(&theme, &[], &no_standard);
         assert_eq!(n.len(), 1);
         assert!(!n[0].home);
@@ -1011,17 +1223,29 @@ mod tests {
         use crate::themes::{dep_home_source, HomeSource};
         assert!(matches!(
             dep_home_source(DepRole::Icons, "WhiteSur-Dark"),
-            Some(HomeSource::Ocs { content_id: "1405756", .. })
+            Some(HomeSource::Ocs {
+                content_id: "1405756",
+                ..
+            })
         ));
         assert!(matches!(
             dep_home_source(DepRole::Cursor, "WhiteSur-cursors"),
-            Some(HomeSource::Ocs { content_id: "1411743", .. })
+            Some(HomeSource::Ocs {
+                content_id: "1411743",
+                ..
+            })
         ));
         assert_eq!(dep_home_source(DepRole::Icons, "Papirus"), None);
         assert_eq!(dep_home_source(DepRole::Icons, "Unknown-Set"), None);
-        let done = [(DepRole::Icons, "WhiteSur-dark".to_string()), (DepRole::Cursor, "WhiteSur-Cursors".to_string())];
+        let done = [
+            (DepRole::Icons, "WhiteSur-dark".to_string()),
+            (DepRole::Cursor, "WhiteSur-Cursors".to_string()),
+        ];
         let text = downloaded_text("WhiteSur-Dark-nord", &done);
-        assert!(text.contains("WhiteSur-Dark-nord") && text.contains("WhiteSur-Cursors"), "{text}");
+        assert!(
+            text.contains("WhiteSur-Dark-nord") && text.contains("WhiteSur-Cursors"),
+            "{text}"
+        );
     }
 
     #[test]
@@ -1037,7 +1261,11 @@ mod tests {
     /// alive anyway.
     #[test]
     fn working_setting_gets_no_fallback() {
-        let theme = [item(DepRole::Icons, "WhiteSur-Dark", pkg("whitesur-icon-theme"))];
+        let theme = [item(
+            DepRole::Icons,
+            "WhiteSur-Dark",
+            pkg("whitesur-icon-theme"),
+        )];
         let setting = [item(DepRole::Icons, "Papirus", installed("Papirus"))];
         let n = needs(&theme, &setting, &|_| Some("menta".into()));
         assert_eq!(n.len(), 1);
@@ -1068,7 +1296,11 @@ mod tests {
     /// fallback is exactly that one, not the desktop's standard.
     #[test]
     fn theme_set_installed_is_preferred_fallback() {
-        let theme = [item(DepRole::Icons, "Papirus-Dark", installed("Papirus-Dark"))];
+        let theme = [item(
+            DepRole::Icons,
+            "Papirus-Dark",
+            installed("Papirus-Dark"),
+        )];
         let setting = [item(DepRole::Icons, "Gone", DepState::Missing)];
         let n = needs(&theme, &setting, &|_| Some("menta".into()));
         assert_eq!(n.len(), 1);
@@ -1104,19 +1336,31 @@ mod tests {
     #[test]
     fn watch_targets_cover_every_store() {
         let t = watch_targets("/h", "/h/.config/");
-        let has = |dir: &str, name: &str| t.iter().any(|w| w.dir == dir && w.names.iter().any(|n| n == name));
+        let has = |dir: &str, name: &str| {
+            t.iter()
+                .any(|w| w.dir == dir && w.names.iter().any(|n| n == name))
+        };
         assert!(has("/h/.config/dconf", "user"));
         assert!(has("/h/.config/glib-2.0/settings", "keyfile"));
         assert!(has("/h/.config", "kdeglobals"));
-        assert!(has("/h/.config/xfce4/xfconf/xfce-perchannel-xml", "xsettings.xml"));
+        assert!(has(
+            "/h/.config/xfce4/xfconf/xfce-perchannel-xml",
+            "xsettings.xml"
+        ));
         assert!(has("/h/.config/gtk-3.0", "settings.ini"));
         assert!(has("/h/.config/lxqt", "lxqt.conf"));
     }
 
     #[test]
     fn spelling_is_fixed_only_when_disk_differs() {
-        assert_eq!(spelling_fix("WhiteSur-Dark", Some("WhiteSur-dark")).as_deref(), Some("WhiteSur-dark"));
-        assert_eq!(spelling_fix("DMZ-White", Some("Vanilla-DMZ")).as_deref(), Some("Vanilla-DMZ"));
+        assert_eq!(
+            spelling_fix("WhiteSur-Dark", Some("WhiteSur-dark")).as_deref(),
+            Some("WhiteSur-dark")
+        );
+        assert_eq!(
+            spelling_fix("DMZ-White", Some("Vanilla-DMZ")).as_deref(),
+            Some("Vanilla-DMZ")
+        );
         assert_eq!(spelling_fix("Papirus", Some("Papirus")), None);
         assert_eq!(spelling_fix("Gone", None), None);
     }
@@ -1139,8 +1383,13 @@ mod tests {
     #[ignore]
     fn theme_watch_stand() {
         let home = std::env::var("HOME").unwrap_or_default();
-        let Ok(secs) = std::env::var("REXON_WATCH_STAND_SECS") else { return };
-        assert!(home.contains("deps-stand"), "стенд только во временном HOME, а не в {home}");
+        let Ok(secs) = std::env::var("REXON_WATCH_STAND_SECS") else {
+            return;
+        };
+        assert!(
+            home.contains("deps-stand"),
+            "стенд только во временном HOME, а не в {home}"
+        );
         let secs: u64 = secs.parse().unwrap_or(30);
         std::thread::spawn(|| watch_loop(0, 1000));
         std::thread::sleep(std::time::Duration::from_secs(secs));

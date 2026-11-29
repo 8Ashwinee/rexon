@@ -19,14 +19,14 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::appearance_cache;
-use crate::i18n::{fill, format_decimal, n_, tr, trc, trf};
 use crate::appearance_installer;
 use crate::categories;
+use crate::i18n::{fill, format_decimal, n_, tr, trc, trf};
 use crate::installed_scan;
+use crate::models::{CatalogSource, ThemeCategory, ThemeItem};
 use crate::ocs;
 use crate::ocs_store;
 use crate::translator;
-use crate::models::{CatalogSource, ThemeCategory, ThemeItem};
 use crate::ui_base;
 use crate::wallpaper_screens::WallpaperOrientation;
 
@@ -336,8 +336,11 @@ pub fn human_size_kib(kib: i64) -> String {
         // TRANSLATORS: file size in mebibytes, %1 is the number.
         fill(&trc("file size", "%1 MiB"), &[&one_decimal(kib_f / 1024.0)])
     } else {
-        // TRANSLATORS: file size in gibibytes, %1 is the number.
-        fill(&trc("file size", "%1 GiB"), &[&one_decimal(kib_f / (1024.0 * 1024.0))])
+        fill(
+            // TRANSLATORS: file size in gibibytes, %1 is the number.
+            &trc("file size", "%1 GiB"),
+            &[&one_decimal(kib_f / (1024.0 * 1024.0))],
+        )
     }
 }
 
@@ -832,7 +835,10 @@ pub struct LazyActiveMap<F: FnMut() -> Map<String, Value>> {
 
 impl<F: FnMut() -> Map<String, Value>> LazyActiveMap<F> {
     pub fn new(fetch: F) -> Self {
-        Self { fetch, cached: None }
+        Self {
+            fetch,
+            cached: None,
+        }
     }
 
     /// The active themes map; the first call fetches it.
@@ -903,7 +909,11 @@ pub fn stamp_installed_from_log<F: FnMut() -> Map<String, Value>>(
                     .collect()
             })
             .unwrap_or_default();
-        let on: Vec<&str> = if switch { cur.split('\n').map(str::trim).collect() } else { vec![cur.as_str()] };
+        let on: Vec<&str> = if switch {
+            cur.split('\n').map(str::trim).collect()
+        } else {
+            vec![cur.as_str()]
+        };
         it.applied = log_theme_names(&paths)
             .iter()
             .any(|n| on.contains(&n.trim().to_lowercase().as_str()));
@@ -1020,7 +1030,6 @@ pub fn mark_installed_live(home: &str, items: &mut [ThemeItem], ok: bool) {
         &mut active,
     );
 }
-
 
 // ═══════════════════════════════════════════════════════════════════════
 //  Preview loader: queue, priority, dedup and retries
@@ -1204,7 +1213,8 @@ impl PreviewQueue {
         }
         if let Some(local) = cached {
             if emit_cached && !low {
-                self.ready.push_back((content_id.to_string(), local.to_string()));
+                self.ready
+                    .push_back((content_id.to_string(), local.to_string()));
             }
             return;
         }
@@ -1228,7 +1238,11 @@ impl PreviewQueue {
             self.queue.push(job);
             return;
         }
-        let pos = self.queue.iter().position(|j| j.low).unwrap_or(self.queue.len());
+        let pos = self
+            .queue
+            .iter()
+            .position(|j| j.low)
+            .unwrap_or(self.queue.len());
         self.queue.insert(pos, job);
     }
 
@@ -1279,7 +1293,8 @@ impl PreviewQueue {
     pub fn succeeded(&mut self, content_id: &str, url: &str, low: bool, path: &str) {
         self.tries.remove(url);
         if !low {
-            self.ready.push_back((content_id.to_string(), path.to_string()));
+            self.ready
+                .push_back((content_id.to_string(), path.to_string()));
         }
     }
 
@@ -1293,7 +1308,10 @@ impl PreviewQueue {
         if !preview_retry_allowed(status, attempt) {
             self.tries.remove(url);
             let fatal = status.is_some_and(|c| PREVIEW_FATAL_HTTP.contains(&c));
-            return PreviewRetry::GiveUp { fatal, attempts: attempt };
+            return PreviewRetry::GiveUp {
+                fatal,
+                attempts: attempt,
+            };
         }
         self.tries.insert(url.to_string(), attempt + 1);
         PreviewRetry::Again {
@@ -1335,7 +1353,6 @@ impl PreviewQueue {
         !self.ready.is_empty()
     }
 }
-
 
 // ═══════════════════════════════════════════════════════════════════════
 //  Catalog state: what the tab shows and where it goes for data
@@ -1562,7 +1579,10 @@ impl CatalogView {
     /// Manager panel) has the "Login manager" block above it. On SteamOS the
     /// section is closed entirely, and there is no block.
     pub fn is_login_screen(&self) -> bool {
-        matches!(self.category.key.as_str(), "sddm" | categories::PLASMA_LOGIN_KEY) && !self.steamos_blocked()
+        matches!(
+            self.category.key.as_str(),
+            "sddm" | categories::PLASMA_LOGIN_KEY
+        ) && !self.steamos_blocked()
     }
 
     /// The "MATE panel" section is its own screen with layouts, not a shelf.
@@ -1745,7 +1765,10 @@ impl CatalogView {
     /// no packages in the AUR, and an "AUR" chip would lead to a shelf known
     /// to be empty.
     pub fn source_applicable(&self) -> bool {
-        let ocs = matches!(self.category.store, CatalogSource::Ocs(_) | CatalogSource::OcsShowcase);
+        let ocs = matches!(
+            self.category.store,
+            CatalogSource::Ocs(_) | CatalogSource::OcsShowcase
+        );
         !self.is_local() && ocs && self.source_keys().len() > 1
     }
 
@@ -1787,7 +1810,9 @@ impl CatalogView {
             CatalogSource::Spices(json) if !self.is_local() => Some(json.as_str()),
             // "GTK themes" and window frames: the Cinnamon Spices chip is chosen,
             // so the showcase is the site's themes selected by composition.
-            _ if self.spices_parts_mode() => crate::cinnamon_spices::type_for_key("theme").map(|t| t.json),
+            _ if self.spices_parts_mode() => {
+                crate::cinnamon_spices::type_for_key("theme").map(|t| t.json)
+            }
             _ => None,
         }
     }
@@ -1913,7 +1938,10 @@ impl CatalogView {
 
     /// What to show in the tab header in the current state.
     pub fn chrome(&self) -> Chrome {
-        if self.de_blocked() || self.steamos_blocked() || self.is_plasma_login() || self.is_mate_panel()
+        if self.de_blocked()
+            || self.steamos_blocked()
+            || self.is_plasma_login()
+            || self.is_mate_panel()
             || self.is_settings_panel()
         {
             // The section does not exist in this desktop (or is closed on SteamOS,
@@ -1927,7 +1955,10 @@ impl CatalogView {
             } else {
                 None
             };
-            return Chrome { caveat, ..Chrome::default() };
+            return Chrome {
+                caveat,
+                ..Chrome::default()
+            };
         }
         let local = self.is_local();
         // Under the "installed only" filter there is no store, and so no switch,
@@ -2112,7 +2143,11 @@ impl CatalogView {
         }
         // Installed items and the store in one request: the key carries both parts.
         if self.installed_view() {
-            return format!("combined:{}:{}", self.local_scan_which(), self.store_request_key());
+            return format!(
+                "combined:{}:{}",
+                self.local_scan_which(),
+                self.store_request_key()
+            );
         }
         self.store_request_key()
     }
@@ -2127,12 +2162,28 @@ impl CatalogView {
         }
         if let Some(json) = self.spices_json() {
             // Themes by composition: each section has its own showcase.
-            let json = if self.spices_parts_mode() { format!("{json}@{}", self.category.key) } else { json.to_string() };
-            return format!("spices:{json}:{}:{}:{}", self.page, self.active_sort(), self.query);
+            let json = if self.spices_parts_mode() {
+                format!("{json}@{}", self.category.key)
+            } else {
+                json.to_string()
+            };
+            return format!(
+                "spices:{json}:{}:{}:{}",
+                self.page,
+                self.active_sort(),
+                self.query
+            );
         }
         if self.wallhaven_mode() {
-            let orientation = self.active_orientation().map_or("", WallpaperOrientation::key);
-            return format!("wallhaven:{}:{}:{orientation}:{}", self.page, self.active_sort(), self.query);
+            let orientation = self
+                .active_orientation()
+                .map_or("", WallpaperOrientation::key);
+            return format!(
+                "wallhaven:{}:{}:{orientation}:{}",
+                self.page,
+                self.active_sort(),
+                self.query
+            );
         }
         // The Axon library is read by the source model, not the catalog: the key
         // is its own, so as not to merge with the KDE Store showcase of the same
@@ -2141,8 +2192,17 @@ impl CatalogView {
             return "axon".to_string();
         }
         if self.ego_mode() {
-            let only = if self.ego_compatible_only { "mine" } else { "all" };
-            return format!("ego:{only}:{}:{}:{}", self.page, self.active_sort(), self.query);
+            let only = if self.ego_compatible_only {
+                "mine"
+            } else {
+                "all"
+            };
+            return format!(
+                "ego:{only}:{}:{}:{}",
+                self.page,
+                self.active_sort(),
+                self.query
+            );
         }
         format!(
             "ocs:{}:{}:{}:{}",
@@ -2326,8 +2386,17 @@ pub struct AppliedRevertBanner {
 pub fn applied_when(applied_at: Option<&str>) -> Option<String> {
     let s = applied_at?;
     let b = s.as_bytes();
-    let digits = |r: std::ops::Range<usize>| b.get(r.clone()).is_some_and(|x| x.iter().all(u8::is_ascii_digit));
-    if !(digits(0..4) && b.get(4) == Some(&b'-') && digits(5..7) && digits(8..10) && digits(11..13) && digits(14..16)) {
+    let digits = |r: std::ops::Range<usize>| {
+        b.get(r.clone())
+            .is_some_and(|x| x.iter().all(u8::is_ascii_digit))
+    };
+    if !(digits(0..4)
+        && b.get(4) == Some(&b'-')
+        && digits(5..7)
+        && digits(8..10)
+        && digits(11..13)
+        && digits(14..16))
+    {
         return None;
     }
     Some(format!("{}.{}, {}", &s[8..10], &s[5..7], &s[11..16]))
@@ -2352,7 +2421,10 @@ pub fn applied_revert_banner(
 ) -> AppliedRevertBanner {
     let colors = cat_key == "colors";
     let applied = applied.filter(|a| !a.files.is_empty());
-    let hidden = AppliedRevertBanner { section: cat_key.to_string(), ..Default::default() };
+    let hidden = AppliedRevertBanner {
+        section: cat_key.to_string(),
+        ..Default::default()
+    };
     if colors && shell_revert_shown {
         return hidden;
     }
@@ -2390,12 +2462,21 @@ pub fn applied_revert_banner(
         ),
         None => return hidden,
     };
-    AppliedRevertBanner { visible: true, section: cat_key.to_string(), text, button }
+    AppliedRevertBanner {
+        visible: true,
+        section: cat_key.to_string(),
+        text,
+        button,
+    }
 }
 
 /// The result of "Restore as it was" by the "Apply" record
 /// (`revert_applied_at`): `(success, text for the person)`.
-pub fn applied_revert_outcome(theme: &str, result: &std::io::Result<Option<Vec<String>>>, home: &str) -> (bool, String) {
+pub fn applied_revert_outcome(
+    theme: &str,
+    result: &std::io::Result<Option<Vec<String>>>,
+    home: &str,
+) -> (bool, String) {
     match result {
         Ok(None) => (false, tr("There is nothing to return: Rexon has no saved copy for this section.")),
         Ok(Some(failed)) if failed.is_empty() => (
@@ -2467,7 +2548,12 @@ pub fn revert_applied_section(
     let memo = sp::read_layer_memo(palette);
     if section == "colors" && memo.has_changes() {
         let memo_file = sp::layer_memo_path(palette).to_string_lossy().into_owned();
-        let mine: BTreeSet<String> = memo.files.iter().map(|f| f.path.clone()).chain([memo_file]).collect();
+        let mine: BTreeSet<String> = memo
+            .files
+            .iter()
+            .map(|f| f.path.clone())
+            .chain([memo_file])
+            .collect();
         let msg = match sp::revert_scheme_layer(palette) {
             Ok(m) => m,
             Err(e) => return (false, trf("Could not return: %1", &[&e])),
@@ -2481,7 +2567,11 @@ pub fn revert_applied_section(
             other => applied_revert_outcome(&theme, &other, &palette.home),
         };
     }
-    applied_revert_outcome(&theme, &journal::revert_applied_at(rexon_dir, section), &palette.home)
+    applied_revert_outcome(
+        &theme,
+        &journal::revert_applied_at(rexon_dir, section),
+        &palette.home,
+    )
 }
 
 // ── Pages ──────────────────────────────────────────────────────────────
@@ -2612,7 +2702,11 @@ pub fn stream_page<T>(
         items.len() > size
     };
     items.truncate(size);
-    StreamPage { items, total, has_more }
+    StreamPage {
+        items,
+        total,
+        has_more,
+    }
 }
 
 /// The pages block for a filled-up stream ([`stream_page`]): "Forward" by
@@ -2643,7 +2737,11 @@ pub fn aur_page_range(len: usize, page: i64) -> std::ops::Range<usize> {
 
 /// The page a fresh AUR list lands on: never beyond the end.
 pub fn aur_clamp_page(len: usize, page: i64) -> i64 {
-    let last = if len == 0 { 0 } else { (len as i64 - 1) / PAGE_SIZE as i64 };
+    let last = if len == 0 {
+        0
+    } else {
+        (len as i64 - 1) / PAGE_SIZE as i64
+    };
     page.min(last.max(0)).max(0)
 }
 
@@ -2745,7 +2843,10 @@ pub fn local_scan_plan(which: &str) -> (String, String) {
         // A KDE section with an installed grid (global themes, Plasma styles,
         // colours, frames, icons, cursors, GTK, sounds): the same section scan,
         // current, own, system.
-        k if categories::KDE_INSTALLED_SECTIONS.iter().any(|(_, key)| *key == k) => {
+        k if categories::KDE_INSTALLED_SECTIONS
+            .iter()
+            .any(|(_, key)| *key == k) =>
+        {
             ("section".to_string(), k.to_string())
         }
         _ => (String::new(), String::new()),
@@ -2779,7 +2880,10 @@ pub fn has_installed_grid(key: &str) -> bool {
 /// The lock screen is not included: it has a grid only in full themes mode
 /// ([`CatalogView::has_installed_view`]).
 pub fn has_installed_grid_for(cat: &ThemeCategory) -> bool {
-    if cat.virtual_ || cat.key == "lockscreen" || categories::LOCAL_VIEW_KEYS.contains(&cat.key.as_str()) {
+    if cat.virtual_
+        || cat.key == "lockscreen"
+        || categories::LOCAL_VIEW_KEYS.contains(&cat.key.as_str())
+    {
         return false;
     }
     let has_store = !cat.local_only();
@@ -2811,7 +2915,8 @@ pub fn local_item_matches(item: &ThemeItem, query: &str) -> bool {
             continue;
         }
         let low = original.to_lowercase();
-        if low.contains(&q) || (!q_squeezed.is_empty() && squeeze_name(&low).contains(&q_squeezed)) {
+        if low.contains(&q) || (!q_squeezed.is_empty() && squeeze_name(&low).contains(&q_squeezed))
+        {
             return true;
         }
     }
@@ -2948,7 +3053,11 @@ fn prefetch_cat_id(view: &CatalogView, cat: &ThemeCategory) -> String {
 pub fn store_query(cat: &ThemeCategory, de: &str) -> String {
     match &cat.store {
         CatalogSource::OcsShowcase => categories::aggregate_query(de),
-        CatalogSource::Ocs(cats) => cats.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(","),
+        CatalogSource::Ocs(cats) => cats
+            .iter()
+            .map(|c| c.to_string())
+            .collect::<Vec<_>>()
+            .join(","),
         _ => String::new(),
     }
 }
@@ -2976,7 +3085,10 @@ fn steamos_closed(view: &CatalogView, cat: &ThemeCategory) -> bool {
 fn prefetchable(cat: &ThemeCategory) -> bool {
     !categories::LOCAL_VIEW_KEYS.contains(&cat.key.as_str())
         && cat.key != "lockscreen"
-        && matches!(cat.store, CatalogSource::Ocs(_) | CatalogSource::OcsShowcase)
+        && matches!(
+            cat.store,
+            CatalogSource::Ocs(_) | CatalogSource::OcsShowcase
+        )
 }
 
 /// Neighbours of the open section (N+1, then N+2…) worth warming up first.
@@ -3051,10 +3163,16 @@ pub fn initial_de(detected: &str, saved: &str, seen: &str) -> DeChoice {
         };
     }
     if !saved.is_empty() {
-        return DeChoice { de_id: saved.to_string(), remember: None };
+        return DeChoice {
+            de_id: saved.to_string(),
+            remember: None,
+        };
     }
     let de_id = if detected.is_empty() { "kde" } else { detected };
-    DeChoice { de_id: de_id.to_string(), remember: None }
+    DeChoice {
+        de_id: de_id.to_string(),
+        remember: None,
+    }
 }
 
 /// The "Detect automatically" item in the desktop choice.
@@ -3094,12 +3212,18 @@ pub fn de_picker_choices(selected: &str, detected: &str) -> Vec<(String, String)
         });
     for (id, name) in out.iter_mut() {
         if id == selected {
-            *name = trf("%1 (chosen manually, now %2)", &[&name.clone(), &session_name]);
+            *name = trf(
+                "%1 (chosen manually, now %2)",
+                &[&name.clone(), &session_name],
+            );
         }
     }
     out.insert(
         0,
-        (DE_AUTO_ID.to_string(), trf("Detect automatically (%1)", &[&session_name])),
+        (
+            DE_AUTO_ID.to_string(),
+            trf("Detect automatically (%1)", &[&session_name]),
+        ),
     );
     out
 }
@@ -3218,7 +3342,10 @@ pub fn looks_like_image(head: &[u8]) -> bool {
     }
     // SVG is text: skip whitespace and look at the root.
     let text = String::from_utf8_lossy(head);
-    let t = text.trim_start_matches('\u{feff}').trim_start().to_ascii_lowercase();
+    let t = text
+        .trim_start_matches('\u{feff}')
+        .trim_start()
+        .to_ascii_lowercase();
     if t.contains("<html") || t.starts_with("<!doctype html") {
         return false;
     }
@@ -3456,7 +3583,8 @@ fn switch_of_apply_kind(apply_kind: &str) -> Option<crate::de_apply::Button> {
 pub fn store_local_id(home: &Path, item: &ThemeItem, name: &str) -> Option<String> {
     let c = categories::category_by_id(home, item.category_id)?;
     let kind = c.apply_kind.trim();
-    (switch_of_apply_kind(kind).is_some() && !name.is_empty()).then(|| format!("local:{kind}:{name}"))
+    (switch_of_apply_kind(kind).is_some() && !name.is_empty())
+        .then(|| format!("local:{kind}:{name}"))
 }
 
 /// The name under which item `content_id` is on disk, from the install log:
@@ -3544,7 +3672,11 @@ pub fn detail_meta_line(author: &str, license: &str, updated: &str, version: &st
     let author = if author.is_empty() { "—" } else { author };
     let license = if license.is_empty() { "—" } else { license };
     let upd: String = updated.chars().take(10).collect();
-    let upd = if upd.is_empty() { "—".to_string() } else { upd };
+    let upd = if upd.is_empty() {
+        "—".to_string()
+    } else {
+        upd
+    };
     // ⚠️ Fix of the original (rule #16): it always prepended the letter "v",
     // while the store returns the version both as "5.0" and as "v5.0"; in
     // the second case the details printed "vv5.0".
@@ -3661,12 +3793,18 @@ pub fn card_star_glyph(rating_stars: Option<f64>) -> &'static str {
 
 /// The label with the download counter.
 pub fn detail_downloads_label(downloads: i64) -> String {
-    format!("{NBSP}{NBSP}{}", trf("⬇️ %1 downloads", &[&human_count(downloads)]))
+    format!(
+        "{NBSP}{NBSP}{}",
+        trf("⬇️ %1 downloads", &[&human_count(downloads)])
+    )
 }
 
 /// The "Category / Install path" label.
 pub fn detail_path_label(category_name: &str, install_path: &str) -> String {
-    trf("Category: %1\nInstalled to: %2", &[&category_name, &install_path])
+    trf(
+        "Category: %1\nInstalled to: %2",
+        &[&category_name, &install_path],
+    )
 }
 
 /// The placeholder when the item has no description at all.
@@ -3698,8 +3836,15 @@ pub fn comment_body_html(
     if !was_translated {
         return body.to_string();
     }
-    let label = if show_original { tr("🌐 translation") } else { tr("📄 original") };
-    format!("{body}{}", toggle_link(accent, &label, "9pt", "&nbsp;&nbsp;"))
+    let label = if show_original {
+        tr("🌐 translation")
+    } else {
+        tr("📄 original")
+    };
+    format!(
+        "{body}{}",
+        toggle_link(accent, &label, "9pt", "&nbsp;&nbsp;")
+    )
 }
 
 /// Store smileys as a character, not as a picture from the network.
@@ -3728,7 +3873,9 @@ pub fn inline_emoticons(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
     let mut rest = html;
     while let Some(start) = rest.find("<img") {
-        let Some(end_rel) = rest[start..].find('>') else { break };
+        let Some(end_rel) = rest[start..].find('>') else {
+            break;
+        };
         let end = start + end_rel + 1;
         let tag = &rest[start..end];
         out.push_str(&rest[..start]);
@@ -3791,7 +3938,11 @@ pub fn description_html(
 ) -> String {
     let body = if show_original { original } else { translated };
     let empty = no_description_html();
-    let body = if body.is_empty() { empty.as_str() } else { body };
+    let body = if body.is_empty() {
+        empty.as_str()
+    } else {
+        body
+    };
     // Whatever the store sent (HTML, Markdown, BBCode, plain text) → safe
     // markup: headings, lists, bold, links; no scripts and no pictures
     // loaded behind the person's back (`rich_text`).
@@ -4020,7 +4171,8 @@ impl CatalogRequests {
             *live = pending.generation;
             return FireOutcome::Deduplicated { key: pending.key };
         }
-        self.inflight.insert(pending.key.clone(), pending.generation);
+        self.inflight
+            .insert(pending.key.clone(), pending.generation);
         FireOutcome::Send {
             key: pending.key,
             generation: pending.generation,
@@ -4245,8 +4397,10 @@ pub fn scan_busy_status(which: &str) -> String {
 /// leak into the "System" section, and the person would take them for part
 /// of the distribution.
 pub fn status_system_scan_unavailable() -> String {
-    tr("⚠️ Couldn't tell where packages came from — system themes are hidden (so that \
-        AUR themes are not shown as system ones). Try again later.")
+    tr(
+        "⚠️ Couldn't tell where packages came from — system themes are hidden (so that \
+        AUR themes are not shown as system ones). Try again later.",
+    )
 }
 
 // ── Installation progress ──────────────────────────────────────────────
@@ -4534,16 +4688,32 @@ pub struct CardButton {
 /// are ordinary wishes.
 pub fn card_install_button(installed: bool, applied: bool, can_apply: bool) -> CardButton {
     if installed && applied {
-        return CardButton { text: tr("✅ Applied"), state: "applied", enabled: true };
+        return CardButton {
+            text: tr("✅ Applied"),
+            state: "applied",
+            enabled: true,
+        };
     }
     // As in KDE: an installed but not enabled theme gets "Apply".
     if installed && can_apply {
-        return CardButton { text: tr("🎨 Apply"), state: "true", enabled: true };
+        return CardButton {
+            text: tr("🎨 Apply"),
+            state: "true",
+            enabled: true,
+        };
     }
     if installed {
-        return CardButton { text: trc("theme", "✅ Installed"), state: "true", enabled: true };
+        return CardButton {
+            text: trc("theme", "✅ Installed"),
+            state: "true",
+            enabled: true,
+        };
     }
-    CardButton { text: tr("Install"), state: "false", enabled: true }
+    CardButton {
+        text: tr("Install"),
+        state: "false",
+        enabled: true,
+    }
 }
 
 /// The local tile button: the enabled theme shows a badge, the others an
@@ -4558,9 +4728,17 @@ pub fn card_local_button(local_kind: &str) -> CardButton {
         // (`#InstallBtn` without the `installed` property). The teal badge was
         // an invention of the port: screenshot measurement on 01.09.2026, fill
         // (43,129,126) versus (91,163,43) in the original.
-        CardButton { text: local_active_badge(), state: "false", enabled: false }
+        CardButton {
+            text: local_active_badge(),
+            state: "false",
+            enabled: false,
+        }
     } else {
-        CardButton { text: tr("🎨 Apply"), state: "false", enabled: true }
+        CardButton {
+            text: tr("🎨 Apply"),
+            state: "false",
+            enabled: true,
+        }
     }
 }
 
@@ -4592,10 +4770,26 @@ pub fn card_local_button_for(local_kind: &str, item_id: &str) -> CardButton {
 pub fn switch_button(button: crate::de_apply::Button, on: bool) -> CardButton {
     use crate::de_apply::Button;
     match button {
-        Button::Toggle if on => CardButton { text: tr("⏸️ Disable"), state: "true", enabled: true },
-        Button::Toggle => CardButton { text: tr("▶️ Enable"), state: "false", enabled: true },
-        Button::Run if on => CardButton { text: tr("⏹️ Stop"), state: "true", enabled: true },
-        Button::Run => CardButton { text: tr("▶️ Start"), state: "false", enabled: true },
+        Button::Toggle if on => CardButton {
+            text: tr("⏸️ Disable"),
+            state: "true",
+            enabled: true,
+        },
+        Button::Toggle => CardButton {
+            text: tr("▶️ Enable"),
+            state: "false",
+            enabled: true,
+        },
+        Button::Run if on => CardButton {
+            text: tr("⏹️ Stop"),
+            state: "true",
+            enabled: true,
+        },
+        Button::Run => CardButton {
+            text: tr("▶️ Start"),
+            state: "false",
+            enabled: true,
+        },
         Button::Apply => card_install_button(true, on, true),
     }
 }
@@ -4607,7 +4801,12 @@ pub fn switch_button(button: crate::de_apply::Button, on: bool) -> CardButton {
 /// now). Previously such a tile froze on "✅ Installed" after installation,
 /// and it was impossible to tell where to enable the widget (live check
 /// 15.11.2026). The rest is [`card_install_button`].
-pub fn card_store_button(installed: bool, on: bool, can_apply: bool, switch: Option<crate::de_apply::Button>) -> CardButton {
+pub fn card_store_button(
+    installed: bool,
+    on: bool,
+    can_apply: bool,
+    switch: Option<crate::de_apply::Button>,
+) -> CardButton {
     match switch {
         Some(button) if installed => switch_button(button, on),
         _ => card_install_button(installed, on, can_apply),
@@ -4616,11 +4815,20 @@ pub fn card_store_button(installed: bool, on: bool, can_apply: bool, switch: Opt
 
 /// The main button of a store item's details: the same states as on the
 /// tile ([`card_store_button`]).
-pub fn store_detail_button(installed: bool, on: bool, can_apply: bool, switch: Option<crate::de_apply::Button>) -> InstallButton {
+pub fn store_detail_button(
+    installed: bool,
+    on: bool,
+    can_apply: bool,
+    switch: Option<crate::de_apply::Button>,
+) -> InstallButton {
     match switch {
         Some(button) if installed => {
             let card = switch_button(button, on);
-            InstallButton { text: card.text, tooltip: String::new(), state: if on { "true" } else { "installed" } }
+            InstallButton {
+                text: card.text,
+                tooltip: String::new(),
+                state: if on { "true" } else { "installed" },
+            }
         }
         _ => install_button(installed, on, can_apply),
     }
@@ -4816,9 +5024,17 @@ pub fn control_colors(kind: &str) -> ControlSkin {
 /// The "Favourites" button: the label and the flag for the style sheet.
 pub fn favorite_button(on: bool) -> CardButton {
     if on {
-        CardButton { text: tr("⭐ Favorite"), state: "on", enabled: true }
+        CardButton {
+            text: tr("⭐ Favorite"),
+            state: "on",
+            enabled: true,
+        }
     } else {
-        CardButton { text: tr("☆ Favorite"), state: "off", enabled: true }
+        CardButton {
+            text: tr("☆ Favorite"),
+            state: "off",
+            enabled: true,
+        }
     }
 }
 
@@ -4838,7 +5054,11 @@ pub fn aur_out_of_date() -> String {
 /// composition.
 pub fn aur_meta_line(version: &str, out_of_date: bool) -> String {
     let ver = if version.is_empty() { "—" } else { version };
-    let ood = if out_of_date { aur_out_of_date() } else { String::new() };
+    let ood = if out_of_date {
+        aur_out_of_date()
+    } else {
+        String::new()
+    };
     format!("🛠️ AUR · {ver}{ood}")
 }
 
@@ -4869,7 +5089,9 @@ pub fn aur_mix_badge_tooltip() -> String {
 /// a text sample with it rather than showing the file as a picture.
 pub fn is_font_file(path: &str) -> bool {
     let p = path.to_ascii_lowercase();
-    [".ttf", ".otf", ".woff", ".woff2", ".ttc"].iter().any(|e| p.ends_with(e))
+    [".ttf", ".otf", ".woff", ".woff2", ".ttc"]
+        .iter()
+        .any(|e| p.ends_with(e))
 }
 
 /// The start of the file is a font (TrueType, OpenType, collection, WOFF).
@@ -4893,12 +5115,22 @@ pub fn aur_version_budget(text_width: i32, fixed_width: i32) -> i32 {
 /// The skeleton of the source line by which the Qt layer measures the width
 /// of the fixed part (the version itself is not in it).
 pub fn aur_meta_frame(out_of_date: bool) -> String {
-    format!("🛠️ AUR · {}", if out_of_date { aur_out_of_date() } else { String::new() })
+    format!(
+        "🛠️ AUR · {}",
+        if out_of_date {
+            aur_out_of_date()
+        } else {
+            String::new()
+        }
+    )
 }
 
 /// Tooltip of the source line.
 pub fn aur_version_tooltip(version: &str) -> String {
-    trf("Version: %1", &[&if version.is_empty() { "—" } else { version }])
+    trf(
+        "Version: %1",
+        &[&if version.is_empty() { "—" } else { version }],
+    )
 }
 
 /// The stats line of an AUR tile: votes · popularity · update date.
@@ -4922,7 +5154,11 @@ pub fn aur_stats_line(votes: i64, popularity: f64, updated_day: &str) -> String 
 
 /// Tooltip of the AUR tile stats line.
 pub fn aur_stats_tooltip(votes: i64, popularity: f64, updated_day: &str) -> String {
-    let upd = if updated_day.is_empty() { "—" } else { updated_day };
+    let upd = if updated_day.is_empty() {
+        "—"
+    } else {
+        updated_day
+    };
     trf(
         "👍 %1 votes · 📈 AUR popularity %2 · updated %3",
         &[&votes, &format_decimal(popularity, 2), &upd],
@@ -4979,7 +5215,11 @@ pub fn aur_install_button(installed: bool, can_install: bool) -> AurButton {
 /// The button while the package is being built.
 pub fn aur_busy_button(busy: bool) -> AurButton {
     if busy {
-        AurButton { text: tr("⏳ Building…"), enabled: false, tooltip: String::new() }
+        AurButton {
+            text: tr("⏳ Building…"),
+            enabled: false,
+            tooltip: String::new(),
+        }
     } else {
         AurButton {
             text: tr("Install"),
@@ -5184,8 +5424,10 @@ pub fn de_label() -> String {
 }
 /// Tooltip of the desktop choice.
 pub fn de_tooltip() -> String {
-    tr("The catalog shows themes for this desktop.\nIt is detected automatically \
-        from the current session.")
+    tr(
+        "The catalog shows themes for this desktop.\nIt is detected automatically \
+        from the current session.",
+    )
 }
 
 /// The catalog refresh button and its tooltip.
@@ -5193,7 +5435,6 @@ pub const REFRESH_BTN: &str = "🔄";
 pub fn refresh_tooltip() -> String {
     tr("Refresh catalog")
 }
-
 
 /// The "Settings" view button in the catalog section header
 /// ([`CatalogView::section_settings_panel`]) and its tooltips, per settings
@@ -5221,12 +5462,18 @@ pub fn desktop_effects_settings_tooltip() -> String {
 }
 /// The button tooltip for `panels` settings sections: one line per section.
 pub fn section_settings_tooltip(panels: &[&str]) -> String {
-    panels.iter().map(|p| section_settings_tooltip_one(p)).collect::<Vec<_>>().join("\n")
+    panels
+        .iter()
+        .map(|p| section_settings_tooltip_one(p))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 /// The explanation of the "Settings" tab frame `id` (`qt_settings::SECTIONS`):
 /// no second wording of the same thought is introduced.
 fn group_desc(id: &str) -> String {
-    crate::qt_settings::section_texts(id, "").map(|(_, desc)| desc).unwrap_or_default()
+    crate::qt_settings::section_texts(id, "")
+        .map(|(_, desc)| desc)
+        .unwrap_or_default()
 }
 fn section_settings_tooltip_one(panel: &str) -> String {
     match panel {
@@ -5255,9 +5502,11 @@ pub fn install_file_btn() -> String {
     tr("Install from File…")
 }
 pub fn install_file_tooltip() -> String {
-    tr("Install a theme that is already on this computer: an archive, a folder or \
+    tr(
+        "Install a theme that is already on this computer: an archive, a folder or \
         single files — fonts, cursors and icons from Windows, color schemes, wallpapers. \
-        Rexon recognizes the kind by the contents.")
+        Rexon recognizes the kind by the contents.",
+    )
 }
 /// The button's menu items: files or a folder.
 pub fn install_file_files_item() -> String {
@@ -5322,7 +5571,10 @@ pub fn source_chips_for(category_key: &str) -> Vec<Chip> {
 /// ([`source_keys_in`]).
 pub fn source_chips_in(category_key: &str, axon: bool) -> Vec<Chip> {
     let keys = source_keys_in(category_key, axon);
-    let mut chips: Vec<Chip> = source_chips().into_iter().filter(|c| keys.contains(&c.key)).collect();
+    let mut chips: Vec<Chip> = source_chips()
+        .into_iter()
+        .filter(|c| keys.contains(&c.key))
+        .collect();
     if keys.contains(&SOURCE_SPICES) && keys.len() > 1 {
         chips.push(Chip {
             key: SOURCE_SPICES,
@@ -5363,15 +5615,19 @@ pub fn lock_chips() -> Vec<Chip> {
         Chip {
             key: LOCK_MODE_THEMES,
             label: tr("🔒 Full Themes"),
-            tooltip: tr("Lock screen themes (the QML greeter) live inside Global Themes. \
+            tooltip: tr(
+                "Lock screen themes (the QML greeter) live inside Global Themes. \
                 Only the lock screen part is applied, not the whole theme. Not every \
-                Global Theme has its own lock screen — then the default look is used."),
+                Global Theme has its own lock screen — then the default look is used.",
+            ),
         },
         Chip {
             key: LOCK_MODE_WALLPAPER,
             label: tr("🖼️ Lock Screen Wallpaper"),
-            tooltip: tr("A picture as the lock screen background (thousands to choose \
-                from in the wallpaper catalog); the greeter stays the same."),
+            tooltip: tr(
+                "A picture as the lock screen background (thousands to choose \
+                from in the wallpaper catalog); the greeter stays the same.",
+            ),
         },
     ]
 }
@@ -5390,12 +5646,18 @@ pub const CURSOR_SIZE_KEYS: &[&str] = &["24", "32", "40", "48", "64", "96"];
 /// environment's native key, GTK, environment variables, the tiling
 /// compositor config.
 pub fn cursor_size_chips() -> Vec<Chip> {
-    let tooltip = tr("Pointer size in pixels. Rexon applies it to the cursor theme in use \
+    let tooltip = tr(
+        "Pointer size in pixels. Rexon applies it to the cursor theme in use \
         — in the desktop's own settings, GTK and Qt apps, and the config of \
-        sway, niri or Hyprland.");
+        sway, niri or Hyprland.",
+    );
     CURSOR_SIZE_KEYS
         .iter()
-        .map(|key| Chip { key, label: (*key).to_string(), tooltip: tooltip.clone() })
+        .map(|key| Chip {
+            key,
+            label: (*key).to_string(),
+            tooltip: tooltip.clone(),
+        })
         .collect()
 }
 
@@ -5450,12 +5712,18 @@ pub fn orientation_chips() -> Vec<Chip> {
     }];
     for o in WallpaperOrientation::ALL {
         let tooltip = match o {
-            WallpaperOrientation::Landscape => tr("Wallpapers wider than tall — for a regular monitor"),
+            WallpaperOrientation::Landscape => {
+                tr("Wallpapers wider than tall — for a regular monitor")
+            }
             WallpaperOrientation::Portrait => {
                 tr("Wallpapers taller than wide — for a screen turned upright or for a phone")
             }
         };
-        chips.push(Chip { key: o.key(), label: o.label(), tooltip });
+        chips.push(Chip {
+            key: o.key(),
+            label: o.label(),
+            tooltip,
+        });
     }
     chips
 }
@@ -5476,7 +5744,6 @@ pub fn shown_qt_styles(styles: &[String]) -> Vec<String> {
         .cloned()
         .collect()
 }
-
 
 // ── Overlay controls on top of the details picture ─────────────────────
 
@@ -5538,11 +5805,7 @@ pub fn zoom_frames<F: Fn(&str) -> bool>(
     if current.is_empty() || !exists(current) {
         return None;
     }
-    let paths: Vec<String> = loaded
-        .values()
-        .filter(|p| exists(p))
-        .cloned()
-        .collect();
+    let paths: Vec<String> = loaded.values().filter(|p| exists(p)).cloned().collect();
     match paths.iter().position(|p| p == current) {
         Some(i) => Some((paths, i)),
         None => Some((vec![current.to_string()], 0)),
@@ -5553,11 +5816,19 @@ pub fn zoom_frames<F: Fn(&str) -> bool>(
 /// full-size picture `big` ([`crate::models::ThemeItem::preview_big`]): the
 /// card shows the small one, the full-screen view the large one. Nothing
 /// changes when `big` is empty or not on disk.
-pub fn zoom_full_size<F: Fn(&str) -> bool>(paths: Vec<String>, small: &str, big: &str, exists: F) -> Vec<String> {
+pub fn zoom_full_size<F: Fn(&str) -> bool>(
+    paths: Vec<String>,
+    small: &str,
+    big: &str,
+    exists: F,
+) -> Vec<String> {
     if small.is_empty() || big.is_empty() || !exists(big) {
         return paths;
     }
-    paths.into_iter().map(|p| if p == small { big.to_string() } else { p }).collect()
+    paths
+        .into_iter()
+        .map(|p| if p == small { big.to_string() } else { p })
+        .collect()
 }
 
 /// The label of the local theme apply button after success.
@@ -5575,10 +5846,22 @@ mod tests {
         let small = "/t/contents/previews/preview.png";
         let big = "/t/contents/previews/fullscreenpreview.jpg";
         let paths = vec![small.to_string(), "/t/other.png".to_string()];
-        assert_eq!(super::zoom_full_size(paths.clone(), small, big, |_| true), vec![big.to_string(), "/t/other.png".to_string()]);
-        assert_eq!(super::zoom_full_size(paths.clone(), small, big, |p| p != big), paths);
-        assert_eq!(super::zoom_full_size(paths.clone(), small, "", |_| true), paths);
-        assert_eq!(super::zoom_full_size(paths.clone(), "", big, |_| true), paths);
+        assert_eq!(
+            super::zoom_full_size(paths.clone(), small, big, |_| true),
+            vec![big.to_string(), "/t/other.png".to_string()]
+        );
+        assert_eq!(
+            super::zoom_full_size(paths.clone(), small, big, |p| p != big),
+            paths
+        );
+        assert_eq!(
+            super::zoom_full_size(paths.clone(), small, "", |_| true),
+            paths
+        );
+        assert_eq!(
+            super::zoom_full_size(paths.clone(), "", big, |_| true),
+            paths
+        );
     }
 
     /// The file choice block: lines in the order given, the automatic one
@@ -5601,8 +5884,14 @@ mod tests {
         assert_eq!(rows[0]["chosen"], false);
         assert_eq!(rows[0]["meta"], human_size_kib(13));
         assert_eq!(rows[1]["chosen"], true);
-        assert_eq!(rows[1]["meta"], "2023-05-19", "размер неизвестен — только день");
-        let single = ThemeItem { download_links: vec![item.download_links[0].clone()], ..item };
+        assert_eq!(
+            rows[1]["meta"], "2023-05-19",
+            "размер неизвестен — только день"
+        );
+        let single = ThemeItem {
+            download_links: vec![item.download_links[0].clone()],
+            ..item
+        };
         assert_eq!(store_file_choices_json(&single), "[]");
     }
 
@@ -5622,11 +5911,19 @@ mod tests {
     #[test]
     fn every_emoticon_seen_in_the_store_has_a_character() {
         for (name, ch) in [
-            ("happy", "🙂"), ("wink", "😉"), ("cool", "😎"), ("ecstatic", "😄"),
-            ("tongue", "😛"), ("gah", "😩"), ("heart", "❤️"), ("sad", "🙁"),
+            ("happy", "🙂"),
+            ("wink", "😉"),
+            ("cool", "😎"),
+            ("ecstatic", "😄"),
+            ("tongue", "😛"),
+            ("gah", "😩"),
+            ("heart", "❤️"),
+            ("sad", "🙁"),
             ("kiss", "😘"),
         ] {
-            let tag = format!("<img src=\"https://www.opendesktop.org/media/emoticons/{name}.png\" alt=\"\" />");
+            let tag = format!(
+                "<img src=\"https://www.opendesktop.org/media/emoticons/{name}.png\" alt=\"\" />"
+            );
             assert_eq!(super::inline_emoticons(&tag), ch, "смайл {name}");
         }
     }
@@ -5696,7 +5993,10 @@ mod tests {
             let qss = suggestions_qss(&c);
             // Not a single colour outside the skin palette.
             assert!(!qss.contains("#aeb9c4"), "{id}");
-            assert!(qss.contains(&format!("background:{}", token(&c, "bg_secondary"))), "{id}");
+            assert!(
+                qss.contains(&format!("background:{}", token(&c, "bg_secondary"))),
+                "{id}"
+            );
         }
     }
 
@@ -5716,7 +6016,10 @@ mod tests {
     /// "Sounds" section; an id with `/` does not count as a theme.
     #[test]
     fn sound_preview_targets() {
-        assert_eq!(local_sound_theme("local:sounds:Ocean").as_deref(), Some("Ocean"));
+        assert_eq!(
+            local_sound_theme("local:sounds:Ocean").as_deref(),
+            Some("Ocean")
+        );
         assert_eq!(local_sound_theme("local:sounds:"), None);
         assert_eq!(local_sound_theme("local:sounds:../x/y"), None);
         assert_eq!(local_sound_theme("local:icons:Breeze"), None);
@@ -5725,11 +6028,23 @@ mod tests {
             .find(|c| c.key == "sounds")
             .unwrap();
         assert_eq!(sounds_cat.id, SOUND_CATEGORY_ID);
-        let store = ThemeItem { id: "2131512".into(), category_id: SOUND_CATEGORY_ID, ..Default::default() };
+        let store = ThemeItem {
+            id: "2131512".into(),
+            category_id: SOUND_CATEGORY_ID,
+            ..Default::default()
+        };
         assert!(is_store_sound_item(&store));
-        let local = ThemeItem { id: "local:sounds:Ocean".into(), category_id: SOUND_CATEGORY_ID, ..Default::default() };
+        let local = ThemeItem {
+            id: "local:sounds:Ocean".into(),
+            category_id: SOUND_CATEGORY_ID,
+            ..Default::default()
+        };
         assert!(!is_store_sound_item(&local));
-        let icons = ThemeItem { id: "1".into(), category_id: 132, ..Default::default() };
+        let icons = ThemeItem {
+            id: "1".into(),
+            category_id: 132,
+            ..Default::default()
+        };
         assert!(!is_store_sound_item(&icons));
         assert!(sound_store_progress(50, 200).contains("25"));
         assert!(sound_store_progress(3 * 1024 * 1024, 0).contains("3.0"));
@@ -5739,13 +6054,21 @@ mod tests {
     // ── "Restore as it was" after "Apply" ──
 
     fn revert_scratch(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("rexon-applied-revert-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "rexon-applied-revert-{name}-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
 
-    fn applied_rec(section: &str, theme: &str, at: Option<&str>, files: Vec<crate::install_journal::AppliedFile>) -> crate::install_journal::Applied {
+    fn applied_rec(
+        section: &str,
+        theme: &str,
+        at: Option<&str>,
+        files: Vec<crate::install_journal::AppliedFile>,
+    ) -> crate::install_journal::Applied {
         crate::install_journal::Applied {
             section: section.into(),
             theme: theme.into(),
@@ -5757,7 +6080,11 @@ mod tests {
     }
 
     fn file(path: &str) -> crate::install_journal::AppliedFile {
-        crate::install_journal::AppliedFile { path: path.into(), before: None, dir: false }
+        crate::install_journal::AppliedFile {
+            path: path.into(),
+            before: None,
+            dir: false,
+        }
     }
 
     /// The "what can be restored" model: the label names the theme and the
@@ -5766,27 +6093,47 @@ mod tests {
     /// while a layer note without a record does give one.
     #[test]
     fn applied_revert_banner_model() {
-        assert_eq!(applied_when(Some("2026-10-25T14:02:33")).as_deref(), Some("25.10, 14:02"));
+        assert_eq!(
+            applied_when(Some("2026-10-25T14:02:33")).as_deref(),
+            Some("25.10, 14:02")
+        );
         assert_eq!(applied_when(Some("вчера")), None);
         assert_eq!(applied_when(None), None);
 
-        let rec = applied_rec("icons", "Papirus", Some("2026-10-25T14:02:33"), vec![file("/x")]);
+        let rec = applied_rec(
+            "icons",
+            "Papirus",
+            Some("2026-10-25T14:02:33"),
+            vec![file("/x")],
+        );
         let b = applied_revert_banner("icons", Some(&rec), false, false);
         assert!(b.visible);
         assert_eq!(b.section, "icons");
         assert_eq!(b.button, "Return as It Was Before “Papirus” (25.10, 14:02)");
-        assert!(b.text.contains("Papirus") && b.text.contains("25.10, 14:02"), "{}", b.text);
+        assert!(
+            b.text.contains("Papirus") && b.text.contains("25.10, 14:02"),
+            "{}",
+            b.text
+        );
         // Another shell bar and the colours note do not concern icons.
         assert!(applied_revert_banner("icons", Some(&rec), true, true).visible);
 
         let no_time = applied_rec("icons", "Papirus", None, vec![file("/x")]);
-        assert_eq!(applied_revert_banner("icons", Some(&no_time), false, false).button, "Return as It Was Before “Papirus”");
+        assert_eq!(
+            applied_revert_banner("icons", Some(&no_time), false, false).button,
+            "Return as It Was Before “Papirus”"
+        );
 
         assert!(!applied_revert_banner("icons", None, false, false).visible);
         let empty = applied_rec("icons", "Papirus", None, Vec::new());
         assert!(!applied_revert_banner("icons", Some(&empty), false, false).visible);
 
-        let colors = applied_rec("colors", "Nord", Some("2026-10-25T09:05:00"), vec![file("/x")]);
+        let colors = applied_rec(
+            "colors",
+            "Nord",
+            Some("2026-10-25T09:05:00"),
+            vec![file("/x")],
+        );
         assert!(applied_revert_banner("colors", Some(&colors), true, false).visible);
         let shell = applied_revert_banner("colors", Some(&colors), true, true);
         assert!(!shell.visible, "у цветов кнопка уже есть на полосе шелла");
@@ -5802,16 +6149,30 @@ mod tests {
     fn applied_revert_outcome_texts() {
         let (ok, text) = applied_revert_outcome("Papirus", &Ok(Some(Vec::new())), "/home/u");
         assert!(ok && text.contains("Papirus"), "{text}");
-        let (ok, text) = applied_revert_outcome("Papirus", &Ok(Some(vec!["/home/u/.config/kdeglobals".into()])), "/home/u");
+        let (ok, text) = applied_revert_outcome(
+            "Papirus",
+            &Ok(Some(vec!["/home/u/.config/kdeglobals".into()])),
+            "/home/u",
+        );
         assert!(!ok);
-        assert!(text.contains("~/.config/kdeglobals") && text.contains("1 file"), "{text}");
+        assert!(
+            text.contains("~/.config/kdeglobals") && text.contains("1 file"),
+            "{text}"
+        );
         let (ok, _) = applied_revert_outcome("Papirus", &Ok(None), "/home/u");
         assert!(!ok);
         // Desktop settings get their own line, not "files".
-        let failed = vec!["/home/u/.config/kdeglobals".into(), "gsettings org.mate.interface gtk-theme".into(), "xfconf xsettings /Net/ThemeName".into()];
+        let failed = vec![
+            "/home/u/.config/kdeglobals".into(),
+            "gsettings org.mate.interface gtk-theme".into(),
+            "xfconf xsettings /Net/ThemeName".into(),
+        ];
         let (ok, text) = applied_revert_outcome("Papirus", &Ok(Some(failed)), "/home/u");
         assert!(!ok);
-        assert!(text.contains("1 file could not") && !text.contains("2 files"), "{text}");
+        assert!(
+            text.contains("1 file could not") && !text.contains("2 files"),
+            "{text}"
+        );
         assert!(text.contains("2 desktop settings could not be put back (org.mate.interface gtk-theme, xsettings /Net/ThemeName)"), "{text}");
     }
 
@@ -5839,7 +6200,11 @@ mod tests {
             "Papirus",
             Some("2026-10-25T14:02:33"),
             vec![
-                journal::AppliedFile { path: s(&ini), before: Some(s(&snap.join("0001"))), dir: false },
+                journal::AppliedFile {
+                    path: s(&ini),
+                    before: Some(s(&snap.join("0001"))),
+                    dir: false,
+                },
                 file(&s(&made)),
             ],
         );
@@ -5848,7 +6213,10 @@ mod tests {
         let view = journal::view_at(&rexon);
         assert!(applied_revert_banner("icons", view.applied.get("icons"), false, false).visible);
 
-        let palette = crate::shell_palette::PaletteHome { home: s(&home), ..Default::default() };
+        let palette = crate::shell_palette::PaletteHome {
+            home: s(&home),
+            ..Default::default()
+        };
         let (ok, text) = revert_applied_section(&rexon, &palette, "icons");
         assert!(ok, "{text}");
         assert_eq!(std::fs::read_to_string(&ini).unwrap(), "old\n");
@@ -5872,7 +6240,10 @@ mod tests {
             let dir = revert_scratch(if edited { "colors-edited" } else { "colors" });
             let home = dir.join("home");
             let s = |p: &std::path::Path| p.to_string_lossy().into_owned();
-            let palette = sp::PaletteHome { home: s(&home), ..Default::default() };
+            let palette = sp::PaletteHome {
+                home: s(&home),
+                ..Default::default()
+            };
             let rexon = home.join(".config/rexon");
             let own = home.join(".config/qt6ct/colors/Rexon.conf");
             let other = home.join(".config/gtk-3.0/gtk.css");
@@ -5904,9 +6275,21 @@ mod tests {
                 "Nord",
                 None,
                 vec![
-                    journal::AppliedFile { path: s(&memo_file), before: Some(s(&snap.join("0001"))), dir: false },
-                    journal::AppliedFile { path: s(&own), before: Some(s(&snap.join("0002"))), dir: false },
-                    journal::AppliedFile { path: s(&other), before: Some(s(&snap.join("0003"))), dir: false },
+                    journal::AppliedFile {
+                        path: s(&memo_file),
+                        before: Some(s(&snap.join("0001"))),
+                        dir: false,
+                    },
+                    journal::AppliedFile {
+                        path: s(&own),
+                        before: Some(s(&snap.join("0002"))),
+                        dir: false,
+                    },
+                    journal::AppliedFile {
+                        path: s(&other),
+                        before: Some(s(&snap.join("0003"))),
+                        dir: false,
+                    },
                 ],
             );
             rec.snapshot = s(&snap);
@@ -5915,11 +6298,23 @@ mod tests {
             let (ok, text) = revert_applied_section(&rexon, &palette, "colors");
             assert!(ok, "{text}");
             let want_own = if edited { "user" } else { "theirs" };
-            assert_eq!(std::fs::read_to_string(&own).unwrap(), want_own, "правка после Rexon не сбережена / не вернулось");
+            assert_eq!(
+                std::fs::read_to_string(&own).unwrap(),
+                want_own,
+                "правка после Rexon не сбережена / не вернулось"
+            );
             assert_eq!(std::fs::read_to_string(&other).unwrap(), "css-old");
             assert!(!memo_file.exists(), "памятка воскресла из снимка");
             assert!(journal::view_at(&rexon).applied.is_empty());
-            assert!(!applied_revert_banner("colors", None, sp::read_layer_memo(&palette).has_changes(), false).visible);
+            assert!(
+                !applied_revert_banner(
+                    "colors",
+                    None,
+                    sp::read_layer_memo(&palette).has_changes(),
+                    false
+                )
+                .visible
+            );
             let _ = std::fs::remove_dir_all(&dir);
         }
     }
@@ -5934,18 +6329,30 @@ mod held_notice_tests {
     #[test]
     fn reread_of_the_same_view_keeps_the_outcome() {
         let mut n = HeldNotice::default();
-        assert_eq!(n.over("local:global:", "Installed: 3".into(), false), "Installed: 3");
+        assert_eq!(
+            n.over("local:global:", "Installed: 3".into(), false),
+            "Installed: 3"
+        );
         let outcome = "⚠️ Theme applied, except: pointer — not in the repositories.";
         n.hold(outcome, "local:global:");
         assert!(n.is_held());
         assert_eq!(n.over("local:global:", "Loading…".into(), false), outcome);
-        assert_eq!(n.over("local:global:", "Installed: 3".into(), false), outcome);
+        assert_eq!(
+            n.over("local:global:", "Installed: 3".into(), false),
+            outcome
+        );
         // A second re-read (the "Refresh" button) does not lose it either.
-        assert_eq!(n.over("local:global:", "Installed: 3".into(), false), outcome);
+        assert_eq!(
+            n.over("local:global:", "Installed: 3".into(), false),
+            outcome
+        );
         // ✕: the line returns to the section's own counts.
         assert_eq!(n.dismiss(), "Installed: 3");
         assert!(!n.is_held());
-        assert_eq!(n.over("local:global:", "Installed: 4".into(), false), "Installed: 4");
+        assert_eq!(
+            n.over("local:global:", "Installed: 4".into(), false),
+            "Installed: 4"
+        );
     }
 
     #[test]
@@ -5955,12 +6362,18 @@ mod held_notice_tests {
         assert_eq!(n.over("local:icons:", "Loading…".into(), false), "Loading…");
         assert!(!n.is_held());
         // Coming back does not bring it back.
-        assert_eq!(n.over("local:global:", "Installed: 3".into(), false), "Installed: 3");
+        assert_eq!(
+            n.over("local:global:", "Installed: 3".into(), false),
+            "Installed: 3"
+        );
     }
 
     #[test]
     fn warnings_and_errors_survive_another_view() {
-        for text in ["⚠️ The theme was applied without the cursor: x. Your current cursor stays.", "❌ Failed: y"] {
+        for text in [
+            "⚠️ The theme was applied without the cursor: x. Your current cursor stays.",
+            "❌ Failed: y",
+        ] {
             let mut n = HeldNotice::default();
             n.hold(text, "local:global:");
             assert_eq!(n.over("local:icons:", "Loading…".into(), false), text);
@@ -5993,8 +6406,14 @@ mod grid_width_tests {
         assert_eq!((grid_columns(100), grid_cell_width(100)), (1, cell));
         assert_eq!((grid_columns(-5), grid_cell_width(-5)), (1, cell));
         // Exactly two tiles and a bit more: the remainder goes into width.
-        assert_eq!((grid_columns(2 * cell), grid_cell_width(2 * cell)), (2, cell));
-        assert_eq!((grid_columns(3 * cell - 1), grid_cell_width(3 * cell - 1)), (2, (3 * cell - 1) / 2));
+        assert_eq!(
+            (grid_columns(2 * cell), grid_cell_width(2 * cell)),
+            (2, cell)
+        );
+        assert_eq!(
+            (grid_columns(3 * cell - 1), grid_cell_width(3 * cell - 1)),
+            (2, (3 * cell - 1) / 2)
+        );
         // A full 1920 screen without the sidebar: a row without an empty strip.
         for usable in [500, 1100, 1586, 1904, 2540] {
             let (c, w) = (grid_columns(usable), grid_cell_width(usable));

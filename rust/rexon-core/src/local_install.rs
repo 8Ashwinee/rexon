@@ -72,8 +72,8 @@ pub const MAX_ENTRIES: u64 = 100_000;
 /// packages `.cmtp.7z` come this way too). Only the Windows cursor set importer
 /// understands RAR.
 pub const ARCHIVE_EXTS: &[&str] = &[
-    "zip", "tar", "tar.gz", "tgz", "tar.xz", "txz", "tar.bz2", "tbz2", "tbz", "tar.zst",
-    "tzst", "7z",
+    "zip", "tar", "tar.gz", "tgz", "tar.xz", "txz", "tar.bz2", "tbz2", "tbz", "tar.zst", "tzst",
+    "7z",
 ];
 
 // ============================================================================
@@ -125,7 +125,9 @@ pub fn ext_of(name: &str) -> String {
 /// a cursor, and a "picture.jpg" with a ZIP inside is an archive. The name helps
 /// where the format has no signature (`.colors`, `.kvconfig`, BDF/PFA fonts).
 pub fn sniff(name: &str, head: &[u8]) -> FileSort {
-    let at = |off: usize, sig: &[u8]| head.len() >= off + sig.len() && &head[off..off + sig.len()] == sig;
+    let at = |off: usize, sig: &[u8]| {
+        head.len() >= off + sig.len() && &head[off..off + sig.len()] == sig
+    };
     if at(0, b"PK\x03\x04") || at(0, b"PK\x05\x06") {
         return FileSort::Zip;
     }
@@ -172,7 +174,11 @@ pub fn sniff(name: &str, head: &[u8]) -> FileSort {
         let image_brand = [b"avif", b"avis", b"heic", b"heix", b"mif1", b"msf1"]
             .iter()
             .any(|b| at(8, *b));
-        return if image_brand { FileSort::Image } else { FileSort::Video };
+        return if image_brand {
+            FileSort::Image
+        } else {
+            FileSort::Video
+        };
     }
     if at(0, b"FWS") || at(0, b"CWS") || at(0, b"ZWS") {
         return FileSort::Flash;
@@ -289,7 +295,10 @@ fn is_incidental(name: &str) -> bool {
         || l.starts_with("license")
         || l.starts_with("licence")
         || l.starts_with("copying")
-        || matches!(ext.as_str(), "txt" | "md" | "html" | "htm" | "url" | "pdf" | "nfo" | "rtf" | "")
+        || matches!(
+            ext.as_str(),
+            "txt" | "md" | "html" | "htm" | "url" | "pdf" | "nfo" | "rtf" | ""
+        )
 }
 
 /// What lies in the unpacked contents (`extract_dir`) — a decision by
@@ -307,7 +316,9 @@ pub fn detect_tree(fs: &FsSnapshot, extract_dir: &str) -> Option<Found> {
     let sddm_meta = fs
         .read_text(&format!("{root}/metadata.desktop"))
         .is_some_and(|t| t.contains("[SddmGreeterTheme]"));
-    if sddm_meta || (fs.is_file(&format!("{root}/Main.qml")) && fs.is_file(&format!("{root}/theme.conf"))) {
+    if sddm_meta
+        || (fs.is_file(&format!("{root}/Main.qml")) && fs.is_file(&format!("{root}/theme.conf")))
+    {
         return sec("sddm");
     }
 
@@ -322,7 +333,11 @@ pub fn detect_tree(fs: &FsSnapshot, extract_dir: &str) -> Option<Found> {
             // are described the same way — the contents tell them apart.
             let images = fs.is_dir(&format!("{root}/contents/images"));
             let ui = fs.is_dir(&format!("{root}/contents/ui"));
-            return sec(if images && !ui { "wallpapers" } else { "wallpaper_plugins" });
+            return sec(if images && !ui {
+                "wallpapers"
+            } else {
+                "wallpaper_plugins"
+            });
         }
         "Wallpaper/Images" => return sec("wallpapers"),
         "KWin/Script" => return sec("kwinscripts"),
@@ -369,9 +384,13 @@ pub fn detect_tree(fs: &FsSnapshot, extract_dir: &str) -> Option<Found> {
     // A Conky theme package: widgets in hidden `.conky/` (`.Conky/`,
     // `.config/conky/`) — the file walk below does not look into hidden
     // directories; a `.cmtheme` widget set is Conky too.
-    let conky_pack = [extract_dir.trim_end_matches('/'), root.as_str()].iter().any(|base| {
-        crate::appearance_installer::CONKY_PACK_DIRS.iter().any(|d| fs.is_dir(&format!("{base}/{d}")))
-    });
+    let conky_pack = [extract_dir.trim_end_matches('/'), root.as_str()]
+        .iter()
+        .any(|base| {
+            crate::appearance_installer::CONKY_PACK_DIRS
+                .iter()
+                .any(|d| fs.is_dir(&format!("{base}/{d}")))
+        });
     if conky_pack {
         return sec("conky");
     }
@@ -395,7 +414,10 @@ pub fn detect_tree(fs: &FsSnapshot, extract_dir: &str) -> Option<Found> {
     if meaningful.is_empty() {
         return None;
     }
-    if meaningful.iter().all(|f| ext_is(f, crate::qt_settings::FONT_INSTALL_EXTS)) {
+    if meaningful
+        .iter()
+        .all(|f| ext_is(f, crate::qt_settings::FONT_INSTALL_EXTS))
+    {
         return Some(Found::Fonts);
     }
     let media = |f: &str| {
@@ -449,7 +471,9 @@ pub fn section_accepts(section: &str, found: &Found) -> bool {
 
 /// An environment section (XFWM4 borders, GNOME shell…)?
 fn is_de_section(key: &str) -> bool {
-    crate::categories::DE_SECTIONS.iter().any(|(_, k)| *k == key)
+    crate::categories::DE_SECTIONS
+        .iter()
+        .any(|(_, k)| *k == key)
 }
 
 /// Where to install what was found from section `section`.
@@ -475,7 +499,10 @@ pub fn place(section: &str, found: Option<&Found>) -> Option<Placement> {
         if section == "downloaded" {
             return None;
         }
-        return Some(Placement::Section { key: install_key(section), moved: false });
+        return Some(Placement::Section {
+            key: install_key(section),
+            moved: false,
+        });
     };
     // An environment section installs its own by itself: GNOME shell themes
     // and XFWM4 borders also have GTK signs, and a "move" to "GTK themes"
@@ -486,22 +513,30 @@ pub fn place(section: &str, found: Option<&Found>) -> Option<Placement> {
             _ => true,
         };
         if !foreign {
-            return Some(Placement::Section { key: section.to_string(), moved: false });
+            return Some(Placement::Section {
+                key: section.to_string(),
+                moved: false,
+            });
         }
     }
     let moved = !section_accepts(section, found);
     Some(match found {
         Found::Fonts => Placement::Fonts { moved },
         Found::WindowsCursors => Placement::WindowsCursors { moved },
-        Found::Media if section == "lockwallpaper" => {
-            Placement::Section { key: "lockwallpaper".into(), moved: false }
-        }
+        Found::Media if section == "lockwallpaper" => Placement::Section {
+            key: "lockwallpaper".into(),
+            moved: false,
+        },
         Found::Media => Placement::Library { moved },
         Found::Section(k) => {
             if is_root_section(k) && section != k {
                 return Some(Placement::OtherRootSection { key: k.clone() });
             }
-            let key = if moved { k.clone() } else { install_key_for(section, k) };
+            let key = if moved {
+                k.clone()
+            } else {
+                install_key_for(section, k)
+            };
             Placement::Section { key, moved }
         }
     })
@@ -549,7 +584,10 @@ fn masks(exts: &[&str]) -> Vec<String> {
 /// Extensions the section expects in the chooser dialog (besides archives and `.rxn`).
 fn section_exts(section: &str) -> Vec<&'static str> {
     let mut out: Vec<&'static str> = Vec::new();
-    let images: Vec<&'static str> = IMAGE_EXTS.iter().map(|e| e.trim_start_matches('.')).collect();
+    let images: Vec<&'static str> = IMAGE_EXTS
+        .iter()
+        .map(|e| e.trim_start_matches('.'))
+        .collect();
     match section {
         "fonts" => out.extend(crate::qt_settings::FONT_INSTALL_EXTS),
         "cursor" => out.extend(["cur", "ani", "inf", "crs", "curxptheme", "7z", "rar"]),
@@ -566,7 +604,15 @@ fn section_exts(section: &str) -> Vec<&'static str> {
         }
         "lockwallpaper" => out.extend(images),
         "downloaded" => {
-            for s in ["fonts", "cursor", "icons", "colors", "kvantum", "global", "wallpapers"] {
+            for s in [
+                "fonts",
+                "cursor",
+                "icons",
+                "colors",
+                "kvantum",
+                "global",
+                "wallpapers",
+            ] {
                 for e in section_exts(s) {
                     if !out.contains(&e) {
                         out.push(e);
@@ -648,14 +694,21 @@ pub struct LocalOutcome {
 /// Section name for the person by key (the key itself, if there is no such section).
 fn section_name(home: &Path, key: &str) -> String {
     crate::categories::get_category(home, key)
-        .or_else(|| crate::categories::categories(home).into_iter().find(|c| c.key == key))
+        .or_else(|| {
+            crate::categories::categories(home)
+                .into_iter()
+                .find(|c| c.key == key)
+        })
         .map(|c| c.name)
         .unwrap_or_else(|| key.to_string())
 }
 
 /// "X is a theme of another section: installed there".
 pub fn moved_note(file: &str, section: &str) -> String {
-    trf("“%1” is a theme for the “%2” section, so it was installed there.", &[&file, &section])
+    trf(
+        "“%1” is a theme for the “%2” section, so it was installed there.",
+        &[&file, &section],
+    )
 }
 
 /// A system theme from someone else's section.
@@ -701,8 +754,11 @@ pub fn links_dropped_note(n: usize) -> String {
 
 /// The wallpapers went into the library.
 pub fn library_added_message(names: &str) -> String {
-    // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
-    trf("Added to the 📚 Wallpaper Library (Settings → Wallpapers): %1", &[&names])
+    trf(
+        // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
+        "Added to the 📚 Wallpaper Library (Settings → Wallpapers): %1",
+        &[&names],
+    )
 }
 
 /// Where to apply what was installed, if the section itself shows a store.
@@ -734,7 +790,9 @@ pub fn open_section_btn(name: &str) -> String {
 fn read_head(path: &Path, n: usize) -> Vec<u8> {
     use std::io::Read as _;
     let mut buf = vec![0u8; n];
-    let Ok(mut f) = std::fs::File::open(path) else { return Vec::new() };
+    let Ok(mut f) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
     let mut got = 0;
     while got < n {
         match f.read(&mut buf[got..]) {
@@ -750,7 +808,10 @@ fn read_head(path: &Path, n: usize) -> Vec<u8> {
 /// A temporary directory under `base` (a name with a marker and a random tail).
 fn mkdtemp(base: &Path, prefix: &str) -> Result<PathBuf, String> {
     use std::time::{SystemTime, UNIX_EPOCH};
-    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
     for k in 0..64u32 {
         let p = base.join(format!("{prefix}{:x}{:x}{k}", std::process::id(), nanos));
         match std::fs::create_dir(&p) {
@@ -782,7 +843,11 @@ pub fn archive_budget(path: &Path, sort: FileSort) -> Option<(u64, u64)> {
         FileSort::Tar => {
             let report = crate::utils::run(
                 &crate::utils::RunSpec {
-                    argv: vec!["tar".into(), "-tvf".into(), path.to_string_lossy().into_owned()],
+                    argv: vec![
+                        "tar".into(),
+                        "-tvf".into(),
+                        path.to_string_lossy().into_owned(),
+                    ],
                     output: crate::utils::RunOutput::Capture,
                     timeout_secs: Some(120),
                     lang_c: true,
@@ -793,14 +858,20 @@ pub fn archive_budget(path: &Path, sort: FileSort) -> Option<(u64, u64)> {
             if report.returncode != Some(0) {
                 return None;
             }
-            Some(tar_listing_budget(&crate::utils::decode_text(&report.stdout)))
+            Some(tar_listing_budget(&crate::utils::decode_text(
+                &report.stdout,
+            )))
         }
         // bsdtar lists 7z in the same form as tar; 7-Zip in another, and
         // without bsdtar only unpacking (`sanitize_tree`) will check the limits.
         FileSort::SevenZip if crate::utils::which("bsdtar", None).is_some() => {
             let report = crate::utils::run(
                 &crate::utils::RunSpec {
-                    argv: vec!["bsdtar".into(), "-tvf".into(), path.to_string_lossy().into_owned()],
+                    argv: vec![
+                        "bsdtar".into(),
+                        "-tvf".into(),
+                        path.to_string_lossy().into_owned(),
+                    ],
                     output: crate::utils::RunOutput::Capture,
                     timeout_secs: Some(120),
                     lang_c: true,
@@ -811,7 +882,9 @@ pub fn archive_budget(path: &Path, sort: FileSort) -> Option<(u64, u64)> {
             if report.returncode != Some(0) {
                 return None;
             }
-            Some(tar_listing_budget(&crate::utils::decode_text(&report.stdout)))
+            Some(tar_listing_budget(&crate::utils::decode_text(
+                &report.stdout,
+            )))
         }
         _ => None,
     }
@@ -824,7 +897,11 @@ pub fn tar_listing_budget(listing: &str) -> (u64, u64) {
     let mut count = 0u64;
     for line in listing.lines().filter(|l| !l.trim().is_empty()) {
         count += 1;
-        let size = line.split_whitespace().nth(2).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+        let size = line
+            .split_whitespace()
+            .nth(2)
+            .and_then(|s| s.parse::<u64>().ok())
+            .unwrap_or(0);
         total = total.saturating_add(size);
     }
     (total, count)
@@ -841,7 +918,9 @@ pub fn link_escapes(root: &Path, link_dir: &Path, target: &Path) -> bool {
     if target.is_absolute() {
         return true;
     }
-    let Ok(rel_dir) = link_dir.strip_prefix(root) else { return true };
+    let Ok(rel_dir) = link_dir.strip_prefix(root) else {
+        return true;
+    };
     let mut depth: i64 = rel_dir.components().count() as i64;
     for c in target.components() {
         match c {
@@ -873,7 +952,9 @@ pub fn sanitize_tree(root: &Path) -> Result<Sanitized, String> {
         let rd = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         for entry in rd.flatten() {
             let path = entry.path();
-            let Ok(md) = std::fs::symlink_metadata(&path) else { continue };
+            let Ok(md) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
             st.entries += 1;
             if st.entries > MAX_ENTRIES {
                 return Err("entries".into());
@@ -917,7 +998,9 @@ pub fn stage_dir(src: &Path, dest: &Path) -> Result<Sanitized, String> {
         for entry in names {
             let path = entry.path();
             let to = dest.join(entry.file_name());
-            let Ok(md) = std::fs::symlink_metadata(&path) else { continue };
+            let Ok(md) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
             st.entries += 1;
             if st.entries > MAX_ENTRIES {
                 return Err("entries".into());
@@ -928,7 +1011,8 @@ pub fn stage_dir(src: &Path, dest: &Path) -> Result<Sanitized, String> {
                 if link_escapes(root, dir, &target) {
                     st.links_dropped += 1;
                 } else {
-                    std::os::unix::fs::symlink(&target, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+                    std::os::unix::fs::symlink(&target, &to)
+                        .map_err(|e| format!("{}: {e}", to.display()))?;
                 }
             } else if ft.is_dir() {
                 walk(root, &path, &to, st)?;
@@ -985,7 +1069,11 @@ fn read_cmd(argv: &[String], timeout: u64) -> String {
 /// fonts the caller refreshes once at the end).
 ///
 /// One door for the product: "Font management" in "Settings" uses it too.
-pub fn install_font_file(source: &str, data_home: &str, refresh: bool) -> crate::qt_settings::FontInstallOutcome {
+pub fn install_font_file(
+    source: &str,
+    data_home: &str,
+    refresh: bool,
+) -> crate::qt_settings::FontInstallOutcome {
     use crate::qt_settings as qs;
     let name = Path::new(source)
         .file_name()
@@ -1036,7 +1124,10 @@ pub fn install_font_file_shared_with(
     source: &str,
     fc_query: &dyn Fn(&str) -> String,
     read: &dyn Fn(&str) -> Option<Vec<u8>>,
-    run: &mut dyn FnMut(&crate::privilege::op::PrivOp, &[String]) -> Option<crate::system_exec::RunOut>,
+    run: &mut dyn FnMut(
+        &crate::privilege::op::PrivOp,
+        &[String],
+    ) -> Option<crate::system_exec::RunOut>,
 ) -> crate::qt_settings::FontInstallOutcome {
     use crate::privilege::op::{FontFile, LocalFile, PrivOp};
     use crate::qt_settings as qs;
@@ -1059,10 +1150,18 @@ pub fn install_font_file_shared_with(
         };
     }
     let op = PrivOp::FontInstall {
-        fonts: vec![FontFile { source: LocalFile { slot: 0, label: source.to_string() }, name: name.clone() }],
+        fonts: vec![FontFile {
+            source: LocalFile {
+                slot: 0,
+                label: source.to_string(),
+            },
+            name: name.clone(),
+        }],
     };
     let Some(out) = run(&op, &[source.to_string()]) else {
-        return qs::FontInstallOutcome::NotForAll(crate::privilege::client::ClientError::HelperMissing.human_text());
+        return qs::FontInstallOutcome::NotForAll(
+            crate::privilege::client::ClientError::HelperMissing.human_text(),
+        );
     };
     if out.returncode == Some(0) {
         return qs::FontInstallOutcome::InstalledForAll(families);
@@ -1093,7 +1192,11 @@ pub fn remove_shared_fonts_with(
     files: &[String],
     run: &mut dyn FnMut(&crate::privilege::op::PrivOp) -> Option<crate::system_exec::RunOut>,
 ) -> Result<(), String> {
-    let files: Vec<String> = files.iter().filter(|f| crate::qt_settings::font_file_is_shared(f)).cloned().collect();
+    let files: Vec<String> = files
+        .iter()
+        .filter(|f| crate::qt_settings::font_file_is_shared(f))
+        .cloned()
+        .collect();
     if files.is_empty() {
         return Err(crate::qt_settings::font_remove_status("", 0, 0));
     }
@@ -1104,13 +1207,20 @@ pub fn remove_shared_fonts_with(
     if out.returncode == Some(0) {
         return Ok(());
     }
-    let why = out.stderr.lines().map(str::trim).rfind(|l| !l.is_empty()).map(str::to_string);
+    let why = out
+        .stderr
+        .lines()
+        .map(str::trim)
+        .rfind(|l| !l.is_empty())
+        .map(str::to_string);
     Err(why.unwrap_or_else(|| tr("Some font files couldn't be removed.")))
 }
 
 /// [`remove_shared_fonts_with`] on the live machine.
 pub fn remove_shared_fonts(files: &[String]) -> Result<(), String> {
-    remove_shared_fonts_with(files, &mut |op| crate::privilege::run::run_live(op, &[], None, &mut |_| {}))
+    remove_shared_fonts_with(files, &mut |op| {
+        crate::privilege::run::run_live(op, &[], None, &mut |_| {})
+    })
 }
 
 /// A short name for messages.
@@ -1278,8 +1388,9 @@ impl LocalInstaller {
         // Windows formats — the importer (animated cursors, themes, icons).
         // An archive with a ready Xcursor theme inside is not a Windows set.
         let mut probe = crate::imp_live::LiveImpIo::new(None);
-        let windows = crate::importers::windows_theme_can_import(&mut probe, &path.to_string_lossy())
-            && !(sort == FileSort::Zip && zip_has_xcursor_theme(path));
+        let windows =
+            crate::importers::windows_theme_can_import(&mut probe, &path.to_string_lossy())
+                && !(sort == FileSort::Zip && zip_has_xcursor_theme(path));
         // A DreamScene clip (`.wmv`/`.mpg`/`.mpeg`) is also a video from the
         // general list, but it is still installed by the importer: it takes a
         // preview frame, which a plain addition to the library does not have.
@@ -1288,7 +1399,9 @@ impl LocalInstaller {
             return self.windows_file(path, &label);
         }
         match sort {
-            FileSort::Zip | FileSort::Tar | FileSort::SevenZip => self.staged(path, &label, Some(sort)),
+            FileSort::Zip | FileSort::Tar | FileSort::SevenZip => {
+                self.staged(path, &label, Some(sort))
+            }
             FileSort::Rar => self.fail(unsupported_archive_message(&label, "RAR")),
             FileSort::Font => {
                 self.font_files(&[path.to_path_buf()], &label);
@@ -1444,7 +1557,9 @@ impl LocalInstaller {
     }
 
     fn category(&self, key: &str) -> Option<ThemeCategory> {
-        crate::categories::categories(&self.home).into_iter().find(|c| c.key == key)
+        crate::categories::categories(&self.home)
+            .into_iter()
+            .find(|c| c.key == key)
     }
 
     /// An archive or folder: into a temporary directory, clean up, recognize, install.
@@ -1509,7 +1624,6 @@ impl LocalInstaller {
                     .collect();
                 self.font_files(&files, label);
                 self.note_moved(label, "fonts", moved);
-
             }
             Placement::Library { moved } => {
                 let media: Vec<String> = files_under(&fs, &extract.to_string_lossy())
@@ -1533,7 +1647,9 @@ impl LocalInstaller {
                 let item = local_item(&cat, label);
                 // The installer itself hands system kinds (SDDM, Plymouth) to the
                 // helper: unpacked under `/tmp`, as it requires.
-                let (ok, msg, _) = self.installer.install_extracted(&item, &extract.to_string_lossy());
+                let (ok, msg, _) = self
+                    .installer
+                    .install_extracted(&item, &extract.to_string_lossy());
                 if ok {
                     self.ok(msg);
                     self.note_moved(label, &key, moved);
@@ -1557,7 +1673,10 @@ impl LocalInstaller {
             e if e.is_empty() => stem.clone(),
             e => stem.trim_end_matches(&format!(".{e}")).to_string(),
         };
-        let source = crate::importers::CursorSource { name: stem, ..Default::default() };
+        let source = crate::importers::CursorSource {
+            name: stem,
+            ..Default::default()
+        };
         let root = find_content_root(&snapshot(dir), &dir.to_string_lossy());
         match crate::imp_live::import_windows_cursor_archive(Path::new(&root), &out, &source) {
             Ok(rxn) => {
@@ -1592,7 +1711,10 @@ impl LocalInstaller {
 
     /// A picture, video or Flash — as a package into the wallpaper library.
     fn library(&mut self, path: &Path, label: &str) {
-        let stem = label.rsplit_once('.').map(|(s, _)| s.to_string()).unwrap_or_else(|| label.to_string());
+        let stem = label
+            .rsplit_once('.')
+            .map(|(s, _)| s.to_string())
+            .unwrap_or_else(|| label.to_string());
         let id = format!("wallpaper-{}-{}", slug(&stem), fingerprint(path));
         let built = (|| -> Result<PathBuf, String> {
             let work = mkdtemp(&std::env::temp_dir(), "rexon-wp-")?;
@@ -1604,8 +1726,11 @@ impl LocalInstaller {
                 let _ = std::fs::copy(path, pack.join("preview.png"));
             }
             let manifest = library_manifest(&id, &stem, label);
-            std::fs::write(pack.join("manifest.json"), serde_json::to_string_pretty(&manifest).unwrap_or_default())
-                .map_err(|e| e.to_string())?;
+            std::fs::write(
+                pack.join("manifest.json"),
+                serde_json::to_string_pretty(&manifest).unwrap_or_default(),
+            )
+            .map_err(|e| e.to_string())?;
             let rxn = work.join(format!("{id}.rxn"));
             crate::ext_utils::pack_rxn(&pack, &rxn).map_err(|e| format!("{e:?}"))?;
             Ok(rxn)
@@ -1666,9 +1791,19 @@ fn installed_section(name: &str) -> Option<&'static str> {
         .into_values()
         .find(|e| e.source == journal::Source::Rxn && e.name == name)
         .map(|e| e.kind)?;
-    ["wallpapers", "icons", "cursor", "global", "sounds", "fonts", "gtk", "plasma", "colors"]
-        .into_iter()
-        .find(|key| crate::categories::category_kind(key) == Some(kind.as_str()))
+    [
+        "wallpapers",
+        "icons",
+        "cursor",
+        "global",
+        "sounds",
+        "fonts",
+        "gtk",
+        "plasma",
+        "colors",
+    ]
+    .into_iter()
+    .find(|key| crate::categories::category_kind(key) == Some(kind.as_str()))
 }
 
 /// A ZIP with `manifest.json` at the root is a Rexon package, even with a
@@ -1681,7 +1816,9 @@ fn zip_has_root_manifest(path: &Path) -> bool {
 /// Windows set, even if the original `.cur` files are attached next to it.
 fn zip_has_xcursor_theme(path: &Path) -> bool {
     zip_names(path).is_some_and(|names| {
-        names.iter().any(|n| n.starts_with("cursors/") || n.contains("/cursors/"))
+        names
+            .iter()
+            .any(|n| n.starts_with("cursors/") || n.contains("/cursors/"))
     })
 }
 
@@ -1692,7 +1829,11 @@ fn zip_names(path: &Path) -> Option<Vec<String>> {
 }
 
 /// Install what was chosen from section `section` — the entry point for the tab.
-pub fn live_install(paths: &[String], section: &str, log: Box<dyn FnMut(&str) + Send>) -> LocalOutcome {
+pub fn live_install(
+    paths: &[String],
+    section: &str,
+    log: Box<dyn FnMut(&str) + Send>,
+) -> LocalOutcome {
     LocalInstaller::new(section, log).run(paths)
 }
 
@@ -1713,14 +1854,29 @@ mod tests {
     fn sniff_reads_content_not_name() {
         assert_eq!(sniff("theme.jpg", b"PK\x03\x04rest"), FileSort::Zip);
         assert_eq!(sniff("x", b"\x1f\x8b\x08"), FileSort::Tar);
-        assert_eq!(sniff("Arial.bin", b"\x00\x01\x00\x00\x00\x10"), FileSort::Font);
+        assert_eq!(
+            sniff("Arial.bin", b"\x00\x01\x00\x00\x00\x10"),
+            FileSort::Font
+        );
         assert_eq!(sniff("a.otf", b"OTTO\x00"), FileSort::Font);
-        assert_eq!(sniff("busy", b"RIFF\x10\x00\x00\x00ACONanih"), FileSort::Ani);
-        assert_eq!(sniff("arrow.bin", b"\x00\x00\x02\x00\x01\x00"), FileSort::Cur);
+        assert_eq!(
+            sniff("busy", b"RIFF\x10\x00\x00\x00ACONanih"),
+            FileSort::Ani
+        );
+        assert_eq!(
+            sniff("arrow.bin", b"\x00\x00\x02\x00\x01\x00"),
+            FileSort::Cur
+        );
         assert_eq!(sniff("clip", b"\x00\x00\x00\x18ftypmp42"), FileSort::Video);
         assert_eq!(sniff("pic", b"\x00\x00\x00\x18ftypavif"), FileSort::Image);
-        assert_eq!(sniff("Breeze.colors", b"[General]\nName=Breeze\n"), FileSort::ColorScheme);
-        assert_eq!(sniff("noext", b"[ColorEffects:Disabled]\nColor=1"), FileSort::ColorScheme);
+        assert_eq!(
+            sniff("Breeze.colors", b"[General]\nName=Breeze\n"),
+            FileSort::ColorScheme
+        );
+        assert_eq!(
+            sniff("noext", b"[ColorEffects:Disabled]\nColor=1"),
+            FileSort::ColorScheme
+        );
         assert_eq!(sniff("t.kvconfig", b"[%General]\n"), FileSort::Kvantum);
         assert_eq!(sniff("readme.txt", b"hello"), FileSort::Other);
         assert_eq!(sniff("f.pcf.gz", b"\x1f\x8b\x08"), FileSort::Font);
@@ -1733,19 +1889,28 @@ mod tests {
             json!({"/x": ["Pack"], "/x/Pack": ["Bibata"], "/x/Pack/Bibata": ["cursors", "index.theme"], "/x/Pack/Bibata/cursors": []}),
             json!({"/x/Pack/Bibata/index.theme": "[Icon Theme]\nName=Bibata\n"}),
         );
-        assert_eq!(detect_tree(&cursor, "/x"), Some(Found::Section("cursor".into())));
+        assert_eq!(
+            detect_tree(&cursor, "/x"),
+            Some(Found::Section("cursor".into()))
+        );
 
         let icons = snap(
             json!({"/x": ["Papirus"], "/x/Papirus": ["apps", "index.theme"], "/x/Papirus/apps": []}),
             json!({"/x/Papirus/index.theme": "[Icon Theme]\nName=Papirus\n"}),
         );
-        assert_eq!(detect_tree(&icons, "/x"), Some(Found::Section("icons".into())));
+        assert_eq!(
+            detect_tree(&icons, "/x"),
+            Some(Found::Section("icons".into()))
+        );
 
         let lnf = snap(
             json!({"/x": ["org.foo"], "/x/org.foo": ["contents", "metadata.json"], "/x/org.foo/contents": []}),
             json!({"/x/org.foo/metadata.json": "{\"KPackageStructure\": \"Plasma/LookAndFeel\"}"}),
         );
-        assert_eq!(detect_tree(&lnf, "/x"), Some(Found::Section("global".into())));
+        assert_eq!(
+            detect_tree(&lnf, "/x"),
+            Some(Found::Section("global".into()))
+        );
 
         let fonts = snap(
             json!({"/x": ["a.ttf", "b.otf", "README.txt"]}),
@@ -1759,13 +1924,28 @@ mod tests {
         );
         assert_eq!(detect_tree(&win, "/x"), Some(Found::WindowsCursors));
 
-        let plymouth = snap(json!({"/x": ["t"], "/x/t": ["t.plymouth", "t.script"]}), json!({"/x/t/t.plymouth": "", "/x/t/t.script": ""}));
-        assert_eq!(detect_tree(&plymouth, "/x"), Some(Found::Section("plymouth".into())));
+        let plymouth = snap(
+            json!({"/x": ["t"], "/x/t": ["t.plymouth", "t.script"]}),
+            json!({"/x/t/t.plymouth": "", "/x/t/t.script": ""}),
+        );
+        assert_eq!(
+            detect_tree(&plymouth, "/x"),
+            Some(Found::Section("plymouth".into()))
+        );
 
-        let colors = snap(json!({"/x": ["A.colors", "B.colors"]}), json!({"/x/A.colors": "", "/x/B.colors": ""}));
-        assert_eq!(detect_tree(&colors, "/x"), Some(Found::Section("colors".into())));
+        let colors = snap(
+            json!({"/x": ["A.colors", "B.colors"]}),
+            json!({"/x/A.colors": "", "/x/B.colors": ""}),
+        );
+        assert_eq!(
+            detect_tree(&colors, "/x"),
+            Some(Found::Section("colors".into()))
+        );
 
-        let media = snap(json!({"/x": ["a.jpg", "b.mp4"]}), json!({"/x/a.jpg": "", "/x/b.mp4": ""}));
+        let media = snap(
+            json!({"/x": ["a.jpg", "b.mp4"]}),
+            json!({"/x/a.jpg": "", "/x/b.mp4": ""}),
+        );
         assert_eq!(detect_tree(&media, "/x"), Some(Found::Media));
 
         let junk = snap(json!({"/x": ["notes.odt"]}), json!({"/x/notes.odt": ""}));
@@ -1776,45 +1956,127 @@ mod tests {
             json!({"/x": [".conky"], "/x/.conky": ["Gotham"], "/x/.conky/Gotham": ["Gotham"]}),
             json!({"/x/.conky/Gotham/Gotham": ""}),
         );
-        assert_eq!(detect_tree(&cmtp, "/x"), Some(Found::Section("conky".into())));
-        let set = snap(json!({"/x": ["Set"], "/x/Set": ["Set.cmtheme", "a"]}), json!({"/x/Set/Set.cmtheme": "", "/x/Set/a": ""}));
-        assert_eq!(detect_tree(&set, "/x"), Some(Found::Section("conky".into())));
+        assert_eq!(
+            detect_tree(&cmtp, "/x"),
+            Some(Found::Section("conky".into()))
+        );
+        let set = snap(
+            json!({"/x": ["Set"], "/x/Set": ["Set.cmtheme", "a"]}),
+            json!({"/x/Set/Set.cmtheme": "", "/x/Set/a": ""}),
+        );
+        assert_eq!(
+            detect_tree(&set, "/x"),
+            Some(Found::Section("conky".into()))
+        );
     }
 
     #[test]
     fn placement_follows_section_rules() {
         let sec = |k: &str| Found::Section(k.to_string());
         // Our own — into our own section.
-        assert_eq!(place("icons", Some(&sec("icons"))), Some(Placement::Section { key: "icons".into(), moved: false }));
+        assert_eq!(
+            place("icons", Some(&sec("icons"))),
+            Some(Placement::Section {
+                key: "icons".into(),
+                moved: false
+            })
+        );
         // Cursors installed from "Icons" go to "Cursors".
-        assert_eq!(place("icons", Some(&sec("cursor"))), Some(Placement::Section { key: "cursor".into(), moved: true }));
+        assert_eq!(
+            place("icons", Some(&sec("cursor"))),
+            Some(Placement::Section {
+                key: "cursor".into(),
+                moved: true
+            })
+        );
         // The splash screen installs a Look-and-Feel package by its own category.
-        assert_eq!(place("splash", Some(&sec("global"))), Some(Placement::Section { key: "splash".into(), moved: false }));
+        assert_eq!(
+            place("splash", Some(&sec("global"))),
+            Some(Placement::Section {
+                key: "splash".into(),
+                moved: false
+            })
+        );
         // Kvantum from "Application style".
-        assert_eq!(place("widgetstyle", Some(&sec("kvantum"))), Some(Placement::Section { key: "kvantum".into(), moved: false }));
+        assert_eq!(
+            place("widgetstyle", Some(&sec("kvantum"))),
+            Some(Placement::Section {
+                key: "kvantum".into(),
+                moved: false
+            })
+        );
         // A system theme from someone else's section is not installed.
-        assert_eq!(place("global", Some(&sec("sddm"))), Some(Placement::OtherRootSection { key: "sddm".into() }));
-        assert_eq!(place("downloaded", Some(&sec("plymouth"))), Some(Placement::OtherRootSection { key: "plymouth".into() }));
-        assert_eq!(place("sddm", Some(&sec("sddm"))), Some(Placement::Section { key: "sddm".into(), moved: false }));
+        assert_eq!(
+            place("global", Some(&sec("sddm"))),
+            Some(Placement::OtherRootSection { key: "sddm".into() })
+        );
+        assert_eq!(
+            place("downloaded", Some(&sec("plymouth"))),
+            Some(Placement::OtherRootSection {
+                key: "plymouth".into()
+            })
+        );
+        assert_eq!(
+            place("sddm", Some(&sec("sddm"))),
+            Some(Placement::Section {
+                key: "sddm".into(),
+                moved: false
+            })
+        );
         // A GNOME shell theme looks like GTK — the environment section does not give it away.
-        assert_eq!(place("gnomeshell", Some(&sec("gtk"))), Some(Placement::Section { key: "gnomeshell".into(), moved: false }));
+        assert_eq!(
+            place("gnomeshell", Some(&sec("gtk"))),
+            Some(Placement::Section {
+                key: "gnomeshell".into(),
+                moved: false
+            })
+        );
         // Not recognized: the section installs by its own rule, "Downloaded" does not.
-        assert_eq!(place("gtk", None), Some(Placement::Section { key: "gtk".into(), moved: false }));
+        assert_eq!(
+            place("gtk", None),
+            Some(Placement::Section {
+                key: "gtk".into(),
+                moved: false
+            })
+        );
         assert_eq!(place("downloaded", None), None);
         // Wallpapers and fonts.
-        assert_eq!(place("wallpapers", Some(&Found::Media)), Some(Placement::Library { moved: false }));
-        assert_eq!(place("lockwallpaper", Some(&Found::Media)), Some(Placement::Section { key: "lockwallpaper".into(), moved: false }));
-        assert_eq!(place("colors", Some(&Found::Fonts)), Some(Placement::Fonts { moved: true }));
-        assert_eq!(place("cursor", Some(&Found::WindowsCursors)), Some(Placement::WindowsCursors { moved: false }));
+        assert_eq!(
+            place("wallpapers", Some(&Found::Media)),
+            Some(Placement::Library { moved: false })
+        );
+        assert_eq!(
+            place("lockwallpaper", Some(&Found::Media)),
+            Some(Placement::Section {
+                key: "lockwallpaper".into(),
+                moved: false
+            })
+        );
+        assert_eq!(
+            place("colors", Some(&Found::Fonts)),
+            Some(Placement::Fonts { moved: true })
+        );
+        assert_eq!(
+            place("cursor", Some(&Found::WindowsCursors)),
+            Some(Placement::WindowsCursors { moved: false })
+        );
     }
 
     #[test]
     fn links_out_of_the_theme_are_caught() {
         let root = Path::new("/s");
-        assert!(link_escapes(root, Path::new("/s/a"), Path::new("/etc/passwd")));
+        assert!(link_escapes(
+            root,
+            Path::new("/s/a"),
+            Path::new("/etc/passwd")
+        ));
         assert!(link_escapes(root, Path::new("/s/a"), Path::new("../../x")));
         assert!(!link_escapes(root, Path::new("/s/a"), Path::new("../b/c")));
-        assert!(!link_escapes(root, Path::new("/s/a/b"), Path::new("left_ptr")));
+        assert!(!link_escapes(
+            root,
+            Path::new("/s/a/b"),
+            Path::new("left_ptr")
+        ));
     }
 
     #[test]
@@ -1830,7 +2092,10 @@ mod tests {
 
     #[test]
     fn file_urls_become_paths() {
-        assert_eq!(file_url_to_path("file:///home/u/%D0%A8%D1%80%D0%B8%D1%84%D1%82.ttf"), "/home/u/Шрифт.ttf");
+        assert_eq!(
+            file_url_to_path("file:///home/u/%D0%A8%D1%80%D0%B8%D1%84%D1%82.ttf"),
+            "/home/u/Шрифт.ttf"
+        );
         assert_eq!(file_url_to_path("file:///a%20b/c"), "/a b/c");
         assert_eq!(file_url_to_path("/plain/path"), "/plain/path");
         assert_eq!(busy_label(&["file:///a/b%20c.zip".into()]), "b c.zip");
@@ -1867,7 +2132,13 @@ mod tests {
         let home = base.join("home");
         std::fs::create_dir_all(&home).expect("дом");
         let out = std::process::Command::new(std::env::current_exe().expect("путь бинаря"))
-            .args(["--exact", "local_install::tests::e2e_child", "--ignored", "--test-threads=1", "--nocapture"])
+            .args([
+                "--exact",
+                "local_install::tests::e2e_child",
+                "--ignored",
+                "--test-threads=1",
+                "--nocapture",
+            ])
             .env_clear()
             .env("PATH", std::env::var("PATH").unwrap_or_default())
             .env("HOME", &home)
@@ -1892,7 +2163,10 @@ mod tests {
     }
 
     fn system_font() -> Option<PathBuf> {
-        let out = read_cmd(&["fc-list".into(), "--format".into(), "%{file}\n".into()], 10);
+        let out = read_cmd(
+            &["fc-list".into(), "--format".into(), "%{file}\n".into()],
+            10,
+        );
         out.lines()
             .map(PathBuf::from)
             .find(|p| p.extension().is_some_and(|e| e == "ttf") && p.is_file())
@@ -1963,7 +2237,10 @@ mod tests {
             let r = live_install(&[url], "fonts", quiet());
             eprintln!("шрифт: {r:?}");
             assert!(r.ok, "шрифт: {r:?}");
-            assert!(share.join("fonts/Мой шрифт.ttf").is_file(), "шрифт не лёг в fonts");
+            assert!(
+                share.join("fonts/Мой шрифт.ttf").is_file(),
+                "шрифт не лёг в fonts"
+            );
         } else {
             eprintln!("НЕ ПРОВЕРЕНО: в системе нет ни одного .ttf");
         }
@@ -1987,7 +2264,11 @@ mod tests {
         let animated = [left_ptr, wait]
             .iter()
             .filter(|p| p.exists())
-            .map(|p| crate::wincursor::read_xcursor(&std::fs::read(p).unwrap()).map(|v| v.len()).unwrap_or(0))
+            .map(|p| {
+                crate::wincursor::read_xcursor(&std::fs::read(p).unwrap())
+                    .map(|v| v.len())
+                    .unwrap_or(0)
+            })
             .max()
             .unwrap_or(0);
         eprintln!("тема курсоров {theme:?}, кадров {animated}");
@@ -1996,13 +2277,23 @@ mod tests {
         // 3. An icon archive (.tar.gz) with a wrapper and a link leading outside.
         let pack = input.join("icons-src/Wrapper/MyIcons");
         std::fs::create_dir_all(pack.join("apps/48")).unwrap();
-        std::fs::write(pack.join("index.theme"), "[Icon Theme]\nName=MyIcons\nDirectories=apps/48\n").unwrap();
+        std::fs::write(
+            pack.join("index.theme"),
+            "[Icon Theme]\nName=MyIcons\nDirectories=apps/48\n",
+        )
+        .unwrap();
         std::fs::write(pack.join("apps/48/foo.svg"), "<svg/>").unwrap();
         std::os::unix::fs::symlink("foo.svg", pack.join("apps/48/bar.svg")).unwrap();
         std::os::unix::fs::symlink("/etc/passwd", pack.join("apps/48/evil.svg")).unwrap();
         let tgz = input.join("MyIcons.tar.gz");
         let st = std::process::Command::new("tar")
-            .args(["-czf", &tgz.to_string_lossy(), "-C", &input.join("icons-src").to_string_lossy(), "Wrapper"])
+            .args([
+                "-czf",
+                &tgz.to_string_lossy(),
+                "-C",
+                &input.join("icons-src").to_string_lossy(),
+                "Wrapper",
+            ])
             .status()
             .unwrap();
         assert!(st.success());
@@ -2011,19 +2302,35 @@ mod tests {
         assert!(r.ok, "значки: {r:?}");
         let dest = icons.join("MyIcons");
         assert!(dest.join("index.theme").is_file(), "{r:?}");
-        assert!(std::fs::symlink_metadata(dest.join("apps/48/bar.svg")).is_ok(), "ссылка внутри темы потеряна");
-        assert!(std::fs::symlink_metadata(dest.join("apps/48/evil.svg")).is_err(), "ссылка наружу доехала");
-        assert!(r.message.contains('1'), "нет заметки о выброшенной ссылке: {r:?}");
+        assert!(
+            std::fs::symlink_metadata(dest.join("apps/48/bar.svg")).is_ok(),
+            "ссылка внутри темы потеряна"
+        );
+        assert!(
+            std::fs::symlink_metadata(dest.join("apps/48/evil.svg")).is_err(),
+            "ссылка наружу доехала"
+        );
+        assert!(
+            r.message.contains('1'),
+            "нет заметки о выброшенной ссылке: {r:?}"
+        );
         // A KDE section shows what is installed by itself: re-read it, without
         // a hint about "Downloaded".
         assert!(r.open_key.is_empty(), "{r:?}");
         assert!(r.reload, "{r:?}");
-        assert!(!r.message.contains(&section_name(&home, "downloaded")), "{r:?}");
+        assert!(
+            !r.message.contains(&section_name(&home, "downloaded")),
+            "{r:?}"
+        );
 
         // 4. A color scheme as a single file from "Downloaded".
         let colors = input.join("Ocean.colors");
         std::fs::write(&colors, "[ColorEffects:Disabled]\nColor=56,56,56\n[Colors:Window]\nBackgroundNormal=1,2,3\n[General]\nName=Ocean\n").unwrap();
-        let r = live_install(&[colors.to_string_lossy().into_owned()], "downloaded", quiet());
+        let r = live_install(
+            &[colors.to_string_lossy().into_owned()],
+            "downloaded",
+            quiet(),
+        );
         eprintln!("цвета: {r:?}");
         assert!(r.ok, "цвета: {r:?}");
         assert!(share.join("color-schemes/Ocean.colors").is_file());
@@ -2036,7 +2343,10 @@ mod tests {
         let mp4 = input.join("clip.mp4");
         std::fs::write(&mp4, b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00").unwrap();
         let r = live_install(
-            &[png.to_string_lossy().into_owned(), mp4.to_string_lossy().into_owned()],
+            &[
+                png.to_string_lossy().into_owned(),
+                mp4.to_string_lossy().into_owned(),
+            ],
             "wallpapers",
             quiet(),
         );
@@ -2046,7 +2356,10 @@ mod tests {
             &crate::qt_extensions::extensions_dir().to_string_lossy(),
         );
         let formats: Vec<&str> = lib.iter().map(|w| w.format.as_str()).collect();
-        assert!(formats.contains(&"static") && formats.contains(&"video"), "библиотека: {lib:?}");
+        assert!(
+            formats.contains(&"static") && formats.contains(&"video"),
+            "библиотека: {lib:?}"
+        );
         // The same picture again — "already installed", not a second package.
         let again = live_install(&[png.to_string_lossy().into_owned()], "wallpapers", quiet());
         assert!(!again.ok);
@@ -2054,7 +2367,11 @@ mod tests {
         // 6. A system theme from someone else's section is not installed.
         let ply = input.join("ply/MyBoot");
         std::fs::create_dir_all(&ply).unwrap();
-        std::fs::write(ply.join("MyBoot.plymouth"), "[Plymouth Theme]\nName=MyBoot\n").unwrap();
+        std::fs::write(
+            ply.join("MyBoot.plymouth"),
+            "[Plymouth Theme]\nName=MyBoot\n",
+        )
+        .unwrap();
         let r = live_install(&[ply.to_string_lossy().into_owned()], "global", quiet());
         assert!(!r.ok);
         assert_eq!(r.open_key, "plymouth");
@@ -2062,7 +2379,11 @@ mod tests {
         // 7. Garbage — an understandable refusal.
         let junk = input.join("notes.odt");
         std::fs::write(&junk, b"just text").unwrap();
-        let r = live_install(&[junk.to_string_lossy().into_owned()], "downloaded", quiet());
+        let r = live_install(
+            &[junk.to_string_lossy().into_owned()],
+            "downloaded",
+            quiet(),
+        );
         assert!(!r.ok && r.message.contains("notes.odt"), "{r:?}");
 
         // 8. A ZIP archive escaping its directory is rejected entirely.
@@ -2091,15 +2412,29 @@ mod tests {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, text).unwrap();
         };
-        put(".conky/Gotham/Gotham", "conky.config = { gap_x = 10 }\nconky.text = [[${time}]]\n");
+        put(
+            ".conky/Gotham/Gotham",
+            "conky.config = { gap_x = 10 }\nconky.text = [[${time}]]\n",
+        );
         put(".conky/Seamod/conky_seamod", "TEXT\n${cpu}\n");
         put(".conky/Seamod/rings.lua", "function conky_main() end\n");
-        put(".conky/Set/Set.cmtheme", "~/.conky/Gotham/Gotham\nwallpaper-scaling:zoomed\n");
+        put(
+            ".conky/Set/Set.cmtheme",
+            "~/.conky/Gotham/Gotham\nwallpaper-scaling:zoomed\n",
+        );
         put(".conky/Set/Gotham", "conky.text = [[x]]\n");
         put(".conky/fonts/Fake.ttf", "ttf");
         let pack = input.join("mini.cmtp.7z");
         let st = std::process::Command::new("bsdtar")
-            .args(["--format", "7zip", "-cf", &pack.to_string_lossy(), "-C", &src.to_string_lossy(), ".conky"])
+            .args([
+                "--format",
+                "7zip",
+                "-cf",
+                &pack.to_string_lossy(),
+                "-C",
+                &src.to_string_lossy(),
+                ".conky",
+            ])
             .status()
             .unwrap();
         assert!(st.success());
@@ -2107,11 +2442,22 @@ mod tests {
         eprintln!("пакет Conky: {r:?}");
         assert!(r.ok, "пакет Conky: {r:?}");
         let conky = home.join(".config/conky");
-        for f in ["Gotham/Gotham", "Seamod/conky_seamod", "Seamod/rings.lua", "Set/Set.cmtheme"] {
+        for f in [
+            "Gotham/Gotham",
+            "Seamod/conky_seamod",
+            "Seamod/rings.lua",
+            "Set/Set.cmtheme",
+        ] {
             assert!(conky.join(f).is_file(), "{f} не лёг: {r:?}");
         }
-        assert!(!conky.join("fonts").exists() && !conky.join(".conky").exists(), "{r:?}");
-        assert!(share.join("fonts/rexon-conky-mini/Fake.ttf").is_file(), "{r:?}");
+        assert!(
+            !conky.join("fonts").exists() && !conky.join(".conky").exists(),
+            "{r:?}"
+        );
+        assert!(
+            share.join("fonts/rexon-conky-mini/Fake.ttf").is_file(),
+            "{r:?}"
+        );
         assert!(r.reload, "{r:?}");
     }
 
@@ -2143,7 +2489,13 @@ mod tests {
             seen,
             vec![(
                 PrivOp::FontInstall {
-                    fonts: vec![FontFile { source: LocalFile { slot: 0, label: src.into() }, name: "Мой шрифт.ttf".into() }],
+                    fonts: vec![FontFile {
+                        source: LocalFile {
+                            slot: 0,
+                            label: src.into()
+                        },
+                        name: "Мой шрифт.ttf".into()
+                    }],
                 },
                 vec![src.to_string()],
             )]
@@ -2154,21 +2506,46 @@ mod tests {
             called = true;
             None
         };
-        assert_eq!(install_font_file_shared_with("/h/x.txt", &|_| String::new(), &none, &mut no_call), O::NotAFont("x.txt".into()));
-        assert_eq!(install_font_file_shared_with("/h/.x.ttf", &font, &none, &mut no_call), O::NotAFont(".x.ttf".into()));
+        assert_eq!(
+            install_font_file_shared_with("/h/x.txt", &|_| String::new(), &none, &mut no_call),
+            O::NotAFont("x.txt".into())
+        );
+        assert_eq!(
+            install_font_file_shared_with("/h/.x.ttf", &font, &none, &mut no_call),
+            O::NotAFont(".x.ttf".into())
+        );
         // The name is taken: the same file — "already installed", another one — "name taken".
         let same = |_: &str| Some(b"same".to_vec());
-        assert_eq!(install_font_file_shared_with("/h/a.ttf", &font, &same, &mut no_call), O::AlreadyInstalled("a.ttf".into()));
-        let other = |p: &str| Some(if p.starts_with("/usr/local") { b"theirs".to_vec() } else { b"mine".to_vec() });
-        assert_eq!(install_font_file_shared_with("/h/a.ttf", &font, &other, &mut no_call), O::NameTaken("a.ttf".into()));
+        assert_eq!(
+            install_font_file_shared_with("/h/a.ttf", &font, &same, &mut no_call),
+            O::AlreadyInstalled("a.ttf".into())
+        );
+        let other = |p: &str| {
+            Some(if p.starts_with("/usr/local") {
+                b"theirs".to_vec()
+            } else {
+                b"mine".to_vec()
+            })
+        };
+        assert_eq!(
+            install_font_file_shared_with("/h/a.ttf", &font, &other, &mut no_call),
+            O::NameTaken("a.ttf".into())
+        );
         assert!(!called, "заведомый отказ не спрашивает пароль");
         // The helper's refusal — its ready text; no helper — honestly, without pkexec.
-        let refused = install_font_file_shared_with("/h/a.ttf", &font, &none, &mut |_, _| Some(out(1, "Rexon refused: x")));
+        let refused = install_font_file_shared_with("/h/a.ttf", &font, &none, &mut |_, _| {
+            Some(out(1, "Rexon refused: x"))
+        });
         assert_eq!(refused, O::NotForAll("Rexon refused: x".into()));
-        let O::NotForAll(missing) = install_font_file_shared_with("/h/a.ttf", &font, &none, &mut |_, _| None) else {
+        let O::NotForAll(missing) =
+            install_font_file_shared_with("/h/a.ttf", &font, &none, &mut |_, _| None)
+        else {
             panic!("ждали текст");
         };
-        assert!(!missing.is_empty() && !missing.contains("pkexec"), "{missing}");
+        assert!(
+            !missing.is_empty() && !missing.contains("pkexec"),
+            "{missing}"
+        );
     }
 
     #[test]
@@ -2188,13 +2565,24 @@ mod tests {
             "/home/u/.local/share/fonts/b.ttf".to_string(),
         ];
         let mut seen = Vec::new();
-        assert_eq!(remove_shared_fonts_with(&files, &mut |op| {
-            seen.push(op.clone());
-            Some(out(0, ""))
-        }), Ok(()));
+        assert_eq!(
+            remove_shared_fonts_with(&files, &mut |op| {
+                seen.push(op.clone());
+                Some(out(0, ""))
+            }),
+            Ok(())
+        );
         // A package font and the user's own file do not go to the helper.
-        assert_eq!(seen, vec![PrivOp::FontRemove { files: vec!["/usr/local/share/fonts/a.ttf".into()] }]);
-        assert_eq!(remove_shared_fonts_with(&files, &mut |_| Some(out(1, "Rexon refused: y"))), Err("Rexon refused: y".into()));
+        assert_eq!(
+            seen,
+            vec![PrivOp::FontRemove {
+                files: vec!["/usr/local/share/fonts/a.ttf".into()]
+            }]
+        );
+        assert_eq!(
+            remove_shared_fonts_with(&files, &mut |_| Some(out(1, "Rexon refused: y"))),
+            Err("Rexon refused: y".into())
+        );
         assert!(remove_shared_fonts_with(&files, &mut |_| None).is_err());
         let mut called = false;
         assert!(remove_shared_fonts_with(&files[1..], &mut |_| {

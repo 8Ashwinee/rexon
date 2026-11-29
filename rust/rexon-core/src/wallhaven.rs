@@ -92,8 +92,10 @@ pub fn chip_label() -> String {
 
 /// Chip tooltip.
 pub fn chip_tooltip() -> String {
-    tr("Wallpapers from wallhaven.cc, safe-for-work only. The pictures belong to their authors: \
-        Rexon downloads the one you pick for you and links to its page on the site.")
+    tr(
+        "Wallpapers from wallhaven.cc, safe-for-work only. The pictures belong to their authors: \
+        Rexon downloads the one you pick for you and links to its page on the site.",
+    )
 }
 
 /// Placeholder of the search field.
@@ -117,7 +119,11 @@ pub const SORTS: &[(&str, &str)] = &[
 /// The sort key that takes effect: one unknown to Wallhaven (the KDE Store
 /// has «Alphabetical») — «New».
 pub fn effective_sort(sort: &str) -> &'static str {
-    SORTS.iter().map(|(_, k)| *k).find(|k| *k == sort).unwrap_or("new")
+    SORTS
+        .iter()
+        .map(|(_, k)| *k)
+        .find(|k| *k == sort)
+        .unwrap_or("new")
 }
 
 /// The API `sorting` parameter for a Rexon key (and `topRange` for «Best»).
@@ -138,7 +144,9 @@ fn quote_plus(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
             b' ' => out.push('+'),
             _ => out.push_str(&format!("%{b:02X}")),
         }
@@ -151,7 +159,12 @@ fn quote_plus(s: &str) -> String {
 /// `categories=111` — all three site categories (general, anime, people);
 /// `purity=100` — SFW only, always. `orientation` — the "Orientation" filter
 /// of the section ([`api_ratios`]); `None` — any.
-pub fn search_url(query: &str, sort: &str, orientation: Option<WallpaperOrientation>, api_page: i64) -> String {
+pub fn search_url(
+    query: &str,
+    sort: &str,
+    orientation: Option<WallpaperOrientation>,
+    api_page: i64,
+) -> String {
     let (sorting, range) = api_sorting(sort);
     let mut url = format!(
         "{API_BASE}/search?categories=111&purity=100&sorting={sorting}&order=desc&page={}",
@@ -187,7 +200,11 @@ pub fn api_ratios(orientation: WallpaperOrientation) -> &'static str {
 /// Whether it looks like a Wallhaven picture id (`94x38z`): Latin letters and digits.
 /// Only this gets from a foreign reply into an address.
 pub fn valid_id(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 16 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+    !id.is_empty()
+        && id.len() <= 16
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
 }
 
 /// Address of the picture details.
@@ -387,7 +404,10 @@ fn iso(created: &str) -> String {
 
 /// Orientation of a picture by its size (`dimension_x` × `dimension_y`).
 pub fn orientation(w: &Wallpaper) -> Option<WallpaperOrientation> {
-    WallpaperOrientation::of(u32::try_from(w.dimension_x).unwrap_or(0), u32::try_from(w.dimension_y).unwrap_or(0))
+    WallpaperOrientation::of(
+        u32::try_from(w.dimension_x).unwrap_or(0),
+        u32::try_from(w.dimension_y).unwrap_or(0),
+    )
 }
 
 /// Tile title: the size, and "Vertical" for vertical pictures — the shared
@@ -415,7 +435,11 @@ pub fn theme_item(w: &Wallpaper) -> ThemeItem {
     if !path.is_empty() && w.file_size > 0 && w.file_size <= GALLERY_FULL_MAX_BYTES {
         gallery.push(path.clone());
     }
-    let preview = if large.is_empty() { gallery.first().cloned().unwrap_or_default() } else { large };
+    let preview = if large.is_empty() {
+        gallery.first().cloned().unwrap_or_default()
+    } else {
+        large
+    };
     let author = match &w.uploader {
         Some(u) if !u.username.trim().is_empty() => u.username.trim().to_string(),
         _ => "wallhaven.cc".to_string(),
@@ -443,7 +467,12 @@ pub fn theme_item(w: &Wallpaper) -> ThemeItem {
 /// the original source, if the site knows it.
 fn description(w: &Wallpaper) -> String {
     let mut lines = vec![trf("Category: %1", &[&category_label(&w.category)])];
-    let tags: Vec<&str> = w.tags.iter().map(|t| t.name.trim()).filter(|t| !t.is_empty()).collect();
+    let tags: Vec<&str> = w
+        .tags
+        .iter()
+        .map(|t| t.name.trim())
+        .filter(|t| !t.is_empty())
+        .collect();
     if !tags.is_empty() {
         lines.push(trf("Tags: %1", &[&tags.join(", ")]));
     }
@@ -552,7 +581,11 @@ pub fn assemble_page(
         items.len() > size as usize
     };
     items.truncate(size as usize);
-    Ok(Page { items, total, has_more })
+    Ok(Page {
+        items,
+        total,
+        has_more,
+    })
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -584,8 +617,12 @@ impl FetchError {
             FetchError::Net(NetError::Status { code: 401, .. }) => {
                 tr("Wallhaven refused access to this picture (it is not safe-for-work).")
             }
-            FetchError::Net(e) => crate::ui_base::humanize_network_error(&e.to_string(), "Wallhaven"),
-            FetchError::Parse(_) => tr("Wallhaven sent an answer Rexon can't read. Try again later."),
+            FetchError::Net(e) => {
+                crate::ui_base::humanize_network_error(&e.to_string(), "Wallhaven")
+            }
+            FetchError::Parse(_) => {
+                tr("Wallhaven sent an answer Rexon can't read. Try again later.")
+            }
         }
     }
 }
@@ -617,7 +654,11 @@ impl Gate {
         if now_ms < self.paused_until {
             return Err((self.paused_until - now_ms).div_ceil(1000));
         }
-        while self.sent.front().is_some_and(|t| now_ms.saturating_sub(*t) >= 60_000) {
+        while self
+            .sent
+            .front()
+            .is_some_and(|t| now_ms.saturating_sub(*t) >= 60_000)
+        {
             self.sent.pop_front();
         }
         if self.sent.len() >= OWN_BUDGET_PER_MINUTE {
@@ -663,19 +704,26 @@ pub fn fetch_with(
                 return Ok(body);
             }
         }
-        g.admit(now_ms()).map_err(|wait_secs| FetchError::RateLimited { wait_secs })?;
+        g.admit(now_ms())
+            .map_err(|wait_secs| FetchError::RateLimited { wait_secs })?;
     }
     match get(url) {
         Ok(body) => {
             if body.len() > MAX_RESPONSE_BYTES {
                 return Err(FetchError::Parse("Wallhaven: answer too large".to_string()));
             }
-            gate.lock().unwrap_or_else(|e| e.into_inner()).store(url, body.clone(), now_ms());
+            gate.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .store(url, body.clone(), now_ms());
             Ok(body)
         }
         Err(NetError::Status { code: 429, .. }) => {
-            gate.lock().unwrap_or_else(|e| e.into_inner()).throttled(now_ms());
-            Err(FetchError::RateLimited { wait_secs: RATE_LIMIT_PAUSE_SECS })
+            gate.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .throttled(now_ms());
+            Err(FetchError::RateLimited {
+                wait_secs: RATE_LIMIT_PAUSE_SECS,
+            })
         }
         Err(e) => Err(FetchError::Net(e)),
     }
@@ -755,17 +803,27 @@ mod tests {
     #[test]
     fn orientation_filter_goes_into_the_request() {
         let tall = search_url("sky", "new", Some(WallpaperOrientation::Portrait), 2);
-        assert!(tall.contains("&ratios=portrait&q=sky") && tall.contains("page=2"), "{tall}");
+        assert!(
+            tall.contains("&ratios=portrait&q=sky") && tall.contains("page=2"),
+            "{tall}"
+        );
         let wide = search_url("", "high", Some(WallpaperOrientation::Landscape), 1);
         assert!(wide.ends_with("&topRange=1M&ratios=landscape"), "{wide}");
-        assert_ne!(tall, search_url("sky", "new", None, 2), "filtered pages are cached apart");
+        assert_ne!(
+            tall,
+            search_url("sky", "new", None, 2),
+            "filtered pages are cached apart"
+        );
     }
 
     #[test]
     fn ids_and_urls() {
         assert!(valid_id("94x38z"));
         assert!(!valid_id("../x") && !valid_id("") && !valid_id("A1"));
-        assert_eq!(detail_url("yqkl97").as_deref(), Some("https://wallhaven.cc/api/v1/w/yqkl97"));
+        assert_eq!(
+            detail_url("yqkl97").as_deref(),
+            Some("https://wallhaven.cc/api/v1/w/yqkl97")
+        );
         assert_eq!(detail_url("a/b"), None);
         assert_eq!(page_url("yqkl97"), "https://wallhaven.cc/w/yqkl97");
         assert_eq!(parse_item_id(&item_id("yqkl97")), Some("yqkl97"));
@@ -784,8 +842,14 @@ mod tests {
         assert!(p.items.iter().all(|w| w.purity == "sfw" && valid_id(&w.id)));
         let w = &p.items[0];
         assert_eq!(w.id, "yqkl97");
-        assert_eq!((w.dimension_x, w.dimension_y, w.file_size), (2074, 1166, 976307));
-        assert_eq!(w.path, "https://w.wallhaven.cc/full/yq/wallhaven-yqkl97.jpg");
+        assert_eq!(
+            (w.dimension_x, w.dimension_y, w.file_size),
+            (2074, 1166, 976307)
+        );
+        assert_eq!(
+            w.path,
+            "https://w.wallhaven.cc/full/yq/wallhaven-yqkl97.jpg"
+        );
         assert_eq!(w.thumbs.large, "https://th.wallhaven.cc/lg/yq/yqkl97.jpg");
         assert!(w.uploader.is_none() && w.tags.is_empty());
     }
@@ -794,13 +858,18 @@ mod tests {
     fn parses_saved_detail_sample() {
         let w = parse_detail(DETAIL).expect("образец разбирается");
         assert_eq!(w.id, "yqkl97");
-        assert_eq!(w.uploader.as_ref().map(|u| u.username.as_str()), Some("Artix"));
+        assert_eq!(
+            w.uploader.as_ref().map(|u| u.username.as_str()),
+            Some("Artix")
+        );
         assert!(w.tags.iter().any(|t| t.name == "clouds"));
         let it = theme_item(&w);
         assert_eq!(it.author, "Artix");
         assert!(it.description.contains("clouds"));
         assert!(it.description.contains("https://wallhaven.cc/w/yqkl97"));
-        assert!(it.description.contains("https://www.pixiv.net/en/artworks/150504495"));
+        assert!(it
+            .description
+            .contains("https://www.pixiv.net/en/artworks/150504495"));
     }
 
     #[test]
@@ -815,7 +884,12 @@ mod tests {
 
     #[test]
     fn vertical_picture_is_warned_in_description() {
-        let mut w = Wallpaper { id: "abc123".into(), dimension_x: 1080, dimension_y: 1920, ..Wallpaper::default() };
+        let mut w = Wallpaper {
+            id: "abc123".into(),
+            dimension_x: 1080,
+            dimension_y: 1920,
+            ..Wallpaper::default()
+        };
         let tall = description(&w);
         w.dimension_x = 1920;
         w.dimension_y = 1080;
@@ -827,12 +901,21 @@ mod tests {
     #[test]
     fn vertical_picture_is_labelled_on_tile() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let mut w = Wallpaper { id: "abc123".into(), dimension_x: 1080, dimension_y: 1920, ..Wallpaper::default() };
+        let mut w = Wallpaper {
+            id: "abc123".into(),
+            dimension_x: 1080,
+            dimension_y: 1920,
+            ..Wallpaper::default()
+        };
         assert_eq!(orientation(&w), Some(WallpaperOrientation::Portrait));
         assert_eq!(theme_item(&w).name, "1080 × 1920 · Vertical");
         w.dimension_x = 1920;
         w.dimension_y = 1080;
-        assert_eq!(theme_item(&w).name, "1920 × 1080", "horizontal ones — unchanged");
+        assert_eq!(
+            theme_item(&w).name,
+            "1920 × 1080",
+            "horizontal ones — unchanged"
+        );
         w.dimension_x = 0;
         assert_eq!(orientation(&w), None);
     }
@@ -851,19 +934,34 @@ mod tests {
         assert_eq!(it.created, "2026-10-10T04:08:04");
         assert_eq!(it.preview_url, "https://th.wallhaven.cc/lg/yq/yqkl97.jpg");
         // Gallery: the uncropped thumbnail and the file itself (it is under 8 MiB).
-        assert_eq!(it.preview_urls, vec!["https://th.wallhaven.cc/orig/yq/yqkl97.jpg".to_string(), w.path.clone()]);
+        assert_eq!(
+            it.preview_urls,
+            vec![
+                "https://th.wallhaven.cc/orig/yq/yqkl97.jpg".to_string(),
+                w.path.clone()
+            ]
+        );
         // The file link is the one the shared store downloader will take.
         assert_eq!(it.download_links.len(), 1);
         assert_eq!(it.download_links[0]["url"], w.path.as_str());
-        assert_eq!(crate::ocs::chosen_file_name(&it).as_deref(), Some("wallhaven-yqkl97.jpg"));
+        assert_eq!(
+            crate::ocs::chosen_file_name(&it).as_deref(),
+            Some("wallhaven-yqkl97.jpg")
+        );
         // A large file does not go into the gallery.
-        let big = p.items.iter().find(|w| w.file_size > GALLERY_FULL_MAX_BYTES).expect("в образце есть большой файл");
+        let big = p
+            .items
+            .iter()
+            .find(|w| w.file_size > GALLERY_FULL_MAX_BYTES)
+            .expect("в образце есть большой файл");
         assert_eq!(theme_item(big).preview_urls.len(), 1);
         let row = catalog_row(&it, w);
         assert_eq!(row["sitePage"], "https://wallhaven.cc/w/yqkl97");
         assert_eq!(row["siteStats"], "♥ 328 · 👁 39.4K");
         // The installer sees a single picture of the wallpaper section.
-        let cat = crate::categories::category_by_id(std::path::Path::new("/home/u"), it.category_id).unwrap();
+        let cat =
+            crate::categories::category_by_id(std::path::Path::new("/home/u"), it.category_id)
+                .unwrap();
         assert_eq!(cat.key, "wallpapers");
         assert_eq!(cat.install_dir, "/home/u/.local/share/wallpapers");
     }
@@ -878,9 +976,17 @@ mod tests {
 
     fn fake_page(n: i64, last: i64) -> SearchPage {
         let items = (0..API_PAGE_SIZE)
-            .map(|i| Wallpaper { id: format!("p{n}i{i}"), ..Wallpaper::default() })
+            .map(|i| Wallpaper {
+                id: format!("p{n}i{i}"),
+                ..Wallpaper::default()
+            })
             .collect();
-        SearchPage { items, current_page: n, last_page: last, total: last * API_PAGE_SIZE }
+        SearchPage {
+            items,
+            current_page: n,
+            last_page: last,
+            total: last * API_PAGE_SIZE,
+        }
     }
 
     #[test]
@@ -908,7 +1014,8 @@ mod tests {
         assert_eq!(p.items.len(), 4);
         assert!(!p.has_more);
         // The first needed page did not arrive — a page error.
-        let e = assemble_page(0, 20, |_| Err(FetchError::RateLimited { wait_secs: 7 })).unwrap_err();
+        let e =
+            assemble_page(0, 20, |_| Err(FetchError::RateLimited { wait_secs: 7 })).unwrap_err();
         assert_eq!(e, FetchError::RateLimited { wait_secs: 7 });
     }
 
@@ -945,12 +1052,26 @@ mod tests {
         assert!(fetch_with(&gate, "u", false, &now, &mut ok).is_ok());
         assert_eq!(calls.get(), 3, "протухшее — заново");
 
-        let mut too_many = |_: &str| Err(NetError::Status { code: 429, reason: "Too Many Requests".into() });
+        let mut too_many = |_: &str| {
+            Err(NetError::Status {
+                code: 429,
+                reason: "Too Many Requests".into(),
+            })
+        };
         let e = fetch_with(&gate, "v", false, &now, &mut too_many).unwrap_err();
-        assert_eq!(e, FetchError::RateLimited { wait_secs: RATE_LIMIT_PAUSE_SECS });
+        assert_eq!(
+            e,
+            FetchError::RateLimited {
+                wait_secs: RATE_LIMIT_PAUSE_SECS
+            }
+        );
         // After a 429 we do not go to the network at all until the pause is over.
-        let mut never = |_: &str| -> Result<Vec<u8>, NetError> { panic!("сеть после 429") };
-        assert!(matches!(fetch_with(&gate, "w", false, &now, &mut never), Err(FetchError::RateLimited { .. })));
+        let mut never =
+            |_: &str| -> Result<Vec<u8>, NetError> { panic!("сеть после 429") };
+        assert!(matches!(
+            fetch_with(&gate, "w", false, &now, &mut never),
+            Err(FetchError::RateLimited { .. })
+        ));
         assert!(e.message().contains("45"));
     }
 }

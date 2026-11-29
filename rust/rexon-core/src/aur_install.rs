@@ -123,9 +123,18 @@ fn push_sudo(argv: &mut Vec<String>, helper: &str, packages: &[String], replace:
             if helper == "paru" {
                 argv.extend(["--nochroot".to_string(), "--nolocalrepo".to_string()]);
             }
-            argv.extend(["--sudo".to_string(), sudo.program, "--sudoflags".to_string(), sudo.flags]);
+            argv.extend([
+                "--sudo".to_string(),
+                sudo.program,
+                "--sudoflags".to_string(),
+                sudo.flags,
+            ]);
         }
-        None => argv.extend(["--sudo", "pkexec", "--sudoflags", ""].iter().map(|s| s.to_string())),
+        None => argv.extend(
+            ["--sudo", "pkexec", "--sudoflags", ""]
+                .iter()
+                .map(|s| s.to_string()),
+        ),
     }
 }
 
@@ -143,7 +152,10 @@ fn push_sudo(argv: &mut Vec<String>, helper: &str, packages: &[String], replace:
 ///   the Budgie module.
 pub const BUILD_ENV: &[(&str, &[(&str, &str)])] = &[
     ("vala-panel-appmenu-mate", &[("_build_budgie", "false")]),
-    ("vala-panel-appmenu-registrar", &[("_build_budgie", "false")]),
+    (
+        "vala-panel-appmenu-registrar",
+        &[("_build_budgie", "false")],
+    ),
     ("vala-panel-appmenu-xfce", &[("_build_budgie", "false")]),
 ];
 
@@ -151,7 +163,10 @@ pub const BUILD_ENV: &[(&str, &[(&str, &str)])] = &[
 /// switches ([`BUILD_ENV`]) of the packages it installs. Another command
 /// gets an empty one.
 pub fn build_env(argv: &[String]) -> Vec<(String, String)> {
-    let helper = argv.first().map(|a| a.rsplit('/').next().unwrap_or(a)).unwrap_or("");
+    let helper = argv
+        .first()
+        .map(|a| a.rsplit('/').next().unwrap_or(a))
+        .unwrap_or("");
     if !FLAG_AWARE_HELPERS.contains(&helper) {
         return Vec::new();
     }
@@ -170,8 +185,13 @@ pub fn build_env(argv: &[String]) -> Vec<(String, String)> {
 
 /// Flags of [`install_argv`] followed by a value, so that command-line
 /// parsing does not take `pkexec` or `None` for a package name.
-pub const VALUE_FLAGS: &[&str] =
-    &["--answerclean", "--answerdiff", "--answeredit", "--sudo", "--sudoflags"];
+pub const VALUE_FLAGS: &[&str] = &[
+    "--answerclean",
+    "--answerdiff",
+    "--answeredit",
+    "--sudo",
+    "--sudoflags",
+];
 
 /// Packages from the [`install_argv`] command line (everything after `-S`
 /// except flags and their values).
@@ -241,10 +261,18 @@ pub enum RecipeEdit {
     /// Insert `line` right after `anchor` (the broken line, as the recipe has
     /// it, whitespace around it aside) inside function `function`, with the
     /// anchor's indentation. Already done: the recipe mentions `done_marker`.
-    InsertAfter { function: &'static str, anchor: &'static str, line: &'static str, done_marker: &'static str },
+    InsertAfter {
+        function: &'static str,
+        anchor: &'static str,
+        line: &'static str,
+        done_marker: &'static str,
+    },
     /// Replace the line `from` (whitespace around it aside) with `to`. Already
     /// done: `to` is there and `from` is not.
-    Replace { from: &'static str, to: &'static str },
+    Replace {
+        from: &'static str,
+        to: &'static str,
+    },
 }
 
 /// A known breakage of an AUR recipe and its fix.
@@ -282,14 +310,23 @@ const MATE_MENU_EDITS: &[RecipeEdit] = &[RecipeEdit::InsertAfter {
 /// Each package is built with only its own module.
 macro_rules! appmenu_switch {
     ($name:literal, false) => {
-        RecipeEdit::Replace { from: concat!(": ${_build_", $name, ":=true}"), to: concat!(": ${_build_", $name, ":=false}") }
+        RecipeEdit::Replace {
+            from: concat!(": ${_build_", $name, ":=true}"),
+            to: concat!(": ${_build_", $name, ":=false}"),
+        }
     };
 }
 
-const APPMENU_MATE_EDITS: &[RecipeEdit] =
-    &[appmenu_switch!("xfce", false), appmenu_switch!("vala", false), appmenu_switch!("budgie", false)];
-const APPMENU_XFCE_EDITS: &[RecipeEdit] =
-    &[appmenu_switch!("mate", false), appmenu_switch!("vala", false), appmenu_switch!("budgie", false)];
+const APPMENU_MATE_EDITS: &[RecipeEdit] = &[
+    appmenu_switch!("xfce", false),
+    appmenu_switch!("vala", false),
+    appmenu_switch!("budgie", false),
+];
+const APPMENU_XFCE_EDITS: &[RecipeEdit] = &[
+    appmenu_switch!("mate", false),
+    appmenu_switch!("vala", false),
+    appmenu_switch!("budgie", false),
+];
 const APPMENU_REGISTRAR_EDITS: &[RecipeEdit] = &[
     appmenu_switch!("mate", false),
     appmenu_switch!("xfce", false),
@@ -354,7 +391,9 @@ pub enum RecipePatch {
 fn function_body(lines: &[String], name: &str) -> Option<(usize, usize)> {
     let head = lines.iter().position(|l| {
         let l = l.trim_start();
-        l.strip_prefix(name).map(str::trim_start).is_some_and(|r| r.starts_with("()"))
+        l.strip_prefix(name)
+            .map(str::trim_start)
+            .is_some_and(|r| r.starts_with("()"))
     })?;
     let mut start = head + 1;
     if !lines[head].contains('{') {
@@ -369,16 +408,23 @@ fn function_body(lines: &[String], name: &str) -> Option<(usize, usize)> {
 
 /// `pkgver=` of a PKGBUILD (a plain value only).
 fn recipe_pkgver(pkgbuild: &str) -> Option<String> {
-    pkgbuild.lines().find_map(|l| l.trim().strip_prefix("pkgver=")).map(|v| v.trim_matches(['"', '\'']).to_string())
+    pkgbuild
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("pkgver="))
+        .map(|v| v.trim_matches(['"', '\'']).to_string())
 }
 
 /// `a >= b` for plain dotted versions (`26.10.1`), segment by segment as
 /// numbers where both are numbers.
 fn version_at_least(a: &str, b: &str) -> bool {
-    let seg = |v: &str| -> Vec<String> { v.split(['.', '-', '_', '+']).map(str::to_string).collect() };
+    let seg =
+        |v: &str| -> Vec<String> { v.split(['.', '-', '_', '+']).map(str::to_string).collect() };
     let (a, b) = (seg(a), seg(b));
     for i in 0..a.len().max(b.len()) {
-        let (x, y) = (a.get(i).map(String::as_str).unwrap_or("0"), b.get(i).map(String::as_str).unwrap_or("0"));
+        let (x, y) = (
+            a.get(i).map(String::as_str).unwrap_or("0"),
+            b.get(i).map(String::as_str).unwrap_or("0"),
+        );
         let ord = match (x.parse::<u64>(), y.parse::<u64>()) {
             (Ok(x), Ok(y)) => x.cmp(&y),
             _ => x.cmp(y),
@@ -404,10 +450,17 @@ pub fn patch_recipe(fix: &RecipeFix, pkgbuild: &str) -> RecipePatch {
     let mut changed = false;
     for edit in fix.edits {
         let hits = |lines: &[String], text: &str| -> Vec<usize> {
-            (0..lines.len()).filter(|&i| lines[i].trim() == text).collect()
+            (0..lines.len())
+                .filter(|&i| lines[i].trim() == text)
+                .collect()
         };
         match *edit {
-            RecipeEdit::InsertAfter { function, anchor, line, done_marker } => {
+            RecipeEdit::InsertAfter {
+                function,
+                anchor,
+                line,
+                done_marker,
+            } => {
                 if pkgbuild.contains(done_marker) {
                     continue;
                 }
@@ -425,7 +478,10 @@ pub fn patch_recipe(fix: &RecipeFix, pkgbuild: &str) -> RecipePatch {
                 if !(start..end).contains(&at) {
                     return RecipePatch::Unexpected("the line to fix is outside its function");
                 }
-                let indent: String = lines[at].chars().take_while(|c| c.is_whitespace()).collect();
+                let indent: String = lines[at]
+                    .chars()
+                    .take_while(|c| c.is_whitespace())
+                    .collect();
                 lines.insert(at + 1, format!("{indent}{line}"));
                 changed = true;
             }
@@ -442,7 +498,10 @@ pub fn patch_recipe(fix: &RecipeFix, pkgbuild: &str) -> RecipePatch {
                     });
                 };
                 if from != to {
-                    let indent: String = lines[at].chars().take_while(|c| c.is_whitespace()).collect();
+                    let indent: String = lines[at]
+                        .chars()
+                        .take_while(|c| c.is_whitespace())
+                        .collect();
                     lines[at] = format!("{indent}{to}");
                     changed = true;
                 }
@@ -474,8 +533,15 @@ pub fn recipe_edits_text(fix: &RecipeFix) -> String {
 /// Which of `fix.must_not_ship` are in the package listing `listing`
 /// (`bsdtar -tf` output: one path per line, possibly with `./`).
 pub fn forbidden_in_package(fix: &RecipeFix, listing: &str) -> Vec<String> {
-    let files: Vec<&str> = listing.lines().map(|l| l.trim().trim_start_matches("./")).collect();
-    fix.must_not_ship.iter().filter(|p| files.contains(p)).map(|p| p.to_string()).collect()
+    let files: Vec<&str> = listing
+        .lines()
+        .map(|l| l.trim().trim_start_matches("./"))
+        .collect();
+    fix.must_not_ship
+        .iter()
+        .filter(|p| files.contains(p))
+        .map(|p| p.to_string())
+        .collect()
 }
 
 /// AUR helpers whose `-S` command line [`split_recipe_fixes`] understands.
@@ -506,7 +572,10 @@ pub fn split_recipe_fixes(argv: &[String], installed: &dyn Fn(&str) -> bool) -> 
     if fixes.is_empty() {
         return None;
     }
-    Some(FixSplit { fixes, replace: argv.iter().any(|a| a == "--ask=4") })
+    Some(FixSplit {
+        fixes,
+        replace: argv.iter().any(|a| a == "--ask=4"),
+    })
 }
 
 /// The helper command `argv` without the packages `drop`. `None` — no
@@ -536,7 +605,10 @@ pub fn argv_without(argv: &[String], drop: &[&str]) -> Option<Vec<String>> {
 /// Where Rexon builds a package with a fixed recipe:
 /// `~/.cache/rexon/aur/build/<pkgbase>`.
 pub fn recipe_build_dir(home: &str, pkgbase: &str) -> String {
-    format!("{}/aur/build/{pkgbase}", crate::appearance_cache::cache_dir(home.trim_end_matches('/')))
+    format!(
+        "{}/aur/build/{pkgbase}",
+        crate::appearance_cache::cache_dir(home.trim_end_matches('/'))
+    )
 }
 
 /// The AUR address of a recipe.
@@ -599,7 +671,12 @@ c+=(\"$t\"); done; ";
 pub fn checked_install_fallback(files: &[(String, String)], replace: bool) -> Vec<String> {
     let ask = if replace { " --ask=4" } else { "" };
     let script = format!("{CHECKED_INSTALL_SCRIPT}pacman -U --noconfirm{ask} -- \"${{c[@]}}\"");
-    let mut argv = vec![crate::system_plan::root_shell().to_string(), "-c".into(), script, "rexon-aur-fix".into()];
+    let mut argv = vec![
+        crate::system_plan::root_shell().to_string(),
+        "-c".into(),
+        script,
+        "rexon-aur-fix".into(),
+    ];
     for (f, sum) in files {
         argv.extend([f.clone(), sum.clone()]);
     }
@@ -608,7 +685,12 @@ pub fn checked_install_fallback(files: &[(String, String)], replace: bool) -> Ve
 
 /// A root operation for Rexon's own build: the privilege session, and
 /// without its helper — the old path through `pkexec` with `fallback`.
-fn fix_root(op: &crate::privilege::op::PrivOp, files: &[String], fallback: Vec<String>, say: &mut dyn FnMut(&str)) -> bool {
+fn fix_root(
+    op: &crate::privilege::op::PrivOp,
+    files: &[String],
+    fallback: Vec<String>,
+    say: &mut dyn FnMut(&str),
+) -> bool {
     match crate::privilege::run::run_live(op, files, None, &mut |l: &str| say(l)) {
         Some(out) => out.rc() == Some(0),
         None => {
@@ -626,11 +708,17 @@ fn fix_root(op: &crate::privilege::op::PrivOp, files: &[String], fallback: Vec<S
 /// split recipe: `vala-panel-appmenu-mate` needs `appmenu-glib-translator`),
 /// and the dependencies of all of them that the recipe does not build itself.
 /// `None` — the recipe (`.SRCINFO` → `pkgs`) has no such package.
-pub fn fixed_build_targets(fix: &RecipeFix, pkgs: &[crate::privilege::aur::SrcPkg]) -> Option<(Vec<String>, Vec<String>)> {
+pub fn fixed_build_targets(
+    fix: &RecipeFix,
+    pkgs: &[crate::privilege::aur::SrcPkg],
+) -> Option<(Vec<String>, Vec<String>)> {
     pkgs.iter().find(|p| p.name == fix.package)?;
     let mut targets = vec![fix.package.to_string()];
     targets.extend(crate::privilege::aur::aur_dep_closure(&targets, pkgs));
-    let own = |n: &str| pkgs.iter().any(|p| p.name == n || p.provides.iter().any(|x| x == n));
+    let own = |n: &str| {
+        pkgs.iter()
+            .any(|p| p.name == n || p.provides.iter().any(|x| x == n))
+    };
     let mut needs: Vec<String> = Vec::new();
     for p in pkgs.iter().filter(|p| targets.contains(&p.name)) {
         for n in p.needs.iter().filter(|n| !n.is_empty() && !own(n)) {
@@ -655,15 +743,36 @@ pub fn live_build_fixed(fix: &RecipeFix, replace: bool, say: &mut dyn FnMut(&str
     let dir = recipe_build_dir(&home, fix.pkgbase);
     // A package the official repositories have is installed from there by the
     // helper itself; Rexon does not build over it.
-    if fix_cmd(strings(&["pacman", "-Si", "--", fix.package]), Vec::new(), 60).returncode == Some(0) {
+    if fix_cmd(
+        strings(&["pacman", "-Si", "--", fix.package]),
+        Vec::new(),
+        60,
+    )
+    .returncode
+        == Some(0)
+    {
         return FixedBuild::NotApplied;
     }
     let _ = std::fs::remove_dir_all(&dir);
     if let Some(parent) = std::path::Path::new(&dir).parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    say(&format!("==> Rexon: fetching the AUR recipe of {}", fix.pkgbase));
-    let clone = fix_cmd(strings(&["git", "clone", "--depth", "1", &aur_git_url(fix.pkgbase), &dir]), Vec::new(), 300);
+    say(&format!(
+        "==> Rexon: fetching the AUR recipe of {}",
+        fix.pkgbase
+    ));
+    let clone = fix_cmd(
+        strings(&[
+            "git",
+            "clone",
+            "--depth",
+            "1",
+            &aur_git_url(fix.pkgbase),
+            &dir,
+        ]),
+        Vec::new(),
+        300,
+    );
     say(&report_text(&clone));
     if clone.returncode != Some(0) {
         return FixedBuild::Failed(tr("the recipe couldn't be downloaded from the AUR"));
@@ -680,7 +789,9 @@ pub fn live_build_fixed(fix: &RecipeFix, replace: bool, say: &mut dyn FnMut(&str
             return FixedBuild::NotApplied;
         }
         RecipePatch::Unexpected(why) => {
-            say(&format!("==> Rexon: the recipe changed ({why}), building it as it is"));
+            say(&format!(
+                "==> Rexon: the recipe changed ({why}), building it as it is"
+            ));
             crate::log_info!("aur", "recipe fix for {}: not applied: {why}", fix.package);
             return FixedBuild::NotApplied;
         }
@@ -688,13 +799,22 @@ pub fn live_build_fixed(fix: &RecipeFix, replace: bool, say: &mut dyn FnMut(&str
     if std::fs::write(&pkgbuild_path, patched).is_err() {
         return FixedBuild::Failed(tr("the recipe couldn't be downloaded from the AUR"));
     }
-    say(&format!("==> Rexon: fixed the recipe: {}", recipe_edits_text(fix)));
+    say(&format!(
+        "==> Rexon: fixed the recipe: {}",
+        recipe_edits_text(fix)
+    ));
     crate::log_info!("aur", "recipe fix for {}: applied in {dir}", fix.package);
 
     // The recipe's switches decide the package list and the dependencies:
     // `.SRCINFO` is made anew from the fixed recipe.
     let srcinfo_cmd = fix_cmd(
-        strings(&["sh", "-c", "cd \"$1\" && makepkg --printsrcinfo > .SRCINFO", "sh", &dir]),
+        strings(&[
+            "sh",
+            "-c",
+            "cd \"$1\" && makepkg --printsrcinfo > .SRCINFO",
+            "sh",
+            &dir,
+        ]),
         Vec::new(),
         120,
     );
@@ -715,7 +835,11 @@ pub fn live_build_fixed(fix: &RecipeFix, replace: bool, say: &mut dyn FnMut(&str
         let mut argv = strings(&["pacman", "-T", "--"]);
         argv.extend(wanted.iter().cloned());
         let r = fix_cmd(argv, Vec::new(), 60);
-        missing = String::from_utf8_lossy(&r.stdout).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+        missing = String::from_utf8_lossy(&r.stdout)
+            .lines()
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .collect();
     }
     let mut installed_deps: Vec<String> = Vec::new();
     if !missing.is_empty() {
@@ -726,11 +850,25 @@ pub fn live_build_fixed(fix: &RecipeFix, replace: bool, say: &mut dyn FnMut(&str
             say("==> Rexon: a dependency is not in the official repositories, building it the usual way");
             return FixedBuild::NotApplied;
         }
-        installed_deps = String::from_utf8_lossy(&r.stdout).lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
-        say(&format!("==> Rexon: installing dependencies: {}", installed_deps.join(" ")));
+        installed_deps = String::from_utf8_lossy(&r.stdout)
+            .lines()
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .collect();
+        say(&format!(
+            "==> Rexon: installing dependencies: {}",
+            installed_deps.join(" ")
+        ));
         let mut fallback = strings(&["pacman", "-S", "--needed", "--noconfirm", "--asdeps", "--"]);
         fallback.extend(installed_deps.iter().cloned());
-        if !fix_root(&PrivOp::AurDeps { names: installed_deps.clone() }, &[], fallback, say) {
+        if !fix_root(
+            &PrivOp::AurDeps {
+                names: installed_deps.clone(),
+            },
+            &[],
+            fallback,
+            say,
+        ) {
             return FixedBuild::Failed(tr("the packages needed to build it couldn't be installed"));
         }
     }
@@ -738,10 +876,18 @@ pub fn live_build_fixed(fix: &RecipeFix, replace: bool, say: &mut dyn FnMut(&str
     // The build: as the user, the output stays in Rexon's directory whatever
     // the person's makepkg.conf says.
     say(&format!("==> Rexon: building {}", fix.package));
-    let env: Vec<(String, String)> =
-        ["PKGDEST", "SRCDEST", "BUILDDIR", "LOGDEST"].iter().map(|k| (k.to_string(), dir.clone())).collect();
+    let env: Vec<(String, String)> = ["PKGDEST", "SRCDEST", "BUILDDIR", "LOGDEST"]
+        .iter()
+        .map(|k| (k.to_string(), dir.clone()))
+        .collect();
     let build = fix_cmd(
-        strings(&["sh", "-c", "cd \"$1\" && exec makepkg -f --noconfirm --cleanbuild", "sh", &dir]),
+        strings(&[
+            "sh",
+            "-c",
+            "cd \"$1\" && exec makepkg -f --noconfirm --cleanbuild",
+            "sh",
+            &dir,
+        ]),
         env,
         3600,
     );
@@ -750,7 +896,10 @@ pub fn live_build_fixed(fix: &RecipeFix, replace: bool, say: &mut dyn FnMut(&str
         .map(|rd| {
             rd.filter_map(|e| e.ok()?.file_name().into_string().ok())
                 .filter(|n| !n.ends_with(".sig"))
-                .filter(|n| crate::privilege::helper::pkgname_from_file(n).is_some_and(|p| targets.contains(&p)))
+                .filter(|n| {
+                    crate::privilege::helper::pkgname_from_file(n)
+                        .is_some_and(|p| targets.contains(&p))
+                })
                 .map(|n| format!("{dir}/{n}"))
                 .collect()
         })
@@ -762,14 +911,24 @@ pub fn live_build_fixed(fix: &RecipeFix, replace: bool, say: &mut dyn FnMut(&str
         let listing = fix_cmd(strings(&["bsdtar", "-tf", file]), Vec::new(), 120);
         let left = forbidden_in_package(fix, &String::from_utf8_lossy(&listing.stdout));
         if listing.returncode != Some(0) || !left.is_empty() {
-            say(&format!("==> Rexon: the fix didn't work, {file} still has: {}", left.join(" ")));
+            say(&format!(
+                "==> Rexon: the fix didn't work, {file} still has: {}",
+                left.join(" ")
+            ));
             return FixedBuild::Failed(tr("the package didn't build"));
         }
     }
 
     say(&format!("==> Rexon: installing {}", files.join(" ")));
     let op = PrivOp::AurInstallBuilt {
-        packages: files.iter().enumerate().map(|(i, f)| LocalFile { slot: i as u8, label: f.clone() }).collect(),
+        packages: files
+            .iter()
+            .enumerate()
+            .map(|(i, f)| LocalFile {
+                slot: i as u8,
+                label: f.clone(),
+            })
+            .collect(),
         allowed: targets.clone(),
         replace,
     };
@@ -790,9 +949,19 @@ pub fn live_build_fixed(fix: &RecipeFix, replace: bool, say: &mut dyn FnMut(&str
     let srcinfo_make: Vec<String> = srcinfo
         .lines()
         .filter_map(|l| l.trim().strip_prefix("makedepends = "))
-        .map(|d| d.split(['<', '>', '=']).next().unwrap_or("").trim().to_string())
+        .map(|d| {
+            d.split(['<', '>', '='])
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_string()
+        })
         .collect();
-    let drop: Vec<String> = installed_deps.iter().filter(|d| srcinfo_make.contains(d)).cloned().collect();
+    let drop: Vec<String> = installed_deps
+        .iter()
+        .filter(|d| srcinfo_make.contains(d))
+        .cloned()
+        .collect();
     if !drop.is_empty() {
         let op = PrivOp::AurDropMake { names: drop };
         let _ = crate::privilege::run::run_live(&op, &[], None, &mut |l: &str| say(l));
@@ -810,7 +979,10 @@ pub fn live_build_fixed(fix: &RecipeFix, replace: bool, say: &mut dyn FnMut(&str
 /// build log goes to the same place as the command's output (the log file
 /// or the captured output), so the callers read the reason as before.
 /// `None` — not such a command.
-pub fn run_with_recipe_fixes(spec: &crate::utils::RunSpec, path_env: Option<&str>) -> Option<crate::utils::RunReport> {
+pub fn run_with_recipe_fixes(
+    spec: &crate::utils::RunSpec,
+    path_env: Option<&str>,
+) -> Option<crate::utils::RunReport> {
     use crate::utils::{RunOutcome, RunOutput, RunReport, RunSpec};
     if std::env::var("REXON_AUR_RECIPE_FIXES").is_ok_and(|v| v == "0") {
         return None;
@@ -839,10 +1011,23 @@ pub fn run_with_recipe_fixes(spec: &crate::utils::RunSpec, path_env: Option<&str
         }
     }
     let mut report = match argv_without(&spec.argv, &handled) {
-        Some(argv) => crate::utils::run_direct(&RunSpec { argv, ..spec.clone() }, path_env),
+        Some(argv) => crate::utils::run_direct(
+            &RunSpec {
+                argv,
+                ..spec.clone()
+            },
+            path_env,
+        ),
         None => {
-            let mut r = RunReport { timeout_secs: spec.timeout_secs.unwrap_or(3600), ..RunReport::default() };
-            r.outcome = if failed { RunOutcome::Failed } else { RunOutcome::Ok };
+            let mut r = RunReport {
+                timeout_secs: spec.timeout_secs.unwrap_or(3600),
+                ..RunReport::default()
+            };
+            r.outcome = if failed {
+                RunOutcome::Failed
+            } else {
+                RunOutcome::Ok
+            };
             r.returncode = Some(if failed { 1 } else { 0 });
             if let RunOutput::File(path) = &spec.output {
                 // The command did not run: the log starts afresh, as it would.
@@ -858,7 +1043,11 @@ pub fn run_with_recipe_fixes(spec: &crate::utils::RunSpec, path_env: Option<&str
     match &spec.output {
         RunOutput::File(path) => {
             use std::io::Write;
-            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+            {
                 let _ = f.write_all(transcript.as_bytes());
             }
         }
@@ -989,10 +1178,17 @@ pub fn plan_install(name: &str, installed: &dyn Fn(&str) -> bool) -> InstallPlan
             kit: None,
         };
     };
-    let packages: Vec<String> =
-        kit.packages.iter().filter(|p| !installed(p) || **p == name).map(|p| p.to_string()).collect();
-    let replacing: Vec<&(&str, &str)> =
-        kit.replaces.iter().filter(|(sys, fork)| !installed(fork) && installed(sys)).collect();
+    let packages: Vec<String> = kit
+        .packages
+        .iter()
+        .filter(|p| !installed(p) || **p == name)
+        .map(|p| p.to_string())
+        .collect();
+    let replacing: Vec<&(&str, &str)> = kit
+        .replaces
+        .iter()
+        .filter(|(sys, fork)| !installed(fork) && installed(sys))
+        .collect();
     InstallPlan {
         replace_conflicts: !replacing.is_empty(),
         question: Some(kit_question(kit, packages.len(), &replacing)),
@@ -1139,7 +1335,10 @@ pub fn clean_line(raw: &str) -> String {
 
 /// Meaningful output lines (without empty ones and progress noise).
 fn lines(log: &str) -> Vec<String> {
-    log.lines().map(clean_line).filter(|l| !l.is_empty()).collect()
+    log.lines()
+        .map(clean_line)
+        .filter(|l| !l.is_empty())
+        .collect()
 }
 
 /// The text between the first pair of single quotes (`'…'`) or None.
@@ -1172,17 +1371,29 @@ pub fn failure_cause(log: &str) -> Option<AurFailure> {
     let lines = lines(log);
     let has = |needles: &[&str]| lines.iter().any(|l| needles.iter().any(|n| l.contains(n)));
     let find = |needles: &[&str]| {
-        lines.iter().rev().find(|l| needles.iter().any(|n| l.contains(n))).cloned()
+        lines
+            .iter()
+            .rev()
+            .find(|l| needles.iter().any(|n| l.contains(n)))
+            .cloned()
     };
 
     // ── Privileges ──
-    if has(&["a terminal is required to read the password", "для ввода пароля требуется терминал", "no askpass program specified"]) {
+    if has(&[
+        "a terminal is required to read the password",
+        "для ввода пароля требуется терминал",
+        "no askpass program specified",
+    ]) {
         return Some(AurFailure::NoTerminalForPassword);
     }
-    if has(&["No authentication agent found", "Агент аутентификации не найден"]) {
+    if has(&[
+        "No authentication agent found",
+        "Агент аутентификации не найден",
+    ]) {
         return Some(AurFailure::NoPasswordAgent);
     }
-    if has(&["Request dismissed", "Запрос отклонён", "Запрос отклонен"]) {
+    if has(&["Request dismissed", "Запрос отклонён", "Запрос отклонен"])
+    {
         return Some(AurFailure::PasswordDismissed);
     }
     // A wrong password is reported by the text polkit agent (pkttyagent:
@@ -1222,10 +1433,14 @@ pub fn failure_cause(log: &str) -> Option<AurFailure> {
         let body = line.trim_start_matches(':').trim();
         let body = body.split(" are in conflict").next().unwrap_or("");
         if let Some((a, b)) = body.split_once(" and ") {
-            return Some(AurFailure::Conflict { new: strip_version(a.trim()), old: strip_version(b.trim()) });
+            return Some(AurFailure::Conflict {
+                new: strip_version(a.trim()),
+                old: strip_version(b.trim()),
+            });
         }
     }
-    if let Some(line) = find(&[" exists in filesystem", " существует в файловой системе"]) {
+    if let Some(line) = find(&[" exists in filesystem", " существует в файловой системе"])
+    {
         // «pkg: /usr/share/x exists in filesystem (owned by y)»
         let path = line
             .split_whitespace()
@@ -1235,14 +1450,23 @@ pub fn failure_cause(log: &str) -> Option<AurFailure> {
         return Some(AurFailure::FileExists { path });
     }
     if let Some(line) = find(&["breaks dependency", "нарушает зависимость"]) {
-        return Some(AurFailure::BreaksDependency { line: line.trim_start_matches(':').trim().to_string() });
+        return Some(AurFailure::BreaksDependency {
+            line: line.trim_start_matches(':').trim().to_string(),
+        });
     }
 
     // ── Sources ──
-    if has(&["One or more PGP signatures could not be verified", "PGP-подписей не могут быть проверены", "unknown public key"]) {
+    if has(&[
+        "One or more PGP signatures could not be verified",
+        "PGP-подписей не могут быть проверены",
+        "unknown public key",
+    ]) {
         return Some(AurFailure::PgpKey);
     }
-    if has(&["did not pass the validity check", "не прошли проверку целостности"]) {
+    if has(&[
+        "did not pass the validity check",
+        "не прошли проверку целостности",
+    ]) {
         return Some(AurFailure::Checksum);
     }
     if let Some(line) = find(&[
@@ -1255,7 +1479,11 @@ pub fn failure_cause(log: &str) -> Option<AurFailure> {
         "failed retrieving file",
     ]) {
         let what = quoted(&line).unwrap_or_else(|| {
-            line.rsplit(' ').next().unwrap_or("").trim_end_matches(['.', ':']).to_string()
+            line.rsplit(' ')
+                .next()
+                .unwrap_or("")
+                .trim_end_matches(['.', ':'])
+                .to_string()
         });
         return Some(AurFailure::Download { what });
     }
@@ -1279,32 +1507,58 @@ pub fn failure_cause(log: &str) -> Option<AurFailure> {
             .iter()
             .rev()
             .find(|l| l.contains("==> Making package:") || l.contains("==> Создание пакета:"))
-            .and_then(|l| l.split_once(':').and_then(|(_, r)| r.split_whitespace().next()).map(String::from))
+            .and_then(|l| {
+                l.split_once(':')
+                    .and_then(|(_, r)| r.split_whitespace().next())
+                    .map(String::from)
+            })
             .unwrap_or_default();
         return Some(AurFailure::DependencyNotInstalled { package, names });
     }
-    if has(&["Could not resolve all dependencies", "Не удалось разрешить все зависимости"]) {
-        return Some(AurFailure::DependencyNotInstalled { package: String::new(), names: Vec::new() });
+    if has(&[
+        "Could not resolve all dependencies",
+        "Не удалось разрешить все зависимости",
+    ]) {
+        return Some(AurFailure::DependencyNotInstalled {
+            package: String::new(),
+            names: Vec::new(),
+        });
     }
-    if let Some(line) = find(&["unable to satisfy dependency", "не удается удовлетворить зависимость", "target not found:", "не найдена цель:", "No AUR package found for", "Не найден пакет AUR для"]) {
+    if let Some(line) = find(&[
+        "unable to satisfy dependency",
+        "не удается удовлетворить зависимость",
+        "target not found:",
+        "не найдена цель:",
+        "No AUR package found for",
+        "Не найден пакет AUR для",
+    ]) {
         let name = quoted(&line).unwrap_or_else(|| {
-            line.rsplit([' ', ':']).find(|w| !w.is_empty()).unwrap_or("").to_string()
+            line.rsplit([' ', ':'])
+                .find(|w| !w.is_empty())
+                .unwrap_or("")
+                .to_string()
         });
         return Some(AurFailure::MissingDependency { name });
     }
 
     // ── Build ──
-    if has(&["A failure occurred in", "Произошел сбой в"]) || has(&["error making:", "ошибка сборки:"]) {
+    if has(&["A failure occurred in", "Произошел сбой в"])
+        || has(&["error making:", "ошибка сборки:"])
+    {
         // The name comes from the last "==> Making package: name version"
         // (makepkg, the format is stable); the fallback is the first word after
         // "error making:".
         let package = find(&["==> Making package:", "==> Создание пакета:"])
             .and_then(|l| {
-                l.split_once(':').and_then(|(_, r)| r.split_whitespace().next()).map(String::from)
+                l.split_once(':')
+                    .and_then(|(_, r)| r.split_whitespace().next())
+                    .map(String::from)
             })
             .or_else(|| {
                 find(&["error making:", "ошибка сборки:"]).and_then(|l| {
-                    l.split_once(':').and_then(|(_, r)| r.split_whitespace().next()).map(String::from)
+                    l.split_once(':')
+                        .and_then(|(_, r)| r.split_whitespace().next())
+                        .map(String::from)
                 })
             })
             .unwrap_or_default();
@@ -1312,10 +1566,15 @@ pub fn failure_cause(log: &str) -> Option<AurFailure> {
     }
 
     // ── Other ──
-    if has(&["unable to lock database", "не удалось заблокировать базу"]) {
+    if has(&["unable to lock database", "не удалось заблокировать базу"])
+    {
         return Some(AurFailure::DatabaseLocked);
     }
-    if has(&["not enough free disk space", "No space left on device", "недостаточно места на диске"]) {
+    if has(&[
+        "not enough free disk space",
+        "No space left on device",
+        "недостаточно места на диске",
+    ]) {
         return Some(AurFailure::DiskFull);
     }
     // What was built did not install, and pacman itself complained about
@@ -1332,18 +1591,18 @@ pub fn failure_cause(log: &str) -> Option<AurFailure> {
 /// The failure reason in the person's words.
 pub fn failure_text(cause: &AurFailure) -> String {
     match cause {
-        AurFailure::NoTerminalForPassword => tr(
-            "the system couldn't ask for the administrator password (sudo needs a terminal)",
-        ),
+        AurFailure::NoTerminalForPassword => {
+            tr("the system couldn't ask for the administrator password (sudo needs a terminal)")
+        }
         AurFailure::PasswordDismissed => tr("the password window was closed"),
         AurFailure::NotAuthorized => tr(
             "the system didn't grant administrator rights: the password window was closed, \
              didn't wait for the password or didn't open",
         ),
         AurFailure::WrongPassword => tr("the administrator password was wrong"),
-        AurFailure::PasswordWindowBusy => tr(
-            "the password window didn't open: another password window was already open",
-        ),
+        AurFailure::PasswordWindowBusy => {
+            tr("the password window didn't open: another password window was already open")
+        }
         AurFailure::NoPasswordAgent => tr(
             "no password dialog is running (polkit agent), so the system couldn't ask for \
              the administrator password",
@@ -1360,7 +1619,9 @@ pub fn failure_text(cause: &AurFailure) -> String {
             "the file %1 is already on the system and belongs to something else",
             &[path],
         ),
-        AurFailure::FileExists { .. } => tr("some of its files are already on the system and belong to something else"),
+        AurFailure::FileExists { .. } => {
+            tr("some of its files are already on the system and belong to something else")
+        }
         AurFailure::BreaksDependency { line } => trf("it would break another package: %1", &[line]),
         AurFailure::Download { what } if !what.is_empty() => trf(
             "the source code couldn't be downloaded (%1) — check the internet connection",
@@ -1423,11 +1684,19 @@ pub fn failure_message(name: &str, log: &str, log_path: &str) -> String {
 
 /// The same as [`failure_message`], but with a reason already found (and
 /// possibly refined from the agent's journal, [`refine_with_agent_journal`]).
-pub fn failure_message_for(name: &str, log: &str, log_path: &str, cause: Option<&AurFailure>) -> String {
+pub fn failure_message_for(
+    name: &str,
+    log: &str,
+    log_path: &str,
+    cause: Option<&AurFailure>,
+) -> String {
     let mut msg = match cause {
         Some(c) => trf("Couldn't install “%1”: %2.", &[&name, &failure_text(c)]),
         None => match tail_lines(log, 1).first() {
-            Some(last) => trf("Couldn't install “%1”. The installer's last words: %2", &[&name, last]),
+            Some(last) => trf(
+                "Couldn't install “%1”. The installer's last words: %2",
+                &[&name, last],
+            ),
             None => trf("Couldn't install “%1”.", &[&name]),
         },
     };
@@ -1465,9 +1734,9 @@ pub fn failure_advice(cause: &AurFailure) -> Option<String> {
             "Press “Retry”: Rexon installs one package at a time, so the dependencies \
              will be in place.",
         ),
-        AurFailure::MissingDependency { .. } => tr(
-            "The package may be outdated in the AUR — check its page for comments.",
-        ),
+        AurFailure::MissingDependency { .. } => {
+            tr("The package may be outdated in the AUR — check its page for comments.")
+        }
         AurFailure::Build { .. }
         | AurFailure::Conflict { .. }
         | AurFailure::FileExists { .. }
@@ -1514,9 +1783,10 @@ pub fn refine_with_agent_journal(cause: Option<AurFailure>, journal: &str) -> Op
         Some(AurFailure::NotAuthorized) | Some(AurFailure::PrivilegeFailed) => {
             if journal.contains("Another client is already authenticating") {
                 Some(AurFailure::PasswordWindowBusy)
-            } else if journal.lines().any(|l| {
-                l.contains("polkit-1") && l.contains("authentication failure")
-            }) {
+            } else if journal
+                .lines()
+                .any(|l| l.contains("polkit-1") && l.contains("authentication failure"))
+            {
                 Some(AurFailure::WrongPassword)
             } else {
                 cause
@@ -1600,9 +1870,10 @@ impl AurStage {
     fn status_word(self) -> String {
         match self {
             AurStage::Queued => trc("AUR install status", "in queue"),
-            AurStage::WaitingLock => {
-                trc("AUR install status", "waiting for another installation to finish…")
-            }
+            AurStage::WaitingLock => trc(
+                "AUR install status",
+                "waiting for another installation to finish…",
+            ),
             AurStage::Downloading => trc("AUR install status", "downloading…"),
             AurStage::Building => trc("AUR install status", "building…"),
             AurStage::Installing => trc("AUR install status", "installing…"),
@@ -1630,14 +1901,19 @@ pub struct LineStage {
 pub fn stage_of_line(raw: &str) -> Option<LineStage> {
     let line = clean_line(raw);
     let after_colon = |l: &str| {
-        l.split_once(':').and_then(|(_, r)| r.split_whitespace().next()).map(String::from)
+        l.split_once(':')
+            .and_then(|(_, r)| r.split_whitespace().next())
+            .map(String::from)
     };
     // "==> Making package: name version (date)": makepkg took up the next
     // package. The line does not change the stage: yay calls makepkg on one
     // package up to three times (download, build, package), and the
     // following lines tell which it is now.
     if line.contains("==> Making package:") || line.contains("==> Создание пакета:") {
-        return Some(LineStage { stage: None, package: after_colon(&line) });
+        return Some(LineStage {
+            stage: None,
+            package: after_colon(&line),
+        });
     }
     const DOWNLOADING: &[&str] = &[
         "==> Retrieving sources",
@@ -1674,7 +1950,12 @@ pub fn stage_of_line(raw: &str) -> Option<LineStage> {
         ":: Running pre-transaction hooks",
         ":: Запуск хуков перед транзакцией",
     ];
-    let stage = |st| Some(LineStage { stage: Some(st), package: None });
+    let stage = |st| {
+        Some(LineStage {
+            stage: Some(st),
+            package: None,
+        })
+    };
     if DOWNLOADING.iter().any(|m| line.contains(m)) {
         return stage(AurStage::Downloading);
     }
@@ -1685,7 +1966,10 @@ pub fn stage_of_line(raw: &str) -> Option<LineStage> {
         return stage(AurStage::Installing);
     }
     // "installing name...": pacman is installing a specific package.
-    if let Some(rest) = line.strip_prefix("installing ").or_else(|| line.strip_prefix("установка ")) {
+    if let Some(rest) = line
+        .strip_prefix("installing ")
+        .or_else(|| line.strip_prefix("установка "))
+    {
         let name = rest.trim_end_matches("...").trim().to_string();
         return Some(LineStage {
             stage: Some(AurStage::Installing),
@@ -1710,7 +1994,11 @@ pub fn stage_status_line(name: &str, current: &str, stage: AurStage, queued: usi
     let mut line = format!("{who}: {}", stage.status_word());
     if queued > 0 {
         line.push(' ');
-        line.push_str(&ntr("(%n more in queue)", "(%n more in queue)", queued as u64));
+        line.push_str(&ntr(
+            "(%n more in queue)",
+            "(%n more in queue)",
+            queued as u64,
+        ));
     }
     line
 }
@@ -1841,9 +2129,18 @@ impl AurQueue {
     /// Queue an installation. A package that is already waiting or being
     /// installed is not queued a second time; a finished one (including with
     /// an error, "Retry") is queued again at the end.
-    pub fn enqueue(&mut self, name: &str, plan: InstallPlan, helper: &str, log_path: &str) -> Enqueued {
+    pub fn enqueue(
+        &mut self,
+        name: &str,
+        plan: InstallPlan,
+        helper: &str,
+        log_path: &str,
+    ) -> Enqueued {
         if self.jobs.iter().any(|j| j.name == name && j.stage.active()) {
-            return Enqueued { added: false, start_worker: false };
+            return Enqueued {
+                added: false,
+                start_worker: false,
+            };
         }
         self.jobs.retain(|j| j.name != name);
         self.jobs.push(AurJob {
@@ -1858,7 +2155,10 @@ impl AurQueue {
         });
         let start_worker = !self.worker_busy;
         self.worker_busy = true;
-        Enqueued { added: true, start_worker }
+        Enqueued {
+            added: true,
+            start_worker,
+        }
     }
 
     /// The executor takes the next one. None means the queue is empty, and
@@ -1879,8 +2179,17 @@ impl AurQueue {
     }
 
     /// A new stage of the running installation. true means something changed.
-    pub fn set_stage(&mut self, name: &str, stage: Option<AurStage>, current: Option<&str>) -> bool {
-        let Some(job) = self.jobs.iter_mut().find(|j| j.name == name && j.stage.active()) else {
+    pub fn set_stage(
+        &mut self,
+        name: &str,
+        stage: Option<AurStage>,
+        current: Option<&str>,
+    ) -> bool {
+        let Some(job) = self
+            .jobs
+            .iter_mut()
+            .find(|j| j.name == name && j.stage.active())
+        else {
             return false;
         };
         let mut changed = false;
@@ -1899,7 +2208,11 @@ impl AurQueue {
 
     /// The installation has ended.
     pub fn finish(&mut self, name: &str, ok: bool, message: &str, short: &str) {
-        if let Some(job) = self.jobs.iter_mut().find(|j| j.name == name && j.stage.active()) {
+        if let Some(job) = self
+            .jobs
+            .iter_mut()
+            .find(|j| j.name == name && j.stage.active())
+        {
             job.stage = if ok { AurStage::Done } else { AurStage::Failed };
             job.current.clear();
             job.message = message.to_string();
@@ -1915,10 +2228,18 @@ impl AurQueue {
     /// The status line at the top: the running installation with the package
     /// name; empty means nothing is running.
     pub fn status_line(&self) -> String {
-        let Some(job) = self.jobs.iter().find(|j| j.stage.active() && j.stage != AurStage::Queued) else {
+        let Some(job) = self
+            .jobs
+            .iter()
+            .find(|j| j.stage.active() && j.stage != AurStage::Queued)
+        else {
             return String::new();
         };
-        let queued = self.jobs.iter().filter(|j| j.stage == AurStage::Queued).count();
+        let queued = self
+            .jobs
+            .iter()
+            .filter(|j| j.stage == AurStage::Queued)
+            .count();
         stage_status_line(&job.name, &job.current, job.stage, queued)
     }
 
@@ -1952,9 +2273,18 @@ impl AurQueue {
 pub fn log_path(home: &str, name: &str) -> String {
     let safe: String = name
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || "-_.+@".contains(c) { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "-_.+@".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
-    format!("{}/aur/{safe}.log", crate::appearance_cache::cache_dir(home.trim_end_matches('/')))
+    format!(
+        "{}/aur/{safe}.log",
+        crate::appearance_cache::cache_dir(home.trim_end_matches('/'))
+    )
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -1971,7 +2301,10 @@ pub fn strip_ansi(text: &str) -> String {
         let after_esc = rest.strip_prefix('\u{1b}');
         let body = after_esc.unwrap_or(rest);
         if let Some(seq) = body.strip_prefix('[') {
-            let n = seq.chars().take_while(|c| c.is_ascii_digit() || *c == ';').count();
+            let n = seq
+                .chars()
+                .take_while(|c| c.is_ascii_digit() || *c == ';')
+                .count();
             if seq[n..].starts_with('m') && (n > 0 || after_esc.is_some()) {
                 rest = &seq[n + 1..];
                 continue;
@@ -1979,7 +2312,10 @@ pub fn strip_ansi(text: &str) -> String {
         }
         if let Some(b) = after_esc {
             // Other ESC sequences (`ESC[K`, `ESC(B`) run up to a letter.
-            let skip = b.char_indices().find(|(_, c)| c.is_ascii_alphabetic()).map_or(b.len(), |(i, _)| i + 1);
+            let skip = b
+                .char_indices()
+                .find(|(_, c)| c.is_ascii_alphabetic())
+                .map_or(b.len(), |(i, _)| i + 1);
             rest = &b[skip..];
             continue;
         }
@@ -1997,7 +2333,9 @@ fn is_answered_question(body: &str) -> bool {
     let b = body.trim();
     b.ends_with('?')
         || b.contains("^4")
-        || ["[Y/n]", "[y/N]", "[Д/н]", "[д/Н]", "[J/n]", "[j/N]"].iter().any(|q| b.contains(q))
+        || ["[Y/n]", "[y/N]", "[Д/н]", "[д/Н]", "[J/n]", "[j/N]"]
+            .iter()
+            .any(|q| b.contains(q))
         || matches!(b, "None" | "none" | "All" | "N" | "A")
 }
 
@@ -2017,12 +2355,19 @@ pub fn progress_line(raw: &str) -> Option<String> {
     if line.is_empty() {
         return None;
     }
-    let body = line.trim_start_matches("==>").trim_start_matches("::").trim();
+    let body = line
+        .trim_start_matches("==>")
+        .trim_start_matches("::")
+        .trim();
     if body.is_empty() || is_answered_question(body) {
         return None;
     }
     // `-> librda-0.0.5-1 is up to date -- skipping` (yay about an installed package).
-    if let Some(stem) = body.trim_start_matches("->").trim().strip_suffix(" is up to date -- skipping") {
+    if let Some(stem) = body
+        .trim_start_matches("->")
+        .trim()
+        .strip_suffix(" is up to date -- skipping")
+    {
         let mut parts = stem.rsplitn(3, '-');
         let name = match (parts.next(), parts.next(), parts.next()) {
             (Some(_), Some(_), Some(n)) if !n.is_empty() => n,
@@ -2041,7 +2386,10 @@ pub fn progress_line(raw: &str) -> Option<String> {
             return (!p.message.is_empty()).then(|| format!("    {}", p.message));
         }
     }
-    if !crate::system_plan::AUR_PROGRESS_MARKERS.iter().any(|m| line.contains(m)) {
+    if !crate::system_plan::AUR_PROGRESS_MARKERS
+        .iter()
+        .any(|m| line.contains(m))
+    {
         return None;
     }
     Some(format!("    {line}"))
@@ -2054,7 +2402,11 @@ mod tests {
     /// and `mktemp` stubbed by functions — nothing is installed).
     #[test]
     fn fallback_installs_checked_copies_only() {
-        if std::process::Command::new("bash").arg("--version").output().is_err() {
+        if std::process::Command::new("bash")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
             return;
         }
         let dir = std::env::temp_dir().join(format!("rexon_aur_copy_{}", std::process::id()));
@@ -2065,8 +2417,14 @@ mod tests {
         std::fs::write(&a, b"A").unwrap();
         std::fs::write(&b, b"B").unwrap();
         let sums = vec![
-            (a.to_string_lossy().into_owned(), crate::installer_exec::sha256_hex(b"A")),
-            (b.to_string_lossy().into_owned(), crate::installer_exec::sha256_hex(b"B")),
+            (
+                a.to_string_lossy().into_owned(),
+                crate::installer_exec::sha256_hex(b"A"),
+            ),
+            (
+                b.to_string_lossy().into_owned(),
+                crate::installer_exec::sha256_hex(b"B"),
+            ),
         ];
         let run = || {
             let argv = checked_install_fallback(&sums, true);
@@ -2076,18 +2434,33 @@ mod tests {
                 dir.display(),
                 argv[2]
             );
-            std::process::Command::new("bash").arg("-c").arg(stub).args(&argv[3..]).output().unwrap()
+            std::process::Command::new("bash")
+                .arg("-c")
+                .arg(stub)
+                .args(&argv[3..])
+                .output()
+                .unwrap()
         };
         let ok = run();
         let out = String::from_utf8_lossy(&ok.stdout).into_owned();
-        assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
+        assert!(
+            ok.status.success(),
+            "{}",
+            String::from_utf8_lossy(&ok.stderr)
+        );
         assert!(out.starts_with("AB -U --noconfirm --ask=4 -- "), "{out}");
-        assert!(!out.contains(&*a.to_string_lossy()), "the person's file itself is not installed: {out}");
+        assert!(
+            !out.contains(&*a.to_string_lossy()),
+            "the person's file itself is not installed: {out}"
+        );
         std::fs::write(&b, b"EVIL").unwrap();
         let bad = run();
         assert!(!bad.status.success());
         assert!(String::from_utf8_lossy(&bad.stderr).contains("checksum mismatch"));
-        assert!(String::from_utf8_lossy(&bad.stdout).is_empty(), "pacman was not called");
+        assert!(
+            String::from_utf8_lossy(&bad.stdout).is_empty(),
+            "pacman was not called"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2103,9 +2476,22 @@ mod tests {
         assert_eq!(
             argv,
             s(&[
-                "yay", "-S", "--needed", "--noconfirm", "--answerclean", "None", "--answerdiff",
-                "None", "--answeredit", "None", "--removemake", "--sudo", "pkexec", "--sudoflags",
-                "", "foo"
+                "yay",
+                "-S",
+                "--needed",
+                "--noconfirm",
+                "--answerclean",
+                "None",
+                "--answerdiff",
+                "None",
+                "--answeredit",
+                "None",
+                "--removemake",
+                "--sudo",
+                "pkexec",
+                "--sudoflags",
+                "",
+                "foo"
             ])
         );
         assert!(!argv.iter().any(|a| a.starts_with("--ask")));
@@ -2117,8 +2503,20 @@ mod tests {
         assert_eq!(
             argv,
             s(&[
-                "paru", "-S", "--needed", "--noconfirm", "--skipreview", "--nosudoloop",
-                "--removemake", "--sudo", "pkexec", "--sudoflags", "", "--ask=4", "a", "b"
+                "paru",
+                "-S",
+                "--needed",
+                "--noconfirm",
+                "--skipreview",
+                "--nosudoloop",
+                "--removemake",
+                "--sudo",
+                "pkexec",
+                "--sudoflags",
+                "",
+                "--ask=4",
+                "a",
+                "b"
             ])
         );
     }
@@ -2150,20 +2548,35 @@ mod tests {
     fn aero_kit_in_authors_order_with_warning() {
         // Clean Plasma: libplasma is the system one, no fork.
         let plan = plan_install("aerothemeplasma-desktop-git", &|p| p == "libplasma");
-        assert_eq!(plan.packages, AEROTHEMEPLASMA.packages.iter().map(|p| p.to_string()).collect::<Vec<_>>());
+        assert_eq!(
+            plan.packages,
+            AEROTHEMEPLASMA
+                .packages
+                .iter()
+                .map(|p| p.to_string())
+                .collect::<Vec<_>>()
+        );
         assert_eq!(plan.packages.first().unwrap(), "aeroshell-libplasma-git");
         assert_eq!(plan.packages.last().unwrap(), "aerothemeplasma-desktop-git");
         assert!(plan.replace_conflicts);
         let q = plan.question.unwrap();
-        assert!(q.text.contains("libplasma") && q.text.contains("aeroshell-libplasma-git"), "{}", q.text);
+        assert!(
+            q.text.contains("libplasma") && q.text.contains("aeroshell-libplasma-git"),
+            "{}",
+            q.text
+        );
         assert!(q.text.contains("AeroThemePlasma"));
     }
 
     #[test]
     fn aero_kit_on_machine_with_fork_already_installed() {
         // As on the owner's machine on 03.10: the libplasma fork is already installed, so no replacement.
-        let plan = plan_install("aerothemeplasma-desktop-git", &|p| p == "aeroshell-libplasma-git");
-        assert!(!plan.packages.contains(&"aeroshell-libplasma-git".to_string()));
+        let plan = plan_install("aerothemeplasma-desktop-git", &|p| {
+            p == "aeroshell-libplasma-git"
+        });
+        assert!(!plan
+            .packages
+            .contains(&"aeroshell-libplasma-git".to_string()));
         assert_eq!(plan.packages.len(), 6);
         assert!(!plan.replace_conflicts);
         assert!(!plan.question.unwrap().text.contains("will be replaced"));
@@ -2172,8 +2585,13 @@ mod tests {
     #[test]
     fn x11_variant_is_a_kit_too() {
         let plan = plan_install("aerothemeplasma-desktop-x11-git", &|p| p == "libplasma");
-        assert_eq!(plan.packages.last().unwrap(), "aerothemeplasma-desktop-x11-git");
-        assert!(plan.packages.contains(&"aerothemeplasma-desktop-git".to_string()));
+        assert_eq!(
+            plan.packages.last().unwrap(),
+            "aerothemeplasma-desktop-x11-git"
+        );
+        assert!(plan
+            .packages
+            .contains(&"aerothemeplasma-desktop-git".to_string()));
         assert!(plan.replace_conflicts && plan.question.is_some());
     }
 
@@ -2219,47 +2637,87 @@ mod tests {
                    error: failed to prepare transaction (conflicting dependencies)\n";
         assert_eq!(
             failure_cause(log),
-            Some(AurFailure::Conflict { new: "aeroshell-libplasma-git".into(), old: "libplasma".into() })
+            Some(AurFailure::Conflict {
+                new: "aeroshell-libplasma-git".into(),
+                old: "libplasma".into()
+            })
         );
-        let msg = failure_message("aerothemeplasma-desktop-git", log, "/h/.cache/rexon/aur/x.log");
-        assert!(msg.contains("aeroshell-libplasma-git conflicts with the installed libplasma"), "{msg}");
+        let msg = failure_message(
+            "aerothemeplasma-desktop-git",
+            log,
+            "/h/.cache/rexon/aur/x.log",
+        );
+        assert!(
+            msg.contains("aeroshell-libplasma-git conflicts with the installed libplasma"),
+            "{msg}"
+        );
         // No "run this in a terminal" advice (27.11.2026): the window offers buttons.
-        assert!(!msg.contains("terminal") && !msg.contains("yay -S"), "{msg}");
+        assert!(
+            !msg.contains("terminal") && !msg.contains("yay -S"),
+            "{msg}"
+        );
         assert!(msg.contains("/h/.cache/rexon/aur/x.log"), "{msg}");
     }
 
     #[test]
     fn cause_download() {
         let log = "==> ERROR: Failure while downloading foo-git git repo\nAborting...\n";
-        assert!(matches!(failure_cause(log), Some(AurFailure::Download { .. })));
+        assert!(matches!(
+            failure_cause(log),
+            Some(AurFailure::Download { .. })
+        ));
         let log = "fatal: unable to access 'https://gitgud.io/x.git/': Could not resolve host: gitgud.io\n";
-        assert_eq!(failure_cause(log), Some(AurFailure::Download { what: "https://gitgud.io/x.git/".into() }));
+        assert_eq!(
+            failure_cause(log),
+            Some(AurFailure::Download {
+                what: "https://gitgud.io/x.git/".into()
+            })
+        );
     }
 
     #[test]
     fn cause_build_failure_names_package() {
         let log = "==> Making package: aeroshell-smod-git 6.7.4-1 (Sat)\nmake: *** [all] Error 2\n\
                    ==> ERROR: A failure occurred in build().\n    Aborting...\n -> error making: aeroshell-smod-git\n";
-        assert_eq!(failure_cause(log), Some(AurFailure::Build { package: "aeroshell-smod-git".into() }));
+        assert_eq!(
+            failure_cause(log),
+            Some(AurFailure::Build {
+                package: "aeroshell-smod-git".into()
+            })
+        );
     }
 
     #[test]
     fn cause_missing_dependency() {
         let log = "error: target not found: qt5-foo\n";
-        assert_eq!(failure_cause(log), Some(AurFailure::MissingDependency { name: "qt5-foo".into() }));
+        assert_eq!(
+            failure_cause(log),
+            Some(AurFailure::MissingDependency {
+                name: "qt5-foo".into()
+            })
+        );
     }
 
     #[test]
     fn unknown_failure_quotes_last_line() {
         let msg = failure_message("x", "something odd\nweird end\n", "");
         assert!(msg.contains("weird end"), "{msg}");
-        assert!(!msg.contains("terminal") && !msg.contains("yay -S"), "{msg}");
+        assert!(
+            !msg.contains("terminal") && !msg.contains("yay -S"),
+            "{msg}"
+        );
     }
 
     #[test]
     fn clean_line_strips_colors_and_progress() {
-        assert_eq!(clean_line("\x1b[1m(1/6) Downloaded\x1b[0m"), "(1/6) Downloaded");
-        assert_eq!(clean_line("Updating 1%\rUpdating 100%, done."), "Updating 100%, done.");
+        assert_eq!(
+            clean_line("\x1b[1m(1/6) Downloaded\x1b[0m"),
+            "(1/6) Downloaded"
+        );
+        assert_eq!(
+            clean_line("Updating 1%\rUpdating 100%, done."),
+            "Updating 100%, done."
+        );
     }
 
     /// The tail of the owner's log on 05.10.2026 (aerothemeplasma-icons-git):
@@ -2284,22 +2742,36 @@ mod tests {
         // From the agent's journal, the exact reason: the window was busy with another one.
         let refined = refine_with_agent_journal(cause, OWNER_AGENT_JOURNAL);
         assert_eq!(refined, Some(AurFailure::PasswordWindowBusy));
-        let msg = failure_message_for("aerothemeplasma-icons-git", OWNER_ICONS_TAIL, "/l", refined.as_ref());
-        assert!(msg.contains("another password window was already open"), "{msg}");
+        let msg = failure_message_for(
+            "aerothemeplasma-icons-git",
+            OWNER_ICONS_TAIL,
+            "/l",
+            refined.as_ref(),
+        );
+        assert!(
+            msg.contains("another password window was already open"),
+            "{msg}"
+        );
         assert!(msg.contains("“Retry”"), "{msg}");
     }
 
     #[test]
     fn journal_refines_wrong_password_only_for_unclear_refusals() {
         let journal = "pam_unix(polkit-1:auth): authentication failure; logname= uid=1000\n";
-        assert_eq!(refine_with_agent_journal(Some(AurFailure::NotAuthorized), journal), Some(AurFailure::WrongPassword));
+        assert_eq!(
+            refine_with_agent_journal(Some(AurFailure::NotAuthorized), journal),
+            Some(AurFailure::WrongPassword)
+        );
         // A clear reason is not overridden by the journal.
         assert_eq!(
             refine_with_agent_journal(Some(AurFailure::PasswordDismissed), OWNER_AGENT_JOURNAL),
             Some(AurFailure::PasswordDismissed)
         );
         // An empty journal: the reason stays the same.
-        assert_eq!(refine_with_agent_journal(Some(AurFailure::NotAuthorized), ""), Some(AurFailure::NotAuthorized));
+        assert_eq!(
+            refine_with_agent_journal(Some(AurFailure::NotAuthorized), ""),
+            Some(AurFailure::NotAuthorized)
+        );
     }
 
     #[test]
@@ -2343,8 +2815,13 @@ mod tests {
             })
         );
         let text = failure_text(cause.as_ref().unwrap());
-        assert!(text.contains("aeroshell-workspace-git") && text.contains("aeroshell-libplasma-git"), "{text}");
-        assert!(failure_advice(cause.as_ref().unwrap()).unwrap().contains("one package at a time"));
+        assert!(
+            text.contains("aeroshell-workspace-git") && text.contains("aeroshell-libplasma-git"),
+            "{text}"
+        );
+        assert!(failure_advice(cause.as_ref().unwrap())
+            .unwrap()
+            .contains("one package at a time"));
     }
 
     // ── Known breakages of AUR recipes ──────────────────────────────────
@@ -2365,7 +2842,10 @@ mod tests {
         let RecipePatch::Patched(text) = patch_recipe(mate_menu_fix(), MATE_MENU_PKGBUILD) else {
             panic!("the 26.10.1-2 recipe must be patched");
         };
-        assert!(text.contains(&format!("--optimize=1\n{SCHEMA_RM}}}\n")), "{text}");
+        assert!(
+            text.contains(&format!("--optimize=1\n{SCHEMA_RM}}}\n")),
+            "{text}"
+        );
         // Everything else stays as it was.
         assert_eq!(text.replace(SCHEMA_RM, ""), MATE_MENU_PKGBUILD);
     }
@@ -2376,7 +2856,10 @@ mod tests {
             "--optimize=1\n",
             "--optimize=1\n\trm \"$pkgdir\"/usr/share/glib-2.0/schemas/gschemas.compiled\n",
         );
-        assert_eq!(patch_recipe(mate_menu_fix(), &fixed), RecipePatch::AlreadyFixed);
+        assert_eq!(
+            patch_recipe(mate_menu_fix(), &fixed),
+            RecipePatch::AlreadyFixed
+        );
     }
 
     #[test]
@@ -2386,22 +2869,34 @@ mod tests {
             "python setup.py install --root=\"$pkgdir\" --optimize=1",
             "python -m installer --destdir=\"$pkgdir\" dist/*.whl",
         );
-        assert!(matches!(patch_recipe(mate_menu_fix(), &rewritten), RecipePatch::Unexpected(_)));
+        assert!(matches!(
+            patch_recipe(mate_menu_fix(), &rewritten),
+            RecipePatch::Unexpected(_)
+        ));
         // The line in a different function is not the broken one.
         let moved = MATE_MENU_PKGBUILD.replace("package() {", "build() {");
-        assert!(matches!(patch_recipe(mate_menu_fix(), &moved), RecipePatch::Unexpected(_)));
+        assert!(matches!(
+            patch_recipe(mate_menu_fix(), &moved),
+            RecipePatch::Unexpected(_)
+        ));
         // Twice — not the recipe the fix was written for.
         let twice = MATE_MENU_PKGBUILD.replace(
             "--optimize=1\n",
             "--optimize=1\n\tpython setup.py install --root=\"$pkgdir\" --optimize=1\n",
         );
-        assert!(matches!(patch_recipe(mate_menu_fix(), &twice), RecipePatch::Unexpected(_)));
+        assert!(matches!(
+            patch_recipe(mate_menu_fix(), &twice),
+            RecipePatch::Unexpected(_)
+        ));
     }
 
     #[test]
     fn recipe_fix_accepts_a_brace_on_the_next_line() {
         let recipe = MATE_MENU_PKGBUILD.replace("package() {\n", "package()\n{\n");
-        assert!(matches!(patch_recipe(mate_menu_fix(), &recipe), RecipePatch::Patched(_)));
+        assert!(matches!(
+            patch_recipe(mate_menu_fix(), &recipe),
+            RecipePatch::Patched(_)
+        ));
     }
 
     #[test]
@@ -2410,25 +2905,45 @@ mod tests {
                        usr/share/glib-2.0/schemas/org.mate.mate-menu.gschema.xml\n";
         assert!(forbidden_in_package(mate_menu_fix(), listing).is_empty());
         let broken = format!("{listing}./usr/share/glib-2.0/schemas/gschemas.compiled\n");
-        assert_eq!(forbidden_in_package(mate_menu_fix(), &broken), vec!["usr/share/glib-2.0/schemas/gschemas.compiled"]);
+        assert_eq!(
+            forbidden_in_package(mate_menu_fix(), &broken),
+            vec!["usr/share/glib-2.0/schemas/gschemas.compiled"]
+        );
     }
 
     #[test]
     fn helper_command_is_split_around_the_fixed_package() {
         let argv = install_argv("yay", &s(&["mate-menu", "mate-indicator-applet"]), false);
         let split = split_recipe_fixes(&argv, &|_| false).expect("mate-menu has a fix");
-        assert_eq!(split.fixes.iter().map(|f| f.package).collect::<Vec<_>>(), vec!["mate-menu"]);
+        assert_eq!(
+            split.fixes.iter().map(|f| f.package).collect::<Vec<_>>(),
+            vec!["mate-menu"]
+        );
         assert!(!split.replace);
         let rest = argv_without(&argv, &["mate-menu"]).expect("one package is left");
         assert_eq!(argv_packages(&rest), s(&["mate-indicator-applet"]));
         // The flags and their values are kept as they were.
         assert_eq!(rest.len(), argv.len() - 1);
-        assert_eq!(argv_without(&install_argv("yay", &s(&["mate-menu"]), false), &["mate-menu"]), None);
+        assert_eq!(
+            argv_without(
+                &install_argv("yay", &s(&["mate-menu"]), false),
+                &["mate-menu"]
+            ),
+            None
+        );
         // Installed already — the helper's `--needed` deals with it.
         assert_eq!(split_recipe_fixes(&argv, &|p| p == "mate-menu"), None);
         // Not an AUR helper, or no package with a fix.
-        assert_eq!(split_recipe_fixes(&s(&["pacman", "-S", "mate-menu"]), &|_| false), None);
-        assert_eq!(split_recipe_fixes(&install_argv("paru", &s(&["mate-tweak"]), false), &|_| false), None);
+        assert_eq!(
+            split_recipe_fixes(&s(&["pacman", "-S", "mate-menu"]), &|_| false),
+            None
+        );
+        assert_eq!(
+            split_recipe_fixes(&install_argv("paru", &s(&["mate-tweak"]), false), &|_| {
+                false
+            }),
+            None
+        );
         let paru = install_argv("paru", &s(&["mate-menu"]), true);
         assert!(split_recipe_fixes(&paru, &|_| false).is_some_and(|f| f.replace));
     }
@@ -2445,10 +2960,18 @@ mod tests {
         let RecipePatch::Patched(text) = patch_recipe(fix, APPMENU_SWITCHES) else {
             panic!("the 25.04 recipe must be patched");
         };
-        for kept in [": ${_build_mate:=true}", ": ${_build_registrar:=true}", ": ${_build_translator:=true}"] {
+        for kept in [
+            ": ${_build_mate:=true}",
+            ": ${_build_registrar:=true}",
+            ": ${_build_translator:=true}",
+        ] {
             assert!(text.contains(kept), "{text}");
         }
-        for off in [": ${_build_xfce:=false}", ": ${_build_vala:=false}", ": ${_build_budgie:=false}"] {
+        for off in [
+            ": ${_build_xfce:=false}",
+            ": ${_build_vala:=false}",
+            ": ${_build_budgie:=false}",
+        ] {
             assert!(text.contains(off), "{text}");
         }
         // Patched once — nothing more to do; the maintainer turning a module
@@ -2456,16 +2979,31 @@ mod tests {
         assert_eq!(patch_recipe(fix, &text), RecipePatch::AlreadyFixed);
         // A recipe without the switches is not the one the fix was written for.
         let other = APPMENU_SWITCHES.replace(": ${_build_vala:=true}\n", "");
-        assert!(matches!(patch_recipe(fix, &other), RecipePatch::Unexpected(_)));
+        assert!(matches!(
+            patch_recipe(fix, &other),
+            RecipePatch::Unexpected(_)
+        ));
         // The XFCE and registrar packages keep their own module only.
-        let RecipePatch::Patched(xfce) = patch_recipe(recipe_fix_for("vala-panel-appmenu-xfce").unwrap(), APPMENU_SWITCHES) else {
+        let RecipePatch::Patched(xfce) = patch_recipe(
+            recipe_fix_for("vala-panel-appmenu-xfce").unwrap(),
+            APPMENU_SWITCHES,
+        ) else {
             panic!("xfce");
         };
-        assert!(xfce.contains(": ${_build_xfce:=true}") && xfce.contains(": ${_build_mate:=false}"), "{xfce}");
-        let RecipePatch::Patched(reg) = patch_recipe(recipe_fix_for("vala-panel-appmenu-registrar").unwrap(), APPMENU_SWITCHES) else {
+        assert!(
+            xfce.contains(": ${_build_xfce:=true}") && xfce.contains(": ${_build_mate:=false}"),
+            "{xfce}"
+        );
+        let RecipePatch::Patched(reg) = patch_recipe(
+            recipe_fix_for("vala-panel-appmenu-registrar").unwrap(),
+            APPMENU_SWITCHES,
+        ) else {
             panic!("registrar");
         };
-        assert!(reg.contains(": ${_build_registrar:=true}") && !reg.contains("_build_mate:=true"), "{reg}");
+        assert!(
+            reg.contains(": ${_build_registrar:=true}") && !reg.contains("_build_mate:=true"),
+            "{reg}"
+        );
     }
 
     #[test]
@@ -2478,19 +3016,34 @@ mod tests {
         let pkgs = crate::privilege::aur::parse_srcinfo_pkgs(srcinfo);
         let fix = recipe_fix_for("vala-panel-appmenu-mate").unwrap();
         let (targets, needs) = fixed_build_targets(fix, &pkgs).unwrap();
-        assert_eq!(targets, s(&["vala-panel-appmenu-mate", "appmenu-glib-translator"]));
+        assert_eq!(
+            targets,
+            s(&["vala-panel-appmenu-mate", "appmenu-glib-translator"])
+        );
         for n in ["mate-panel", "dconf", "gdk-pixbuf2", "meson", "vala"] {
             assert!(needs.contains(&n.to_string()), "{needs:?}");
         }
-        assert!(!needs.iter().any(|n| n == "appmenu-glib-translator"), "{needs:?}");
+        assert!(
+            !needs.iter().any(|n| n == "appmenu-glib-translator"),
+            "{needs:?}"
+        );
         // The recipe lost the package — nothing for Rexon to build.
-        assert_eq!(fixed_build_targets(recipe_fix_for("mate-menu").unwrap(), &pkgs), None);
+        assert_eq!(
+            fixed_build_targets(recipe_fix_for("mate-menu").unwrap(), &pkgs),
+            None
+        );
     }
 
     #[test]
     fn recipe_fix_switches_off_from_the_fixed_upstream_release() {
-        let fix = RecipeFix { fixed_upstream_in: Some("26.10.2"), ..*mate_menu_fix() };
-        assert!(matches!(patch_recipe(&fix, MATE_MENU_PKGBUILD), RecipePatch::Patched(_)));
+        let fix = RecipeFix {
+            fixed_upstream_in: Some("26.10.2"),
+            ..*mate_menu_fix()
+        };
+        assert!(matches!(
+            patch_recipe(&fix, MATE_MENU_PKGBUILD),
+            RecipePatch::Patched(_)
+        ));
         let newer = MATE_MENU_PKGBUILD.replace("pkgver=26.10.1", "pkgver=26.10.2");
         assert_eq!(patch_recipe(&fix, &newer), RecipePatch::AlreadyFixed);
         let much_newer = MATE_MENU_PKGBUILD.replace("pkgver=26.10.1", "pkgver=27.04");
@@ -2504,10 +3057,13 @@ mod tests {
     #[test]
     #[ignore]
     fn live_patch_pkgbuild_file() {
-        let path = std::env::var("REXON_TEST_PATCH_PKGBUILD").expect("set REXON_TEST_PATCH_PKGBUILD");
+        let path =
+            std::env::var("REXON_TEST_PATCH_PKGBUILD").expect("set REXON_TEST_PATCH_PKGBUILD");
         let text = std::fs::read_to_string(&path).unwrap();
-        let package = std::env::var("REXON_TEST_PATCH_PACKAGE").unwrap_or_else(|_| "mate-menu".into());
-        let RecipePatch::Patched(fixed) = patch_recipe(recipe_fix_for(&package).unwrap(), &text) else {
+        let package =
+            std::env::var("REXON_TEST_PATCH_PACKAGE").unwrap_or_else(|_| "mate-menu".into());
+        let RecipePatch::Patched(fixed) = patch_recipe(recipe_fix_for(&package).unwrap(), &text)
+        else {
             panic!("the live recipe was not patched");
         };
         std::fs::write(&path, fixed).unwrap();
@@ -2516,9 +3072,16 @@ mod tests {
     #[test]
     fn conflict_and_build_keep_their_causes() {
         let log = ":: a-1-1 and b-2-1 are in conflict\n";
-        assert!(matches!(failure_cause(log), Some(AurFailure::Conflict { .. })));
+        assert!(matches!(
+            failure_cause(log),
+            Some(AurFailure::Conflict { .. })
+        ));
         // Every reason has advice without a terminal (27.11.2026).
-        let advice = failure_advice(&AurFailure::Conflict { new: "a".into(), old: "b".into() }).unwrap();
+        let advice = failure_advice(&AurFailure::Conflict {
+            new: "a".into(),
+            old: "b".into(),
+        })
+        .unwrap();
         assert!(!advice.contains("terminal"), "{advice}");
         let short = failure_short(Some(&AurFailure::PasswordDismissed));
         assert_eq!(short, "the password window was closed");
@@ -2532,14 +3095,29 @@ mod tests {
         assert_eq!(pkg("==> Making package: aerothemeplasma-icons-git 8.rb8d5ce1-1 (Mon Oct  5 02:08:52 2026)").as_deref(), Some("aerothemeplasma-icons-git"));
         assert_eq!(st("==> Making package: x 1-1"), None);
         assert_eq!(st("==> Retrieving sources..."), Some(AurStage::Downloading));
-        assert_eq!(st("  -> Updating aerothemeplasma-icons-git git repo..."), Some(AurStage::Downloading));
-        assert_eq!(st("\x1b[1m:: (1/3) Downloaded PKGBUILD: x\x1b[0m"), Some(AurStage::Downloading));
+        assert_eq!(
+            st("  -> Updating aerothemeplasma-icons-git git repo..."),
+            Some(AurStage::Downloading)
+        );
+        assert_eq!(
+            st("\x1b[1m:: (1/3) Downloaded PKGBUILD: x\x1b[0m"),
+            Some(AurStage::Downloading)
+        );
         assert_eq!(st("==> Extracting sources..."), Some(AurStage::Building));
         assert_eq!(st("==> Starting build()..."), Some(AurStage::Building));
         assert_eq!(st("loading packages..."), Some(AurStage::Installing));
-        assert_eq!(st(":: Running pre-transaction hooks..."), Some(AurStage::Installing));
-        assert_eq!(st(":: Processing package changes..."), Some(AurStage::Installing));
-        assert_eq!(pkg("installing aerothemeplasma-sounds-git...").as_deref(), Some("aerothemeplasma-sounds-git"));
+        assert_eq!(
+            st(":: Running pre-transaction hooks..."),
+            Some(AurStage::Installing)
+        );
+        assert_eq!(
+            st(":: Processing package changes..."),
+            Some(AurStage::Installing)
+        );
+        assert_eq!(
+            pkg("installing aerothemeplasma-sounds-git...").as_deref(),
+            Some("aerothemeplasma-sounds-git")
+        );
         assert_eq!(stage_of_line("Updating files:  43% (3522/8167)"), None);
         assert_eq!(stage_of_line("cc1plus: warning: x"), None);
     }
@@ -2548,7 +3126,12 @@ mod tests {
     fn status_line_names_package() {
         let line = stage_status_line("aerothemeplasma-desktop-git", "", AurStage::Building, 0);
         assert_eq!(line, "aerothemeplasma-desktop-git: building…");
-        let line = stage_status_line("aerothemeplasma-desktop-git", "aeroshell-workspace-git", AurStage::Installing, 2);
+        let line = stage_status_line(
+            "aerothemeplasma-desktop-git",
+            "aeroshell-workspace-git",
+            AurStage::Installing,
+            2,
+        );
         assert_eq!(line, "aeroshell-workspace-git (for aerothemeplasma-desktop-git): installing… (2 more in queue)");
     }
 
@@ -2561,9 +3144,21 @@ mod tests {
     fn queue_runs_one_at_a_time() {
         let mut q = AurQueue::new();
         let a = q.enqueue("a", plain("a"), "yay", "/la");
-        assert_eq!(a, Enqueued { added: true, start_worker: true });
+        assert_eq!(
+            a,
+            Enqueued {
+                added: true,
+                start_worker: true
+            }
+        );
         let b = q.enqueue("b", plain("b"), "yay", "/lb");
-        assert_eq!(b, Enqueued { added: true, start_worker: false });
+        assert_eq!(
+            b,
+            Enqueued {
+                added: true,
+                start_worker: false
+            }
+        );
         // Pressing again on a waiting package adds nothing.
         assert!(!q.enqueue("b", plain("b"), "yay", "/lb").added);
         let first = q.take_next().unwrap();
@@ -2584,7 +3179,13 @@ mod tests {
         assert!(q.take_next().is_none());
         // The executor has exited: the next click must start it.
         let again = q.enqueue("a", plain("a"), "yay", "/la");
-        assert_eq!(again, Enqueued { added: true, start_worker: true });
+        assert_eq!(
+            again,
+            Enqueued {
+                added: true,
+                start_worker: true
+            }
+        );
         assert_eq!(q.jobs().iter().filter(|j| j.name == "a").count(), 1);
         let snap: serde_json::Value = serde_json::from_str(&q.snapshot_json()).unwrap();
         assert_eq!(snap["jobs"].as_array().unwrap().len(), 3);
@@ -2593,14 +3194,23 @@ mod tests {
 
     #[test]
     fn log_path_is_in_cache() {
-        assert_eq!(log_path("/home/a/", "aero-git"), "/home/a/.cache/rexon/aur/aero-git.log");
-        assert_eq!(log_path("/home/a", "../x"), "/home/a/.cache/rexon/aur/.._x.log");
+        assert_eq!(
+            log_path("/home/a/", "aero-git"),
+            "/home/a/.cache/rexon/aur/aero-git.log"
+        );
+        assert_eq!(
+            log_path("/home/a", "../x"),
+            "/home/a/.cache/rexon/aur/.._x.log"
+        );
     }
 
     #[test]
     fn build_progress_without_colour_and_prompts() {
         // Live 08.11.2026, MATE "Check / Restore" (yay 13.1.0, LANG=ru).
-        assert_eq!(strip_ansi("\u{1b}[1;34m::\u{1b}[0m\u{1b}[1m Проверка\u{1b}[0m"), ":: Проверка");
+        assert_eq!(
+            strip_ansi("\u{1b}[1;34m::\u{1b}[0m\u{1b}[1m Проверка\u{1b}[0m"),
+            ":: Проверка"
+        );
         assert_eq!(strip_ansi("[1m==> [0mСборка"), "==> Сборка");
         assert_eq!(strip_ansi("массив[1] и [x]"), "массив[1] и [x]");
         for hidden in [
@@ -2615,19 +3225,39 @@ mod tests {
         ] {
             assert_eq!(progress_line(hidden), None, "{hidden}");
         }
-        assert_eq!(progress_line("==> Сборка пакета librda"), Some("    ==> Сборка пакета librda".into()));
-        assert_eq!(progress_line(":: Retrieving packages..."), Some(format!("    {}", tr("⬇️  Downloading packages…"))));
+        assert_eq!(
+            progress_line("==> Сборка пакета librda"),
+            Some("    ==> Сборка пакета librda".into())
+        );
+        assert_eq!(
+            progress_line(":: Retrieving packages..."),
+            Some(format!("    {}", tr("⬇️  Downloading packages…")))
+        );
         assert_eq!(progress_line("gcc -O2 -c x.c"), None);
         assert_eq!(
             progress_line(" -> librda-0.0.5-1 is up to date -- skipping"),
-            Some(format!("    {}", trf("✅ already installed: %1", &[&"librda"])))
+            Some(format!(
+                "    {}",
+                trf("✅ already installed: %1", &[&"librda"])
+            ))
         );
     }
 
     #[test]
     fn vala_panel_appmenu_build_options() {
-        let argv = install_argv("yay", &s(&["mate-tweak", "vala-panel-appmenu-mate", "vala-panel-appmenu-registrar"]), false);
-        assert_eq!(build_env(&argv), vec![("_build_budgie".to_string(), "false".to_string())]);
+        let argv = install_argv(
+            "yay",
+            &s(&[
+                "mate-tweak",
+                "vala-panel-appmenu-mate",
+                "vala-panel-appmenu-registrar",
+            ]),
+            false,
+        );
+        assert_eq!(
+            build_env(&argv),
+            vec![("_build_budgie".to_string(), "false".to_string())]
+        );
         assert!(build_env(&install_argv("yay", &s(&["mate-tweak"]), false)).is_empty());
         assert!(build_env(&s(&["pacman", "-S", "vala-panel-appmenu-mate"])).is_empty());
     }

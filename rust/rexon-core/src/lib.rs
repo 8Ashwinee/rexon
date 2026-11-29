@@ -36,35 +36,36 @@ pub mod color_scheme_edit;
 pub mod compliance;
 /// Autostart on login in compositors without XDG autostart (a line in their config).
 pub mod compositor_autostart;
-pub mod constants;
-/// Dangerous Conky widget directives: a question before the first run, approval by file fingerprint.
-pub mod conky_safety;
 /// Conky widget autostart: delay, environment, compositor lines.
 pub mod conky_autostart;
-pub mod conky_layout;
 /// Palette of colors found in a Conky widget: replacing them everywhere and reverting.
 pub mod conky_colors;
+pub mod conky_layout;
 pub mod conky_log;
 /// Conky widget settings on top of the author's file (the `rexon.conf` overlay).
 pub mod conky_overlay;
 pub mod conky_preview;
 pub mod conky_procs;
+/// Dangerous Conky widget directives: a question before the first run, approval by file fingerprint.
+pub mod conky_safety;
 pub mod conky_scan;
 pub mod conky_sets;
 pub mod conky_theme;
+pub mod constants;
 /// Light and dark appearance on a schedule.
 pub mod day_night;
-pub mod de_apply;
-pub mod de_customization;
 /// Deepin (DDE): the appearance service on the session bus and DConfig — where Deepin keeps its settings.
 pub mod dde;
+pub mod de_apply;
+pub mod de_customization;
 pub mod de_progress;
-pub mod desktop_shell;
-pub mod defaults;
 /// Deepin on Treeland — the only Deepin Rexon installs: its own deepin-session build without deepin-kwin.
 pub mod deepin_treeland;
-pub mod dm_autologin;
+pub mod defaults;
+pub mod desktop_shell;
 pub mod distro_compat;
+pub mod distro_looks;
+pub mod dm_autologin;
 pub mod engine_update;
 pub mod exit_guard;
 pub mod ext_api;
@@ -74,6 +75,8 @@ pub mod ext_utils;
 pub mod extension;
 pub mod favorites;
 pub mod fs_watch;
+/// Game-mode guard (gamescope-session-plus): the display map before login, a refusal instead of a black screen.
+pub mod gamemode_guard;
 /// "Save current appearance…" — a custom global theme from what is set right now.
 pub mod global_save;
 /// The GNOME extensions site (extensions.gnome.org): storefront, releases, compatibility.
@@ -82,31 +85,31 @@ pub mod gnome_ego;
 pub mod gnome_ext_section;
 /// GNOME extensions through the shell itself: D-Bus org.gnome.Shell.Extensions and the zip fallback.
 pub mod gnome_shell_ext;
-pub mod gtk_sanitizer;
 pub mod gtk4_theme;
+pub mod gtk_sanitizer;
 pub mod i18n;
+pub mod icon_hygiene;
 /// Idle screensaver on the desktop: per-environment route, inhibitors, lock timers.
 pub mod idle_screensaver;
 pub mod imp_live;
 pub mod importers;
-pub mod distro_looks;
-pub mod icon_hygiene;
 pub mod install_journal;
 pub mod install_plan;
 pub mod installed_scan;
 pub mod installer;
+/// The executor that installs Rexon into the system (port of `install_to_system`).
+pub mod installer_exec;
 /// Built-in KDE window decorations (Breeze, Oxygen, Aurorae QML themes).
 pub mod kdecoration;
 /// Keyboard layout in the configs of tiling desktops and Wayfire.
 pub mod keyboard_layout;
-/// The executor that installs Rexon into the system (port of `install_to_system`).
-pub mod installer_exec;
 pub mod launch_feedback;
 /// Links from foreign text: our own card, a question before an external site, trusted sites.
 pub mod link_policy;
 pub mod local_install;
 pub mod local_preview;
 pub mod login_rescue;
+pub mod main_window_tour;
 pub mod manifest_v4;
 pub mod mate_panel;
 pub mod models;
@@ -116,8 +119,8 @@ pub mod notifications_slot;
 pub mod ocs;
 pub mod ocs_store;
 pub mod onboarding;
-pub mod plugin_journal;
 pub mod plasma_login;
+pub mod plugin_journal;
 pub mod plugin_l10n;
 pub mod privilege;
 pub mod proto;
@@ -127,7 +130,6 @@ pub mod qt_compare;
 pub mod qt_desktops;
 pub mod qt_extensions;
 pub mod qt_main;
-pub mod main_window_tour;
 pub mod qt_settings;
 pub mod qt_steam;
 pub mod remote_l10n;
@@ -140,23 +142,21 @@ pub mod ruffle_manager;
 pub mod rxn_build;
 pub mod rxn_manifest;
 pub mod screen_effects;
-pub mod screenshots;
 /// "Keep the screen on" bridge: org.freedesktop.ScreenSaver where it is missing.
 pub mod screensaver_bridge;
 /// Each desktop keeps its own screen saver: foreign launchers hidden, the session checked.
 pub mod screensaver_guard;
+pub mod screenshots;
 /// Guard before a Plasma session: logging in without AeroThemePlasma when it has drifted from Plasma.
 pub mod session_guard;
-/// Game-mode guard (gamescope-session-plus): the display map before login, a refusal instead of a black screen.
-pub mod gamemode_guard;
+pub mod session_splash;
 /// Plasma session guard: KWin and plasmashell crashes caused by AeroThemePlasma right after login.
 pub mod session_watch;
-pub mod session_splash;
 pub mod settings;
-/// Palette both ways between Rexon and a foreign shell (Noctalia, DankMaterialShell).
-pub mod shell_palette;
 /// The "tiling compositor + shell" pairing (Noctalia, DankMaterialShell).
 pub mod shell_bundle;
+/// Palette both ways between Rexon and a foreign shell (Noctalia, DankMaterialShell).
+pub mod shell_palette;
 /// One Rexon per session: the second-launch lock and the "raise the window" listener.
 pub mod single_instance;
 /// Previewing a sound theme: five sounds, lookup per the specification, the Store before installing.
@@ -164,9 +164,9 @@ pub mod sound_preview;
 pub mod splash_exec;
 pub mod steam_profile;
 pub mod steam_profile_items;
+pub mod steam_screensaver;
 /// Steam profile showcases: slicing your own picture and the preview layout (without writing to Steam).
 pub mod steam_showcase;
-pub mod steam_screensaver;
 pub mod steam_token;
 pub mod steamos_sysext;
 pub mod system;
@@ -201,6 +201,7 @@ pub mod wallpaper_mmap;
 pub mod wallpaper_playlist;
 pub mod wallpaper_screens;
 pub mod waywallen_client;
+pub mod waywallen_kde_plugin;
 pub mod we_client;
 pub mod we_manage;
 pub mod we_notify;
@@ -211,7 +212,6 @@ pub mod we_thumbnail;
 pub mod we_util;
 pub mod we_wallpaper;
 pub mod we_window;
-pub mod waywallen_kde_plugin;
 pub mod wincursor;
 pub mod window_buttons;
 pub mod window_menu;

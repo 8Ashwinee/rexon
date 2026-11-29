@@ -27,12 +27,24 @@ use serde_json::{json, Map, Value};
 #[test]
 fn every_matrix_kind_is_registered_everywhere() {
     for kind in dec::kinds() {
-        assert!(constants::is_valid_type(kind), "{kind} is missing from VALID_TYPES");
-        assert!(constants::is_appearance(kind), "{kind} is missing from the «Appearance» category");
-        assert!(!constants::is_scripted(kind), "{kind} must not be a script type");
+        assert!(
+            constants::is_valid_type(kind),
+            "{kind} is missing from VALID_TYPES"
+        );
+        assert!(
+            constants::is_appearance(kind),
+            "{kind} is missing from the «Appearance» category"
+        );
+        assert!(
+            !constants::is_scripted(kind),
+            "{kind} must not be a script type"
+        );
         assert!(constants::type_label(kind).is_some(), "{kind} has no label");
         assert!(constants::type_icon(kind).is_some(), "{kind} has no icon");
-        assert!(constants::type_gradient(kind).is_some(), "{kind} has no gradient");
+        assert!(
+            constants::type_gradient(kind).is_some(),
+            "{kind} has no gradient"
+        );
     }
 }
 
@@ -43,19 +55,43 @@ fn every_matrix_kind_is_registered_everywhere() {
 #[test]
 fn valid_types_derived_from_matrix_keeps_composition() {
     const BEFORE: &[&str] = &[
-        "theme-gtk", "theme-icons", "theme-cursors", "theme-sounds",
-        "theme-kde-global", "theme-kde-colors", "theme-kde-plasma",
-        "theme-kvantum", "theme-window-decoration", "theme-login-screen",
-        "theme-plymouth", "theme-conky", "theme-bundle", "theme-plasmoid",
-        "wallpaper-pack", "font-pack", "wallpaper-video-adaptive",
-        "kde-kwin-script", "kde-kwin-effect", "kde-window-switcher",
-        "kde-wallpaper-plugin", "theme-kde-splash", "theme-kde-lockscreen",
-        "gnome-shell-extension", "theme-gnome-shell", "cinnamon-applet",
-        "cinnamon-desklet", "cinnamon-extension", "theme-cinnamon",
-        "nemo-action", "theme-xfwm4", "theme-marco", "theme-lxqt",
+        "theme-gtk",
+        "theme-icons",
+        "theme-cursors",
+        "theme-sounds",
+        "theme-kde-global",
+        "theme-kde-colors",
+        "theme-kde-plasma",
+        "theme-kvantum",
+        "theme-window-decoration",
+        "theme-login-screen",
+        "theme-plymouth",
+        "theme-conky",
+        "theme-bundle",
+        "theme-plasmoid",
+        "wallpaper-pack",
+        "font-pack",
+        "wallpaper-video-adaptive",
+        "kde-kwin-script",
+        "kde-kwin-effect",
+        "kde-window-switcher",
+        "kde-wallpaper-plugin",
+        "theme-kde-splash",
+        "theme-kde-lockscreen",
+        "gnome-shell-extension",
+        "theme-gnome-shell",
+        "cinnamon-applet",
+        "cinnamon-desklet",
+        "cinnamon-extension",
+        "theme-cinnamon",
+        "nemo-action",
+        "theme-xfwm4",
+        "theme-marco",
+        "theme-lxqt",
         // 01.11.2026: Openbox and labwc frames (parity item 5.10).
         "theme-openbox",
-        "desktop-tool", "plugin",
+        "desktop-tool",
+        "plugin",
     ];
     let mut got = constants::valid_types();
     let mut want = BEFORE.to_vec();
@@ -66,8 +102,11 @@ fn valid_types_derived_from_matrix_keeps_composition() {
     // The «Appearance» category = the whole matrix, script types are not part of it.
     let mut appearance = constants::category_appearance();
     appearance.sort_unstable();
-    let mut want_app: Vec<&str> =
-        BEFORE.iter().copied().filter(|t| !constants::is_scripted(t)).collect();
+    let mut want_app: Vec<&str> = BEFORE
+        .iter()
+        .copied()
+        .filter(|t| !constants::is_scripted(t))
+        .collect();
     want_app.sort_unstable();
     assert_eq!(appearance, want_app);
 }
@@ -76,7 +115,11 @@ fn valid_types_derived_from_matrix_keeps_composition() {
 fn install_paths_match_matrix() {
     for kind in dec::kinds() {
         let row = dec::row(kind).unwrap();
-        let expected = if row.dest.is_empty() { None } else { Some(row.dest) };
+        let expected = if row.dest.is_empty() {
+            None
+        } else {
+            Some(row.dest)
+        };
         assert_eq!(
             constants::install_path_suffix(kind),
             expected,
@@ -93,9 +136,8 @@ fn install_paths_match_matrix() {
 /// desktop — but what does work is not taken away either.
 #[test]
 fn matrix_filters_by_desktop() {
-    let kinds_in = |de: De| -> Vec<&'static str> {
-        dec::rows_for(de).iter().map(|r| r.kind).collect()
-    };
+    let kinds_in =
+        |de: De| -> Vec<&'static str> { dec::rows_for(de).iter().map(|r| r.kind).collect() };
     // GNOME has no plasmoids, but it has shell extensions.
     let gnome = kinds_in(De::Gnome);
     assert!(!gnome.contains(&"theme-plasmoid"));
@@ -130,8 +172,19 @@ fn unsupported_rows_explain_themselves() {
 
 #[test]
 fn each_desktop_is_covered() {
-    for de in [De::Kde, De::Gnome, De::Cinnamon, De::Xfce, De::Mate, De::Lxqt] {
-        assert!(!dec::rows_hosted_by(de).is_empty(), "{} has no rows", de.label());
+    for de in [
+        De::Kde,
+        De::Gnome,
+        De::Cinnamon,
+        De::Xfce,
+        De::Mate,
+        De::Lxqt,
+    ] {
+        assert!(
+            !dec::rows_hosted_by(de).is_empty(),
+            "{} has no rows",
+            de.label()
+        );
     }
     // Cinnamon — three DIFFERENT kinds of add-ons plus the theme and Nemo actions.
     assert_eq!(dec::rows_hosted_by(De::Cinnamon).len(), 5);
@@ -198,7 +251,9 @@ fn render_doc() -> String {
     let caveats: Vec<(&dec::Row, dec::Caveat)> = dec::ROWS
         .iter()
         .filter_map(|r| match r.applies {
-            dec::Applies::EverywhereWith(c) | dec::Applies::EverywhereWithExcept(_, c) => Some((r, c)),
+            dec::Applies::EverywhereWith(c) | dec::Applies::EverywhereWithExcept(_, c) => {
+                Some((r, c))
+            }
             _ => None,
         })
         .collect();
@@ -235,8 +290,11 @@ fn render_doc() -> String {
         }
         s.push_str(&format!("\n## {}\n", de.label()));
 
-        let supported: Vec<&dec::Row> =
-            rows.iter().copied().filter(|r| r.support.installable()).collect();
+        let supported: Vec<&dec::Row> = rows
+            .iter()
+            .copied()
+            .filter(|r| r.support.installable())
+            .collect();
         if !supported.is_empty() {
             s.push('\n');
             s.push_str(
@@ -253,8 +311,7 @@ fn render_doc() -> String {
                     r.refresh.hint(),
                 ));
             }
-            let notes: Vec<&&dec::Row> =
-                supported.iter().filter(|r| !r.note.is_empty()).collect();
+            let notes: Vec<&&dec::Row> = supported.iter().filter(|r| !r.note.is_empty()).collect();
             if !notes.is_empty() {
                 s.push_str("\nPitfalls:\n\n");
                 for r in notes {
@@ -267,8 +324,11 @@ fn render_doc() -> String {
             }
         }
 
-        let blocked: Vec<&dec::Row> =
-            rows.iter().copied().filter(|r| !r.support.installable()).collect();
+        let blocked: Vec<&dec::Row> = rows
+            .iter()
+            .copied()
+            .filter(|r| !r.support.installable())
+            .collect();
         if !blocked.is_empty() {
             s.push_str("\nNot distributed via `.rxn`:\n\n");
             for r in blocked {
@@ -304,7 +364,10 @@ fn matrix_doc_is_up_to_date() {
     // activation/restart hints, refusal reasons) are not catalog strings and come out as
     // written in `src/de_customization.rs`.
     let _lang = i18n_pin::en();
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/de_customization_matrix.md");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../docs/de_customization_matrix.md"
+    );
     let doc = render_doc();
     if std::env::var("REXON_UPDATE_DOC").is_ok() {
         std::fs::write(path, &doc).expect("writing the document");
@@ -345,7 +408,11 @@ impl Case {
     /// The stand's running desktop: Cinnamon if `cinnamon` is among the programs
     /// (restarting the shell — only in its own session), otherwise unrecognized.
     fn xdg(&self) -> &'static str {
-        if self.which.contains_key("cinnamon") { "X-Cinnamon" } else { "" }
+        if self.which.contains_key("cinnamon") {
+            "X-Cinnamon"
+        } else {
+            ""
+        }
     }
 
     fn plan(&self, manifest: &Map<String, Value>, uninstall: bool) -> Vec<ExtStep> {
@@ -366,7 +433,10 @@ impl Case {
             helper_family: "arch",
             tmp: &tmp,
         };
-        let ext = ExtInfo { dir: "/ext", manifest };
+        let ext = ExtInfo {
+            dir: "/ext",
+            manifest,
+        };
         if uninstall {
             safe_uninstall_plan(&env, &ext)
         } else {
@@ -474,9 +544,13 @@ fn gnome_extension_installs_under_uuid_and_enables() {
     let script = &argvs(&on)[0][2];
     assert!(script.contains("gnome-extensions enable 'my@ext.example.com'"));
     assert!(script.contains("glib-compile-schemas"));
-    assert!(script.contains("/home/t/.local/share/gnome-shell/extensions/my@ext.example.com/schemas"));
+    assert!(
+        script.contains("/home/t/.local/share/gnome-shell/extensions/my@ext.example.com/schemas")
+    );
     // We do not restart the GNOME shell — that is impossible on Wayland.
-    assert!(!argvs(&on).iter().any(|a| a.iter().any(|s| s.contains("gnome-shell --replace"))));
+    assert!(!argvs(&on)
+        .iter()
+        .any(|a| a.iter().any(|s| s.contains("gnome-shell --replace"))));
 }
 
 /// Cinnamon: an applet is appended as a line to the list with an instance counter,
@@ -484,7 +558,12 @@ fn gnome_extension_installs_under_uuid_and_enables() {
 #[test]
 fn cinnamon_applet_enables_and_restarts_on_x11() {
     let case = Case::new(
-        snap_with_meta("weather", "metadata.json", r#"{"uuid": "weather@mockturtl"}"#, &[]),
+        snap_with_meta(
+            "weather",
+            "metadata.json",
+            r#"{"uuid": "weather@mockturtl"}"#,
+            &[],
+        ),
         &["cinnamon"],
         true,
         false,
@@ -501,19 +580,39 @@ fn cinnamon_applet_enables_and_restarts_on_x11() {
     assert!(a[0][2].contains("next-applet-id $((id + 1))"));
     // Like the Cinnamon settings window (Spices.enable_extension): a new applet goes to
     // position zero of the first panel's right zone, the zone neighbours shift.
-    assert!(a[0][2].contains("panel1:right:0:weather@mockturtl:$id"), "at the start of the right zone");
-    assert!(a[0][2].contains("$1==\"\\047panel1\" && $2==\"right\""), "only the right zone of the first panel is shifted");
-    assert!(a[0][2].contains("{$3=$3+1}"), "zone neighbours are shifted by one");
+    assert!(
+        a[0][2].contains("panel1:right:0:weather@mockturtl:$id"),
+        "at the start of the right zone"
+    );
+    assert!(
+        a[0][2].contains("$1==\"\\047panel1\" && $2==\"right\""),
+        "only the right zone of the first panel is shifted"
+    );
+    assert!(
+        a[0][2].contains("{$3=$3+1}"),
+        "zone neighbours are shifted by one"
+    );
     // The instance number is not less than "the largest taken + 1".
-    assert!(a[0][2].contains("if [ \"$id\" -le \"$max\" ]; then id=$((max + 1)); fi"), "the number is not taken");
-    assert_eq!(a.last().unwrap(), &vec!["/usr/bin/cinnamon".to_string(), "--replace".to_string()]);
+    assert!(
+        a[0][2].contains("if [ \"$id\" -le \"$max\" ]; then id=$((max + 1)); fi"),
+        "the number is not taken"
+    );
+    assert_eq!(
+        a.last().unwrap(),
+        &vec!["/usr/bin/cinnamon".to_string(), "--replace".to_string()]
+    );
 }
 
 /// On Wayland restarting Cinnamon is impossible — there must be no such step.
 #[test]
 fn cinnamon_applet_does_not_restart_on_wayland() {
     let case = Case::new(
-        snap_with_meta("weather", "metadata.json", r#"{"uuid": "weather@mockturtl"}"#, &[]),
+        snap_with_meta(
+            "weather",
+            "metadata.json",
+            r#"{"uuid": "weather@mockturtl"}"#,
+            &[],
+        ),
         &["cinnamon"],
         true,
         true,
@@ -542,8 +641,14 @@ fn kwin_script_uses_kpackagetool_and_plugin_id() {
     let steps = case.plan(&manifest("krohnkite", "kde-kwin-script"), false);
     let a = argvs(&steps);
 
-    assert_eq!(a[0][..4], ["/usr/bin/kpackagetool6", "--type", "KWin/Script", "-u"]);
-    assert_eq!(a[1][..4], ["/usr/bin/kpackagetool6", "--type", "KWin/Script", "-i"]);
+    assert_eq!(
+        a[0][..4],
+        ["/usr/bin/kpackagetool6", "--type", "KWin/Script", "-u"]
+    );
+    assert_eq!(
+        a[1][..4],
+        ["/usr/bin/kpackagetool6", "--type", "KWin/Script", "-i"]
+    );
     // The tool succeeded — there must be no copying; no enabling either.
     assert!(copies(&steps).is_empty());
     assert_eq!(a.len(), 2, "{a:?}");
@@ -555,11 +660,20 @@ fn kwin_script_uses_kpackagetool_and_plugin_id() {
     assert_eq!(
         on[0],
         vec![
-            "kwriteconfig6", "--file", "kwinrc", "--group", "Plugins",
-            "--key", "krohnkiteEnabled", "true",
+            "kwriteconfig6",
+            "--file",
+            "kwinrc",
+            "--group",
+            "Plugins",
+            "--key",
+            "krohnkiteEnabled",
+            "true",
         ]
     );
-    assert_eq!(on[1], vec!["/usr/bin/qdbus6", "org.kde.KWin", "/KWin", "reconfigure"]);
+    assert_eq!(
+        on[1],
+        vec!["/usr/bin/qdbus6", "org.kde.KWin", "/KWin", "reconfigure"]
+    );
 }
 
 /// A KWin script with the same KPlugin.Id is already installed and was not put there by this package
@@ -568,17 +682,27 @@ fn kwin_script_uses_kpackagetool_and_plugin_id() {
 #[test]
 fn kwin_script_never_replaces_foreign_package() {
     english();
-    let mut snapshot =
-        snap_with_meta("src", "metadata.json", r#"{"KPlugin": {"Id": "myscript"}}"#, &[]);
+    let mut snapshot = snap_with_meta(
+        "src",
+        "metadata.json",
+        r#"{"KPlugin": {"Id": "myscript"}}"#,
+        &[],
+    );
     snapshot["dirs"]["/home/t/.local/share/kwin/scripts/myscript"] = json!(["main.js"]);
-    snapshot["files"]["/home/t/.local/share/kwin/scripts/myscript/main.js"] = json!({"size": 4, "text": "own"});
+    snapshot["files"]["/home/t/.local/share/kwin/scripts/myscript/main.js"] =
+        json!({"size": 4, "text": "own"});
     let case = Case::new(snapshot, &["kpackagetool6", "qdbus6"], true, true);
     let m = manifest("myscript", "kde-kwin-script");
     let install = case.plan(&m, false);
     let kpt = |steps: &[ExtStep]| {
-        steps.iter().any(|s| matches!(s, ExtStep::Run { argv, .. } if argv[0].ends_with("kpackagetool6")))
+        steps
+            .iter()
+            .any(|s| matches!(s, ExtStep::Run { argv, .. } if argv[0].ends_with("kpackagetool6")))
     };
-    assert!(!kpt(&install) && copies(&install).is_empty(), "the installation touched a foreign script: {install:?}");
+    assert!(
+        !kpt(&install) && copies(&install).is_empty(),
+        "the installation touched a foreign script: {install:?}"
+    );
     // The package has one script, and it is skipped — the installation refuses entirely
     // (a refusal step with the reason), not a "success" without a single file put down.
     assert!(
@@ -586,8 +710,16 @@ fn kwin_script_never_replaces_foreign_package() {
         "{install:?}"
     );
     let uninstall = case.plan(&m, true);
-    assert!(!kpt(&uninstall), "the removal removed a foreign script: {uninstall:?}");
-    assert!(!uninstall.iter().any(|s| matches!(s, ExtStep::RemoveTree { .. })), "{uninstall:?}");
+    assert!(
+        !kpt(&uninstall),
+        "the removal removed a foreign script: {uninstall:?}"
+    );
+    assert!(
+        !uninstall
+            .iter()
+            .any(|s| matches!(s, ExtStep::RemoveTree { .. })),
+        "{uninstall:?}"
+    );
 }
 
 /// If kpackagetool finished with an error — we fall back to copying rather than silently
@@ -595,7 +727,12 @@ fn kwin_script_never_replaces_foreign_package() {
 #[test]
 fn kwin_script_falls_back_to_copy() {
     let case = Case::new(
-        snap_with_meta("src", "metadata.json", r#"{"KPlugin": {"Id": "myscript"}}"#, &[]),
+        snap_with_meta(
+            "src",
+            "metadata.json",
+            r#"{"KPlugin": {"Id": "myscript"}}"#,
+            &[],
+        ),
         &["kpackagetool6"],
         false,
         true,
@@ -626,7 +763,18 @@ fn xfwm4_theme_copies_to_themes_and_switches() {
     assert!(argvs(&steps).is_empty(), "{steps:?}");
     assert_eq!(
         argvs(&case.enable("theme-xfwm4", "Arc-Dark"))[0],
-        vec!["xfconf-query", "-c", "xfwm4", "-p", "/general/theme", "-n", "-t", "string", "-s", "Arc-Dark"]
+        vec![
+            "xfconf-query",
+            "-c",
+            "xfwm4",
+            "-p",
+            "/general/theme",
+            "-n",
+            "-t",
+            "string",
+            "-s",
+            "Arc-Dark"
+        ]
     );
 }
 
@@ -667,7 +815,10 @@ fn lxqt_theme_writes_config_key() {
     let case = Case::new(snapshot, &[], true, false);
     let steps = case.plan(&manifest("frost", "theme-lxqt"), false);
 
-    assert_eq!(copies(&steps)[0].1, "/home/t/.local/share/lxqt/themes/Frost");
+    assert_eq!(
+        copies(&steps)[0].1,
+        "/home/t/.local/share/lxqt/themes/Frost"
+    );
     assert!(argvs(&steps).is_empty(), "{steps:?}");
     let on = case.enable("theme-lxqt", "Frost");
     let script = &argvs(&on)[0][2];
@@ -707,7 +858,10 @@ fn lockscreen_uninstall_resets_key_before_removing() {
         .iter()
         .position(|s| matches!(s, ExtStep::RemoveTree { .. }))
         .expect("directory removal");
-    assert!(reset_at < remove_at, "the directory was removed before the key reset");
+    assert!(
+        reset_at < remove_at,
+        "the directory was removed before the key reset"
+    );
 }
 
 /// Removing a GNOME extension: disable and remove from the list, then delete.
@@ -739,8 +893,12 @@ fn gnome_extension_uninstall_disables_and_removes() {
 /// `reconfigure` does not unload a removed script, it keeps running until the end of the session.
 #[test]
 fn kwin_script_uninstall_unloads_script() {
-    let mut snapshot =
-        snap_with_meta("src", "metadata.json", r#"{"KPlugin": {"Id": "myscript"}}"#, &[]);
+    let mut snapshot = snap_with_meta(
+        "src",
+        "metadata.json",
+        r#"{"KPlugin": {"Id": "myscript"}}"#,
+        &[],
+    );
     let dest = "/home/t/.local/share/kwin/scripts/myscript";
     snapshot["dirs"][dest] = json!([".rexon-owner"]);
     snapshot["files"][format!("{dest}/.rexon-owner")] = json!({"size": 9, "text": "myscript\n"});
@@ -750,11 +908,21 @@ fn kwin_script_uninstall_unloads_script() {
 
     assert!(a.iter().any(|x| x
         == &vec![
-            "/usr/bin/qdbus6", "org.kde.KWin", "/Scripting", "unloadScript", "myscript"
+            "/usr/bin/qdbus6",
+            "org.kde.KWin",
+            "/Scripting",
+            "unloadScript",
+            "myscript"
         ]));
     // Order: disable → unload → remove the package → delete the files.
-    let unload = a.iter().position(|x| x.contains(&"unloadScript".to_string())).unwrap();
-    let remove = a.iter().position(|x| x.contains(&"-r".to_string())).unwrap();
+    let unload = a
+        .iter()
+        .position(|x| x.contains(&"unloadScript".to_string()))
+        .unwrap();
+    let remove = a
+        .iter()
+        .position(|x| x.contains(&"-r".to_string()))
+        .unwrap();
     assert!(unload < remove);
 }
 
@@ -806,21 +974,42 @@ fn blocked_kinds_have_no_plan() {
 fn rxn_install_never_applies_what_the_button_applies() {
     use rexon_core::appearance_installer::applied_by_button;
 
-    let button_kinds: Vec<&str> =
-        dec::kinds().into_iter().filter(|k| applied_by_button(k)).collect();
+    let button_kinds: Vec<&str> = dec::kinds()
+        .into_iter()
+        .filter(|k| applied_by_button(k))
+        .collect();
     // The composition — so that the guard does not silently become empty if the link between sections and types
     // breaks.
     for must in [
-        "theme-cursors", "theme-icons", "theme-gtk", "theme-sounds",
-        "theme-kvantum", "theme-kde-global", "theme-kde-colors",
-        "theme-kde-plasma", "theme-window-decoration", "theme-kde-splash",
+        "theme-cursors",
+        "theme-icons",
+        "theme-gtk",
+        "theme-sounds",
+        "theme-kvantum",
+        "theme-kde-global",
+        "theme-kde-colors",
+        "theme-kde-plasma",
+        "theme-window-decoration",
+        "theme-kde-splash",
         "theme-kde-lockscreen",
         // Decision of 04.10.2026: all types that the installation itself used to enable
         // have their own button — «Apply», «Turn on» or «▶️ Start».
-        "theme-xfwm4", "theme-marco", "theme-gnome-shell", "theme-cinnamon",
-        "theme-lxqt", "theme-openbox", "kde-window-switcher", "kde-kwin-script", "kde-kwin-effect",
-        "gnome-shell-extension", "cinnamon-applet", "cinnamon-desklet",
-        "cinnamon-extension", "nemo-action", "theme-conky", "theme-login-screen",
+        "theme-xfwm4",
+        "theme-marco",
+        "theme-gnome-shell",
+        "theme-cinnamon",
+        "theme-lxqt",
+        "theme-openbox",
+        "kde-window-switcher",
+        "kde-kwin-script",
+        "kde-kwin-effect",
+        "gnome-shell-extension",
+        "cinnamon-applet",
+        "cinnamon-desklet",
+        "cinnamon-extension",
+        "nemo-action",
+        "theme-conky",
+        "theme-login-screen",
         "theme-plymouth",
     ] {
         assert!(button_kinds.contains(&must), "{must}: no «Apply» button?");
@@ -865,10 +1054,22 @@ fn rxn_install_never_applies_what_the_button_applies() {
     });
     let fs = FsSnap::from_json(&snapshot);
     let tools: HashMap<String, String> = [
-        "kwriteconfig6", "plasma-apply-colorscheme", "plasma-apply-cursortheme",
-        "plasma-apply-lookandfeel", "plasma-apply-desktoptheme", "kvantummanager",
-        "gsettings", "xfconf-query", "qdbus6", "kpackagetool6", "dbus-send",
-        "pkexec", "conky", "cinnamon", "gnome-extensions", "mkinitcpio",
+        "kwriteconfig6",
+        "plasma-apply-colorscheme",
+        "plasma-apply-cursortheme",
+        "plasma-apply-lookandfeel",
+        "plasma-apply-desktoptheme",
+        "kvantummanager",
+        "gsettings",
+        "xfconf-query",
+        "qdbus6",
+        "kpackagetool6",
+        "dbus-send",
+        "pkexec",
+        "conky",
+        "cinnamon",
+        "gnome-extensions",
+        "mkinitcpio",
     ]
     .iter()
     .map(|t| ((*t).to_string(), format!("/usr/bin/{t}")))
@@ -880,77 +1081,99 @@ fn rxn_install_never_applies_what_the_button_applies() {
     // KDE, and on XFCE enabling frames stays with the installation (xfwm4), otherwise
     // there would be nothing to enable them with. The guard applies where the button EXISTS.
     let button_here = |kind: &str, de_id: &str| -> bool {
-        rexon_core::categories::categories(std::path::Path::new("/")).iter().any(|c| {
-            rexon_core::categories::category_kind(&c.key) == Some(kind)
-                && rexon_core::categories::category_available(&c.key, de_id)
-        })
+        rexon_core::categories::categories(std::path::Path::new("/"))
+            .iter()
+            .any(|c| {
+                rexon_core::categories::category_kind(&c.key) == Some(kind)
+                    && rexon_core::categories::category_available(&c.key, de_id)
+            })
     };
     for (xdg, de_id) in [
-        ("KDE", "kde"), ("GNOME", "gnome"), ("XFCE", "xfce"), ("X-Cinnamon", "cinnamon"),
-        ("MATE", "mate"), ("LXQt", "lxqt"), ("sway", "sway"), ("", ""),
+        ("KDE", "kde"),
+        ("GNOME", "gnome"),
+        ("XFCE", "xfce"),
+        ("X-Cinnamon", "cinnamon"),
+        ("MATE", "mate"),
+        ("LXQt", "lxqt"),
+        ("sway", "sway"),
+        ("", ""),
     ] {
         // System themes (login screen, splash) — both with the Rexon helper and
         // via the fallback path without it.
         for helper in [false, true] {
-        for kind in button_kinds.iter().filter(|k| de_id.is_empty() || button_here(k, de_id)) {
-            let tmp = TmpAlloc::new("/tmp/t");
-            let which = |n: &str| tools.get(n).cloned();
-            let run_ok = |_: &[String]| false;
-            let env = ExtEnv {
-                home: "/home/t",
-                fs: &fs,
-                which: &which,
-                run_ok: &run_ok,
-                xdg_current_desktop: xdg,
-                xdg_session_type: "wayland",
-                wayland_display: true,
-                stage_helper_available: false,
-                system_helper_path: "/usr/lib/rexon/helper",
-                system_helper_exists: helper,
-                helper_family: "arch",
-                tmp: &tmp,
-            };
-            let m = manifest("my-theme", kind);
-            let steps = safe_install_plan(&env, &ExtInfo { dir: "/ext", manifest: &m });
-            for step in &steps {
-                let bad = match step {
-                    // An own file inside the package (the missing `.plymouth`) and the owner mark
-                    // of the copy are not a desktop setting.
-                    ExtStep::WriteFile { path, .. } => {
-                        !path.starts_with("/ext/")
-                            && !path.ends_with(&format!("/{}", rexon_core::ext_manager::OWNER_MARK))
-                    }
-                    // The system part: only a copy of the theme, without selecting it.
-                    ExtStep::PkexecScript { script, .. } => {
-                        script.contains("zz-rexon-theme") || script.contains("plymouth-set-default-theme")
-                    }
-                    // The "which login screen works" probe changes nothing.
-                    ExtStep::Run { argv, .. } if argv[0] == "systemctl" => {
-                        argv.get(1).map(String::as_str) != Some("is-active")
-                    }
-                    ExtStep::Run { argv, .. } if argv[0] == "pkexec" => {
-                        // The helper in install mode: the kind is `sddm`/`plymouth`,
-                        // the select mode (`apply-…`) is not allowed for installation.
-                        argv.iter().any(|a| a.starts_with("apply-"))
-                    }
-                    ExtStep::Run { argv, .. } | ExtStep::Spawn { argv } => {
-                        let tool = argv[0].rsplit('/').next().unwrap_or("");
-                        !INSTALL_TOOLS.contains(&tool)
-                    }
-                    _ => false,
+            for kind in button_kinds
+                .iter()
+                .filter(|k| de_id.is_empty() || button_here(k, de_id))
+            {
+                let tmp = TmpAlloc::new("/tmp/t");
+                let which = |n: &str| tools.get(n).cloned();
+                let run_ok = |_: &[String]| false;
+                let env = ExtEnv {
+                    home: "/home/t",
+                    fs: &fs,
+                    which: &which,
+                    run_ok: &run_ok,
+                    xdg_current_desktop: xdg,
+                    xdg_session_type: "wayland",
+                    wayland_display: true,
+                    stage_helper_available: false,
+                    system_helper_path: "/usr/lib/rexon/helper",
+                    system_helper_exists: helper,
+                    helper_family: "arch",
+                    tmp: &tmp,
                 };
-                assert!(!bad, "{kind} in «{xdg}»: the installation applies the theme — {step:?}");
-                assert!(
-                    !format!("{step:?}").contains(".icons/default"),
-                    "{kind} in «{xdg}»: the installation touches ~/.icons/default — {step:?}"
+                let m = manifest("my-theme", kind);
+                let steps = safe_install_plan(
+                    &env,
+                    &ExtInfo {
+                        dir: "/ext",
+                        manifest: &m,
+                    },
                 );
-            }
-            // And the installation itself is not empty: the theme files are put down (system ones —
-            // through the helper or the fallback copy script).
-            // (A login screen without a working display manager on the stand is honestly
-            // not installed at all — there is nobody to give the theme to.)
-            if *kind != "wallpaper-pack" && *kind != "theme-login-screen" {
-                assert!(
+                for step in &steps {
+                    let bad = match step {
+                        // An own file inside the package (the missing `.plymouth`) and the owner mark
+                        // of the copy are not a desktop setting.
+                        ExtStep::WriteFile { path, .. } => {
+                            !path.starts_with("/ext/")
+                                && !path
+                                    .ends_with(&format!("/{}", rexon_core::ext_manager::OWNER_MARK))
+                        }
+                        // The system part: only a copy of the theme, without selecting it.
+                        ExtStep::PkexecScript { script, .. } => {
+                            script.contains("zz-rexon-theme")
+                                || script.contains("plymouth-set-default-theme")
+                        }
+                        // The "which login screen works" probe changes nothing.
+                        ExtStep::Run { argv, .. } if argv[0] == "systemctl" => {
+                            argv.get(1).map(String::as_str) != Some("is-active")
+                        }
+                        ExtStep::Run { argv, .. } if argv[0] == "pkexec" => {
+                            // The helper in install mode: the kind is `sddm`/`plymouth`,
+                            // the select mode (`apply-…`) is not allowed for installation.
+                            argv.iter().any(|a| a.starts_with("apply-"))
+                        }
+                        ExtStep::Run { argv, .. } | ExtStep::Spawn { argv } => {
+                            let tool = argv[0].rsplit('/').next().unwrap_or("");
+                            !INSTALL_TOOLS.contains(&tool)
+                        }
+                        _ => false,
+                    };
+                    assert!(
+                        !bad,
+                        "{kind} in «{xdg}»: the installation applies the theme — {step:?}"
+                    );
+                    assert!(
+                        !format!("{step:?}").contains(".icons/default"),
+                        "{kind} in «{xdg}»: the installation touches ~/.icons/default — {step:?}"
+                    );
+                }
+                // And the installation itself is not empty: the theme files are put down (system ones —
+                // through the helper or the fallback copy script).
+                // (A login screen without a working display manager on the stand is honestly
+                // not installed at all — there is nobody to give the theme to.)
+                if *kind != "wallpaper-pack" && *kind != "theme-login-screen" {
+                    assert!(
                     steps.iter().any(|s| matches!(
                         s,
                         ExtStep::CopyTree { .. }
@@ -960,8 +1183,8 @@ fn rxn_install_never_applies_what_the_button_applies() {
                     ) || matches!(s, ExtStep::Run { argv, .. } if argv[0].ends_with("kpackagetool6"))),
                     "{kind} in «{xdg}»: the install plan copies nothing: {steps:?}"
                 );
+                }
             }
-        }
         }
     }
 
@@ -985,9 +1208,17 @@ fn rxn_install_never_applies_what_the_button_applies() {
         tmp: &tmp,
     };
     let m = manifest("my-theme", "theme-window-decoration");
-    let steps = safe_install_plan(&env, &ExtInfo { dir: "/ext", manifest: &m });
+    let steps = safe_install_plan(
+        &env,
+        &ExtInfo {
+            dir: "/ext",
+            manifest: &m,
+        },
+    );
     assert!(
-        !steps.iter().any(|s| format!("{s:?}").contains("xfconf-query")),
+        !steps
+            .iter()
+            .any(|s| format!("{s:?}").contains("xfconf-query")),
         "window borders on XFCE: the installation enables the theme — {steps:?}"
     );
 }
@@ -1017,7 +1248,11 @@ fn section_button_writes_what_install_used_to() {
         tmp: &tmp,
     };
     let argv = |kind: &str, on: bool| -> Vec<Vec<String>> {
-        let steps = if on { de_enable_steps(&env, kind, "Name") } else { de_disable_steps(&env, kind, "Name") };
+        let steps = if on {
+            de_enable_steps(&env, kind, "Name")
+        } else {
+            de_disable_steps(&env, kind, "Name")
+        };
         steps
             .into_iter()
             .map(|s| match s {
@@ -1027,23 +1262,94 @@ fn section_button_writes_what_install_used_to() {
             .collect()
     };
     let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-    assert_eq!(argv("theme-xfwm4", true), vec![s(&["xfconf-query", "-c", "xfwm4", "-p", "/general/theme", "-n", "-t", "string", "-s", "Name"])]);
-    assert_eq!(argv("theme-marco", true), vec![s(&["gsettings", "set", "org.mate.Marco.general", "theme", "Name"])]);
-    assert_eq!(argv("theme-cinnamon", true), vec![s(&["gsettings", "set", "org.cinnamon.theme", "name", "Name"])]);
+    assert_eq!(
+        argv("theme-xfwm4", true),
+        vec![s(&[
+            "xfconf-query",
+            "-c",
+            "xfwm4",
+            "-p",
+            "/general/theme",
+            "-n",
+            "-t",
+            "string",
+            "-s",
+            "Name"
+        ])]
+    );
+    assert_eq!(
+        argv("theme-marco", true),
+        vec![s(&[
+            "gsettings",
+            "set",
+            "org.mate.Marco.general",
+            "theme",
+            "Name"
+        ])]
+    );
+    assert_eq!(
+        argv("theme-cinnamon", true),
+        vec![s(&[
+            "gsettings",
+            "set",
+            "org.cinnamon.theme",
+            "name",
+            "Name"
+        ])]
+    );
     assert_eq!(
         argv("theme-gnome-shell", true),
-        vec![s(&["gsettings", "set", "org.gnome.shell.extensions.user-theme", "name", "Name"])]
+        vec![s(&[
+            "gsettings",
+            "set",
+            "org.gnome.shell.extensions.user-theme",
+            "name",
+            "Name"
+        ])]
     );
     assert_eq!(
         argv("kde-window-switcher", true)[0],
-        s(&["kwriteconfig6", "--file", "kwinrc", "--group", "TabBox", "--key", "LayoutName", "Name"])
+        s(&[
+            "kwriteconfig6",
+            "--file",
+            "kwinrc",
+            "--group",
+            "TabBox",
+            "--key",
+            "LayoutName",
+            "Name"
+        ])
     );
     // KWin script: the plugin key + reconfigure; disabling — false + unload.
     let on = argv("kde-kwin-script", true);
-    assert_eq!(on[0], s(&["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "NameEnabled", "true"]));
+    assert_eq!(
+        on[0],
+        s(&[
+            "kwriteconfig6",
+            "--file",
+            "kwinrc",
+            "--group",
+            "Plugins",
+            "--key",
+            "NameEnabled",
+            "true"
+        ])
+    );
     assert!(on[1].ends_with(&s(&["org.kde.KWin", "/KWin", "reconfigure"])));
     let off = argv("kde-kwin-script", false);
-    assert_eq!(off[0], s(&["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "NameEnabled", "false"]));
+    assert_eq!(
+        off[0],
+        s(&[
+            "kwriteconfig6",
+            "--file",
+            "kwinrc",
+            "--group",
+            "Plugins",
+            "--key",
+            "NameEnabled",
+            "false"
+        ])
+    );
     assert!(off.iter().any(|a| a.contains(&"unloadScript".to_string())));
     // Cinnamon applet: add to the list / remove from it.
     assert!(argv("cinnamon-applet", true)[0][2].contains("next-applet-id"));
@@ -1062,7 +1368,10 @@ fn rxn_uninstall_removes_system_theme_through_helper() {
     let tmp = TmpAlloc::new("/tmp/t");
     let which = |n: &str| Some(format!("/usr/bin/{n}"));
     let run_ok = |_: &[String]| false;
-    for (ext_type, kind) in [("theme-plymouth", "plymouth"), ("theme-login-screen", "sddm")] {
+    for (ext_type, kind) in [
+        ("theme-plymouth", "plymouth"),
+        ("theme-login-screen", "sddm"),
+    ] {
         let themes = format!("/usr/share/{kind}/themes");
         let with_theme = FsSnap::from_json(&json!({"dirs": {
             "/ext": ["data"], "/ext/data": ["neon"], "/ext/data/neon": [],
@@ -1087,7 +1396,13 @@ fn rxn_uninstall_removes_system_theme_through_helper() {
                 helper_family: "arch",
                 tmp: &tmp,
             };
-            safe_uninstall_plan(&env, &ExtInfo { dir: "/ext", manifest: &m })
+            safe_uninstall_plan(
+                &env,
+                &ExtInfo {
+                    dir: "/ext",
+                    manifest: &m,
+                },
+            )
         };
         let steps = plan(&with_theme, true);
         let argv: Vec<&Vec<String>> = steps
@@ -1099,10 +1414,23 @@ fn rxn_uninstall_removes_system_theme_through_helper() {
             .collect();
         assert_eq!(argv.len(), 1, "{ext_type}: {steps:?}");
         assert_eq!(argv[0][0], "pkexec");
-        let tail: Vec<&str> = argv[0][argv[0].len() - 4..].iter().map(String::as_str).collect();
-        assert_eq!(tail, [format!("remove-{kind}").as_str(), "neon", "-", "arch"], "{ext_type}");
-        assert!(plan(&without, true).is_empty(), "{ext_type}: the theme is not in the system");
-        assert!(plan(&with_theme, false).is_empty(), "{ext_type}: there is no helper");
+        let tail: Vec<&str> = argv[0][argv[0].len() - 4..]
+            .iter()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(
+            tail,
+            [format!("remove-{kind}").as_str(), "neon", "-", "arch"],
+            "{ext_type}"
+        );
+        assert!(
+            plan(&without, true).is_empty(),
+            "{ext_type}: the theme is not in the system"
+        );
+        assert!(
+            plan(&with_theme, false).is_empty(),
+            "{ext_type}: there is no helper"
+        );
     }
 }
 
@@ -1117,15 +1445,24 @@ fn conky_window_preset_matrix() {
     use rexon_core::conky_overlay::{preset_note, window_preset, DESKTOP_HINTS};
     let v125 = Some((1, 25));
     let des = [
-        "kde", "gnome", "cinnamon", "xfce", "mate", "budgie", "pantheon", "deepin", "lxqt", "cosmic", "hyprland",
-        "sway", "niri",
+        "kde", "gnome", "cinnamon", "xfce", "mate", "budgie", "pantheon", "deepin", "lxqt",
+        "cosmic", "hyprland", "sway", "niri",
     ];
     for de in des {
         let x = window_preset(de, false, v125).unwrap_or_else(|| panic!("{de}: X11"));
-        assert_eq!((x.own_window_type, x.hints, x.namespace), ("normal", Some(DESKTOP_HINTS), None), "{de}: X11");
-        assert!(preset_note(de, false).is_none(), "{de}: X11 without a caveat");
+        assert_eq!(
+            (x.own_window_type, x.hints, x.namespace),
+            ("normal", Some(DESKTOP_HINTS), None),
+            "{de}: X11"
+        );
+        assert!(
+            preset_note(de, false).is_none(),
+            "{de}: X11 without a caveat"
+        );
         let w = window_preset(de, true, v125);
-        let wl = w.as_ref().map(|p| (p.own_window_type, p.hints, p.namespace));
+        let wl = w
+            .as_ref()
+            .map(|p| (p.own_window_type, p.hints, p.namespace));
         let want = match de {
             "gnome" | "cinnamon" | "pantheon" => None,
             "kde" => Some(("normal", Some(DESKTOP_HINTS), Some("desktop"))),
@@ -1133,11 +1470,25 @@ fn conky_window_preset_matrix() {
             _ => Some(("desktop", None, None)),
         };
         assert_eq!(wl, want, "{de}: Wayland");
-        assert_eq!(preset_note(de, true).is_some(), want.is_none(), "{de}: Wayland caveat");
+        assert_eq!(
+            preset_note(de, true).is_some(),
+            want.is_none(),
+            "{de}: Wayland caveat"
+        );
         // Before 1.25 the hints do not raise an ordinary window into a layer — background everywhere.
         if want.is_some() {
-            assert_eq!(window_preset(de, true, Some((1, 19))).unwrap().own_window_type, "desktop", "{de}: 1.19");
-            assert_eq!(window_preset(de, true, None).unwrap().own_window_type, "desktop", "{de}: version unknown");
+            assert_eq!(
+                window_preset(de, true, Some((1, 19)))
+                    .unwrap()
+                    .own_window_type,
+                "desktop",
+                "{de}: 1.19"
+            );
+            assert_eq!(
+                window_preset(de, true, None).unwrap().own_window_type,
+                "desktop",
+                "{de}: version unknown"
+            );
         }
     }
     // The section caveat: with conky 1.25 — «regular window», without a version — the former one.
@@ -1145,7 +1496,10 @@ fn conky_window_preset_matrix() {
     let new = rexon_core::de_apply::conky_wayland_note_for("gnome", true, v125).unwrap();
     assert!(new.contains("regular window"), "{new}");
     let old = rexon_core::de_apply::conky_wayland_note_for("gnome", true, None).unwrap();
-    assert_eq!(Some(old), rexon_core::de_apply::conky_wayland_note("gnome", true));
+    assert_eq!(
+        Some(old),
+        rexon_core::de_apply::conky_wayland_note("gnome", true)
+    );
     assert!(rexon_core::de_apply::conky_wayland_note_for("kde", true, v125).is_none());
 }
 
@@ -1185,8 +1539,10 @@ fn english() {
 
 /// The plan named the reason for skipping `dest`: as a note or as a total refusal.
 fn says_skipped(steps: &[ExtStep], dest: &str) -> bool {
-    steps.iter().any(|s| matches!(s, ExtStep::Notice { text } | ExtStep::Refuse { text }
-        if text.contains("skipped") && text.contains(dest)))
+    steps.iter().any(|s| {
+        matches!(s, ExtStep::Notice { text } | ExtStep::Refuse { text }
+        if text.contains("skipped") && text.contains(dest))
+    })
 }
 
 const PLASMOIDS: &str = "/home/t/.local/share/plasma/plasmoids";
@@ -1200,20 +1556,37 @@ const PLASMOIDS: &str = "/home/t/.local/share/plasma/plasmoids";
 fn plasmoid_dir_never_replaces_foreign_with_same_id() {
     english();
     for (inner, text) in [("main.qml", "human"), (".rexon-owner", "other-pack\n")] {
-        let snap = snap_with_meta("org.human.clock", "metadata.json", r#"{"KPlugin": {"Id": "org.human.clock"}}"#, &[]);
+        let snap = snap_with_meta(
+            "org.human.clock",
+            "metadata.json",
+            r#"{"KPlugin": {"Id": "org.human.clock"}}"#,
+            &[],
+        );
         let dest = format!("{PLASMOIDS}/org.human.clock");
         let snap = with_file(snap, &format!("{dest}/{inner}"), text);
         let case = Case::new(snap, &["kpackagetool6"], true, false);
         let m = manifest("clock-pack", "theme-plasmoid");
         let install = case.plan(&m, false);
-        assert!(!touches(&install, &dest), "{inner}: the installation touched a foreign plasmoid: {install:?}");
+        assert!(
+            !touches(&install, &dest),
+            "{inner}: the installation touched a foreign plasmoid: {install:?}"
+        );
         assert!(
             matches!(install.as_slice(), [ExtStep::Refuse { text }] if text.contains("skipped") && text.contains(&dest)),
             "{inner}: everything was skipped — a refusal with a reason is needed: {install:?}"
         );
-        assert_eq!(install.iter().filter(|s| matches!(s, ExtStep::Refuse { .. })).count(), 1);
+        assert_eq!(
+            install
+                .iter()
+                .filter(|s| matches!(s, ExtStep::Refuse { .. }))
+                .count(),
+            1
+        );
         let uninstall = case.plan(&m, true);
-        assert!(!touches(&uninstall, &dest), "{inner}: the removal removed a foreign plasmoid: {uninstall:?}");
+        assert!(
+            !touches(&uninstall, &dest),
+            "{inner}: the removal removed a foreign plasmoid: {uninstall:?}"
+        );
     }
 }
 
@@ -1221,34 +1594,75 @@ fn plasmoid_dir_never_replaces_foreign_with_same_id() {
 /// again, with the mark; removal takes it away (`kpackagetool -r` and the directory).
 #[test]
 fn plasmoid_dir_replaces_own_previous_copy() {
-    let snap = snap_with_meta("W", "metadata.json", r#"{"KPlugin": {"Id": "org.own.clock"}}"#, &[]);
+    let snap = snap_with_meta(
+        "W",
+        "metadata.json",
+        r#"{"KPlugin": {"Id": "org.own.clock"}}"#,
+        &[],
+    );
     let dest = format!("{PLASMOIDS}/org.own.clock");
     let snap = with_file(snap, &format!("{dest}/.rexon-owner"), "clock-pack\n");
     let case = Case::new(snap, &["kpackagetool6"], true, false);
     let m = manifest("clock-pack", "theme-plasmoid");
     let install = case.plan(&m, false);
-    assert!(install.iter().any(|s| matches!(s, ExtStep::RemoveTree { path, .. } if *path == dest)), "{install:?}");
-    assert!(copies(&install).iter().any(|(_, d)| *d == dest), "{install:?}");
-    assert!(install.iter().any(|s| matches!(s, ExtStep::WriteFile { path, content }
-        if *path == format!("{dest}/.rexon-owner") && content == "clock-pack\n")), "{install:?}");
+    assert!(
+        install
+            .iter()
+            .any(|s| matches!(s, ExtStep::RemoveTree { path, .. } if *path == dest)),
+        "{install:?}"
+    );
+    assert!(
+        copies(&install).iter().any(|(_, d)| *d == dest),
+        "{install:?}"
+    );
+    assert!(
+        install
+            .iter()
+            .any(|s| matches!(s, ExtStep::WriteFile { path, content }
+        if *path == format!("{dest}/.rexon-owner") && content == "clock-pack\n")),
+        "{install:?}"
+    );
     assert!(!says_skipped(&install, &dest), "{install:?}");
     let uninstall = case.plan(&m, true);
-    assert!(argvs(&uninstall).iter().any(|a| a == &["/usr/bin/kpackagetool6", "-r", "org.own.clock"]), "{uninstall:?}");
-    assert!(uninstall.iter().any(|s| matches!(s, ExtStep::RemoveTree { path, .. } if *path == dest)), "{uninstall:?}");
+    assert!(
+        argvs(&uninstall)
+            .iter()
+            .any(|a| a == &["/usr/bin/kpackagetool6", "-r", "org.own.clock"]),
+        "{uninstall:?}"
+    );
+    assert!(
+        uninstall
+            .iter()
+            .any(|s| matches!(s, ExtStep::RemoveTree { path, .. } if *path == dest)),
+        "{uninstall:?}"
+    );
 }
 
 /// The folder in `data/` is not named as the id: its common copy goes down, while the
 /// plasmoid itself by id (a foreign one) is skipped — a partial installation, with a note.
 #[test]
 fn plasmoid_partial_skip_is_a_notice_not_a_refusal() {
-    let snap = snap_with_meta("W", "metadata.json", r#"{"KPlugin": {"Id": "org.human.clock"}}"#, &[]);
+    let snap = snap_with_meta(
+        "W",
+        "metadata.json",
+        r#"{"KPlugin": {"Id": "org.human.clock"}}"#,
+        &[],
+    );
     let dest = format!("{PLASMOIDS}/org.human.clock");
     let snap = with_file(snap, &format!("{dest}/main.qml"), "human");
     let case = Case::new(snap, &[], true, false);
     let install = case.plan(&manifest("clock-pack", "theme-plasmoid"), false);
     assert!(!touches(&install, &dest), "{install:?}");
-    assert!(!install.iter().any(|s| matches!(s, ExtStep::Refuse { .. })), "{install:?}");
-    assert!(install.iter().any(|s| matches!(s, ExtStep::Notice { text } if text.contains(&dest))), "{install:?}");
+    assert!(
+        !install.iter().any(|s| matches!(s, ExtStep::Refuse { .. })),
+        "{install:?}"
+    );
+    assert!(
+        install
+            .iter()
+            .any(|s| matches!(s, ExtStep::Notice { text } if text.contains(&dest))),
+        "{install:?}"
+    );
 }
 
 /// A package snapshot with a `.plasmoid` archive that the plan probe has already unpacked
@@ -1277,18 +1691,30 @@ fn plasmoid_archive_snapshot() -> Value {
 fn plasmoid_archive_never_updates_foreign_with_same_id() {
     let dest = format!("{PLASMOIDS}/org.zip.clock");
     for tools in [&["kpackagetool6"][..], &[][..]] {
-        let snap = with_file(plasmoid_archive_snapshot(), &format!("{dest}/main.qml"), "human");
+        let snap = with_file(
+            plasmoid_archive_snapshot(),
+            &format!("{dest}/main.qml"),
+            "human",
+        );
         let case = Case::new(snap, tools, true, false);
         let m = manifest("zip-pack", "theme-plasmoid");
         let install = case.plan(&m, false);
         assert!(!touches(&install, &dest), "{tools:?}: {install:?}");
-        assert!(!install.iter().any(|s| matches!(s, ExtStep::ExtractZip { .. })), "{tools:?}: {install:?}");
+        assert!(
+            !install
+                .iter()
+                .any(|s| matches!(s, ExtStep::ExtractZip { .. })),
+            "{tools:?}: {install:?}"
+        );
         assert!(
             matches!(install.as_slice(), [ExtStep::Refuse { text }] if text.contains("org.zip.clock") && text.contains(&dest)),
             "{tools:?}: {install:?}"
         );
         let uninstall = case.plan(&m, true);
-        assert!(!touches(&uninstall, &dest), "{tools:?}: removal: {uninstall:?}");
+        assert!(
+            !touches(&uninstall, &dest),
+            "{tools:?}: removal: {uninstall:?}"
+        );
     }
 }
 
@@ -1302,12 +1728,31 @@ fn plasmoid_archive_installed_by_tool_is_marked_and_removed_by_real_id() {
     let m = manifest("zip-pack", "theme-plasmoid");
     let install = case.plan(&m, false);
     assert!(argvs(&install).iter().any(|a| a[1] == "-i"), "{install:?}");
-    assert!(install.iter().any(|s| matches!(s, ExtStep::WriteFile { path, content }
-        if *path == format!("{dest}/.rexon-owner") && content == "zip-pack\n")), "{install:?}");
-    let marked = with_file(plasmoid_archive_snapshot(), &format!("{dest}/.rexon-owner"), "zip-pack\n");
+    assert!(
+        install
+            .iter()
+            .any(|s| matches!(s, ExtStep::WriteFile { path, content }
+        if *path == format!("{dest}/.rexon-owner") && content == "zip-pack\n")),
+        "{install:?}"
+    );
+    let marked = with_file(
+        plasmoid_archive_snapshot(),
+        &format!("{dest}/.rexon-owner"),
+        "zip-pack\n",
+    );
     let uninstall = Case::new(marked, &["kpackagetool6"], true, false).plan(&m, true);
-    assert!(argvs(&uninstall).iter().any(|a| a == &["/usr/bin/kpackagetool6", "-r", "org.zip.clock"]), "{uninstall:?}");
-    assert!(uninstall.iter().any(|s| matches!(s, ExtStep::RemoveTree { path, .. } if *path == dest)), "{uninstall:?}");
+    assert!(
+        argvs(&uninstall)
+            .iter()
+            .any(|a| a == &["/usr/bin/kpackagetool6", "-r", "org.zip.clock"]),
+        "{uninstall:?}"
+    );
+    assert!(
+        uninstall
+            .iter()
+            .any(|s| matches!(s, ExtStep::RemoveTree { path, .. } if *path == dest)),
+        "{uninstall:?}"
+    );
 }
 
 const SCHEMES: &str = "/home/t/.local/share/color-schemes";
@@ -1329,20 +1774,30 @@ fn single_file_never_overwrites_foreign() {
     english();
     for (t, base, name) in [
         ("theme-kde-colors", SCHEMES, "Nord.colors"),
-        ("nemo-action", "/home/t/.local/share/nemo/actions", "open.nemo_action"),
+        (
+            "nemo-action",
+            "/home/t/.local/share/nemo/actions",
+            "open.nemo_action",
+        ),
     ] {
         let dest = format!("{base}/{name}");
         let snap = with_file(colors_snapshot(&[(name, "package\n")]), &dest, "person\n");
         let case = Case::new(snap, &[], true, false);
         let m = manifest("pack", t);
         let install = case.plan(&m, false);
-        assert!(!touches(&install, &dest), "{t}: the installation overwrote a foreign file: {install:?}");
+        assert!(
+            !touches(&install, &dest),
+            "{t}: the installation overwrote a foreign file: {install:?}"
+        );
         assert!(
             matches!(install.as_slice(), [ExtStep::Refuse { text }] if text.contains("skipped") && text.contains(&dest)),
             "{t}: {install:?}"
         );
         let uninstall = case.plan(&m, true);
-        assert!(!touches(&uninstall, &dest), "{t}: the removal removed a foreign file: {uninstall:?}");
+        assert!(
+            !touches(&uninstall, &dest),
+            "{t}: the removal removed a foreign file: {uninstall:?}"
+        );
     }
 }
 
@@ -1353,22 +1808,55 @@ fn single_file_never_overwrites_foreign() {
 fn single_file_same_bytes_or_journal_is_own() {
     let dest = format!("{SCHEMES}/Nord.colors");
     let m = manifest("pack", "theme-kde-colors");
-    let same = Case::new(with_file(colors_snapshot(&[("Nord.colors", "same\n")]), &dest, "same\n"), &[], true, false);
-    assert_eq!(copies(&same.plan(&m, false)), vec![("/ext/data/Nord.colors".to_string(), dest.clone())]);
-    assert!(same.plan(&m, true).iter().any(|s| matches!(s, ExtStep::RemoveFile { path } if *path == dest)));
+    let same = Case::new(
+        with_file(
+            colors_snapshot(&[("Nord.colors", "same\n")]),
+            &dest,
+            "same\n",
+        ),
+        &[],
+        true,
+        false,
+    );
+    assert_eq!(
+        copies(&same.plan(&m, false)),
+        vec![("/ext/data/Nord.colors".to_string(), dest.clone())]
+    );
+    assert!(same
+        .plan(&m, true)
+        .iter()
+        .any(|s| matches!(s, ExtStep::RemoveFile { path } if *path == dest)));
 
-    let mut journal = with_file(colors_snapshot(&[("Nord.colors", "new\n")]), &dest, "own previous\n");
+    let mut journal = with_file(
+        colors_snapshot(&[("Nord.colors", "new\n")]),
+        &dest,
+        "own previous\n",
+    );
     journal["owned_files"] = json!([dest]);
     let own = Case::new(journal, &[], true, false);
     let install = own.plan(&m, false);
-    assert_eq!(copies(&install), vec![("/ext/data/Nord.colors".to_string(), dest.clone())], "{install:?}");
+    assert_eq!(
+        copies(&install),
+        vec![("/ext/data/Nord.colors".to_string(), dest.clone())],
+        "{install:?}"
+    );
     assert!(!says_skipped(&install, &dest), "{install:?}");
-    assert!(own.plan(&m, true).iter().any(|s| matches!(s, ExtStep::RemoveFile { path } if *path == dest)));
+    assert!(own
+        .plan(&m, true)
+        .iter()
+        .any(|s| matches!(s, ExtStep::RemoveFile { path } if *path == dest)));
 
-    let mut link = with_file(colors_snapshot(&[("Nord.colors", "same\n")]), &dest, "same\n");
+    let mut link = with_file(
+        colors_snapshot(&[("Nord.colors", "same\n")]),
+        &dest,
+        "same\n",
+    );
     link["links"] = json!([dest]);
     let linked = Case::new(link, &[], true, false);
-    assert!(!touches(&linked.plan(&m, false), &dest), "the file was written through the link");
+    assert!(
+        !touches(&linked.plan(&m, false), &dest),
+        "the file was written through the link"
+    );
 }
 
 /// Two schemes, one taken by a foreign file: the second is installed, the first gets a note
@@ -1377,11 +1865,28 @@ fn single_file_same_bytes_or_journal_is_own() {
 fn single_file_partial_skip_installs_the_rest() {
     let taken = format!("{SCHEMES}/Nord.colors");
     let free = format!("{SCHEMES}/Gold.colors");
-    let snap = with_file(colors_snapshot(&[("Nord.colors", "package\n"), ("Gold.colors", "package\n")]), &taken, "person\n");
-    let install = Case::new(snap, &[], true, false).plan(&manifest("pack", "theme-kde-colors"), false);
-    assert_eq!(copies(&install), vec![("/ext/data/Gold.colors".to_string(), free)], "{install:?}");
-    assert!(install.iter().any(|s| matches!(s, ExtStep::Notice { text } if text.contains(&taken))), "{install:?}");
-    assert!(!install.iter().any(|s| matches!(s, ExtStep::Refuse { .. })), "{install:?}");
+    let snap = with_file(
+        colors_snapshot(&[("Nord.colors", "package\n"), ("Gold.colors", "package\n")]),
+        &taken,
+        "person\n",
+    );
+    let install =
+        Case::new(snap, &[], true, false).plan(&manifest("pack", "theme-kde-colors"), false);
+    assert_eq!(
+        copies(&install),
+        vec![("/ext/data/Gold.colors".to_string(), free)],
+        "{install:?}"
+    );
+    assert!(
+        install
+            .iter()
+            .any(|s| matches!(s, ExtStep::Notice { text } if text.contains(&taken))),
+        "{install:?}"
+    );
+    assert!(
+        !install.iter().any(|s| matches!(s, ExtStep::Refuse { .. })),
+        "{install:?}"
+    );
 }
 
 /// A bundle: a font in the common fonts directory and a theme of a bundle part under
@@ -1399,7 +1904,10 @@ fn bundle_parts_never_overwrite_foreign() {
     snap = with_file(snap, font, "person");
     snap = with_file(snap, &format!("{gtk}/gtk.css"), "person");
     let mut m = manifest("bun", "theme-bundle");
-    m.insert("bundle".into(), json!({"font-pack": "data/fonts", "theme-gtk": "data/gtk"}));
+    m.insert(
+        "bundle".into(),
+        json!({"font-pack": "data/fonts", "theme-gtk": "data/gtk"}),
+    );
     let case = Case::new(snap, &[], true, false);
     let install = case.plan(&m, false);
     for dest in [font, gtk] {
@@ -1408,6 +1916,9 @@ fn bundle_parts_never_overwrite_foreign() {
     }
     let uninstall = case.plan(&m, true);
     for dest in [font, gtk] {
-        assert!(!touches(&uninstall, dest), "removal of {dest}: {uninstall:?}");
+        assert!(
+            !touches(&uninstall, dest),
+            "removal of {dest}: {uninstall:?}"
+        );
     }
 }

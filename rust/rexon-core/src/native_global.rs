@@ -164,7 +164,10 @@ fn localized(text: &str, sections: &[&str], base: &str, locale: &str) -> Option<
     let keys = crate::installed_scan::locale_keys(base, locale);
     sections
         .iter()
-        .find_map(|s| keys.iter().find_map(|k| crate::themes::ini_key_value(text, s, k)))
+        .find_map(|s| {
+            keys.iter()
+                .find_map(|k| crate::themes::ini_key_value(text, s, k))
+        })
         .filter(|v| !v.trim().is_empty())
 }
 
@@ -177,9 +180,15 @@ const ENTRY: &str = "Desktop Entry";
 /// `MetacityTheme` and `IconTheme` are required, `Hidden=true` hides the theme,
 /// the name comes from the metatheme group or `[Desktop Entry]`. `None` — not a
 /// metatheme MATE would list.
-pub fn parse_metatheme(dir_name: &str, path: &str, text: &str, locale: &str) -> Option<NativeTheme> {
+pub fn parse_metatheme(
+    dir_name: &str,
+    path: &str,
+    text: &str,
+    locale: &str,
+) -> Option<NativeTheme> {
     let get = |key: &str| crate::themes::ini_key_value(text, META, key).and_then(safe);
-    let hidden = crate::themes::ini_key_value(text, META, "Hidden").is_some_and(|v| v.eq_ignore_ascii_case("true"));
+    let hidden = crate::themes::ini_key_value(text, META, "Hidden")
+        .is_some_and(|v| v.eq_ignore_ascii_case("true"));
     if hidden {
         return None;
     }
@@ -232,14 +241,30 @@ fn mode_label(mode: &str) -> String {
 /// directory) — each variant is a tile. A variant without all four parts is
 /// skipped, as in Cinnamon; a file that is not valid JSON gives nothing.
 pub fn parse_cinnamon_styles(file: &str, path: &str, json: &str) -> Vec<NativeTheme> {
-    let Ok(root) = serde_json::from_str::<Value>(json) else { return Vec::new() };
+    let Ok(root) = serde_json::from_str::<Value>(json) else {
+        return Vec::new();
+    };
     let file = file.strip_suffix(".styles").unwrap_or(file);
     let mut out = Vec::new();
-    for style in root.get("styles").and_then(Value::as_array).into_iter().flatten() {
-        let Some(style_name) = style.get("name").and_then(Value::as_str) else { continue };
+    for style in root
+        .get("styles")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let Some(style_name) = style.get("name").and_then(Value::as_str) else {
+            continue;
+        };
         for mode in ["mixed", "dark", "light"] {
-            for v in style.get(mode).and_then(Value::as_array).into_iter().flatten() {
-                let Some(variant) = v.get("name").and_then(Value::as_str) else { continue };
+            for v in style
+                .get(mode)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                let Some(variant) = v.get("name").and_then(Value::as_str) else {
+                    continue;
+                };
                 let field = |k: &str| {
                     v.get(k)
                         .or_else(|| v.get("themes"))
@@ -247,9 +272,12 @@ pub fn parse_cinnamon_styles(file: &str, path: &str, json: &str) -> Vec<NativeTh
                         .map(str::to_string)
                         .and_then(safe)
                 };
-                let (Some(gtk), Some(icons), Some(shell), Some(cursor)) =
-                    (field("gtk"), field("icons"), field("cinnamon"), field("cursor"))
-                else {
+                let (Some(gtk), Some(icons), Some(shell), Some(cursor)) = (
+                    field("gtk"),
+                    field("icons"),
+                    field("cinnamon"),
+                    field("cursor"),
+                ) else {
                     continue;
                 };
                 out.push(NativeTheme {
@@ -304,7 +332,9 @@ pub fn is_active(theme: &NativeTheme, active: &HashMap<String, String>) -> bool 
         _ => true,
     };
     active.get("gtk").is_some_and(|g| *g == theme.gtk)
-        && active.get("icons").is_some_and(|i| Some(i) == theme.icons.as_ref())
+        && active
+            .get("icons")
+            .is_some_and(|i| Some(i) == theme.icons.as_ref())
         && same("marco", &theme.borders)
         && same("cinnamontheme", &theme.shell)
 }
@@ -319,7 +349,10 @@ fn core_in_use(theme: &NativeTheme, active: &HashMap<String, String>) -> bool {
 /// for the icons, the borders and the shell theme. MATE's own dialog shows such
 /// a mix as a custom theme; Rexon keeps the tile of the theme it comes from and
 /// names the difference.
-pub fn differs_from_active(theme: &NativeTheme, active: &HashMap<String, String>) -> Vec<(Part, String)> {
+pub fn differs_from_active(
+    theme: &NativeTheme,
+    active: &HashMap<String, String>,
+) -> Vec<(Part, String)> {
     [
         ("icons", Part::Icons, &theme.icons),
         ("marco", Part::WindowBorders, &theme.borders),
@@ -365,7 +398,10 @@ pub fn desktop_name(de_id: &str) -> String {
 
 /// A tile of a native theme.
 pub fn to_item(theme: &NativeTheme, active: bool, home: &str) -> ThemeItem {
-    let own = !home.is_empty() && theme.path.starts_with(&format!("{}/", home.trim_end_matches('/')));
+    let own = !home.is_empty()
+        && theme
+            .path
+            .starts_with(&format!("{}/", home.trim_end_matches('/')));
     ThemeItem {
         id: format!("local:{SECTION_KEY}:{}", theme.key),
         name: theme.name.clone(),
@@ -374,8 +410,21 @@ pub fn to_item(theme: &NativeTheme, active: bool, home: &str) -> ThemeItem {
         installed: true,
         applied: active,
         install_path: theme.path.clone(),
-        local_kind: Some(if active { "active" } else if own { "downloaded" } else { "system" }.to_string()),
-        source_name: if theme.key != theme.name && !theme.key.contains('|') { theme.key.clone() } else { String::new() },
+        local_kind: Some(
+            if active {
+                "active"
+            } else if own {
+                "downloaded"
+            } else {
+                "system"
+            }
+            .to_string(),
+        ),
+        source_name: if theme.key != theme.name && !theme.key.contains('|') {
+            theme.key.clone()
+        } else {
+            String::new()
+        },
         ..Default::default()
     }
 }
@@ -427,7 +476,11 @@ pub fn native_card_note(
         // TRANSLATORS: the theme is in use with own parts; %1 the list ("window borders: YaruOk").
         trf("In use with your own %1", &[&what.join(", ")])
     };
-    CardNote { line, tooltip: tip.join("\n"), warn: false }
+    CardNote {
+        line,
+        tooltip: tip.join("\n"),
+        warn: false,
+    }
 }
 
 fn scheme_label(v: &str) -> String {
@@ -440,7 +493,14 @@ fn scheme_label(v: &str) -> String {
 
 /// Plasma-only components a look-and-feel package carries beyond the parts of
 /// its `defaults` file: directories of `contents/` that only Plasma reads.
-const PLASMA_ONLY_DIRS: &[&str] = &["lockscreen", "logout", "osd", "plasmoidsetupscripts", "runcommand", "systemdialog"];
+const PLASMA_ONLY_DIRS: &[&str] = &[
+    "lockscreen",
+    "logout",
+    "osd",
+    "plasmoidsetupscripts",
+    "runcommand",
+    "systemdialog",
+];
 
 fn plasma_dir_label(dir: &str) -> String {
     match dir {
@@ -458,7 +518,11 @@ fn plasma_dir_label(dir: &str) -> String {
 /// the parts Plasma itself recognizes ([`crate::themes::lnf_contents`],
 /// [`crate::themes::lnf_part_outside`]) and the Plasma-only components in
 /// `contents/`. `None` on Plasma itself.
-pub fn plasma_card_note(io: &dyn crate::animations::LookIo, dir: &str, de_id: &str) -> Option<CardNote> {
+pub fn plasma_card_note(
+    io: &dyn crate::animations::LookIo,
+    dir: &str,
+    de_id: &str,
+) -> Option<CardNote> {
     if de_id == "kde" || de_id.is_empty() {
         return None;
     }
@@ -497,7 +561,13 @@ fn in_sentence(label: &str) -> String {
     const NAMES: &[&str] = &["Plasma", "KWin", "KRunner", "Qt", "GTK"];
     label
         .split(' ')
-        .map(|w| if NAMES.contains(&w) { w.to_string() } else { w.to_lowercase() })
+        .map(|w| {
+            if NAMES.contains(&w) {
+                w.to_string()
+            } else {
+                w.to_lowercase()
+            }
+        })
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -511,14 +581,24 @@ fn plasma_note_text(de_name: &str, carried: &[String], only: &[String]) -> CardN
         trf("Plasma theme — in %1: %2", &[&de_name, &carried.join(", ")])
     };
     let mut tip = vec![if carried.is_empty() {
-        trf("A theme for Plasma: none of its parts carries over to %1.", &[&de_name])
+        trf(
+            "A theme for Plasma: none of its parts carries over to %1.",
+            &[&de_name],
+        )
     } else {
-        trf("A theme for Plasma. In %1 these carry over: %2.", &[&de_name, &carried.join(", ")])
+        trf(
+            "A theme for Plasma. In %1 these carry over: %2.",
+            &[&de_name, &carried.join(", ")],
+        )
     }];
     if !only.is_empty() {
         tip.push(trf("Only for Plasma: %1.", &[&only.join(", ")]));
     }
-    CardNote { line, tooltip: tip.join("\n"), warn: true }
+    CardNote {
+        line,
+        tooltip: tip.join("\n"),
+        warn: true,
+    }
 }
 
 /// The note of a Plasma package from the store on desktop `de_id`: its contents
@@ -567,17 +647,38 @@ pub struct NativePress {
 /// of desktop `de_id` (`None` — the part is set by a section press:
 /// controls, icons, pointer).
 pub fn native_key_steps(de_id: &str, part: Part, value: &str) -> Option<Vec<Step>> {
-    let gs = |schema: &str, key: &str| vec!["gsettings".to_string(), "set".into(), schema.into(), key.into(), value.into()];
+    let gs = |schema: &str, key: &str| {
+        vec![
+            "gsettings".to_string(),
+            "set".into(),
+            schema.into(),
+            key.into(),
+            value.into(),
+        ]
+    };
     let step = |s: ApplyStep| vec![Step::from(s)];
     match part {
-        Part::WindowBorders => Some(step(ApplyStep::Primary(Cmd { argv: gs("org.mate.Marco.general", "theme"), timeout: None }))),
-        Part::Shell => Some(step(ApplyStep::Primary(Cmd { argv: gs("org.cinnamon.theme", "name"), timeout: None }))),
+        Part::WindowBorders => Some(step(ApplyStep::Primary(Cmd {
+            argv: gs("org.mate.Marco.general", "theme"),
+            timeout: None,
+        }))),
+        Part::Shell => Some(step(ApplyStep::Primary(Cmd {
+            argv: gs("org.cinnamon.theme", "name"),
+            timeout: None,
+        }))),
         // Not every MATE has the notification daemon schema: the step does not decide success.
-        Part::Notifications => {
-            Some(step(ApplyStep::BestEffort(Cmd { argv: gs("org.mate.NotificationDaemon", "theme"), timeout: None })))
-        }
-        Part::ColorScheme if crate::de_customization::de_from_id(de_id) == Some(crate::de_customization::De::Cinnamon) => {
-            Some(step(ApplyStep::BestEffort(Cmd { argv: gs("org.x.apps.portal", "color-scheme"), timeout: None })))
+        Part::Notifications => Some(step(ApplyStep::BestEffort(Cmd {
+            argv: gs("org.mate.NotificationDaemon", "theme"),
+            timeout: None,
+        }))),
+        Part::ColorScheme
+            if crate::de_customization::de_from_id(de_id)
+                == Some(crate::de_customization::De::Cinnamon) =>
+        {
+            Some(step(ApplyStep::BestEffort(Cmd {
+                argv: gs("org.x.apps.portal", "color-scheme"),
+                timeout: None,
+            })))
         }
         Part::ColorScheme => Some(Vec::new()),
         Part::Controls | Part::Icons | Part::Pointer => None,
@@ -597,15 +698,21 @@ pub fn press_steps(press: &NativePress) -> Result<(Vec<Step>, Vec<String>), Stri
         match (part, got) {
             (Part::Controls, Ok(s)) => controls = Some(s.clone()),
             (Part::Controls, Err(why)) => {
-                // TRANSLATORS: %1 the theme, %2 the reason.
-                return Err(trf("The theme “%1” wasn't applied: %2", &[&press.theme.name, why]));
+                return Err(trf(
+                    // TRANSLATORS: %1 the theme, %2 the reason.
+                    "The theme “%1” wasn't applied: %2",
+                    &[&press.theme.name, why],
+                ));
             }
             (_, Ok(s)) => steps.extend(s.iter().cloned()),
             (p, Err(why)) => skipped.push(format!("{} — {why}", p.label())),
         }
     }
     let Some(controls) = controls else {
-        return Err(trf("The theme “%1” wasn't applied: %2", &[&press.theme.name, &tr("it names no controls theme")]));
+        return Err(trf(
+            "The theme “%1” wasn't applied: %2",
+            &[&press.theme.name, &tr("it names no controls theme")],
+        ));
     };
     steps.extend(controls);
     Ok((steps, skipped))
@@ -720,14 +827,28 @@ impl Installed for LiveDisk {
     fn has(&self, part: Part, name: &str) -> bool {
         let is_dir = |p: String| std::path::Path::new(&p).is_dir();
         match part {
-            Part::Controls => self
+            Part::Controls => self.themes.iter().any(|r| {
+                is_dir(format!("{r}/{name}/gtk-3.0")) || is_dir(format!("{r}/{name}/gtk-2.0"))
+            }),
+            Part::WindowBorders => self
                 .themes
                 .iter()
-                .any(|r| is_dir(format!("{r}/{name}/gtk-3.0")) || is_dir(format!("{r}/{name}/gtk-2.0"))),
-            Part::WindowBorders => self.themes.iter().any(|r| is_dir(format!("{r}/{name}/metacity-1"))),
-            Part::Shell => name == "cinnamon" || self.themes.iter().any(|r| is_dir(format!("{r}/{name}/cinnamon"))),
-            Part::Icons => self.icons.iter().any(|r| std::path::Path::new(&format!("{r}/{name}/index.theme")).is_file()),
-            Part::Pointer => self.icons.iter().any(|r| is_dir(format!("{r}/{name}/cursors"))),
+                .any(|r| is_dir(format!("{r}/{name}/metacity-1"))),
+            Part::Shell => {
+                name == "cinnamon"
+                    || self
+                        .themes
+                        .iter()
+                        .any(|r| is_dir(format!("{r}/{name}/cinnamon")))
+            }
+            Part::Icons => self
+                .icons
+                .iter()
+                .any(|r| std::path::Path::new(&format!("{r}/{name}/index.theme")).is_file()),
+            Part::Pointer => self
+                .icons
+                .iter()
+                .any(|r| is_dir(format!("{r}/{name}/cursors"))),
             Part::Notifications | Part::ColorScheme => true,
         }
     }
@@ -736,12 +857,18 @@ impl Installed for LiveDisk {
 impl LiveDisk {
     /// The first theme directory `<root>/<name>` that has subdirectory `sub`.
     fn theme_dir_with(&self, name: &str, subs: &[&str]) -> Option<String> {
-        self.themes.iter().map(|r| format!("{r}/{name}")).find(|d| subs.iter().any(|s| std::path::Path::new(&format!("{d}/{s}")).is_dir()))
+        self.themes.iter().map(|r| format!("{r}/{name}")).find(|d| {
+            subs.iter()
+                .any(|s| std::path::Path::new(&format!("{d}/{s}")).is_dir())
+        })
     }
 
     /// The first icon/cursor directory `<root>/<name>` for which `ok` holds.
     fn icon_dir(&self, name: &str, ok: impl Fn(&str) -> bool) -> Option<String> {
-        self.icons.iter().map(|r| format!("{r}/{name}")).find(|d| ok(d))
+        self.icons
+            .iter()
+            .map(|r| format!("{r}/{name}"))
+            .find(|d| ok(d))
     }
 
     /// Icon set `name` and the sets it inherits from (`Inherits=`), in lookup
@@ -753,8 +880,10 @@ impl LiveDisk {
         while at < names.len() && out.len() < 8 {
             let has_index = |d: &str| std::path::Path::new(&format!("{d}/index.theme")).is_file();
             if let Some(dir) = self.icon_dir(&names[at], has_index) {
-                let text = std::fs::read_to_string(format!("{dir}/index.theme")).unwrap_or_default();
-                let inherits = crate::themes::ini_key_value(&text, "Icon Theme", "Inherits").unwrap_or_default();
+                let text =
+                    std::fs::read_to_string(format!("{dir}/index.theme")).unwrap_or_default();
+                let inherits = crate::themes::ini_key_value(&text, "Icon Theme", "Inherits")
+                    .unwrap_or_default();
                 for parent in inherits.split(',').map(str::trim).filter(|p| !p.is_empty()) {
                     if !names.iter().any(|n| n == parent) {
                         names.push(parent.to_string());
@@ -780,11 +909,16 @@ pub fn whole_theme_live(theme: &NativeTheme, home: &str) -> crate::local_preview
         name: theme.name.clone(),
         gtk_dir,
         borders_dir: disk.theme_dir_with(&borders, &["metacity-1"]),
-        icon_dirs: theme.icons.as_deref().map(|i| disk.icon_chain(i)).unwrap_or_default(),
-        cursor_dir: theme
-            .cursor
+        icon_dirs: theme
+            .icons
             .as_deref()
-            .and_then(|c| disk.icon_dir(c, |d| std::path::Path::new(&format!("{d}/cursors")).is_dir())),
+            .map(|i| disk.icon_chain(i))
+            .unwrap_or_default(),
+        cursor_dir: theme.cursor.as_deref().and_then(|c| {
+            disk.icon_dir(c, |d| {
+                std::path::Path::new(&format!("{d}/cursors")).is_dir()
+            })
+        }),
         widgets_shot: None,
     }
 }
@@ -793,25 +927,38 @@ pub fn whole_theme_live(theme: &NativeTheme, home: &str) -> crate::local_preview
 /// ask for the dark variant: GTK 3 always (GTK 3 programs read it), GTK 4 when
 /// the file exists (plain GTK 4 programs read it; libadwaita does not).
 pub fn dark_preference_files_live(home: &str) -> Vec<(String, bool)> {
-    let xdg = std::env::var("XDG_CONFIG_HOME").ok().filter(|v| !v.is_empty());
+    let xdg = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|v| !v.is_empty());
     let config = crate::utils::config_home(xdg.as_deref(), home);
     ["gtk-3.0", "gtk-4.0"]
         .iter()
         .filter_map(|v| {
             let path = format!("{config}/{v}/settings.ini");
             let text = std::fs::read_to_string(&path).ok();
-            (*v == "gtk-3.0" || text.is_some())
-                .then(|| (path, text.as_deref().is_some_and(crate::widget_shot::prefers_dark)))
+            (*v == "gtk-3.0" || text.is_some()).then(|| {
+                (
+                    path,
+                    text.as_deref()
+                        .is_some_and(crate::widget_shot::prefers_dark),
+                )
+            })
         })
         .collect()
 }
 
 /// What theme `theme` does with the dark variant on desktop `de_id` on this
 /// machine; `None` — the desktop leaves it alone ([`sets_dark_preference`]).
-pub fn dark_preference_live(de_id: &str, theme: &NativeTheme, home: &str) -> Option<DarkPreference> {
+pub fn dark_preference_live(
+    de_id: &str,
+    theme: &NativeTheme,
+    home: &str,
+) -> Option<DarkPreference> {
     sets_dark_preference(de_id).then(|| DarkPreference {
         dark: crate::appearance_installer::gtk_theme_dark_live(&theme.gtk, home),
-        was_dark: dark_preference_files_live(home).first().is_some_and(|(_, d)| *d),
+        was_dark: dark_preference_files_live(home)
+            .first()
+            .is_some_and(|(_, d)| *d),
     })
 }
 
@@ -819,7 +966,12 @@ pub fn dark_preference_live(de_id: &str, theme: &NativeTheme, home: &str) -> Opt
 /// on a desktop where the theme sets it — by the theme itself (what the
 /// programs will look like after «Apply»), elsewhere — `settings_dark`, what
 /// the person's GTK settings ask for now.
-pub fn picture_dark_live(de_id: &str, theme: &NativeTheme, home: &str, settings_dark: bool) -> bool {
+pub fn picture_dark_live(
+    de_id: &str,
+    theme: &NativeTheme,
+    home: &str,
+    settings_dark: bool,
+) -> bool {
     if sets_dark_preference(de_id) {
         crate::appearance_installer::gtk_theme_dark_live(&theme.gtk, home)
     } else {
@@ -830,7 +982,9 @@ pub fn picture_dark_live(de_id: &str, theme: &NativeTheme, home: &str, settings_
 /// All native themes of desktop `de_id` on this machine (offerable ones only),
 /// the first one found by name wins (user directories before system ones).
 pub fn scan_live(de_id: &str, home: &str) -> Vec<NativeTheme> {
-    let Some(format) = format_for(de_id) else { return Vec::new() };
+    let Some(format) = format_for(de_id) else {
+        return Vec::new();
+    };
     let disk = LiveDisk::new(home);
     let locale = crate::i18n::current_language();
     let mut out: Vec<NativeTheme> = Vec::new();
@@ -842,12 +996,19 @@ pub fn scan_live(de_id: &str, home: &str) -> Vec<NativeTheme> {
     match format {
         Format::MateMetatheme => {
             for root in disk.theme_roots() {
-                let Ok(rd) = std::fs::read_dir(root) else { continue };
-                let mut names: Vec<String> = rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+                let Ok(rd) = std::fs::read_dir(root) else {
+                    continue;
+                };
+                let mut names: Vec<String> = rd
+                    .flatten()
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect();
                 names.sort();
                 for name in names {
                     let dir = format!("{root}/{name}");
-                    let Ok(text) = std::fs::read_to_string(format!("{dir}/index.theme")) else { continue };
+                    let Ok(text) = std::fs::read_to_string(format!("{dir}/index.theme")) else {
+                        continue;
+                    };
                     if let Some(t) = parse_metatheme(&name, &dir, &text, &locale) {
                         push(t);
                     }
@@ -855,7 +1016,9 @@ pub fn scan_live(de_id: &str, home: &str) -> Vec<NativeTheme> {
             }
         }
         Format::CinnamonStyle => {
-            let Ok(rd) = std::fs::read_dir(CINNAMON_STYLES_DIR) else { return Vec::new() };
+            let Ok(rd) = std::fs::read_dir(CINNAMON_STYLES_DIR) else {
+                return Vec::new();
+            };
             let mut files: Vec<String> = rd
                 .flatten()
                 .map(|e| e.file_name().to_string_lossy().into_owned())
@@ -864,7 +1027,9 @@ pub fn scan_live(de_id: &str, home: &str) -> Vec<NativeTheme> {
             files.sort();
             for f in files {
                 let path = format!("{CINNAMON_STYLES_DIR}/{f}");
-                let Ok(text) = std::fs::read_to_string(&path) else { continue };
+                let Ok(text) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
                 for t in parse_cinnamon_styles(&f, &path, &text) {
                     push(t);
                 }
@@ -883,8 +1048,16 @@ pub fn find_live(de_id: &str, home: &str, key: &str) -> Option<NativeTheme> {
 pub fn items_live(de_id: &str, home: &str, active: &HashMap<String, String>) -> Vec<ThemeItem> {
     let themes = scan_live(de_id, home);
     let flags = in_use_flags(&themes, active);
-    let mut items: Vec<ThemeItem> = themes.iter().zip(flags).map(|(t, on)| to_item(t, on, home)).collect();
-    items.sort_by(|a, b| b.applied.cmp(&a.applied).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    let mut items: Vec<ThemeItem> = themes
+        .iter()
+        .zip(flags)
+        .map(|(t, on)| to_item(t, on, home))
+        .collect();
+    items.sort_by(|a, b| {
+        b.applied
+            .cmp(&a.applied)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
     items
 }
 
@@ -900,9 +1073,18 @@ pub fn card_note_live(
 ) -> Option<CardNote> {
     if let Some(key) = item.id.strip_prefix(&format!("local:{SECTION_KEY}:")) {
         let theme = natives.iter().find(|t| t.key == key)?;
-        let differs = if item.applied { differs_from_active(theme, active) } else { Vec::new() };
+        let differs = if item.applied {
+            differs_from_active(theme, active)
+        } else {
+            Vec::new()
+        };
         let dark = dark_preference_live(de_id, theme, home);
-        return Some(native_card_note(theme, &desktop_name(de_id), &differs, dark));
+        return Some(native_card_note(
+            theme,
+            &desktop_name(de_id),
+            &differs,
+            dark,
+        ));
     }
     if item.id.starts_with("local:global:") && !item.install_path.is_empty() {
         return plasma_card_note(&crate::animations::SystemIo, &item.install_path, de_id);
@@ -919,7 +1101,13 @@ mod tests {
 
     #[test]
     fn metatheme_parses_mate_keys() {
-        let t = parse_metatheme("Yaru-MATE-dark", "/usr/share/themes/Yaru-MATE-dark", YARU, "en").unwrap();
+        let t = parse_metatheme(
+            "Yaru-MATE-dark",
+            "/usr/share/themes/Yaru-MATE-dark",
+            YARU,
+            "en",
+        )
+        .unwrap();
         assert_eq!(t.gtk, "Yaru-MATE-dark");
         assert_eq!(t.borders.as_deref(), Some("Yaru-dark"));
         assert_eq!(t.icons.as_deref(), Some("Yaru-MATE-dark"));
@@ -932,8 +1120,16 @@ mod tests {
     #[test]
     fn metatheme_name_is_localized() {
         let text = "[Desktop Entry]\nName=BlueMenta\nName[nl]=BlauwMint\n[X-GNOME-Metatheme]\nGtkTheme=BlueMenta\nMetacityTheme=BlueMenta\nIconTheme=mate\nCursorTheme=mate-black\n";
-        assert_eq!(parse_metatheme("BlueMenta", "/x", text, "nl_NL.UTF-8").unwrap().name, "BlauwMint");
-        assert_eq!(parse_metatheme("BlueMenta", "/x", text, "de").unwrap().name, "BlueMenta");
+        assert_eq!(
+            parse_metatheme("BlueMenta", "/x", text, "nl_NL.UTF-8")
+                .unwrap()
+                .name,
+            "BlauwMint"
+        );
+        assert_eq!(
+            parse_metatheme("BlueMenta", "/x", text, "de").unwrap().name,
+            "BlueMenta"
+        );
     }
 
     #[test]
@@ -941,7 +1137,8 @@ mod tests {
         // Adwaita on Arch: no MetacityTheme — MATE doesn't list it either.
         let adw = "[X-GNOME-Metatheme]\nName=Adwaita\nType=X-GNOME-Metatheme\nGtkTheme=Adwaita\nIconTheme=Adwaita\nCursorTheme=Adwaita\n";
         assert!(parse_metatheme("Adwaita", "/x", adw, "en").is_none());
-        let no_icons = "[Desktop Entry]\nName=X\n[X-GNOME-Metatheme]\nGtkTheme=X\nMetacityTheme=X\n";
+        let no_icons =
+            "[Desktop Entry]\nName=X\n[X-GNOME-Metatheme]\nGtkTheme=X\nMetacityTheme=X\n";
         assert!(parse_metatheme("X", "/x", no_icons, "en").is_none());
         let hidden = format!("{YARU}Hidden=true\n");
         assert!(parse_metatheme("Yaru-MATE-dark", "/x", &hidden, "en").is_none());
@@ -966,7 +1163,11 @@ mod tests {
 
     #[test]
     fn cinnamon_styles_give_one_tile_per_variant() {
-        let got = parse_cinnamon_styles("00_yaru.styles", "/usr/share/cinnamon/styles.d/00_yaru.styles", STYLES);
+        let got = parse_cinnamon_styles(
+            "00_yaru.styles",
+            "/usr/share/cinnamon/styles.d/00_yaru.styles",
+            STYLES,
+        );
         assert_eq!(got.len(), 2, "{got:?}");
         let mixed = &got[0];
         assert_eq!(mixed.key, "00_yaru|Yaru|mixed|orange");
@@ -989,10 +1190,18 @@ mod tests {
     #[test]
     fn offerable_needs_controls_and_whole_cinnamon_variant() {
         let mate = parse_metatheme("Yaru-MATE-dark", "/x", YARU, "en").unwrap();
-        assert!(offerable(&mate, Format::MateMetatheme, &Disk(&[(Part::Controls, "Yaru-MATE-dark")])));
+        assert!(offerable(
+            &mate,
+            Format::MateMetatheme,
+            &Disk(&[(Part::Controls, "Yaru-MATE-dark")])
+        ));
         assert!(!offerable(&mate, Format::MateMetatheme, &Disk(&[])));
         let cin = parse_cinnamon_styles("a.styles", "/x", STYLES).remove(0);
-        let partial = Disk(&[(Part::Controls, "Yaru-cinnamon"), (Part::Icons, "Yaru-cinnamon"), (Part::Pointer, "Yaru")]);
+        let partial = Disk(&[
+            (Part::Controls, "Yaru-cinnamon"),
+            (Part::Icons, "Yaru-cinnamon"),
+            (Part::Pointer, "Yaru"),
+        ]);
         assert!(!offerable(&cin, Format::CinnamonStyle, &partial));
         let whole = Disk(&[
             (Part::Controls, "Yaru-cinnamon"),
@@ -1007,7 +1216,10 @@ mod tests {
     fn format_only_for_mate_and_cinnamon() {
         assert_eq!(format_for("mate"), Some(Format::MateMetatheme));
         assert_eq!(format_for("cinnamon-mint"), Some(Format::CinnamonStyle));
-        for de in ["kde", "gnome", "xfce", "budgie", "lxqt", "cosmic", "deepin", "pantheon", "hyprland", "sway", "niri"] {
+        for de in [
+            "kde", "gnome", "xfce", "budgie", "lxqt", "cosmic", "deepin", "pantheon", "hyprland",
+            "sway", "niri",
+        ] {
             assert_eq!(format_for(de), None, "{de}");
         }
     }
@@ -1034,7 +1246,13 @@ mod tests {
     #[test]
     fn hand_changed_borders_keep_the_theme_in_use() {
         let yaru = parse_metatheme("Yaru-MATE-dark", "/x", YARU, "en").unwrap();
-        let black = parse_metatheme("BlackMATE", "/y", &YARU.replace("Yaru-MATE-dark", "BlackMATE"), "en").unwrap();
+        let black = parse_metatheme(
+            "BlackMATE",
+            "/y",
+            &YARU.replace("Yaru-MATE-dark", "BlackMATE"),
+            "en",
+        )
+        .unwrap();
         let mut map: HashMap<String, String> = HashMap::new();
         map.insert("gtk".into(), "Yaru-MATE-dark".into());
         map.insert("icons".into(), "Yaru-MATE-dark".into());
@@ -1054,25 +1272,51 @@ mod tests {
 
     #[test]
     fn tile_carries_section_id_and_kind() {
-        let t = parse_metatheme("Yaru-MATE-dark", "/usr/share/themes/Yaru-MATE-dark", YARU, "en").unwrap();
+        let t = parse_metatheme(
+            "Yaru-MATE-dark",
+            "/usr/share/themes/Yaru-MATE-dark",
+            YARU,
+            "en",
+        )
+        .unwrap();
         let it = to_item(&t, false, "/home/u");
         assert_eq!(it.id, "local:nativeglobal:Yaru-MATE-dark");
         assert_eq!(it.category_id, SECTION_ID);
         assert_eq!(it.local_kind.as_deref(), Some("system"));
-        assert_eq!(crate::appearance_page::local_theme_name(&it.id, &it.name), "Yaru-MATE-dark");
+        assert_eq!(
+            crate::appearance_page::local_theme_name(&it.id, &it.name),
+            "Yaru-MATE-dark"
+        );
         let mut own = t.clone();
         own.path = "/home/u/.themes/Yaru-MATE-dark".into();
-        assert_eq!(to_item(&own, true, "/home/u").local_kind.as_deref(), Some("active"));
-        assert_eq!(to_item(&own, false, "/home/u").local_kind.as_deref(), Some("downloaded"));
+        assert_eq!(
+            to_item(&own, true, "/home/u").local_kind.as_deref(),
+            Some("active")
+        );
+        assert_eq!(
+            to_item(&own, false, "/home/u").local_kind.as_deref(),
+            Some("downloaded")
+        );
     }
 
     #[test]
     fn native_note_lists_parts_and_names() {
         let t = parse_metatheme("Yaru-MATE-dark", "/x", YARU, "en").unwrap();
         let n = native_card_note(&t, "MATE", &[], None);
-        assert_eq!(n.line, "Whole MATE theme: controls, window borders, icons, pointer");
-        assert!(n.tooltip.contains("window borders: Yaru-dark"), "{}", n.tooltip);
-        assert!(n.tooltip.contains("pointer: Yaru, size 24"), "{}", n.tooltip);
+        assert_eq!(
+            n.line,
+            "Whole MATE theme: controls, window borders, icons, pointer"
+        );
+        assert!(
+            n.tooltip.contains("window borders: Yaru-dark"),
+            "{}",
+            n.tooltip
+        );
+        assert!(
+            n.tooltip.contains("pointer: Yaru, size 24"),
+            "{}",
+            n.tooltip
+        );
         assert!(n.tooltip.starts_with("Ubuntu Yaru-MATE-dark theme"));
         assert!(!n.warn);
     }
@@ -1089,7 +1333,15 @@ mod tests {
     fn apply_plan_sets_mate_keys_with_controls_last() {
         let t = parse_metatheme("Yaru-MATE-dark", "/x", YARU, "en").unwrap();
         let gtk = vec![Step::from(ApplyStep::Primary(Cmd {
-            argv: ["gsettings", "set", "org.mate.interface", "gtk-theme", "Yaru-MATE-dark"].map(String::from).to_vec(),
+            argv: [
+                "gsettings",
+                "set",
+                "org.mate.interface",
+                "gtk-theme",
+                "Yaru-MATE-dark",
+            ]
+            .map(String::from)
+            .to_vec(),
             timeout: None,
         }))];
         let parts = t
@@ -1105,9 +1357,23 @@ mod tests {
                 (p, got)
             })
             .collect();
-        let (steps, skipped) = press_steps(&NativePress { theme: t, parts, dark: None }).unwrap();
+        let (steps, skipped) = press_steps(&NativePress {
+            theme: t,
+            parts,
+            dark: None,
+        })
+        .unwrap();
         let cmds: Vec<_> = steps.iter().filter_map(cmd_of).collect();
-        assert_eq!(cmds[0].1, ["gsettings", "set", "org.mate.Marco.general", "theme", "Yaru-dark"]);
+        assert_eq!(
+            cmds[0].1,
+            [
+                "gsettings",
+                "set",
+                "org.mate.Marco.general",
+                "theme",
+                "Yaru-dark"
+            ]
+        );
         assert_eq!(cmds.last().unwrap().1[3], "gtk-theme");
         assert_eq!(skipped, vec![format!("icons — {}", kept_icons_reason())]);
     }
@@ -1123,7 +1389,11 @@ mod tests {
         assert_eq!(pointer_size(&t, Some(24)), Some(48));
         let mut no_size = t.clone();
         no_size.cursor_size = None;
-        assert_eq!(pointer_size(&no_size, Some(32)), Some(32), "without CursorSize the current size stays");
+        assert_eq!(
+            pointer_size(&no_size, Some(32)),
+            Some(32),
+            "without CursorSize the current size stays"
+        );
         let facts = PressFacts {
             de: "mate".into(),
             home: "/home/u".into(),
@@ -1131,12 +1401,23 @@ mod tests {
             cursor_size: pointer_size(&t, Some(24)),
             ..PressFacts::default()
         };
-        let PressPlan::Steps { steps, .. } = press_plan_with(&ApplyAction::Cursor, "Yaru", &facts) else {
+        let PressPlan::Steps { steps, .. } = press_plan_with(&ApplyAction::Cursor, "Yaru", &facts)
+        else {
             panic!("no plan");
         };
         let cmds: Vec<_> = steps.iter().filter_map(cmd_of).map(|c| c.1).collect();
         assert!(
-            cmds.contains(&["gsettings", "set", "org.mate.peripherals-mouse", "cursor-size", "48"].map(String::from).to_vec()),
+            cmds.contains(
+                &[
+                    "gsettings",
+                    "set",
+                    "org.mate.peripherals-mouse",
+                    "cursor-size",
+                    "48"
+                ]
+                .map(String::from)
+                .to_vec()
+            ),
             "{cmds:?}"
         );
     }
@@ -1144,34 +1425,69 @@ mod tests {
     #[test]
     fn tile_category_leads_to_native_action() {
         use crate::appearance_installer::{apply_action_for, brings_theme_sets, ApplyAction};
-        let cat = crate::categories::category_by_id(std::path::Path::new("/h"), SECTION_ID).unwrap();
+        let cat =
+            crate::categories::category_by_id(std::path::Path::new("/h"), SECTION_ID).unwrap();
         assert_eq!(cat.key, SECTION_KEY);
         let action = apply_action_for(Some(&cat), "Yaru-MATE-dark");
         assert_eq!(action, ApplyAction::NativeGlobal);
-        assert!(brings_theme_sets(&action), "missing icons and pointer are installed first");
+        assert!(
+            brings_theme_sets(&action),
+            "missing icons and pointer are installed first"
+        );
         // Not in the sidebar: the tiles live in «Global Themes».
-        assert!(!crate::categories::sidebar(std::path::Path::new("/h")).iter().any(|c| c.key == SECTION_KEY));
+        assert!(!crate::categories::sidebar(std::path::Path::new("/h"))
+            .iter()
+            .any(|c| c.key == SECTION_KEY));
     }
 
     #[test]
     fn press_plan_names_skipped_parts() {
-        use crate::appearance_installer::{press_plan_with, ApplyAction, PressFacts, PressPlan, PressSay};
+        use crate::appearance_installer::{
+            press_plan_with, ApplyAction, PressFacts, PressPlan, PressSay,
+        };
         let t = parse_metatheme("Yaru-MATE-dark", "/x", YARU, "en").unwrap();
-        let gtk = vec![Step::from(ApplyStep::Primary(Cmd { argv: vec!["gsettings".into()], timeout: None }))];
+        let gtk = vec![Step::from(ApplyStep::Primary(Cmd {
+            argv: vec!["gsettings".into()],
+            timeout: None,
+        }))];
         let parts = vec![
             (Part::Controls, Ok(gtk)),
-            (Part::WindowBorders, Err(missing_reason(Part::WindowBorders, "Yaru-dark"))),
+            (
+                Part::WindowBorders,
+                Err(missing_reason(Part::WindowBorders, "Yaru-dark")),
+            ),
         ];
-        let facts = PressFacts { de: "mate".into(), native: Some(NativePress { theme: t, parts, dark: None }), ..Default::default() };
+        let facts = PressFacts {
+            de: "mate".into(),
+            native: Some(NativePress {
+                theme: t,
+                parts,
+                dark: None,
+            }),
+            ..Default::default()
+        };
         match press_plan_with(&ApplyAction::NativeGlobal, "Yaru-MATE-dark", &facts) {
-            PressPlan::Steps { steps, history: None, say: PressSay::Pair { done, .. } } => {
+            PressPlan::Steps {
+                steps,
+                history: None,
+                say: PressSay::Pair { done, .. },
+            } => {
                 assert_eq!(steps.len(), 1);
-                assert!(done.contains("window borders") && done.contains("Yaru-dark"), "{done}");
+                assert!(
+                    done.contains("window borders") && done.contains("Yaru-dark"),
+                    "{done}"
+                );
             }
             other => panic!("{other:?}"),
         }
-        let none = PressFacts { de: "mate".into(), ..Default::default() };
-        assert!(matches!(press_plan_with(&ApplyAction::NativeGlobal, "Gone", &none), PressPlan::Refused(Some(_))));
+        let none = PressFacts {
+            de: "mate".into(),
+            ..Default::default()
+        };
+        assert!(matches!(
+            press_plan_with(&ApplyAction::NativeGlobal, "Gone", &none),
+            PressPlan::Refused(Some(_))
+        ));
     }
 
     /// Live case 27.11.2026, MATE: Blue-Submarine (icons "mate") applied with
@@ -1189,7 +1505,13 @@ mod tests {
             "en",
         )
         .unwrap();
-        let yaru = parse_metatheme("Yaru-MATE-dark", "/usr/share/themes/Yaru-MATE-dark", YARU, "en").unwrap();
+        let yaru = parse_metatheme(
+            "Yaru-MATE-dark",
+            "/usr/share/themes/Yaru-MATE-dark",
+            YARU,
+            "en",
+        )
+        .unwrap();
         let mut map: HashMap<String, String> = HashMap::new();
         map.insert("gtk".into(), "Blue-Submarine".into());
         map.insert("marco".into(), "Blue-Submarine".into());
@@ -1198,11 +1520,20 @@ mod tests {
         assert_eq!(in_use_flags(&themes, &map), vec![true, false]);
         let differs = differs_from_active(&blue, &map);
         assert_eq!(differs, vec![(Part::Icons, "Yaru-MATE-dark".to_string())]);
-        assert!(native_card_note(&blue, "MATE", &differs, None).line.contains("Yaru-MATE-dark"));
+        assert!(native_card_note(&blue, "MATE", &differs, None)
+            .line
+            .contains("Yaru-MATE-dark"));
         // The tiles as the section sorts them (`items_live`): the theme in use first.
-        let mut items: Vec<ThemeItem> =
-            themes.iter().zip(in_use_flags(&themes, &map)).map(|(t, on)| to_item(t, on, "/home/u")).collect();
-        items.sort_by(|a, b| b.applied.cmp(&a.applied).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        let mut items: Vec<ThemeItem> = themes
+            .iter()
+            .zip(in_use_flags(&themes, &map))
+            .map(|(t, on)| to_item(t, on, "/home/u"))
+            .collect();
+        items.sort_by(|a, b| {
+            b.applied
+                .cmp(&a.applied)
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        });
         assert_eq!(items[0].name, "Blue-Submarine");
         assert!(items[0].applied && !items[1].applied);
         // Another theme with the same icons but other controls is not in use.
@@ -1217,26 +1548,46 @@ mod tests {
     fn left_out_pointer_does_not_stop_the_theme() {
         use crate::themes::DepSkip;
         let t = parse_metatheme("Yaru-MATE-dark", "/x", YARU, "en").unwrap();
-        let gtk = vec![Step::from(ApplyStep::Primary(Cmd { argv: vec!["gsettings".into()], timeout: None }))];
+        let gtk = vec![Step::from(ApplyStep::Primary(Cmd {
+            argv: vec!["gsettings".into()],
+            timeout: None,
+        }))];
         for skip in [
             DepSkip::AurDeclined("yaru-cursor-theme".into()),
             DepSkip::NoAurBuilder("yaru-cursor-theme".into()),
             DepSkip::Failed("the package manager reported an error".into()),
         ] {
-            let parts = vec![(Part::Controls, Ok(gtk.clone())), (Part::Pointer, Err(skip.reason()))];
-            let (steps, skipped) = press_steps(&NativePress { theme: t.clone(), parts, dark: None }).unwrap();
+            let parts = vec![
+                (Part::Controls, Ok(gtk.clone())),
+                (Part::Pointer, Err(skip.reason())),
+            ];
+            let (steps, skipped) = press_steps(&NativePress {
+                theme: t.clone(),
+                parts,
+                dark: None,
+            })
+            .unwrap();
             assert_eq!(steps.len(), 1, "the theme is applied");
             assert_eq!(skipped, vec![format!("pointer — {}", skip.reason())]);
         }
-        assert!(DepSkip::AurDeclined("yaru-cursor-theme".into()).reason().contains("yaru-cursor-theme"));
+        assert!(DepSkip::AurDeclined("yaru-cursor-theme".into())
+            .reason()
+            .contains("yaru-cursor-theme"));
     }
 
     #[test]
     fn apply_refused_without_controls() {
         let t = parse_metatheme("Yaru-MATE-dark", "/x", YARU, "en").unwrap();
-        let press = NativePress { theme: t, parts: vec![(Part::Controls, Err("boom".into()))], dark: None };
+        let press = NativePress {
+            theme: t,
+            parts: vec![(Part::Controls, Err("boom".into()))],
+            dark: None,
+        };
         let err = press_steps(&press).unwrap_err();
-        assert!(err.contains("Yaru-MATE-dark") && err.contains("boom"), "{err}");
+        assert!(
+            err.contains("Yaru-MATE-dark") && err.contains("boom"),
+            "{err}"
+        );
     }
 
     /// Live case 27.11.2026: `gtk-3.0/settings.ini` (written by Plasma too) asked
@@ -1248,7 +1599,10 @@ mod tests {
         assert!(sets_dark_preference("mate"));
         assert!(!sets_dark_preference("cinnamon"));
         assert!(!sets_dark_preference("kde"));
-        let files = vec![("/c/gtk-3.0/settings.ini".to_string(), true), ("/c/gtk-4.0/settings.ini".to_string(), false)];
+        let files = vec![
+            ("/c/gtk-3.0/settings.ini".to_string(), true),
+            ("/c/gtk-4.0/settings.ini".to_string(), false),
+        ];
         let light = dark_preference_steps(false, &files);
         assert_eq!(
             light,
@@ -1260,38 +1614,108 @@ mod tests {
         );
         let dark = dark_preference_steps(true, &files);
         assert_eq!(dark.len(), 1);
-        assert!(matches!(&dark[0], Step::Apply(ApplyStep::GtkIni { path, value, .. }) if path.contains("gtk-4.0") && value == "true"));
-        assert!(DarkPreference { dark: false, was_dark: true }.change_note().is_some_and(|n| n.contains("light") && n.contains("Plasma")));
-        assert!(DarkPreference { dark: true, was_dark: true }.change_note().is_none());
-        assert!(DarkPreference { dark: false, was_dark: false }.change_note().is_none());
+        assert!(
+            matches!(&dark[0], Step::Apply(ApplyStep::GtkIni { path, value, .. }) if path.contains("gtk-4.0") && value == "true")
+        );
+        assert!(DarkPreference {
+            dark: false,
+            was_dark: true
+        }
+        .change_note()
+        .is_some_and(|n| n.contains("light") && n.contains("Plasma")));
+        assert!(DarkPreference {
+            dark: true,
+            was_dark: true
+        }
+        .change_note()
+        .is_none());
+        assert!(DarkPreference {
+            dark: false,
+            was_dark: false
+        }
+        .change_note()
+        .is_none());
     }
 
     /// The outcome and the tile tooltip say that GTK programs turn light in Plasma too.
     #[test]
     fn light_theme_says_gtk_turns_light() {
-        use crate::appearance_installer::{press_plan_with, ApplyAction, PressFacts, PressPlan, PressSay};
-        let t = parse_metatheme("Yaru-MATE-light", "/x", &YARU.replace("Yaru-MATE-dark", "Yaru-MATE-light"), "en").unwrap();
-        let gtk = vec![Step::from(ApplyStep::Primary(Cmd { argv: vec!["gsettings".into()], timeout: None }))];
-        let turn = DarkPreference { dark: false, was_dark: true };
-        let press = NativePress { theme: t.clone(), parts: vec![(Part::Controls, Ok(gtk))], dark: Some(turn) };
-        let facts = PressFacts { de: "mate".into(), native: Some(press), ..Default::default() };
+        use crate::appearance_installer::{
+            press_plan_with, ApplyAction, PressFacts, PressPlan, PressSay,
+        };
+        let t = parse_metatheme(
+            "Yaru-MATE-light",
+            "/x",
+            &YARU.replace("Yaru-MATE-dark", "Yaru-MATE-light"),
+            "en",
+        )
+        .unwrap();
+        let gtk = vec![Step::from(ApplyStep::Primary(Cmd {
+            argv: vec!["gsettings".into()],
+            timeout: None,
+        }))];
+        let turn = DarkPreference {
+            dark: false,
+            was_dark: true,
+        };
+        let press = NativePress {
+            theme: t.clone(),
+            parts: vec![(Part::Controls, Ok(gtk))],
+            dark: Some(turn),
+        };
+        let facts = PressFacts {
+            de: "mate".into(),
+            native: Some(press),
+            ..Default::default()
+        };
         match press_plan_with(&ApplyAction::NativeGlobal, "Yaru-MATE-light", &facts) {
-            PressPlan::Steps { say: PressSay::Pair { done, .. }, .. } => {
-                assert!(done.starts_with("Theme applied.") && done.contains("Plasma"), "{done}");
+            PressPlan::Steps {
+                say: PressSay::Pair { done, .. },
+                ..
+            } => {
+                assert!(
+                    done.starts_with("Theme applied.") && done.contains("Plasma"),
+                    "{done}"
+                );
             }
             other => panic!("{other:?}"),
         }
         let note = native_card_note(&t, "MATE", &[], Some(turn));
         assert!(note.tooltip.contains("become light"), "{}", note.tooltip);
-        assert!(!native_card_note(&t, "MATE", &[], None).tooltip.contains("become light"));
+        assert!(!native_card_note(&t, "MATE", &[], None)
+            .tooltip
+            .contains("become light"));
     }
 
     #[test]
     fn cinnamon_keys_for_shell_and_scheme() {
         let shell = native_key_steps("cinnamon", Part::Shell, "Mint-Y-Dark").unwrap();
-        assert_eq!(cmd_of(&shell[0]).unwrap().1, ["gsettings", "set", "org.cinnamon.theme", "name", "Mint-Y-Dark"]);
+        assert_eq!(
+            cmd_of(&shell[0]).unwrap().1,
+            [
+                "gsettings",
+                "set",
+                "org.cinnamon.theme",
+                "name",
+                "Mint-Y-Dark"
+            ]
+        );
         let scheme = native_key_steps("cinnamon", Part::ColorScheme, "prefer-dark").unwrap();
-        assert_eq!(cmd_of(&scheme[0]).unwrap(), ("best", ["gsettings", "set", "org.x.apps.portal", "color-scheme", "prefer-dark"].map(String::from).to_vec()));
+        assert_eq!(
+            cmd_of(&scheme[0]).unwrap(),
+            (
+                "best",
+                [
+                    "gsettings",
+                    "set",
+                    "org.x.apps.portal",
+                    "color-scheme",
+                    "prefer-dark"
+                ]
+                .map(String::from)
+                .to_vec()
+            )
+        );
         assert!(native_key_steps("mate", Part::Controls, "x").is_none());
     }
 
@@ -1304,7 +1728,10 @@ mod tests {
             false
         }
         fn read(&self, path: &str) -> Option<String> {
-            self.0.iter().find(|(p, _)| *p == path).map(|(_, t)| t.to_string())
+            self.0
+                .iter()
+                .find(|(p, _)| *p == path)
+                .map(|(_, t)| t.to_string())
         }
         fn write(&self, _path: &str, _text: &str) -> bool {
             false
@@ -1338,10 +1765,23 @@ mod tests {
         let n = plasma_card_note(&pkg, dir, "mate").unwrap();
         assert!(n.warn);
         assert!(n.line.starts_with("Plasma theme — in MATE: "), "{}", n.line);
-        assert!(n.line.contains("colors") && n.line.contains("icons"), "{}", n.line);
+        assert!(
+            n.line.contains("colors") && n.line.contains("icons"),
+            "{}",
+            n.line
+        );
         assert!(!n.line.contains("Plasma style"), "{}", n.line);
-        let only = n.tooltip.lines().find(|l| l.starts_with("Only for Plasma")).unwrap();
-        assert!(only.contains("Plasma style") && only.contains("desktop layout") && only.contains("lock screen"), "{only}");
+        let only = n
+            .tooltip
+            .lines()
+            .find(|l| l.starts_with("Only for Plasma"))
+            .unwrap();
+        assert!(
+            only.contains("Plasma style")
+                && only.contains("desktop layout")
+                && only.contains("lock screen"),
+            "{only}"
+        );
         assert!(!only.contains("splash"), "no splash in the package: {only}");
         assert!(plasma_card_note(&pkg, dir, "kde").is_none());
     }
@@ -1351,6 +1791,10 @@ mod tests {
         assert!(store_plasma_note("kde").is_none());
         let n = store_plasma_note("mate").unwrap();
         assert_eq!(n.line, "Plasma theme — partly in MATE");
-        assert!(n.tooltip.contains("icons") && n.tooltip.contains("Only for Plasma"), "{}", n.tooltip);
+        assert!(
+            n.tooltip.contains("icons") && n.tooltip.contains("Only for Plasma"),
+            "{}",
+            n.tooltip
+        );
     }
 }

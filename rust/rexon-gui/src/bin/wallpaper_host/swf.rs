@@ -85,7 +85,11 @@ pub fn plan(argv: &[String]) -> Result<SwfPlan, i32> {
     };
     let path = PathBuf::from(&cli.path);
     if !path.is_file() {
-        rexon_core::log_error!("wallpaper-host", "{TAG}-ERROR {}", swf_missing_message(&cli.path));
+        rexon_core::log_error!(
+            "wallpaper-host",
+            "{TAG}-ERROR {}",
+            swf_missing_message(&cli.path)
+        );
         return Err(host_exit::NOTHING_TO_SHOW);
     }
     // Warning: BEFORE the first audio operation: the sound client reads the
@@ -103,7 +107,12 @@ pub fn plan(argv: &[String]) -> Result<SwfPlan, i32> {
     }
     let env = HostEnv::read(cli.windowed);
     let placement = env.placement;
-    Ok(SwfPlan { cli, path, env, placement })
+    Ok(SwfPlan {
+        cli,
+        path,
+        env,
+        placement,
+    })
 }
 
 /// Display until a signal (or until the end of the self-test). The Qt
@@ -298,8 +307,8 @@ mod imp {
         // silent" come from the settings through watching (`AudioLive`).
         let audio_allowed = cli.audio != Some(false);
         let audio_settings = rexon_gui::wallpaper_audio::settings_now();
-        settings.audio_volume = audio_allowed
-            .then(|| cli.volume.unwrap_or_else(|| audio_settings.volume01()) as f32);
+        settings.audio_volume =
+            audio_allowed.then(|| cli.volume.unwrap_or_else(|| audio_settings.volume01()) as f32);
         let selftest = (cli.selftest_ms > 0).then(|| Duration::from_millis(cli.selftest_ms as u64));
         if cli.verbose {
             rexon_core::log_info!(
@@ -316,16 +325,20 @@ mod imp {
         // there is no reason to poll the windows and the sound system every half
         // second.
         let live = |screen: (i64, i64)| {
-            audio_allowed.then(|| {
-                AudioLive::start(screen, cli.volume, cli.verbose, path.display().to_string())
-            })
-            .flatten()
+            audio_allowed
+                .then(|| {
+                    AudioLive::start(screen, cli.volume, cli.verbose, path.display().to_string())
+                })
+                .flatten()
         };
 
         if env.placement == PLACEMENT_OFFSCREEN {
             // GNOME/Cinnamon Wayland: there is no window at all, Qt is not needed.
             let Some(frame) = env.mmap_output.clone() else {
-                rexon_core::log_error!("wallpaper-host", "{TAG}-ERROR офскрин-режим без REXON_WP_OUTPUT: кадры некуда писать");
+                rexon_core::log_error!(
+                    "wallpaper-host",
+                    "{TAG}-ERROR офскрин-режим без REXON_WP_OUTPUT: кадры некуда писать"
+                );
                 return verdict(host_exit::NOTHING_TO_SHOW);
             };
             settings.max_fps = 1000.0 / wallpaper_mmap::headless_tick_ms(env.fps) as f64;
@@ -337,7 +350,9 @@ mod imp {
                 file_mode: wallpaper_mmap::FRAME_FILE_MODE,
             };
             // SAFETY: the mmap output has no external handles.
-            let wallpaper = unsafe { Wallpaper::new(GpuContext::new(), &settings, vec![OutputTarget::Mmap(spec)]) };
+            let wallpaper = unsafe {
+                Wallpaper::new(GpuContext::new(), &settings, vec![OutputTarget::Mmap(spec)])
+            };
             // Offscreen mode knows no screens — the core will compare foreign windows
             // with the frame size, exactly as video does (`audioProbeSize`).
             let audio = live((env.mmap_w, env.mmap_h));
@@ -363,11 +378,17 @@ mod imp {
         let screens = swf_window::screen_count();
         let windows_wanted = if cli.windowed { 1 } else { screens.max(0) };
         if windows_wanted <= 0 {
-            rexon_core::log_error!("wallpaper-host", "{TAG}-ERROR мониторов в сеансе нет — обои класть некуда");
+            rexon_core::log_error!(
+                "wallpaper-host",
+                "{TAG}-ERROR мониторов в сеансе нет — обои класть некуда"
+            );
             return verdict(host_exit::NOTHING_TO_SHOW);
         }
         if cli.verbose {
-            rexon_core::log_info!("wallpaper-host", "{TAG}-SCREENS экранов={screens} окон={windows_wanted}");
+            rexon_core::log_info!(
+                "wallpaper-host",
+                "{TAG}-SCREENS экранов={screens} окон={windows_wanted}"
+            );
         }
 
         let (w, h) = if cli.windowed { (1280, 720) } else { (0, 0) };
@@ -379,18 +400,30 @@ mod imp {
             // SAFETY: the main thread, the Qt application is alive.
             let window = unsafe { swf_window::create(w, h, screen_index) };
             if window.is_null() {
-                rexon_core::log_error!("wallpaper-host", "{TAG}-ERROR окно не создалось (экран {i})");
+                rexon_core::log_error!(
+                    "wallpaper-host",
+                    "{TAG}-ERROR окно не создалось (экран {i})"
+                );
                 return verdict(host_exit::NOTHING_TO_SHOW);
             }
             if env.placement == PLACEMENT_LAYER && !cli.windowed {
                 // SAFETY: the window is alive and not yet shown — the layer is set before
                 // showing.
-                let ok = unsafe { apply_spec(window.cast(), &LayerSpec::WALLPAPER, &QString::from(LAYER_SCOPE)) };
+                let ok = unsafe {
+                    apply_spec(
+                        window.cast(),
+                        &LayerSpec::WALLPAPER,
+                        &QString::from(LAYER_SCOPE),
+                    )
+                };
                 if ok {
                     rexon_gui::wallpaper_host::cinnamon_layer::surface_up("Flash-обои слоем стола");
                 }
                 if !ok {
-                    rexon_core::log_warn!("wallpaper-host", "{TAG}-WARN слой обоев не поставился: композитор без wlr-layer-shell?");
+                    rexon_core::log_warn!(
+                        "wallpaper-host",
+                        "{TAG}-WARN слой обоев не поставился: композитор без wlr-layer-shell?"
+                    );
                 }
                 // Warning: and only now — the surface output. Without this all windows
                 // would lie wherever the compositor decides, that is, most likely on the
@@ -398,7 +431,10 @@ mod imp {
                 // SAFETY: the window is alive, the layer is already set, there has been no
                 // show yet.
                 else if !unsafe { pin_to_window_screen(window.cast()) } {
-                    rexon_core::log_warn!("wallpaper-host", "{TAG}-WARN поверхность не прицелилась на экран {i}");
+                    rexon_core::log_warn!(
+                        "wallpaper-host",
+                        "{TAG}-WARN поверхность не прицелилась на экран {i}"
+                    );
                 }
             }
             if env.placement == PLACEMENT_X11 && !cli.windowed {
@@ -407,7 +443,10 @@ mod imp {
                 // SAFETY: the window comes from swf_window::create and is not yet shown.
                 let id = unsafe { swf_window::x11_window_id(window) };
                 if id != 0 && !prepare_x11_desktop_layer(id) {
-                    rexon_core::log_warn!("wallpaper-host", "{TAG}-WARN окно X11 не подготовлено к роли рабочего стола");
+                    rexon_core::log_warn!(
+                        "wallpaper-host",
+                        "{TAG}-WARN окно X11 не подготовлено к роли рабочего стола"
+                    );
                 }
             }
             // SAFETY: the window comes from swf_window::create.
@@ -428,7 +467,10 @@ mod imp {
                 // SAFETY: the window is shown.
                 let id = unsafe { swf_window::x11_window_id(*window) };
                 if id != 0 && !apply_x11_desktop_layer(id) {
-                    rexon_core::log_warn!("wallpaper-host", "{TAG}-WARN окно X11 не стало рабочим столом (EWMH)");
+                    rexon_core::log_warn!(
+                        "wallpaper-host",
+                        "{TAG}-WARN окно X11 не стало рабочим столом (EWMH)"
+                    );
                 }
             }
         }
@@ -482,34 +524,43 @@ mod imp {
         // Whether to restart when the set of monitors changes. Not in a self-test
         // run: it measures what it found.
         let may_restart = selftest.is_none() && !cli.windowed;
-        verdict(drive(wallpaper, selftest, audio, !cli.windowed, move |wp| {
-            swf_window::process_events();
-            // Warning: BEFORE rendering, right after processing events. When a monitor
-            // is disconnected, the compositor destroys the layer surface, and the very
-            // first frame into the destroyed surface is a protocol error: the client
-            // is disconnected, and the wallpaper disappears from ALL monitors at once
-            // (measurement 16.09: exit code 255, "error in client communication").
-            // Here the set of windows is fixed when the outputs are created and does
-            // not change on the fly (that is how the `rexon-swf` crate is built), so
-            // the only honest answer to a configuration change is to start over.
-            // Restarting in place, `execv`: the process number is preserved, and
-            // nothing changes for the wallpaper executor.
-            if may_restart && swf_window::screen_count() != windows_wanted {
-                restart_in_place();
-            }
-            for (index, window) in windows.iter().enumerate() {
-                // SAFETY: the window is alive.
-                let (w, h) = unsafe { swf_window::size(*window) };
-                let size = (w.max(1) as u32, h.max(1) as u32);
-                if size != sizes[index] {
-                    sizes[index] = size;
-                    if let Err(e) = wp.resize(index, size.0, size.1) {
-                        rexon_core::log_warn!("wallpaper-host", "{TAG}-WARN новый размер окна не принят: {e}");
+        verdict(drive(
+            wallpaper,
+            selftest,
+            audio,
+            !cli.windowed,
+            move |wp| {
+                swf_window::process_events();
+                // Warning: BEFORE rendering, right after processing events. When a monitor
+                // is disconnected, the compositor destroys the layer surface, and the very
+                // first frame into the destroyed surface is a protocol error: the client
+                // is disconnected, and the wallpaper disappears from ALL monitors at once
+                // (measurement 16.09: exit code 255, "error in client communication").
+                // Here the set of windows is fixed when the outputs are created and does
+                // not change on the fly (that is how the `rexon-swf` crate is built), so
+                // the only honest answer to a configuration change is to start over.
+                // Restarting in place, `execv`: the process number is preserved, and
+                // nothing changes for the wallpaper executor.
+                if may_restart && swf_window::screen_count() != windows_wanted {
+                    restart_in_place();
+                }
+                for (index, window) in windows.iter().enumerate() {
+                    // SAFETY: the window is alive.
+                    let (w, h) = unsafe { swf_window::size(*window) };
+                    let size = (w.max(1) as u32, h.max(1) as u32);
+                    if size != sizes[index] {
+                        sizes[index] = size;
+                        if let Err(e) = wp.resize(index, size.0, size.1) {
+                            rexon_core::log_warn!(
+                                "wallpaper-host",
+                                "{TAG}-WARN новый размер окна не принят: {e}"
+                            );
+                        }
                     }
                 }
-            }
-            true
-        }))
+                true
+            },
+        ))
     }
 
     /// Start the display over with the same process: the number of monitors
@@ -521,9 +572,17 @@ mod imp {
         use std::os::unix::process::CommandExt;
 
         let argv: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-        rexon_core::log_info!("wallpaper-host", "{TAG} набор мониторов сменился — начинаю показ заново");
-        let error = std::process::Command::new("/proc/self/exe").args(&argv).exec();
-        rexon_core::log_warn!("wallpaper-host", "{TAG}-WARN перезапуск не удался ({error}) — обои остаются на прежних экранах");
+        rexon_core::log_info!(
+            "wallpaper-host",
+            "{TAG} набор мониторов сменился — начинаю показ заново"
+        );
+        let error = std::process::Command::new("/proc/self/exe")
+            .args(&argv)
+            .exec();
+        rexon_core::log_warn!(
+            "wallpaper-host",
+            "{TAG}-WARN перезапуск не удался ({error}) — обои остаются на прежних экранах"
+        );
     }
 
     /// Window handles for wgpu: a Wayland surface or an X11 window. `None`
@@ -539,7 +598,10 @@ mod imp {
                 std::ptr::NonNull::new(display as *mut std::ffi::c_void),
                 std::ptr::NonNull::new(surface as *mut std::ffi::c_void),
             ) else {
-                rexon_core::log_error!("wallpaper-host", "{TAG}-ERROR у окна нет поверхности Wayland");
+                rexon_core::log_error!(
+                    "wallpaper-host",
+                    "{TAG}-ERROR у окна нет поверхности Wayland"
+                );
                 return None;
             };
             return Some((
@@ -549,9 +611,13 @@ mod imp {
         }
         // SAFETY: the window is shown.
         let id = unsafe { swf_window::x11_window_id(window) };
-        let connection = std::ptr::NonNull::new(swf_window::xcb_connection() as *mut std::ffi::c_void);
+        let connection =
+            std::ptr::NonNull::new(swf_window::xcb_connection() as *mut std::ffi::c_void);
         let Some(id) = std::num::NonZeroU32::new(id as u32).filter(|_| connection.is_some()) else {
-            rexon_core::log_error!("wallpaper-host", "{TAG}-ERROR у окна нет ни поверхности Wayland, ни окна X11");
+            rexon_core::log_error!(
+                "wallpaper-host",
+                "{TAG}-ERROR у окна нет ни поверхности Wayland, ни окна X11"
+            );
             return None;
         };
         Some((
@@ -623,7 +689,13 @@ mod imp {
                     return host_exit::OK;
                 }
                 let secs = started.elapsed().as_secs_f64().max(1e-3);
-                let avg = |v: &[f32]| if v.is_empty() { 0.0 } else { v.iter().map(|x| *x as f64).sum::<f64>() / v.len() as f64 };
+                let avg = |v: &[f32]| {
+                    if v.is_empty() {
+                        0.0
+                    } else {
+                        v.iter().map(|x| *x as f64).sum::<f64>() / v.len() as f64
+                    }
+                };
                 // Warning: sound in the report goes as separate values, not as a single
                 // "sound=yes". "There is an output", "the stream is open", "the volume" and
                 // "the level reached the device" are four different facts, and a green

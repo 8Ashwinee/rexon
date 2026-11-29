@@ -149,10 +149,7 @@ pub fn parse_os_release(text: &str) -> Map<String, Value> {
 /// "/usr/lib/os-release")`: the FIRST existing file is parsed and returned
 /// (even if it is empty, the second is not looked at); neither exists → {}.
 /// The parameters are file contents (None = FileNotFoundError).
-pub fn parse_os_release_files(
-    etc: Option<&str>,
-    usr_lib: Option<&str>,
-) -> Map<String, Value> {
+pub fn parse_os_release_files(etc: Option<&str>, usr_lib: Option<&str>) -> Map<String, Value> {
     if let Some(text) = etc {
         return parse_os_release(text);
     }
@@ -195,7 +192,9 @@ pub struct DistroDetector {
 impl DistroDetector {
     /// Constructor from the contents of the os-release files (None = no file).
     pub fn from_os_release_files(etc: Option<&str>, usr_lib: Option<&str>) -> Self {
-        Self { info: parse_os_release_files(etc, usr_lib) }
+        Self {
+            info: parse_os_release_files(etc, usr_lib),
+        }
     }
 
     /// Live detection: reads /etc/os-release, then /usr/lib/os-release, like
@@ -304,7 +303,13 @@ impl DistroDetector {
     /// Immutable distribution?
     pub fn is_immutable(&self) -> bool {
         const IMMUTABLE_IDS: [&str; 7] = [
-            "steamos", "nixos", "bazzite", "silverblue", "kinoite", "sericea", "onyx",
+            "steamos",
+            "nixos",
+            "bazzite",
+            "silverblue",
+            "kinoite",
+            "sericea",
+            "onyx",
         ];
         let name = self.name().to_lowercase();
         IMMUTABLE_IDS.contains(&self.distro_id().as_str())
@@ -507,312 +512,629 @@ pub const ID_MAP: &[(&str, PkgFamily)] = &[
 /// `tests/system_parity.rs`) and is checked in full by a golden test.
 pub const DE_DATABASE: &[(&str, DeEntry)] = &[
     // cinnamon-mint
-    ("cinnamon-mint", DeEntry {
-        packages: &[
-            (PkgFamily::Arch, &[
-                "cinnamon", "cinnamon-translations", "nemo", "nemo-fileroller",
-                "gnome-terminal", "lightdm", "lightdm-slick-greeter",
-            ]),
-            (PkgFamily::Debian, &[
-                "cinnamon-desktop-environment", "lightdm",
-                "lightdm-gtk-greeter", "nemo",
-            ]),
-            (PkgFamily::Fedora, &[
-                "@cinnamon-desktop-environment", "cinnamon-themes",
-                "mint-y-theme", "mint-y-icons", "mint-x-icons", "lightdm",
-                "lightdm-gtk-greeter",
-            ]),
-            (PkgFamily::Suse, &[
-                "patterns-cinnamon-cinnamon", "lightdm", "lightdm-gtk-greeter",
-                "nemo",
-            ]),
-            (PkgFamily::Gentoo, &[
-                "gnome-extra/cinnamon", "x11-misc/lightdm", "gnome-extra/nemo",
-                "x11-terms/gnome-terminal",
-            ]),
-            (PkgFamily::Alpine, &[
-                "cinnamon", "nemo", "gnome-terminal", "lightdm",
-                "lightdm-gtk-greeter",
-            ]),
-            (PkgFamily::Solus, &[
-                "cinnamon", "nemo", "gnome-terminal", "lightdm",
-                "lightdm-gtk-greeter",
-            ]),
-            (PkgFamily::Void, &["cinnamon-all", "lightdm", "lightdm-gtk3-greeter"]),
-            (PkgFamily::Alt, &[
-                "cinnamon", "nemo", "gnome-terminal", "lightdm",
-                "lightdm-gtk-greeter",
-            ]),
-        ],
-        // ⚠️ `lightdm-slick-greeter` was removed from here: it is in extra and is
-        // already in the Arch list above. A package from the official repository
-        // marked as AUR is not cosmetic: on a machine WITHOUT yay/paru this whole
-        // list is silently dropped (`aur_packages=… if has_aur_helper`), and the
-        // desktop card lies to the user about "some packages from the AUR".
-        //
-        // ⛔ Do NOT bring `mint-artwork` back here: it declares
-        // `conflicts=(lightdm-gtk-greeter lightdm-gtk-greeter-settings)` and itself
-        // puts `/etc/lightdm/lightdm-gtk-greeter.conf`, while Rexon installs the GTK
-        // login screen with XFCE and MATE: on such a machine pacman would refuse,
-        // and without a refusal it would break login for the neighbours. The Mint
-        // look comes from the themes, icons and wallpapers below; without it only
-        // the /etc/skel files and the Bibata cursor are lost (AUR RPC, 19.10.2026).
-        //
-        // On CachyOS the Mint themes and icons are in the `cachyos` repository:
-        // whatever from this list is in the enabled repositories, the install takes
-        // from there as it is (`pacman -Si`), see `system_plan::split_repo_available`.
-        aur: &[
-            "mint-themes", "mint-x-icons", "mint-y-icons", "mint-backgrounds",
-            "lightdm-settings",
-        ],
-        check_package: "cinnamon",
-        config_paths: &[
-            "~/.config/cinnamon", "~/.cinnamon", "~/.cinnamon/configs",
-            "~/.local/share/cinnamon", "~/.config/cinnamon-session",
-            "~/.config/dconf/user",
-        ],
-    }),
+    (
+        "cinnamon-mint",
+        DeEntry {
+            packages: &[
+                (
+                    PkgFamily::Arch,
+                    &[
+                        "cinnamon",
+                        "cinnamon-translations",
+                        "nemo",
+                        "nemo-fileroller",
+                        "gnome-terminal",
+                        "lightdm",
+                        "lightdm-slick-greeter",
+                    ],
+                ),
+                (
+                    PkgFamily::Debian,
+                    &[
+                        "cinnamon-desktop-environment",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                        "nemo",
+                    ],
+                ),
+                (
+                    PkgFamily::Fedora,
+                    &[
+                        "@cinnamon-desktop-environment",
+                        "cinnamon-themes",
+                        "mint-y-theme",
+                        "mint-y-icons",
+                        "mint-x-icons",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+                (
+                    PkgFamily::Suse,
+                    &[
+                        "patterns-cinnamon-cinnamon",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                        "nemo",
+                    ],
+                ),
+                (
+                    PkgFamily::Gentoo,
+                    &[
+                        "gnome-extra/cinnamon",
+                        "x11-misc/lightdm",
+                        "gnome-extra/nemo",
+                        "x11-terms/gnome-terminal",
+                    ],
+                ),
+                (
+                    PkgFamily::Alpine,
+                    &[
+                        "cinnamon",
+                        "nemo",
+                        "gnome-terminal",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+                (
+                    PkgFamily::Solus,
+                    &[
+                        "cinnamon",
+                        "nemo",
+                        "gnome-terminal",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+                (
+                    PkgFamily::Void,
+                    &["cinnamon-all", "lightdm", "lightdm-gtk3-greeter"],
+                ),
+                (
+                    PkgFamily::Alt,
+                    &[
+                        "cinnamon",
+                        "nemo",
+                        "gnome-terminal",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+            ],
+            // ⚠️ `lightdm-slick-greeter` was removed from here: it is in extra and is
+            // already in the Arch list above. A package from the official repository
+            // marked as AUR is not cosmetic: on a machine WITHOUT yay/paru this whole
+            // list is silently dropped (`aur_packages=… if has_aur_helper`), and the
+            // desktop card lies to the user about "some packages from the AUR".
+            //
+            // ⛔ Do NOT bring `mint-artwork` back here: it declares
+            // `conflicts=(lightdm-gtk-greeter lightdm-gtk-greeter-settings)` and itself
+            // puts `/etc/lightdm/lightdm-gtk-greeter.conf`, while Rexon installs the GTK
+            // login screen with XFCE and MATE: on such a machine pacman would refuse,
+            // and without a refusal it would break login for the neighbours. The Mint
+            // look comes from the themes, icons and wallpapers below; without it only
+            // the /etc/skel files and the Bibata cursor are lost (AUR RPC, 19.10.2026).
+            //
+            // On CachyOS the Mint themes and icons are in the `cachyos` repository:
+            // whatever from this list is in the enabled repositories, the install takes
+            // from there as it is (`pacman -Si`), see `system_plan::split_repo_available`.
+            aur: &[
+                "mint-themes",
+                "mint-x-icons",
+                "mint-y-icons",
+                "mint-backgrounds",
+                "lightdm-settings",
+            ],
+            check_package: "cinnamon",
+            config_paths: &[
+                "~/.config/cinnamon",
+                "~/.cinnamon",
+                "~/.cinnamon/configs",
+                "~/.local/share/cinnamon",
+                "~/.config/cinnamon-session",
+                "~/.config/dconf/user",
+            ],
+        },
+    ),
     // xfce
-    ("xfce", DeEntry {
-        packages: &[
-            (PkgFamily::Arch, &["xfce4", "xfce4-goodies", "lightdm", "lightdm-gtk-greeter"]),
-            (PkgFamily::Debian, &["xfce4", "xfce4-goodies", "lightdm", "lightdm-gtk-greeter"]),
-            (PkgFamily::Fedora, &["@xfce-desktop-environment", "lightdm", "lightdm-gtk-greeter"]),
-            (PkgFamily::Suse, &["patterns-xfce-xfce", "lightdm", "lightdm-gtk-greeter"]),
-            (PkgFamily::Gentoo, &[
-                "xfce-base/xfce4-meta", "x11-terms/xfce4-terminal",
-                "app-editors/mousepad", "x11-misc/lightdm",
-            ]),
-            (PkgFamily::Alpine, &[
-                "xfce4", "xfce4-terminal", "xfce4-screensaver", "lightdm",
-                "lightdm-gtk-greeter",
-            ]),
-            (PkgFamily::Void, &["xfce4", "lightdm", "lightdm-gtk3-greeter"]),
-            (PkgFamily::Solus, &["xfce4-desktop", "lightdm"]),
-            (PkgFamily::Clear, &["desktop-xfce4"]),
-            (PkgFamily::Alt, &["xfce4", "xfce4-goodies", "lightdm", "lightdm-gtk-greeter"]),
-        ],
-        aur: &[],
-        check_package: "xfce4-session",
-        config_paths: &["~/.config/xfce4", "~/.config/Thunar"],
-    }),
+    (
+        "xfce",
+        DeEntry {
+            packages: &[
+                (
+                    PkgFamily::Arch,
+                    &["xfce4", "xfce4-goodies", "lightdm", "lightdm-gtk-greeter"],
+                ),
+                (
+                    PkgFamily::Debian,
+                    &["xfce4", "xfce4-goodies", "lightdm", "lightdm-gtk-greeter"],
+                ),
+                (
+                    PkgFamily::Fedora,
+                    &[
+                        "@xfce-desktop-environment",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+                (
+                    PkgFamily::Suse,
+                    &["patterns-xfce-xfce", "lightdm", "lightdm-gtk-greeter"],
+                ),
+                (
+                    PkgFamily::Gentoo,
+                    &[
+                        "xfce-base/xfce4-meta",
+                        "x11-terms/xfce4-terminal",
+                        "app-editors/mousepad",
+                        "x11-misc/lightdm",
+                    ],
+                ),
+                (
+                    PkgFamily::Alpine,
+                    &[
+                        "xfce4",
+                        "xfce4-terminal",
+                        "xfce4-screensaver",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+                (
+                    PkgFamily::Void,
+                    &["xfce4", "lightdm", "lightdm-gtk3-greeter"],
+                ),
+                (PkgFamily::Solus, &["xfce4-desktop", "lightdm"]),
+                (PkgFamily::Clear, &["desktop-xfce4"]),
+                (
+                    PkgFamily::Alt,
+                    &["xfce4", "xfce4-goodies", "lightdm", "lightdm-gtk-greeter"],
+                ),
+            ],
+            aur: &[],
+            check_package: "xfce4-session",
+            config_paths: &["~/.config/xfce4", "~/.config/Thunar"],
+        },
+    ),
     // mate
-    ("mate", DeEntry {
-        packages: &[
-            // `appmenu-gtk-module` is the GTK program side of the global menu
-            // (`vala-panel-appmenu-mate` from the AUR list), it is in extra.
-            (PkgFamily::Arch, &[
-                "mate", "mate-extra", "plank", "lightdm",
-                "lightdm-gtk-greeter", "appmenu-gtk-module",
-            ]),
-            (PkgFamily::Debian, &[
-                "mate-desktop-environment", "mate-desktop-environment-extras",
-                "lightdm", "lightdm-gtk-greeter",
-            ]),
-            (PkgFamily::Fedora, &["@mate-desktop-environment", "lightdm", "lightdm-gtk-greeter"]),
-            (PkgFamily::Suse, &["patterns-mate-mate", "lightdm", "lightdm-gtk-greeter"]),
-            (PkgFamily::Gentoo, &["mate-base/mate", "x11-misc/lightdm"]),
-            (PkgFamily::Alpine, &[
-                "mate-desktop", "mate-session-manager", "mate-panel", "caja",
-                "marco", "mate-terminal", "mate-utils", "lightdm",
-                "lightdm-gtk-greeter",
-            ]),
-            (PkgFamily::Void, &["mate", "lightdm", "lightdm-gtk3-greeter"]),
-            (PkgFamily::Alt, &[
-                "mate", "mate-terminal", "plank", "lightdm",
-                "lightdm-gtk-greeter",
-            ]),
-        ],
-        // ⛔ No `brisk-menu`: abandoned upstream, removed on 24.11.2026
-        // (Wehrwolfmann) — the MATE Menu takes its place (`mate_panel::BRISK_MENU_IID`).
-        // `mate-menu` itself is not here: it is built in its own transaction
-        // (`system_plan::MATE_EXTRA_PACKAGES`), so that its failure does not take
-        // down the rest of this list.
-        // ⏸ No `mate-layouts` (AUR, FreaxMATE/mate-layouts 0.1.1) for now
-        // (Wehrwolfmann, 25.11.2026): its GSettings schema is broken — a `<key>`
-        // straight inside `<schemalist>` without a `<schema>` — so
-        // glib-compile-schemas complains on every package transaction and the
-        // package's only setting does not work. Fix proposed upstream (PR #6);
-        // bring the package back once a fixed release is in the AUR. Guarded by
-        // `system_parity::de_package_sets_do_not_pull_foreign_desktops`.
-        aur: &[
-            "mate-tweak", "mate-indicator-applet",
-            "ayatana-indicator-application", "ayatana-indicator-session",
-            "ayatana-indicator-datetime", "ayatana-indicator-sound",
-            "ayatana-indicator-notifications",
-            // ⛔ Not the common `vala-panel-appmenu`: it depends on `-budgie` (which
-            // depends on all of budgie-desktop) and on `-valapanel` (vala-panel). MATE
-            // only needs its own part and the menu registrar (AUR RPC, 19.10.2026).
-            "vala-panel-appmenu-mate", "vala-panel-appmenu-registrar",
-        ],
-        check_package: "mate-session-manager",
-        config_paths: &[
-            "~/.config/mate", "~/.config/caja", "~/.config/mate-session",
-            "~/.config/dconf/user",
-        ],
-    }),
+    (
+        "mate",
+        DeEntry {
+            packages: &[
+                // `appmenu-gtk-module` is the GTK program side of the global menu
+                // (`vala-panel-appmenu-mate` from the AUR list), it is in extra.
+                (
+                    PkgFamily::Arch,
+                    &[
+                        "mate",
+                        "mate-extra",
+                        "plank",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                        "appmenu-gtk-module",
+                    ],
+                ),
+                (
+                    PkgFamily::Debian,
+                    &[
+                        "mate-desktop-environment",
+                        "mate-desktop-environment-extras",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+                (
+                    PkgFamily::Fedora,
+                    &[
+                        "@mate-desktop-environment",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+                (
+                    PkgFamily::Suse,
+                    &["patterns-mate-mate", "lightdm", "lightdm-gtk-greeter"],
+                ),
+                (PkgFamily::Gentoo, &["mate-base/mate", "x11-misc/lightdm"]),
+                (
+                    PkgFamily::Alpine,
+                    &[
+                        "mate-desktop",
+                        "mate-session-manager",
+                        "mate-panel",
+                        "caja",
+                        "marco",
+                        "mate-terminal",
+                        "mate-utils",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+                (
+                    PkgFamily::Void,
+                    &["mate", "lightdm", "lightdm-gtk3-greeter"],
+                ),
+                (
+                    PkgFamily::Alt,
+                    &[
+                        "mate",
+                        "mate-terminal",
+                        "plank",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+            ],
+            // ⛔ No `brisk-menu`: abandoned upstream, removed on 24.11.2026
+            // (Wehrwolfmann) — the MATE Menu takes its place (`mate_panel::BRISK_MENU_IID`).
+            // `mate-menu` itself is not here: it is built in its own transaction
+            // (`system_plan::MATE_EXTRA_PACKAGES`), so that its failure does not take
+            // down the rest of this list.
+            // ⏸ No `mate-layouts` (AUR, FreaxMATE/mate-layouts 0.1.1) for now
+            // (Wehrwolfmann, 25.11.2026): its GSettings schema is broken — a `<key>`
+            // straight inside `<schemalist>` without a `<schema>` — so
+            // glib-compile-schemas complains on every package transaction and the
+            // package's only setting does not work. Fix proposed upstream (PR #6);
+            // bring the package back once a fixed release is in the AUR. Guarded by
+            // `system_parity::de_package_sets_do_not_pull_foreign_desktops`.
+            aur: &[
+                "mate-tweak",
+                "mate-indicator-applet",
+                "ayatana-indicator-application",
+                "ayatana-indicator-session",
+                "ayatana-indicator-datetime",
+                "ayatana-indicator-sound",
+                "ayatana-indicator-notifications",
+                // ⛔ Not the common `vala-panel-appmenu`: it depends on `-budgie` (which
+                // depends on all of budgie-desktop) and on `-valapanel` (vala-panel). MATE
+                // only needs its own part and the menu registrar (AUR RPC, 19.10.2026).
+                "vala-panel-appmenu-mate",
+                "vala-panel-appmenu-registrar",
+            ],
+            check_package: "mate-session-manager",
+            config_paths: &[
+                "~/.config/mate",
+                "~/.config/caja",
+                "~/.config/mate-session",
+                "~/.config/dconf/user",
+            ],
+        },
+    ),
     // gnome
-    ("gnome", DeEntry {
-        packages: &[
-            (PkgFamily::Arch, &["gnome", "gnome-tweaks", "gdm"]),
-            (PkgFamily::Debian, &["gnome", "gnome-tweaks", "gdm3"]),
-            (PkgFamily::Fedora, &["@gnome-desktop", "gnome-tweaks", "gdm"]),
-            (PkgFamily::Suse, &["patterns-gnome-gnome", "gdm"]),
-            (PkgFamily::Gentoo, &["gnome-base/gnome", "gnome-base/gdm"]),
-            (PkgFamily::Alpine, &[
-                "gnome-desktop", "gnome-shell", "gnome-control-center",
-                "nautilus", "gnome-console", "gdm",
-            ]),
-            (PkgFamily::Void, &["gnome", "gdm"]),
-            (PkgFamily::Solus, &[
-                "gnome-shell", "gnome-desktop-branding",
-                "gnome-control-center", "gnome-console", "gdm",
-            ]),
-            (PkgFamily::Clear, &["desktop-gnome-apps"]),
-            (PkgFamily::Alt, &[
-                "gnome-shell", "gnome-control-center", "gnome-tweaks",
-                "nautilus", "gnome-console", "gdm",
-            ]),
-        ],
-        aur: &[],
-        check_package: "gnome-shell",
-        config_paths: &[
-            "~/.config/gnome-session", "~/.config/dconf/user",
-            "~/.local/share/gnome-shell/extensions",
-            "~/.local/share/backgrounds",
-        ],
-    }),
+    (
+        "gnome",
+        DeEntry {
+            packages: &[
+                (PkgFamily::Arch, &["gnome", "gnome-tweaks", "gdm"]),
+                (PkgFamily::Debian, &["gnome", "gnome-tweaks", "gdm3"]),
+                (
+                    PkgFamily::Fedora,
+                    &["@gnome-desktop", "gnome-tweaks", "gdm"],
+                ),
+                (PkgFamily::Suse, &["patterns-gnome-gnome", "gdm"]),
+                (PkgFamily::Gentoo, &["gnome-base/gnome", "gnome-base/gdm"]),
+                (
+                    PkgFamily::Alpine,
+                    &[
+                        "gnome-desktop",
+                        "gnome-shell",
+                        "gnome-control-center",
+                        "nautilus",
+                        "gnome-console",
+                        "gdm",
+                    ],
+                ),
+                (PkgFamily::Void, &["gnome", "gdm"]),
+                (
+                    PkgFamily::Solus,
+                    &[
+                        "gnome-shell",
+                        "gnome-desktop-branding",
+                        "gnome-control-center",
+                        "gnome-console",
+                        "gdm",
+                    ],
+                ),
+                (PkgFamily::Clear, &["desktop-gnome-apps"]),
+                (
+                    PkgFamily::Alt,
+                    &[
+                        "gnome-shell",
+                        "gnome-control-center",
+                        "gnome-tweaks",
+                        "nautilus",
+                        "gnome-console",
+                        "gdm",
+                    ],
+                ),
+            ],
+            aur: &[],
+            check_package: "gnome-shell",
+            config_paths: &[
+                "~/.config/gnome-session",
+                "~/.config/dconf/user",
+                "~/.local/share/gnome-shell/extensions",
+                "~/.local/share/backgrounds",
+            ],
+        },
+    ),
     // kde
-    ("kde", DeEntry {
-        packages: &[
-            (PkgFamily::Arch, &[
-                "plasma-meta", "konsole", "dolphin", "kate", "gwenview", "ark",
-                "spectacle", "plasma-login-manager",
-            ]),
-            (PkgFamily::Debian, &["kde-plasma-desktop", "konsole", "dolphin", "sddm"]),
-            (PkgFamily::Fedora, &["@kde-desktop-environment", "sddm"]),
-            (PkgFamily::Suse, &["patterns-kde-kde", "sddm"]),
-            (PkgFamily::Gentoo, &["kde-plasma/plasma-meta", "x11-misc/sddm"]),
-            (PkgFamily::Alpine, &["plasma-desktop-meta", "konsole", "dolphin", "sddm"]),
-            (PkgFamily::Void, &["kde-plasma", "konsole", "dolphin", "sddm"]),
-            (PkgFamily::Solus, &["plasma-desktop", "konsole", "sddm"]),
-            (PkgFamily::Clear, &["desktop-kde-apps"]),
-            (PkgFamily::Alt, &["kde5", "plasma5-workspace", "konsole", "dolphin", "sddm"]),
-        ],
-        aur: &[],
-        check_package: "plasma-desktop",
-        config_paths: &[
-            "~/.config/plasma-org.kde.plasma.desktop-appletsrc",
-            "~/.config/plasmashellrc", "~/.config/kdeglobals",
-            "~/.config/kwinrc", "~/.config/kglobalshortcutsrc",
-            "~/.config/kcminputrc", "~/.config/plasmarc",
-            "~/.config/plasmanotifyrc", "~/.local/share/plasma",
-            "~/.local/share/color-schemes",
-        ],
-    }),
+    (
+        "kde",
+        DeEntry {
+            packages: &[
+                (
+                    PkgFamily::Arch,
+                    &[
+                        "plasma-meta",
+                        "konsole",
+                        "dolphin",
+                        "kate",
+                        "gwenview",
+                        "ark",
+                        "spectacle",
+                        "plasma-login-manager",
+                    ],
+                ),
+                (
+                    PkgFamily::Debian,
+                    &["kde-plasma-desktop", "konsole", "dolphin", "sddm"],
+                ),
+                (PkgFamily::Fedora, &["@kde-desktop-environment", "sddm"]),
+                (PkgFamily::Suse, &["patterns-kde-kde", "sddm"]),
+                (
+                    PkgFamily::Gentoo,
+                    &["kde-plasma/plasma-meta", "x11-misc/sddm"],
+                ),
+                (
+                    PkgFamily::Alpine,
+                    &["plasma-desktop-meta", "konsole", "dolphin", "sddm"],
+                ),
+                (
+                    PkgFamily::Void,
+                    &["kde-plasma", "konsole", "dolphin", "sddm"],
+                ),
+                (PkgFamily::Solus, &["plasma-desktop", "konsole", "sddm"]),
+                (PkgFamily::Clear, &["desktop-kde-apps"]),
+                (
+                    PkgFamily::Alt,
+                    &["kde5", "plasma5-workspace", "konsole", "dolphin", "sddm"],
+                ),
+            ],
+            aur: &[],
+            check_package: "plasma-desktop",
+            config_paths: &[
+                "~/.config/plasma-org.kde.plasma.desktop-appletsrc",
+                "~/.config/plasmashellrc",
+                "~/.config/kdeglobals",
+                "~/.config/kwinrc",
+                "~/.config/kglobalshortcutsrc",
+                "~/.config/kcminputrc",
+                "~/.config/plasmarc",
+                "~/.config/plasmanotifyrc",
+                "~/.local/share/plasma",
+                "~/.local/share/color-schemes",
+            ],
+        },
+    ),
     // budgie
-    ("budgie", DeEntry {
-        packages: &[
-            // The program set is as in Ubuntu Budgie 26.04 on Budgie 10.10 (the
-            // `ubuntu-budgie.resolute` seeds, the `ubuntu-budgie-desktop` metapackage
-            // and its `/etc/budgie-desktop/defaults.list`): files: Nemo (with
-            // `nemo-fileroller`, which pulls in the File Roller archiver), terminal:
-            // `xfce4-terminal` (Tilix was dropped in 24.10), text: gedit, images:
-            // gThumb, video: VLC, music: Lollypop, PDF: Atril, calculator and monitor
-            // from MATE, disks: GNOME Disks. `budgie-desktop` itself pulls in none of
-            // this: without the lines below, someone who installs Budgie alone is left
-            // without a terminal and programs. We do not take Ubuntu Budgie's office,
-            // games, browser, torrents and podcasts: they are not part of the desktop.
-            // Arch: all packages in extra (03.11.2026); the other families were checked
-            // against their package databases (Debian trixie, Fedora rawhide, openSUSE
-            // Factory, Gentoo, Void, Solus, ALT Sisyphus) without installing.
-            (PkgFamily::Arch, &[
-                "budgie-desktop", "budgie-desktop-view", "budgie-extras",
-                "network-manager-applet", "nemo", "nemo-fileroller",
-                "xfce4-terminal", "gedit", "gthumb", "vlc", "lollypop", "atril",
-                "mate-calc", "mate-system-monitor", "gnome-disk-utility",
-                "lightdm", "lightdm-gtk-greeter",
-            ]),
-            (PkgFamily::Debian, &[
-                "budgie-desktop", "budgie-extras", "nemo", "nemo-fileroller",
-                "xfce4-terminal", "gedit", "gthumb", "vlc", "lollypop", "atril",
-                "mate-calc", "mate-system-monitor", "gnome-disk-utility",
-                "lightdm", "lightdm-gtk-greeter",
-            ]),
-            (PkgFamily::Fedora, &[
-                "@budgie-desktop-environment", "nemo", "nemo-fileroller",
-                "xfce4-terminal", "gedit", "gthumb", "vlc", "lollypop", "atril",
-                "mate-calc", "mate-system-monitor", "gnome-disk-utility",
-                "lightdm",
-            ]),
-            // openSUSE: the Nemo add-on for File Roller is `nemo-extension-fileroller`.
-            (PkgFamily::Suse, &[
-                "patterns-budgie-budgie", "nemo", "nemo-extension-fileroller",
-                "xfce4-terminal", "gedit", "gthumb", "vlc", "lollypop", "atril",
-                "mate-calc", "mate-system-monitor", "gnome-disk-utility",
-                "lightdm",
-            ]),
-            (PkgFamily::Gentoo, &[
-                "budgie-base/budgie-desktop",
-                "budgie-base/budgie-desktop-view", "gnome-extra/nemo",
-                "gnome-extra/nemo-fileroller", "x11-terms/xfce4-terminal",
-                "app-editors/gedit", "media-gfx/gthumb", "media-video/vlc",
-                "media-sound/lollypop", "app-text/atril", "mate-extra/mate-calc",
-                "mate-extra/mate-system-monitor", "sys-apps/gnome-disk-utility",
-                "x11-misc/lightdm",
-            ]),
-            (PkgFamily::Void, &[
-                "budgie-desktop", "nemo", "nemo-fileroller", "xfce4-terminal",
-                "gedit", "gthumb", "vlc", "lollypop", "atril", "mate-calc",
-                "mate-system-monitor", "gnome-disk-utility", "lightdm",
-                "lightdm-gtk3-greeter",
-            ]),
-            (PkgFamily::Solus, &[
-                "budgie-desktop", "nemo", "nemo-fileroller", "xfce4-terminal",
-                "gedit", "gthumb", "vlc", "lollypop", "atril", "mate-calc",
-                "mate-system-monitor", "gnome-disk-utility", "lightdm",
-            ]),
-            // ALT: Atril is packaged as `mate-document-viewer`.
-            (PkgFamily::Alt, &[
-                "budgie-desktop", "nemo", "nemo-fileroller", "xfce4-terminal",
-                "gedit", "gthumb", "vlc", "lollypop", "mate-document-viewer",
-                "mate-calc", "mate-system-monitor", "gnome-disk-utility",
-                "lightdm", "lightdm-gtk-greeter",
-            ]),
-        ],
-        // `budgie-extras` is in extra: installed by pacman together with the rest,
-        // no AUR helper is needed for it (and on a machine without a helper it no
-        // longer goes missing).
-        aur: &[],
-        check_package: "budgie-desktop",
-        config_paths: &[
-            "~/.config/budgie-desktop", "~/.config/budgie-extras",
-            "~/.config/dconf/user",
-        ],
-    }),
+    (
+        "budgie",
+        DeEntry {
+            packages: &[
+                // The program set is as in Ubuntu Budgie 26.04 on Budgie 10.10 (the
+                // `ubuntu-budgie.resolute` seeds, the `ubuntu-budgie-desktop` metapackage
+                // and its `/etc/budgie-desktop/defaults.list`): files: Nemo (with
+                // `nemo-fileroller`, which pulls in the File Roller archiver), terminal:
+                // `xfce4-terminal` (Tilix was dropped in 24.10), text: gedit, images:
+                // gThumb, video: VLC, music: Lollypop, PDF: Atril, calculator and monitor
+                // from MATE, disks: GNOME Disks. `budgie-desktop` itself pulls in none of
+                // this: without the lines below, someone who installs Budgie alone is left
+                // without a terminal and programs. We do not take Ubuntu Budgie's office,
+                // games, browser, torrents and podcasts: they are not part of the desktop.
+                // Arch: all packages in extra (03.11.2026); the other families were checked
+                // against their package databases (Debian trixie, Fedora rawhide, openSUSE
+                // Factory, Gentoo, Void, Solus, ALT Sisyphus) without installing.
+                (
+                    PkgFamily::Arch,
+                    &[
+                        "budgie-desktop",
+                        "budgie-desktop-view",
+                        "budgie-extras",
+                        "network-manager-applet",
+                        "nemo",
+                        "nemo-fileroller",
+                        "xfce4-terminal",
+                        "gedit",
+                        "gthumb",
+                        "vlc",
+                        "lollypop",
+                        "atril",
+                        "mate-calc",
+                        "mate-system-monitor",
+                        "gnome-disk-utility",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+                (
+                    PkgFamily::Debian,
+                    &[
+                        "budgie-desktop",
+                        "budgie-extras",
+                        "nemo",
+                        "nemo-fileroller",
+                        "xfce4-terminal",
+                        "gedit",
+                        "gthumb",
+                        "vlc",
+                        "lollypop",
+                        "atril",
+                        "mate-calc",
+                        "mate-system-monitor",
+                        "gnome-disk-utility",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+                (
+                    PkgFamily::Fedora,
+                    &[
+                        "@budgie-desktop-environment",
+                        "nemo",
+                        "nemo-fileroller",
+                        "xfce4-terminal",
+                        "gedit",
+                        "gthumb",
+                        "vlc",
+                        "lollypop",
+                        "atril",
+                        "mate-calc",
+                        "mate-system-monitor",
+                        "gnome-disk-utility",
+                        "lightdm",
+                    ],
+                ),
+                // openSUSE: the Nemo add-on for File Roller is `nemo-extension-fileroller`.
+                (
+                    PkgFamily::Suse,
+                    &[
+                        "patterns-budgie-budgie",
+                        "nemo",
+                        "nemo-extension-fileroller",
+                        "xfce4-terminal",
+                        "gedit",
+                        "gthumb",
+                        "vlc",
+                        "lollypop",
+                        "atril",
+                        "mate-calc",
+                        "mate-system-monitor",
+                        "gnome-disk-utility",
+                        "lightdm",
+                    ],
+                ),
+                (
+                    PkgFamily::Gentoo,
+                    &[
+                        "budgie-base/budgie-desktop",
+                        "budgie-base/budgie-desktop-view",
+                        "gnome-extra/nemo",
+                        "gnome-extra/nemo-fileroller",
+                        "x11-terms/xfce4-terminal",
+                        "app-editors/gedit",
+                        "media-gfx/gthumb",
+                        "media-video/vlc",
+                        "media-sound/lollypop",
+                        "app-text/atril",
+                        "mate-extra/mate-calc",
+                        "mate-extra/mate-system-monitor",
+                        "sys-apps/gnome-disk-utility",
+                        "x11-misc/lightdm",
+                    ],
+                ),
+                (
+                    PkgFamily::Void,
+                    &[
+                        "budgie-desktop",
+                        "nemo",
+                        "nemo-fileroller",
+                        "xfce4-terminal",
+                        "gedit",
+                        "gthumb",
+                        "vlc",
+                        "lollypop",
+                        "atril",
+                        "mate-calc",
+                        "mate-system-monitor",
+                        "gnome-disk-utility",
+                        "lightdm",
+                        "lightdm-gtk3-greeter",
+                    ],
+                ),
+                (
+                    PkgFamily::Solus,
+                    &[
+                        "budgie-desktop",
+                        "nemo",
+                        "nemo-fileroller",
+                        "xfce4-terminal",
+                        "gedit",
+                        "gthumb",
+                        "vlc",
+                        "lollypop",
+                        "atril",
+                        "mate-calc",
+                        "mate-system-monitor",
+                        "gnome-disk-utility",
+                        "lightdm",
+                    ],
+                ),
+                // ALT: Atril is packaged as `mate-document-viewer`.
+                (
+                    PkgFamily::Alt,
+                    &[
+                        "budgie-desktop",
+                        "nemo",
+                        "nemo-fileroller",
+                        "xfce4-terminal",
+                        "gedit",
+                        "gthumb",
+                        "vlc",
+                        "lollypop",
+                        "mate-document-viewer",
+                        "mate-calc",
+                        "mate-system-monitor",
+                        "gnome-disk-utility",
+                        "lightdm",
+                        "lightdm-gtk-greeter",
+                    ],
+                ),
+            ],
+            // `budgie-extras` is in extra: installed by pacman together with the rest,
+            // no AUR helper is needed for it (and on a machine without a helper it no
+            // longer goes missing).
+            aur: &[],
+            check_package: "budgie-desktop",
+            config_paths: &[
+                "~/.config/budgie-desktop",
+                "~/.config/budgie-extras",
+                "~/.config/dconf/user",
+            ],
+        },
+    ),
     // pantheon is the elementary OS desktop (Gala on Mutter, Wingpanel, Plank,
     // Switchboard). There are packages nowhere except Arch (the `pantheon`
     // group in extra, 02.10.2026) and NixOS (the
     // `services.desktopManager.pantheon` module): Debian/Ubuntu do not have it
     // at all (only elementary OS itself), Fedora has separate parts without a
     // session, and no desktop can be assembled from them.
-    ("pantheon", DeEntry {
-        packages: &[
-            // The group pulls in the session (`pantheon-session` → gala, wingpanel,
-            // plank, gnome-session), default settings, the theme, icons and elementary
-            // apps. ⚠️ `lightdm-gtk-greeter` is a foolproof guard: lightdm in Arch is
-            // built with lightdm-gtk-greeter as the default greeter, and the Pantheon
-            // greeter from the group is not enabled without editing `greeter-session`
-            // in /etc/lightdm/lightdm.conf, so without the gtk greeter the login
-            // screen does not come up.
-            (PkgFamily::Arch, &["pantheon", "lightdm", "lightdm-gtk-greeter"]),
-        ],
-        aur: &[],
-        check_package: "pantheon-session",
-        config_paths: &[
-            "~/.config/dconf/user", "~/.config/plank", "~/.local/share/plank",
-        ],
-    }),
+    (
+        "pantheon",
+        DeEntry {
+            packages: &[
+                // The group pulls in the session (`pantheon-session` → gala, wingpanel,
+                // plank, gnome-session), default settings, the theme, icons and elementary
+                // apps. ⚠️ `lightdm-gtk-greeter` is a foolproof guard: lightdm in Arch is
+                // built with lightdm-gtk-greeter as the default greeter, and the Pantheon
+                // greeter from the group is not enabled without editing `greeter-session`
+                // in /etc/lightdm/lightdm.conf, so without the gtk greeter the login
+                // screen does not come up.
+                (
+                    PkgFamily::Arch,
+                    &["pantheon", "lightdm", "lightdm-gtk-greeter"],
+                ),
+            ],
+            aur: &[],
+            check_package: "pantheon-session",
+            config_paths: &[
+                "~/.config/dconf/user",
+                "~/.config/plank",
+                "~/.local/share/plank",
+            ],
+        },
+    ),
     // deepin is the Deepin desktop (DDE v25: deepin-session, dde-shell) ONLY on
     // Treeland, Deepin's Wayland compositor (Wehrwolfmann's decision of
     // 26.10.2026): Rexon never installs the X11 session with deepin-kwin. The
@@ -825,162 +1147,321 @@ pub const DE_DATABASE: &[(&str, DeEntry)] = &[
     // distribution's security review. Hence ONLY the distribution's stock
     // group and no services, rules or "enablers" of our own; where there are
     // no packages, the desktop is not offered at all.
-    ("deepin", DeEntry {
-        packages: &[
-            // The group: session, settings, theme and apps (its `deepin-session` pulls
-            // in deepin-kwin, which is why the group is not installed as a whole, see
-            // above). Login screen: lightdm with the Deepin greeter: it is installed by
-            // deepin-session-shell, and
-            // `/usr/share/lightdm/lightdm.conf.d/60-deepin.conf` from deepin-daemon
-            // itself sets `greeter-session=lightdm-deepin-greeter`. lightdm is named
-            // explicitly so that the "no enabled login screen" guard knows which one to
-            // enable (ddm from the group is early and has no X11).
-            // `deepin-terminal` is in `deepin-extra`, not in the `deepin` group.
-            (PkgFamily::Arch, &["deepin", "deepin-terminal", "lightdm"]),
-        ],
-        aur: &[],
-        check_package: "deepin-session",
-        config_paths: &[
-            "~/.config/deepin", "~/.config/dsg", "~/.config/dconf/user",
-        ],
-    }),
+    (
+        "deepin",
+        DeEntry {
+            packages: &[
+                // The group: session, settings, theme and apps (its `deepin-session` pulls
+                // in deepin-kwin, which is why the group is not installed as a whole, see
+                // above). Login screen: lightdm with the Deepin greeter: it is installed by
+                // deepin-session-shell, and
+                // `/usr/share/lightdm/lightdm.conf.d/60-deepin.conf` from deepin-daemon
+                // itself sets `greeter-session=lightdm-deepin-greeter`. lightdm is named
+                // explicitly so that the "no enabled login screen" guard knows which one to
+                // enable (ddm from the group is early and has no X11).
+                // `deepin-terminal` is in `deepin-extra`, not in the `deepin` group.
+                (PkgFamily::Arch, &["deepin", "deepin-terminal", "lightdm"]),
+            ],
+            aur: &[],
+            check_package: "deepin-session",
+            config_paths: &["~/.config/deepin", "~/.config/dsg", "~/.config/dconf/user"],
+        },
+    ),
     // cosmic
-    ("cosmic", DeEntry {
-        packages: &[
-            (PkgFamily::Arch, &[
-                "cosmic-session", "cosmic-comp", "cosmic-panel",
-                "cosmic-applets", "cosmic-app-library", "cosmic-bg",
-                "cosmic-greeter", "cosmic-idle", "cosmic-launcher",
-                "cosmic-notifications", "cosmic-osd", "cosmic-randr",
-                "cosmic-screenshot", "cosmic-settings",
-                "cosmic-settings-daemon", "cosmic-workspaces",
-                "cosmic-initial-setup", "xdg-desktop-portal-cosmic",
-                "cosmic-files", "cosmic-terminal", "cosmic-text-editor",
-                "cosmic-store", "cosmic-player", "cosmic-wallpapers",
-                "cosmic-icon-theme", "gnome-keyring", "power-profiles-daemon",
-                "packagekit", "flatpak",
-            ]),
-            (PkgFamily::Fedora, &["cosmic-desktop"]),
-            (PkgFamily::Suse, &["patterns-cosmic-cosmic"]),
-            (PkgFamily::Gentoo, &["cosmic-base/cosmic-session"]),
-            (PkgFamily::Alpine, &[
-                "cosmic-session", "cosmic-comp", "cosmic-panel",
-                "cosmic-applets", "cosmic-app-library", "cosmic-bg",
-                "cosmic-greeter", "cosmic-idle", "cosmic-launcher",
-                "cosmic-notifications", "cosmic-osd", "cosmic-randr",
-                "cosmic-screenshot", "cosmic-settings",
-                "cosmic-settings-daemon", "cosmic-workspaces",
-                "xdg-desktop-portal-cosmic", "cosmic-files", "cosmic-terminal",
-                "cosmic-text-editor", "cosmic-store", "cosmic-wallpapers",
-                "cosmic-icons",
-            ]),
-            (PkgFamily::Void, &["cosmic-desktop"]),
-        ],
-        aur: &[],
-        check_package: "cosmic-session",
-        config_paths: &["~/.config/cosmic", "~/.local/state/cosmic"],
-    }),
+    (
+        "cosmic",
+        DeEntry {
+            packages: &[
+                (
+                    PkgFamily::Arch,
+                    &[
+                        "cosmic-session",
+                        "cosmic-comp",
+                        "cosmic-panel",
+                        "cosmic-applets",
+                        "cosmic-app-library",
+                        "cosmic-bg",
+                        "cosmic-greeter",
+                        "cosmic-idle",
+                        "cosmic-launcher",
+                        "cosmic-notifications",
+                        "cosmic-osd",
+                        "cosmic-randr",
+                        "cosmic-screenshot",
+                        "cosmic-settings",
+                        "cosmic-settings-daemon",
+                        "cosmic-workspaces",
+                        "cosmic-initial-setup",
+                        "xdg-desktop-portal-cosmic",
+                        "cosmic-files",
+                        "cosmic-terminal",
+                        "cosmic-text-editor",
+                        "cosmic-store",
+                        "cosmic-player",
+                        "cosmic-wallpapers",
+                        "cosmic-icon-theme",
+                        "gnome-keyring",
+                        "power-profiles-daemon",
+                        "packagekit",
+                        "flatpak",
+                    ],
+                ),
+                (PkgFamily::Fedora, &["cosmic-desktop"]),
+                (PkgFamily::Suse, &["patterns-cosmic-cosmic"]),
+                (PkgFamily::Gentoo, &["cosmic-base/cosmic-session"]),
+                (
+                    PkgFamily::Alpine,
+                    &[
+                        "cosmic-session",
+                        "cosmic-comp",
+                        "cosmic-panel",
+                        "cosmic-applets",
+                        "cosmic-app-library",
+                        "cosmic-bg",
+                        "cosmic-greeter",
+                        "cosmic-idle",
+                        "cosmic-launcher",
+                        "cosmic-notifications",
+                        "cosmic-osd",
+                        "cosmic-randr",
+                        "cosmic-screenshot",
+                        "cosmic-settings",
+                        "cosmic-settings-daemon",
+                        "cosmic-workspaces",
+                        "xdg-desktop-portal-cosmic",
+                        "cosmic-files",
+                        "cosmic-terminal",
+                        "cosmic-text-editor",
+                        "cosmic-store",
+                        "cosmic-wallpapers",
+                        "cosmic-icons",
+                    ],
+                ),
+                (PkgFamily::Void, &["cosmic-desktop"]),
+            ],
+            aur: &[],
+            check_package: "cosmic-session",
+            config_paths: &["~/.config/cosmic", "~/.local/state/cosmic"],
+        },
+    ),
     // hyprland
     // SDDM removed: the login screen is system-wide, it is guaranteed by
     // install_de → ensure_display_manager (the Python path), not by a per-WM
     // package list.
-    ("hyprland", DeEntry {
-        packages: &[
-            (PkgFamily::Arch, &[
-                "hyprland", "hyprpaper", "hyprlock", "hypridle",
-                "xdg-desktop-portal-hyprland", "xdg-desktop-portal-gtk",
-                "waybar", "wofi", "kitty",
-                "thunar", "grim", "slurp", "wl-clipboard", "polkit-gnome",
-                "otf-font-awesome",
-            ]),
-            (PkgFamily::Debian, &[
-                "hyprland", "xdg-desktop-portal-hyprland", "waybar", "wofi",
-                "kitty", "grim", "slurp", "wl-clipboard",
-            ]),
-            (PkgFamily::Fedora, &[
-                "hyprland", "xdg-desktop-portal-hyprland", "waybar", "wofi",
-                "kitty", "grim", "slurp", "wl-clipboard",
-            ]),
-            // hyprlock and hypridle (screen lock; the post-install step
-            // writes the key binding and autostart) exist only in Arch and
-            // openSUSE Tumbleweed. Debian has them only in 14/sid and
-            // trixie-backports, Ubuntu since 26.04, Fedora up to 41, Alpine
-            // in testing, ALT in Sisyphus (no hyprlock in p11), Gentoo and
-            // Void not at all: a missing package would fail the whole
-            // install. Without them the post-install step says plainly that
-            // there is nothing to set up the lock with.
-            (PkgFamily::Suse, &[
-                "hyprland", "hyprlock", "hypridle", "xdg-desktop-portal-hyprland",
-                "waybar", "wofi", "kitty", "grim", "slurp", "wl-clipboard",
-            ]),
-            (PkgFamily::Gentoo, &[
-                "gui-wm/hyprland", "gui-apps/waybar", "gui-apps/wofi",
-                "x11-terms/kitty", "gui-apps/grim", "gui-apps/slurp",
-            ]),
-            (PkgFamily::Void, &[
-                "hyprland", "waybar", "wofi", "kitty", "grim", "slurp",
-                "wl-clipboard",
-            ]),
-            (PkgFamily::Alpine, &[
-                "hyprland", "waybar", "wofi", "kitty", "grim", "slurp",
-                "wl-clipboard",
-            ]),
-            (PkgFamily::Alt, &[
-                "hyprland", "waybar", "wofi", "kitty", "grim", "slurp",
-                "wl-clipboard",
-            ]),
-        ],
-        // All three are in extra and are already listed in the Arch list above:
-        // duplicating them via the AUR helper meant building from source what is
-        // already built, and on a machine without a helper losing them entirely.
-        aur: &[],
-        check_package: "hyprland",
-        config_paths: &[
-            "~/.config/hypr", "~/.config/waybar", "~/.config/wofi",
-            "~/.config/kitty",
-        ],
-    }),
+    (
+        "hyprland",
+        DeEntry {
+            packages: &[
+                (
+                    PkgFamily::Arch,
+                    &[
+                        "hyprland",
+                        "hyprpaper",
+                        "hyprlock",
+                        "hypridle",
+                        "xdg-desktop-portal-hyprland",
+                        "xdg-desktop-portal-gtk",
+                        "waybar",
+                        "wofi",
+                        "kitty",
+                        "thunar",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "polkit-gnome",
+                        "otf-font-awesome",
+                    ],
+                ),
+                (
+                    PkgFamily::Debian,
+                    &[
+                        "hyprland",
+                        "xdg-desktop-portal-hyprland",
+                        "waybar",
+                        "wofi",
+                        "kitty",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                    ],
+                ),
+                (
+                    PkgFamily::Fedora,
+                    &[
+                        "hyprland",
+                        "xdg-desktop-portal-hyprland",
+                        "waybar",
+                        "wofi",
+                        "kitty",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                    ],
+                ),
+                // hyprlock and hypridle (screen lock; the post-install step
+                // writes the key binding and autostart) exist only in Arch and
+                // openSUSE Tumbleweed. Debian has them only in 14/sid and
+                // trixie-backports, Ubuntu since 26.04, Fedora up to 41, Alpine
+                // in testing, ALT in Sisyphus (no hyprlock in p11), Gentoo and
+                // Void not at all: a missing package would fail the whole
+                // install. Without them the post-install step says plainly that
+                // there is nothing to set up the lock with.
+                (
+                    PkgFamily::Suse,
+                    &[
+                        "hyprland",
+                        "hyprlock",
+                        "hypridle",
+                        "xdg-desktop-portal-hyprland",
+                        "waybar",
+                        "wofi",
+                        "kitty",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                    ],
+                ),
+                (
+                    PkgFamily::Gentoo,
+                    &[
+                        "gui-wm/hyprland",
+                        "gui-apps/waybar",
+                        "gui-apps/wofi",
+                        "x11-terms/kitty",
+                        "gui-apps/grim",
+                        "gui-apps/slurp",
+                    ],
+                ),
+                (
+                    PkgFamily::Void,
+                    &[
+                        "hyprland",
+                        "waybar",
+                        "wofi",
+                        "kitty",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                    ],
+                ),
+                (
+                    PkgFamily::Alpine,
+                    &[
+                        "hyprland",
+                        "waybar",
+                        "wofi",
+                        "kitty",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                    ],
+                ),
+                (
+                    PkgFamily::Alt,
+                    &[
+                        "hyprland",
+                        "waybar",
+                        "wofi",
+                        "kitty",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                    ],
+                ),
+            ],
+            // All three are in extra and are already listed in the Arch list above:
+            // duplicating them via the AUR helper meant building from source what is
+            // already built, and on a machine without a helper losing them entirely.
+            aur: &[],
+            check_package: "hyprland",
+            config_paths: &[
+                "~/.config/hypr",
+                "~/.config/waybar",
+                "~/.config/wofi",
+                "~/.config/kitty",
+            ],
+        },
+    ),
     // lxqt
-    ("lxqt", DeEntry {
-        packages: &[
-            // `openbox` is named EXPLICITLY instead of being taken "somehow from the
-            // group": lxqt-session's post_install prints "An X11 window manager is also
-            // needed" with an unconditional cat, and on a user's clean machine one
-            // cannot rely on a WM showing up by itself. `breeze-icons` is the icon
-            // theme (also a hard dependency of lxqt-session, but it is here on purpose:
-            // the list must cover both requests by itself).
-            //
-            // `xscreensaver` is the screen lock in X11. LXQt has no locker of its own:
-            // «Lock» (and Ctrl+Alt+L) calls `xdg-screensaver lock`, which only knows a
-            // running xscreensaver (it has no LXQt branch: exit code 1 and a
-            // "screensaver error" window). lxqt-session starts it itself at login
-            // (`lxqt-xscreensaver-autostart.desktop`, TryExec=xscreensaver). It is
-            // neither in the `lxqt` group nor in the metapackages of other families.
-            // For Wayland: swaylock in `SESSION_VARIANTS`; the commands for both
-            // sessions are written by the post-install (`plan::lxqt_lock_edit`).
-            (PkgFamily::Arch, &["lxqt", "openbox", "breeze-icons", "sddm", "xscreensaver"]),
-            (PkgFamily::Debian, &["lxqt", "sddm", "xscreensaver"]),
-            (PkgFamily::Fedora, &["@lxqt-desktop-environment", "sddm", "xscreensaver"]),
-            (PkgFamily::Suse, &["patterns-lxqt-lxqt", "sddm", "xscreensaver"]),
-            (PkgFamily::Gentoo, &["lxqt-base/lxqt-meta", "x11-misc/sddm", "x11-misc/xscreensaver"]),
-            (PkgFamily::Alpine, &[
-                "lxqt-desktop", "lximage-qt", "pavucontrol-qt", "font-dejavu",
-                "sddm", "xscreensaver",
-            ]),
-            (PkgFamily::Void, &["lxqt", "sddm", "xscreensaver"]),
-            (PkgFamily::Alt, &[
-                "lxqt-session", "lxqt-panel", "lxqt-config", "lxqt-policykit",
-                "lxqt-runner", "lxqt-notificationd", "pcmanfm-qt", "qterminal",
-                "openbox", "sddm", "xscreensaver",
-            ]),
-        ],
-        aur: &[],
-        check_package: "lxqt-session",
-        config_paths: &[
-            "~/.config/lxqt", "~/.config/pcmanfm-qt",
-            "~/.config/qterminal.org", "~/.config/openbox",
-        ],
-    }),
+    (
+        "lxqt",
+        DeEntry {
+            packages: &[
+                // `openbox` is named EXPLICITLY instead of being taken "somehow from the
+                // group": lxqt-session's post_install prints "An X11 window manager is also
+                // needed" with an unconditional cat, and on a user's clean machine one
+                // cannot rely on a WM showing up by itself. `breeze-icons` is the icon
+                // theme (also a hard dependency of lxqt-session, but it is here on purpose:
+                // the list must cover both requests by itself).
+                //
+                // `xscreensaver` is the screen lock in X11. LXQt has no locker of its own:
+                // «Lock» (and Ctrl+Alt+L) calls `xdg-screensaver lock`, which only knows a
+                // running xscreensaver (it has no LXQt branch: exit code 1 and a
+                // "screensaver error" window). lxqt-session starts it itself at login
+                // (`lxqt-xscreensaver-autostart.desktop`, TryExec=xscreensaver). It is
+                // neither in the `lxqt` group nor in the metapackages of other families.
+                // For Wayland: swaylock in `SESSION_VARIANTS`; the commands for both
+                // sessions are written by the post-install (`plan::lxqt_lock_edit`).
+                (
+                    PkgFamily::Arch,
+                    &["lxqt", "openbox", "breeze-icons", "sddm", "xscreensaver"],
+                ),
+                (PkgFamily::Debian, &["lxqt", "sddm", "xscreensaver"]),
+                (
+                    PkgFamily::Fedora,
+                    &["@lxqt-desktop-environment", "sddm", "xscreensaver"],
+                ),
+                (
+                    PkgFamily::Suse,
+                    &["patterns-lxqt-lxqt", "sddm", "xscreensaver"],
+                ),
+                (
+                    PkgFamily::Gentoo,
+                    &[
+                        "lxqt-base/lxqt-meta",
+                        "x11-misc/sddm",
+                        "x11-misc/xscreensaver",
+                    ],
+                ),
+                (
+                    PkgFamily::Alpine,
+                    &[
+                        "lxqt-desktop",
+                        "lximage-qt",
+                        "pavucontrol-qt",
+                        "font-dejavu",
+                        "sddm",
+                        "xscreensaver",
+                    ],
+                ),
+                (PkgFamily::Void, &["lxqt", "sddm", "xscreensaver"]),
+                (
+                    PkgFamily::Alt,
+                    &[
+                        "lxqt-session",
+                        "lxqt-panel",
+                        "lxqt-config",
+                        "lxqt-policykit",
+                        "lxqt-runner",
+                        "lxqt-notificationd",
+                        "pcmanfm-qt",
+                        "qterminal",
+                        "openbox",
+                        "sddm",
+                        "xscreensaver",
+                    ],
+                ),
+            ],
+            aur: &[],
+            check_package: "lxqt-session",
+            config_paths: &[
+                "~/.config/lxqt",
+                "~/.config/pcmanfm-qt",
+                "~/.config/qterminal.org",
+                "~/.config/openbox",
+            ],
+        },
+    ),
     // niri
     // Icon fonts for waybar (otherwise "tofu" instead of glyphs): Font Awesome
     // is waybar's default config; Nerd symbols (symbols-only) from the official
@@ -988,37 +1469,95 @@ pub const DE_DATABASE: &[(&str, DeEntry)] = &[
     // Debian/Fedora). SDDM removed: the login screen is system-wide, it is
     // guaranteed by install_de → ensure_display_manager (the Python path), not
     // by a per-WM package list.
-    ("niri", DeEntry {
-        packages: &[
-            (PkgFamily::Arch, &[
-                "niri", "swaybg", "swayidle", "swaylock", "waybar", "fuzzel",
-                "alacritty", "mako", "thunar", "grim", "slurp", "wl-clipboard",
-                "polkit-gnome", "xdg-desktop-portal-gnome",
-                "xwayland-satellite",
-                "otf-font-awesome", "ttf-nerd-fonts-symbols",
-            ]),
-            (PkgFamily::Fedora, &[
-                "niri", "swaybg", "swayidle", "swaylock", "waybar", "fuzzel",
-                "alacritty", "mako", "thunar", "grim", "slurp", "wl-clipboard",
-                "xdg-desktop-portal-gnome", "fontawesome-fonts",
-            ]),
-            (PkgFamily::Suse, &[
-                "niri", "swaybg", "swayidle", "swaylock", "waybar", "fuzzel",
-                "alacritty", "mako", "grim", "slurp", "wl-clipboard",
-                "xdg-desktop-portal-gnome", "fontawesome-fonts",
-                "symbols-only-nerd-fonts",
-            ]),
-            (PkgFamily::Alpine, &[
-                "niri", "swaybg", "swayidle", "swaylock", "waybar", "fuzzel",
-                "alacritty", "mako", "grim", "slurp", "wl-clipboard",
-                "xdg-desktop-portal-gnome", "font-awesome",
-                "font-nerd-fonts-symbols",
-            ]),
-        ],
-        aur: &[],
-        check_package: "niri",
-        config_paths: &["~/.config/niri", "~/.config/waybar", "~/.config/fuzzel"],
-    }),
+    (
+        "niri",
+        DeEntry {
+            packages: &[
+                (
+                    PkgFamily::Arch,
+                    &[
+                        "niri",
+                        "swaybg",
+                        "swayidle",
+                        "swaylock",
+                        "waybar",
+                        "fuzzel",
+                        "alacritty",
+                        "mako",
+                        "thunar",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "polkit-gnome",
+                        "xdg-desktop-portal-gnome",
+                        "xwayland-satellite",
+                        "otf-font-awesome",
+                        "ttf-nerd-fonts-symbols",
+                    ],
+                ),
+                (
+                    PkgFamily::Fedora,
+                    &[
+                        "niri",
+                        "swaybg",
+                        "swayidle",
+                        "swaylock",
+                        "waybar",
+                        "fuzzel",
+                        "alacritty",
+                        "mako",
+                        "thunar",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-gnome",
+                        "fontawesome-fonts",
+                    ],
+                ),
+                (
+                    PkgFamily::Suse,
+                    &[
+                        "niri",
+                        "swaybg",
+                        "swayidle",
+                        "swaylock",
+                        "waybar",
+                        "fuzzel",
+                        "alacritty",
+                        "mako",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-gnome",
+                        "fontawesome-fonts",
+                        "symbols-only-nerd-fonts",
+                    ],
+                ),
+                (
+                    PkgFamily::Alpine,
+                    &[
+                        "niri",
+                        "swaybg",
+                        "swayidle",
+                        "swaylock",
+                        "waybar",
+                        "fuzzel",
+                        "alacritty",
+                        "mako",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-gnome",
+                        "font-awesome",
+                        "font-nerd-fonts-symbols",
+                    ],
+                ),
+            ],
+            aur: &[],
+            check_package: "niri",
+            config_paths: &["~/.config/niri", "~/.config/waybar", "~/.config/fuzzel"],
+        },
+    ),
     // sway
     // Icon fonts for waybar (otherwise "tofu" instead of glyphs): Font Awesome
     // is waybar's default config; Nerd symbols (symbols-only) from the official
@@ -1026,64 +1565,172 @@ pub const DE_DATABASE: &[(&str, DeEntry)] = &[
     // Debian/Fedora). SDDM removed: the login screen is system-wide, it is
     // guaranteed by install_de → ensure_display_manager (the Python path), not
     // by a per-WM package list.
-    ("sway", DeEntry {
-        packages: &[
-            (PkgFamily::Arch, &[
-                "sway", "swaybg", "swayidle", "swaylock", "waybar", "wofi",
-                "wmenu", "foot", "mako", "thunar", "grim", "slurp",
-                "wl-clipboard", "polkit-gnome", "xdg-desktop-portal-wlr",
-                "xdg-desktop-portal-gtk", "xorg-xwayland",
-                "otf-font-awesome", "ttf-nerd-fonts-symbols",
-            ]),
-            // Notifications in Debian/Ubuntu are `mako-notifier`: the package named
-            // `mako` there is the source of a Python template engine, and `apt-get
-            // install mako` broke the WHOLE sway install.
-            (PkgFamily::Debian, &[
-                "sway", "swaybg", "swayidle", "swaylock", "waybar", "wofi",
-                "foot", "mako-notifier", "grim", "slurp", "wl-clipboard",
-                "xdg-desktop-portal-wlr", "fonts-font-awesome",
-            ]),
-            (PkgFamily::Fedora, &[
-                "sway", "swaybg", "swayidle", "swaylock", "waybar", "wofi",
-                "foot", "mako", "grim", "slurp", "wl-clipboard",
-                "xdg-desktop-portal-wlr", "fontawesome-fonts",
-            ]),
-            (PkgFamily::Suse, &[
-                "sway", "swaybg", "swayidle", "swaylock", "waybar", "wofi",
-                "foot", "mako", "grim", "slurp", "wl-clipboard",
-                "xdg-desktop-portal-wlr", "fontawesome-fonts",
-                "symbols-only-nerd-fonts",
-            ]),
-            (PkgFamily::Gentoo, &[
-                "gui-wm/sway", "gui-apps/swaybg", "gui-apps/swayidle",
-                "gui-apps/swaylock", "gui-apps/waybar",
-                "gui-apps/wofi", "gui-apps/foot", "gui-apps/grim",
-                "gui-apps/slurp", "media-fonts/fontawesome",
-                "media-fonts/symbols-nerd-font",
-            ]),
-            (PkgFamily::Void, &[
-                "sway", "swaybg", "swayidle", "swaylock", "waybar", "wofi",
-                "foot", "mako", "grim", "slurp", "wl-clipboard", "font-awesome",
-                "nerd-fonts-symbols-ttf",
-            ]),
-            (PkgFamily::Alpine, &[
-                "sway", "swaybg", "swayidle", "swaylock", "waybar", "wofi",
-                "foot", "mako", "grim", "slurp", "wl-clipboard", "font-awesome",
-                "font-nerd-fonts-symbols",
-            ]),
-            (PkgFamily::Alt, &[
-                "sway", "swaybg", "swayidle", "swaylock", "waybar", "wofi",
-                "foot", "mako", "grim", "slurp", "wl-clipboard",
-                "fonts-font-awesome",
-            ]),
-        ],
-        aur: &[],
-        check_package: "sway",
-        config_paths: &[
-            "~/.config/sway", "~/.config/waybar", "~/.config/wofi",
-            "~/.config/foot",
-        ],
-    }),
+    (
+        "sway",
+        DeEntry {
+            packages: &[
+                (
+                    PkgFamily::Arch,
+                    &[
+                        "sway",
+                        "swaybg",
+                        "swayidle",
+                        "swaylock",
+                        "waybar",
+                        "wofi",
+                        "wmenu",
+                        "foot",
+                        "mako",
+                        "thunar",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "polkit-gnome",
+                        "xdg-desktop-portal-wlr",
+                        "xdg-desktop-portal-gtk",
+                        "xorg-xwayland",
+                        "otf-font-awesome",
+                        "ttf-nerd-fonts-symbols",
+                    ],
+                ),
+                // Notifications in Debian/Ubuntu are `mako-notifier`: the package named
+                // `mako` there is the source of a Python template engine, and `apt-get
+                // install mako` broke the WHOLE sway install.
+                (
+                    PkgFamily::Debian,
+                    &[
+                        "sway",
+                        "swaybg",
+                        "swayidle",
+                        "swaylock",
+                        "waybar",
+                        "wofi",
+                        "foot",
+                        "mako-notifier",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-wlr",
+                        "fonts-font-awesome",
+                    ],
+                ),
+                (
+                    PkgFamily::Fedora,
+                    &[
+                        "sway",
+                        "swaybg",
+                        "swayidle",
+                        "swaylock",
+                        "waybar",
+                        "wofi",
+                        "foot",
+                        "mako",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-wlr",
+                        "fontawesome-fonts",
+                    ],
+                ),
+                (
+                    PkgFamily::Suse,
+                    &[
+                        "sway",
+                        "swaybg",
+                        "swayidle",
+                        "swaylock",
+                        "waybar",
+                        "wofi",
+                        "foot",
+                        "mako",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-wlr",
+                        "fontawesome-fonts",
+                        "symbols-only-nerd-fonts",
+                    ],
+                ),
+                (
+                    PkgFamily::Gentoo,
+                    &[
+                        "gui-wm/sway",
+                        "gui-apps/swaybg",
+                        "gui-apps/swayidle",
+                        "gui-apps/swaylock",
+                        "gui-apps/waybar",
+                        "gui-apps/wofi",
+                        "gui-apps/foot",
+                        "gui-apps/grim",
+                        "gui-apps/slurp",
+                        "media-fonts/fontawesome",
+                        "media-fonts/symbols-nerd-font",
+                    ],
+                ),
+                (
+                    PkgFamily::Void,
+                    &[
+                        "sway",
+                        "swaybg",
+                        "swayidle",
+                        "swaylock",
+                        "waybar",
+                        "wofi",
+                        "foot",
+                        "mako",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "font-awesome",
+                        "nerd-fonts-symbols-ttf",
+                    ],
+                ),
+                (
+                    PkgFamily::Alpine,
+                    &[
+                        "sway",
+                        "swaybg",
+                        "swayidle",
+                        "swaylock",
+                        "waybar",
+                        "wofi",
+                        "foot",
+                        "mako",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "font-awesome",
+                        "font-nerd-fonts-symbols",
+                    ],
+                ),
+                (
+                    PkgFamily::Alt,
+                    &[
+                        "sway",
+                        "swaybg",
+                        "swayidle",
+                        "swaylock",
+                        "waybar",
+                        "wofi",
+                        "foot",
+                        "mako",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "fonts-font-awesome",
+                    ],
+                ),
+            ],
+            aur: &[],
+            check_package: "sway",
+            config_paths: &[
+                "~/.config/sway",
+                "~/.config/waybar",
+                "~/.config/wofi",
+                "~/.config/foot",
+            ],
+        },
+    ),
     // river
     // ⚠️ river-classic is installed (the 0.3 branch: its own `rivertile`
     // tiling and `riverctl`), not river 0.4+. The new river is "non-monolithic":
@@ -1103,38 +1750,94 @@ pub const DE_DATABASE: &[(&str, DeEntry)] = &[
     // from river-classic itself). Screen lock: swaylock (Super+Shift+Esc), on
     // idle and before sleep it is called by swayidle; both are started by the
     // same starter init. river-classic has no locker of its own.
-    ("river", DeEntry {
-        packages: &[
-            (PkgFamily::Arch, &[
-                "river-classic", "waybar", "fuzzel", "foot", "mako", "swaybg",
-                "swaylock", "swayidle",
-                "thunar", "grim", "slurp", "wl-clipboard", "polkit-gnome",
-                "xdg-desktop-portal-wlr", "xdg-desktop-portal-gtk",
-                "otf-font-awesome", "ttf-nerd-fonts-symbols",
-            ]),
-            (PkgFamily::Fedora, &[
-                "river-classic", "waybar", "fuzzel", "foot", "mako", "swaybg",
-                "swaylock", "swayidle",
-                "grim", "slurp", "wl-clipboard", "xdg-desktop-portal-wlr",
-                "fontawesome-fonts",
-            ]),
-            (PkgFamily::Void, &[
-                "river", "waybar", "fuzzel", "foot", "mako", "swaybg",
-                "swaylock", "swayidle", "grim",
-                "slurp", "wl-clipboard", "xdg-desktop-portal-wlr",
-                "font-awesome", "nerd-fonts-symbols-ttf",
-            ]),
-            (PkgFamily::Alpine, &[
-                "river-classic", "waybar", "fuzzel", "foot", "mako", "swaybg",
-                "swaylock", "swayidle",
-                "grim", "slurp", "wl-clipboard", "xdg-desktop-portal-wlr",
-                "font-awesome", "font-nerd-fonts-symbols",
-            ]),
-        ],
-        aur: &[],
-        check_package: "river-classic",
-        config_paths: &["~/.config/river", "~/.config/waybar", "~/.config/fuzzel"],
-    }),
+    (
+        "river",
+        DeEntry {
+            packages: &[
+                (
+                    PkgFamily::Arch,
+                    &[
+                        "river-classic",
+                        "waybar",
+                        "fuzzel",
+                        "foot",
+                        "mako",
+                        "swaybg",
+                        "swaylock",
+                        "swayidle",
+                        "thunar",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "polkit-gnome",
+                        "xdg-desktop-portal-wlr",
+                        "xdg-desktop-portal-gtk",
+                        "otf-font-awesome",
+                        "ttf-nerd-fonts-symbols",
+                    ],
+                ),
+                (
+                    PkgFamily::Fedora,
+                    &[
+                        "river-classic",
+                        "waybar",
+                        "fuzzel",
+                        "foot",
+                        "mako",
+                        "swaybg",
+                        "swaylock",
+                        "swayidle",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-wlr",
+                        "fontawesome-fonts",
+                    ],
+                ),
+                (
+                    PkgFamily::Void,
+                    &[
+                        "river",
+                        "waybar",
+                        "fuzzel",
+                        "foot",
+                        "mako",
+                        "swaybg",
+                        "swaylock",
+                        "swayidle",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-wlr",
+                        "font-awesome",
+                        "nerd-fonts-symbols-ttf",
+                    ],
+                ),
+                (
+                    PkgFamily::Alpine,
+                    &[
+                        "river-classic",
+                        "waybar",
+                        "fuzzel",
+                        "foot",
+                        "mako",
+                        "swaybg",
+                        "swaylock",
+                        "swayidle",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-wlr",
+                        "font-awesome",
+                        "font-nerd-fonts-symbols",
+                    ],
+                ),
+            ],
+            aur: &[],
+            check_package: "river-classic",
+            config_paths: &["~/.config/river", "~/.config/waybar", "~/.config/fuzzel"],
+        },
+    ),
     // wayfire
     // wf-shell (the wf-panel panel with an app menu and the wf-background
     // background) is a mandatory part of the set: Wayfire's autostart module
@@ -1147,44 +1850,117 @@ pub const DE_DATABASE: &[(&str, DeEntry)] = &[
     // calls swaylock; the binding and idle lock are added by the post-install
     // (`plan::wayfire_lock_edit`). Alpine has Wayfire only in testing, ALT only
     // in Sisyphus: there the desktop is "not available".
-    ("wayfire", DeEntry {
-        packages: &[
-            (PkgFamily::Arch, &[
-                "wayfire", "wf-shell", "wcm", "foot", "mako", "thunar", "grim",
-                "slurp", "wl-clipboard", "polkit-gnome",
-                "xdg-desktop-portal-wlr", "xdg-desktop-portal-gtk",
-                "xorg-xwayland", "swaylock", "swayidle",
-            ]),
-            (PkgFamily::Debian, &[
-                "wayfire", "wf-shell", "wcm", "foot", "mako-notifier", "grim",
-                "slurp", "wl-clipboard", "xdg-desktop-portal-wlr", "swaylock",
-                "swayidle",
-            ]),
-            (PkgFamily::Fedora, &[
-                "wayfire", "wf-shell", "wayfire-config-manager", "foot", "mako",
-                "grim", "slurp", "wl-clipboard", "xdg-desktop-portal-wlr",
-                "swaylock", "swayidle",
-            ]),
-            (PkgFamily::Suse, &[
-                "wayfire", "wf-shell", "wcm", "foot", "mako", "grim", "slurp",
-                "wl-clipboard", "xdg-desktop-portal-wlr", "swaylock", "swayidle",
-            ]),
-            (PkgFamily::Gentoo, &[
-                "gui-wm/wayfire", "gui-apps/wf-shell", "gui-apps/wcm",
-                "gui-apps/foot", "gui-apps/grim", "gui-apps/slurp",
-                "gui-apps/swaylock", "gui-apps/swayidle",
-            ]),
-            (PkgFamily::Void, &[
-                "wayfire", "wf-shell", "wcm", "foot", "mako", "grim", "slurp",
-                "wl-clipboard", "xdg-desktop-portal-wlr", "swaylock", "swayidle",
-            ]),
-        ],
-        aur: &[],
-        check_package: "wayfire",
-        config_paths: &[
-            "~/.config/wayfire.ini", "~/.config/wayfire", "~/.config/wf-shell.ini",
-        ],
-    }),
+    (
+        "wayfire",
+        DeEntry {
+            packages: &[
+                (
+                    PkgFamily::Arch,
+                    &[
+                        "wayfire",
+                        "wf-shell",
+                        "wcm",
+                        "foot",
+                        "mako",
+                        "thunar",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "polkit-gnome",
+                        "xdg-desktop-portal-wlr",
+                        "xdg-desktop-portal-gtk",
+                        "xorg-xwayland",
+                        "swaylock",
+                        "swayidle",
+                    ],
+                ),
+                (
+                    PkgFamily::Debian,
+                    &[
+                        "wayfire",
+                        "wf-shell",
+                        "wcm",
+                        "foot",
+                        "mako-notifier",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-wlr",
+                        "swaylock",
+                        "swayidle",
+                    ],
+                ),
+                (
+                    PkgFamily::Fedora,
+                    &[
+                        "wayfire",
+                        "wf-shell",
+                        "wayfire-config-manager",
+                        "foot",
+                        "mako",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-wlr",
+                        "swaylock",
+                        "swayidle",
+                    ],
+                ),
+                (
+                    PkgFamily::Suse,
+                    &[
+                        "wayfire",
+                        "wf-shell",
+                        "wcm",
+                        "foot",
+                        "mako",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-wlr",
+                        "swaylock",
+                        "swayidle",
+                    ],
+                ),
+                (
+                    PkgFamily::Gentoo,
+                    &[
+                        "gui-wm/wayfire",
+                        "gui-apps/wf-shell",
+                        "gui-apps/wcm",
+                        "gui-apps/foot",
+                        "gui-apps/grim",
+                        "gui-apps/slurp",
+                        "gui-apps/swaylock",
+                        "gui-apps/swayidle",
+                    ],
+                ),
+                (
+                    PkgFamily::Void,
+                    &[
+                        "wayfire",
+                        "wf-shell",
+                        "wcm",
+                        "foot",
+                        "mako",
+                        "grim",
+                        "slurp",
+                        "wl-clipboard",
+                        "xdg-desktop-portal-wlr",
+                        "swaylock",
+                        "swayidle",
+                    ],
+                ),
+            ],
+            aur: &[],
+            check_package: "wayfire",
+            config_paths: &[
+                "~/.config/wayfire.ini",
+                "~/.config/wayfire",
+                "~/.config/wf-shell.ini",
+            ],
+        },
+    ),
 ];
 
 /// `_DE_META`: DE metadata for the UI, in the original order.
@@ -1443,7 +2219,10 @@ pub const DE_META: &[DeMeta] = &[
 ];
 
 fn de_entry(de_id: &str) -> Option<&'static DeEntry> {
-    DE_DATABASE.iter().find(|(k, _)| *k == de_id).map(|(_, e)| e)
+    DE_DATABASE
+        .iter()
+        .find(|(k, _)| *k == de_id)
+        .map(|(_, e)| e)
 }
 
 /// List of main packages for a DE and distribution: a port of
@@ -1625,7 +2404,10 @@ pub const RECOGNIZED_UNSUPPORTED_DES: &[(&str, &str)] = &[("ukui", "UKUI")];
 /// Name of a desktop Rexon recognises but does not support yet; `None`: the
 /// desktop is supported or entirely unknown.
 pub fn unsupported_desktop_name(de_id: &str) -> Option<&'static str> {
-    RECOGNIZED_UNSUPPORTED_DES.iter().find(|(id, _)| *id == de_id).map(|(_, name)| *name)
+    RECOGNIZED_UNSUPPORTED_DES
+        .iter()
+        .find(|(id, _)| *id == de_id)
+        .map(|(_, name)| *name)
 }
 
 /// An honest line for the person in a session of such a desktop; `None`:
@@ -1816,7 +2598,10 @@ fn noctalia_display(wayland_display: &str) -> &str {
 /// `org.freedesktop.Notifications` belongs to nobody in particular (it is
 /// taken by Noctalia, DMS and stock shells alike).
 const SHELL_DBUS_NAMES: &[(DesktopShell, &[&str])] = &[
-    (DesktopShell::Noctalia, &["dev.noctalia.Debug", "dev.noctalia.Mpris"]),
+    (
+        DesktopShell::Noctalia,
+        &["dev.noctalia.Debug", "dev.noctalia.Mpris"],
+    ),
     (DesktopShell::DankMaterialShell, &[]),
 ];
 
@@ -1870,9 +2655,18 @@ pub const SHELL_ENV_MARKERS: &[(DesktopShell, &[EnvMarker])] = &[
     (
         DesktopShell::DankMaterialShell,
         &[
-            EnvMarker { name: "DMS_SOCKET", value: None },
-            EnvMarker { name: "DMS_EXECUTABLE", value: None },
-            EnvMarker { name: "QS_APP_ID", value: Some("com.danklinux.dms") },
+            EnvMarker {
+                name: "DMS_SOCKET",
+                value: None,
+            },
+            EnvMarker {
+                name: "DMS_EXECUTABLE",
+                value: None,
+            },
+            EnvMarker {
+                name: "QS_APP_ID",
+                value: Some("com.danklinux.dms"),
+            },
         ],
     ),
 ];
@@ -1905,9 +2699,10 @@ fn env_value<'a>(facts: &ShellFacts<'a>, name: &str) -> &'a str {
 }
 
 /// The shell's names from a "shell → list of names" table.
-fn names_for(table: &'static [(DesktopShell, &'static [&'static str])], shell: DesktopShell)
-    -> &'static [&'static str]
-{
+fn names_for(
+    table: &'static [(DesktopShell, &'static [&'static str])],
+    shell: DesktopShell,
+) -> &'static [&'static str] {
     table
         .iter()
         .find(|(s, _)| *s == shell)
@@ -1946,8 +2741,7 @@ fn shell_signs(shell: DesktopShell, facts: &ShellFacts) -> (usize, Vec<String>) 
                 .find_map(|e| facts.runtime_files.iter().find(|f| *f == e))
                 .or_else(|| {
                     facts.runtime_files.iter().find(|f| {
-                        f.starts_with("noctalia-")
-                            && (f.ends_with(".sock") || f.ends_with(".lock"))
+                        f.starts_with("noctalia-") && (f.ends_with(".sock") || f.ends_with(".lock"))
                     })
                 })
         }
@@ -2044,7 +2838,13 @@ pub fn detect_shell(facts: &ShellFacts) -> Option<ShellDetection> {
         // background ours", the answer is the same either way.
         let better = best.as_ref().map_or(true, |(p, _)| proofs > *p);
         if better {
-            best = Some((proofs, ShellDetection { shell: *shell, evidence }));
+            best = Some((
+                proofs,
+                ShellDetection {
+                    shell: *shell,
+                    evidence,
+                },
+            ));
         }
     }
     best.map(|(_, d)| d)
@@ -2052,18 +2852,19 @@ pub fn detect_shell(facts: &ShellFacts) -> Option<ShellDetection> {
 
 /// Iteration over the database for the helper table generators
 /// (`system_plan.rs`): de_id → packages by family in insertion order.
-pub fn de_database_packages(
-) -> impl Iterator<Item = (&'static str, &'static [(PkgFamily, &'static [&'static str])])> {
+pub fn de_database_packages() -> impl Iterator<
+    Item = (
+        &'static str,
+        &'static [(PkgFamily, &'static [&'static str])],
+    ),
+> {
     DE_DATABASE.iter().map(|(k, e)| (*k, e.packages))
 }
 
 /// Packages of a (de_id, family) pair by the family's string value, like
 /// iterating `db["packages"].items()` in `_de_helper_supports`: None if the
 /// DE or the family is missing.
-pub fn de_entry_packages_for(
-    de_id: &str,
-    family_value: &str,
-) -> Option<&'static [&'static str]> {
+pub fn de_entry_packages_for(de_id: &str, family_value: &str) -> Option<&'static [&'static str]> {
     de_entry(de_id).and_then(|e| {
         e.packages
             .iter()
@@ -2178,7 +2979,10 @@ pub fn expand_groups(
         }
     }
     let mut seen: HashSet<String> = HashSet::new();
-    expanded.into_iter().filter(|p| seen.insert(p.clone())).collect()
+    expanded
+        .into_iter()
+        .filter(|p| seen.insert(p.clone()))
+        .collect()
 }
 
 /// Read one field from the stdout of `pacman -Qi <pkg>`: the pure part of
@@ -2428,51 +3232,67 @@ pub struct SessionVariants {
 }
 
 pub const SESSION_VARIANTS: &[(&str, SessionVariants)] = &[
-    ("cinnamon-mint", SessionVariants {
-        family: PkgFamily::Arch,
-        // Both sessions are in the `cinnamon` package; Xwayland is pulled in by muffin.
-        wayland_packages: &[],
-        wayland_aur: &[],
-        remove_with_desktop: &[],
-        maturity: WaylandMaturity::Experimental,
-        x11_session_name: "Cinnamon",
-        x11_session_file: "/usr/share/xsessions/cinnamon.desktop",
-        wayland_session_name: "Cinnamon (Wayland)",
-        wayland_compositor: "",
-        wayland_session_file: "/usr/share/wayland-sessions/cinnamon-wayland.desktop",
-        wayland_binaries: &["cinnamon-session-cinnamon"],
-    }),
-    ("xfce", SessionVariants {
-        family: PkgFamily::Arch,
-        wayland_packages: &["labwc", "xorg-xwayland"],
-        wayland_aur: &[],
-        remove_with_desktop: &[],
-        maturity: WaylandMaturity::Experimental,
-        x11_session_name: "Xfce Session",
-        x11_session_file: "/usr/share/xsessions/xfce.desktop",
-        wayland_session_name: "Xfce Session (Wayland)",
-        wayland_compositor: "labwc",
-        wayland_session_file: "/usr/share/wayland-sessions/xfce-wayland.desktop",
-        // `startxfce4 --wayland` without arguments calls only labwc.
-        wayland_binaries: &["labwc"],
-    }),
-    ("lxqt", SessionVariants {
-        family: PkgFamily::Arch,
-        // swaylock is the screen lock in Wayland: `lxqt-leave --lockscreen`
-        // (Super+L in labwc) calls `lock_command_wayland`, which is empty by
-        // default, and the screen did not lock at all.
-        wayland_packages: &["lxqt-wayland-session", "labwc", "xorg-xwayland", "swaylock"],
-        wayland_aur: &[],
-        remove_with_desktop: &["lxqt-wayland-session"],
-        maturity: WaylandMaturity::Mature,
-        x11_session_name: "LXQt Desktop",
-        x11_session_file: "/usr/share/xsessions/lxqt.desktop",
-        wayland_session_name: "LXQt (Wayland)",
-        wayland_compositor: "labwc",
-        wayland_session_file: "/usr/share/wayland-sessions/lxqt-wayland.desktop",
-        // Compositors `startlxqtwayland` supports by itself.
-        wayland_binaries: &["labwc", "niri", "kwin_wayland", "wayfire", "Hyprland", "sway"],
-    }),
+    (
+        "cinnamon-mint",
+        SessionVariants {
+            family: PkgFamily::Arch,
+            // Both sessions are in the `cinnamon` package; Xwayland is pulled in by muffin.
+            wayland_packages: &[],
+            wayland_aur: &[],
+            remove_with_desktop: &[],
+            maturity: WaylandMaturity::Experimental,
+            x11_session_name: "Cinnamon",
+            x11_session_file: "/usr/share/xsessions/cinnamon.desktop",
+            wayland_session_name: "Cinnamon (Wayland)",
+            wayland_compositor: "",
+            wayland_session_file: "/usr/share/wayland-sessions/cinnamon-wayland.desktop",
+            wayland_binaries: &["cinnamon-session-cinnamon"],
+        },
+    ),
+    (
+        "xfce",
+        SessionVariants {
+            family: PkgFamily::Arch,
+            wayland_packages: &["labwc", "xorg-xwayland"],
+            wayland_aur: &[],
+            remove_with_desktop: &[],
+            maturity: WaylandMaturity::Experimental,
+            x11_session_name: "Xfce Session",
+            x11_session_file: "/usr/share/xsessions/xfce.desktop",
+            wayland_session_name: "Xfce Session (Wayland)",
+            wayland_compositor: "labwc",
+            wayland_session_file: "/usr/share/wayland-sessions/xfce-wayland.desktop",
+            // `startxfce4 --wayland` without arguments calls only labwc.
+            wayland_binaries: &["labwc"],
+        },
+    ),
+    (
+        "lxqt",
+        SessionVariants {
+            family: PkgFamily::Arch,
+            // swaylock is the screen lock in Wayland: `lxqt-leave --lockscreen`
+            // (Super+L in labwc) calls `lock_command_wayland`, which is empty by
+            // default, and the screen did not lock at all.
+            wayland_packages: &["lxqt-wayland-session", "labwc", "xorg-xwayland", "swaylock"],
+            wayland_aur: &[],
+            remove_with_desktop: &["lxqt-wayland-session"],
+            maturity: WaylandMaturity::Mature,
+            x11_session_name: "LXQt Desktop",
+            x11_session_file: "/usr/share/xsessions/lxqt.desktop",
+            wayland_session_name: "LXQt (Wayland)",
+            wayland_compositor: "labwc",
+            wayland_session_file: "/usr/share/wayland-sessions/lxqt-wayland.desktop",
+            // Compositors `startlxqtwayland` supports by itself.
+            wayland_binaries: &[
+                "labwc",
+                "niri",
+                "kwin_wayland",
+                "wayfire",
+                "Hyprland",
+                "sway",
+            ],
+        },
+    ),
 ];
 
 impl SessionVariants {
@@ -2557,8 +3377,9 @@ pub(crate) mod test_session_variants {
     /// Sample desktop with a Wayland session only from the AUR: the former MATE
     /// entry (`mate-wayland-session` on Wayfire), removed from the product on
     /// 16.11.2026.
-    pub(crate) const AUR_SAMPLE: &[(&str, SessionVariants)] = &[
-        ("mate", SessionVariants {
+    pub(crate) const AUR_SAMPLE: &[(&str, SessionVariants)] = &[(
+        "mate",
+        SessionVariants {
             family: PkgFamily::Arch,
             wayland_packages: &["wayfire", "xorg-xwayland"],
             wayland_aur: &["mate-wayland-session"],
@@ -2570,8 +3391,8 @@ pub(crate) mod test_session_variants {
             wayland_compositor: "Wayfire",
             wayland_session_file: "/usr/share/wayland-sessions/MATE.desktop",
             wayland_binaries: &["wayfire"],
-        }),
-    ];
+        },
+    )];
 
     /// Run `f` while the session table contains [`AUR_SAMPLE`] (in this thread
     /// only).
@@ -2591,7 +3412,9 @@ pub(crate) mod test_session_variants {
 /// Packages on top of the main set for session `kind` (from the repositories).
 pub fn session_packages(de_id: &str, family: PkgFamily, kind: SessionKind) -> Vec<String> {
     match (kind, session_variants(de_id, family)) {
-        (SessionKind::Wayland, Some(v)) => v.wayland_packages.iter().map(|p| p.to_string()).collect(),
+        (SessionKind::Wayland, Some(v)) => {
+            v.wayland_packages.iter().map(|p| p.to_string()).collect()
+        }
         _ => Vec::new(),
     }
 }
@@ -2617,7 +3440,12 @@ pub const LEGACY_SESSION_REMOVAL: &[(&str, PkgFamily, &[&str])] =
 /// bundles of [`LEGACY_SESSION_REMOVAL`]).
 pub fn session_removal_packages(de_id: &str, family: PkgFamily) -> Vec<String> {
     let mut out: Vec<String> = session_variants(de_id, family)
-        .map(|v| v.remove_with_desktop.iter().map(|p| p.to_string()).collect())
+        .map(|v| {
+            v.remove_with_desktop
+                .iter()
+                .map(|p| p.to_string())
+                .collect()
+        })
         .unwrap_or_default();
     for (id, fam, pkgs) in LEGACY_SESSION_REMOVAL {
         if *id == de_id && *fam == family {
@@ -2712,7 +3540,11 @@ pub fn without_current_desktop(
     // holds `x11-misc/lightdm` from the table.
     let base = |p: &str| p.rsplit('/').next().unwrap_or(p).to_string();
     let mut held: HashSet<String> = keep.iter().map(|p| base(p)).collect();
-    held.extend(expand_groups(family, keep, qg_output).iter().map(|p| base(p)));
+    held.extend(
+        expand_groups(family, keep, qg_output)
+            .iter()
+            .map(|p| base(p)),
+    );
     let greeters = held.contains("lightdm");
     expand_groups(family, all, qg_output)
         .into_iter()
@@ -2753,8 +3585,9 @@ pub fn filter_removable_transitive(
     while changed {
         changed = false;
         for p in forbidden.clone() {
-            let deps: HashSet<String> =
-                qi_field(family, &p, "Depends On", qi_output).into_iter().collect();
+            let deps: HashSet<String> = qi_field(family, &p, "Depends On", qi_output)
+                .into_iter()
+                .collect();
             for d in deps.intersection(&candidate) {
                 if !forbidden.contains(d) {
                     forbidden.insert(d.clone());
@@ -2763,7 +3596,15 @@ pub fn filter_removable_transitive(
             }
         }
     }
-    let safe = packages.iter().filter(|p| !forbidden.contains(*p)).cloned().collect();
-    let skipped = packages.iter().filter(|p| forbidden.contains(*p)).cloned().collect();
+    let safe = packages
+        .iter()
+        .filter(|p| !forbidden.contains(*p))
+        .cloned()
+        .collect();
+    let skipped = packages
+        .iter()
+        .filter(|p| forbidden.contains(*p))
+        .cloned()
+        .collect();
     (safe, skipped)
 }

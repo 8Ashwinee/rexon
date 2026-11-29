@@ -77,10 +77,7 @@ fn bbcode_inline_marks() {
 #[test]
 fn bbcode_quote_headings_lists() {
     assert_eq!(u::bbcode_to_html("[quote]цит[/quote]"), "<i>“цит”</i>");
-    assert_eq!(
-        u::bbcode_to_html("[quote=Вася]цит[/quote]"),
-        "<i>“цит”</i>"
-    );
+    assert_eq!(u::bbcode_to_html("[quote=Вася]цит[/quote]"), "<i>“цит”</i>");
     assert_eq!(u::bbcode_to_html("[h1]З[/h1]"), "<h2>З</h2>");
     assert_eq!(u::bbcode_to_html("[h2]З[/h2]"), "<h3>З</h3>");
     assert_eq!(u::bbcode_to_html("[h3]З[/h3]"), "<h4>З</h4>");
@@ -188,7 +185,10 @@ fn wire_color_from() {
 
 #[test]
 fn wire_color_to() {
-    assert_eq!(u::color_to_wire(1.0, 0.0, 0.5, 1.0, false), "1.0000 0.0000 0.5000");
+    assert_eq!(
+        u::color_to_wire(1.0, 0.0, 0.5, 1.0, false),
+        "1.0000 0.0000 0.5000"
+    );
     assert_eq!(
         u::color_to_wire(1.0, 0.0, 0.5, 0.25, true),
         "1.0000 0.0000 0.5000 0.2500"
@@ -231,27 +231,32 @@ fn display_label_always_carries_the_id() {
 #[test]
 fn display_object_takes_its_label_from_core() {
     const OBJMODEL_RS: &str = include_str!("../../rexon-gui/src/we_objmodel.rs");
-    let objmodel = OBJMODEL_RS.split_whitespace().collect::<Vec<_>>().join(" ");
+    // Compare without whitespace and trailing commas, so rustfmt's line breaks
+    // do not matter — only the code does.
+    let squash = |s: &str| s.split_whitespace().collect::<String>().replace(",)", ")");
+    let objmodel = squash(OBJMODEL_RS);
 
     let getter = objmodel
-        .split("fn display_label(&self) -> QString {")
+        .split(&squash("fn display_label(&self) -> QString {"))
         .nth(1)
-        .and_then(|rest| rest.split("fn width(&self)").next())
+        .and_then(|rest| rest.split(&squash("fn width(&self)")).next())
         .expect("Display::display_label");
     assert!(
-        getter.contains("rexon_core::we_util::display_label(&info.alias, &info.name, info.id)"),
+        getter.contains(&squash(
+            "rexon_core::we_util::display_label(&info.alias, &info.name, info.id)"
+        )),
         "Display.displayLabel обязан собираться в ядре (с номером дисплея)"
     );
     assert!(
-        objmodel.contains(
+        objmodel.contains(&squash(
             "if old.name != new.name || old.alias != new.alias { self.as_mut().display_label_changed(); }"
-        ),
+        )),
         "смена имени или псевдонима обязана слать displayLabelChanged"
     );
     assert!(
-        objmodel.contains(
+        objmodel.contains(&squash(
             "#[qproperty(QString, display_label, cxx_name = \"displayLabel\", READ = canvas_name, NOTIFY = changed)]"
-        ),
+        )),
         "Canvas.displayLabel — имя холста, без номера"
     );
 }
@@ -324,29 +329,53 @@ fn rexon_issues_button_follows_the_product_tracker() {
 fn host_labels_reach_the_tab_without_editing_the_vendor() {
     const APP_RS: &str = include_str!("../../rexon-gui/src/we_app.rs");
     const PAGE_HOST: &str = include_str!("../../../data/qt_wallpaper_engine/qml_ui/PageHost.qml");
-    const FRAME: &str = include_str!("../../../data/qt_wallpaper_engine/qml_ui/AboutWaywallenPage.qml");
-    const ABOUT: &str =
-        include_str!("../../../data/qt_wallpaper_engine/qml_ui/waywallen/ui/qml/page/AboutPage.qml");
+    const FRAME: &str =
+        include_str!("../../../data/qt_wallpaper_engine/qml_ui/AboutWaywallenPage.qml");
+    const ABOUT: &str = include_str!(
+        "../../../data/qt_wallpaper_engine/qml_ui/waywallen/ui/qml/page/AboutPage.qml"
+    );
     // The three labels follow the tab's own language (`host_labels_in` with
     // its `ui_language`, refreshed on `uiLanguageChanged`); the address does not
     // depend on the language.
     assert!(
-        APP_RS.matches("rexon_core::we_util::host_labels_in(&self.rust().ui_language)").count() == 3,
+        APP_RS
+            .matches("rexon_core::we_util::host_labels_in(&self.rust().ui_language)")
+            .count()
+            == 3,
         "W.App must read the three labels in the tab's language"
     );
-    for p in ["READ = host_badge,\n                    NOTIFY = ui_language_changed",
-              "READ = host_about_note, NOTIFY = ui_language_changed",
-              "READ = rexon_issues_label, NOTIFY = ui_language_changed"] {
-        assert!(APP_RS.contains(p), "a label must be refreshed on the language signal: {p}");
+    for p in [
+        "READ = host_badge,\n                    NOTIFY = ui_language_changed",
+        "READ = host_about_note, NOTIFY = ui_language_changed",
+        "READ = rexon_issues_label, NOTIFY = ui_language_changed",
+    ] {
+        assert!(
+            APP_RS.contains(p),
+            "a label must be refreshed on the language signal: {p}"
+        );
     }
-    assert!(APP_RS.contains("rexon_core::we_util::rexon_issues_url()"), "W.App does not expose rexon_issues_url");
-    assert!(PAGE_HOST.contains("W.App.hostBadge"), "the rail lost the «built into Rexon» line");
+    assert!(
+        APP_RS.contains("rexon_core::we_util::rexon_issues_url()"),
+        "W.App does not expose rexon_issues_url"
+    );
+    assert!(
+        PAGE_HOST.contains("W.App.hostBadge"),
+        "the rail lost the «built into Rexon» line"
+    );
     assert!(
         PAGE_HOST.contains("Qt.resolvedUrl(\"AboutWaywallenPage.qml\")"),
         "«About» must open inside our frame"
     );
-    for prop in ["W.AboutPage", "W.App.hostAboutNote", "W.App.rexonIssuesUrl", "W.App.rexonIssuesLabel"] {
+    for prop in [
+        "W.AboutPage",
+        "W.App.hostAboutNote",
+        "W.App.rexonIssuesUrl",
+        "W.App.rexonIssuesLabel",
+    ] {
         assert!(FRAME.contains(prop), "AboutWaywallenPage.qml lost {prop}");
     }
-    assert!(!ABOUT.contains("W.App.host"), "the vendor page is not ours to edit");
+    assert!(
+        !ABOUT.contains("W.App.host"),
+        "the vendor page is not ours to edit"
+    );
 }

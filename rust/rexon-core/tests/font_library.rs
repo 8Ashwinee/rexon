@@ -29,7 +29,8 @@ Old Thing\tRegular\t/home/u/.fonts/old.TTF\tUKWN\the|ar\n\
 Bitmap Fixed\tRegular\t/usr/share/fonts/misc/fixed.bdf\tNONE\ten\n";
 
 /// Output of the Runic script probe (`fc-list :charset=16a0`).
-const PROBE_RUNIC: &str = "/usr/share/fonts/noto/NotoSans-Regular.ttf\n/usr/share/fonts/misc/clB8x10.pcf.gz\n";
+const PROBE_RUNIC: &str =
+    "/usr/share/fonts/noto/NotoSans-Regular.ttf\n/usr/share/fonts/misc/clB8x10.pcf.gz\n";
 
 /// `fc-query` output of the character set of a two-face collection.
 const CHARSET: &str = "\
@@ -49,7 +50,10 @@ fn fonts() -> Vec<qs::InstalledFont> {
 
 fn view(filter: Value) -> Vec<String> {
     let groups = qs::group_font_families(&fonts());
-    names(&qs::font_group_view_filtered(&groups, &qs::FontListFilter::from_json(&filter.to_string())))
+    names(&qs::font_group_view_filtered(
+        &groups,
+        &qs::FontListFilter::from_json(&filter.to_string()),
+    ))
 }
 
 fn pairs(v: &[(String, String)]) -> Value {
@@ -89,7 +93,10 @@ fn cases() -> Value {
         .flat_map(|b| b.chars)
         .collect();
     let unknown_style: Vec<String> =
-        qs::font_char_blocks(&qs::fc_charset_for_style(CHARSET, "Italic")).into_iter().map(|b| b.name).collect();
+        qs::font_char_blocks(&qs::fc_charset_for_style(CHARSET, "Italic"))
+            .into_iter()
+            .map(|b| b.name)
+            .collect();
     json!({
         "fonts": per_font,
         "choices": {
@@ -111,16 +118,29 @@ fn filters_and_symbols_golden() {
     if std::env::var_os("REXON_GOLDEN_WRITE").is_some() {
         std::fs::write(&path, serde_json::to_string_pretty(&got).unwrap() + "\n").unwrap();
     }
-    let want: Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("эталон есть")).unwrap();
+    let want: Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).expect("эталон есть")).unwrap();
     assert_eq!(got, want, "эталон {GOLDEN} разошёлся");
 }
 
 #[test]
 fn fc_list_format_and_parsing() {
-    assert_eq!(qs::fc_list_fonts_argv()[2], "%{family[0]}\t%{style[0]}\t%{file}\t%{foundry}\t%{lang}\n");
-    assert_eq!(qs::fc_query_fonts_argv("/x/a.ttf"), vec!["fc-query", "--format", qs::FC_FONT_FORMAT, "/x/a.ttf"]);
-    assert_eq!(qs::fc_list_char_argv(0x16A0), vec!["fc-list", "--format", "%{file}\n", ":charset=16a0"]);
-    assert_eq!(qs::fc_query_charset_argv("/x/a.ttf")[2], "%{style[0]}\t%{charset}\n");
+    assert_eq!(
+        qs::fc_list_fonts_argv()[2],
+        "%{family[0]}\t%{style[0]}\t%{file}\t%{foundry}\t%{lang}\n"
+    );
+    assert_eq!(
+        qs::fc_query_fonts_argv("/x/a.ttf"),
+        vec!["fc-query", "--format", qs::FC_FONT_FORMAT, "/x/a.ttf"]
+    );
+    assert_eq!(
+        qs::fc_list_char_argv(0x16A0),
+        vec!["fc-list", "--format", "%{file}\n", ":charset=16a0"]
+    );
+    assert_eq!(
+        qs::fc_query_charset_argv("/x/a.ttf")[2],
+        "%{style[0]}\t%{charset}\n"
+    );
     // The old three-field output is parsed: foundry «not specified»,
     // no scripts.
     let old = qs::parse_fc_list_fonts("A\tRegular\t/usr/share/fonts/a.ttf\n", &[]);
@@ -132,9 +152,16 @@ fn fc_list_format_and_parsing() {
     qs::font_add_probed_script(&mut f, "runic", PROBE_RUNIC);
     qs::font_add_probed_script(&mut f, "other", PROBE_RUNIC);
     qs::font_add_probed_script(&mut f, "klingon", PROBE_RUNIC);
-    let noto = f.iter().find(|x| x.file.ends_with("NotoSans-Regular.ttf")).unwrap();
+    let noto = f
+        .iter()
+        .find(|x| x.file.ends_with("NotoSans-Regular.ttf"))
+        .unwrap();
     assert_eq!(noto.scripts.iter().filter(|s| **s == "runic").count(), 1);
-    assert_eq!(noto.scripts.last(), Some(&"runic"), "порядок — как в FONT_SCRIPTS");
+    assert_eq!(
+        noto.scripts.last(),
+        Some(&"runic"),
+        "порядок — как в FONT_SCRIPTS"
+    );
     // Every script and every type has a label.
     let _lang = i18n_pin::en();
     for s in qs::FONT_SCRIPTS {
@@ -151,12 +178,24 @@ fn unicode_blocks_in_order() {
     let blocks = qs::UNICODE_BLOCKS;
     assert_eq!(blocks[0], (0x0000, 0x007F, "Basic Latin"));
     for w in blocks.windows(2) {
-        assert!(w[0].1 < w[1].0, "блоки идут по возрастанию и не пересекаются: {:?} {:?}", w[0], w[1]);
+        assert!(
+            w[0].1 < w[1].0,
+            "блоки идут по возрастанию и не пересекаются: {:?} {:?}",
+            w[0],
+            w[1]
+        );
     }
     assert!(blocks.iter().all(|(a, b, _)| a <= b && *b <= 0x10FFFF));
     assert!(blocks.iter().any(|(_, _, n)| *n == "Cyrillic"));
-    assert!(!blocks.iter().any(|(_, _, n)| n.contains("Surrogates")), "суррогатов в таблице нет");
-    assert!(!qs::font_char_printable(0x1F) && !qs::font_char_printable(0x85) && !qs::font_char_printable(0xFFFE));
+    assert!(
+        !blocks.iter().any(|(_, _, n)| n.contains("Surrogates")),
+        "суррогатов в таблице нет"
+    );
+    assert!(
+        !qs::font_char_printable(0x1F)
+            && !qs::font_char_printable(0x85)
+            && !qs::font_char_printable(0xFFFE)
+    );
     assert!(qs::font_char_printable(0x20) && qs::font_char_printable(0x416));
 }
 
@@ -164,15 +203,32 @@ fn unicode_blocks_in_order() {
 fn own_sample_text() {
     let _lang = i18n_pin::en();
     let default = qs::font_sample_default();
-    assert_eq!(default, "The quick brown fox jumps over the lazy dog 0123456789");
+    assert_eq!(
+        default,
+        "The quick brown fox jumps over the lazy dog 0123456789"
+    );
     assert_eq!(qs::font_sample_text(None), default);
-    assert_eq!(qs::font_sample_text(Some("   ")), default, "пусто — по умолчанию");
+    assert_eq!(
+        qs::font_sample_text(Some("   ")),
+        default,
+        "пусто — по умолчанию"
+    );
     assert_eq!(qs::font_sample_text(Some(" Съешь ещё ")), "Съешь ещё");
     assert_eq!(qs::font_sample_text_to_store("  a\nb\tc  "), "a b c");
-    assert_eq!(qs::font_sample_text_to_store(&default), "", "образец по умолчанию не запоминается");
+    assert_eq!(
+        qs::font_sample_text_to_store(&default),
+        "",
+        "образец по умолчанию не запоминается"
+    );
     let long = "ж".repeat(qs::FONT_SAMPLE_TEXT_MAX + 10);
-    assert_eq!(qs::font_sample_text_to_store(&long).chars().count(), qs::FONT_SAMPLE_TEXT_MAX);
-    assert_eq!(qs::font_sample_text(Some(&long)).chars().count(), qs::FONT_SAMPLE_TEXT_MAX);
+    assert_eq!(
+        qs::font_sample_text_to_store(&long).chars().count(),
+        qs::FONT_SAMPLE_TEXT_MAX
+    );
+    assert_eq!(
+        qs::font_sample_text(Some(&long)).chars().count(),
+        qs::FONT_SAMPLE_TEXT_MAX
+    );
     // The default sample follows the interface language.
     drop(_lang);
     let _ru = i18n_pin::ru();
@@ -244,7 +300,11 @@ fn group_cases() -> Value {
     let parsed = qs::parse_font_groups(KDE_GROUPS).expect("файл KDE разбирается");
     let families = groups_json(&parsed);
     let xml = qs::font_groups_xml(&parsed);
-    assert_eq!(qs::parse_font_groups(&xml).unwrap(), parsed, "запись читается обратно без потерь");
+    assert_eq!(
+        qs::parse_font_groups(&xml).unwrap(),
+        parsed,
+        "запись читается обратно без потерь"
+    );
 
     // A chain of edits, as a person makes them.
     let mut groups = parsed.clone();
@@ -255,13 +315,34 @@ fn group_cases() -> Value {
         qs::FontGroupEdit::Create("   ".into()),
         qs::FontGroupEdit::Create("Personal".into()),
         qs::FontGroupEdit::Create("Unclassified".into()),
-        qs::FontGroupEdit::Add { group: "Новая группа".into(), families: vec!["Inter".into(), "Mine".into()] },
-        qs::FontGroupEdit::Add { group: "Новая группа".into(), families: vec!["Inter".into()] },
-        qs::FontGroupEdit::Add { group: "Нет такой".into(), families: vec!["Inter".into()] },
-        qs::FontGroupEdit::Take { group: "Новая группа".into(), families: vec!["Mine".into()] },
-        qs::FontGroupEdit::Take { group: "Новая группа".into(), families: vec!["Mine".into()] },
-        qs::FontGroupEdit::Rename { from: "Новая группа".into(), to: "Символы".into() },
-        qs::FontGroupEdit::Rename { from: "Новая группа".into(), to: "Мои".into() },
+        qs::FontGroupEdit::Add {
+            group: "Новая группа".into(),
+            families: vec!["Inter".into(), "Mine".into()],
+        },
+        qs::FontGroupEdit::Add {
+            group: "Новая группа".into(),
+            families: vec!["Inter".into()],
+        },
+        qs::FontGroupEdit::Add {
+            group: "Нет такой".into(),
+            families: vec!["Inter".into()],
+        },
+        qs::FontGroupEdit::Take {
+            group: "Новая группа".into(),
+            families: vec!["Mine".into()],
+        },
+        qs::FontGroupEdit::Take {
+            group: "Новая группа".into(),
+            families: vec!["Mine".into()],
+        },
+        qs::FontGroupEdit::Rename {
+            from: "Новая группа".into(),
+            to: "Символы".into(),
+        },
+        qs::FontGroupEdit::Rename {
+            from: "Новая группа".into(),
+            to: "Мои".into(),
+        },
         qs::FontGroupEdit::Remove("Пусто".into()),
         qs::FontGroupEdit::Remove("Пусто".into()),
     ] {
@@ -278,7 +359,11 @@ fn group_cases() -> Value {
     let in_view = |origin: &str, extra: Value| {
         let mut f = extra.as_object().cloned().unwrap_or_default();
         f.insert("origin".into(), Value::from(origin));
-        names(&qs::font_group_view_in(&all, &qs::FontListFilter::from_json(&Value::Object(f).to_string()), &groups))
+        names(&qs::font_group_view_in(
+            &all,
+            &qs::FontListFilter::from_json(&Value::Object(f).to_string()),
+            &groups,
+        ))
     };
     let view = json!({
         "group_mine": in_view("group:Мои", json!({})),
@@ -289,8 +374,14 @@ fn group_cases() -> Value {
         "unknown_group": in_view("group:Нет такой", json!({})),
         "user_unchanged": in_view("user", json!({})),
     });
-    let choices: Vec<Value> = qs::font_origin_choices_with_groups(&groups).into_iter().map(|(id, l, c)| json!([id, l, c])).collect();
-    let no_groups: Vec<Value> = qs::font_origin_choices_with_groups(&[]).into_iter().map(|(id, l, c)| json!([id, l, c])).collect();
+    let choices: Vec<Value> = qs::font_origin_choices_with_groups(&groups)
+        .into_iter()
+        .map(|(id, l, c)| json!([id, l, c]))
+        .collect();
+    let no_groups: Vec<Value> = qs::font_origin_choices_with_groups(&[])
+        .into_iter()
+        .map(|(id, l, c)| json!([id, l, c]))
+        .collect();
 
     let work = groups.iter().find(|g| g.name == "Работа & учёба").unwrap();
     let files = qs::font_group_files(&fonts(), work);
@@ -341,7 +432,10 @@ fn group_cases() -> Value {
 }
 
 fn groups_json(groups: &[qs::FontGroup]) -> Value {
-    groups.iter().map(|g| json!({ "name": g.name, "families": g.families })).collect()
+    groups
+        .iter()
+        .map(|g| json!({ "name": g.name, "families": g.families }))
+        .collect()
 }
 
 #[test]
@@ -352,18 +446,33 @@ fn own_groups_golden() {
     if std::env::var_os("REXON_GOLDEN_WRITE").is_some() {
         std::fs::write(&path, serde_json::to_string_pretty(&got).unwrap() + "\n").unwrap();
     }
-    let want: Value = serde_json::from_str(&std::fs::read_to_string(&path).expect("эталон есть")).unwrap();
+    let want: Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).expect("эталон есть")).unwrap();
     assert_eq!(got, want, "эталон {GROUPS_GOLDEN} разошёлся");
 }
 
 #[test]
 fn non_xml_groups_file_not_rewritten() {
-    assert!(qs::parse_font_groups("<groups><group name=\"a\">").is_err(), "оборванный");
+    assert!(
+        qs::parse_font_groups("<groups><group name=\"a\">").is_err(),
+        "оборванный"
+    );
     assert!(qs::parse_font_groups("просто текст").is_err());
-    assert!(qs::parse_font_groups("<groups><group name=\"a\"><family>&nbsp;</family></group></groups>").is_err());
-    assert_eq!(qs::parse_font_groups("").unwrap(), vec![], "пустой файл — групп нет");
+    assert!(qs::parse_font_groups(
+        "<groups><group name=\"a\"><family>&nbsp;</family></group></groups>"
+    )
+    .is_err());
+    assert_eq!(
+        qs::parse_font_groups("").unwrap(),
+        vec![],
+        "пустой файл — групп нет"
+    );
     assert_eq!(qs::parse_font_groups("<groups/>").unwrap(), vec![]);
-    assert_eq!(qs::font_groups_xml(&[]), "<groups>\n</groups>\n", "как пишет KDE без групп");
+    assert_eq!(
+        qs::font_groups_xml(&[]),
+        "<groups>\n</groups>\n",
+        "как пишет KDE без групп"
+    );
 }
 
 #[test]
@@ -390,13 +499,28 @@ fn group_archive_written_and_read() {
         std::io::Read::read_to_string(&mut f, &mut buf).unwrap();
         got.push((f.name().to_string(), buf));
     }
-    assert_eq!(got, vec![("X.ttf".to_string(), "one".to_string()), ("X-2.ttf".to_string(), "two".to_string())]);
+    assert_eq!(
+        got,
+        vec![
+            ("X.ttf".to_string(), "one".to_string()),
+            ("X-2.ttf".to_string(), "two".to_string())
+        ]
+    );
     // The date in the archive is the file modification time, not the year 1980.
-    let year = zip.by_index(0).unwrap().last_modified().map(|d| d.year()).unwrap_or(0);
+    let year = zip
+        .by_index(0)
+        .unwrap()
+        .last_modified()
+        .map(|d| d.year())
+        .unwrap_or(0);
     assert!(year >= 2024, "год в архиве: {year}");
-    let f = std::fs::File::options().write(true).open(dir.join("a/X.ttf")).unwrap();
-    f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_709_210_096)).unwrap(); // 2024-02-29 12:34:56 UTC
-    // ZIP stores local time: the run's time zone is pinned to UTC.
+    let f = std::fs::File::options()
+        .write(true)
+        .open(dir.join("a/X.ttf"))
+        .unwrap();
+    f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_709_210_096))
+        .unwrap(); // 2024-02-29 12:34:56 UTC
+                   // ZIP stores local time: the run's time zone is pinned to UTC.
     std::env::set_var("TZ", "UTC");
     extern "C" {
         fn tzset();
@@ -408,9 +532,22 @@ fn group_archive_written_and_read() {
     qs::write_font_group_zip(&entries[..1], &dest3).unwrap();
     let mut z3 = zip::ZipArchive::new(std::fs::File::open(&dest3).unwrap()).unwrap();
     let d = z3.by_index(0).unwrap().last_modified().unwrap();
-    assert_eq!((d.year(), d.month(), d.day(), d.hour(), d.minute(), d.second()), (2024, 2, 29, 12, 34, 56));
+    assert_eq!(
+        (
+            d.year(),
+            d.month(),
+            d.day(),
+            d.hour(),
+            d.minute(),
+            d.second()
+        ),
+        (2024, 2, 29, 12, 34, 56)
+    );
     // A vanished file is an error, and nothing is left under the target name.
-    let bad = vec![("Y.ttf".to_string(), dir.join("нет.ttf").to_string_lossy().into_owned())];
+    let bad = vec![(
+        "Y.ttf".to_string(),
+        dir.join("нет.ttf").to_string_lossy().into_owned(),
+    )];
     let dest2 = dir.join("bad.zip");
     assert!(qs::write_font_group_zip(&bad, &dest2).is_err());
     assert!(!dest2.exists() && !dir.join("bad.zip.part").exists());

@@ -22,8 +22,14 @@ pub struct Pacer {
 impl Pacer {
     /// `max_fps` > 0 — render no more often than this; 0 — whenever the movie frames are ready.
     pub fn new(max_fps: f64, dt_cap: Duration) -> Self {
-        let period = (max_fps > 0.0 && max_fps.is_finite()).then(|| Duration::from_secs_f64(1.0 / max_fps));
-        Self { period, dt_cap: dt_cap.max(Duration::from_millis(1)), last: None, next: None }
+        let period =
+            (max_fps > 0.0 && max_fps.is_finite()).then(|| Duration::from_secs_f64(1.0 / max_fps));
+        Self {
+            period,
+            dt_cap: dt_cap.max(Duration::from_millis(1)),
+            last: None,
+            next: None,
+        }
     }
 
     pub fn period(&self) -> Option<Duration> {
@@ -33,10 +39,16 @@ impl Pacer {
     /// Move the clock to `now`. The first call gives dt = 0.
     pub fn advance(&mut self, now: Instant) -> Step {
         let step = match self.last {
-            None => Step { dt: Duration::ZERO, gap: None },
+            None => Step {
+                dt: Duration::ZERO,
+                gap: None,
+            },
             Some(last) => {
                 let wall = now.saturating_duration_since(last);
-                Step { dt: wall.min(self.dt_cap), gap: (wall > self.dt_cap).then_some(wall) }
+                Step {
+                    dt: wall.min(self.dt_cap),
+                    gap: (wall > self.dt_cap).then_some(wall),
+                }
             }
         };
         self.last = Some(now);
@@ -83,7 +95,13 @@ mod tests {
     fn first_step_is_zero_then_real_time() {
         let t0 = Instant::now();
         let mut p = Pacer::new(60.0, Duration::from_millis(100));
-        assert_eq!(p.advance(t0), Step { dt: Duration::ZERO, gap: None });
+        assert_eq!(
+            p.advance(t0),
+            Step {
+                dt: Duration::ZERO,
+                gap: None
+            }
+        );
         let s = p.advance(t0 + Duration::from_millis(16));
         assert_eq!(s.dt, Duration::from_millis(16));
         assert_eq!(s.gap, None);
@@ -95,10 +113,18 @@ mod tests {
         let mut p = Pacer::new(60.0, Duration::from_millis(100));
         p.advance(t0);
         let s = p.advance(t0 + Duration::from_millis(4355));
-        assert_eq!(s.dt, Duration::from_millis(100), "SIGSTOP на 4,4 с двигает ролик только на dt_cap");
+        assert_eq!(
+            s.dt,
+            Duration::from_millis(100),
+            "SIGSTOP на 4,4 с двигает ролик только на dt_cap"
+        );
         assert_eq!(s.gap, Some(Duration::from_millis(4355)));
         let s = p.advance(t0 + Duration::from_millis(4371));
-        assert_eq!((s.dt, s.gap), (Duration::from_millis(16), None), "после разрыва — обычный шаг");
+        assert_eq!(
+            (s.dt, s.gap),
+            (Duration::from_millis(16), None),
+            "после разрыва — обычный шаг"
+        );
     }
 
     #[test]
@@ -118,11 +144,17 @@ mod tests {
         p.rendered(t0);
         assert!(!p.due(t0 + Duration::from_millis(10), true));
         assert!(p.due(t0 + Duration::from_millis(20), false));
-        assert_eq!(p.next_wake(t0 + Duration::from_millis(5), Duration::ZERO), t0 + Duration::from_millis(20));
+        assert_eq!(
+            p.next_wake(t0 + Duration::from_millis(5), Duration::ZERO),
+            t0 + Duration::from_millis(20)
+        );
         // fell behind by a second: the next frame comes one period from "now", not a burst of catch-up frames
         let late = t0 + Duration::from_secs(1);
         p.rendered(late);
-        assert_eq!(p.next_wake(late, Duration::ZERO), late + Duration::from_millis(20));
+        assert_eq!(
+            p.next_wake(late, Duration::ZERO),
+            late + Duration::from_millis(20)
+        );
     }
 
     #[test]
@@ -131,7 +163,10 @@ mod tests {
         let p = Pacer::new(0.0, Duration::from_millis(100));
         assert!(!p.due(t0, false));
         assert!(p.due(t0, true));
-        assert_eq!(p.next_wake(t0, Duration::from_millis(41)), t0 + Duration::from_millis(41));
+        assert_eq!(
+            p.next_wake(t0, Duration::from_millis(41)),
+            t0 + Duration::from_millis(41)
+        );
         assert_eq!(Pacer::new(f64::NAN, Duration::ZERO).period(), None);
     }
 }

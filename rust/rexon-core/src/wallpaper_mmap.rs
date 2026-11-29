@@ -306,7 +306,10 @@ pub fn x11_desktop_plan() -> X11DesktopPlan {
             X11Property {
                 name: "_NET_WM_STATE",
                 kind: XA_ATOM,
-                values: X11_DESKTOP_STATES.iter().map(|a| X11Word::Atom(*a)).collect(),
+                values: X11_DESKTOP_STATES
+                    .iter()
+                    .map(|a| X11Word::Atom(*a))
+                    .collect(),
             },
             X11Property {
                 name: "_NET_WM_DESKTOP",
@@ -421,7 +424,8 @@ pub fn x11_client_message_bytes(window: u32, message_type: u32, data: [u32; 5]) 
 pub const X11_BACKGROUND_ONLY_CLASSES: [&str; 1] = ["csd-background"];
 
 /// Root properties by which file managers name their desktop window.
-pub const X11_ICONS_WINDOW_ROOT_PROPERTIES: [&str; 2] = ["CAJA_DESKTOP_WINDOW_ID", "NAUTILUS_DESKTOP_WINDOW_ID"];
+pub const X11_ICONS_WINDOW_ROOT_PROPERTIES: [&str; 2] =
+    ["CAJA_DESKTOP_WINDOW_ID", "NAUTILUS_DESKTOP_WINDOW_ID"];
 
 /// The source of a `_NET_RESTACK_WINDOW` request is a pager: a direct action
 /// that managers carry out without focus-stealing checks (EWMH).
@@ -477,7 +481,9 @@ pub fn x11_stack_role(facts: &X11ClientFacts, compositing: bool) -> X11StackRole
     if !facts.announced_icons && named(&X11_BACKGROUND_ONLY_CLASSES) {
         return X11StackRole::Background;
     }
-    X11StackRole::Icons { see_through: compositing && facts.depth == X11_ALPHA_DEPTH }
+    X11StackRole::Icons {
+        see_through: compositing && facts.depth == X11_ALPHA_DEPTH,
+    }
 }
 
 /// Where to restack the wallpaper window relative to the neighbor.
@@ -509,7 +515,9 @@ impl X11Restack {
 /// Recomputing after a fulfilled request gives `None`: on each check round
 /// only what is out of place gets restacked.
 pub fn x11_restack_goal(stack: &[(u32, X11StackRole)], own: u32) -> Option<X11Restack> {
-    let own_at = stack.iter().position(|(w, role)| *w == own && *role == X11StackRole::Own)?;
+    let own_at = stack
+        .iter()
+        .position(|(w, role)| *w == own && *role == X11StackRole::Own)?;
     let icons: Vec<(usize, bool)> = stack
         .iter()
         .enumerate()
@@ -518,7 +526,9 @@ pub fn x11_restack_goal(stack: &[(u32, X11StackRole)], own: u32) -> Option<X11Re
             _ => None,
         })
         .collect();
-    let background_top = stack.iter().rposition(|(_, role)| *role == X11StackRole::Background);
+    let background_top = stack
+        .iter()
+        .rposition(|(_, role)| *role == X11StackRole::Background);
     if icons.is_empty() {
         return match background_top {
             Some(bg) if own_at < bg => Some(X11Restack::Above(stack[bg].0)),
@@ -584,8 +594,11 @@ impl X11RestackTracker {
             self.tries = 0;
             return None;
         };
-        let layer: Vec<(u32, X11StackRole)> =
-            stack.iter().copied().filter(|(_, role)| *role != X11StackRole::Other).collect();
+        let layer: Vec<(u32, X11StackRole)> = stack
+            .iter()
+            .copied()
+            .filter(|(_, role)| *role != X11StackRole::Other)
+            .collect();
         let same = matches!(&self.last, Some((g, l)) if *g == goal && *l == layer);
         if !same {
             self.last = Some((goal, layer));
@@ -760,9 +773,7 @@ pub fn stream_qpa_platform(
 ) -> &'static str {
     match capture {
         StreamCapture::OwnFrames => OFFSCREEN_QPA_PLATFORM,
-        StreamCapture::RenderControl if !wayland_display.trim().is_empty() => {
-            WAYLAND_QPA_PLATFORM
-        }
+        StreamCapture::RenderControl if !wayland_display.trim().is_empty() => WAYLAND_QPA_PLATFORM,
         StreamCapture::RenderControl if !x_display.trim().is_empty() => XCB_QPA_PLATFORM,
         StreamCapture::RenderControl => OFFSCREEN_QPA_PLATFORM,
     }

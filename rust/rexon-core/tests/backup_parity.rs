@@ -56,7 +56,11 @@ fn relpath_and_safe_name_match_python() {
 fn is_plasma_and_expand_match_python() {
     let fx = fixture();
     for (xdg, want) in fx["is_plasma"].as_object().unwrap() {
-        assert_eq!(json!(is_plasma_desktop(xdg)), *want, "is_plasma_desktop({xdg})");
+        assert_eq!(
+            json!(is_plasma_desktop(xdg)),
+            *want,
+            "is_plasma_desktop({xdg})"
+        );
     }
     let home = fx["home"].as_str().unwrap();
     assert_eq!(json!(expand_tilde(PANEL_CONFIGS, home)), fx["expand_panel"]);
@@ -147,7 +151,10 @@ fn plasma_list_selectors_match_python() {
     // An empty set.
     let empty: Vec<PlasmaBackup> = Vec::new();
     let pe = &fx["plasma_empty"];
-    assert_eq!(serde_json::to_value(plasma_backups(&empty)).unwrap(), pe["get_backups"]);
+    assert_eq!(
+        serde_json::to_value(plasma_backups(&empty)).unwrap(),
+        pe["get_backups"]
+    );
     assert_eq!(
         serde_json::to_value(plasma_latest_backup(&empty)).unwrap(),
         pe["get_latest_backup"]
@@ -462,7 +469,10 @@ fn panel_message_samples() -> Vec<(&'static str, String)> {
         ("NONE_RESTORED", bk::msg_none_restored()),
         ("BACKUP_NOT_FOUND", bk::msg_backup_not_found()),
         ("PLASMASHELL_RESTARTED", bk::msg_plasmashell_restarted()),
-        ("PLASMASHELL_NOT_RESTARTED", bk::msg_plasmashell_not_restarted()),
+        (
+            "PLASMASHELL_NOT_RESTARTED",
+            bk::msg_plasmashell_not_restarted(),
+        ),
         ("backup_created", bk::msg_backup_created(3)),
         (
             "snapshot_not_found",
@@ -474,7 +484,10 @@ fn panel_message_samples() -> Vec<(&'static str, String)> {
         ),
         ("restored_items", bk::msg_restored_items(2)),
         ("transaction_restored", bk::msg_transaction_restored(1)),
-        ("snapshot_dir_missing", bk::msg_snapshot_dir_missing("/tmp/bk/nope")),
+        (
+            "snapshot_dir_missing",
+            bk::msg_snapshot_dir_missing("/tmp/bk/nope"),
+        ),
         ("restore_failed", bk::msg_restore_failed("swap failed")),
     ]
 }
@@ -499,7 +512,11 @@ fn panel_messages_russian_tail() {
     // turning into an empty space.
     // The date form comes from the translation catalog (`qt_settings::pretty_backup_ts`).
     let restored = bk::msg_restored_files(4, "20260730_010203");
-    assert!(restored.contains(&rexon_core::qt_settings::pretty_backup_ts("20260730_010203")));
+    assert!(
+        restored.contains(&rexon_core::qt_settings::pretty_backup_ts(
+            "20260730_010203"
+        ))
+    );
     assert!(restored.contains("30.07.2026") && !restored.contains("20260730_010203"));
     assert!(bk::msg_snapshot_not_found("мусор").contains("мусор"));
 }
@@ -522,8 +539,15 @@ fn english_panel_messages_have_no_russian() {
     assert_eq!(bk::msg_plasmashell_restarted(), "\nPanel restarted");
     assert!(bk::msg_plasmashell_not_restarted().starts_with("\nThe panel didn't restart"));
     let restored = bk::msg_restored_files(4, "20260730_010203");
-    assert!(restored.starts_with("Restored 4 files from the copy of "), "{restored}");
-    assert!(restored.ends_with(&rexon_core::qt_settings::pretty_backup_ts("20260730_010203")));
+    assert!(
+        restored.starts_with("Restored 4 files from the copy of "),
+        "{restored}"
+    );
+    assert!(
+        restored.ends_with(&rexon_core::qt_settings::pretty_backup_ts(
+            "20260730_010203"
+        ))
+    );
     assert_eq!(bk::msg_snapshot_not_found("мусор"), "Copy not found: мусор");
 }
 
@@ -532,9 +556,18 @@ fn english_panel_messages_have_no_russian() {
 fn russian_panel_messages_read_as_before() {
     let _lang = i18n_pin::ru();
     assert_eq!(bk::msg_backup_not_found(), "Резервная копия не найдена");
-    assert_eq!(bk::msg_nothing_to_backup(), "Копировать нечего: файлов настроек панели нет");
-    assert_eq!(bk::msg_no_plasma_backups(), "Сохранённых копий панели пока нет");
-    assert_eq!(bk::msg_none_restored(), "Не удалось восстановить ни одного файла");
+    assert_eq!(
+        bk::msg_nothing_to_backup(),
+        "Копировать нечего: файлов настроек панели нет"
+    );
+    assert_eq!(
+        bk::msg_no_plasma_backups(),
+        "Сохранённых копий панели пока нет"
+    );
+    assert_eq!(
+        bk::msg_none_restored(),
+        "Не удалось восстановить ни одного файла"
+    );
     assert_eq!(bk::msg_plasmashell_restarted(), "\nПанель перезапущена");
     assert_eq!(
         bk::msg_plasmashell_not_restarted(),
@@ -544,8 +577,14 @@ fn russian_panel_messages_read_as_before() {
     assert_eq!(bk::msg_backup_created(2), "Копия сохранена (2 файла)");
     assert_eq!(bk::msg_restored_items(21), "Восстановлено 21 элемент");
     assert_eq!(bk::msg_transaction_restored(5), "восстановлено 5 элементов");
-    assert_eq!(bk::msg_snapshot_dir_missing("/x"), "Папка с копией не найдена: /x");
-    assert_eq!(bk::msg_restore_failed("boom"), "Восстановление не удалось: boom");
+    assert_eq!(
+        bk::msg_snapshot_dir_missing("/x"),
+        "Папка с копией не найдена: /x"
+    );
+    assert_eq!(
+        bk::msg_restore_failed("boom"),
+        "Восстановление не удалось: boom"
+    );
     assert_eq!(
         bk::msg_restored_files(4, "20260730_010203"),
         format!(
@@ -553,7 +592,10 @@ fn russian_panel_messages_read_as_before() {
             rexon_core::qt_settings::pretty_backup_ts("20260730_010203")
         )
     );
-    assert_eq!(bk::msg_snapshot_not_found("мусор"), "Копия не найдена: мусор");
+    assert_eq!(
+        bk::msg_snapshot_not_found("мусор"),
+        "Копия не найдена: мусор"
+    );
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -573,9 +615,7 @@ fn make_tree(root: &Path, spec: &Value) {
         fs::create_dir_all(p.parent().unwrap()).unwrap();
         match node["kind"].as_str().unwrap() {
             "dir" => fs::create_dir_all(&p).unwrap(),
-            "link" => {
-                std::os::unix::fs::symlink(node["target"].as_str().unwrap(), &p).unwrap()
-            }
+            "link" => std::os::unix::fs::symlink(node["target"].as_str().unwrap(), &p).unwrap(),
             _ => fs::write(&p, node["text"].as_str().unwrap()).unwrap(),
         }
     }
@@ -633,8 +673,7 @@ fn transactional_restore_matches_python_on_real_configs() {
             let p = root.join(case["mutate_path"].as_str().unwrap());
             fs::create_dir_all(&p).unwrap();
             fs::write(p.join("занято"), "x").unwrap();
-            fs::set_permissions(&p, std::os::unix::fs::PermissionsExt::from_mode(0o500))
-                .unwrap();
+            fs::set_permissions(&p, std::os::unix::fs::PermissionsExt::from_mode(0o500)).unwrap();
         }
 
         let items: Vec<(String, String)> = pairs(&case["items"])
@@ -679,14 +718,10 @@ fn transactional_restore_matches_python_on_real_configs() {
         // restore the permissions, otherwise the tree cannot be captured and the directory cannot be removed
         if case["mutate"].as_str() == Some("lock_rollback") {
             let p = root.join(case["mutate_path"].as_str().unwrap());
-            let _ = fs::set_permissions(
-                &p,
-                std::os::unix::fs::PermissionsExt::from_mode(0o700),
-            );
+            let _ = fs::set_permissions(&p, std::os::unix::fs::PermissionsExt::from_mode(0o700));
         }
         let got = snap_tree(&root);
-        let want: BTreeMap<String, Value> =
-            serde_json::from_value(case["after"].clone()).unwrap();
+        let want: BTreeMap<String, Value> = serde_json::from_value(case["after"].clone()).unwrap();
         assert_eq!(got, want, "{name}: дерево после восстановления");
         let _ = fs::remove_dir_all(&root);
     }

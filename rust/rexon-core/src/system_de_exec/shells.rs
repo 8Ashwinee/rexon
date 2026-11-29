@@ -72,8 +72,11 @@ fn config_refused(path: &str, why: &str) -> String {
 }
 
 fn shell_not_set_up(shell: &str, wm: &str) -> String {
-    // TRANSLATORS: %1 is a desktop shell, %2 a compositor.
-    trf("%1 isn't set up for %2 yet — install it first.", &[&shell, &wm])
+    trf(
+        // TRANSLATORS: %1 is a desktop shell, %2 a compositor.
+        "%1 isn't set up for %2 yet — install it first.",
+        &[&shell, &wm],
+    )
 }
 
 fn marker_failed(why: &str) -> String {
@@ -146,8 +149,14 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
 
     /// Install the missing shell packages with the product's common plan.
     fn shell_pkg_install(&self, family: PkgFamily, packages: &[String]) -> Step<()> {
-        let ip = plan::install_plan(family, packages, false, None, self.sys.pkg_helper_available())
-            .map_err(Stop::Failed)?;
+        let ip = plan::install_plan(
+            family,
+            packages,
+            false,
+            None,
+            self.sys.pkg_helper_available(),
+        )
+        .map_err(Stop::Failed)?;
         if let Some((ok, msg)) = ip.early_result {
             return if ok { Ok(()) } else { Err(Stop::Failed(msg)) };
         }
@@ -162,9 +171,14 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                 // without it (or if the step is not root) the old plan command is used.
                 let session = (*id == plan::RunStepId::PkgInstall
                     && cmd.argv.first().map(String::as_str) == Some("pkexec"))
-                .then(|| PrivOp::PkgInstall { family, packages: packages.to_vec(), source: PkgSource::Shell })
+                .then(|| PrivOp::PkgInstall {
+                    family,
+                    packages: packages.to_vec(),
+                    source: PkgSource::Shell,
+                })
                 .and_then(|op| self.io.run_priv(&op, &[], None));
-                let r = session.unwrap_or_else(|| self.io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c));
+                let r =
+                    session.unwrap_or_else(|| self.io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c));
                 if r.rc() == Some(0) {
                     continue;
                 }
@@ -221,19 +235,35 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             .map(|p| p.to_string())
             .collect();
         if !missing.is_empty() {
-            self.emit("install", &installing_packages(&missing.join(" ")), Some(0.10));
+            self.emit(
+                "install",
+                &installing_packages(&missing.join(" ")),
+                Some(0.10),
+            );
             self.shell_pkg_install(family, &missing)?;
         }
         self.set_cancellable(false);
 
         self.emit("config", &adding_autostart(shell.label(), name), Some(0.85));
-        if let sb::EnablePlan::Write { path, content, created } = edit {
-            let before = if created { None } else { self.io.read_text(&path) };
+        if let sb::EnablePlan::Write {
+            path,
+            content,
+            created,
+        } = edit
+        {
+            let before = if created {
+                None
+            } else {
+                self.io.read_text(&path)
+            };
             let was_valid = match &before {
                 Some(_) => self.wm_config_valid(wm, &path),
                 None => None,
             };
-            if let Some(dir) = std::path::Path::new(&path).parent().and_then(|d| d.to_str()) {
+            if let Some(dir) = std::path::Path::new(&path)
+                .parent()
+                .and_then(|d| d.to_str())
+            {
                 self.io
                     .make_dirs(dir)
                     .map_err(|e| Stop::Failed(config_write_failed(&path, &e)))?;
@@ -327,7 +357,11 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
 
         // Packages first: a refused password changes nothing.
         if !packages.is_empty() {
-            self.emit("remove", &removing_packages(&packages.join(" ")), Some(0.10));
+            self.emit(
+                "remove",
+                &removing_packages(&packages.join(" ")),
+                Some(0.10),
+            );
             let (ok, message) = self.pkg_remove(family, &packages)?;
             if !ok {
                 return Err(Stop::Failed(message));
@@ -335,7 +369,11 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         }
         self.set_cancellable(false);
 
-        self.emit("config", &removing_autostart(shell.label(), name), Some(0.85));
+        self.emit(
+            "config",
+            &removing_autostart(shell.label(), name),
+            Some(0.85),
+        );
         let marker = sb::marker_path(wm, shell, &home, self.state_home().as_deref());
         let was_on = self.io.is_file(&marker);
         if was_on {
@@ -414,14 +452,19 @@ mod tests {
         }));
         for b in ["niri", "sway", "noctalia", "dms"] {
             if b == "noctalia" || b == "dms" {
-                if installed.iter().any(|p| p.starts_with(if b == "dms" { "dms-shell" } else { b })) {
+                if installed
+                    .iter()
+                    .any(|p| p.starts_with(if b == "dms" { "dms-shell" } else { b }))
+                {
                     io.bins.insert(b.to_string());
                 }
             } else {
                 io.bins.insert(b.to_string());
             }
         }
-        io.files.borrow_mut().insert(NIRI_CFG.to_string(), NIRI_TEXT.to_string());
+        io.files
+            .borrow_mut()
+            .insert(NIRI_CFG.to_string(), NIRI_TEXT.to_string());
         io
     }
 
@@ -443,7 +486,11 @@ mod tests {
         assert!(outcome.ok, "{outcome:?}");
         let runs = io.runs();
         let pkexec: Vec<_> = runs.iter().filter(|r| r.starts_with("pkexec")).collect();
-        assert_eq!(pkexec, vec!["pkexec pacman -S --needed --noconfirm noctalia"], "{runs:#?}");
+        assert_eq!(
+            pkexec,
+            vec!["pkexec pacman -S --needed --noconfirm noctalia"],
+            "{runs:#?}"
+        );
         assert!(!runs.iter().any(|r| r.contains("systemctl")), "{runs:#?}");
         let text = io.files.borrow().get(NIRI_CFG).cloned().unwrap();
         assert!(text.starts_with(NIRI_TEXT), "{text}");
@@ -466,9 +513,18 @@ mod tests {
         io.session = Some(out(0, "", ""));
         let (ex, _rec) = exec(&io);
         assert!(ex.shell_install("niri", DesktopShell::Noctalia).ok);
-        assert!(!io.runs().iter().any(|r| r.starts_with("pkexec")), "{:#?}", io.runs());
+        assert!(
+            !io.runs().iter().any(|r| r.starts_with("pkexec")),
+            "{:#?}",
+            io.runs()
+        );
         let ops = io.priv_ops.borrow();
-        let [PrivOp::PkgInstall { family: PkgFamily::Arch, packages, source: PkgSource::Shell }] = ops.as_slice() else {
+        let [PrivOp::PkgInstall {
+            family: PkgFamily::Arch,
+            packages,
+            source: PkgSource::Shell,
+        }] = ops.as_slice()
+        else {
             panic!("{ops:?}");
         };
         assert_eq!(packages, &vec!["noctalia".to_string()]);
@@ -486,7 +542,11 @@ mod tests {
         let io = machine(&["noctalia"]);
         let (ex, _rec) = exec(&io);
         assert!(ex.shell_install("niri", DesktopShell::Noctalia).ok);
-        assert!(!io.runs().iter().any(|r| r.starts_with("pkexec")), "{:#?}", io.runs());
+        assert!(
+            !io.runs().iter().any(|r| r.starts_with("pkexec")),
+            "{:#?}",
+            io.runs()
+        );
     }
 
     /// DMS under sway: refusal BEFORE the password and before writing files.
@@ -497,7 +557,13 @@ mod tests {
         let (ex, _rec) = exec(&io);
         let outcome = ex.shell_install("sway", DesktopShell::DankMaterialShell);
         assert!(!outcome.ok);
-        assert!(outcome.message.contains("only together with niri or Hyprland"), "{}", outcome.message);
+        assert!(
+            outcome
+                .message
+                .contains("only together with niri or Hyprland"),
+            "{}",
+            outcome.message
+        );
         assert!(io.index_of("write").is_none());
         assert!(!io.runs().iter().any(|r| r.starts_with("pkexec")));
     }
@@ -523,9 +589,15 @@ mod tests {
             match a.as_slice() {
                 ["pacman", "-Q", "noctalia"] => out(0, "noctalia 5.2\n", ""),
                 // Before the edit the config is valid, after it, not.
-                ["niri", "validate", "--config", _] => {
-                    out(if VALIDATED.fetch_add(1, Ordering::SeqCst) == 0 { 0 } else { 1 }, "", "")
-                }
+                ["niri", "validate", "--config", _] => out(
+                    if VALIDATED.fetch_add(1, Ordering::SeqCst) == 0 {
+                        0
+                    } else {
+                        1
+                    },
+                    "",
+                    "",
+                ),
                 _ => healthy(argv),
             }
         }));
@@ -533,11 +605,16 @@ mod tests {
         let mut io = io;
         io.bins.insert("niri".into());
         io.bins.insert("noctalia".into());
-        io.files.borrow_mut().insert(NIRI_CFG.to_string(), NIRI_TEXT.to_string());
+        io.files
+            .borrow_mut()
+            .insert(NIRI_CFG.to_string(), NIRI_TEXT.to_string());
         let (ex, _rec) = exec(&io);
         let outcome = ex.shell_install("niri", DesktopShell::Noctalia);
         assert!(!outcome.ok, "{outcome:?}");
-        assert_eq!(io.files.borrow().get(NIRI_CFG).map(String::as_str), Some(NIRI_TEXT));
+        assert_eq!(
+            io.files.borrow().get(NIRI_CFG).map(String::as_str),
+            Some(NIRI_TEXT)
+        );
     }
 
     /// Full circle: install → switch → «Switch» on the desktop itself → remove.
@@ -553,7 +630,11 @@ mod tests {
 
         // We are in sway → the usual desktop switch, but with the mark.
         let r = ex.shell_switch("niri", DesktopShell::Noctalia, "sway");
-        assert!(io.files.borrow().contains_key(MARKER), "{r:?} {:#?}", io.calls.borrow());
+        assert!(
+            io.files.borrow().contains_key(MARKER),
+            "{r:?} {:#?}",
+            io.calls.borrow()
+        );
 
         // The plain «Switch» on niri removes the mark.
         let _ = ex.switch_de("niri", "sway");
@@ -565,9 +646,16 @@ mod tests {
 
         let outcome = ex.shell_remove("niri", DesktopShell::Noctalia, "niri");
         assert!(outcome.ok, "{outcome:?}");
-        assert_eq!(io.files.borrow().get(NIRI_CFG).map(String::as_str), Some(NIRI_TEXT));
+        assert_eq!(
+            io.files.borrow().get(NIRI_CFG).map(String::as_str),
+            Some(NIRI_TEXT)
+        );
         assert!(!io.files.borrow().contains_key(MARKER));
-        let removes: Vec<_> = io.runs().into_iter().filter(|r| r.contains("-Rns")).collect();
+        let removes: Vec<_> = io
+            .runs()
+            .into_iter()
+            .filter(|r| r.contains("-Rns"))
+            .collect();
         assert_eq!(removes.len(), 1, "{:#?}", io.runs());
         assert!(removes[0].ends_with("noctalia"), "{removes:?}");
     }
@@ -578,13 +666,19 @@ mod tests {
     fn remove_keeps_package_used_by_another_desktop() {
         let io = machine(&["noctalia"]);
         let sway_cfg = "/home/t/.config/sway/config";
-        io.files.borrow_mut().insert(sway_cfg.to_string(), "bindsym $mod+q kill\n".to_string());
+        io.files
+            .borrow_mut()
+            .insert(sway_cfg.to_string(), "bindsym $mod+q kill\n".to_string());
         let (ex, _rec) = exec(&io);
         assert!(ex.shell_install("niri", DesktopShell::Noctalia).ok);
         assert!(ex.shell_install("sway", DesktopShell::Noctalia).ok);
         let sway_with = io.files.borrow().get(sway_cfg).cloned().unwrap();
         assert!(ex.shell_remove("niri", DesktopShell::Noctalia, "kde").ok);
-        assert!(!io.runs().iter().any(|r| r.contains("-Rns")), "{:#?}", io.runs());
+        assert!(
+            !io.runs().iter().any(|r| r.contains("-Rns")),
+            "{:#?}",
+            io.runs()
+        );
         assert_eq!(io.files.borrow().get(sway_cfg), Some(&sway_with));
     }
 
@@ -593,7 +687,9 @@ mod tests {
     #[test]
     fn sway_file_created_by_us_is_deleted_on_remove() {
         let io = machine(&["noctalia"]);
-        io.files.borrow_mut().insert("/etc/sway/config".to_string(), "# system\n".to_string());
+        io.files
+            .borrow_mut()
+            .insert("/etc/sway/config".to_string(), "# system\n".to_string());
         let path = "/home/t/.config/sway/config";
         let (ex, _rec) = exec(&io);
         assert!(ex.shell_install("sway", DesktopShell::Noctalia).ok);

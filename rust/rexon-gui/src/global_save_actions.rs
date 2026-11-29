@@ -82,7 +82,9 @@ impl qobject::GlobalSaveActions {
     }
 
     fn save(&self, request: &QString) -> QString {
-        QString::from(&serde_json::to_string(&gs::live_save(&request.to_string())).unwrap_or_default())
+        QString::from(
+            &serde_json::to_string(&gs::live_save(&request.to_string())).unwrap_or_default(),
+        )
     }
 
     fn take_screenshot(self: Pin<&mut Self>) {
@@ -93,7 +95,9 @@ impl qobject::GlobalSaveActions {
                 Err(e) => (String::new(), e),
             };
             let _ = handle.queue(move |mut object| {
-                object.as_mut().screenshot_ready(QString::from(&path), QString::from(&error));
+                object
+                    .as_mut()
+                    .screenshot_ready(QString::from(&path), QString::from(&error));
             });
         });
     }

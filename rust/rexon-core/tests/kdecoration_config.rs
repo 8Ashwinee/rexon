@@ -14,11 +14,16 @@ mod i18n_pin;
 const SVG_LIBRARY: &str = "org.kde.kwin.aurorae.v2";
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("golden/kdecoration_config_cases.json")).expect("эталон читается")
+    serde_json::from_str(include_str!("golden/kdecoration_config_cases.json"))
+        .expect("эталон читается")
 }
 
 fn strings(v: &Value) -> Vec<String> {
-    v.as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect()
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s.as_str().unwrap().to_string())
+        .collect()
 }
 
 fn target_of(g: &Value, c: &Value) -> Option<kd::ConfigTarget> {
@@ -55,7 +60,9 @@ fn kcm_plugin_is_looked_up_in_both_namespaces() {
     let g = golden();
     let files = strings(&g["files"]);
     for c in g["kcm_plugin"].as_array().unwrap() {
-        let got = kd::kcm_plugin(c["kcm"].as_str().unwrap(), &strings(&c["dirs"]), &|p| files.iter().any(|f| f == p));
+        let got = kd::kcm_plugin(c["kcm"].as_str().unwrap(), &strings(&c["dirs"]), &|p| {
+            files.iter().any(|f| f == p)
+        });
         assert_eq!(got.as_deref(), c["want"].as_str(), "{}", c["name"]);
     }
 }
@@ -93,7 +100,11 @@ fn button_opens_what_kde_opens_or_says_why_not() {
             // Cannot be pressed — the reason must be stated; can be — it is stated
             // what will open.
             assert!(!b.tooltip.is_empty(), "{name}: нет подсказки");
-            assert!(b.tooltip.chars().any(|ch| ('а'..='я').contains(&ch)), "{name}: подсказка не переведена: {}", b.tooltip);
+            assert!(
+                b.tooltip.chars().any(|ch| ('а'..='я').contains(&ch)),
+                "{name}: подсказка не переведена: {}",
+                b.tooltip
+            );
         }
     }
 }
@@ -106,12 +117,23 @@ fn script_is_the_data_file_and_calls_kwin_configure() {
     // There are exactly as many arguments after `--` as the button puts.
     assert!(kd::CONFIG_SCRIPT.contains("arguments.length - 4"));
     let dir = std::env::temp_dir().join(format!("rexon-kdeco-config-{}", std::process::id()));
-    let script = dir.join(kd::CONFIG_SCRIPT_NAME).to_string_lossy().into_owned();
-    let argv = vec!["qml".to_string(), "-a".into(), "widget".into(), script.clone()];
+    let script = dir
+        .join(kd::CONFIG_SCRIPT_NAME)
+        .to_string_lossy()
+        .into_owned();
+    let argv = vec![
+        "qml".to_string(),
+        "-a".into(),
+        "widget".into(),
+        script.clone(),
+    ];
     assert!(kd::ensure_config_script(&argv));
     assert_eq!(std::fs::read_to_string(&script).unwrap(), kd::CONFIG_SCRIPT);
     // A button without a script (kcmshell6) writes nothing.
-    assert!(kd::ensure_config_script(&["kcmshell6".to_string(), "kcm_kwindecoration".to_string()]));
+    assert!(kd::ensure_config_script(&[
+        "kcmshell6".to_string(),
+        "kcm_kwindecoration".to_string()
+    ]));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -124,9 +146,15 @@ fn live_breeze_dialog_opens_and_exits_on_close() {
     let is_file = |p: &str| std::path::Path::new(p).is_file();
     let path = std::env::var("PATH").ok();
     let have = |p: &str| rexon_core::utils::which(p, path.as_deref()).is_some();
-    let breeze_kcm = kd::kcm_plugin("kcm_breezedecoration", &["/usr/lib/qt6/plugins".to_string()], &is_file);
+    let breeze_kcm = kd::kcm_plugin(
+        "kcm_breezedecoration",
+        &["/usr/lib/qt6/plugins".to_string()],
+        &is_file,
+    );
     let Some(runner) = kd::shot_runner(&is_file).filter(|_| breeze_kcm.is_some()) else {
-        println!("НЕ ПРОВЕРЕНО: нет запускателя qml Qt6, модуля превью KWin или модуля настроек Breeze");
+        println!(
+            "НЕ ПРОВЕРЕНО: нет запускателя qml Qt6, модуля превью KWin или модуля настроек Breeze"
+        );
         return;
     };
     if !(have("Xvfb") && have("dbus-run-session") && have("xdotool")) {
@@ -142,7 +170,10 @@ fn live_breeze_dialog_opens_and_exits_on_close() {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&rt, std::fs::Permissions::from_mode(0o700)).unwrap();
     }
-    let script = dir.join(kd::CONFIG_SCRIPT_NAME).to_string_lossy().into_owned();
+    let script = dir
+        .join(kd::CONFIG_SCRIPT_NAME)
+        .to_string_lossy()
+        .into_owned();
     let target = kd::ConfigTarget {
         library: "org.kde.breeze".into(),
         theme: "Breeze".into(),
@@ -150,13 +181,25 @@ fn live_breeze_dialog_opens_and_exits_on_close() {
         kcmodule: "kcm_breezedecoration".into(),
         caption: "RexonBreezeProbe".into(),
     };
-    let facts = kd::ConfigFacts { plasma: true, runner: Some(runner), kcm: breeze_kcm, kcmshell: false };
+    let facts = kd::ConfigFacts {
+        plasma: true,
+        runner: Some(runner),
+        kcm: breeze_kcm,
+        kcmshell: false,
+    };
     let b = kd::config_button(Some(&target), &facts, &script);
     assert!(b.enabled && kd::ensure_config_script(&b.argv));
     // Everything is our own: display, HOME, session directory, bus — the live session is not touched.
     let display = format!(":{}", 150 + std::process::id() % 40);
     let mut xvfb = Command::new("Xvfb")
-        .args([display.as_str(), "-screen", "0", "1024x768x24", "-nolisten", "tcp"])
+        .args([
+            display.as_str(),
+            "-screen",
+            "0",
+            "1024x768x24",
+            "-nolisten",
+            "tcp",
+        ])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -173,7 +216,12 @@ fn live_breeze_dialog_opens_and_exits_on_close() {
          xdotool windowfocus $W; sleep 0.3; xdotool key Escape; \
          for i in $(seq 1 40); do kill -0 $Q 2>/dev/null || break; sleep 0.25; done; \
          kill -0 $Q 2>/dev/null && {{ kill $Q; exit 13; }}; wait $Q",
-        argv = b.argv.iter().map(|a| format!("'{a}'")).collect::<Vec<_>>().join(" ")
+        argv = b
+            .argv
+            .iter()
+            .map(|a| format!("'{a}'"))
+            .collect::<Vec<_>>()
+            .join(" ")
     );
     let started = Instant::now();
     let status = Command::new("dbus-run-session")
@@ -191,5 +239,9 @@ fn live_breeze_dialog_opens_and_exits_on_close() {
     let _ = xvfb.wait();
     let _ = std::fs::remove_dir_all(&dir);
     assert!(started.elapsed() < Duration::from_secs(40));
-    assert_eq!(status.code(), Some(0), "11 — окна нет, 12 — процесс умер сразу, 13 — не завершился после закрытия");
+    assert_eq!(
+        status.code(),
+        Some(0),
+        "11 — окна нет, 12 — процесс умер сразу, 13 — не завершился после закрытия"
+    );
 }

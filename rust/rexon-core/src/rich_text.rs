@@ -37,19 +37,80 @@ use crate::i18n::tr;
 /// Tags kept as they are (lower case). Everything else is either dropped
 /// with its content ([`DROPPED_WITH_CONTENT`]) or shown as text.
 pub const ALLOWED: &[&str] = &[
-    "a", "b", "strong", "i", "em", "u", "s", "strike", "del", "code", "tt", "kbd", "pre", "br", "p", "div",
-    "span", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "hr", "sub", "sup", "small",
-    "big", "font", "center", "table", "thead", "tbody", "tr", "td", "th", "dl", "dt", "dd",
+    "a",
+    "b",
+    "strong",
+    "i",
+    "em",
+    "u",
+    "s",
+    "strike",
+    "del",
+    "code",
+    "tt",
+    "kbd",
+    "pre",
+    "br",
+    "p",
+    "div",
+    "span",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "ul",
+    "ol",
+    "li",
+    "blockquote",
+    "hr",
+    "sub",
+    "sup",
+    "small",
+    "big",
+    "font",
+    "center",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "td",
+    "th",
+    "dl",
+    "dt",
+    "dd",
 ];
 
 /// Tags removed together with everything inside them.
-pub const DROPPED_WITH_CONTENT: &[&str] =
-    &["script", "style", "iframe", "object", "embed", "applet", "noscript", "template", "svg", "math", "form", "select", "textarea", "head", "title"];
+pub const DROPPED_WITH_CONTENT: &[&str] = &[
+    "script", "style", "iframe", "object", "embed", "applet", "noscript", "template", "svg",
+    "math", "form", "select", "textarea", "head", "title",
+];
 
 /// Tags that start a new line by themselves (a Markdown line ends there).
 const BLOCK: &[&str] = &[
-    "br", "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "hr", "pre", "table", "tr",
-    "center", "dl", "dt", "dd",
+    "br",
+    "p",
+    "div",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "ul",
+    "ol",
+    "li",
+    "blockquote",
+    "hr",
+    "pre",
+    "table",
+    "tr",
+    "center",
+    "dl",
+    "dt",
+    "dd",
 ];
 
 /// Link schemes that may stay in a description.
@@ -58,7 +119,11 @@ const SAFE_SCHEMES: &[&str] = &["http://", "https://", "mailto:"];
 /// A piece of the description: a tag (raw text, lower-case name, closing?) or text.
 #[derive(Debug, Clone, PartialEq)]
 enum Tok {
-    Tag { raw: String, name: String, close: bool },
+    Tag {
+        raw: String,
+        name: String,
+        close: bool,
+    },
     Text(String),
 }
 
@@ -69,7 +134,10 @@ fn tokenize(src: &str) -> Vec<Tok> {
     let mut text_from = 0;
     let mut i = 0;
     while i < b.len() {
-        if b[i] == b'<' && i + 1 < b.len() && (b[i + 1].is_ascii_alphabetic() || b[i + 1] == b'/' || b[i + 1] == b'!') {
+        if b[i] == b'<'
+            && i + 1 < b.len()
+            && (b[i + 1].is_ascii_alphabetic() || b[i + 1] == b'/' || b[i + 1] == b'!')
+        {
             if let Some(rel) = src[i..].find('>') {
                 if i > text_from {
                     out.push(Tok::Text(src[text_from..i].to_string()));
@@ -83,7 +151,11 @@ fn tokenize(src: &str) -> Vec<Tok> {
                     .take_while(|c| c.is_ascii_alphanumeric() || *c == '!' || *c == '-')
                     .collect::<String>()
                     .to_ascii_lowercase();
-                out.push(Tok::Tag { raw: raw.to_string(), name, close });
+                out.push(Tok::Tag {
+                    raw: raw.to_string(),
+                    name,
+                    close,
+                });
                 i += rel + 1;
                 text_from = i;
                 continue;
@@ -113,7 +185,10 @@ fn attr(raw: &str, name: &str) -> Option<String> {
         let v = raw[vstart..].trim_start();
         let value = match v.chars().next() {
             Some(q @ ('"' | '\'')) => v[1..].split(q).next().unwrap_or(""),
-            _ => v.split(|c: char| c.is_ascii_whitespace() || c == '>').next().unwrap_or(""),
+            _ => v
+                .split(|c: char| c.is_ascii_whitespace() || c == '>')
+                .next()
+                .unwrap_or(""),
         };
         return Some(crate::translator::html_unescape(value.trim()));
     }
@@ -126,14 +201,20 @@ fn escape_text(s: &str) -> String {
 }
 
 fn escape_attr(s: &str) -> String {
-    s.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;").replace('>', "&gt;")
+    s.replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 /// A link address that may stay, or `None`.
 pub fn safe_href(href: &str) -> Option<String> {
     let h = href.trim();
     let low = h.to_ascii_lowercase();
-    SAFE_SCHEMES.iter().any(|s| low.starts_with(s)).then(|| h.to_string())
+    SAFE_SCHEMES
+        .iter()
+        .any(|s| low.starts_with(s))
+        .then(|| h.to_string())
 }
 
 /// «🖼 picture ↗»-style link instead of a network picture.
@@ -146,7 +227,11 @@ fn picture_link(src: &str, alt: &str) -> String {
         alt.trim().to_string()
     };
     match safe_href(src) {
-        Some(h) => format!("🖼 <a href=\"{}\">{}</a>", escape_attr(&h), escape_text(&label)),
+        Some(h) => format!(
+            "🖼 <a href=\"{}\">{}</a>",
+            escape_attr(&h),
+            escape_text(&label)
+        ),
         None => String::new(),
     }
 }
@@ -193,14 +278,20 @@ fn sanitize(tokens: Vec<Tok>) -> Vec<Tok> {
                             Some(h) => format!("<a href=\"{}\">", escape_attr(&h)),
                             None => "<a>".to_string(),
                         },
-                        "font" => match attr(&raw, "color").filter(|c| c.chars().all(|c| c.is_ascii_alphanumeric() || c == '#')) {
+                        "font" => match attr(&raw, "color")
+                            .filter(|c| c.chars().all(|c| c.is_ascii_alphanumeric() || c == '#'))
+                        {
                             Some(c) => format!("<font color=\"{c}\">"),
                             None => "<font>".to_string(),
                         },
                         _ => format!("<{name}>"),
                     }
                 };
-                out.push(Tok::Tag { raw: clean, name, close });
+                out.push(Tok::Tag {
+                    raw: clean,
+                    name,
+                    close,
+                });
             }
         }
     }
@@ -215,7 +306,9 @@ fn inline_md(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     loop {
-        let code = rest.find('`').and_then(|a| rest[a + 1..].find('`').map(|rel| (a, a + 1 + rel)));
+        let code = rest
+            .find('`')
+            .and_then(|a| rest[a + 1..].find('`').map(|rel| (a, a + 1 + rel)));
         match code {
             Some((a, b)) if b > a + 1 => {
                 out.push_str(&inline_plain(&rest[..a]));
@@ -234,7 +327,11 @@ fn inline_md(text: &str) -> String {
 
 fn inline_plain(text: &str) -> String {
     let mut s = md_links(text);
-    for (mark, open, close) in [("**", "<b>", "</b>"), ("__", "<b>", "</b>"), ("~~", "<s>", "</s>")] {
+    for (mark, open, close) in [
+        ("**", "<b>", "</b>"),
+        ("__", "<b>", "</b>"),
+        ("~~", "<s>", "</s>"),
+    ] {
         s = md_pair(&s, mark, open, close);
     }
     md_pair(&s, "*", "<i>", "</i>")
@@ -247,7 +344,9 @@ fn md_pair(s: &str, mark: &str, open: &str, close: &str) -> String {
     let mut rest = s;
     while let Some(a) = rest.find(mark) {
         let body_from = a + mark.len();
-        let Some(rel) = rest[body_from..].find(mark) else { break };
+        let Some(rel) = rest[body_from..].find(mark) else {
+            break;
+        };
         let body = &rest[body_from..body_from + rel];
         let ok = !body.is_empty()
             && !body.starts_with(char::is_whitespace)
@@ -276,10 +375,14 @@ fn md_links(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
     while let Some(a) = rest.find('[') {
-        let Some(mid_rel) = rest[a..].find("](") else { break };
+        let Some(mid_rel) = rest[a..].find("](") else {
+            break;
+        };
         let mid = a + mid_rel;
         let label = &rest[a + 1..mid];
-        let Some(end_rel) = rest[mid + 2..].find(')') else { break };
+        let Some(end_rel) = rest[mid + 2..].find(')') else {
+            break;
+        };
         let url = &rest[mid + 2..mid + 2 + end_rel];
         if label.contains('[') || url.contains(char::is_whitespace) || url.is_empty() {
             out.push_str(&rest[..a + 1]);
@@ -326,7 +429,11 @@ fn line_kind(first: &str) -> (LineKind, usize) {
         return (LineKind::Heading(hashes), lead + hashes + 1);
     }
     let compact: String = t.chars().filter(|c| !c.is_whitespace()).collect();
-    if compact.len() >= 3 && (compact.chars().all(|c| c == '-') || compact.chars().all(|c| c == '*') || compact.chars().all(|c| c == '_')) {
+    if compact.len() >= 3
+        && (compact.chars().all(|c| c == '-')
+            || compact.chars().all(|c| c == '*')
+            || compact.chars().all(|c| c == '_'))
+    {
         return (LineKind::Rule, first.len());
     }
     for m in ["- ", "* ", "+ ", "• "] {
@@ -335,7 +442,8 @@ fn line_kind(first: &str) -> (LineKind, usize) {
         }
     }
     let digits = t.bytes().take_while(|b| b.is_ascii_digit()).count();
-    if digits > 0 && digits <= 3 && (t[digits..].starts_with(". ") || t[digits..].starts_with(") ")) {
+    if digits > 0 && digits <= 3 && (t[digits..].starts_with(". ") || t[digits..].starts_with(") "))
+    {
         return (LineKind::Numbered, lead + digits + 2);
     }
     if t.starts_with("&gt; ") {
@@ -365,14 +473,30 @@ fn split_lines(tokens: Vec<Tok>, newlines: bool) -> Vec<Line> {
     for t in tokens {
         match &t {
             Tok::Tag { name, close, .. } if name == "pre" => {
-                pre = if *close { pre.saturating_sub(1) } else { pre + 1 };
-                lines.push(Line { toks: std::mem::take(&mut cur), end: Some(t), soft: false });
+                pre = if *close {
+                    pre.saturating_sub(1)
+                } else {
+                    pre + 1
+                };
+                lines.push(Line {
+                    toks: std::mem::take(&mut cur),
+                    end: Some(t),
+                    soft: false,
+                });
             }
             Tok::Tag { name, .. } if pre == 0 && name == "br" => {
-                lines.push(Line { toks: std::mem::take(&mut cur), end: Some(t), soft: true });
+                lines.push(Line {
+                    toks: std::mem::take(&mut cur),
+                    end: Some(t),
+                    soft: true,
+                });
             }
             Tok::Tag { name, .. } if pre == 0 && BLOCK.contains(&name.as_str()) => {
-                lines.push(Line { toks: std::mem::take(&mut cur), end: Some(t), soft: false });
+                lines.push(Line {
+                    toks: std::mem::take(&mut cur),
+                    end: Some(t),
+                    soft: false,
+                });
             }
             Tok::Text(s) if pre == 0 && newlines && s.contains('\n') => {
                 let parts: Vec<&str> = s.split('\n').collect();
@@ -382,15 +506,27 @@ fn split_lines(tokens: Vec<Tok>, newlines: bool) -> Vec<Line> {
                         cur.push(Tok::Text(part.to_string()));
                     }
                     if k + 1 < parts.len() {
-                        let br = Tok::Tag { raw: "<br>".into(), name: "br".into(), close: false };
-                        lines.push(Line { toks: std::mem::take(&mut cur), end: Some(br), soft: true });
+                        let br = Tok::Tag {
+                            raw: "<br>".into(),
+                            name: "br".into(),
+                            close: false,
+                        };
+                        lines.push(Line {
+                            toks: std::mem::take(&mut cur),
+                            end: Some(br),
+                            soft: true,
+                        });
                     }
                 }
             }
             _ => cur.push(t),
         }
     }
-    lines.push(Line { toks: cur, end: None, soft: false });
+    lines.push(Line {
+        toks: cur,
+        end: None,
+        soft: false,
+    });
     lines
 }
 
@@ -400,7 +536,11 @@ fn render(toks: &[Tok], code: &mut usize, md: bool) -> String {
         match t {
             Tok::Tag { raw, name, close } => {
                 if name == "code" || name == "tt" || name == "kbd" {
-                    *code = if *close { code.saturating_sub(1) } else { *code + 1 };
+                    *code = if *close {
+                        code.saturating_sub(1)
+                    } else {
+                        *code + 1
+                    };
                 }
                 out.push_str(raw);
             }
@@ -442,7 +582,10 @@ fn markdown(tokens: Vec<Tok>, newlines: bool) -> String {
         let (kind, cut) = if in_pre {
             (LineKind::Plain, 0)
         } else {
-            first_text.as_deref().map(line_kind).unwrap_or((LineKind::Plain, 0))
+            first_text
+                .as_deref()
+                .map(line_kind)
+                .unwrap_or((LineKind::Plain, 0))
         };
         let end_raw = line.end.as_ref().map(|t| match t {
             Tok::Tag { raw, .. } => raw.clone(),
@@ -450,7 +593,11 @@ fn markdown(tokens: Vec<Tok>, newlines: bool) -> String {
         });
         if let Some(Tok::Tag { name, close, .. }) = &line.end {
             if name == "pre" {
-                pre_depth = if *close { pre_depth.saturating_sub(1) } else { pre_depth + 1 };
+                pre_depth = if *close {
+                    pre_depth.saturating_sub(1)
+                } else {
+                    pre_depth + 1
+                };
             }
         }
         if kind == LineKind::Fence {
@@ -470,7 +617,10 @@ fn markdown(tokens: Vec<Tok>, newlines: bool) -> String {
         // Cut the marker off the first text token.
         let mut toks = line.toks;
         if cut > 0 {
-            if let Some(pos) = toks.iter().position(|t| matches!(t, Tok::Text(s) if !s.trim().is_empty())) {
+            if let Some(pos) = toks
+                .iter()
+                .position(|t| matches!(t, Tok::Text(s) if !s.trim().is_empty()))
+            {
                 if let Tok::Text(s) = &toks[pos] {
                     let rest = s[cut.min(s.len())..].to_string();
                     toks[pos] = Tok::Text(rest);
@@ -543,15 +693,20 @@ fn markdown(tokens: Vec<Tok>, newlines: bool) -> String {
 /// Whether the text breaks its lines with `<br>` (then `\n` is just
 /// whitespace, as a browser reads it).
 fn has_breaks(tokens: &[Tok]) -> bool {
-    tokens.iter().any(|t| matches!(t, Tok::Tag { name, .. } if name == "br"))
+    tokens
+        .iter()
+        .any(|t| matches!(t, Tok::Tag { name, .. } if name == "br"))
 }
 
 /// Whether the text uses BBCode tags.
 fn looks_like_bbcode(s: &str) -> bool {
     let low = s.to_ascii_lowercase();
-    ["[b]", "[i]", "[u]", "[url", "[list]", "[*]", "[h1]", "[h2]", "[h3]", "[img]", "[code]", "[quote", "[hr]", "[s]"]
-        .iter()
-        .any(|t| low.contains(t))
+    [
+        "[b]", "[i]", "[u]", "[url", "[list]", "[*]", "[h1]", "[h2]", "[h3]", "[img]", "[code]",
+        "[quote", "[hr]", "[s]",
+    ]
+    .iter()
+    .any(|t| low.contains(t))
 }
 
 /// An escaped line break written as text (`&lt;br /&gt;`) → a real one: the
@@ -561,8 +716,15 @@ fn unescape_breaks(s: &str) -> String {
     let mut rest = s;
     while let Some(a) = rest.find("&lt;") {
         let tail = &rest[a + 4..];
-        let low: String = tail.chars().take(12).collect::<String>().to_ascii_lowercase();
-        let len = ["br&gt;", "br/&gt;", "br /&gt;"].iter().find(|m| low.starts_with(*m)).map(|m| m.len());
+        let low: String = tail
+            .chars()
+            .take(12)
+            .collect::<String>()
+            .to_ascii_lowercase();
+        let len = ["br&gt;", "br/&gt;", "br /&gt;"]
+            .iter()
+            .find(|m| low.starts_with(*m))
+            .map(|m| m.len());
         out.push_str(&rest[..a]);
         match len {
             Some(n) => {
@@ -628,16 +790,27 @@ mod tests {
     fn markdown_inline_bold_italic_code_links() {
         pin();
         let out = store_description_html("Some **bold**, *italic*, `x = 1`, ~~old~~ and [site](https://example.org/a).\n2 * 3 * 4");
-        assert!(out.contains("<b>bold</b>") && out.contains("<i>italic</i>"), "{out}");
-        assert!(out.contains("<code>x = 1</code>") && out.contains("<s>old</s>"), "{out}");
-        assert!(out.contains("<a href=\"https://example.org/a\">site</a>"), "{out}");
+        assert!(
+            out.contains("<b>bold</b>") && out.contains("<i>italic</i>"),
+            "{out}"
+        );
+        assert!(
+            out.contains("<code>x = 1</code>") && out.contains("<s>old</s>"),
+            "{out}"
+        );
+        assert!(
+            out.contains("<a href=\"https://example.org/a\">site</a>"),
+            "{out}"
+        );
         assert!(out.contains("<br>2 * 3 * 4"), "{out}");
     }
 
     #[test]
     fn plain_markdown_with_newlines_lists_and_fences() {
         pin();
-        let out = store_description_html("# Title\n\n1. one\n2. two\n\nText\n```\n**not bold**\n```\n> quoted\n---");
+        let out = store_description_html(
+            "# Title\n\n1. one\n2. two\n\nText\n```\n**not bold**\n```\n> quoted\n---",
+        );
         assert!(out.starts_with("<h3>Title</h3>"), "{out}");
         assert!(out.contains("<ol><li>one</li><li>two</li></ol>"), "{out}");
         assert!(out.contains("<pre>**not bold**\n</pre>"), "{out}");
@@ -648,7 +821,10 @@ mod tests {
     #[test]
     fn escaped_breaks_become_line_breaks() {
         pin();
-        assert_eq!(store_description_html("a&lt;br&gt;b&lt;br /&gt;c &lt;b&gt;"), "a<br>b<br>c &lt;b&gt;");
+        assert_eq!(
+            store_description_html("a&lt;br&gt;b&lt;br /&gt;c &lt;b&gt;"),
+            "a<br>b<br>c &lt;b&gt;"
+        );
     }
 
     /// Security: no scripts, no styles, no event attributes, no dangerous link
@@ -661,38 +837,66 @@ mod tests {
              <a href=\"javascript:alert(1)\">bad</a> <a href='https://ok.example/'>ok</a>\
              <img src=\"https://cdn.example/p.png\" onerror=\"x()\"><iframe src=\"https://e\">in</iframe>",
         );
-        assert!(!out.contains("script") && !out.contains("alert") && !out.contains("style"), "{out}");
-        assert!(!out.contains("onclick") && !out.contains("onerror") && !out.contains("iframe"), "{out}");
+        assert!(
+            !out.contains("script") && !out.contains("alert") && !out.contains("style"),
+            "{out}"
+        );
+        assert!(
+            !out.contains("onclick") && !out.contains("onerror") && !out.contains("iframe"),
+            "{out}"
+        );
         assert!(out.contains("<p>Hi</p>"), "{out}");
         assert!(out.contains("<a>bad</a>"), "{out}");
-        assert!(out.contains("<a href=\"https://ok.example/\">ok</a>"), "{out}");
+        assert!(
+            out.contains("<a href=\"https://ok.example/\">ok</a>"),
+            "{out}"
+        );
         assert!(!out.contains("<img"), "{out}");
-        assert!(out.contains("🖼 <a href=\"https://cdn.example/p.png\">picture</a>"), "{out}");
+        assert!(
+            out.contains("🖼 <a href=\"https://cdn.example/p.png\">picture</a>"),
+            "{out}"
+        );
         let md = store_description_html("![shot](https://cdn.example/s.png) [x](javascript:y)");
-        assert!(md.contains("🖼 <a href=\"https://cdn.example/s.png\">shot</a>") && md.ends_with(" x"), "{md}");
+        assert!(
+            md.contains("🖼 <a href=\"https://cdn.example/s.png\">shot</a>") && md.ends_with(" x"),
+            "{md}"
+        );
     }
 
     /// An unknown tag is a word, not markup: `<name>` in a README stays visible.
     #[test]
     fn unknown_tags_are_shown_as_text() {
         pin();
-        assert_eq!(store_description_html("Run <name> --help"), "Run &lt;name&gt; --help");
+        assert_eq!(
+            store_description_html("Run <name> --help"),
+            "Run &lt;name&gt; --help"
+        );
     }
 
     #[test]
     fn bbcode_descriptions_are_rendered_through_the_shared_passes() {
         pin();
-        let out = store_description_html("[b]Big[/b] [url=https://x.example]site[/url]\n[list][*]one[*]two[/list]");
+        let out = store_description_html(
+            "[b]Big[/b] [url=https://x.example]site[/url]\n[list][*]one[*]two[/list]",
+        );
         assert!(out.contains("<b>Big</b>"), "{out}");
-        assert!(out.contains("<a href=\"https://x.example\">site</a>"), "{out}");
+        assert!(
+            out.contains("<a href=\"https://x.example\">site</a>"),
+            "{out}"
+        );
         assert!(out.contains("<li>one"), "{out}");
     }
 
     #[test]
     fn code_is_left_as_written() {
         pin();
-        let out = store_description_html("<pre>### not a heading\n- not a list **x**</pre><code>**y**</code>");
-        assert!(out.contains("<pre>### not a heading\n- not a list **x**</pre>"), "{out}");
+        let out = store_description_html(
+            "<pre>### not a heading\n- not a list **x**</pre><code>**y**</code>",
+        );
+        assert!(
+            out.contains("<pre>### not a heading\n- not a list **x**</pre>"),
+            "{out}"
+        );
         assert!(out.contains("<code>**y**</code>"), "{out}");
     }
 
@@ -716,7 +920,10 @@ mod tests {
     fn bare_addresses_become_links_and_plain_text_is_escaped() {
         pin();
         let out = store_description_html("See https://example.org/x for more");
-        assert_eq!(out, "See <a href=\"https://example.org/x\">https://example.org/x</a> for more");
+        assert_eq!(
+            out,
+            "See <a href=\"https://example.org/x\">https://example.org/x</a> for more"
+        );
         assert_eq!(plain_text_html("a < b\n**c**"), "a &lt; b<br><b>c</b>");
         assert_eq!(store_description_html("  "), "");
     }

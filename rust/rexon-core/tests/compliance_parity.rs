@@ -17,9 +17,7 @@
 
 mod i18n_pin;
 
-use rexon_core::compliance::{
-    Compliance, ComplianceIo, PkgState, Results, RunResult, ScanEntry,
-};
+use rexon_core::compliance::{Compliance, ComplianceIo, PkgState, Results, RunResult, ScanEntry};
 use rexon_core::system::PkgFamily;
 use rexon_core::system_plan::query_cmd;
 use serde_json::{json, Value};
@@ -72,7 +70,8 @@ impl MockIo {
 
     fn eq_field(&self, e: &Value, field: &str, got: &Value) {
         assert_eq!(
-            &e[field], got,
+            &e[field],
+            got,
             "{}: шаг {}: поле {field} не совпало (эталон {}, Rust {got})",
             self.case,
             self.pos - 1,
@@ -100,7 +99,12 @@ impl ComplianceIo for MockIo {
         // golden `mkstemp → write_text → chmod → run → remove_file` is matched
         // as one run with the written text.
         if argv.len() >= 4 && argv[0] == "pkexec" && argv[2] == "-c" {
-            assert_eq!(argv[1], rexon_core::system_plan::root_shell(), "{}", self.case);
+            assert_eq!(
+                argv[1],
+                rexon_core::system_plan::root_shell(),
+                "{}",
+                self.case
+            );
             let tmp = self.next("mkstemp");
             let path = tmp["result"].as_str().unwrap().to_string();
             let w = self.next("write_text");
@@ -112,7 +116,11 @@ impl ComplianceIo for MockIo {
             self.eq_field(&e, "argv", &serde_json::json!(["pkexec", "bash", path]));
             let t = timeout.map_or(Value::Null, Value::from);
             self.eq_field(&e, "timeout", &t);
-            if self.journal.get(self.pos).is_some_and(|n| n["op"] == "remove_file" && n["path"] == path.as_str()) {
+            if self
+                .journal
+                .get(self.pos)
+                .is_some_and(|n| n["op"] == "remove_file" && n["path"] == path.as_str())
+            {
                 self.pos += 1;
             }
             return to_run_result(&e["result"]);
@@ -275,13 +283,20 @@ fn expected_log(v: &Value) -> Vec<String> {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn all_cases_byte_identical() {
     // The golden values are the original's Russian texts: checked through po/ru.po.
     let _lang = i18n_pin::ru();
     let f = fx();
     let cases = f["cases"].as_array().unwrap();
-    assert!(cases.len() >= 24, "ожидалось ≥24 кейса, получено {}", cases.len());
+    assert!(
+        cases.len() >= 24,
+        "ожидалось ≥24 кейса, получено {}",
+        cases.len()
+    );
     for case in cases {
         let name = case["name"].as_str().unwrap();
         let de_id = case["de_id"].as_str().unwrap();
@@ -295,7 +310,12 @@ fn all_cases_byte_identical() {
             // The golden files were captured on Arch/CachyOS with repair allowed —
             // family `arch`, `allow_privileged = true`.
             let mut comp = Compliance::new(
-                &mut io, home, PkgFamily::Arch, true, pkg_helper, stage_helper,
+                &mut io,
+                home,
+                PkgFamily::Arch,
+                true,
+                pkg_helper,
+                stage_helper,
             );
             comp.run_for_de(de_id, &mut log)
         };
@@ -469,8 +489,7 @@ fn pkg_query_matches_golden() {
             argv_log: Vec::new(),
         };
         let state = {
-            let mut comp =
-                Compliance::new(&mut io, "/home/tester", family, true, false, false);
+            let mut comp = Compliance::new(&mut io, "/home/tester", family, true, false, false);
             comp.pkg_state(pkg)
         };
         assert_eq!(state_name(state), c["state"].as_str().unwrap(), "{note}");
@@ -488,7 +507,10 @@ fn pkg_query_matches_golden() {
 #[test]
 fn pkg_query_is_the_same_everywhere() {
     let mut io = ProbeIo {
-        result: Some(RunResult { ok: true, stdout: String::new() }),
+        result: Some(RunResult {
+            ok: true,
+            stdout: String::new(),
+        }),
         argv_log: Vec::new(),
     };
     {
@@ -513,30 +535,54 @@ fn non_arch_family_skips_package_steps() {
 
     // Keys of each DE's package steps — they must get `skipped`.
     let expect_skipped: &[(&str, &[&str])] = &[
-        ("mate", &["mate_layouts", "mate_yaru_theme", "mate_ubuntu_fonts", "mate_aur_pkgs"]),
+        (
+            "mate",
+            &[
+                "mate_layouts",
+                "mate_yaru_theme",
+                "mate_ubuntu_fonts",
+                "mate_aur_pkgs",
+            ],
+        ),
         ("kde", &["kde_sddm"]),
         ("gnome", &["gnome_gdm", "gnome_tweaks"]),
-        ("cosmic", &["cosmic_wallpapers", "cosmic_icons", "cosmic_keyring"]),
+        (
+            "cosmic",
+            &["cosmic_wallpapers", "cosmic_icons", "cosmic_keyring"],
+        ),
         ("xfce", &["xfce_lightdm"]),
-        ("cinnamon-mint", &["cinnamon_nemo", "cinnamon_themes", "cinnamon_lightdm"]),
+        (
+            "cinnamon-mint",
+            &["cinnamon_nemo", "cinnamon_themes", "cinnamon_lightdm"],
+        ),
         ("budgie", &["budgie_extras", "budgie_nm_applet"]),
         (
             "hyprland",
             &[
-                "hyprland_hyprland", "hyprland_waybar", "hyprland_wofi", "hyprland_kitty",
-                "hyprland_grim", "hyprland_slurp", "hyprland_wl-clipboard",
-                "hyprland_portal", "hyprland_polkit",
+                "hyprland_hyprland",
+                "hyprland_waybar",
+                "hyprland_wofi",
+                "hyprland_kitty",
+                "hyprland_grim",
+                "hyprland_slurp",
+                "hyprland_wl-clipboard",
+                "hyprland_portal",
+                "hyprland_polkit",
             ],
         ),
     ];
 
-    for family in [PkgFamily::Fedora, PkgFamily::Debian, PkgFamily::Suse, PkgFamily::Unknown] {
+    for family in [
+        PkgFamily::Fedora,
+        PkgFamily::Debian,
+        PkgFamily::Suse,
+        PkgFamily::Unknown,
+    ] {
         for (de_id, keys) in expect_skipped {
             let mut io = RecordingIo::default();
             let mut log: Vec<String> = Vec::new();
             let results = {
-                let mut comp =
-                    Compliance::new(&mut io, "/home/tester", family, true, false, false);
+                let mut comp = Compliance::new(&mut io, "/home/tester", family, true, false, false);
                 comp.run_for_de(de_id, &mut log)
             };
 
@@ -556,14 +602,20 @@ fn non_arch_family_skips_package_steps() {
             for argv in &io.argv_log {
                 let head = argv.first().map(String::as_str).unwrap_or("");
                 assert!(
-                    !matches!(head, "pacman" | "pkexec" | "yay" | "paru" | "trizen" | "pikaur"),
+                    !matches!(
+                        head,
+                        "pacman" | "pkexec" | "yay" | "paru" | "trizen" | "pikaur"
+                    ),
                     "{de_id}/{family:?}: запущена пакетная команда {argv:?}"
                 );
             }
 
             // Exactly one explanation line for the whole run.
             let notes = log.iter().filter(|l| **l == pkg_unsupported_note()).count();
-            assert_eq!(notes, 1, "{de_id}/{family:?}: строк-объяснений {notes}, ожидалась 1");
+            assert_eq!(
+                notes, 1,
+                "{de_id}/{family:?}: строк-объяснений {notes}, ожидалась 1"
+            );
             assert!(
                 log.last().is_some_and(|l| l.contains(" skipped")),
                 "{de_id}/{family:?}: в итоге нет числа пропущенных: {:?}",
@@ -577,12 +629,20 @@ fn non_arch_family_skips_package_steps() {
     let mut io = RecordingIo::default();
     let mut log: Vec<String> = Vec::new();
     let results = {
-        let mut comp =
-            Compliance::new(&mut io, "/home/tester", PkgFamily::Fedora, true, false, false);
+        let mut comp = Compliance::new(
+            &mut io,
+            "/home/tester",
+            PkgFamily::Fedora,
+            true,
+            false,
+            false,
+        );
         comp.run_for_de("kde", &mut log)
     };
     assert!(
-        results.iter().any(|(k, v)| k == "kde_terminal" && v != SKIPPED),
+        results
+            .iter()
+            .any(|(k, v)| k == "kde_terminal" && v != SKIPPED),
         "kde_terminal должен проверяться на любом дистрибутиве: {results:?}"
     );
     assert!(
@@ -678,23 +738,59 @@ fn unattended_never_asks_password_or_network() {
     let deferred_note = privileged_deferred_note();
 
     let all_des = [
-        "mate", "kde", "gnome", "cosmic", "xfce", "cinnamon-mint", "budgie", "hyprland",
+        "mate",
+        "kde",
+        "gnome",
+        "cosmic",
+        "xfce",
+        "cinnamon-mint",
+        "budgie",
+        "hyprland",
     ];
     // Sets of "what is already installed" — from empty to full, plus a partial one.
     let installed_sets: [&[&str]; 3] = [
         &[],
-        &["ubuntu-mate-themes", "ttf-ubuntu-font-family", "mate-tweak", "cosmic-wallpapers"],
         &[
-            "ubuntu-mate-themes", "ubuntu-mate-icon-themes", "ttf-ubuntu-font-family",
-            "mate-tweak", "mate-indicator-applet", "vala-panel-appmenu-mate",
+            "ubuntu-mate-themes",
+            "ttf-ubuntu-font-family",
+            "mate-tweak",
+            "cosmic-wallpapers",
+        ],
+        &[
+            "ubuntu-mate-themes",
+            "ubuntu-mate-icon-themes",
+            "ttf-ubuntu-font-family",
+            "mate-tweak",
+            "mate-indicator-applet",
+            "vala-panel-appmenu-mate",
             "vala-panel-appmenu-registrar",
-            "ayatana-indicator-application", "ayatana-indicator-session",
-            "ayatana-indicator-datetime", "ayatana-indicator-sound",
-            "ayatana-indicator-notifications", "plasma-login-manager", "sddm", "gdm",
-            "gnome-tweaks", "cosmic-wallpapers", "cosmic-icon-theme", "gnome-keyring",
-            "lightdm", "nemo", "mint-themes", "mint-y-icons", "budgie-extras",
-            "network-manager-applet", "hyprland", "waybar", "wofi", "kitty", "grim",
-            "slurp", "wl-clipboard", "xdg-desktop-portal-hyprland", "polkit-gnome",
+            "ayatana-indicator-application",
+            "ayatana-indicator-session",
+            "ayatana-indicator-datetime",
+            "ayatana-indicator-sound",
+            "ayatana-indicator-notifications",
+            "plasma-login-manager",
+            "sddm",
+            "gdm",
+            "gnome-tweaks",
+            "cosmic-wallpapers",
+            "cosmic-icon-theme",
+            "gnome-keyring",
+            "lightdm",
+            "nemo",
+            "mint-themes",
+            "mint-y-icons",
+            "budgie-extras",
+            "network-manager-applet",
+            "hyprland",
+            "waybar",
+            "wofi",
+            "kitty",
+            "grim",
+            "slurp",
+            "wl-clipboard",
+            "xdg-desktop-portal-hyprland",
+            "polkit-gnome",
         ],
     ];
 
@@ -724,20 +820,27 @@ fn unattended_never_asks_password_or_network() {
                         let head = argv.first().map(String::as_str).unwrap_or("");
                         // The installed check only reads the database,
                         // does not ask for a password. Recognized by the common engine.
-                        let read_only_query =
-                            queried_pkg(PkgFamily::Arch, argv).is_some();
+                        let read_only_query = queried_pkg(PkgFamily::Arch, argv).is_some();
                         assert!(
                             read_only_query
                                 || !matches!(
                                     head,
-                                    "pacman" | "pkexec" | "git" | "yay" | "paru" | "trizen"
-                                        | "pikaur" | "sudo"
+                                    "pacman"
+                                        | "pkexec"
+                                        | "git"
+                                        | "yay"
+                                        | "paru"
+                                        | "trizen"
+                                        | "pikaur"
+                                        | "sudo"
                                 ),
                             "{ctx}: при входе в систему запущено {argv:?}"
                         );
                         assert!(
-                            !argv.iter().any(|a| a.contains("org.rexon.pkg")
-                                || a.contains("org.rexon.stage")),
+                            !argv
+                                .iter()
+                                .any(|a| a.contains("org.rexon.pkg")
+                                    || a.contains("org.rexon.stage")),
                             "{ctx}: при входе в систему вызван привилегированный helper {argv:?}"
                         );
                     }
@@ -749,8 +852,7 @@ fn unattended_never_asks_password_or_network() {
                     );
 
                     let notes = log.iter().filter(|l| **l == deferred_note).count();
-                    let needs =
-                        results.iter().filter(|(_, v)| v == NEEDS_ACTION).count();
+                    let needs = results.iter().filter(|(_, v)| v == NEEDS_ACTION).count();
                     assert!(notes <= 1, "{ctx}: строк-объяснений {notes}, ожидалось ≤1");
                     assert_eq!(
                         notes > 0,
@@ -772,11 +874,15 @@ fn unattended_never_asks_password_or_network() {
         comp.run_for_de("mate", &mut log);
     }
     assert!(
-        io.argv_log.iter().any(|a| a.first().map(String::as_str) == Some("git")),
+        io.argv_log
+            .iter()
+            .any(|a| a.first().map(String::as_str) == Some("git")),
         "интерактивный режим: git clone раскладок не запускался"
     );
     assert!(
-        io.argv_log.iter().any(|a| a.first().map(String::as_str) == Some("yay")),
+        io.argv_log
+            .iter()
+            .any(|a| a.first().map(String::as_str) == Some("yay")),
         "интерактивный режим: AUR-хелпер не запускался"
     );
 }
@@ -786,8 +892,14 @@ fn detect_current_de_maps() {
     use rexon_core::compliance::detect_current_de;
     assert_eq!(detect_current_de("KDE").as_deref(), Some("kde"));
     assert_eq!(detect_current_de("plasma").as_deref(), Some("kde"));
-    assert_eq!(detect_current_de("X-Cinnamon").as_deref(), Some("cinnamon-mint"));
-    assert_eq!(detect_current_de("cinnamon").as_deref(), Some("cinnamon-mint"));
+    assert_eq!(
+        detect_current_de("X-Cinnamon").as_deref(),
+        Some("cinnamon-mint")
+    );
+    assert_eq!(
+        detect_current_de("cinnamon").as_deref(),
+        Some("cinnamon-mint")
+    );
     assert_eq!(detect_current_de("Budgie:GNOME").as_deref(), Some("budgie"));
     assert_eq!(detect_current_de("GNOME:Unity").as_deref(), Some("gnome"));
     assert_eq!(detect_current_de("").as_deref(), None);
@@ -804,7 +916,10 @@ fn detect_current_de_maps() {
 // ══════════════════════════════════════════════════════════════════════════
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn run_texts_match_python() {
     // The golden values are the original's Russian texts: checked through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -871,8 +986,12 @@ fn pkg_install_arch_commands_are_pinned() {
     assert_eq!(
         pkg_install_arch("kvantum", false),
         Some(vec![
-            "pkexec".into(), "pacman".into(), "-S".into(), "--needed".into(),
-            "--noconfirm".into(), "kvantum".into(),
+            "pkexec".into(),
+            "pacman".into(),
+            "-S".into(),
+            "--needed".into(),
+            "--noconfirm".into(),
+            "kvantum".into(),
         ])
     );
     assert_eq!(
@@ -880,7 +999,9 @@ fn pkg_install_arch_commands_are_pinned() {
         Some(vec![
             "pkexec".into(),
             rexon_core::system_plan::pkg_helper_path().into(),
-            "arch".into(), "install".into(), "kvantum".into(),
+            "arch".into(),
+            "install".into(),
+            "kvantum".into(),
         ])
     );
 }
@@ -907,8 +1028,15 @@ fn pkg_install_arch_refuses_empty_package_name() {
 
 /// Everything installed on a "full" Arch machine (for the Hyprland run).
 const HYPRLAND_FULL: &[&str] = &[
-    "hyprland", "waybar", "wofi", "kitty", "grim", "slurp", "wl-clipboard",
-    "xdg-desktop-portal-hyprland", "polkit-gnome",
+    "hyprland",
+    "waybar",
+    "wofi",
+    "kitty",
+    "grim",
+    "slurp",
+    "wl-clipboard",
+    "xdg-desktop-portal-hyprland",
+    "polkit-gnome",
 ];
 
 /// A run of one desktop: the log and the results.
@@ -929,13 +1057,37 @@ fn run_log<IO: ComplianceIo>(
 /// and MATE on an empty machine with repair allowed but failing.
 fn language_runs() -> Vec<(&'static str, Vec<String>)> {
     vec![
-        ("kde/fedora", run_log(&mut RecordingIo::default(), "kde", PkgFamily::Fedora, true)),
-        ("cosmic/вход", run_log(&mut ArchIo::new(&[], false, true), "cosmic", PkgFamily::Arch, false)),
+        (
+            "kde/fedora",
+            run_log(&mut RecordingIo::default(), "kde", PkgFamily::Fedora, true),
+        ),
+        (
+            "cosmic/вход",
+            run_log(
+                &mut ArchIo::new(&[], false, true),
+                "cosmic",
+                PkgFamily::Arch,
+                false,
+            ),
+        ),
         (
             "hyprland/полная",
-            run_log(&mut ArchIo::new(HYPRLAND_FULL, false, true), "hyprland", PkgFamily::Arch, false),
+            run_log(
+                &mut ArchIo::new(HYPRLAND_FULL, false, true),
+                "hyprland",
+                PkgFamily::Arch,
+                false,
+            ),
         ),
-        ("mate/пустая", run_log(&mut ArchIo::new(&[], false, true), "mate", PkgFamily::Arch, true)),
+        (
+            "mate/пустая",
+            run_log(
+                &mut ArchIo::new(&[], false, true),
+                "mate",
+                PkgFamily::Arch,
+                true,
+            ),
+        ),
     ]
 }
 
@@ -1025,8 +1177,14 @@ vala-panel-appmenu-registrar, ayatana-indicator-application...",
 
     assert_eq!(msg_unknown_de(), "⚠️ Couldn't detect the current desktop");
     assert_eq!(de_banner_lines("kde")[1], "  Desktop: kde");
-    assert_eq!(fix_label("mate_layouts").as_deref(), Some("MATE panel layouts (downloaded from the internet)"));
-    assert_eq!(fix_label("budgie_extras").as_deref(), Some("Budgie add-ons"));
+    assert_eq!(
+        fix_label("mate_layouts").as_deref(),
+        Some("MATE panel layouts (downloaded from the internet)")
+    );
+    assert_eq!(
+        fix_label("budgie_extras").as_deref(),
+        Some("Budgie add-ons")
+    );
     assert_eq!(fix_label("нет такого"), None);
     assert_eq!(hyprland_component_label("slurp"), "Area selection");
     assert_eq!(hyprland_component_label("foot"), "foot");
@@ -1037,11 +1195,14 @@ vala-panel-appmenu-registrar, ayatana-indicator-application...",
 /// skipping package steps, deferred repair, a summary with «требуют
 /// доустановки» and «пропущено», captions of the missing items and Hyprland components.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn russian_log_as_before() {
     use rexon_core::compliance::{
-        de_banner_lines, fix_label, hyprland_component_label, msg_unknown_de,
-        pkg_unsupported_note, privileged_deferred_note, FIX_LABELS,
+        de_banner_lines, fix_label, hyprland_component_label, msg_unknown_de, pkg_unsupported_note,
+        privileged_deferred_note, FIX_LABELS,
     };
     let _lang = i18n_pin::ru();
     const PKG_NOTE: &str = "  ℹ️ Проверка и установка системных пакетов пока доступны только на \
@@ -1123,15 +1284,24 @@ vala-panel-appmenu-registrar, ayatana-indicator-application...",
         assert_eq!(got, want, "{name}");
     }
 
-    assert_eq!(msg_unknown_de(), "⚠️ Не удалось определить текущий рабочий стол");
+    assert_eq!(
+        msg_unknown_de(),
+        "⚠️ Не удалось определить текущий рабочий стол"
+    );
     assert_eq!(de_banner_lines("kde")[1], "  Рабочий стол: kde");
 
     // Captions of the missing items (the «Проверить и доустановить» question window).
     const LABELS_BEFORE: &[(&str, &str)] = &[
-        ("mate_layouts", "раскладки панели MATE (скачиваются из интернета)"),
+        (
+            "mate_layouts",
+            "раскладки панели MATE (скачиваются из интернета)",
+        ),
         ("mate_yaru_theme", "тема оформления Yaru для MATE (из AUR)"),
         ("mate_ubuntu_fonts", "шрифты Ubuntu"),
-        ("mate_aur_pkgs", "дополнения панели MATE и значки области уведомлений (из AUR)"),
+        (
+            "mate_aur_pkgs",
+            "дополнения панели MATE и значки области уведомлений (из AUR)",
+        ),
         ("cosmic_wallpapers", "обои COSMIC"),
         ("cosmic_icons", "значки COSMIC"),
         ("cinnamon_themes", "темы оформления Linux Mint (из AUR)"),
@@ -1158,7 +1328,8 @@ vala-panel-appmenu-registrar, ayatana-indicator-application...",
 }
 
 fn cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// The English check log — not a single Russian letter: a forgotten string
@@ -1171,20 +1342,39 @@ fn cyrillic(s: &str) -> bool {
 #[test]
 fn english_compliance_has_no_russian() {
     use rexon_core::compliance::{
-        de_banner_lines, fix_label, msg_unknown_de, pkg_unsupported_note,
-        privileged_deferred_note, FIX_LABELS,
+        de_banner_lines, fix_label, msg_unknown_de, pkg_unsupported_note, privileged_deferred_note,
+        FIX_LABELS,
     };
     let _lang = i18n_pin::en();
     let all_des = [
-        "mate", "kde", "gnome", "cosmic", "xfce", "cinnamon-mint", "budgie", "hyprland", "lxqt",
+        "mate",
+        "kde",
+        "gnome",
+        "cosmic",
+        "xfce",
+        "cinnamon-mint",
+        "budgie",
+        "hyprland",
+        "lxqt",
     ];
     let full: Vec<&str> = HYPRLAND_FULL
         .iter()
         .copied()
         .chain([
-            "ubuntu-mate-themes", "ubuntu-mate-icon-themes", "ttf-ubuntu-font-family", "sddm",
-            "gdm", "gnome-tweaks", "cosmic-wallpapers", "cosmic-icon-theme", "gnome-keyring",
-            "lightdm", "nemo", "mint-themes", "mint-y-icons", "budgie-extras",
+            "ubuntu-mate-themes",
+            "ubuntu-mate-icon-themes",
+            "ttf-ubuntu-font-family",
+            "sddm",
+            "gdm",
+            "gnome-tweaks",
+            "cosmic-wallpapers",
+            "cosmic-icon-theme",
+            "gnome-keyring",
+            "lightdm",
+            "nemo",
+            "mint-themes",
+            "mint-y-icons",
+            "budgie-extras",
             "network-manager-applet",
         ])
         .collect();
@@ -1232,13 +1422,20 @@ fn english_compliance_has_no_russian() {
         .map(|fam| rexon_core::utils::tool_package_hint("git", fam))
         .filter(|h| !h.is_empty())
         .collect();
-    assert!(all.len() > 500, "прогонов подозрительно мало: {}", all.len());
+    assert!(
+        all.len() > 500,
+        "прогонов подозрительно мало: {}",
+        all.len()
+    );
     for line in &all {
         let mut own = line.clone();
         for h in &hints {
             own = own.replace(h.as_str(), "");
         }
-        assert!(!cyrillic(&own), "русский текст в английском журнале: {line:?}");
+        assert!(
+            !cyrillic(&own),
+            "русский текст в английском журнале: {line:?}"
+        );
     }
 }
 
@@ -1266,9 +1463,15 @@ impl ComplianceIo for TermIo {
         self.argv_log.push(argv.to_vec());
         if argv.len() == 4 && argv[0] == "gsettings" && argv[1] == "get" {
             let key = format!("{} {}", argv[2], argv[3]);
-            return self.gsettings.get(&key).map(|v| RunResult { ok: true, stdout: format!("'{v}'\n") });
+            return self.gsettings.get(&key).map(|v| RunResult {
+                ok: true,
+                stdout: format!("'{v}'\n"),
+            });
         }
-        Some(RunResult { ok: true, stdout: String::new() })
+        Some(RunResult {
+            ok: true,
+            stdout: String::new(),
+        })
     }
     fn which(&mut self, name: &str) -> bool {
         self.tools.iter().any(|t| t == name)
@@ -1318,7 +1521,10 @@ const TERM_HOME: &str = "/home/tester";
 
 impl TermIo {
     fn new(tools: &[&str]) -> Self {
-        TermIo { tools: tools.iter().map(|s| s.to_string()).collect(), ..Default::default() }
+        TermIo {
+            tools: tools.iter().map(|s| s.to_string()).collect(),
+            ..Default::default()
+        }
     }
     fn chosen(mut self, list: &str, terminal: &str) -> Self {
         self.files.insert(
@@ -1328,7 +1534,8 @@ impl TermIo {
         self
     }
     fn gset(mut self, schema: &str, value: &str) -> Self {
-        self.gsettings.insert(format!("{schema} exec"), value.to_string());
+        self.gsettings
+            .insert(format!("{schema} exec"), value.to_string());
         self
     }
     fn sets(&self, schema: &str) -> Vec<String> {
@@ -1348,7 +1555,10 @@ fn term_run(io: &mut TermIo, desktop: &str) -> (Results, Vec<String>) {
 }
 
 fn result_of<'a>(results: &'a Results, key: &str) -> Option<&'a str> {
-    results.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+    results
+        .iter()
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v.as_str())
 }
 
 const MATE_SCHEMA: &str = "org.mate.applications-terminal";
@@ -1376,16 +1586,23 @@ fn chosen_terminal_wins_over_native_in_mate() {
     // Without a choice — the native one, as before.
     let mut io = TermIo::new(&["konsole", "mate-terminal"]).gset(MATE_SCHEMA, "konsole");
     term_run(&mut io, "MATE");
-    assert_eq!(io.sets(MATE_SCHEMA), vec!["exec=mate-terminal", "exec-arg=-x"]);
+    assert_eq!(
+        io.sets(MATE_SCHEMA),
+        vec!["exec=mate-terminal", "exec-arg=-x"]
+    );
 
     // The chosen one is not installed — the native one, and the log says so.
     let mut io = TermIo::new(&["mate-terminal"])
         .chosen("mate-xdg-terminals.list", "kitty.desktop")
         .gset(MATE_SCHEMA, "xterm");
     let (_, log) = term_run(&mut io, "MATE");
-    assert_eq!(io.sets(MATE_SCHEMA), vec!["exec=mate-terminal", "exec-arg=-x"]);
+    assert_eq!(
+        io.sets(MATE_SCHEMA),
+        vec!["exec=mate-terminal", "exec-arg=-x"]
+    );
     assert!(
-        log.iter().any(|l| l.contains("Terminal: mate-terminal (kitty isn't installed)")),
+        log.iter()
+            .any(|l| l.contains("Terminal: mate-terminal (kitty isn't installed)")),
         "{log:?}"
     );
 }
@@ -1400,15 +1617,25 @@ fn chosen_terminal_wins_over_native_in_kde() {
             .map(|a| a[a.len() - 2..].join("="))
             .collect()
     };
-    let mut io = TermIo::new(&["kitty", "konsole", "kwriteconfig6"]).chosen("kde-xdg-terminals.list", "kitty.desktop");
-    io.files.insert(kdeglobals.clone(), "[General]\nTerminalApplication=konsole\n".into());
+    let mut io = TermIo::new(&["kitty", "konsole", "kwriteconfig6"])
+        .chosen("kde-xdg-terminals.list", "kitty.desktop");
+    io.files.insert(
+        kdeglobals.clone(),
+        "[General]\nTerminalApplication=konsole\n".into(),
+    );
     let (results, _) = term_run(&mut io, "KDE");
-    assert_eq!(kw(&io), vec!["TerminalApplication=kitty", "TerminalService=kitty.desktop"]);
+    assert_eq!(
+        kw(&io),
+        vec!["TerminalApplication=kitty", "TerminalService=kitty.desktop"]
+    );
     assert_eq!(result_of(&results, "kde_terminal"), Some("fixed"));
 
     // Without a choice konsole stays konsole.
     let mut io = TermIo::new(&["kitty", "konsole", "kwriteconfig6"]);
-    io.files.insert(kdeglobals.clone(), "[General]\nTerminalApplication=konsole\n".into());
+    io.files.insert(
+        kdeglobals.clone(),
+        "[General]\nTerminalApplication=konsole\n".into(),
+    );
     let (results, _) = term_run(&mut io, "KDE");
     assert!(kw(&io).is_empty(), "{:?}", io.argv_log);
     assert_eq!(result_of(&results, "kde_terminal"), Some("ok"));
@@ -1447,20 +1674,30 @@ struct PanelIo {
 
 const APPLETS: &str = "/usr/share/mate-panel/applets";
 const BRISK_APPLET: &str = "[Applet Factory]\nId=BriskMenuFactory\n\n[BriskMenu]\nName=Brisk\n";
-const MATE_MENU_APPLET: &str = "[Applet Factory]\nId=MateMenuAppletFactory\n\n[MateMenuApplet]\nName=MATE Menu\n";
-const BRISK_PANEL: &str = "[general]\nobject-id-list=['briskmenu', 'clock']\n\n[objects/briskmenu]\n\
+const MATE_MENU_APPLET: &str =
+    "[Applet Factory]\nId=MateMenuAppletFactory\n\n[MateMenuApplet]\nName=MATE Menu\n";
+const BRISK_PANEL: &str =
+    "[general]\nobject-id-list=['briskmenu', 'clock']\n\n[objects/briskmenu]\n\
 applet-iid='BriskMenuFactory::BriskMenu'\nobject-type='applet'\nposition=0\ntoplevel-id='bottom'\n";
 
 impl PanelIo {
     fn new(applets: &[(&str, &str)]) -> Self {
-        let mut io = PanelIo { dump: BRISK_PANEL.into(), ..Default::default() };
+        let mut io = PanelIo {
+            dump: BRISK_PANEL.into(),
+            ..Default::default()
+        };
         for (name, text) in applets {
-            io.files.insert(format!("{APPLETS}/{name}"), text.to_string());
+            io.files
+                .insert(format!("{APPLETS}/{name}"), text.to_string());
         }
         io
     }
     fn writes(&self) -> Vec<String> {
-        self.argv_log.iter().filter(|a| a[0] == "dconf" && a[1] != "dump").map(|a| a.join(" ")).collect()
+        self.argv_log
+            .iter()
+            .filter(|a| a[0] == "dconf" && a[1] != "dump")
+            .map(|a| a.join(" "))
+            .collect()
     }
 }
 
@@ -1468,16 +1705,31 @@ impl ComplianceIo for PanelIo {
     fn run(&mut self, argv: &[String], _timeout: Option<u64>) -> Option<RunResult> {
         self.argv_log.push(argv.to_vec());
         if let Some(pkg) = queried_pkg(PkgFamily::Arch, argv) {
-            return Some(RunResult { ok: self.installed.iter().any(|p| p == pkg), stdout: String::new() });
+            return Some(RunResult {
+                ok: self.installed.iter().any(|p| p == pkg),
+                stdout: String::new(),
+            });
         }
         match argv[0].as_str() {
-            "dconf" if argv[1] == "dump" => Some(RunResult { ok: true, stdout: self.dump.clone() }),
-            "dconf" => Some(RunResult { ok: true, stdout: String::new() }),
+            "dconf" if argv[1] == "dump" => Some(RunResult {
+                ok: true,
+                stdout: self.dump.clone(),
+            }),
+            "dconf" => Some(RunResult {
+                ok: true,
+                stdout: String::new(),
+            }),
             "yay" => {
                 if self.yay_builds && argv.iter().any(|a| a == "mate-menu") {
-                    self.files.insert(format!("{APPLETS}/org.mate.panel.MateMenuApplet.mate-panel-applet"), MATE_MENU_APPLET.into());
+                    self.files.insert(
+                        format!("{APPLETS}/org.mate.panel.MateMenuApplet.mate-panel-applet"),
+                        MATE_MENU_APPLET.into(),
+                    );
                 }
-                Some(RunResult { ok: self.yay_builds, stdout: String::new() })
+                Some(RunResult {
+                    ok: self.yay_builds,
+                    stdout: String::new(),
+                })
             }
             _ => None,
         }
@@ -1505,7 +1757,11 @@ impl ComplianceIo for PanelIo {
     }
     fn listdir(&mut self, path: &str) -> Vec<String> {
         let prefix = format!("{path}/");
-        self.files.keys().filter_map(|k| k.strip_prefix(&prefix)).map(str::to_string).collect()
+        self.files
+            .keys()
+            .filter_map(|k| k.strip_prefix(&prefix))
+            .map(str::to_string)
+            .collect()
     }
     fn makedirs(&mut self, _path: &str) {}
     fn write_text(&mut self, _path: &str, _content: &str) {}
@@ -1527,7 +1783,8 @@ impl ComplianceIo for PanelIo {
 
 fn panel_run(io: &mut PanelIo, allow: bool) -> (Results, Vec<String>) {
     let mut log = Vec::new();
-    let results = Compliance::new(io, "/home/tester", PkgFamily::Arch, allow, true, true).run_for_de("mate", &mut log);
+    let results = Compliance::new(io, "/home/tester", PkgFamily::Arch, allow, true, true)
+        .run_for_de("mate", &mut log);
     (results, log)
 }
 
@@ -1536,14 +1793,29 @@ fn panel_run(io: &mut PanelIo, allow: bool) -> (Results, Vec<String>) {
 #[test]
 fn brisk_menu_on_the_panel_becomes_mate_menu() {
     let _lang = i18n_pin::en();
-    let mut io = PanelIo::new(&[("brisk.mate-panel-applet", BRISK_APPLET), ("matemenu.mate-panel-applet", MATE_MENU_APPLET)]);
+    let mut io = PanelIo::new(&[
+        ("brisk.mate-panel-applet", BRISK_APPLET),
+        ("matemenu.mate-panel-applet", MATE_MENU_APPLET),
+    ]);
     let (results, log) = panel_run(&mut io, false);
     assert_eq!(result_of(&results, "mate_menu"), Some("fixed"));
     let w = io.writes();
     assert!(w.contains(&"dconf write /org/mate/panel/objects/briskmenu-menu/applet-iid 'MateMenuAppletFactory::MateMenuApplet'".to_string()), "{w:#?}");
-    assert!(w.contains(&"dconf write /org/mate/panel/general/object-id-list ['briskmenu-menu', 'clock']".to_string()), "{w:#?}");
-    assert_eq!(w.last().unwrap(), "dconf reset -f /org/mate/panel/objects/briskmenu/");
-    assert!(log.iter().any(|l| l.contains("Brisk menu → MATE Menu")), "{log:#?}");
+    assert!(
+        w.contains(
+            &"dconf write /org/mate/panel/general/object-id-list ['briskmenu-menu', 'clock']"
+                .to_string()
+        ),
+        "{w:#?}"
+    );
+    assert_eq!(
+        w.last().unwrap(),
+        "dconf reset -f /org/mate/panel/objects/briskmenu/"
+    );
+    assert!(
+        log.iter().any(|l| l.contains("Brisk menu → MATE Menu")),
+        "{log:#?}"
+    );
     // Nothing was built: mate-menu is already there.
     assert!(!io.argv_log.iter().any(|a| a[0] == "yay"));
 }
@@ -1559,10 +1831,26 @@ fn brisk_menu_without_mate_menu_never_leaves_the_panel_without_a_menu() {
     io.yay_builds = true;
     let (results, _) = panel_run(&mut io, true);
     assert_eq!(result_of(&results, "mate_menu"), Some("fixed"));
-    let yay: Vec<&Vec<String>> = io.argv_log.iter().filter(|a| a[0] == "yay" && a.iter().any(|x| x == "mate-menu")).collect();
-    assert_eq!(yay.len(), 1, "mate-menu is built on its own: {:#?}", io.argv_log);
-    assert_eq!(yay[0].last().unwrap(), "mate-menu", "mate-menu alone, without the rest of the set");
-    assert!(io.writes().iter().any(|c| c.ends_with("applet-iid 'MateMenuAppletFactory::MateMenuApplet'")));
+    let yay: Vec<&Vec<String>> = io
+        .argv_log
+        .iter()
+        .filter(|a| a[0] == "yay" && a.iter().any(|x| x == "mate-menu"))
+        .collect();
+    assert_eq!(
+        yay.len(),
+        1,
+        "mate-menu is built on its own: {:#?}",
+        io.argv_log
+    );
+    assert_eq!(
+        yay[0].last().unwrap(),
+        "mate-menu",
+        "mate-menu alone, without the rest of the set"
+    );
+    assert!(io
+        .writes()
+        .iter()
+        .any(|c| c.ends_with("applet-iid 'MateMenuAppletFactory::MateMenuApplet'")));
 
     // The build fails (the AUR package is broken) — the built-in button.
     let mut io = PanelIo::new(&[("brisk.mate-panel-applet", BRISK_APPLET)]);
@@ -1570,9 +1858,17 @@ fn brisk_menu_without_mate_menu_never_leaves_the_panel_without_a_menu() {
     let (results, log) = panel_run(&mut io, true);
     assert_eq!(result_of(&results, "mate_menu"), Some("fixed"));
     let w = io.writes();
-    assert!(w.contains(&"dconf write /org/mate/panel/objects/briskmenu-menu/object-type 'menu'".to_string()), "{w:#?}");
+    assert!(
+        w.contains(
+            &"dconf write /org/mate/panel/objects/briskmenu-menu/object-type 'menu'".to_string()
+        ),
+        "{w:#?}"
+    );
     assert!(!w.iter().any(|c| c.contains("applet-iid")), "{w:#?}");
-    assert!(log.iter().any(|l| l.contains("standard MATE menu")), "{log:#?}");
+    assert!(
+        log.iter().any(|l| l.contains("standard MATE menu")),
+        "{log:#?}"
+    );
 }
 
 /// At login (no password, no network): a working Brisk menu waits for "Check my
@@ -1583,14 +1879,23 @@ fn brisk_menu_at_login() {
     let mut io = PanelIo::new(&[("brisk.mate-panel-applet", BRISK_APPLET)]);
     io.yay = true;
     let (results, _) = panel_run(&mut io, false);
-    assert_eq!(result_of(&results, "mate_menu"), Some(rexon_core::compliance::NEEDS_ACTION));
+    assert_eq!(
+        result_of(&results, "mate_menu"),
+        Some(rexon_core::compliance::NEEDS_ACTION)
+    );
     assert!(io.writes().is_empty(), "{:#?}", io.writes());
     assert!(!io.argv_log.iter().any(|a| a[0] == "yay"));
 
     let mut io = PanelIo::new(&[]);
     let (results, _) = panel_run(&mut io, false);
     assert_eq!(result_of(&results, "mate_menu"), Some("fixed"));
-    assert!(io.writes().iter().any(|c| c.ends_with("object-type 'menu'")), "{:#?}", io.writes());
+    assert!(
+        io.writes()
+            .iter()
+            .any(|c| c.ends_with("object-type 'menu'")),
+        "{:#?}",
+        io.writes()
+    );
 
     // No Brisk on the panel — the step is silent.
     let mut io = PanelIo::new(&[]);

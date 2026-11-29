@@ -102,7 +102,11 @@ impl Default for NotifyState {
 
 /// A Qt signal the shim must emit (in return order).
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(tag = "signal", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "signal",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum NotifySignal {
     /// `statusChanged()` — the state snapshot changed.
     StatusChanged,
@@ -112,7 +116,10 @@ pub enum NotifySignal {
     WallpaperSyncFinished { count: u32, error: String },
     /// `wallpaperHiddenChanged(wallpaperIds, hidden)` — waywallen 0.4.4: the
     /// daemon hid wallpapers or brought them back (by any client).
-    WallpaperHiddenChanged { wallpaper_ids: Vec<String>, hidden: bool },
+    WallpaperHiddenChanged {
+        wallpaper_ids: Vec<String>,
+        hidden: bool,
+    },
     /// `librariesAdded(paths)`.
     LibrariesAdded { paths: Vec<String> },
     /// `settingsChanged()`.
@@ -374,10 +381,7 @@ pub fn apply_event(state: &mut NotifyState, event: &pb::Event) -> Vec<NotifySign
                 action_id: p.action_id.clone(),
                 state: p.state,
                 qr_image: p.qr_image.clone(),
-                display_value: plugin_text(
-                    p.display_value_text.as_ref(),
-                    &p.display_value,
-                ),
+                display_value: plugin_text(p.display_value_text.as_ref(), &p.display_value),
                 error: plugin_text(p.error_text.as_ref(), &p.error),
                 title: plugin_text(p.title_text.as_ref(), &p.title),
                 instruction: plugin_text(p.instruction_text.as_ref(), &p.instruction),
@@ -389,10 +393,7 @@ pub fn apply_event(state: &mut NotifyState, event: &pb::Event) -> Vec<NotifySign
                 plugin_id: p.plugin_id.clone(),
                 action_id: p.action_id.clone(),
                 state: p.state,
-                display_value: plugin_text(
-                    p.display_value_text.as_ref(),
-                    &p.display_value,
-                ),
+                display_value: plugin_text(p.display_value_text.as_ref(), &p.display_value),
                 error: plugin_text(p.error_text.as_ref(), &p.error),
                 title: plugin_text(p.title_text.as_ref(), &p.title),
                 instruction: plugin_text(p.instruction_text.as_ref(), &p.instruction),

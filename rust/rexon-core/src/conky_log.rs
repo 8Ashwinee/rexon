@@ -83,18 +83,24 @@ pub fn open_for_start(path: &str) -> Option<std::fs::File> {
 /// Truncates the log if it has grown too large, keeping the last
 /// [`KEEP_BYTES`]. Returns `true` if it was truncated.
 pub fn trim_if_large(path: &str) -> bool {
-    let Ok(meta) = std::fs::metadata(path) else { return false };
+    let Ok(meta) = std::fs::metadata(path) else {
+        return false;
+    };
     if meta.len() <= MAX_LOG_BYTES {
         return false;
     }
-    let Ok(bytes) = std::fs::read(path) else { return false };
+    let Ok(bytes) = std::fs::read(path) else {
+        return false;
+    };
     let mut start = bytes.len().saturating_sub(KEEP_BYTES);
     // From the start of a line, not from the middle.
     if let Some(nl) = bytes[start..].iter().position(|b| *b == b'\n') {
         start += nl + 1;
     }
     let keep = bytes[start..].to_vec();
-    let Ok(file) = std::fs::OpenOptions::new().write(true).open(path) else { return false };
+    let Ok(file) = std::fs::OpenOptions::new().write(true).open(path) else {
+        return false;
+    };
     if file.set_len(0).is_err() {
         return false;
     }
@@ -143,12 +149,22 @@ pub fn clean_line(line: &str) -> String {
 pub fn failure_reason(text: &str) -> Option<String> {
     let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
     let pick = |pred: &dyn Fn(&str) -> bool, last: bool| {
-        let mut it: Box<dyn Iterator<Item = &&str>> =
-            if last { Box::new(lines.iter().rev()) } else { Box::new(lines.iter()) };
-        it.find(|l| pred(l)).map(|l| clean_line(l)).filter(|s| !s.is_empty())
+        let mut it: Box<dyn Iterator<Item = &&str>> = if last {
+            Box::new(lines.iter().rev())
+        } else {
+            Box::new(lines.iter())
+        };
+        it.find(|l| pred(l))
+            .map(|l| clean_line(l))
+            .filter(|s| !s.is_empty())
     };
     pick(&|l| l.contains("syntax error"), false)
-        .or_else(|| pick(&|l| matches!(level(l), Some("critical" | "error" | "err")), true))
+        .or_else(|| {
+            pick(
+                &|l| matches!(level(l), Some("critical" | "error" | "err")),
+                true,
+            )
+        })
         .or_else(|| pick(&|l| l.trim_start().starts_with("conky: "), true))
         .or_else(|| pick(&|l| matches!(level(l), Some("warn" | "warning")), true))
 }
@@ -172,14 +188,18 @@ pub fn widget_log(ctx: &Ctx, confs: &[String]) -> Option<(String, String)> {
     let mut best: Option<(std::time::SystemTime, String)> = None;
     for conf in confs {
         let path = live_log_path(ctx, conf);
-        let Ok(modified) = std::fs::metadata(&path).and_then(|m| m.modified()) else { continue };
+        let Ok(modified) = std::fs::metadata(&path).and_then(|m| m.modified()) else {
+            continue;
+        };
         if best.as_ref().is_none_or(|(t, _)| modified > *t) {
             best = Some((modified, path));
         }
     }
     let (_, path) = best?;
     trim_if_large(&path);
-    let text = std::fs::read(&path).ok().map(|b| String::from_utf8_lossy(&b).into_owned())?;
+    let text = std::fs::read(&path)
+        .ok()
+        .map(|b| String::from_utf8_lossy(&b).into_owned())?;
     Some((path, tail(&text, TAIL_LINES)))
 }
 
@@ -207,27 +227,56 @@ conky: [string \"...\"]:148: attempt to index a nil value (local 'settings')
             failure_reason(BROKEN).as_deref(),
             Some("syntax error (bad.conf:2: '}' expected (to close '{' at line 1) near '=') while reading config file 'bad.conf'")
         );
-        assert_eq!(failure_reason(MISSING_LUA).as_deref(), Some("lua script './missing.lua' not found"));
+        assert_eq!(
+            failure_reason(MISSING_LUA).as_deref(),
+            Some("lua script './missing.lua' not found")
+        );
         // The old conky format (1.10–1.19).
-        assert_eq!(failure_reason("conky: can't open display: \n").as_deref(), Some("can't open display:"));
-        assert_eq!(failure_reason("[2026-10-19 00:00:00.000] [info ] [src/a.cc:1] ok\n"), None);
+        assert_eq!(
+            failure_reason("conky: can't open display: \n").as_deref(),
+            Some("can't open display:")
+        );
+        assert_eq!(
+            failure_reason("[2026-10-19 00:00:00.000] [info ] [src/a.cc:1] ok\n"),
+            None
+        );
         assert_eq!(failure_reason(""), None);
     }
 
     #[test]
     fn lines_lose_service_marks() {
-        assert_eq!(level("[2026-10-19 00:21:46.186] [warn ] [src/conky.cc:2059] x"), Some("warn"));
-        assert_eq!(clean_line("[2026-10-19 00:21:46.186] [warn ] [src/conky.cc:2059] x y"), "x y");
+        assert_eq!(
+            level("[2026-10-19 00:21:46.186] [warn ] [src/conky.cc:2059] x"),
+            Some("warn")
+        );
+        assert_eq!(
+            clean_line("[2026-10-19 00:21:46.186] [warn ] [src/conky.cc:2059] x y"),
+            "x y"
+        );
         assert_eq!(clean_line("conky: z"), "z");
         assert_eq!(clean_line("plain"), "plain");
-        assert_eq!(tail(MISSING_LUA, 2), "lua script './missing.lua' not found\nfont index 0 out of range (0 loaded)");
+        assert_eq!(
+            tail(MISSING_LUA, 2),
+            "lua script './missing.lua' not found\nfont index 0 out of range (0 loaded)"
+        );
     }
 
     #[test]
     fn log_names_are_unique_per_config() {
-        let c = Ctx { home: "/h".into(), xdg_config_home: None, wayland: false, de: String::new() };
-        assert_eq!(log_path(&c, None, "/h/.conky/A/conky.conf"), "/h/.local/state/rexon/conky/h%2F.conky%2FA%2Fconky.conf.log");
-        assert_eq!(log_path(&c, Some("/s/"), "/x/100%/c"), "/s/rexon/conky/x%2F100%25%2Fc.log");
+        let c = Ctx {
+            home: "/h".into(),
+            xdg_config_home: None,
+            wayland: false,
+            de: String::new(),
+        };
+        assert_eq!(
+            log_path(&c, None, "/h/.conky/A/conky.conf"),
+            "/h/.local/state/rexon/conky/h%2F.conky%2FA%2Fconky.conf.log"
+        );
+        assert_eq!(
+            log_path(&c, Some("/s/"), "/x/100%/c"),
+            "/s/rexon/conky/x%2F100%25%2Fc.log"
+        );
         assert_ne!(log_name("/a/b_c"), log_name("/a_b/c"));
     }
 

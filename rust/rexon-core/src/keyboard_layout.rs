@@ -54,7 +54,11 @@ pub struct KbLayout {
 
 impl KbLayout {
     fn new(layout: &str, variant: &str, options: &str) -> Self {
-        KbLayout { layout: layout.trim().into(), variant: variant.trim().into(), options: options.trim().into() }
+        KbLayout {
+            layout: layout.trim().into(),
+            variant: variant.trim().into(),
+            options: options.trim().into(),
+        }
     }
 
     /// Nothing set, or a single `us` without variants and options.
@@ -74,29 +78,73 @@ pub const ALT_SHIFT: &str = "grp:alt_shift_toggle";
 /// Language → XKB layout. Languages whose Latin script is already native or
 /// that are typed with an input method (Chinese, Japanese, Korean) are not needed here.
 pub const LANGUAGE_LAYOUTS: &[(&str, &str)] = &[
-    ("ru", "ru"), ("uk", "ua"), ("be", "by"), ("kk", "kz"), ("ky", "kg"),
-    ("tg", "tj"), ("uz", "uz"), ("az", "az"), ("hy", "am"), ("ka", "ge"),
-    ("de", "de"), ("fr", "fr"), ("es", "es"), ("ca", "es"), ("it", "it"),
-    ("pt", "pt"), ("pl", "pl"), ("cs", "cz"), ("sk", "sk"), ("hu", "hu"),
-    ("ro", "ro"), ("bg", "bg"), ("sr", "rs"), ("mk", "mk"), ("hr", "hr"),
-    ("bs", "ba"), ("sl", "si"), ("el", "gr"), ("tr", "tr"), ("he", "il"),
-    ("ar", "ara"), ("fa", "ir"), ("sv", "se"), ("fi", "fi"), ("da", "dk"),
-    ("nb", "no"), ("nn", "no"), ("no", "no"), ("is", "is"), ("et", "ee"),
-    ("lv", "lv"), ("lt", "lt"), ("th", "th"), ("hi", "in"), ("vi", "vn"),
-    ("ga", "ie"), ("mt", "mt"), ("sq", "al"), ("eo", "epo"),
+    ("ru", "ru"),
+    ("uk", "ua"),
+    ("be", "by"),
+    ("kk", "kz"),
+    ("ky", "kg"),
+    ("tg", "tj"),
+    ("uz", "uz"),
+    ("az", "az"),
+    ("hy", "am"),
+    ("ka", "ge"),
+    ("de", "de"),
+    ("fr", "fr"),
+    ("es", "es"),
+    ("ca", "es"),
+    ("it", "it"),
+    ("pt", "pt"),
+    ("pl", "pl"),
+    ("cs", "cz"),
+    ("sk", "sk"),
+    ("hu", "hu"),
+    ("ro", "ro"),
+    ("bg", "bg"),
+    ("sr", "rs"),
+    ("mk", "mk"),
+    ("hr", "hr"),
+    ("bs", "ba"),
+    ("sl", "si"),
+    ("el", "gr"),
+    ("tr", "tr"),
+    ("he", "il"),
+    ("ar", "ara"),
+    ("fa", "ir"),
+    ("sv", "se"),
+    ("fi", "fi"),
+    ("da", "dk"),
+    ("nb", "no"),
+    ("nn", "no"),
+    ("no", "no"),
+    ("is", "is"),
+    ("et", "ee"),
+    ("lv", "lv"),
+    ("lt", "lt"),
+    ("th", "th"),
+    ("hi", "in"),
+    ("vi", "vn"),
+    ("ga", "ie"),
+    ("mt", "mt"),
+    ("sq", "al"),
+    ("eo", "epo"),
 ];
 
 /// A language with a country-specific layout (`pt_BR` → Brazilian, etc.).
 const COUNTRY_LAYOUTS: &[(&str, &str)] = &[
-    ("pt_BR", "br"), ("de_CH", "ch"), ("fr_CH", "ch"), ("de_AT", "at"),
-    ("fr_CA", "ca"), ("fr_BE", "be"), ("nl_BE", "be"),
+    ("pt_BR", "br"),
+    ("de_CH", "ch"),
+    ("fr_CH", "ch"),
+    ("de_AT", "at"),
+    ("fr_CA", "ca"),
+    ("fr_BE", "be"),
+    ("nl_BE", "be"),
 ];
 
 /// Layouts without Latin letters: with only one of them in the system not a
 /// single command can be typed in a terminal, so `us` goes first.
 const NON_LATIN: &[&str] = &[
-    "ru", "ua", "by", "kz", "kg", "tj", "bg", "rs", "mk", "gr", "il", "ara",
-    "ir", "ge", "am", "th", "in",
+    "ru", "ua", "by", "kz", "kg", "tj", "bg", "rs", "mk", "gr", "il", "ara", "ir", "ge", "am",
+    "th", "in",
 ];
 
 /// The locale value that decides the language: `LC_ALL`, then `LC_MESSAGES`,
@@ -116,7 +164,10 @@ pub fn layout_for_language(locale: &str) -> Option<&'static str> {
         return Some(l);
     }
     let lang = base.split('_').next().unwrap_or("").to_ascii_lowercase();
-    LANGUAGE_LAYOUTS.iter().find(|(k, _)| *k == lang).map(|(_, l)| *l)
+    LANGUAGE_LAYOUTS
+        .iter()
+        .find(|(k, _)| *k == lang)
+        .map(|(_, l)| *l)
 }
 
 /// `localectl status` (with `LANG=C`): the `X11 Layout:`, `X11 Variant:`,
@@ -130,7 +181,11 @@ pub fn parse_localectl(text: &str) -> KbLayout {
             .filter(|v| v != "n/a")
             .unwrap_or_default()
     };
-    KbLayout::new(&field("X11 Layout"), &field("X11 Variant"), &field("X11 Options"))
+    KbLayout::new(
+        &field("X11 Layout"),
+        &field("X11 Variant"),
+        &field("X11 Options"),
+    )
 }
 
 /// `00-keyboard.conf`: `Option "XkbLayout" "…"` and its kin.
@@ -146,7 +201,11 @@ pub fn parse_xorg_keyboard_conf(text: &str) -> KbLayout {
             })
             .unwrap_or_default()
     };
-    KbLayout::new(&field("XkbLayout"), &field("XkbVariant"), &field("XkbOptions"))
+    KbLayout::new(
+        &field("XkbLayout"),
+        &field("XkbVariant"),
+        &field("XkbOptions"),
+    )
 }
 
 /// `/etc/vconsole.conf`: `XKBLAYOUT=`, `XKBVARIANT=`, `XKBOPTIONS=`
@@ -159,7 +218,11 @@ pub fn parse_vconsole(text: &str) -> KbLayout {
             .last()
             .unwrap_or_default()
     };
-    KbLayout::new(&field("XKBLAYOUT"), &field("XKBVARIANT"), &field("XKBOPTIONS"))
+    KbLayout::new(
+        &field("XKBLAYOUT"),
+        &field("XKBVARIANT"),
+        &field("XKBOPTIONS"),
+    )
 }
 
 /// Options with switching: `grp:` is added only if there is none of its own.
@@ -170,7 +233,11 @@ fn with_switch(options: &str) -> String {
 /// Merge options: the existing ones stay, whatever is missing is added from
 /// `ours`, and `grp:` only if there is no switching of its own at all.
 pub fn merge_options(theirs: &str, ours: &str) -> String {
-    let mut out: Vec<&str> = theirs.split(',').map(str::trim).filter(|o| !o.is_empty()).collect();
+    let mut out: Vec<&str> = theirs
+        .split(',')
+        .map(str::trim)
+        .filter(|o| !o.is_empty())
+        .collect();
     let has_grp = out.iter().any(|o| o.starts_with("grp:"));
     for o in ours.split(',').map(str::trim).filter(|o| !o.is_empty()) {
         if (o.starts_with("grp:") && has_grp) || out.contains(&o) {
@@ -184,7 +251,12 @@ pub fn merge_options(theirs: &str, ours: &str) -> String {
 /// The layout for a desktop. `localectl`, `xorg`, `vconsole` are the texts of
 /// the sources (`None` means no source), `locale` comes from [`pick_locale`].
 /// `None` means nothing to write: a single `us` both in the system and by language.
-pub fn detect(localectl: Option<&str>, xorg: Option<&str>, vconsole: Option<&str>, locale: &str) -> Option<KbLayout> {
+pub fn detect(
+    localectl: Option<&str>,
+    xorg: Option<&str>,
+    vconsole: Option<&str>,
+    locale: &str,
+) -> Option<KbLayout> {
     let system: Vec<KbLayout> = [
         localectl.map(parse_localectl),
         xorg.map(parse_xorg_keyboard_conf),
@@ -195,7 +267,10 @@ pub fn detect(localectl: Option<&str>, xorg: Option<&str>, vconsole: Option<&str
     .collect();
 
     // 1. The system's own layout, as is.
-    if let Some(kb) = system.iter().find(|k| !k.is_plain_us() && !k.layout.is_empty()) {
+    if let Some(kb) = system
+        .iter()
+        .find(|k| !k.is_plain_us() && !k.layout.is_empty())
+    {
         let mut kb = kb.clone();
         if NON_LATIN.contains(&kb.layout.as_str()) {
             kb.layout = format!("us,{}", kb.layout);
@@ -210,7 +285,11 @@ pub fn detect(localectl: Option<&str>, xorg: Option<&str>, vconsole: Option<&str
     }
 
     // 2. A single `us` in the system (possibly with options): the language's layout.
-    let us = system.iter().find(|k| !k.options.is_empty()).cloned().unwrap_or_default();
+    let us = system
+        .iter()
+        .find(|k| !k.options.is_empty())
+        .cloned()
+        .unwrap_or_default();
     match layout_for_language(locale) {
         Some(l) => Some(KbLayout {
             layout: format!("us,{l}"),
@@ -269,7 +348,10 @@ fn quote(s: &str) -> String {
 
 /// Snippet for sway (`sway-input(5)`).
 pub fn sway_snippet(kb: &KbLayout) -> String {
-    let mut s = format!("# {HEADER}\ninput type:keyboard {{\n    xkb_layout {}\n", quote(&kb.layout));
+    let mut s = format!(
+        "# {HEADER}\ninput type:keyboard {{\n    xkb_layout {}\n",
+        quote(&kb.layout)
+    );
     if !kb.variant.is_empty() {
         s.push_str(&format!("    xkb_variant {}\n", quote(&kb.variant)));
     }
@@ -305,7 +387,10 @@ pub fn hypr_lua_snippet(kb: &KbLayout) -> String {
 
 /// Lines for the niri `xkb` block (without indent).
 fn niri_xkb_lines(kb: &KbLayout, with_options: bool) -> Vec<String> {
-    let mut v = vec![format!("// {HEADER}"), format!("layout {}", quote(&kb.layout))];
+    let mut v = vec![
+        format!("// {HEADER}"),
+        format!("layout {}", quote(&kb.layout)),
+    ];
     if !kb.variant.is_empty() {
         v.push(format!("variant {}", quote(&kb.variant)));
     }
@@ -317,12 +402,18 @@ fn niri_xkb_lines(kb: &KbLayout, with_options: bool) -> Vec<String> {
 
 /// The whole `input` block for niri (a config without `input`).
 pub fn niri_snippet(kb: &KbLayout) -> String {
-    let inner: String = niri_xkb_lines(kb, true).iter().map(|l| format!("            {l}\n")).collect();
+    let inner: String = niri_xkb_lines(kb, true)
+        .iter()
+        .map(|l| format!("            {l}\n"))
+        .collect();
     format!("input {{\n    keyboard {{\n        xkb {{\n{inner}        }}\n    }}\n}}\n")
 }
 
 fn sh_quote(s: &str) -> String {
-    if !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || ",:_-.+".contains(c)) {
+    if !s.is_empty()
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || ",:_-.+".contains(c))
+    {
         s.to_string()
     } else {
         format!("'{}'", s.replace('\'', "'\\''"))
@@ -373,8 +464,15 @@ fn value_after<'a>(code: &'a str, key: &str) -> Option<&'a str> {
     if rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_') {
         return None;
     }
-    let rest = rest.trim_start_matches(|c: char| c.is_whitespace() || "=:]'\"".contains(c)).trim();
-    Some(rest.trim_end_matches([',', ';', '}', ')']).trim().trim_matches(['"', '\'']).trim())
+    let rest = rest
+        .trim_start_matches(|c: char| c.is_whitespace() || "=:]'\"".contains(c))
+        .trim();
+    Some(
+        rest.trim_end_matches([',', ';', '}', ')'])
+            .trim()
+            .trim_matches(['"', '\''])
+            .trim(),
+    )
 }
 
 /// The last value of the key in the live lines `texts`.
@@ -412,7 +510,10 @@ pub(crate) fn append(text: &str, snippet: &str) -> String {
 /// The layout with options merged with those the person already set.
 fn with_their_options(kb: &KbLayout, theirs: Option<String>) -> KbLayout {
     match theirs {
-        Some(t) if !t.is_empty() => KbLayout { options: merge_options(&t, &kb.options), ..kb.clone() },
+        Some(t) if !t.is_empty() => KbLayout {
+            options: merge_options(&t, &kb.options),
+            ..kb.clone()
+        },
         _ => kb.clone(),
     }
 }
@@ -425,14 +526,20 @@ pub fn apply(desk: Desk, main: &str, included: &[String], kb: &KbLayout) -> Appl
     all.extend(included.iter().map(String::as_str));
     match desk {
         Desk::Sway => {
-            if last_value(&all, &["xkb_layout", "xkb_file"], hash_code).is_some_and(|v| !v.is_empty()) {
+            if last_value(&all, &["xkb_layout", "xkb_file"], hash_code)
+                .is_some_and(|v| !v.is_empty())
+            {
                 return Apply::Kept;
             }
             let kb = with_their_options(kb, last_value(&all, &["xkb_options"], hash_code));
             Apply::Write(append(main, &sway_snippet(&kb)))
         }
         Desk::HyprConf | Desk::HyprLua => {
-            let code = if desk == Desk::HyprLua { lua_code } else { hash_code };
+            let code = if desk == Desk::HyprLua {
+                lua_code
+            } else {
+                hash_code
+            };
             let file = last_value(&all, &["kb_file"], code).is_some_and(|v| !v.is_empty());
             let layout = last_value(&all, &["kb_layout"], code);
             // `us` is a line of the Hyprland sample config, not the person's choice.
@@ -440,7 +547,11 @@ pub fn apply(desk: Desk, main: &str, included: &[String], kb: &KbLayout) -> Appl
                 return Apply::Kept;
             }
             let kb = with_their_options(kb, last_value(&all, &["kb_options"], code));
-            let snippet = if desk == Desk::HyprLua { hypr_lua_snippet(&kb) } else { hypr_conf_snippet(&kb) };
+            let snippet = if desk == Desk::HyprLua {
+                hypr_lua_snippet(&kb)
+            } else {
+                hypr_conf_snippet(&kb)
+            };
             Apply::Write(append(main, &snippet))
         }
         Desk::Niri => apply_niri(main, included, kb),
@@ -465,7 +576,10 @@ pub fn apply(desk: Desk, main: &str, included: &[String], kb: &KbLayout) -> Appl
 /// works from the first line, while anything appended at the end would not run after `exec`.
 fn insert_after_header(text: &str, snippet: &str) -> String {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
-    let header = lines.iter().take_while(|l| l.trim_start().starts_with('#')).count();
+    let header = lines
+        .iter()
+        .take_while(|l| l.trim_start().starts_with('#'))
+        .count();
     let mut out: String = lines[..header].concat();
     if !out.is_empty() && !out.ends_with('\n') {
         out.push('\n');
@@ -597,21 +711,29 @@ fn niri_scan(text: &str) -> NiriScan {
                     let stmt = buf.trim().to_string();
                     buf.clear();
                     let dead = stmt.starts_with("/-");
-                    let name = stmt.trim_start_matches("/-").split_whitespace().next().unwrap_or("").to_string();
+                    let name = stmt
+                        .trim_start_matches("/-")
+                        .split_whitespace()
+                        .next()
+                        .unwrap_or("")
+                        .to_string();
                     let alive = !dead && alive_path(&stack);
                     let rest_empty = chars[j + 1..].iter().all(|c| c.is_whitespace());
                     let rest_closes = chars[j + 1..].iter().collect::<String>().trim() == "}";
                     let want = match name.as_str() {
                         "input" if stack.is_empty() => Some(&mut scan.input_open),
                         "keyboard" if path_is(&stack, &["input"]) => Some(&mut scan.keyboard_open),
-                        "xkb" if path_is(&stack, &["input", "keyboard"]) => Some(&mut scan.xkb_open),
+                        "xkb" if path_is(&stack, &["input", "keyboard"]) => {
+                            Some(&mut scan.xkb_open)
+                        }
                         _ => None,
                     };
                     if alive {
                         if let Some(slot) = want {
                             if rest_empty {
                                 slot.get_or_insert(i);
-                            } else if name == "xkb" && rest_closes && line.trim().starts_with("xkb") {
+                            } else if name == "xkb" && rest_closes && line.trim().starts_with("xkb")
+                            {
                                 scan.xkb_empty_line.get_or_insert(i);
                             } else {
                                 scan.odd = true;
@@ -647,7 +769,9 @@ fn apply_niri(main: &str, included: &[String], kb: &KbLayout) -> Apply {
         return Apply::Kept;
     }
     let mut lines: Vec<String> = main.lines().map(str::to_string).collect();
-    let block = |indent: &str, inner: Vec<String>| -> Vec<String> { inner.into_iter().map(|l| format!("{indent}{l}")).collect() };
+    let block = |indent: &str, inner: Vec<String>| -> Vec<String> {
+        inner.into_iter().map(|l| format!("{indent}{l}")).collect()
+    };
     let xkb = |with_options| niri_xkb_lines(kb, with_options);
     if let Some(i) = scan.xkb_open {
         let ind = format!("{}    ", indent_of(&lines[i]));
@@ -683,7 +807,13 @@ fn apply_niri(main: &str, included: &[String], kb: &KbLayout) -> Apply {
         new.push(format!("{ind}}}"));
         lines.splice(i + 1..i + 1, new);
     } else {
-        return Apply::Write(append(main, &format!("// {HEADER}\n{}", niri_snippet(kb).replacen(&format!("            // {HEADER}\n"), "", 1))));
+        return Apply::Write(append(
+            main,
+            &format!(
+                "// {HEADER}\n{}",
+                niri_snippet(kb).replacen(&format!("            // {HEADER}\n"), "", 1)
+            ),
+        ));
     }
     let mut out = lines.join("\n");
     out.push('\n');
@@ -728,10 +858,17 @@ fn apply_wayfire(main: &str, kb: &KbLayout) -> Apply {
             }
         }
     }
-    if found.iter().any(|(_, k, v)| *k == "xkb_layout" && !v.is_empty()) {
+    if found
+        .iter()
+        .any(|(_, k, v)| *k == "xkb_layout" && !v.is_empty())
+    {
         return Apply::Kept;
     }
-    let theirs = found.iter().rev().find(|(_, k, _)| *k == "xkb_options").map(|(_, _, v)| v.clone());
+    let theirs = found
+        .iter()
+        .rev()
+        .find(|(_, k, _)| *k == "xkb_options")
+        .map(|(_, _, v)| v.clone());
     let kb = with_their_options(kb, theirs);
     let mut pending: Vec<(&'static str, String)> = Vec::new();
     for (key, value) in wayfire_lines(&kb) {
@@ -803,10 +940,16 @@ pub fn included_paths(desk: Desk, text: &str, dir: &str, home: &str) -> Vec<Stri
                 for (call, lua_module) in [("require", true), ("dofile", false)] {
                     if let Some(pos) = c.find(call) {
                         let arg = c[pos + call.len()..].trim_start_matches(['(', ' ']);
-                        let Some(q) = arg.chars().next().filter(|q| *q == '"' || *q == '\'') else { continue };
+                        let Some(q) = arg.chars().next().filter(|q| *q == '"' || *q == '\'') else {
+                            continue;
+                        };
                         let name: String = arg[1..].chars().take_while(|ch| *ch != q).collect();
                         if lua_module {
-                            out.push(format!("{}/{}.lua", dir.trim_end_matches('/'), name.replace('.', "/")));
+                            out.push(format!(
+                                "{}/{}.lua",
+                                dir.trim_end_matches('/'),
+                                name.replace('.', "/")
+                            ));
                         } else {
                             out.push(resolve(&name));
                         }
@@ -846,13 +989,24 @@ enum Seed {
 
 fn config_home<IO: DeOpsIo + ?Sized>(io: &IO, home: &str) -> String {
     let x = io.env("XDG_CONFIG_HOME");
-    if x.is_empty() { format!("{}/.config", home.trim_end_matches('/')) } else { x.trim_end_matches('/').to_string() }
+    if x.is_empty() {
+        format!("{}/.config", home.trim_end_matches('/'))
+    } else {
+        x.trim_end_matches('/').to_string()
+    }
 }
 
 fn resolve<IO: DeOpsIo + ?Sized>(io: &IO, de_id: &str, home: &str) -> Option<Paths> {
     let cfg = config_home(io, home);
     let first = |cands: &[(String, Desk)]| cands.iter().find(|(p, _)| io.is_file(p)).cloned();
-    let found = |path: String, desk: Desk| Some(Paths { desk, path, exists: true, seed: None });
+    let found = |path: String, desk: Desk| {
+        Some(Paths {
+            desk,
+            path,
+            exists: true,
+            seed: None,
+        })
+    };
     match de_id {
         "sway" => {
             let cands = [
@@ -866,9 +1020,17 @@ fn resolve<IO: DeOpsIo + ?Sized>(io: &IO, de_id: &str, home: &str) -> Option<Pat
             }
             // An own file would shadow the system one entirely (keybindings included):
             // it is created only with an `include` of the system one in front.
-            let system = ["/etc/sway/config", "/etc/i3/config"].into_iter().find(|p| io.is_file(p));
-            let seed = system.map(|s| Seed::Text(format!("include {}\n", crate::themes::sway_path(s))));
-            Some(Paths { desk: Desk::Sway, path: format!("{cfg}/sway/config"), exists: false, seed })
+            let system = ["/etc/sway/config", "/etc/i3/config"]
+                .into_iter()
+                .find(|p| io.is_file(p));
+            let seed =
+                system.map(|s| Seed::Text(format!("include {}\n", crate::themes::sway_path(s))));
+            Some(Paths {
+                desk: Desk::Sway,
+                path: format!("{cfg}/sway/config"),
+                exists: false,
+                seed,
+            })
         }
         "hyprland" => {
             let lua = format!("{cfg}/hypr/hyprland.lua");
@@ -882,14 +1044,25 @@ fn resolve<IO: DeOpsIo + ?Sized>(io: &IO, de_id: &str, home: &str) -> Option<Pat
             // Without a config Hyprland puts its own on first login, while a file made
             // of layout lines only would leave the person without keybindings. So it
             // is created only as a copy of the sample from the package.
-            for (sample, path, desk) in
-                [("/usr/share/hypr/hyprland.lua", lua, Desk::HyprLua), ("/usr/share/hypr/hyprland.conf", conf, Desk::HyprConf)]
-            {
+            for (sample, path, desk) in [
+                ("/usr/share/hypr/hyprland.lua", lua, Desk::HyprLua),
+                ("/usr/share/hypr/hyprland.conf", conf, Desk::HyprConf),
+            ] {
                 if io.is_file(sample) {
-                    return Some(Paths { desk, path, exists: false, seed: Some(Seed::File(sample.into())) });
+                    return Some(Paths {
+                        desk,
+                        path,
+                        exists: false,
+                        seed: Some(Seed::File(sample.into())),
+                    });
                 }
             }
-            Some(Paths { desk: Desk::HyprLua, path: format!("{cfg}/hypr/hyprland.lua"), exists: false, seed: None })
+            Some(Paths {
+                desk: Desk::HyprLua,
+                path: format!("{cfg}/hypr/hyprland.lua"),
+                exists: false,
+                seed: None,
+            })
         }
         "niri" => {
             let p = format!("{cfg}/niri/config.kdl");
@@ -898,24 +1071,46 @@ fn resolve<IO: DeOpsIo + ?Sized>(io: &IO, de_id: &str, home: &str) -> Option<Pat
             }
             // Same as Hyprland: niri puts a config itself on first login, and the same
             // one lies as a sample in the package documentation.
-            let sample = ["/usr/share/doc/niri/default-config.kdl", "/usr/share/niri/default-config.kdl"]
-                .into_iter()
-                .find(|s| io.is_file(s))
-                .map(|s| Seed::File(s.into()));
-            Some(Paths { desk: Desk::Niri, path: p, exists: false, seed: sample })
+            let sample = [
+                "/usr/share/doc/niri/default-config.kdl",
+                "/usr/share/niri/default-config.kdl",
+            ]
+            .into_iter()
+            .find(|s| io.is_file(s))
+            .map(|s| Seed::File(s.into()));
+            Some(Paths {
+                desk: Desk::Niri,
+                path: p,
+                exists: false,
+                seed: sample,
+            })
         }
         "river" => {
             let p = crate::system_plan::river_init_path(&io.env("XDG_CONFIG_HOME"), home);
             let exists = io.is_file(&p);
-            Some(Paths { desk: Desk::River, path: p, exists, seed: None })
+            Some(Paths {
+                desk: Desk::River,
+                path: p,
+                exists,
+                seed: None,
+            })
         }
         "wayfire" => {
             let vendored = format!("{cfg}/wayfire/wayfire.ini");
-            let p = if io.is_file(&vendored) { vendored } else { format!("{cfg}/wayfire.ini") };
+            let p = if io.is_file(&vendored) {
+                vendored
+            } else {
+                format!("{cfg}/wayfire.ini")
+            };
             let exists = io.is_file(&p);
             // An own wayfire.ini disables nothing: Wayfire reads the defaults
             // from defaults.ini.
-            Some(Paths { desk: Desk::Wayfire, path: p, exists, seed: Some(Seed::Text(String::new())) })
+            Some(Paths {
+                desk: Desk::Wayfire,
+                path: p,
+                exists,
+                seed: Some(Seed::Text(String::new())),
+            })
         }
         _ => None,
     }
@@ -924,7 +1119,11 @@ fn resolve<IO: DeOpsIo + ?Sized>(io: &IO, de_id: &str, home: &str) -> Option<Pat
 /// The system layout on a live machine (through `io`).
 pub fn detect_with<IO: DeOpsIo + ?Sized>(io: &IO) -> Option<KbLayout> {
     let localectl = if io.which("localectl") {
-        let r = io.run(&["localectl".to_string(), "status".to_string()], Some(10), true);
+        let r = io.run(
+            &["localectl".to_string(), "status".to_string()],
+            Some(10),
+            true,
+        );
         (r.rc() == Some(0)).then_some(r.stdout)
     } else {
         None
@@ -932,10 +1131,22 @@ pub fn detect_with<IO: DeOpsIo + ?Sized>(io: &IO) -> Option<KbLayout> {
     let xorg = io.read_text("/etc/X11/xorg.conf.d/00-keyboard.conf");
     let vconsole = io.read_text("/etc/vconsole.conf");
     let (lc_all, lc_messages, lang) = (io.env("LC_ALL"), io.env("LC_MESSAGES"), io.env("LANG"));
-    detect(localectl.as_deref(), xorg.as_deref(), vconsole.as_deref(), pick_locale(&lc_all, &lc_messages, &lang))
+    detect(
+        localectl.as_deref(),
+        xorg.as_deref(),
+        vconsole.as_deref(),
+        pick_locale(&lc_all, &lc_messages, &lang),
+    )
 }
 
-fn read_included<IO: DeOpsIo + ?Sized>(io: &IO, desk: Desk, text: &str, dir: &str, home: &str, depth: u8) -> Vec<String> {
+fn read_included<IO: DeOpsIo + ?Sized>(
+    io: &IO,
+    desk: Desk,
+    text: &str,
+    dir: &str,
+    home: &str,
+    depth: u8,
+) -> Vec<String> {
     let mut out = Vec::new();
     for p in included_paths(desk, text, dir, home) {
         let files: Vec<String> = match p.rsplit_once('/') {
@@ -956,7 +1167,10 @@ fn read_included<IO: DeOpsIo + ?Sized>(io: &IO, desk: Desk, text: &str, dir: &st
         for f in files {
             if let Some(t) = io.read_text(&f) {
                 if depth > 0 {
-                    let sub_dir = f.rsplit_once('/').map(|(d, _)| d.to_string()).unwrap_or_default();
+                    let sub_dir = f
+                        .rsplit_once('/')
+                        .map(|(d, _)| d.to_string())
+                        .unwrap_or_default();
                     out.extend(read_included(io, desk, &t, &sub_dir, home, depth - 1));
                 }
                 out.push(t);
@@ -969,13 +1183,19 @@ fn read_included<IO: DeOpsIo + ?Sized>(io: &IO, desk: Desk, text: &str, dir: &st
 /// Log line: the layout has been added.
 fn written_line(desk: Desk, kb: &KbLayout, path: &str) -> String {
     if kb.switches_with_alt_shift() {
-        // TRANSLATORS: %1 is a desktop (Sway, Hyprland…), %2 the keyboard
-        // layouts (“us,ru”), %3 a file path.
-        trf("⌨️ %1: keyboard layouts %2 added to %3 — switch them with Alt+Shift", &[&desk.display_name(), &kb.layout, &path])
+        trf(
+            // TRANSLATORS: %1 is a desktop (Sway, Hyprland…), %2 the keyboard
+            // layouts (“us,ru”), %3 a file path.
+            "⌨️ %1: keyboard layouts %2 added to %3 — switch them with Alt+Shift",
+            &[&desk.display_name(), &kb.layout, &path],
+        )
     } else {
-        // TRANSLATORS: %1 is a desktop (Sway, Hyprland…), %2 the keyboard
-        // layout (“us,ru”), %3 a file path.
-        trf("⌨️ %1: keyboard layout %2 added to %3", &[&desk.display_name(), &kb.layout, &path])
+        trf(
+            // TRANSLATORS: %1 is a desktop (Sway, Hyprland…), %2 the keyboard
+            // layout (“us,ru”), %3 a file path.
+            "⌨️ %1: keyboard layout %2 added to %3",
+            &[&desk.display_name(), &kb.layout, &path],
+        )
     }
 }
 
@@ -997,17 +1217,28 @@ pub(crate) struct DeskConfig {
 
 impl DeskConfig {
     pub fn dir(&self) -> String {
-        self.path.rsplit_once('/').map(|(d, _)| d.to_string()).unwrap_or_else(|| ".".into())
+        self.path
+            .rsplit_once('/')
+            .map(|(d, _)| d.to_string())
+            .unwrap_or_else(|| ".".into())
     }
 
     /// File mode on write: River's init is executable.
     pub fn mode(&self) -> u32 {
-        if self.desk == Desk::River { 0o755 } else { 0o644 }
+        if self.desk == Desk::River {
+            0o755
+        } else {
+            0o644
+        }
     }
 }
 
 /// Read the config of desktop `de_id`; `None` — not a tiling desktop or Wayfire.
-pub(crate) fn load_config<IO: DeOpsIo + ?Sized>(io: &IO, de_id: &str, home: &str) -> Option<DeskConfig> {
+pub(crate) fn load_config<IO: DeOpsIo + ?Sized>(
+    io: &IO,
+    de_id: &str,
+    home: &str,
+) -> Option<DeskConfig> {
     let paths = resolve(io, de_id, home)?;
     let text = if paths.exists {
         Some(io.read_text(&paths.path).unwrap_or_default())
@@ -1018,7 +1249,12 @@ pub(crate) fn load_config<IO: DeOpsIo + ?Sized>(io: &IO, de_id: &str, home: &str
             None => None,
         }
     };
-    let mut cfg = DeskConfig { desk: paths.desk, path: paths.path, text, included: Vec::new() };
+    let mut cfg = DeskConfig {
+        desk: paths.desk,
+        path: paths.path,
+        text,
+        included: Vec::new(),
+    };
     if let Some(t) = &cfg.text {
         cfg.included = read_included(io, cfg.desk, t, &cfg.dir(), home, 1);
     }
@@ -1029,7 +1265,11 @@ pub(crate) fn load_config<IO: DeOpsIo + ?Sized>(io: &IO, de_id: &str, home: &str
 /// layout to its config. `None` means the desktop is not one of these or
 /// there is nothing to write; otherwise (success, log line). A failure is a
 /// warning, not a failed install.
-pub fn ensure_after_install<IO: DeOpsIo + ?Sized>(io: &IO, de_id: &str, home: &str) -> Option<(bool, String)> {
+pub fn ensure_after_install<IO: DeOpsIo + ?Sized>(
+    io: &IO,
+    de_id: &str,
+    home: &str,
+) -> Option<(bool, String)> {
     let cfg = load_config(io, de_id, home)?;
     let kb = detect_with(io)?;
     let name = cfg.desk.display_name();
@@ -1040,7 +1280,9 @@ pub fn ensure_after_install<IO: DeOpsIo + ?Sized>(io: &IO, de_id: &str, home: &s
         Apply::Kept => Some((true, kept_line(name, &cfg.path))),
         Apply::Manual(snippet) => Some((true, manual_line(name, &cfg.path, &snippet))),
         Apply::Write(text) => {
-            let written = io.make_dirs(&cfg.dir()).and_then(|()| io.write_file_mode(&cfg.path, &text, cfg.mode()));
+            let written = io
+                .make_dirs(&cfg.dir())
+                .and_then(|()| io.write_file_mode(&cfg.path, &text, cfg.mode()));
             match written {
                 Ok(()) => Some((true, written_line(cfg.desk, &kb, &cfg.path))),
                 Err(e) => Some((false, failed_line(name, &cfg.path, &e))),
@@ -1050,8 +1292,11 @@ pub fn ensure_after_install<IO: DeOpsIo + ?Sized>(io: &IO, de_id: &str, home: &s
 }
 
 fn kept_line(name: &str, path: &str) -> String {
-    // TRANSLATORS: %1 is a desktop (Sway, Hyprland…), %2 a file path.
-    trf("ℹ️ %1: the keyboard layout is already set in your settings (%2) — left as is", &[&name, &path])
+    trf(
+        // TRANSLATORS: %1 is a desktop (Sway, Hyprland…), %2 a file path.
+        "ℹ️ %1: the keyboard layout is already set in your settings (%2) — left as is",
+        &[&name, &path],
+    )
 }
 
 fn no_config_line(name: &str, path: &str) -> String {
@@ -1068,8 +1313,11 @@ fn manual_line(name: &str, path: &str, snippet: &str) -> String {
 }
 
 fn failed_line(name: &str, path: &str, why: &str) -> String {
-    // TRANSLATORS: %1 is a desktop, %2 a file path, %3 the reason.
-    trf("⚠️ %1: couldn't add the keyboard layouts to %2: %3", &[&name, &path, &why])
+    trf(
+        // TRANSLATORS: %1 is a desktop, %2 a file path, %3 the reason.
+        "⚠️ %1: couldn't add the keyboard layouts to %2: %3",
+        &[&name, &path, &why],
+    )
 }
 
 #[cfg(test)]
@@ -1081,14 +1329,21 @@ mod tests {
     }
 
     const LOCALECTL_RU: &str = "   System Locale: LANG=ru_RU.UTF-8\n       VC Keymap: ru\n      X11 Layout: us,ru\n     X11 Options: grp:alt_shift_toggle\n";
-    const LOCALECTL_EMPTY: &str = "   System Locale: LANG=ru_RU.UTF-8\n       VC Keymap: n/a\n      X11 Layout: n/a\n";
+    const LOCALECTL_EMPTY: &str =
+        "   System Locale: LANG=ru_RU.UTF-8\n       VC Keymap: n/a\n      X11 Layout: n/a\n";
 
     #[test]
     fn localectl_and_files_are_parsed() {
-        assert_eq!(parse_localectl(LOCALECTL_RU), kb("us,ru", "grp:alt_shift_toggle"));
+        assert_eq!(
+            parse_localectl(LOCALECTL_RU),
+            kb("us,ru", "grp:alt_shift_toggle")
+        );
         assert_eq!(parse_localectl(LOCALECTL_EMPTY), KbLayout::default());
         let x = "Section \"InputClass\"\n  Identifier \"system-keyboard\"\n  Option \"XkbLayout\" \"us,de\"\n  Option \"XkbVariant\" \",nodeadkeys\"\n  Option \"XkbOptions\" \"grp:win_space_toggle\"\nEndSection\n";
-        assert_eq!(parse_xorg_keyboard_conf(x), KbLayout::new("us,de", ",nodeadkeys", "grp:win_space_toggle"));
+        assert_eq!(
+            parse_xorg_keyboard_conf(x),
+            KbLayout::new("us,de", ",nodeadkeys", "grp:win_space_toggle")
+        );
         let v = "KEYMAP=ru\nXKBLAYOUT=us,ru\nXKBOPTIONS=grp:alt_shift_toggle\n";
         assert_eq!(parse_vconsole(v), kb("us,ru", "grp:alt_shift_toggle"));
     }
@@ -1105,39 +1360,75 @@ mod tests {
         assert_eq!(layout_for_language("ja_JP.UTF-8"), None);
         assert_eq!(layout_for_language(""), None);
         assert_eq!(pick_locale("", "", "ru_RU.UTF-8"), "ru_RU.UTF-8");
-        assert_eq!(pick_locale("C", "de_DE.UTF-8", "ru_RU.UTF-8"), "de_DE.UTF-8");
+        assert_eq!(
+            pick_locale("C", "de_DE.UTF-8", "ru_RU.UTF-8"),
+            "de_DE.UTF-8"
+        );
         assert_eq!(pick_locale("C.UTF-8", "", ""), "");
     }
 
     #[test]
     fn system_layout_wins_language_fills_in() {
         // The system is already set up: taken as is.
-        assert_eq!(detect(Some(LOCALECTL_RU), None, None, "de_DE.UTF-8"), Some(kb("us,ru", "grp:alt_shift_toggle")));
+        assert_eq!(
+            detect(Some(LOCALECTL_RU), None, None, "de_DE.UTF-8"),
+            Some(kb("us,ru", "grp:alt_shift_toggle"))
+        );
         // The system's own grp: stays, a second one is not added.
         let x = "Option \"XkbLayout\" \"us,de\"\nOption \"XkbOptions\" \"grp:win_space_toggle\"\n";
-        assert_eq!(detect(Some(LOCALECTL_EMPTY), Some(x), None, "ru_RU.UTF-8"), Some(kb("us,de", "grp:win_space_toggle")));
+        assert_eq!(
+            detect(Some(LOCALECTL_EMPTY), Some(x), None, "ru_RU.UTF-8"),
+            Some(kb("us,de", "grp:win_space_toggle"))
+        );
         // Empty: by language.
-        assert_eq!(detect(Some(LOCALECTL_EMPTY), None, None, "ru_RU.UTF-8"), Some(kb("us,ru", ALT_SHIFT)));
-        assert_eq!(detect(None, None, None, "uk_UA.UTF-8"), Some(kb("us,ua", ALT_SHIFT)));
+        assert_eq!(
+            detect(Some(LOCALECTL_EMPTY), None, None, "ru_RU.UTF-8"),
+            Some(kb("us,ru", ALT_SHIFT))
+        );
+        assert_eq!(
+            detect(None, None, None, "uk_UA.UTF-8"),
+            Some(kb("us,ua", ALT_SHIFT))
+        );
         // A single us with options: the options are kept.
         let us = "      X11 Layout: us\n     X11 Options: ctrl:nocaps\n";
-        assert_eq!(detect(Some(us), None, None, "fr_FR.UTF-8"), Some(kb("us,fr", &format!("ctrl:nocaps,{ALT_SHIFT}"))));
+        assert_eq!(
+            detect(Some(us), None, None, "fr_FR.UTF-8"),
+            Some(kb("us,fr", &format!("ctrl:nocaps,{ALT_SHIFT}")))
+        );
         // English and a single us: nothing to write; us with options: the options.
-        assert_eq!(detect(Some(LOCALECTL_EMPTY), None, None, "en_US.UTF-8"), None);
-        assert_eq!(detect(Some(us), None, None, "en_US.UTF-8"), Some(kb("us", "ctrl:nocaps")));
+        assert_eq!(
+            detect(Some(LOCALECTL_EMPTY), None, None, "en_US.UTF-8"),
+            None
+        );
+        assert_eq!(
+            detect(Some(us), None, None, "en_US.UTF-8"),
+            Some(kb("us", "ctrl:nocaps"))
+        );
         // A single Cyrillic layout in the system: us goes first, or no command could be typed.
         let ru = "      X11 Layout: ru\n";
-        assert_eq!(detect(Some(ru), None, None, "ru_RU.UTF-8"), Some(kb("us,ru", ALT_SHIFT)));
+        assert_eq!(
+            detect(Some(ru), None, None, "ru_RU.UTF-8"),
+            Some(kb("us,ru", ALT_SHIFT))
+        );
         // A single Latin one (de): as is, without switching.
         let de = "      X11 Layout: de\n";
-        assert_eq!(detect(Some(de), None, None, "ru_RU.UTF-8"), Some(kb("de", "")));
+        assert_eq!(
+            detect(Some(de), None, None, "ru_RU.UTF-8"),
+            Some(kb("de", ""))
+        );
     }
 
     #[test]
     fn merge_keeps_own_switch() {
         assert_eq!(merge_options("", ALT_SHIFT), ALT_SHIFT);
-        assert_eq!(merge_options("grp:caps_toggle", ALT_SHIFT), "grp:caps_toggle");
-        assert_eq!(merge_options("ctrl:nocaps", ALT_SHIFT), format!("ctrl:nocaps,{ALT_SHIFT}"));
+        assert_eq!(
+            merge_options("grp:caps_toggle", ALT_SHIFT),
+            "grp:caps_toggle"
+        );
+        assert_eq!(
+            merge_options("ctrl:nocaps", ALT_SHIFT),
+            format!("ctrl:nocaps,{ALT_SHIFT}")
+        );
     }
 
     fn ru() -> KbLayout {
@@ -1161,13 +1452,32 @@ mod tests {
         // The layout is the person's own, in the main or in an included file.
         assert_eq!(apply(Desk::Sway, &out, &[], &ru()), Apply::Kept);
         let own = "input * xkb_layout de\n".to_string();
-        assert_eq!(apply(Desk::Sway, "include ~/.config/sway/config.d/*\n", &[own], &ru()), Apply::Kept);
+        assert_eq!(
+            apply(
+                Desk::Sway,
+                "include ~/.config/sway/config.d/*\n",
+                &[own],
+                &ru()
+            ),
+            Apply::Kept
+        );
         // A commented-out sample line is not the person's own.
         let sample = "#   input type:keyboard {\n#       xkb_layout \"eu\"\n#   }\n".to_string();
-        assert!(matches!(apply(Desk::Sway, "x\n", &[sample], &ru()), Apply::Write(_)));
+        assert!(matches!(
+            apply(Desk::Sway, "x\n", &[sample], &ru()),
+            Apply::Write(_)
+        ));
         // Own options without a layout are kept.
-        let out = write(apply(Desk::Sway, "input type:keyboard xkb_options ctrl:nocaps\n", &[], &ru()));
-        assert!(out.contains("xkb_options \"ctrl:nocaps,grp:alt_shift_toggle\""), "{out}");
+        let out = write(apply(
+            Desk::Sway,
+            "input type:keyboard xkb_options ctrl:nocaps\n",
+            &[],
+            &ru(),
+        ));
+        assert!(
+            out.contains("xkb_options \"ctrl:nocaps,grp:alt_shift_toggle\""),
+            "{out}"
+        );
     }
 
     #[test]
@@ -1175,10 +1485,26 @@ mod tests {
         let sample = "input {\n    kb_layout = us\n    kb_variant =\n    kb_options =\n    follow_mouse = 1\n}\n";
         let out = write(apply(Desk::HyprConf, sample, &[], &ru()));
         assert!(out.starts_with(sample));
-        assert!(out.ends_with("input {\n    kb_layout = us,ru\n    kb_options = grp:alt_shift_toggle\n}\n"), "{out}");
+        assert!(
+            out.ends_with(
+                "input {\n    kb_layout = us,ru\n    kb_options = grp:alt_shift_toggle\n}\n"
+            ),
+            "{out}"
+        );
         assert_eq!(apply(Desk::HyprConf, &out, &[], &ru()), Apply::Kept);
-        assert_eq!(apply(Desk::HyprConf, "input:kb_layout = de\n", &[], &ru()), Apply::Kept);
-        assert_eq!(apply(Desk::HyprConf, "x\n", &["input {\n kb_layout = fr\n}\n".into()], &ru()), Apply::Kept);
+        assert_eq!(
+            apply(Desk::HyprConf, "input:kb_layout = de\n", &[], &ru()),
+            Apply::Kept
+        );
+        assert_eq!(
+            apply(
+                Desk::HyprConf,
+                "x\n",
+                &["input {\n kb_layout = fr\n}\n".into()],
+                &ru()
+            ),
+            Apply::Kept
+        );
 
         let lua = "hl.config({\n    input = {\n        kb_layout  = \"us\",\n        kb_variant = \"\",\n        kb_options = \"\",\n    },\n})\n";
         let out = write(apply(Desk::HyprLua, lua, &[], &ru()));
@@ -1187,8 +1513,19 @@ mod tests {
         )), "{out}");
         assert_eq!(apply(Desk::HyprLua, &out, &[], &ru()), Apply::Kept);
         // Commented out in Lua is not the person's own.
-        assert!(matches!(apply(Desk::HyprLua, "-- kb_layout = \"de\"\n", &[], &ru()), Apply::Write(_)));
-        assert_eq!(apply(Desk::HyprLua, "hl.config({ [\"input.kb_layout\"] = \"de\" })\n", &[], &ru()), Apply::Kept);
+        assert!(matches!(
+            apply(Desk::HyprLua, "-- kb_layout = \"de\"\n", &[], &ru()),
+            Apply::Write(_)
+        ));
+        assert_eq!(
+            apply(
+                Desk::HyprLua,
+                "hl.config({ [\"input.kb_layout\"] = \"de\" })\n",
+                &[],
+                &ru()
+            ),
+            Apply::Kept
+        );
     }
 
     /// The beginning of the niri sample (`default-config.kdl`): an empty `xkb` with
@@ -1205,27 +1542,55 @@ mod tests {
         // Own options stay, switching is added to them.
         let own = "input {\n    keyboard {\n        xkb {\n            options \"ctrl:nocaps\"\n        }\n    }\n}\n";
         let out = write(apply(Desk::Niri, own, &[], &ru()));
-        assert!(out.contains("            options \"ctrl:nocaps,grp:alt_shift_toggle\"\n"), "{out}");
+        assert!(
+            out.contains("            options \"ctrl:nocaps,grp:alt_shift_toggle\"\n"),
+            "{out}"
+        );
         assert_eq!(out.matches("options").count(), 1, "{out}");
         // A disabled `/-xkb` is not an own layout; an input node without keyboard.
         let off = "input {\n    /-keyboard {\n        xkb {\n            layout \"de\"\n        }\n    }\n    focus-follows-mouse\n}\n";
         let out = write(apply(Desk::Niri, off, &[], &ru()));
-        assert!(out.starts_with("input {\n    keyboard {\n        xkb {\n            // "), "{out}");
+        assert!(
+            out.starts_with("input {\n    keyboard {\n        xkb {\n            // "),
+            "{out}"
+        );
         // No input at all: the block goes at the end.
         let out = write(apply(Desk::Niri, "layout { gaps 16; }\n", &[], &ru()));
         assert!(out.ends_with("input {\n    keyboard {\n        xkb {\n            layout \"us,ru\"\n            options \"grp:alt_shift_toggle\"\n        }\n    }\n}\n"), "{out}");
         // An empty xkb on one line.
-        let out = write(apply(Desk::Niri, "input {\n    keyboard {\n        xkb {}\n    }\n}\n", &[], &ru()));
+        let out = write(apply(
+            Desk::Niri,
+            "input {\n    keyboard {\n        xkb {}\n    }\n}\n",
+            &[],
+            &ru(),
+        ));
         assert!(out.contains("        xkb {\n            // "), "{out}");
         // The layout is in an included file.
-        assert_eq!(apply(Desk::Niri, NIRI_SAMPLE, &["input { keyboard { xkb { layout \"de\"; } } }\n".into()], &ru()), Apply::Kept);
+        assert_eq!(
+            apply(
+                Desk::Niri,
+                NIRI_SAMPLE,
+                &["input { keyboard { xkb { layout \"de\"; } } }\n".into()],
+                &ru()
+            ),
+            Apply::Kept
+        );
         // A one-line keyboard with nodes: no guessing.
-        assert!(matches!(apply(Desk::Niri, "input {\n    keyboard { numlock; }\n}\n", &[], &ru()), Apply::Manual(_)));
+        assert!(matches!(
+            apply(
+                Desk::Niri,
+                "input {\n    keyboard { numlock; }\n}\n",
+                &[],
+                &ru()
+            ),
+            Apply::Manual(_)
+        ));
     }
 
     #[test]
     fn river_line_after_header() {
-        let init = "#!/bin/sh\n# mine\n\nriverctl map normal Super Return spawn foot\nexec rivertile\n";
+        let init =
+            "#!/bin/sh\n# mine\n\nriverctl map normal Super Return spawn foot\nexec rivertile\n";
         let out = write(apply(Desk::River, init, &[], &ru()));
         assert_eq!(
             out,
@@ -1233,29 +1598,74 @@ mod tests {
         );
         assert_eq!(apply(Desk::River, &out, &[], &ru()), Apply::Kept);
         let v = KbLayout::new("us,de", ",nodeadkeys", ALT_SHIFT);
-        assert!(river_snippet(&v).contains("riverctl keyboard-layout -variant ,nodeadkeys -options grp:alt_shift_toggle us,de\n"));
+        assert!(river_snippet(&v).contains(
+            "riverctl keyboard-layout -variant ,nodeadkeys -options grp:alt_shift_toggle us,de\n"
+        ));
     }
 
     #[test]
     fn wayfire_input_section() {
-        assert_eq!(write(apply(Desk::Wayfire, "", &[], &ru())), format!("[input]\n# {HEADER}\nxkb_layout = us,ru\nxkb_options = grp:alt_shift_toggle\n"));
+        assert_eq!(
+            write(apply(Desk::Wayfire, "", &[], &ru())),
+            format!(
+                "[input]\n# {HEADER}\nxkb_layout = us,ru\nxkb_options = grp:alt_shift_toggle\n"
+            )
+        );
         let ini = "[core]\nplugins = autostart\n\n[input]\nxkb_layout =\nmouse_accel_profile = flat\n\n[autostart]\nbar = wf-panel\n";
         let out = write(apply(Desk::Wayfire, ini, &[], &ru()));
         assert!(out.contains(&format!("[input]\n# {HEADER}\nxkb_options = grp:alt_shift_toggle\nxkb_layout = us,ru\nmouse_accel_profile = flat\n")), "{out}");
         assert_eq!(apply(Desk::Wayfire, &out, &[], &ru()), Apply::Kept);
-        assert_eq!(apply(Desk::Wayfire, "[input]\nxkb_layout = de\n", &[], &ru()), Apply::Kept);
+        assert_eq!(
+            apply(Desk::Wayfire, "[input]\nxkb_layout = de\n", &[], &ru()),
+            Apply::Kept
+        );
         // A key in someone else's section does not count.
-        assert!(matches!(apply(Desk::Wayfire, "[core]\nxkb_layout = de\n", &[], &ru()), Apply::Write(_)));
+        assert!(matches!(
+            apply(Desk::Wayfire, "[core]\nxkb_layout = de\n", &[], &ru()),
+            Apply::Write(_)
+        ));
     }
 
     #[test]
     fn includes_are_found() {
         assert_eq!(
-            included_paths(Desk::Sway, "include /etc/sway/config\n# include /x\ninclude ~/.config/sway/config.d/*\n", "/h/.config/sway", "/h"),
-            vec!["/etc/sway/config".to_string(), "/h/.config/sway/config.d/*".to_string()]
+            included_paths(
+                Desk::Sway,
+                "include /etc/sway/config\n# include /x\ninclude ~/.config/sway/config.d/*\n",
+                "/h/.config/sway",
+                "/h"
+            ),
+            vec![
+                "/etc/sway/config".to_string(),
+                "/h/.config/sway/config.d/*".to_string()
+            ]
         );
-        assert_eq!(included_paths(Desk::HyprConf, "source = ~/.config/hypr/input.conf\n", "/h/.config/hypr", "/h"), vec!["/h/.config/hypr/input.conf"]);
-        assert_eq!(included_paths(Desk::HyprLua, "require(\"conf.input\")\n", "/h/.config/hypr", "/h"), vec!["/h/.config/hypr/conf/input.lua"]);
-        assert_eq!(included_paths(Desk::Niri, "include \"input.kdl\"\n", "/h/.config/niri", "/h"), vec!["/h/.config/niri/input.kdl"]);
+        assert_eq!(
+            included_paths(
+                Desk::HyprConf,
+                "source = ~/.config/hypr/input.conf\n",
+                "/h/.config/hypr",
+                "/h"
+            ),
+            vec!["/h/.config/hypr/input.conf"]
+        );
+        assert_eq!(
+            included_paths(
+                Desk::HyprLua,
+                "require(\"conf.input\")\n",
+                "/h/.config/hypr",
+                "/h"
+            ),
+            vec!["/h/.config/hypr/conf/input.lua"]
+        );
+        assert_eq!(
+            included_paths(
+                Desk::Niri,
+                "include \"input.kdl\"\n",
+                "/h/.config/niri",
+                "/h"
+            ),
+            vec!["/h/.config/niri/input.kdl"]
+        );
     }
 }

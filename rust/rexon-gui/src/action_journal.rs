@@ -44,12 +44,24 @@ pub mod qobject {
         /// The user is typing text into field `item` with placeholder `field`;
         /// `secret` is a password field (its `value` arrives empty).
         #[qinvokable]
-        fn typing(self: &ActionJournal, item: &QVariant, field: &QString, value: &QString, secret: bool);
+        fn typing(
+            self: &ActionJournal,
+            item: &QVariant,
+            field: &QString,
+            value: &QString,
+            secret: bool,
+        );
 
         /// Input into field `item` is finished (Enter or focus loss). → the number
         /// for `finish`, 0 means there was no line.
         #[qinvokable]
-        fn entered(self: &ActionJournal, item: &QVariant, field: &QString, value: &QString, secret: bool) -> f64;
+        fn entered(
+            self: &ActionJournal,
+            item: &QVariant,
+            field: &QString,
+            value: &QString,
+            secret: bool,
+        ) -> f64;
 
         /// The handler of action `id` returned control to the event loop.
         #[qinvokable]
@@ -96,7 +108,11 @@ pub struct ActionJournalRust;
 fn ancestry(item: &cxx_qt_lib::QVariant) -> String {
     let mut buf = vec![0u8; 4096];
     let n = unsafe {
-        rexon_qml_ancestry((item as *const cxx_qt_lib::QVariant).cast(), buf.as_mut_ptr().cast(), buf.len() as c_int)
+        rexon_qml_ancestry(
+            (item as *const cxx_qt_lib::QVariant).cast(),
+            buf.as_mut_ptr().cast(),
+            buf.len() as c_int,
+        )
     };
     buf.truncate(n.max(0) as usize);
     String::from_utf8_lossy(&buf).into_owned()
@@ -107,11 +123,21 @@ fn area_of(item: &cxx_qt_lib::QVariant) -> String {
 }
 
 impl qobject::ActionJournal {
-    fn typing(&self, item: &cxx_qt_lib::QVariant, field: &cxx_qt_lib::QString, value: &cxx_qt_lib::QString, secret: bool) {
+    fn typing(
+        &self,
+        item: &cxx_qt_lib::QVariant,
+        field: &cxx_qt_lib::QString,
+        value: &cxx_qt_lib::QString,
+        secret: bool,
+    ) {
         if !applog::is_active() {
             return;
         }
-        let value = if secret { String::new() } else { value.to_string() };
+        let value = if secret {
+            String::new()
+        } else {
+            value.to_string()
+        };
         ui_watch::note_typing(&area_of(item), &field.to_string(), &value, secret);
     }
 
@@ -125,7 +151,12 @@ impl qobject::ActionJournal {
         if !applog::is_active() || secret {
             return 0.0;
         }
-        ui_watch::note_entered(&area_of(item), &field.to_string(), &value.to_string(), false) as f64
+        ui_watch::note_entered(
+            &area_of(item),
+            &field.to_string(),
+            &value.to_string(),
+            false,
+        ) as f64
     }
 
     fn finish(&self, id: f64) {
@@ -146,11 +177,21 @@ impl qobject::ActionJournal {
 /// and before the event loop.
 pub fn install_main_watchdog() {
     if !unsafe { rexon_install_input_journal(input_begin, input_finish) } {
-        applog::write(applog::Level::Warn, ui_watch::AREA, "журнал действий не встал: приложения Qt ещё нет");
+        applog::write(
+            applog::Level::Warn,
+            ui_watch::AREA,
+            "журнал действий не встал: приложения Qt ещё нет",
+        );
     }
     ui_watch::install_main_watchdog();
-    let ok = unsafe { rexon_start_ui_heartbeat(ui_watch::HEARTBEAT_MS as c_int, ui_watch::main_heartbeat) };
+    let ok = unsafe {
+        rexon_start_ui_heartbeat(ui_watch::HEARTBEAT_MS as c_int, ui_watch::main_heartbeat)
+    };
     if !ok {
-        applog::write(applog::Level::Warn, ui_watch::AREA, "пульс окна не встал: приложения Qt ещё нет");
+        applog::write(
+            applog::Level::Warn,
+            ui_watch::AREA,
+            "пульс окна не встал: приложения Qt ещё нет",
+        );
     }
 }

@@ -119,7 +119,10 @@ pub const SEGMENTS: &[(&str, &str)] = &[
 
 /// Switcher chips with captions in the interface language.
 pub fn segments() -> Vec<(&'static str, String)> {
-    SEGMENTS.iter().map(|(key, label)| (*key, tr(label))).collect()
+    SEGMENTS
+        .iter()
+        .map(|(key, label)| (*key, tr(label)))
+        .collect()
 }
 
 /// Stack page index by subtab key (0 is the startup movie, 1 backgrounds,
@@ -149,9 +152,11 @@ pub fn splash_group_title() -> String {
 }
 /// The main point of the section in one line, without jargon (rule #13).
 pub fn splash_pitch() -> String {
-    tr("A video at login is a Steam Deck signature. Rexon brings it to your regular computer: \
+    tr(
+        "A video at login is a Steam Deck signature. Rexon brings it to your regular computer: \
         Valve's built-in startup movies and the ones you've already bought in the Points Shop — \
-        with full sound and without the desktop flashing through.")
+        with full sound and without the desktop flashing through.",
+    )
 }
 
 pub const BG_GROUP_OBJECT: &str = "steamBgGroup";
@@ -159,9 +164,11 @@ pub fn bg_group_title() -> String {
     tr("🖼️ Steam Profile Backgrounds")
 }
 pub fn bg_group_desc() -> String {
-    tr("Steam profile backgrounds from your inventory as desktop wallpapers: static ones as a \
+    tr(
+        "Steam profile backgrounds from your inventory as desktop wallpapers: static ones as a \
         picture, animated ones as live wallpapers. Your inventory has to be public in Steam's \
-        privacy settings.")
+        privacy settings.",
+    )
 }
 
 // ============================================================================
@@ -251,8 +258,10 @@ pub fn sv_rotate_text() -> String {
     tr("New movie at every login")
 }
 pub fn sv_rotate_tooltip() -> String {
-    tr("The startup movie changes by itself. If at least two movies are starred, only those take \
-        turns; otherwise all found ones do.")
+    tr(
+        "The startup movie changes by itself. If at least two movies are starred, only those take \
+        turns; otherwise all found ones do.",
+    )
 }
 pub fn sv_sound_text() -> String {
     tr("🔊 Sound")
@@ -320,9 +329,8 @@ pub fn sv_cause_read_only() -> String {
 /// The error number is the only language-independent part, so it is used to recognize it.
 fn plain_file_cause(reason: &str) -> Option<String> {
     let low = reason.to_lowercase();
-    let errno = |n: u32| {
-        low.contains(&format!("os error {n})")) || low.contains(&format!("errno {n}]"))
-    };
+    let errno =
+        |n: u32| low.contains(&format!("os error {n})")) || low.contains(&format!("errno {n}]"));
     if errno(13) || errno(1) || low.contains("permission denied") {
         Some(sv_cause_no_access())
     } else if errno(28) || low.contains("no space left") {
@@ -532,7 +540,12 @@ pub fn has_favorites(items: &[Value], favs: &[String]) -> bool {
 
 /// The chosen group may have disappeared (star removed, movie gone): silently
 /// go back to «All», so the showcase does not end up empty.
-pub fn normalize_group_key(selected: &str, items: &[Value], favs: &[String], meta: &MetaMap) -> String {
+pub fn normalize_group_key(
+    selected: &str,
+    items: &[Value],
+    favs: &[String],
+    meta: &MetaMap,
+) -> String {
     if selected.is_empty() {
         return String::new();
     }
@@ -563,7 +576,12 @@ pub struct GroupChip {
 /// An empty answer means the filter line must NOT be shown: there are no
 /// empty buttons, and if there is only one group and no favorites, there
 /// simply is no choice (rule #13).
-pub fn group_chips(items: &[Value], favs: &[String], meta: &MetaMap, selected: &str) -> Vec<GroupChip> {
+pub fn group_chips(
+    items: &[Value],
+    favs: &[String],
+    meta: &MetaMap,
+    selected: &str,
+) -> Vec<GroupChip> {
     let keys = group_keys(items, meta);
     let favs_present = has_favorites(items, favs);
     if keys.len() < 2 && !favs_present {
@@ -627,7 +645,13 @@ pub fn sv_matches(item: &Value, needle: &str, key: &str, favs: &[String], meta: 
 }
 
 /// Movies selected by search and filter (in the order of the source list).
-pub fn sv_shown<'a>(items: &'a [Value], needle: &str, key: &str, favs: &[String], meta: &MetaMap) -> Vec<&'a Value> {
+pub fn sv_shown<'a>(
+    items: &'a [Value],
+    needle: &str,
+    key: &str,
+    favs: &[String],
+    meta: &MetaMap,
+) -> Vec<&'a Value> {
     items
         .iter()
         .filter(|it| sv_matches(it, needle, key, favs, meta))
@@ -672,7 +696,12 @@ pub struct HeroView {
 
 /// Build the large card. `shown` is what the card shows (hovered or chosen),
 /// `current` is what will actually play at login.
-pub fn hero(shown: Option<&Value>, current: Option<&Value>, favs: &[String], meta: &MetaMap) -> HeroView {
+pub fn hero(
+    shown: Option<&Value>,
+    current: Option<&Value>,
+    favs: &[String],
+    meta: &MetaMap,
+) -> HeroView {
     let Some(item) = shown else {
         return HeroView {
             present: false,
@@ -696,7 +725,9 @@ pub fn hero(shown: Option<&Value>, current: Option<&Value>, favs: &[String], met
     let event = m.map(|x| x.event.clone()).unwrap_or_default();
     let star_on = favs.iter().any(|f| f == s(item, "path"));
     // «Preview» when we show NOT the movie that will play at login.
-    let is_current = current.map(|c| s(c, "path") == s(item, "path")).unwrap_or(false);
+    let is_current = current
+        .map(|c| s(c, "path") == s(item, "path"))
+        .unwrap_or(false);
     HeroView {
         present: true,
         title,
@@ -752,10 +783,7 @@ pub fn state_chip(
         }
     };
     if !enabled {
-        return (
-            tr("⚪ Off — nothing plays at login"),
-            CHIP_OFF,
-        );
+        return (tr("⚪ Off — nothing plays at login"), CHIP_OFF);
     }
     // ⚠️ Fix while porting (rule #16): with one movie on disk the chip promised
     // "a random movie out of all (1)", although the draw at login skips such a
@@ -898,7 +926,12 @@ pub fn bg_section_text(notice: &str, total: usize, shown: usize, needle: &str) -
 
 /// The same, but the caller says "whether filtered": not only search filters,
 /// but also the kind filter (static / animated).
-pub fn bg_section_text_filtered(notice: &str, total: usize, shown: usize, filtered: bool) -> String {
+pub fn bg_section_text_filtered(
+    notice: &str,
+    total: usize,
+    shown: usize,
+    filtered: bool,
+) -> String {
     if !notice.is_empty() {
         return notice.to_string();
     }
@@ -1044,7 +1077,11 @@ pub fn bg_kind_matches(item: &ProfileBackgroundItem, kind: &str) -> bool {
 /// how many static and animated ones are among the found ones, not in the
 /// whole inventory; otherwise the number on the button would not match what
 /// the person sees after pressing it. An empty answer means nothing to show (no backgrounds at all).
-pub fn bg_kind_chips(items: &[ProfileBackgroundItem], needle: &str, selected: &str) -> Vec<GroupChip> {
+pub fn bg_kind_chips(
+    items: &[ProfileBackgroundItem],
+    needle: &str,
+    selected: &str,
+) -> Vec<GroupChip> {
     if items.is_empty() {
         return Vec::new();
     }
@@ -1178,7 +1215,10 @@ pub fn bg_retry_text() -> String {
 }
 
 /// The slice filtered by search (indices of the source list).
-pub fn bg_filtered<'a>(items: &'a [ProfileBackgroundItem], needle: &str) -> Vec<&'a ProfileBackgroundItem> {
+pub fn bg_filtered<'a>(
+    items: &'a [ProfileBackgroundItem],
+    needle: &str,
+) -> Vec<&'a ProfileBackgroundItem> {
     bg_filtered_by(items, needle, BG_KIND_ALL)
 }
 
@@ -1243,7 +1283,11 @@ pub fn bg_card(item: &ProfileBackgroundItem) -> BgCardView {
         sub,
         sub_tooltip,
         animated,
-        thumb_tooltip: if animated { bg_animated_tooltip() } else { String::new() },
+        thumb_tooltip: if animated {
+            bg_animated_tooltip()
+        } else {
+            String::new()
+        },
         mark: if animated { BG_ANIMATED_MARK } else { "" },
         preview_url: if item.preview.is_empty() {
             item.url.clone()
@@ -1514,7 +1558,10 @@ pub fn splash_item_meta(descs: &[Value]) -> MetaMap {
         let is_splash = d
             .get("tags")
             .and_then(Value::as_array)
-            .map(|tags| tags.iter().any(|t| s(t, "internal_name") == SPLASH_ITEM_CLASS))
+            .map(|tags| {
+                tags.iter()
+                    .any(|t| s(t, "internal_name") == SPLASH_ITEM_CLASS)
+            })
             .unwrap_or(false);
         if !is_splash {
             continue;
@@ -1550,7 +1597,9 @@ pub fn parse_meta_cache(data: &Value) -> MetaMap {
         if k.is_empty() || !k.chars().all(|c| c.is_ascii_digit()) {
             continue;
         }
-        let Ok(appid) = k.parse::<i64>() else { continue };
+        let Ok(appid) = k.parse::<i64>() else {
+            continue;
+        };
         out.insert(
             appid,
             SplashMeta {
@@ -1677,7 +1726,10 @@ pub fn bg_cache_dir(xdg_cache_home: Option<&str>, home: &str) -> String {
 /// Cache of preview thumbnails of the background grid. Separate from
 /// [`bg_cache_dir`]: thumbnails are small and shared by all.
 pub fn thumb_cache_dir(xdg_cache_home: Option<&str>, home: &str) -> String {
-    format!("{}/steam_profile_thumb", rexon_cache_dir(xdg_cache_home, home))
+    format!(
+        "{}/steam_profile_thumb",
+        rexon_cache_dir(xdg_cache_home, home)
+    )
 }
 
 /// Disk cache of startup movie tags for the account.
@@ -2182,7 +2234,13 @@ mod tests {
 
     #[test]
     fn group_chips_hidden_when_no_choice() {
-        let items = vec![movie("/a.webm", "A", "Игра", session_splash::ORIGIN_SHOP, 1)];
+        let items = vec![movie(
+            "/a.webm",
+            "A",
+            "Игра",
+            session_splash::ORIGIN_SHOP,
+            1,
+        )];
         let meta = MetaMap::new();
         assert!(group_chips(&items, &[], &meta, "").is_empty());
         // One group, but there are favorites: a choice appeared.
@@ -2229,10 +2287,18 @@ mod tests {
                 let fav_paths: Vec<String> = (0..favs).map(|i| format!("/f{i}")).collect();
                 let all_paths: Vec<String> = (0..all).map(|i| format!("/a{i}")).collect();
                 let pool = ss::rotation_pool(&fav_paths, &all_paths);
-                assert_eq!(pool.len(), ss::rotation_pool_size(favs, all), "{favs}/{all}");
+                assert_eq!(
+                    pool.len(),
+                    ss::rotation_pool_size(favs, all),
+                    "{favs}/{all}"
+                );
                 let rotates = !ss::rotation_choices(&pool, None).is_empty();
                 assert_eq!(rotates, ss::rotation_possible(favs, all), "{favs}/{all}");
-                assert_eq!(rotation_refusal(true, favs, all).is_some(), !rotates, "{favs}/{all}");
+                assert_eq!(
+                    rotation_refusal(true, favs, all).is_some(),
+                    !rotates,
+                    "{favs}/{all}"
+                );
                 assert_eq!(rotation_refusal(false, favs, all), None);
             }
         }
@@ -2253,9 +2319,14 @@ mod tests {
         let cur = movie("/a.webm", "Days Gone", "", session_splash::ORIGIN_SHOP, 1);
         assert_eq!(
             state_chip(Some(&cur), true, true, 0, 1),
-            ("✅ Ready: the next login plays “Days Gone”".to_string(), CHIP_OK)
+            (
+                "✅ Ready: the next login plays “Days Gone”".to_string(),
+                CHIP_OK
+            )
         );
-        assert!(state_chip(Some(&cur), true, true, 0, 2).0.contains("out of all (2 in the pool)"));
+        assert!(state_chip(Some(&cur), true, true, 0, 2)
+            .0
+            .contains("out of all (2 in the pool)"));
     }
 
     // ── Autostart refusal: in plain words, polite, without internals ────
@@ -2287,8 +2358,11 @@ mod tests {
         );
         // The first part of a system error is in the system language; recognized by the number.
         assert_eq!(
-            autostart_refusal_text(true, "Не удалось включить: Нет места на устройстве (os error 28)")
-                .as_deref(),
+            autostart_refusal_text(
+                true,
+                "Не удалось включить: Нет места на устройстве (os error 28)"
+            )
+            .as_deref(),
             Some("❌ Couldn't turn on the startup movie at login: the disk is full.")
         );
         // The Python host returns the exception text.
@@ -2320,8 +2394,16 @@ mod tests {
             ss::msg_rollback_problems(&ss::msg_problem_unit("x")),
         ];
         let jargon = [
-            "autostart", "юнит", "ksplash", "kwriteconfig", "os error", "errno", "гибрид",
-            "systemd", ".desktop", "конфиг",
+            "autostart",
+            "юнит",
+            "ksplash",
+            "kwriteconfig",
+            "os error",
+            "errno",
+            "гибрид",
+            "systemd",
+            ".desktop",
+            "конфиг",
         ];
         for on in [true, false] {
             for r in &raw {
@@ -2348,7 +2430,11 @@ mod tests {
     impl WpSys for FakeSys {
         fn run(&mut self, argv: &[String], _timeout: f64) -> Option<session_splash::RunOut> {
             self.commands.push(argv.to_vec());
-            Some(session_splash::RunOut { rc: 0, stdout: String::new(), stderr: String::new() })
+            Some(session_splash::RunOut {
+                rc: 0,
+                stdout: String::new(),
+                stderr: String::new(),
+            })
         }
         fn spawn(&mut self, argv: &[String], _new_session: bool) -> Result<i64, String> {
             self.commands.push(argv.to_vec());
@@ -2382,7 +2468,11 @@ mod tests {
         fn write_text(&mut self, _path: &str, _content: &str) {}
         fn remove_file(&mut self, _path: &str) {}
         fn env(&mut self, name: &str) -> String {
-            if name == "HOME" { "/fake-home".into() } else { String::new() }
+            if name == "HOME" {
+                "/fake-home".into()
+            } else {
+                String::new()
+            }
         }
         fn monotonic(&mut self) -> f64 {
             self.clock += 1.0;
@@ -2395,7 +2485,10 @@ mod tests {
     }
 
     fn fake_exec(files: &[&str]) -> WallpaperExec<FakeSys> {
-        let sys = FakeSys { files: files.iter().map(|f| f.to_string()).collect(), ..FakeSys::default() };
+        let sys = FakeSys {
+            files: files.iter().map(|f| f.to_string()).collect(),
+            ..FakeSys::default()
+        };
         WallpaperExec::with_env(sys, "sway", "wayland")
     }
 
@@ -2406,7 +2499,8 @@ mod tests {
         let _ = apply_background_with(&mut exec, path, true, "Ночной город");
         let cmds = &exec.sys_mut().commands;
         assert!(
-            cmds.iter().any(|argv| argv.iter().any(|a| a.contains(path))),
+            cmds.iter()
+                .any(|argv| argv.iter().any(|a| a.contains(path))),
             "картинка должна уйти в план исполнителя: {cmds:?}"
         );
     }
@@ -2421,7 +2515,10 @@ mod tests {
             apply_background_with(&mut exec, path, false, "Анимированный"),
             (false, crate::wallpaper_engine::video_host_missing_message())
         );
-        assert_ne!(crate::wallpaper_engine::video_host_missing_message(), bg_no_engine());
+        assert_ne!(
+            crate::wallpaper_engine::video_host_missing_message(),
+            bg_no_engine()
+        );
     }
 
     #[test]
@@ -2432,6 +2529,9 @@ mod tests {
             apply_background_with(&mut exec, path, true, "x"),
             (false, crate::wallpaper_engine::file_missing_message(path))
         );
-        assert!(exec.sys_mut().commands.is_empty(), "без файла ничего не запускается");
+        assert!(
+            exec.sys_mut().commands.is_empty(),
+            "без файла ничего не запускается"
+        );
     }
 }

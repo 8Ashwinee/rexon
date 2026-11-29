@@ -412,7 +412,9 @@ pub fn parse_releases(body: &str) -> Result<Vec<ChangelogEntry>, String> {
     };
     let mut out = Vec::new();
     for item in items {
-        let Some(obj) = item.as_object() else { continue };
+        let Some(obj) = item.as_object() else {
+            continue;
+        };
         if json_truthy(obj.get("draft")) || json_truthy(obj.get("prerelease")) {
             continue;
         }
@@ -453,8 +455,13 @@ pub fn parse_commits(body: &str) -> Result<Vec<ChangelogEntry>, String> {
     let empty = Map::new();
     let mut out = Vec::new();
     for item in items {
-        let Some(obj) = item.as_object() else { continue };
-        let commit = obj.get("commit").and_then(Value::as_object).unwrap_or(&empty);
+        let Some(obj) = item.as_object() else {
+            continue;
+        };
+        let commit = obj
+            .get("commit")
+            .and_then(Value::as_object)
+            .unwrap_or(&empty);
         let message = json_str(commit, "message");
         let (head, tail) = match message.split_once('\n') {
             Some((h, t)) => (h.to_string(), t.trim().to_string()),
@@ -769,12 +776,7 @@ pub fn mark_seen(state: &mut Map<String, Value>, key: &str, version: &str, now_i
 
 /// Save the target's report into the state — port of `_store_report`. Assets do not get
 /// into the report (noise), release bodies do.
-pub fn store_report(
-    state: &mut Map<String, Value>,
-    key: &str,
-    st: &TargetStatus,
-    now_iso: &str,
-) {
+pub fn store_report(state: &mut Map<String, Value>, key: &str, st: &TargetStatus, now_iso: &str) {
     let report: Vec<Value> = st
         .changelog
         .iter()
@@ -796,7 +798,10 @@ pub fn store_report(
     // We do not write an empty version — "could not determine" must not overwrite
     // what `mark_installed` wrote.
     if !st.installed.is_empty() {
-        ts.insert("installed_version".into(), Value::from(st.installed.clone()));
+        ts.insert(
+            "installed_version".into(),
+            Value::from(st.installed.clone()),
+        );
     }
     ts.insert("latest".into(), Value::from(st.latest.clone()));
     ts.insert("update_available".into(), Value::from(st.update_available));
@@ -1014,7 +1019,11 @@ pub fn render_changelog_text(statuses: &[TargetStatus]) -> String {
         } else {
             st.installed.clone()
         };
-        let latest = if st.latest.is_empty() { "?" } else { &st.latest };
+        let latest = if st.latest.is_empty() {
+            "?"
+        } else {
+            &st.latest
+        };
         lines.push(format!("═══ {} — {base} → {latest} ═══", st.title));
         lines.push(crate::i18n::trf("Status: %1", &[&st.note]));
         for rel in &st.changelog {
@@ -1115,11 +1124,16 @@ pub fn validate_appimage_verdict(
         return (false, crate::i18n::trf("does not start: %1", &[&e]));
     }
     if combined_output.contains(USAGE_MARKER) {
-        return (true, crate::i18n::tr("AppImage starts (usage banner received)"));
+        return (
+            true,
+            crate::i18n::tr("AppImage starts (usage banner received)"),
+        );
     }
     (
         false,
-        crate::i18n::tr("AppImage did not print the expected usage banner — the file may be corrupt"),
+        crate::i18n::tr(
+            "AppImage did not print the expected usage banner — the file may be corrupt",
+        ),
     )
 }
 
@@ -1359,7 +1373,10 @@ update waywallen first",
             ),
         );
     }
-    (true, crate::i18n::trf("waywallen %1 is compatible", &[&version]))
+    (
+        true,
+        crate::i18n::trf("waywallen %1 is compatible", &[&version]),
+    )
 }
 
 /// A parsed plugin manifest — port of the `info` dictionary of `validate_plugin_zip`.
@@ -1407,14 +1424,14 @@ fn py_repr(s: &str) -> String {
 ///
 /// `names` — `ZipFile.namelist()`; `manifest_toml` — the contents of `plugin.toml`
 /// (`None` if the archive has no such file).
-pub fn validate_plugin_entries(
-    names: &[String],
-    manifest_toml: Option<&str>,
-) -> PluginValidation {
+pub fn validate_plugin_entries(names: &[String], manifest_toml: Option<&str>) -> PluginValidation {
     for n in names {
         let p = n.replace('\\', "/");
         if p.starts_with('/') || p.split('/').any(|seg| seg == "..") {
-            return PluginValidation::fail(crate::i18n::trf("unsafe path in the archive: %1", &[n]));
+            return PluginValidation::fail(crate::i18n::trf(
+                "unsafe path in the archive: %1",
+                &[n],
+            ));
         }
     }
     if !names.iter().any(|n| n == "plugin.toml") {
@@ -1425,7 +1442,12 @@ pub fn validate_plugin_entries(
     };
     let manifest = match text.parse::<toml::Value>() {
         Ok(v) => v,
-        Err(e) => return PluginValidation::fail(crate::i18n::trf("the archive cannot be read: %1", &[&e])),
+        Err(e) => {
+            return PluginValidation::fail(crate::i18n::trf(
+                "the archive cannot be read: %1",
+                &[&e],
+            ))
+        }
     };
     let get = |k: &str| {
         manifest
@@ -1483,7 +1505,12 @@ pub fn validate_plugin_zip(path: &Path) -> PluginValidation {
     for i in 0..archive.len() {
         match archive.by_index_raw(i) {
             Ok(f) => names.push(f.name().to_string()),
-            Err(e) => return PluginValidation::fail(crate::i18n::trf("the archive cannot be read: %1", &[&e])),
+            Err(e) => {
+                return PluginValidation::fail(crate::i18n::trf(
+                    "the archive cannot be read: %1",
+                    &[&e],
+                ))
+            }
         }
     }
     let manifest = archive.by_name("plugin.toml").ok().and_then(|mut f| {

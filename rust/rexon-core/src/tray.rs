@@ -95,7 +95,10 @@ const LABELS: &[(&str, &str)] = &[
     // Privilege session (B13): one label with the bar in «Settings»
     // (`qt_settings`, keys `admin.*`) — it is one and the same state.
     // TRANSLATORS: shown while Rexon may change the system without asking for the password again.
-    ("admin.info", n_("Rexon can change the system until the window is closed")),
+    (
+        "admin.info",
+        n_("Rexon can change the system until the window is closed"),
+    ),
     // TRANSLATORS: button/menu item: stop letting Rexon change the system; next time it asks for the password.
     ("admin.revoke", n_("Revoke Now")),
     // Wallpaper rotation intervals.
@@ -349,11 +352,7 @@ pub fn menu(tab_ids: &[String], state: TrayState) -> Vec<MenuItem> {
         out.push(MenuItem::new(0, ItemKind::SubmenuBegin, t("sections")));
         for (index, id) in tab_ids.iter().enumerate() {
             let number = ID_SECTION_BASE + index as i32;
-            out.push(MenuItem::new(
-                number,
-                ItemKind::Action,
-                section_label(id),
-            ));
+            out.push(MenuItem::new(number, ItemKind::Action, section_label(id)));
         }
         out.push(MenuItem::new(0, ItemKind::SubmenuEnd, String::new()));
     }
@@ -362,8 +361,14 @@ pub fn menu(tab_ids: &[String], state: TrayState) -> Vec<MenuItem> {
     // right there a way to drop it without closing the window.
     if state.admin_session {
         out.push(MenuItem::sep());
-        out.push(MenuItem::new(ID_ADMIN_INFO, ItemKind::Action, titled("admin.info")).enabled(false));
-        out.push(MenuItem::new(ID_REVOKE, ItemKind::Action, t("admin.revoke")));
+        out.push(
+            MenuItem::new(ID_ADMIN_INFO, ItemKind::Action, titled("admin.info")).enabled(false),
+        );
+        out.push(MenuItem::new(
+            ID_REVOKE,
+            ItemKind::Action,
+            t("admin.revoke"),
+        ));
     }
 
     // ── Wallpaper. The whole range is greyed out without the daemon: pressing «Next Wallpaper» when
@@ -378,7 +383,11 @@ pub fn menu(tab_ids: &[String], state: TrayState) -> Vec<MenuItem> {
         out.push(MenuItem::new(
             ID_PLAYLIST_PAUSE,
             ItemKind::Action,
-            t(if state.playlist_paused { "playlist.resume" } else { "playlist.pause" }),
+            t(if state.playlist_paused {
+                "playlist.resume"
+            } else {
+                "playlist.pause"
+            }),
         ));
     }
     out.push(
@@ -634,10 +643,17 @@ mod tests {
     }
 
     fn ids() -> Vec<String> {
-        ["desktops", "appearance", "extensions", "wallpaper_engine", "steam", "settings"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect()
+        [
+            "desktops",
+            "appearance",
+            "extensions",
+            "wallpaper_engine",
+            "steam",
+            "settings",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
     }
 
     #[test]
@@ -691,22 +707,50 @@ mod tests {
     #[test]
     fn rexon_playlist_drives_rotation_without_daemon() {
         english();
-        let m = menu(&ids(), TrayState { playlist: true, ..Default::default() });
+        let m = menu(
+            &ids(),
+            TrayState {
+                playlist: true,
+                ..Default::default()
+            },
+        );
         let by = |id: i32| m.iter().find(|i| i.id == id).unwrap();
         assert!(by(ID_NEXT).enabled && by(ID_PREV).enabled);
         assert_eq!(by(ID_PLAYLIST_PAUSE).label, "Pause Playlist");
         // The daemon range without the daemon is still greyed out.
         assert!(!by(ID_PAUSE).enabled);
-        let paused = menu(&ids(), TrayState { playlist: true, playlist_paused: true, ..Default::default() });
-        assert_eq!(paused.iter().find(|i| i.id == ID_PLAYLIST_PAUSE).unwrap().label, "Resume Playlist");
+        let paused = menu(
+            &ids(),
+            TrayState {
+                playlist: true,
+                playlist_paused: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            paused
+                .iter()
+                .find(|i| i.id == ID_PLAYLIST_PAUSE)
+                .unwrap()
+                .label,
+            "Resume Playlist"
+        );
     }
 
     #[test]
     fn system_change_right_visible_only_with_session() {
         english();
         let without = menu(&ids(), TrayState::default());
-        assert!(!without.iter().any(|i| i.id == ID_ADMIN_INFO || i.id == ID_REVOKE));
-        let with = menu(&ids(), TrayState { admin_session: true, ..Default::default() });
+        assert!(!without
+            .iter()
+            .any(|i| i.id == ID_ADMIN_INFO || i.id == ID_REVOKE));
+        let with = menu(
+            &ids(),
+            TrayState {
+                admin_session: true,
+                ..Default::default()
+            },
+        );
         let info = with.iter().find(|i| i.id == ID_ADMIN_INFO).unwrap();
         assert!(!info.enabled, "строка состояния не нажимается");
         assert!(info.label.starts_with("🔓 "), "{}", info.label);
@@ -718,8 +762,16 @@ mod tests {
     #[test]
     fn pause_and_sound_labels_flip() {
         english();
-        let playing = TrayState { daemon: true, ..Default::default() };
-        let paused = TrayState { daemon: true, paused: true, muted: true, ..Default::default() };
+        let playing = TrayState {
+            daemon: true,
+            ..Default::default()
+        };
+        let paused = TrayState {
+            daemon: true,
+            paused: true,
+            muted: true,
+            ..Default::default()
+        };
         let find = |st, id| {
             menu(&ids(), st)
                 .into_iter()
@@ -736,8 +788,15 @@ mod tests {
     #[test]
     fn exactly_one_rotation_interval_checked() {
         english();
-        let st = TrayState { daemon: true, rotation_secs: 300, ..Default::default() };
-        assert!(!menu(&ids(), st).iter().any(|i| i.id == ID_PLAYLIST_PAUSE), "без плейлиста пункта нет");
+        let st = TrayState {
+            daemon: true,
+            rotation_secs: 300,
+            ..Default::default()
+        };
+        assert!(
+            !menu(&ids(), st).iter().any(|i| i.id == ID_PLAYLIST_PAUSE),
+            "без плейлиста пункта нет"
+        );
         let m = menu(&ids(), st);
         let marked: Vec<&MenuItem> = m
             .iter()
@@ -751,7 +810,11 @@ mod tests {
     #[test]
     fn foreign_daemon_interval_checks_nothing() {
         english();
-        let st = TrayState { daemon: true, rotation_secs: 42, ..Default::default() };
+        let st = TrayState {
+            daemon: true,
+            rotation_secs: 42,
+            ..Default::default()
+        };
         let m = menu(&ids(), st);
         assert!(!m.iter().any(|i| i.kind == ItemKind::Radio && i.checked));
     }
@@ -774,11 +837,16 @@ mod tests {
     #[test]
     fn english_menu_without_cyrillic() {
         english();
-        let st = TrayState { daemon: true, ..Default::default() };
+        let st = TrayState {
+            daemon: true,
+            ..Default::default()
+        };
         for item in menu(&ids(), st) {
             assert!(
-                !item.label.chars().any(|c| ('а'..='я').contains(&c.to_ascii_lowercase())
-                    || c == 'ё'),
+                !item
+                    .label
+                    .chars()
+                    .any(|c| ('а'..='я').contains(&c.to_ascii_lowercase()) || c == 'ё'),
                 "английская подпись содержит кириллицу: {}",
                 item.label
             );
@@ -927,7 +995,10 @@ mod tests {
         // No entry point writes an interpreter into autostart.
         for e in [&py, &rust, &spaced] {
             if let Some(line) = autostart_exec(e, Some("/usr/local/bin/rexon")) {
-                assert!(!line.contains("python"), "в автозапуске интерпретатор: {line}");
+                assert!(
+                    !line.contains("python"),
+                    "в автозапуске интерпретатор: {line}"
+                );
                 assert!(!line.contains("-m rexon"), "в автозапуске модуль: {line}");
             }
         }

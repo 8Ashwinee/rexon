@@ -50,9 +50,8 @@ use serde::Serialize;
 
 use crate::system::PkgFamily;
 use crate::system_plan::{
-    Cmd, PlanStep, RunStepId, DE_HELPER_PATH, DE_POLICY_PATH, PKG_HELPER_PATH,
-    PKG_POLICY_PATH, REXON_POLKIT_RULES_PATH, STAGE_HELPER_PATH,
-    STAGE_POLICY_PATH,
+    Cmd, PlanStep, RunStepId, DE_HELPER_PATH, DE_POLICY_PATH, PKG_HELPER_PATH, PKG_POLICY_PATH,
+    REXON_POLKIT_RULES_PATH, STAGE_HELPER_PATH, STAGE_POLICY_PATH,
 };
 
 // ============================================================================
@@ -66,8 +65,7 @@ pub const SYSTEM_HELPER_NAME: &str = "rexon-system-helper";
 /// writes the same path into its policy's `exec.path`. Where to look at run
 /// time is answered by [`system_helper_path`] — the package keeps the helper in `/usr/lib`.
 pub const SYSTEM_HELPER_PATH: &str = "/usr/local/lib/rexon-system-helper";
-pub const SYSTEM_POLICY_PATH: &str =
-    "/usr/share/polkit-1/actions/org.rexon.system-install.policy";
+pub const SYSTEM_POLICY_PATH: &str = "/usr/share/polkit-1/actions/org.rexon.system-install.policy";
 
 /// Where the login and boot screen theme helper lies on this machine.
 ///
@@ -114,7 +112,13 @@ pub const SYSTEM_INSTALL_TIMEOUT_SECS: u64 = 600;
 /// root, on every boot and shutdown, and in the initramfs too. So a theme is
 /// accepted only on a stock module, and a `.so` inside a theme is a refusal.
 pub const PLYMOUTH_SPLASH_MODULES: &[&str] = &[
-    "details", "fade-throbber", "script", "space-flares", "text", "tribar", "two-step",
+    "details",
+    "fade-throbber",
+    "script",
+    "space-flares",
+    "text",
+    "tribar",
+    "two-step",
 ];
 
 /// The body of `rexon-system-helper` — privileged install of SDDM and
@@ -142,8 +146,8 @@ pub const PLYMOUTH_SPLASH_MODULES: &[&str] = &[
 /// The same rules are checked before the password by [`system_theme_problem`] —
 /// so the person sees the reason right away, not after the password dialog.
 pub fn system_helper_script() -> String {
-    let text = SYSTEM_HELPER_SCRIPT_TMPL
-        .replace("__PLY_MODULES__", &PLYMOUTH_SPLASH_MODULES.join("|"));
+    let text =
+        SYSTEM_HELPER_SCRIPT_TMPL.replace("__PLY_MODULES__", &PLYMOUTH_SPLASH_MODULES.join("|"));
     // The name in messages is the old "rexon-helper" (the helper has always
     // signed that way; logs and checks know it).
     crate::system_l10n::localize_script("rexon-helper", &text)
@@ -513,7 +517,11 @@ pub fn system_theme_problem(
         };
         for e in entries.flatten() {
             let name = e.file_name().to_string_lossy().into_owned();
-            let rel = if rel_dir.is_empty() { name } else { format!("{rel_dir}/{name}") };
+            let rel = if rel_dir.is_empty() {
+                name
+            } else {
+                format!("{rel_dir}/{name}")
+            };
             let Ok(ft) = e.file_type() else {
                 return Some(SystemThemeProblem::OddFile(rel));
             };
@@ -540,8 +548,12 @@ pub fn system_theme_problem(
         if !rel.to_ascii_lowercase().ends_with(".plymouth") {
             continue;
         }
-        let stock = std::fs::read(path).ok().and_then(|b| plymouth_stock_module_lines(&b));
-        let main = theme_id.map(|id| *rel == format!("{id}.plymouth")).unwrap_or(false);
+        let stock = std::fs::read(path)
+            .ok()
+            .and_then(|b| plymouth_stock_module_lines(&b));
+        let main = theme_id
+            .map(|id| *rel == format!("{id}.plymouth"))
+            .unwrap_or(false);
         match stock {
             None => return Some(SystemThemeProblem::BootSplashCode(rel.clone())),
             Some(0) if main => return Some(SystemThemeProblem::BootSplashCode(rel.clone())),
@@ -559,17 +571,26 @@ fn plymouth_stock_module_lines(bytes: &[u8]) -> Option<usize> {
         return None;
     }
     let lower = bytes.to_ascii_lowercase();
-    let total = lower.windows(b"modulename".len()).filter(|w| *w == b"modulename").count();
+    let total = lower
+        .windows(b"modulename".len())
+        .filter(|w| *w == b"modulename")
+        .count();
     let is_space = |c: u8| matches!(c, b' ' | b'\t' | b'\r' | b'\x0b' | b'\x0c');
     let strict = bytes
         .split(|&c| c == b'\n')
         .filter(|line| {
             let t = trim_bytes(line, is_space);
-            let Some(rest) = t.strip_prefix(b"ModuleName") else { return false };
+            let Some(rest) = t.strip_prefix(b"ModuleName") else {
+                return false;
+            };
             let rest = trim_bytes(rest, is_space);
-            let Some(value) = rest.strip_prefix(b"=") else { return false };
+            let Some(value) = rest.strip_prefix(b"=") else {
+                return false;
+            };
             let value = trim_bytes(value, is_space);
-            PLYMOUTH_SPLASH_MODULES.iter().any(|m| m.as_bytes() == value)
+            PLYMOUTH_SPLASH_MODULES
+                .iter()
+                .any(|m| m.as_bytes() == value)
         })
         .count();
     (total == strict).then_some(strict)
@@ -577,7 +598,11 @@ fn plymouth_stock_module_lines(bytes: &[u8]) -> Option<usize> {
 
 fn trim_bytes(b: &[u8], is_space: impl Fn(u8) -> bool) -> &[u8] {
     let start = b.iter().position(|&c| !is_space(c)).unwrap_or(b.len());
-    let end = b.iter().rposition(|&c| !is_space(c)).map(|i| i + 1).unwrap_or(start);
+    let end = b
+        .iter()
+        .rposition(|&c| !is_space(c))
+        .map(|i| i + 1)
+        .unwrap_or(start);
     &b[start..end.max(start)]
 }
 
@@ -614,7 +639,8 @@ pub fn system_policy_xml_for(helper_path: &str) -> String {
          </policyconfig>\n",
         action = SYSTEM_INSTALL_ACTION,
         helper = helper_path,
-        description = crate::system_l10n::polkit_elem("    ", "description", SYSTEM_POLICY_DESCRIPTION),
+        description =
+            crate::system_l10n::polkit_elem("    ", "description", SYSTEM_POLICY_DESCRIPTION),
         message = crate::system_l10n::polkit_elem("    ", "message", POLICY_MESSAGE_SYSTEM_THEME),
     )
 }
@@ -764,10 +790,7 @@ pub const PACKAGE_MARKER_REL: &str = "qt_wallpaper_engine/qml_ui/PageHost.qml";
 ///
 /// The live file system probe comes as a callback: the core doesn't go to the
 /// disk itself, and the check is one for all three layouts (rule #12).
-pub fn pick_package_data_dir(
-    repo_root: &str,
-    is_file: &dyn Fn(&str) -> bool,
-) -> Option<String> {
+pub fn pick_package_data_dir(repo_root: &str, is_file: &dyn Fn(&str) -> bool) -> Option<String> {
     let home = std::env::var("HOME").unwrap_or_default();
     package_data_dir_candidates(repo_root, &home)
         .into_iter()
@@ -819,8 +842,7 @@ impl LaunchEntry {
 /// unescaping before argument parsing. `%` — always `%%`.
 pub fn desktop_exec_arg(arg: &str) -> String {
     const RESERVED: &[char] = &[
-        ' ', '\t', '"', '\'', '\\', '>', '<', '~', '|', '&', ';', '$', '*', '?', '#', '(',
-        ')', '`',
+        ' ', '\t', '"', '\'', '\\', '>', '<', '~', '|', '&', ';', '$', '*', '?', '#', '(', ')', '`',
     ];
     let arg = arg.replace('%', "%%");
     if !arg.contains(RESERVED) {
@@ -876,7 +898,10 @@ pub fn main_window_candidates(
         out.push(format!("{lib}/{bin}"));
     }
     for root in dev_roots.iter().filter(|r| !r.is_empty()) {
-        out.push(format!("{}/{DEV_TREE_MAIN_WINDOW_REL}", root.trim_end_matches('/')));
+        out.push(format!(
+            "{}/{DEV_TREE_MAIN_WINDOW_REL}",
+            root.trim_end_matches('/')
+        ));
     }
     let mut seen = std::collections::HashSet::new();
     out.retain(|p| seen.insert(p.clone()));
@@ -909,7 +934,11 @@ pub fn choose_launch_entry(
 /// a system install without a symlink) gives no tree.
 fn dev_root_behind(lib_dir: &str) -> Option<String> {
     let link = std::path::Path::new(lib_dir);
-    if !std::fs::symlink_metadata(link).ok()?.file_type().is_symlink() {
+    if !std::fs::symlink_metadata(link)
+        .ok()?
+        .file_type()
+        .is_symlink()
+    {
         return None;
     }
     let real = std::fs::canonicalize(link).ok()?;
@@ -971,8 +1000,9 @@ pub fn desktop_content() -> String {
 const DESKTOP_GENERIC_NAME: &str = n_("Desktop Environment Manager");
 // TRANSLATORS: Menu entry of Rexon: tooltip/description.
 const DESKTOP_COMMENT: &str = n_("Universal desktop environment manager for Linux");
-// TRANSLATORS: Search keywords of the menu entry: words separated by ";" and ending with ";". Translate or add words in your language; do not remove the separators.
-const DESKTOP_KEYWORDS: &str = n_("desktop;environment;DE;settings;system;cinnamon;xfce;mate;gnome;kde;plasma;");
+const DESKTOP_KEYWORDS: &str =
+    // TRANSLATORS: Search keywords of the menu entry: words separated by ";" and ending with ";". Translate or add words in your language; do not remove the separators.
+    n_("desktop;environment;DE;settings;system;cinnamon;xfce;mate;gnome;kde;plasma;");
 // TRANSLATORS: Quick action in the right-click menu of the Rexon menu entry.
 const DESKTOP_ACTION_INSTALL: &str = n_("Install Desktop Environment");
 // TRANSLATORS: Quick action in the right-click menu of the Rexon menu entry.
@@ -985,14 +1015,16 @@ const DESKTOP_ACTION_RECOVER: &str = n_("🛟 Recover desktop appearance (emerge
 const RECOVER_NAME: &str = n_("Rexon — Recover desktop appearance");
 // TRANSLATORS: GenericName of the emergency rollback menu entry.
 const RECOVER_GENERIC_NAME: &str = n_("Emergency appearance rollback");
-// TRANSLATORS: Description of the emergency rollback menu entry.
-const RECOVER_COMMENT: &str = n_("Restore the standard desktop look if an applied theme broke it or Rexon won't start");
+const RECOVER_COMMENT: &str =
+    // TRANSLATORS: Description of the emergency rollback menu entry.
+    n_("Restore the standard desktop look if an applied theme broke it or Rexon won't start");
 // TRANSLATORS: Search keywords of the emergency rollback entry, separated by ";" and ending with ";".
 const RECOVER_KEYWORDS: &str = n_("rexon;recover;kde;plasma;theme;emergency;");
 // TRANSLATORS: Name of the system action in the password dialog (polkit): installing an SDDM or Plymouth theme.
 const SYSTEM_POLICY_DESCRIPTION: &str = n_("Install a system theme (SDDM / Plymouth)");
-// TRANSLATORS: Text of the system password dialog (polkit).
-pub(crate) const POLICY_MESSAGE_SYSTEM_THEME: &str = n_("Authentication is required to install a system theme");
+pub(crate) const POLICY_MESSAGE_SYSTEM_THEME: &str =
+    // TRANSLATORS: Text of the system password dialog (polkit).
+    n_("Authentication is required to install a system theme");
 
 /// Content of `rexon.desktop` for the given entry — port of
 /// `_get_desktop_content`.
@@ -1275,11 +1307,7 @@ pub struct InstallPaths {
 ///
 /// * `home` — `os.path.expanduser("~")` (needed for user mode).
 /// * `xdg_data_home` — the value of `XDG_DATA_HOME` (None → `{home}/.local/share`).
-pub fn install_paths(
-    mode: InstallMode,
-    home: &str,
-    xdg_data_home: Option<&str>,
-) -> InstallPaths {
+pub fn install_paths(mode: InstallMode, home: &str, xdg_data_home: Option<&str>) -> InstallPaths {
     match mode {
         InstallMode::System => InstallPaths {
             install_dir: Some("/usr/local/bin".into()),
@@ -1458,10 +1486,18 @@ impl FirstRunOffer {
     /// A line for the log: the decision and the reason.
     pub fn log_line(&self) -> String {
         match self {
-            FirstRunOffer::Offer { default_mode, forced, .. } => format!(
+            FirstRunOffer::Offer {
+                default_mode,
+                forced,
+                ..
+            } => format!(
                 "install wizard: offer (mode {}{})",
                 default_mode.as_str(),
-                if *forced { ", REXON_FIRST_RUN=force" } else { "" }
+                if *forced {
+                    ", REXON_FIRST_RUN=force"
+                } else {
+                    ""
+                }
             ),
             FirstRunOffer::Skip(reason) => {
                 let why = match reason {
@@ -1503,9 +1539,7 @@ pub fn first_run_override(value: Option<&str>) -> Option<bool> {
 /// " (deleted)" tail the kernel appends to the path of a rebuilt binary is
 /// stripped. A relative path proves nothing — `false`.
 pub fn packaged_location(own_path: &str) -> bool {
-    let path = own_path
-        .strip_suffix(" (deleted)")
-        .unwrap_or(own_path);
+    let path = own_path.strip_suffix(" (deleted)").unwrap_or(own_path);
     !path.starts_with(LOCAL_PREFIX) && PACKAGE_PREFIXES.iter().any(|p| path.starts_with(p))
 }
 
@@ -1562,15 +1596,15 @@ pub fn first_run_offer(
 
     let home = probe.env("HOME").unwrap_or_default();
     let xdg_data = probe.env("XDG_DATA_HOME").filter(|x| !x.is_empty());
-    let user = (!home.is_empty())
-        .then(|| install_paths(InstallMode::User, &home, xdg_data.as_deref()));
+    let user =
+        (!home.is_empty()).then(|| install_paths(InstallMode::User, &home, xdg_data.as_deref()));
 
     let root = probe.repo_root();
     if !root.is_empty() {
         return FirstRunOffer::Skip(FirstRunSkip::DevTree(root));
     }
-    let libs = std::iter::once(LIB_DIR.to_string())
-        .chain(user.as_ref().and_then(|u| u.lib_dir.clone()));
+    let libs =
+        std::iter::once(LIB_DIR.to_string()).chain(user.as_ref().and_then(|u| u.lib_dir.clone()));
     for lib in libs {
         if let Some(root) = probe.dev_tree_behind(&lib) {
             return FirstRunOffer::Skip(FirstRunSkip::DevTree(root));
@@ -1618,7 +1652,10 @@ impl LiveFirstRunProbe {
     /// own module (`os.path.realpath(__file__)`), `repo_root` — the developer tree
     /// root around it or an empty string.
     pub fn for_path(own_path: Option<String>, repo_root: String) -> Self {
-        Self { own_path, repo_root }
+        Self {
+            own_path,
+            repo_root,
+        }
     }
 }
 
@@ -1741,9 +1778,7 @@ pub fn system_mode_blocked_reason_in(distro_id: &str, _lang: Lang) -> Option<Str
 /// The install mode name for the person.
 pub fn mode_title(mode: InstallMode, _lang: Lang) -> String {
     match mode {
-        InstallMode::System => {
-            tr("For everyone on this computer")
-        }
+        InstallMode::System => tr("For everyone on this computer"),
         InstallMode::User => tr("Just for you"),
         InstallMode::Portable => tr("Standalone folder"),
     }
@@ -1780,8 +1815,10 @@ pub fn mode_hint(
 ) -> String {
     let paths = install_paths(mode, home, xdg_data_home);
     match (paths.lib_dir, paths.desktop_dir) {
-        // TRANSLATORS: tooltip of an install option; %1 and %2 are folder paths.
-        (Some(lib), Some(desktop)) => trf("Program files: %1\nMenu shortcut: %2", &[&lib, &desktop]),
+        (Some(lib), Some(desktop)) => {
+            // TRANSLATORS: tooltip of an install option; %1 and %2 are folder paths.
+            trf("Program files: %1\nMenu shortcut: %2", &[&lib, &desktop])
+        }
         _ => String::new(),
     }
 }
@@ -1879,10 +1916,8 @@ pub fn welcome_texts(
              it like any other application:",
         ),
         benefits: vec![
-            tr(
-                "Rexon appears in the application menu, together with an \
-                 emergency item for restoring the desktop appearance.",
-            ),
+            tr("Rexon appears in the application menu, together with an \
+                 emergency item for restoring the desktop appearance."),
             tr("Live wallpapers work in GNOME and Cinnamon too."),
         ],
         modes_title: tr("Install for"),
@@ -2054,10 +2089,8 @@ pub fn progress_texts(mode: InstallMode, _lang: Lang) -> WizardProgressTexts {
     WizardProgressTexts {
         title: tr("Installing Rexon"),
         subtitle: match mode {
-            InstallMode::System => tr(
-                "Please wait. When the password window appears, enter the \
-                 administrator password.",
-            ),
+            InstallMode::System => tr("Please wait. When the password window appears, enter the \
+                 administrator password."),
             _ => tr("Please wait."),
         },
     }
@@ -2107,23 +2140,17 @@ impl InstallStep {
     /// The step name starting lowercase — for the phrase "Failed: …".
     pub fn name(self, _lang: Lang) -> String {
         match self {
-            InstallStep::CopyFiles => {
-                tr("preparing the program files")
-            }
-            InstallStep::Launcher => {
-                tr("preparing the start command")
-            }
+            InstallStep::CopyFiles => tr("preparing the program files"),
+            InstallStep::Launcher => tr("preparing the start command"),
             InstallStep::MenuShortcuts => tr("creating application menu shortcuts"),
             InstallStep::Icons => tr("preparing the icons"),
             InstallStep::FewerPasswords => tr("setting up fewer password prompts"),
             InstallStep::Dependencies => tr("installing missing components"),
-            InstallStep::SystemInstall => {
-                tr("installing into the system")
+            InstallStep::SystemInstall => tr("installing into the system"),
+            InstallStep::WallpaperAddons => {
+                tr("installing live wallpaper add-ons for GNOME and Cinnamon")
             }
-            InstallStep::WallpaperAddons => tr("installing live wallpaper add-ons for GNOME and Cinnamon"),
-            InstallStep::MenuRefresh => {
-                tr("refreshing the application menu")
-            }
+            InstallStep::MenuRefresh => tr("refreshing the application menu"),
             InstallStep::UserFolders => tr("creating folders for settings and backups"),
         }
     }
@@ -2227,7 +2254,10 @@ fn prompt_missing_message() -> String {
 /// name in it is what must be installed, not an explanation). No copy of the phrase of our own.
 fn prompt_missing_instruction() -> String {
     let message = prompt_missing_message();
-    message.split_once('\n').map(|(_, instruction)| instruction.to_string()).unwrap_or_default()
+    message
+        .split_once('\n')
+        .map(|(_, instruction)| instruction.to_string())
+        .unwrap_or_default()
 }
 
 /// The explanation from the same shared refusal — the first line.
@@ -2261,16 +2291,10 @@ impl InstallFailure {
     /// Summary title.
     pub fn title(&self, _lang: Lang) -> String {
         match self {
-            InstallFailure::PasswordDenied => {
-                tr("Password not confirmed")
-            }
-            InstallFailure::PasswordPromptMissing => {
-                tr("Could not ask for the password")
-            }
+            InstallFailure::PasswordDenied => tr("Password not confirmed"),
+            InstallFailure::PasswordPromptMissing => tr("Could not ask for the password"),
             InstallFailure::TimedOut { .. } => tr("The installation took too long"),
-            InstallFailure::StepFailed { .. } => {
-                tr("The installation did not finish")
-            }
+            InstallFailure::StepFailed { .. } => tr("The installation did not finish"),
         }
     }
 
@@ -2294,9 +2318,10 @@ impl InstallFailure {
             // Missing parts are installed as the FIRST step of the root script,
             // so nothing can be left over yet — and this is the only place
             // where the person can be told what exactly was missing.
-            InstallFailure::StepFailed { step: InstallStep::Dependencies, .. } => {
-                dependencies_failed_problem(lang)
-            }
+            InstallFailure::StepFailed {
+                step: InstallStep::Dependencies,
+                ..
+            } => dependencies_failed_problem(lang),
             // TRANSLATORS: %1 is the name of an installation step in lower
             // case, e.g. "preparing the icons".
             InstallFailure::StepFailed { step, .. } => trf(
@@ -2330,11 +2355,12 @@ impl InstallFailure {
             )],
             // Missing parts are downloaded from the network, and the first reason
             // for a refusal is not a Rexon breakage but an unreachable software source.
-            InstallFailure::StepFailed { step: InstallStep::Dependencies, .. } => vec![
-                tr(
-                    "Check your internet connection — the missing parts are \
-                     downloaded — and press “Retry”.",
-                ),
+            InstallFailure::StepFailed {
+                step: InstallStep::Dependencies,
+                ..
+            } => vec![
+                tr("Check your internet connection — the missing parts are \
+                     downloaded — and press “Retry”."),
                 tr(
                     "If the error happens again, copy the details below and send \
                      them to the developer: these parts may be named differently \
@@ -2424,7 +2450,11 @@ pub fn continue_without_install_button(_lang: Lang) -> String {
 /// Texts of the summary page.
 pub fn result_texts(outcome: &WizardOutcome, lang: Lang) -> WizardResultTexts {
     match outcome {
-        WizardOutcome::Installed { mode, fell_back, command_dir_not_in_path } => {
+        WizardOutcome::Installed {
+            mode,
+            fell_back,
+            command_dir_not_in_path,
+        } => {
             let mut notes = Vec::new();
             if let Some(reason) = fell_back {
                 notes.push(reason.clone());
@@ -2440,7 +2470,9 @@ pub fn result_texts(outcome: &WizardOutcome, lang: Lang) -> WizardResultTexts {
                 ok: true,
                 title: tr("Done — Rexon is installed"),
                 description: match mode {
-                    InstallMode::System => tr("Rexon is in the application menu for everyone on this computer."),
+                    InstallMode::System => {
+                        tr("Rexon is in the application menu for everyone on this computer.")
+                    }
                     InstallMode::User => tr("Rexon is in the application menu — just for you."),
                     InstallMode::Portable => portable_no_install_notice(lang),
                 },
@@ -2514,13 +2546,13 @@ impl UninstallPart {
     /// A progress log line.
     pub fn progress_line(self, _lang: Lang) -> String {
         match self {
-            UninstallPart::Package => {
-                tr("Removing the Rexon package…")
-            }
+            UninstallPart::Package => tr("Removing the Rexon package…"),
             UninstallPart::System => tr("Removing Rexon for everyone on this computer…"),
             UninstallPart::User => tr("Removing Rexon from your home folder…"),
             UninstallPart::Cache => tr("Removing Rexon's temporary files…"),
-            UninstallPart::Profile => tr("Removing settings, backups and installed wallpapers, themes and add-ons…"),
+            UninstallPart::Profile => {
+                tr("Removing settings, backups and installed wallpapers, themes and add-ons…")
+            }
         }
     }
 }
@@ -2576,8 +2608,12 @@ pub enum UserDataKind {
 }
 
 impl UserDataKind {
-    pub const ALL: [UserDataKind; 4] =
-        [UserDataKind::Cache, UserDataKind::Settings, UserDataKind::Backups, UserDataKind::Content];
+    pub const ALL: [UserDataKind; 4] = [
+        UserDataKind::Cache,
+        UserDataKind::Settings,
+        UserDataKind::Backups,
+        UserDataKind::Content,
+    ];
 
     /// Whether it is removed even with «Uninstall but Keep Settings and
     /// Backups». The cache — yes: without the program nobody needs it.
@@ -2589,9 +2625,7 @@ impl UserDataKind {
     pub fn title(self) -> String {
         match self {
             UserDataKind::Settings => tr("Rexon settings"),
-            UserDataKind::Backups => {
-                tr("Desktop backups")
-            }
+            UserDataKind::Backups => tr("Desktop backups"),
             UserDataKind::Content => tr("Installed wallpapers, themes and add-ons"),
             UserDataKind::Cache => tr("Rexon's temporary files"),
         }
@@ -2653,7 +2687,10 @@ pub fn user_data_roots(
         push(UserDataKind::Settings, p);
     }
     for root in &data {
-        push(UserDataKind::Backups, format!("{root}/{USER_DATA_BACKUPS_DIR}"));
+        push(
+            UserDataKind::Backups,
+            format!("{root}/{USER_DATA_BACKUPS_DIR}"),
+        );
     }
     for root in data {
         push(UserDataKind::Content, root);
@@ -2804,48 +2841,95 @@ pub fn uninstall_failure_line(failure: &InstallFailure, _lang: Lang) -> String {
 pub fn dep_packages(family: PkgFamily) -> Vec<String> {
     let list: &[&str] = match family {
         PkgFamily::Arch => &[
-            "qt6-base", "qt6-declarative", "qt6-webengine", "qt6-multimedia",
-            "qt6-websockets", "qt6-grpc", "layer-shell-qt", "vulkan-icd-loader",
+            "qt6-base",
+            "qt6-declarative",
+            "qt6-webengine",
+            "qt6-multimedia",
+            "qt6-websockets",
+            "qt6-grpc",
+            "layer-shell-qt",
+            "vulkan-icd-loader",
             "mpv",
         ],
         PkgFamily::Fedora => &[
-            "qt6-qtbase-gui", "qt6-qtdeclarative", "qt6-qtwebengine",
-            "qt6-qtmultimedia", "qt6-qtwebsockets", "qt6-qtgrpc",
-            "layer-shell-qt", "vulkan-loader", "mpv-libs",
+            "qt6-qtbase-gui",
+            "qt6-qtdeclarative",
+            "qt6-qtwebengine",
+            "qt6-qtmultimedia",
+            "qt6-qtwebsockets",
+            "qt6-qtgrpc",
+            "layer-shell-qt",
+            "vulkan-loader",
+            "mpv-libs",
         ],
         PkgFamily::Suse => &[
-            "qt6-base", "qt6-declarative", "qt6-webengine", "qt6-multimedia",
-            "qt6-websockets", "qt6-grpc", "layer-shell-qt", "libvulkan1",
+            "qt6-base",
+            "qt6-declarative",
+            "qt6-webengine",
+            "qt6-multimedia",
+            "qt6-websockets",
+            "qt6-grpc",
+            "layer-shell-qt",
+            "libvulkan1",
             "libmpv2",
         ],
         PkgFamily::Gentoo => &[
-            "dev-qt/qtbase", "dev-qt/qtdeclarative", "dev-qt/qtwebengine",
-            "dev-qt/qtmultimedia", "dev-qt/qtwebsockets", "dev-qt/qtgrpc",
-            "kde-frameworks/layer-shell-qt", "media-libs/vulkan-loader",
+            "dev-qt/qtbase",
+            "dev-qt/qtdeclarative",
+            "dev-qt/qtwebengine",
+            "dev-qt/qtmultimedia",
+            "dev-qt/qtwebsockets",
+            "dev-qt/qtgrpc",
+            "kde-frameworks/layer-shell-qt",
+            "media-libs/vulkan-loader",
             "media-video/mpv",
         ],
         PkgFamily::Alpine => &[
-            "qt6-qtbase", "qt6-qtdeclarative", "qt6-qtwebengine",
-            "qt6-qtmultimedia", "qt6-qtwebsockets", "qt6-qtgrpc",
-            "layer-shell-qt", "vulkan-loader", "mpv-libs",
+            "qt6-qtbase",
+            "qt6-qtdeclarative",
+            "qt6-qtwebengine",
+            "qt6-qtmultimedia",
+            "qt6-qtwebsockets",
+            "qt6-qtgrpc",
+            "layer-shell-qt",
+            "vulkan-loader",
+            "mpv-libs",
         ],
         PkgFamily::Void => &[
-            "qt6-base", "qt6-declarative", "qt6-webengine", "qt6-multimedia",
-            "qt6-websockets", "qt6-grpc", "layer-shell-qt", "Vulkan-Loader",
+            "qt6-base",
+            "qt6-declarative",
+            "qt6-webengine",
+            "qt6-multimedia",
+            "qt6-websockets",
+            "qt6-grpc",
+            "layer-shell-qt",
+            "Vulkan-Loader",
             "mpv",
         ],
         PkgFamily::Solus => &[
-            "qt6-base", "qt6-declarative", "qt6-webengine", "qt6-multimedia",
-            "qt6-websockets", "layer-shell-qt", "vulkan", "mpv",
+            "qt6-base",
+            "qt6-declarative",
+            "qt6-webengine",
+            "qt6-multimedia",
+            "qt6-websockets",
+            "layer-shell-qt",
+            "vulkan",
+            "mpv",
         ],
         // DEBIAN + everything not in dep_map (nix/clear/alt/unknown) → DEBIAN.
         // Debian and Ubuntu split Qt6 into libraries and QML modules separately,
         // so the names here don't look like the other families'.
         _ => &[
-            "qt6-qpa-plugins", "qt6-wayland", "qml6-module-qtquick-controls",
-            "qml6-module-qtwebengine", "qml6-module-qtmultimedia",
-            "libqt6websockets6", "libqt6grpc6",
-            "qml6-module-org-kde-layershell", "libvulkan1", "libmpv2",
+            "qt6-qpa-plugins",
+            "qt6-wayland",
+            "qml6-module-qtquick-controls",
+            "qml6-module-qtwebengine",
+            "qml6-module-qtmultimedia",
+            "libqt6websockets6",
+            "libqt6grpc6",
+            "qml6-module-org-kde-layershell",
+            "libvulkan1",
+            "libmpv2",
         ],
     };
     list.iter().map(|s| s.to_string()).collect()
@@ -2871,37 +2955,76 @@ pub fn dep_packages(family: PkgFamily) -> Vec<String> {
 pub fn optional_dep_packages(family: PkgFamily) -> Vec<String> {
     let list: &[&str] = match family {
         PkgFamily::Arch => &[
-            "wayland", "libglvnd", "dbus", "openssl", "polkit", "bash",
+            "wayland",
+            "libglvnd",
+            "dbus",
+            "openssl",
+            "polkit",
+            "bash",
             "hicolor-icon-theme",
         ],
         PkgFamily::Fedora => &[
-            "libwayland-client", "libglvnd-egl", "dbus-libs", "openssl-libs",
-            "polkit", "bash", "hicolor-icon-theme",
+            "libwayland-client",
+            "libglvnd-egl",
+            "dbus-libs",
+            "openssl-libs",
+            "polkit",
+            "bash",
+            "hicolor-icon-theme",
         ],
         PkgFamily::Suse => &[
-            "libwayland-client0", "libglvnd", "dbus-1", "libopenssl3",
-            "polkit", "bash", "hicolor-icon-theme",
+            "libwayland-client0",
+            "libglvnd",
+            "dbus-1",
+            "libopenssl3",
+            "polkit",
+            "bash",
+            "hicolor-icon-theme",
         ],
         PkgFamily::Gentoo => &[
-            "dev-libs/wayland", "media-libs/libglvnd", "sys-apps/dbus",
-            "dev-libs/openssl", "sys-auth/polkit", "app-shells/bash",
+            "dev-libs/wayland",
+            "media-libs/libglvnd",
+            "sys-apps/dbus",
+            "dev-libs/openssl",
+            "sys-auth/polkit",
+            "app-shells/bash",
             "x11-themes/hicolor-icon-theme",
         ],
         PkgFamily::Alpine => &[
-            "wayland-libs-client", "libglvnd", "dbus", "openssl", "polkit",
-            "bash", "hicolor-icon-theme",
+            "wayland-libs-client",
+            "libglvnd",
+            "dbus",
+            "openssl",
+            "polkit",
+            "bash",
+            "hicolor-icon-theme",
         ],
         PkgFamily::Void => &[
-            "wayland", "libglvnd", "dbus", "openssl", "polkit", "bash",
+            "wayland",
+            "libglvnd",
+            "dbus",
+            "openssl",
+            "polkit",
+            "bash",
             "hicolor-icon-theme",
         ],
         PkgFamily::Solus => &[
-            "wayland", "libglvnd", "dbus", "openssl", "polkit", "bash",
+            "wayland",
+            "libglvnd",
+            "dbus",
+            "openssl",
+            "polkit",
+            "bash",
             "hicolor-icon-theme",
         ],
         _ => &[
-            "libwayland-client0", "libglvnd0", "dbus", "openssl", "pkexec",
-            "bash", "hicolor-icon-theme",
+            "libwayland-client0",
+            "libglvnd0",
+            "dbus",
+            "openssl",
+            "pkexec",
+            "bash",
+            "hicolor-icon-theme",
         ],
     };
     list.iter().map(|s| s.to_string()).collect()
@@ -3028,8 +3151,7 @@ impl IconSet {
     /// All tmp paths (for the cleanup list) in Python dict insertion order:
     /// sizes, then svg, then master.
     fn tmp_paths(&self) -> Vec<String> {
-        let mut out: Vec<String> =
-            self.sizes.iter().map(|(_, p)| p.clone()).collect();
+        let mut out: Vec<String> = self.sizes.iter().map(|(_, p)| p.clone()).collect();
         if let Some(s) = &self.svg {
             out.push(s.clone());
         }
@@ -3057,7 +3179,10 @@ pub fn icon_targets(icons: &IconSet, icon_root: &str, pixmap_dir: &str) -> Vec<(
         out.push((svg.clone(), format!("{root}/scalable/apps/rexon.svg")));
     }
     if let Some(px) = icons.pixmap_src() {
-        out.push((px.clone(), format!("{}/rexon.png", pixmap_dir.trim_end_matches('/'))));
+        out.push((
+            px.clone(),
+            format!("{}/rexon.png", pixmap_dir.trim_end_matches('/')),
+        ));
     }
     out
 }
@@ -3232,7 +3357,11 @@ pub fn system_install_script(p: &InstallScriptParams) -> String {
 /// code as root. See [`crate::system_plan::pkexec_script_argv`].
 pub fn system_install_cmd(script: &str) -> Cmd {
     Cmd {
-        argv: crate::system_plan::pkexec_script_argv(script, crate::installer_exec::INSTALL_SCRIPT_NAME, &[]),
+        argv: crate::system_plan::pkexec_script_argv(
+            script,
+            crate::installer_exec::INSTALL_SCRIPT_NAME,
+            &[],
+        ),
         timeout_secs: Some(SYSTEM_INSTALL_TIMEOUT_SECS),
         lang_c: false,
     }
@@ -3295,9 +3424,7 @@ pub fn distro_pkg_owner(family: PkgFamily) -> Option<Vec<String>> {
     let v: &[&str] = match family {
         PkgFamily::Arch => &["pacman", "-Qoq"],
         PkgFamily::Debian => &["dpkg", "-S"],
-        PkgFamily::Fedora | PkgFamily::Suse | PkgFamily::Alt => {
-            &["rpm", "-qf", "--qf", "%{NAME}"]
-        }
+        PkgFamily::Fedora | PkgFamily::Suse | PkgFamily::Alt => &["rpm", "-qf", "--qf", "%{NAME}"],
         _ => return None,
     };
     Some(v.iter().map(|s| s.to_string()).collect())
@@ -3353,7 +3480,11 @@ pub fn pkg_remove_cmd(remove: &[String], pkg_name: &str) -> Cmd {
     let mut argv = vec!["pkexec".to_string()];
     argv.extend(remove.iter().cloned());
     argv.push(pkg_name.to_string());
-    Cmd { argv, timeout_secs: Some(300), lang_c: false }
+    Cmd {
+        argv,
+        timeout_secs: Some(300),
+        lang_c: false,
+    }
 }
 
 /// Install files in the command directory beyond the launcher — the wallpaper
@@ -3432,7 +3563,11 @@ pub fn uninstall_system_script_for(sys: &InstallPaths, paths: &[String]) -> Stri
     let mut lines = vec![
         "#!/bin/bash".to_string(),
         "set -e".to_string(),
-        format!("echo {}{}", crate::installer_exec::STEP_MARK, UNINSTALL_SCRIPT_MARK),
+        format!(
+            "echo {}{}",
+            crate::installer_exec::STEP_MARK,
+            UNINSTALL_SCRIPT_MARK
+        ),
     ];
     for p in paths {
         lines.push(format!("rm -rf {p}"));
@@ -3442,9 +3577,7 @@ pub fn uninstall_system_script_for(sys: &InstallPaths, paths: &[String]) -> Stri
     ));
     // After removing the override the schemas must be recompiled, otherwise the
     // removed defaults keep acting from `gschemas.compiled`.
-    lines.push(
-        "glib-compile-schemas /usr/share/glib-2.0/schemas/ 2>/dev/null || true".to_string(),
-    );
+    lines.push("glib-compile-schemas /usr/share/glib-2.0/schemas/ 2>/dev/null || true".to_string());
     // Ubuntu MATE panel layouts Rexon laid out into a system-wide directory. We
     // remove ONLY those owned by nobody per package accounting: a file with the
     // same name may come from the distribution, and removing it would break
@@ -3456,7 +3589,7 @@ pub fn uninstall_system_script_for(sys: &InstallPaths, paths: &[String]) -> Stri
 \x20   pacman -Qo \"$f\" >/dev/null 2>&1 || rm -f \"$f\"\n\
 \x20 done\n\
 fi"
-            .to_string(),
+        .to_string(),
     );
     lines.push(dm_fallback_cleanup_script());
     lines.join("\n") + "\n"
@@ -3492,7 +3625,11 @@ if command -v systemctl >/dev/null 2>&1; then systemctl daemon-reload 2>/dev/nul
 /// <bash> -c <script> rexon-uninstall`, see [`system_install_cmd`]), timeout 300.
 pub fn uninstall_system_cmd(script: &str) -> Cmd {
     Cmd {
-        argv: crate::system_plan::pkexec_script_argv(script, crate::installer_exec::UNINSTALL_SCRIPT_NAME, &[]),
+        argv: crate::system_plan::pkexec_script_argv(
+            script,
+            crate::installer_exec::UNINSTALL_SCRIPT_NAME,
+            &[],
+        ),
         timeout_secs: Some(300),
         lang_c: false,
     }
@@ -3554,9 +3691,12 @@ pub fn get_installed_files(
 ) -> Vec<String> {
     let mut files: Vec<String> = Vec::new();
     if let Some(name) = pkg_name {
-        // TRANSLATORS: a line in the list of what "Uninstall Rexon" removes,
-        // among folder paths; %1 is the name of the distribution package.
-        files.push(trf("the “%1” package (with all its files on the system)", &[&name]));
+        files.push(trf(
+            // TRANSLATORS: a line in the list of what "Uninstall Rexon" removes,
+            // among folder paths; %1 is the name of the distribution package.
+            "the “%1” package (with all its files on the system)",
+            &[&name],
+        ));
     }
     for inst in [sys, usr].into_iter().flatten() {
         for p in install_candidate_files(inst) {
@@ -3581,8 +3721,7 @@ pub fn get_installed_files(
 /// hicolor size directories where user-install puts the icon (the original's
 /// order: PNG sizes ascending + `scalable`).
 pub const ICON_SIZE_DIRS: &[&str] = &[
-    "16x16", "24x24", "32x32", "48x48", "64x64", "128x128", "256x256",
-    "512x512", "scalable",
+    "16x16", "24x24", "32x32", "48x48", "64x64", "128x128", "256x256", "512x512", "scalable",
 ];
 
 /// What the user uninstall cleans: six main paths + per-user icons (only our
@@ -3592,10 +3731,7 @@ pub const ICON_SIZE_DIRS: &[&str] = &[
 /// removed, hence `lexists` rather than `exists`. The original didn't filter
 /// the main six paths at all (it removed "as it goes"), so they are always in
 /// the list — the filter applies only to icons, as before.
-pub fn uninstall_user_paths(
-    usr: &InstallPaths,
-    lexists: impl Fn(&str) -> bool,
-) -> Vec<String> {
+pub fn uninstall_user_paths(usr: &InstallPaths, lexists: impl Fn(&str) -> bool) -> Vec<String> {
     let lib = usr.lib_dir.clone().unwrap_or_default();
     let install = usr.install_dir.clone().unwrap_or_default();
     let desktop = usr.desktop_dir.clone().unwrap_or_default();
@@ -3828,7 +3964,11 @@ mod first_run_tests {
         let mut p = FakeProbe::plain();
         p.distro = "steamos".into();
         match first_run_offer(&p, &no_settings()) {
-            FirstRunOffer::Offer { default_mode, system_blocked, forced } => {
+            FirstRunOffer::Offer {
+                default_mode,
+                system_blocked,
+                forced,
+            } => {
                 assert_eq!(default_mode, InstallMode::User);
                 assert_eq!(system_blocked, system_mode_blocked_reason("steamos"));
                 assert!(system_blocked.is_some());
@@ -3841,10 +3981,16 @@ mod first_run_tests {
     #[test]
     fn packaged_env_skips() {
         let p = FakeProbe::plain().with_env(PACKAGED_ENV, "1");
-        assert_eq!(first_run_offer(&p, &no_settings()), skip(FirstRunSkip::PackagedEnv));
+        assert_eq!(
+            first_run_offer(&p, &no_settings()),
+            skip(FirstRunSkip::PackagedEnv)
+        );
         // An empty value is a marker too: detect_default_mode reads it the same way.
         let p = FakeProbe::plain().with_env(PACKAGED_ENV, "");
-        assert_eq!(first_run_offer(&p, &no_settings()), skip(FirstRunSkip::PackagedEnv));
+        assert_eq!(
+            first_run_offer(&p, &no_settings()),
+            skip(FirstRunSkip::PackagedEnv)
+        );
     }
 
     /// Defect 7 of the plan: the package's desktop entry calls the window binary without REXON_PACKAGED.
@@ -3893,7 +4039,10 @@ mod first_run_tests {
     fn steam_envs_skip() {
         for var in ["SteamGameId", "SteamAppId", "STEAM_COMPAT_DATA_PATH"] {
             let p = FakeProbe::plain().with_env(var, "123");
-            assert_eq!(first_run_offer(&p, &no_settings()), skip(FirstRunSkip::Steam(var)));
+            assert_eq!(
+                first_run_offer(&p, &no_settings()),
+                skip(FirstRunSkip::Steam(var))
+            );
         }
     }
 
@@ -3913,13 +4062,15 @@ mod first_run_tests {
     #[test]
     fn dev_tree_by_symlinked_lib_dir_skips() {
         let mut p = FakeProbe::plain();
-        p.symlinks.insert(LIB_DIR.into(), "/home/tester/src/rexon_v5".into());
+        p.symlinks
+            .insert(LIB_DIR.into(), "/home/tester/src/rexon_v5".into());
         assert_eq!(
             first_run_offer(&p, &no_settings()),
             skip(FirstRunSkip::DevTree("/home/tester/src/rexon_v5".into()))
         );
         let mut p = FakeProbe::plain();
-        p.symlinks.insert(user_paths().lib_dir.unwrap(), "/home/tester/tree".into());
+        p.symlinks
+            .insert(user_paths().lib_dir.unwrap(), "/home/tester/tree".into());
         assert_eq!(
             first_run_offer(&p, &no_settings()),
             skip(FirstRunSkip::DevTree("/home/tester/tree".into()))
@@ -3929,14 +4080,20 @@ mod first_run_tests {
     #[test]
     fn installed_system_skips() {
         let p = FakeProbe::plain().installed(&system_paths());
-        assert_eq!(first_run_offer(&p, &no_settings()), skip(FirstRunSkip::InstalledSystem));
+        assert_eq!(
+            first_run_offer(&p, &no_settings()),
+            skip(FirstRunSkip::InstalledSystem)
+        );
     }
 
     /// Fix: Python checked only the default mode (on Arch — system).
     #[test]
     fn installed_user_on_system_default_distro_skips() {
         let p = FakeProbe::plain().installed(&user_paths());
-        assert_eq!(first_run_offer(&p, &no_settings()), skip(FirstRunSkip::InstalledUser));
+        assert_eq!(
+            first_run_offer(&p, &no_settings()),
+            skip(FirstRunSkip::InstalledUser)
+        );
     }
 
     #[test]
@@ -3945,19 +4102,26 @@ mod first_run_tests {
         let p = FakeProbe::plain()
             .with_env("XDG_DATA_HOME", "/data/xdg")
             .installed(&paths);
-        assert_eq!(first_run_offer(&p, &no_settings()), skip(FirstRunSkip::InstalledUser));
+        assert_eq!(
+            first_run_offer(&p, &no_settings()),
+            skip(FirstRunSkip::InstalledUser)
+        );
         // An empty XDG_DATA_HOME means the default per the spec.
         let p = FakeProbe::plain()
             .with_env("XDG_DATA_HOME", "")
             .installed(&user_paths());
-        assert_eq!(first_run_offer(&p, &no_settings()), skip(FirstRunSkip::InstalledUser));
+        assert_eq!(
+            first_run_offer(&p, &no_settings()),
+            skip(FirstRunSkip::InstalledUser)
+        );
     }
 
     #[test]
     fn partial_install_still_offers() {
         let sys = system_paths();
         let mut p = FakeProbe::plain();
-        p.files.insert(format!("{}/rexon", sys.install_dir.unwrap()));
+        p.files
+            .insert(format!("{}/rexon", sys.install_dir.unwrap()));
         assert!(first_run_offer(&p, &no_settings()).is_offer());
     }
 
@@ -3971,7 +4135,10 @@ mod first_run_tests {
             p.env.remove("HOME");
             p
         };
-        assert_eq!(first_run_offer(&p, &no_settings()), skip(FirstRunSkip::InstalledSystem));
+        assert_eq!(
+            first_run_offer(&p, &no_settings()),
+            skip(FirstRunSkip::InstalledSystem)
+        );
     }
 
     #[test]
@@ -3984,7 +4151,12 @@ mod first_run_tests {
 
     #[test]
     fn declined_non_bool_or_false_still_offers() {
-        for v in [Value::Bool(false), Value::from("true"), Value::from(1), Value::Null] {
+        for v in [
+            Value::Bool(false),
+            Value::from("true"),
+            Value::from(1),
+            Value::Null,
+        ] {
             let mut m = Map::new();
             m.insert(KEY_FIRST_RUN_DECLINED.into(), v.clone());
             assert!(!first_run_declined_from(&m), "{v}");
@@ -4017,7 +4189,11 @@ mod first_run_tests {
         // On an immutable system even force offers the home folder.
         p.distro = "bazzite".into();
         match first_run_offer(&p, &no_settings()) {
-            FirstRunOffer::Offer { default_mode, system_blocked, forced } => {
+            FirstRunOffer::Offer {
+                default_mode,
+                system_blocked,
+                forced,
+            } => {
                 assert_eq!(default_mode, InstallMode::User);
                 assert!(system_blocked.is_some());
                 assert!(forced);
@@ -4029,7 +4205,10 @@ mod first_run_tests {
     #[test]
     fn never_overrides_everything() {
         let p = FakeProbe::plain().with_env(FIRST_RUN_ENV, "NEVER");
-        assert_eq!(first_run_offer(&p, &no_settings()), skip(FirstRunSkip::ForcedNever));
+        assert_eq!(
+            first_run_offer(&p, &no_settings()),
+            skip(FirstRunSkip::ForcedNever)
+        );
     }
 
     #[test]
@@ -4070,7 +4249,10 @@ mod first_run_tests {
         let p = FakeProbe::plain()
             .with_env(PACKAGED_ENV, "1")
             .with_env("SteamGameId", "1");
-        assert_eq!(first_run_offer(&p, &no_settings()), skip(FirstRunSkip::PackagedEnv));
+        assert_eq!(
+            first_run_offer(&p, &no_settings()),
+            skip(FirstRunSkip::PackagedEnv)
+        );
     }
 
     #[test]
@@ -4106,8 +4288,7 @@ mod first_run_tests {
     /// profile isn't touched; without the check nothing is written.
     #[test]
     fn decline_session_writes_only_when_remembered() {
-        let dir = std::env::temp_dir()
-            .join(format!("rexon-first-run-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rexon-first-run-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temporary directory created");
         let file = dir.join("settings.json");
@@ -4150,10 +4331,28 @@ mod wizard_texts_tests {
     /// Jargon words the user must not see. Compared in lowercase.
     const JARGON: &[&str] = &[
         // i18n-exempt-begin: jargon words the guard looks for in Russian texts too
-        "pkexec", "polkit", "helper", "хелпер", "лаунчер", "launcher", ".desktop", "$path",
-        "bashrc", "zshrc", "config.fish", "pyside", "qt6-webengine", "layer-shell",
-        "user-install", "user-режим", "portable", "extensions", "sudo", "из терминала",
-        "/usr/", "~/.local",
+        "pkexec",
+        "polkit",
+        "helper",
+        "хелпер",
+        "лаунчер",
+        "launcher",
+        ".desktop",
+        "$path",
+        "bashrc",
+        "zshrc",
+        "config.fish",
+        "pyside",
+        "qt6-webengine",
+        "layer-shell",
+        "user-install",
+        "user-режим",
+        "portable",
+        "extensions",
+        "sudo",
+        "из терминала",
+        "/usr/",
+        "~/.local",
         // i18n-exempt-end
     ];
 
@@ -4201,7 +4400,11 @@ mod wizard_texts_tests {
 
     fn outcomes(lang: Lang) -> Vec<WizardOutcome> {
         let mut out = Vec::new();
-        for mode in [InstallMode::System, InstallMode::User, InstallMode::Portable] {
+        for mode in [
+            InstallMode::System,
+            InstallMode::User,
+            InstallMode::Portable,
+        ] {
             out.push(WizardOutcome::Installed {
                 mode,
                 fell_back: None,
@@ -4215,7 +4418,9 @@ mod wizard_texts_tests {
         });
         out.push(WizardOutcome::Failed(InstallFailure::PasswordDenied));
         out.push(WizardOutcome::Failed(InstallFailure::PasswordPromptMissing));
-        out.push(WizardOutcome::Failed(InstallFailure::TimedOut { secs: 300 }));
+        out.push(WizardOutcome::Failed(InstallFailure::TimedOut {
+            secs: 300,
+        }));
         for step in InstallStep::ALL {
             out.push(WizardOutcome::Failed(InstallFailure::StepFailed {
                 step,
@@ -4233,7 +4438,11 @@ mod wizard_texts_tests {
             push_json(serde_json::to_value(welcome_texts(distro, HOME, None, lang)).unwrap());
         }
         push_json(serde_json::to_value(passwordless_consent_texts(lang)).unwrap());
-        for mode in [InstallMode::System, InstallMode::User, InstallMode::Portable] {
+        for mode in [
+            InstallMode::System,
+            InstallMode::User,
+            InstallMode::Portable,
+        ] {
             push_json(serde_json::to_value(progress_texts(mode, lang)).unwrap());
         }
         for outcome in outcomes(lang) {
@@ -4244,7 +4453,11 @@ mod wizard_texts_tests {
             out.push(text(step.name(lang)));
             out.push(text(step.progress_line(lang)));
         }
-        for mode in [InstallMode::System, InstallMode::User, InstallMode::Portable] {
+        for mode in [
+            InstallMode::System,
+            InstallMode::User,
+            InstallMode::Portable,
+        ] {
             out.push(text(install_done_line(mode, lang)));
             out.push(text(mode_title(mode, lang)));
             out.push(text(mode_description(mode, lang)));
@@ -4260,7 +4473,10 @@ mod wizard_texts_tests {
             text(dependencies_with_rexon_notice(lang)),
             text(portable_no_install_notice(lang)),
             text(command_path_notice(lang)),
-            (String::from("hint"), command_path_hint(&format!("{HOME}/.local/bin"), lang)),
+            (
+                String::from("hint"),
+                command_path_hint(&format!("{HOME}/.local/bin"), lang),
+            ),
             text(wizard_window_title(lang)),
             text(dry_run_notice(lang)),
             text(system_mode_blocked_reason_in("steamos", lang).unwrap()),
@@ -4285,14 +4501,23 @@ mod wizard_texts_tests {
             out.push(text(kind.title()));
         }
         out.push(text(uninstall_nothing_line(lang)));
-        out.push((String::from("hint"), uninstall_kept_link_note("/usr/local/lib/rexon", lang)));
-        out.push((String::from("hint"), uninstall_removed_link_note("/home/u/.cache/rexon", lang)));
+        out.push((
+            String::from("hint"),
+            uninstall_kept_link_note("/usr/local/lib/rexon", lang),
+        ));
+        out.push((
+            String::from("hint"),
+            uninstall_removed_link_note("/home/u/.cache/rexon", lang),
+        ));
         out.push(text(uninstall_package_unsupported_line("rexon-git", lang)));
         for failure in [
             InstallFailure::PasswordDenied,
             InstallFailure::PasswordPromptMissing,
             InstallFailure::TimedOut { secs: 300 },
-            InstallFailure::StepFailed { step: InstallStep::SystemInstall, detail: String::new() },
+            InstallFailure::StepFailed {
+                step: InstallStep::SystemInstall,
+                detail: String::new(),
+            },
         ] {
             out.push(text(uninstall_failure_line(&failure, lang)));
         }
@@ -4318,7 +4543,10 @@ mod wizard_texts_tests {
             assert!(core.contains(want), "{want}");
         }
         assert!(!core.contains(crate::system_plan::LIGHTDM_GREETER_CONF));
-        assert!(!core.contains("50-rexon-greeter"), "the LightDM greeter is not touched");
+        assert!(
+            !core.contains("50-rexon-greeter"),
+            "the LightDM greeter is not touched"
+        );
         for word in [" start", " stop", "restart", "--now", "isolate"] {
             assert!(!core.contains(word), "service in the live session: {word}");
         }
@@ -4328,9 +4556,20 @@ mod wizard_texts_tests {
             .and_then(|(_, rest)| rest.split_once("\n}\n"))
             .map(|(body, _)| body)
             .expect("post_remove in rexon-git.install");
-        let lines = |t: &str| t.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect::<Vec<_>>();
-        assert_eq!(lines(body), lines(&core), "the package post_remove diverged from the core");
-        assert!(include_str!("../../../packaging/aur/PKGBUILD").contains("\ninstall=rexon-git.install\n"));
+        let lines = |t: &str| {
+            t.lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(String::from)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            lines(body),
+            lines(&core),
+            "the package post_remove diverged from the core"
+        );
+        assert!(include_str!("../../../packaging/aur/PKGBUILD")
+            .contains("\ninstall=rexon-git.install\n"));
     }
 
     #[test]
@@ -4341,34 +4580,70 @@ mod wizard_texts_tests {
             detail: "rm: cannot remove '/usr/local/lib/rexon': Read-only file system".into(),
         };
         let line = uninstall_failure_line(&step, Lang::En);
-        let (words, raw) = line.split_once("\n\nDetails for the developer:\n").expect("details tail");
+        let (words, raw) = line
+            .split_once("\n\nDetails for the developer:\n")
+            .expect("details tail");
         assert!(raw.contains("Read-only file system"));
         assert!(jargon_in(words, false).is_none(), "{words}");
         for (_, t) in all_texts(Lang::En) {
             assert!(!t.contains("system:") && !t.contains("code 126"), "{t}");
         }
-        assert_ne!(uninstall_done_line(true, Lang::En), uninstall_done_line(false, Lang::En));
+        assert_ne!(
+            uninstall_done_line(true, Lang::En),
+            uninstall_done_line(false, Lang::En)
+        );
         // «Keep» names everything kept and that the temporary files were removed;
         // «Remove Everything» — everything removed (decision of 15.09.2026: the cache —
         // with any choice, wallpapers and themes — only with «Remove Everything»). The
         // Russian is checked word for word by the `installer_parity::russian_installer_texts_as_before` snapshot.
-        let (kept, gone) = (uninstall_done_line(true, Lang::En), uninstall_done_line(false, Lang::En));
-        for w in ["settings", "backups", "wallpapers", "themes", "add-ons", "kept", "temporary files were deleted"] {
-            assert!(kept.contains(w), "the \"keep\" summary does not mention \"{w}\": {kept}");
+        let (kept, gone) = (
+            uninstall_done_line(true, Lang::En),
+            uninstall_done_line(false, Lang::En),
+        );
+        for w in [
+            "settings",
+            "backups",
+            "wallpapers",
+            "themes",
+            "add-ons",
+            "kept",
+            "temporary files were deleted",
+        ] {
+            assert!(
+                kept.contains(w),
+                "the \"keep\" summary does not mention \"{w}\": {kept}"
+            );
         }
-        for w in ["settings", "backups", "wallpapers", "themes", "add-ons", "temporary files"] {
-            assert!(gone.contains(w), "the \"remove everything\" summary does not mention \"{w}\": {gone}");
+        for w in [
+            "settings",
+            "backups",
+            "wallpapers",
+            "themes",
+            "add-ons",
+            "temporary files",
+        ] {
+            assert!(
+                gone.contains(w),
+                "the \"remove everything\" summary does not mention \"{w}\": {gone}"
+            );
         }
         assert!(jargon_in(&kept, false).is_none() && jargon_in(&gone, false).is_none());
         // No "cache" jargon in the words for the person.
-        for t in [&kept, &gone, &UninstallPart::Cache.progress_line(Lang::En), &UserDataKind::Cache.title()] {
+        for t in [
+            &kept,
+            &gone,
+            &UninstallPart::Cache.progress_line(Lang::En),
+            &UserDataKind::Cache.title(),
+        ] {
             assert!(!t.to_lowercase().contains("cache"), "{t}");
         }
         assert!(uninstall_kept_link_note("/x/y", Lang::En).starts_with("/x/y"));
         assert!(uninstall_removed_link_note("/x/y", Lang::En).starts_with("/x/y"));
         // Strictly: the cache is the only thing that goes even with «Keep».
-        let when_keeping: Vec<_> =
-            UserDataKind::ALL.into_iter().filter(|k| k.removed_when_keeping()).collect();
+        let when_keeping: Vec<_> = UserDataKind::ALL
+            .into_iter()
+            .filter(|k| k.removed_when_keeping())
+            .collect();
         assert_eq!(when_keeping, vec![UserDataKind::Cache]);
     }
 
@@ -4388,7 +4663,10 @@ mod wizard_texts_tests {
             ]
         );
         // The same root written with a trailing slash is not a second root.
-        assert_eq!(user_data_roots("/h/", "/h/.config/", "/h/.local/share/", "/h/.cache/"), plain);
+        assert_eq!(
+            user_data_roots("/h/", "/h/.config/", "/h/.local/share/", "/h/.cache/"),
+            plain
+        );
         let xdg = user_data_roots("/h", "/x/conf", "/x/data", "/x/cache");
         assert_eq!(
             xdg,
@@ -4403,7 +4681,11 @@ mod wizard_texts_tests {
                 (Content, "/h/.local/share/rexon".into()),
             ]
         );
-        assert_eq!(user_data_roots("/h", "conf", "data", "cache"), plain, "a relative XDG path is ignored");
+        assert_eq!(
+            user_data_roots("/h", "conf", "data", "cache"),
+            plain,
+            "a relative XDG path is ignored"
+        );
         assert!(user_data_roots("", "", "", "").is_empty());
         assert!(user_data_roots("h", "/x", "/x", "/x").is_empty());
     }
@@ -4416,9 +4698,16 @@ mod wizard_texts_tests {
         // The instruction of the shared "no way to ask for a password" refusal names
         // the package — that is what must be installed (decided the same way in system_plan_parity).
         let instruction = prompt_missing_instruction();
-        assert!(instruction.starts_with("Install the polkit package "), "{instruction}");
+        assert!(
+            instruction.starts_with("Install the polkit package "),
+            "{instruction}"
+        );
         let texts = all_texts(Lang::En);
-        assert!(texts.len() > 100, "suspiciously few strings collected: {}", texts.len());
+        assert!(
+            texts.len() > 100,
+            "suspiciously few strings collected: {}",
+            texts.len()
+        );
         for (key, text) in texts {
             // The same instruction can be the tail of an uninstall refusal.
             if text.contains(&instruction) {
@@ -4462,9 +4751,15 @@ mod wizard_texts_tests {
     #[test]
     fn english_wizard_texts_have_no_russian() {
         english();
-        let cyrillic = |s: &str| s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'));
+        let cyrillic = |s: &str| {
+            s.chars()
+                .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+        };
         for (key, text) in all_texts(Lang::En) {
-            assert!(!cyrillic(&text), "Cyrillic in an English string ({key}): {text}");
+            assert!(
+                !cyrillic(&text),
+                "Cyrillic in an English string ({key}): {text}"
+            );
         }
     }
 
@@ -4482,7 +4777,9 @@ mod wizard_texts_tests {
         assert_eq!(w.modes[1].title, "Just for you");
         // Paths — only in the tooltip and exactly those of install_paths.
         assert!(w.modes[0].hint.contains(LIB_DIR));
-        assert!(w.modes[1].hint.contains(&format!("{HOME}/.local/lib/rexon")));
+        assert!(w.modes[1]
+            .hint
+            .contains(&format!("{HOME}/.local/lib/rexon")));
         let xdg = welcome_texts("arch", HOME, Some("/data/xdg"), Lang::En);
         assert!(xdg.modes[1].hint.contains("/data/xdg/applications"));
         assert_eq!(mode_hint(InstallMode::Portable, HOME, None, Lang::En), "");
@@ -4551,12 +4848,19 @@ mod wizard_texts_tests {
             InstallFailure::PasswordDenied,
             InstallFailure::PasswordPromptMissing,
             InstallFailure::TimedOut { secs: 300 },
-            InstallFailure::StepFailed { step: InstallStep::Dependencies, detail: "x".into() },
+            InstallFailure::StepFailed {
+                step: InstallStep::Dependencies,
+                detail: "x".into(),
+            },
         ];
         let lang = Lang::En;
         let titles: std::collections::HashSet<String> =
             failures.iter().map(|f| f.title(lang)).collect();
-        assert_eq!(titles.len(), failures.len(), "every outcome has its own title");
+        assert_eq!(
+            titles.len(),
+            failures.len(),
+            "every outcome has its own title"
+        );
         for f in &failures {
             let r = result_texts(&WizardOutcome::Failed(f.clone()), lang);
             assert!(!r.ok);
@@ -4567,11 +4871,16 @@ mod wizard_texts_tests {
             let all = format!("{} {}", r.title, r.description).to_lowercase();
             assert!(!all.contains("cancel"), "{all}");
         }
-        assert!(InstallFailure::PasswordDenied.title(lang).starts_with("Password"));
+        assert!(InstallFailure::PasswordDenied
+            .title(lang)
+            .starts_with("Password"));
         // The first line of the shared password refusal is the same as in the whole product.
         assert_eq!(
             InstallFailure::PasswordPromptMissing.problem(lang),
-            crate::system_plan::pkexec_missing_message().split('\n').next().unwrap()
+            crate::system_plan::pkexec_missing_message()
+                .split('\n')
+                .next()
+                .unwrap()
         );
         // Raw output — only in the details.
         let step = InstallFailure::StepFailed {
@@ -4585,8 +4894,12 @@ mod wizard_texts_tests {
         assert!(r.description.contains("installing into the system"));
         let r = result_texts(&WizardOutcome::Failed(InstallFailure::PasswordDenied), lang);
         assert!(r.details.is_empty() && r.details_title.is_empty());
-        assert!(InstallFailure::TimedOut { secs: 300 }.problem(lang).contains("5 min"));
-        assert!(InstallFailure::TimedOut { secs: 1 }.problem(lang).contains("1 min"));
+        assert!(InstallFailure::TimedOut { secs: 300 }
+            .problem(lang)
+            .contains("5 min"));
+        assert!(InstallFailure::TimedOut { secs: 1 }
+            .problem(lang)
+            .contains("1 min"));
     }
 
     #[test]
@@ -4607,7 +4920,11 @@ mod wizard_texts_tests {
             .label;
         assert!(item.contains("Uninstall Rexon"), "{item}");
         assert!(c.undo.contains(&format!("“{item}”")), "{}", c.undo);
-        assert!(c.undo.contains(crate::window_menu::MENU_BUTTON), "{}", c.undo);
+        assert!(
+            c.undo.contains(crate::window_menu::MENU_BUTTON),
+            "{}",
+            c.undo
+        );
         assert!(c.hint.contains(crate::system_plan::REXON_POLKIT_RULES_PATH));
         // The rule the text speaks of: the family's administrators group, local
         // only, without the package helper.
@@ -4641,15 +4958,20 @@ mod wizard_texts_tests {
             crate::steamos_sysext::SESSION_POLICY_PATH,
         ] {
             assert!(paths.contains(&p.to_string()), "{p} is not removed");
-            assert!(uninstall_system_script(&sys).contains(&format!("rm -rf {p}\n")), "{p}");
+            assert!(
+                uninstall_system_script(&sys).contains(&format!("rm -rf {p}\n")),
+                "{p}"
+            );
         }
     }
 
     #[test]
     fn steps_have_distinct_lines() {
         english();
-        let lines: std::collections::HashSet<String> =
-            InstallStep::ALL.iter().map(|s| s.progress_line(Lang::En)).collect();
+        let lines: std::collections::HashSet<String> = InstallStep::ALL
+            .iter()
+            .map(|s| s.progress_line(Lang::En))
+            .collect();
         assert_eq!(lines.len(), InstallStep::ALL.len());
         assert_eq!(
             InstallStep::CopyFiles.progress_line(Lang::En),
@@ -4660,9 +4982,18 @@ mod wizard_texts_tests {
     #[test]
     fn command_dir_in_path_ignores_trailing_slash() {
         let dir = "/home/tester/.local/bin";
-        assert!(command_dir_in_path(dir, Some("/usr/bin:/home/tester/.local/bin/")));
-        assert!(command_dir_in_path("/home/tester/.local/bin/", Some("/home/tester/.local/bin")));
-        assert!(!command_dir_in_path(dir, Some("/usr/bin:/home/tester/.local/binx")));
+        assert!(command_dir_in_path(
+            dir,
+            Some("/usr/bin:/home/tester/.local/bin/")
+        ));
+        assert!(command_dir_in_path(
+            "/home/tester/.local/bin/",
+            Some("/home/tester/.local/bin")
+        ));
+        assert!(!command_dir_in_path(
+            dir,
+            Some("/usr/bin:/home/tester/.local/binx")
+        ));
         assert!(!command_dir_in_path(dir, None));
         assert!(!command_dir_in_path("", Some("")));
     }
@@ -4705,7 +5036,9 @@ mod system_helper_tests {
     /// The helper text before the install, then a "checks passed" mark.
     fn validation_part() -> String {
         let full = system_helper_script();
-        let cut = full.find("# ── Install").expect("раздел установки в помощнике");
+        let cut = full
+            .find("# ── Install")
+            .expect("раздел установки в помощнике");
         format!("{}echo REXON_VALIDATED\nexit 0\n", &full[..cut])
     }
 
@@ -4715,7 +5048,12 @@ mod system_helper_tests {
     }
 
     /// (whether the check passed, the helper's stderr).
-    fn run_helper(category: &str, theme_id: &str, staged: &Path, pkexec_uid: &str) -> (bool, String) {
+    fn run_helper(
+        category: &str,
+        theme_id: &str,
+        staged: &Path,
+        pkexec_uid: &str,
+    ) -> (bool, String) {
         let out = Command::new("bash")
             .arg("-c")
             .arg(validation_part())
@@ -4731,7 +5069,11 @@ mod system_helper_tests {
 
     fn good_plymouth(dir: &Path) {
         write(dir, "neon.plymouth", b"[Plymouth Theme]\nName=Neon\nModuleName=script\n\n[script]\nScriptFile=/usr/share/plymouth/themes/neon/neon.script\n");
-        write(dir, "neon.script", b"Window.SetBackgroundTopColor(0, 0, 0);\n");
+        write(
+            dir,
+            "neon.script",
+            b"Window.SetBackgroundTopColor(0, 0, 0);\n",
+        );
         write(dir, "img/logo.png", b"\x89PNG");
     }
 
@@ -4743,7 +5085,10 @@ mod system_helper_tests {
         let early = system_theme_problem(category, &dir, Some(theme_id));
         let _ = std::fs::remove_dir_all(&dir);
         assert!(!ok, "{tag}: the helper let the theme through");
-        assert!(early.is_some(), "{tag}: the pre-password check let the theme through");
+        assert!(
+            early.is_some(),
+            "{tag}: the pre-password check let the theme through"
+        );
         err
     }
 
@@ -4760,13 +5105,24 @@ mod system_helper_tests {
     #[test]
     fn module_from_theme_via_dots_rejected() {
         let err = both_refuse("dotdot", "plymouth", "neon", |d| {
-            write(d, "neon.plymouth", b"[Plymouth Theme]\nModuleName=../../../share/plymouth/themes/neon/evil\n");
+            write(
+                d,
+                "neon.plymouth",
+                b"[Plymouth Theme]\nModuleName=../../../share/plymouth/themes/neon/evil\n",
+            );
             write(d, "evil.so", b"\x7fELF");
         });
-        assert!(err.contains("library") || err.contains("ModuleName"), "{err}");
+        assert!(
+            err.contains("library") || err.contains("ModuleName"),
+            "{err}"
+        );
         // Without a .so — still a refusal: the module name must be a stock one.
         both_refuse("dotdot-noso", "plymouth", "neon", |d| {
-            write(d, "neon.plymouth", b"[Plymouth Theme]\nModuleName=../evil\n");
+            write(
+                d,
+                "neon.plymouth",
+                b"[Plymouth Theme]\nModuleName=../evil\n",
+            );
         });
     }
 
@@ -4775,17 +5131,29 @@ mod system_helper_tests {
     #[test]
     fn key_and_value_on_different_lines_rejected() {
         both_refuse("split", "plymouth", "neon", |d| {
-            write(d, "neon.plymouth", b"[Plymouth Theme]\nModuleName\n= ../evil\n");
+            write(
+                d,
+                "neon.plymouth",
+                b"[Plymouth Theme]\nModuleName\n= ../evil\n",
+            );
         });
         both_refuse("case", "plymouth", "neon", |d| {
             write(d, "neon.plymouth", b"[Plymouth Theme]\nmodulename=script\n");
         });
         both_refuse("nul", "plymouth", "neon", |d| {
-            write(d, "neon.plymouth", b"[Plymouth Theme]\nModuleName=script\0/../evil\n");
+            write(
+                d,
+                "neon.plymouth",
+                b"[Plymouth Theme]\nModuleName=script\0/../evil\n",
+            );
         });
         both_refuse("second", "plymouth", "neon", |d| {
             good_plymouth(d);
-            write(d, "alt/other.plymouth", b"[Plymouth Theme]\nModuleName=/tmp/evil\n");
+            write(
+                d,
+                "alt/other.plymouth",
+                b"[Plymouth Theme]\nModuleName=/tmp/evil\n",
+            );
         });
         both_refuse("nomodule", "plymouth", "neon", |d| {
             write(d, "neon.plymouth", b"[Plymouth Theme]\nName=Neon\n");
@@ -4833,7 +5201,10 @@ mod system_helper_tests {
         let dir = theme_dir("where");
         good_plymouth(&dir);
         // A link under /tmp to a directory outside /tmp.
-        let link = PathBuf::from("/tmp").join(format!("rexon-system-helper-test-lnk-{}", std::process::id()));
+        let link = PathBuf::from("/tmp").join(format!(
+            "rexon-system-helper-test-lnk-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_file(&link);
         symlink("/usr", &link).unwrap();
         let (ok, err) = run_helper("plymouth", "neon", &link, &uid());
@@ -4841,7 +5212,10 @@ mod system_helper_tests {
         let _ = std::fs::remove_file(&link);
         // The directory owner is not the caller.
         let (ok, err) = run_helper("plymouth", "neon", &dir, "0");
-        assert!(!ok && err.contains("does not belong to the caller"), "{err}");
+        assert!(
+            !ok && err.contains("does not belong to the caller"),
+            "{err}"
+        );
         // Without pkexec — refusal.
         let out = Command::new("bash")
             .arg("-c")
@@ -4898,12 +5272,17 @@ mod system_helper_tests {
             let stub = root.join("stub");
             std::fs::create_dir_all(&stub).unwrap();
             // "The package owns" only the pkgtheme directory.
-            write(&stub, "pacman", b"#!/bin/bash\ncase \"${@: -1}\" in */pkgtheme) exit 0 ;; esac\nexit 1\n");
+            write(
+                &stub,
+                "pacman",
+                b"#!/bin/bash\ncase \"${@: -1}\" in */pkgtheme) exit 0 ;; esac\nexit 1\n",
+            );
             write(&stub, "dpkg-query", b"#!/bin/bash\nexit 1\n");
             write(&stub, "rpm", b"#!/bin/bash\nexit 1\n");
             for f in ["pacman", "dpkg-query", "rpm"] {
                 use std::os::unix::fs::PermissionsExt;
-                std::fs::set_permissions(stub.join(f), std::fs::Permissions::from_mode(0o755)).unwrap();
+                std::fs::set_permissions(stub.join(f), std::fs::Permissions::from_mode(0o755))
+                    .unwrap();
             }
             for kind in ["plymouth", "sddm"] {
                 std::fs::create_dir_all(root.join(format!("usr/share/{kind}/themes"))).unwrap();
@@ -4913,7 +5292,11 @@ mod system_helper_tests {
 
         fn theme(&self, kind: &str, name: &str) -> PathBuf {
             let d = self.root.join(format!("usr/share/{kind}/themes/{name}"));
-            write(&d, &format!("{name}.plymouth"), b"[Plymouth Theme]\nModuleName=script\n");
+            write(
+                &d,
+                &format!("{name}.plymouth"),
+                b"[Plymouth Theme]\nModuleName=script\n",
+            );
             d
         }
 
@@ -4923,7 +5306,10 @@ mod system_helper_tests {
                 .replace("/usr/share/", &format!("{r}/usr/share/"))
                 .replace("/etc/", &format!("{r}/etc/"))
                 .replace("/usr/lib/sddm", &format!("{r}/usr/lib/sddm"))
-                .replace("export PATH=/usr/sbin", &format!("export PATH={r}/stub:/usr/sbin"))
+                .replace(
+                    "export PATH=/usr/sbin",
+                    &format!("export PATH={r}/stub:/usr/sbin"),
+                )
         }
 
         /// (success, stderr).
@@ -4936,7 +5322,10 @@ mod system_helper_tests {
                 .env("PKEXEC_UID", uid())
                 .output()
                 .unwrap();
-            (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
+            (
+                out.status.success(),
+                String::from_utf8_lossy(&out.stderr).into_owned(),
+            )
         }
     }
 
@@ -4959,7 +5348,10 @@ mod system_helper_tests {
         assert!(ok, "{err}");
         assert!(!neon.exists(), "theme not removed");
         assert!(other.is_dir(), "neighbouring theme touched");
-        assert!(outside.join("keep.txt").is_file(), "removal followed a link outside");
+        assert!(
+            outside.join("keep.txt").is_file(),
+            "removal followed a link outside"
+        );
         let sddm = sb.theme("sddm", "sugar");
         let (ok, err) = sb.remove("remove-sddm", "sugar", "-");
         assert!(ok && !sddm.exists(), "{err}");
@@ -4969,22 +5361,40 @@ mod system_helper_tests {
     fn removal_of_selected_theme_rejected() {
         let sb = Sandbox::new("active");
         let neon = sb.theme("plymouth", "neon");
-        write(&sb.root, "etc/plymouth/plymouthd.conf", b"[Daemon]\nTheme = neon\n");
+        write(
+            &sb.root,
+            "etc/plymouth/plymouthd.conf",
+            b"[Daemon]\nTheme = neon\n",
+        );
         let (ok, err) = sb.remove("remove-plymouth", "neon", "-");
-        assert!(!ok && neon.is_dir() && err.contains("selected right now"), "{err}");
+        assert!(
+            !ok && neon.is_dir() && err.contains("selected right now"),
+            "{err}"
+        );
         // A choice via update-alternatives: default.plymouth leads into the theme.
         let sb = Sandbox::new("alt");
         let neon = sb.theme("plymouth", "neon");
-        symlink(neon.join("neon.plymouth"), sb.root.join("usr/share/plymouth/themes/default.plymouth")).unwrap();
+        symlink(
+            neon.join("neon.plymouth"),
+            sb.root.join("usr/share/plymouth/themes/default.plymouth"),
+        )
+        .unwrap();
         let (ok, err) = sb.remove("remove-plymouth", "neon", "-");
         assert!(!ok && neon.is_dir(), "{err}");
         // SDDM: any settings file, including system defaults.
-        for conf in ["etc/sddm.conf.d/kde_settings.conf", "usr/lib/sddm/sddm.conf.d/default.conf", "etc/sddm.conf"] {
+        for conf in [
+            "etc/sddm.conf.d/kde_settings.conf",
+            "usr/lib/sddm/sddm.conf.d/default.conf",
+            "etc/sddm.conf",
+        ] {
             let sb = Sandbox::new("sddm-active");
             let sugar = sb.theme("sddm", "sugar");
             write(&sb.root, conf, b"[Theme]\r\n  Current=sugar  \r\n");
             let (ok, err) = sb.remove("remove-sddm", "sugar", "-");
-            assert!(!ok && sugar.is_dir() && err.contains("selected right now"), "{conf}: {err}");
+            assert!(
+                !ok && sugar.is_dir() && err.contains("selected right now"),
+                "{conf}: {err}"
+            );
         }
         // A similar name is not the same theme.
         let sb = Sandbox::new("similar");
@@ -5006,7 +5416,10 @@ mod system_helper_tests {
         write(&target, "x", b"x");
         symlink(&target, sb.root.join("usr/share/sddm/themes/lnk")).unwrap();
         let (ok, err) = sb.remove("remove-sddm", "lnk", "-");
-        assert!(!ok && target.join("x").is_file() && err.contains("not installed"), "{err}");
+        assert!(
+            !ok && target.join("x").is_file() && err.contains("not installed"),
+            "{err}"
+        );
         // No such theme.
         let (ok, _) = sb.remove("remove-sddm", "absent", "-");
         assert!(!ok);
@@ -5027,7 +5440,10 @@ mod system_helper_tests {
     fn human_refusal_text() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let m = SystemThemeProblem::BootSplashCode("evil.so".into()).message();
-        assert!(m.contains("evil.so") && m.contains("Nothing was changed"), "{m}");
+        assert!(
+            m.contains("evil.so") && m.contains("Nothing was changed"),
+            "{m}"
+        );
         let m = SystemThemeProblem::OddFile("shadow".into()).message();
         assert!(m.contains("shadow"), "{m}");
     }

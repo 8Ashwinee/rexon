@@ -289,7 +289,8 @@ impl qobject::WeActions {
         let label = state.notice.as_ref().and_then(|n| n.button_label());
         let can_install = !state.installing && label.is_some();
         self.as_mut().set_kde_plugin_notice(QString::from(&text));
-        self.as_mut().set_kde_plugin_install_label(QString::from(&label.unwrap_or_default()));
+        self.as_mut()
+            .set_kde_plugin_install_label(QString::from(&label.unwrap_or_default()));
         self.as_mut().set_kde_plugin_can_install(can_install);
         self.as_mut().set_kde_plugin_installing(state.installing);
     }
@@ -304,7 +305,11 @@ impl qobject::WeActions {
         match event {
             DaemonEvent::Starting { slow } => {
                 self.as_mut().set_engine_starting(true);
-                let note = if slow { ww::text_connecting_slow() } else { String::new() };
+                let note = if slow {
+                    ww::text_connecting_slow()
+                } else {
+                    String::new()
+                };
                 self.as_mut().set_engine_start_note(QString::from(&note));
                 self.as_mut().connecting();
             }

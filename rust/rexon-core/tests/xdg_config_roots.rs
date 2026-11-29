@@ -42,11 +42,26 @@ fn pure_builders_follow_xdg_config_home() {
     let root = "/xdg/конфиг/rexon";
 
     assert_eq!(utils::rexon_config_dir_at(xdg, home), root);
-    assert_eq!(sc::screenshot_dir_xdg(xdg, home), format!("{root}/screenshots"));
-    assert_eq!(themes::user_json_path_xdg(xdg, home), format!("{root}/themes.json"));
-    assert_eq!(eu::state_path_xdg(xdg, home), format!("{root}/dev_upstream_state.json"));
-    assert_eq!(rm::ruffle_paths_xdg(xdg, home).dir, format!("{root}/ruffle"));
-    assert_eq!(rm::ruffle_paths_xdg(xdg, home).bin, format!("{root}/ruffle/ruffle"));
+    assert_eq!(
+        sc::screenshot_dir_xdg(xdg, home),
+        format!("{root}/screenshots")
+    );
+    assert_eq!(
+        themes::user_json_path_xdg(xdg, home),
+        format!("{root}/themes.json")
+    );
+    assert_eq!(
+        eu::state_path_xdg(xdg, home),
+        format!("{root}/dev_upstream_state.json")
+    );
+    assert_eq!(
+        rm::ruffle_paths_xdg(xdg, home).dir,
+        format!("{root}/ruffle")
+    );
+    assert_eq!(
+        rm::ruffle_paths_xdg(xdg, home).bin,
+        format!("{root}/ruffle/ruffle")
+    );
     assert_eq!(qt_app::crash_dir(xdg, home), format!("{root}/crashes"));
     assert_eq!(
         ocs_store::install_log_path_xdg(xdg, home),
@@ -63,10 +78,19 @@ fn pure_builders_follow_xdg_config_home() {
 
     // Root not set — the standard `~/.config`, as with `os.path.expanduser`.
     assert_eq!(utils::rexon_config_dir_at(None, home), "/дом/.config/rexon");
-    assert_eq!(sc::screenshot_dir(home), format!("{home}/{}", sc::SCREENSHOT_SUBDIR));
+    assert_eq!(
+        sc::screenshot_dir(home),
+        format!("{home}/{}", sc::SCREENSHOT_SUBDIR)
+    );
     // An empty string means «not set» (that is how the XDG spec treats it).
-    assert_eq!(utils::rexon_config_dir_at(Some(""), home), "/дом/.config/rexon");
-    assert_eq!(sc::screenshot_dir_xdg(Some(""), home), format!("{home}/{}", sc::SCREENSHOT_SUBDIR));
+    assert_eq!(
+        utils::rexon_config_dir_at(Some(""), home),
+        "/дом/.config/rexon"
+    );
+    assert_eq!(
+        sc::screenshot_dir_xdg(Some(""), home),
+        format!("{home}/{}", sc::SCREENSHOT_SUBDIR)
+    );
 }
 
 /// Paths that take the root from the environment — in a mocked environment.
@@ -77,7 +101,12 @@ fn pure_builders_follow_xdg_config_home() {
 #[test]
 fn env_backed_paths_follow_xdg_config_home() {
     let out = std::process::Command::new(std::env::current_exe().expect("путь бинаря"))
-        .args(["--exact", "env_backed_paths_child", "--ignored", "--test-threads=1"])
+        .args([
+            "--exact",
+            "env_backed_paths_child",
+            "--ignored",
+            "--test-threads=1",
+        ])
         .env(CHILD_ENV, "1")
         .env("HOME", CHILD_HOME)
         .env("XDG_CONFIG_HOME", CHILD_XDG)
@@ -95,7 +124,10 @@ fn env_backed_paths_follow_xdg_config_home() {
 #[test]
 #[ignore = "run as a child process by env_backed_paths_follow_xdg_config_home"]
 fn env_backed_paths_child() {
-    assert!(std::env::var_os(CHILD_ENV).is_some(), "только дочерний прогон");
+    assert!(
+        std::env::var_os(CHILD_ENV).is_some(),
+        "только дочерний прогон"
+    );
     let root = PathBuf::from(CHILD_XDG).join("rexon");
 
     assert_eq!(utils::config_home_env(), CHILD_XDG);

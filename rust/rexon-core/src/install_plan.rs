@@ -35,8 +35,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use crate::ext_manager::ExtStep;
 use crate::ext_exec::PrivOutcome;
+use crate::ext_manager::ExtStep;
 use crate::themes::{ApplyStep, CursorReport};
 
 /// A step of the shared plan.
@@ -67,13 +67,35 @@ pub enum Failure {
     /// The text is already ready (the system part, SteamOS, the theme check before
     /// the password).
     Text(String),
-    MakeDirs { path: String, err: String },
-    Copy { src: String, dest: String, err: String },
-    Remove { path: String, err: String },
-    Symlink { link: String, err: String },
-    Write { path: String, err: String },
-    Unpack { archive: String, err: String },
-    Prepare { source: String, err: String },
+    MakeDirs {
+        path: String,
+        err: String,
+    },
+    Copy {
+        src: String,
+        dest: String,
+        err: String,
+    },
+    Remove {
+        path: String,
+        err: String,
+    },
+    Symlink {
+        link: String,
+        err: String,
+    },
+    Write {
+        path: String,
+        err: String,
+    },
+    Unpack {
+        archive: String,
+        err: String,
+    },
+    Prepare {
+        source: String,
+        err: String,
+    },
 }
 
 /// What is external to the plan run.
@@ -118,7 +140,16 @@ impl<'a> Ctx<'a> {
         privileged: Option<&'a dyn Fn(&ExtStep) -> PrivOutcome>,
         treeland: bool,
     ) -> Self {
-        Ctx { install, steamos, privileged, run: &run_live, have: &have_live, spawn: &spawn_live, wayland: treeland, sync_env: &sync_env_live }
+        Ctx {
+            install,
+            steamos,
+            privileged,
+            run: &run_live,
+            have: &have_live,
+            spawn: &spawn_live,
+            wayland: treeland,
+            sync_env: &sync_env_live,
+        }
     }
 }
 
@@ -130,8 +161,10 @@ impl<'a> Ctx<'a> {
 /// left a block of variables in `~/.config/xfce4/labwc/environment` (found on
 /// 25.10.2026).
 pub fn sync_env_live(undo: &mut Undo) {
-    let paths: Vec<std::path::PathBuf> =
-        crate::compositor_autostart::session_env_paths_live().into_iter().map(Into::into).collect();
+    let paths: Vec<std::path::PathBuf> = crate::compositor_autostart::session_env_paths_live()
+        .into_iter()
+        .map(Into::into)
+        .collect();
     let missing = undo.guard_external(&paths);
     let _ = crate::compositor_autostart::sync_session_env_live();
     undo.after_external(missing);
@@ -175,7 +208,8 @@ pub fn run_live(argv: &[String], timeout_secs: Option<u64>) -> crate::utils::Run
 pub fn have_live(binary: &str) -> bool {
     let path = path_env();
     let argv = crate::utils::resolved_argv(&[binary.to_string()], path.as_deref());
-    argv.first().is_some_and(|b| crate::utils::which(b, path.as_deref()).is_some())
+    argv.first()
+        .is_some_and(|b| crate::utils::which(b, path.as_deref()).is_some())
 }
 
 /// Launch a program and do not wait (stdin/stdout/stderr — to nowhere).
@@ -214,7 +248,11 @@ pub struct Report {
 /// rolled back: they have nothing to restore except what the person asked to
 /// remove.
 pub fn exec(steps: &[Step], pre_ran: &mut Vec<Vec<String>>, ctx: &Ctx) -> Result<Report, Failure> {
-    let mut undo = if ctx.install { Undo::new() } else { Undo::off() };
+    let mut undo = if ctx.install {
+        Undo::new()
+    } else {
+        Undo::off()
+    };
     let outcome = exec_undoable(steps, pre_ran, ctx, &mut undo);
     undo.finish(outcome.is_ok());
     outcome
@@ -232,7 +270,8 @@ pub fn exec_undoable(
     undo: &mut Undo,
 ) -> Result<Report, Failure> {
     let mut notes = Vec::new();
-    let mut apply = crate::appearance_installer::ApplyRun::new(ctx.wayland, ctx.run, ctx.have, ctx.sync_env);
+    let mut apply =
+        crate::appearance_installer::ApplyRun::new(ctx.wayland, ctx.run, ctx.have, ctx.sync_env);
 
     // Refusal of the whole installation (all the main parts are skipped — something
     // foreign is in place): the answer is the reason before the first step, nothing
@@ -259,7 +298,15 @@ pub fn exec_undoable(
     // The last stage (`Stage`) before a system step — the system step will carry
     // its contents into the system.
     let mut last_stage: Option<&str> = None;
-    let run = run_steps(steps, pre_ran, ctx, &mut notes, &mut apply, undo, &mut last_stage);
+    let run = run_steps(
+        steps,
+        pre_ran,
+        ctx,
+        &mut notes,
+        &mut apply,
+        undo,
+        &mut last_stage,
+    );
     if let Err(f) = run {
         // Files created by commands after `Guard` are also under the rollback.
         apply.settle(undo);
@@ -268,7 +315,10 @@ pub fn exec_undoable(
         let _ = restore_values(&undo.take_values(), ctx.run);
         return Err(f);
     }
-    Ok(Report { notes, apply: apply.finish(undo) })
+    Ok(Report {
+        notes,
+        apply: apply.finish(undo),
+    })
 }
 
 /// The plan's steps in order — the body of [`exec_undoable`].
@@ -344,13 +394,29 @@ fn exec_file_step(
     undo: &mut Undo,
 ) -> Result<(), Failure> {
     match step {
-        ExtStep::MakeDirs { path } => make_dirs(Path::new(path), undo, false)
-            .map_err(|e| Failure::MakeDirs { path: path.clone(), err: io(e) })?,
+        ExtStep::MakeDirs { path } => {
+            make_dirs(Path::new(path), undo, false).map_err(|e| Failure::MakeDirs {
+                path: path.clone(),
+                err: io(e),
+            })?
+        }
         ExtStep::CopyTree { src, dest } => copy_tree(Path::new(src), Path::new(dest), undo)
-            .map_err(|e| Failure::Copy { src: src.clone(), dest: dest.clone(), err: io(e) })?,
+            .map_err(|e| Failure::Copy {
+                src: src.clone(),
+                dest: dest.clone(),
+                err: io(e),
+            })?,
         ExtStep::CopyFile { src, dest } => copy_file_undo(Path::new(src), Path::new(dest), undo)
-            .map_err(|e| Failure::Copy { src: src.clone(), dest: dest.clone(), err: io(e) })?,
-        ExtStep::RemoveTree { path, safe, ignore_errors } => {
+            .map_err(|e| Failure::Copy {
+                src: src.clone(),
+                dest: dest.clone(),
+                err: io(e),
+            })?,
+        ExtStep::RemoveTree {
+            path,
+            safe,
+            ignore_errors,
+        } => {
             if *safe {
                 // The same bounds as `safe_rmtree`: a symlink — itself, a directory —
                 // only under the home or the temporary directory; otherwise — nothing.
@@ -361,11 +427,15 @@ fn exec_file_step(
             } else {
                 // `remove_dir_all` removes a directory and a symlink; a file is an error.
                 let p = Path::new(path);
-                let tree_or_link = std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir() || m.file_type().is_symlink());
+                let tree_or_link = std::fs::symlink_metadata(p)
+                    .is_ok_and(|m| m.is_dir() || m.file_type().is_symlink());
                 if !(tree_or_link && undo.set_aside(p)) {
                     let r = std::fs::remove_dir_all(path);
                     if !*ignore_errors {
-                        r.map_err(|e| Failure::Remove { path: path.clone(), err: io(e) })?;
+                        r.map_err(|e| Failure::Remove {
+                            path: path.clone(),
+                            err: io(e),
+                        })?;
                     }
                 }
             }
@@ -374,11 +444,17 @@ fn exec_file_step(
             let p = Path::new(path);
             let non_dir = std::fs::symlink_metadata(p).is_ok_and(|m| !m.is_dir());
             if !(non_dir && undo.set_aside(p)) {
-                std::fs::remove_file(path).map_err(|e| Failure::Remove { path: path.clone(), err: io(e) })?
+                std::fs::remove_file(path).map_err(|e| Failure::Remove {
+                    path: path.clone(),
+                    err: io(e),
+                })?
             }
         }
         ExtStep::Symlink { target, link } => {
-            std::os::unix::fs::symlink(target, link).map_err(|e| Failure::Symlink { link: link.clone(), err: io(e) })?;
+            std::os::unix::fs::symlink(target, link).map_err(|e| Failure::Symlink {
+                link: link.clone(),
+                err: io(e),
+            })?;
             undo.created(Path::new(link));
         }
         ExtStep::WriteFile { path, content } => {
@@ -390,7 +466,10 @@ fn exec_file_step(
             if !fresh {
                 undo.keep_copy(p);
             }
-            std::fs::write(path, content).map_err(|e| Failure::Write { path: path.clone(), err: io(e) })?;
+            std::fs::write(path, content).map_err(|e| Failure::Write {
+                path: path.clone(),
+                err: io(e),
+            })?;
             if fresh {
                 undo.created(p);
             }
@@ -398,8 +477,12 @@ fn exec_file_step(
         ExtStep::ExtractZip { archive, dest } => {
             let d = Path::new(dest);
             let unpack = |into: &Path| {
-                crate::ext_utils::safe_zip_extract(Path::new(archive), into)
-                    .map_err(|e| Failure::Unpack { archive: archive.clone(), err: io(e) })
+                crate::ext_utils::safe_zip_extract(Path::new(archive), into).map_err(|e| {
+                    Failure::Unpack {
+                        archive: archive.clone(),
+                        err: io(e),
+                    }
+                })
             };
             if undo.enabled && d.is_dir() {
                 // On top of an existing directory: unpack next to it and move with
@@ -407,29 +490,43 @@ fn exec_file_step(
                 // replaced.
                 let side = undo.side_path(d, "unpack");
                 let r = unpack(&side).and_then(|()| {
-                    copy_tree(&side, d, undo)
-                        .map_err(|e| Failure::Unpack { archive: archive.clone(), err: io(e) })
+                    copy_tree(&side, d, undo).map_err(|e| Failure::Unpack {
+                        archive: archive.clone(),
+                        err: io(e),
+                    })
                 });
                 let _ = std::fs::remove_dir_all(&side);
                 r?
             } else {
-                make_dirs(d, undo, true).map_err(|e| Failure::MakeDirs { path: dest.clone(), err: io(e) })?;
+                make_dirs(d, undo, true).map_err(|e| Failure::MakeDirs {
+                    path: dest.clone(),
+                    err: io(e),
+                })?;
                 unpack(d)?
             }
         }
         ExtStep::Stage { staged, sources } => {
             // `_staged_under_tmp`: directory contents go to the staged root,
             // files under their own name.
-            make_dirs(Path::new(staged), undo, false)
-                .map_err(|e| Failure::MakeDirs { path: staged.clone(), err: io(e) })?;
+            make_dirs(Path::new(staged), undo, false).map_err(|e| Failure::MakeDirs {
+                path: staged.clone(),
+                err: io(e),
+            })?;
             for p in sources {
-                let prepare = |e: std::io::Error| Failure::Prepare { source: p.clone(), err: io(e) };
+                let prepare = |e: std::io::Error| Failure::Prepare {
+                    source: p.clone(),
+                    err: io(e),
+                };
                 let src = Path::new(p);
                 if src.is_dir() {
                     for name in sorted_names(src) {
                         let from = src.join(&name);
                         let to = Path::new(staged).join(&name);
-                        let r = if from.is_dir() { copy_tree(&from, &to, undo) } else { copy_file_undo(&from, &to, undo) };
+                        let r = if from.is_dir() {
+                            copy_tree(&from, &to, undo)
+                        } else {
+                            copy_file_undo(&from, &to, undo)
+                        };
                         r.map_err(prepare)?;
                     }
                 } else {
@@ -452,7 +549,11 @@ fn exec_file_step(
             }
             let _ = undo.run_kept(ctx.run, argv, *timeout_secs);
         }
-        ExtStep::RunNoted { argv, timeout_secs, failed } => {
+        ExtStep::RunNoted {
+            argv,
+            timeout_secs,
+            failed,
+        } => {
             if undo.run_kept(ctx.run, argv, *timeout_secs).returncode != Some(0) {
                 notes.push(failed.clone());
             }
@@ -474,7 +575,11 @@ fn exec_file_step(
 /// system); names that are not UTF-8 are skipped — as in the `ext_exec` snapshot.
 fn sorted_names(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(dir)
-        .map(|rd| rd.flatten().filter_map(|e| e.file_name().to_str().map(str::to_string)).collect())
+        .map(|rd| {
+            rd.flatten()
+                .filter_map(|e| e.file_name().to_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default();
     names.sort();
     names
@@ -521,7 +626,10 @@ pub(crate) fn steamos_block_of(step: &ExtStep) -> crate::distro_compat::SteamOsB
     };
     if tag.contains("plymouth") {
         SteamOsBlock::BootSplash
-    } else if ["sddm", "gdm", "lightdm", "greeter", "login"].iter().any(|k| tag.contains(k)) {
+    } else if ["sddm", "gdm", "lightdm", "greeter", "login"]
+        .iter()
+        .any(|k| tag.contains(k))
+    {
         SteamOsBlock::LoginScreen
     } else {
         SteamOsBlock::SystemPart
@@ -675,7 +783,11 @@ pub(crate) fn make_dirs(path: &Path, undo: &mut Undo, tree: bool) -> std::io::Re
         match std::fs::create_dir(dir) {
             Ok(()) => {
                 let whole = tree && dir.as_path() == path;
-                undo.done.push(if whole { Done::CreatedTree(dir.clone()) } else { Done::Created(dir.clone()) });
+                undo.done.push(if whole {
+                    Done::CreatedTree(dir.clone())
+                } else {
+                    Done::Created(dir.clone())
+                });
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && dir.is_dir() => {}
             Err(e) => return Err(e),
@@ -761,13 +873,19 @@ enum Done {
     /// A directory created by the run for a copy as a whole.
     CreatedTree(std::path::PathBuf),
     /// The previous contents of `path` are set aside in `backup`.
-    Saved { path: std::path::PathBuf, backup: std::path::PathBuf },
+    Saved {
+        path: std::path::PathBuf,
+        backup: std::path::PathBuf,
+    },
 }
 
 impl Undo {
     /// A rollback that records.
     pub fn new() -> Self {
-        Undo { enabled: true, ..Default::default() }
+        Undo {
+            enabled: true,
+            ..Default::default()
+        }
     }
 
     /// Without a rollback: nothing is recorded or set aside (removal, copying
@@ -805,14 +923,21 @@ impl Undo {
                             values.push(v);
                             fresh = true;
                         }
-                        None => crate::log_warn!("install", "{}: прежнее значение не прочитано — вернуть его будет нечем", target.key),
+                        None => crate::log_warn!(
+                            "install",
+                            "{}: прежнее значение не прочитано — вернуть его будет нечем",
+                            target.key
+                        ),
                     }
                 }
             }
         }
         // A KDE file that `kwriteconfig6` will rewrite — as a copy before the
         // command (what it created — as a mark after): restored as a file.
-        let guarded = match (&self.values, kconfig_written_file(argv, &crate::utils::config_home_env())) {
+        let guarded = match (
+            &self.values,
+            kconfig_written_file(argv, &crate::utils::config_home_env()),
+        ) {
             (Some(_), Some(file)) => Some(self.guard_external(&[file])),
             _ => None,
         };
@@ -845,7 +970,10 @@ impl Undo {
     /// rollback): take a copy of existing files, and for missing ones remember the
     /// first missing ancestor — after the write [`Self::after_external`] will mark
     /// what was created.
-    pub(crate) fn guard_external(&mut self, paths: &[std::path::PathBuf]) -> Vec<(std::path::PathBuf, std::path::PathBuf)> {
+    pub(crate) fn guard_external(
+        &mut self,
+        paths: &[std::path::PathBuf],
+    ) -> Vec<(std::path::PathBuf, std::path::PathBuf)> {
         let mut missing = Vec::new();
         for p in paths {
             if self.pending.contains(p) {
@@ -857,7 +985,9 @@ impl Undo {
                 Err(_) => {
                     let mut top = p.clone();
                     while let Some(parent) = top.parent() {
-                        if parent.as_os_str().is_empty() || std::fs::symlink_metadata(parent).is_ok() {
+                        if parent.as_os_str().is_empty()
+                            || std::fs::symlink_metadata(parent).is_ok()
+                        {
                             break;
                         }
                         top = parent.to_path_buf();
@@ -875,7 +1005,10 @@ impl Undo {
     /// The foreign write went through: mark what it created (directories from the
     /// ancestor down, then the file) — the rollback and the "how it was" snapshot
     /// will remove them.
-    pub(crate) fn after_external(&mut self, missing: Vec<(std::path::PathBuf, std::path::PathBuf)>) {
+    pub(crate) fn after_external(
+        &mut self,
+        missing: Vec<(std::path::PathBuf, std::path::PathBuf)>,
+    ) {
         let mut seen: Vec<std::path::PathBuf> = Vec::new();
         for (path, top) in missing {
             self.pending.retain(|p| *p != path);
@@ -897,11 +1030,18 @@ impl Undo {
 
     /// A free name next to `path` for a service copy.
     fn side_path(&mut self, path: &Path, what: &str) -> std::path::PathBuf {
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
         let dir = path.parent().unwrap_or(Path::new("."));
         loop {
             self.seq += 1;
-            let side = dir.join(format!(".{name}.rexon-{what}-{}-{}", std::process::id(), self.seq));
+            let side = dir.join(format!(
+                ".{name}.rexon-{what}-{}-{}",
+                std::process::id(),
+                self.seq
+            ));
             if std::fs::symlink_metadata(&side).is_err() {
                 return side;
             }
@@ -925,11 +1065,18 @@ impl Undo {
         let backup = self.side_path(path, "undo");
         match std::fs::rename(path, &backup) {
             Ok(()) => {
-                self.done.push(Done::Saved { path: path.to_path_buf(), backup });
+                self.done.push(Done::Saved {
+                    path: path.to_path_buf(),
+                    backup,
+                });
                 true
             }
             Err(e) => {
-                crate::log_warn!("install", "{}: не отложено для отката — {e}", path.display());
+                crate::log_warn!(
+                    "install",
+                    "{}: не отложено для отката — {e}",
+                    path.display()
+                );
                 false
             }
         }
@@ -957,7 +1104,12 @@ impl Undo {
     /// target, the link itself stays), a created file is removed on failure.
     /// `atomic` — writing by renaming ([`crate::utils::atomic_write`]), otherwise in
     /// place.
-    pub(crate) fn write_text(&mut self, path: &Path, content: &str, atomic: bool) -> std::io::Result<()> {
+    pub(crate) fn write_text(
+        &mut self,
+        path: &Path,
+        content: &str,
+        atomic: bool,
+    ) -> std::io::Result<()> {
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
                 self.make_dirs(parent)?;
@@ -1007,7 +1159,9 @@ impl Undo {
         if !self.enabled {
             return;
         }
-        let Ok(real) = std::fs::canonicalize(path) else { return };
+        let Ok(real) = std::fs::canonicalize(path) else {
+            return;
+        };
         if !real.is_file() {
             return;
         }
@@ -1022,7 +1176,11 @@ impl Undo {
         let backup = self.side_path(&real, "undo");
         match std::fs::copy(&real, &backup) {
             Ok(_) => self.done.push(Done::Saved { path: real, backup }),
-            Err(e) => crate::log_warn!("install", "{}: копия для отката не снята — {e}", real.display()),
+            Err(e) => crate::log_warn!(
+                "install",
+                "{}: копия для отката не снята — {e}",
+                real.display()
+            ),
         }
     }
 
@@ -1075,16 +1233,26 @@ impl Undo {
                 n += 1;
                 let moved = std::fs::create_dir_all(dir).is_ok()
                     && (std::fs::rename(&b, &to).is_ok()
-                        || (b.is_file() && std::fs::copy(&b, &to).is_ok() && std::fs::remove_file(&b).is_ok()));
+                        || (b.is_file()
+                            && std::fs::copy(&b, &to).is_ok()
+                            && std::fs::remove_file(&b).is_ok()));
                 if moved {
                     to
                 } else {
                     // Did not move — the copy stays next to the file.
-                    crate::log_warn!("install", "{}: копия «что было» не перенесена в снимок", b.display());
+                    crate::log_warn!(
+                        "install",
+                        "{}: копия «что было» не перенесена в снимок",
+                        b.display()
+                    );
                     b
                 }
             });
-            out.push(Touched { path, before, dir: is_dir });
+            out.push(Touched {
+                path,
+                before,
+                dir: is_dir,
+            });
         }
         out
     }
@@ -1175,12 +1343,21 @@ enum TargetKind {
     /// `base` — `[env …] gsettings [--schemadir D]`; `assigns` — the `env`
     /// variables in front of it, `tool` — `gsettings [--schemadir D]` (reading the
     /// schema default is assembled from them).
-    Gsettings { base: Vec<String>, assigns: Vec<String>, tool: Vec<String>, schema: String, key: String },
+    Gsettings {
+        base: Vec<String>,
+        assigns: Vec<String>,
+        tool: Vec<String>,
+        schema: String,
+        key: String,
+    },
     /// `base` — `[env …] dconf`.
     Dconf { base: Vec<String>, key: String },
     /// `base` — `[env …] xfconf-query -c CH -p PROP`; `create` — `-n -t T` of the
     /// command (one value of one type): how to create the property anew.
-    Xfconf { base: Vec<String>, create: Vec<String> },
+    Xfconf {
+        base: Vec<String>,
+        create: Vec<String>,
+    },
 }
 
 /// The command's program under an `env VAR=…` prefix: `(prefix, variables,
@@ -1189,7 +1366,10 @@ fn split_env(argv: &[String]) -> Option<(&[String], &[String], &str, &[String])>
     let mut i = 0;
     if argv.first().map(String::as_str) == Some("env") {
         i = 1;
-        while argv.get(i).is_some_and(|a| a.contains('=') && !a.starts_with('-')) {
+        while argv
+            .get(i)
+            .is_some_and(|a| a.contains('=') && !a.starts_with('-'))
+        {
             i += 1;
         }
         if argv.get(i).is_some_and(|a| a.starts_with('-')) {
@@ -1225,7 +1405,13 @@ fn value_target(argv: &[String]) -> Option<ValueTarget> {
             };
             Some(ValueTarget {
                 key: format!("gsettings {schema} {key}"),
-                kind: TargetKind::Gsettings { base, assigns: assigns.to_vec(), tool, schema: schema.into(), key: key.into() },
+                kind: TargetKind::Gsettings {
+                    base,
+                    assigns: assigns.to_vec(),
+                    tool,
+                    schema: schema.into(),
+                    key: key.into(),
+                },
             })
         }
         "dconf" => {
@@ -1236,7 +1422,13 @@ fn value_target(argv: &[String]) -> Option<ValueTarget> {
             if !key.starts_with('/') || key.ends_with('/') {
                 return None;
             }
-            Some(ValueTarget { key: format!("dconf {key}"), kind: TargetKind::Dconf { base: head.to_vec(), key: key.into() } })
+            Some(ValueTarget {
+                key: format!("dconf {key}"),
+                kind: TargetKind::Dconf {
+                    base: head.to_vec(),
+                    key: key.into(),
+                },
+            })
         }
         "xfconf-query" => {
             let (mut channel, mut prop) = (None, None);
@@ -1248,7 +1440,10 @@ fn value_target(argv: &[String]) -> Option<ValueTarget> {
                     Some((o, v)) if o.starts_with("--") => (o, Some(v)),
                     _ => (a[i], None),
                 };
-                let takes = matches!(opt, "-c" | "--channel" | "-p" | "--property" | "-s" | "--set" | "-t" | "--type");
+                let takes = matches!(
+                    opt,
+                    "-c" | "--channel" | "-p" | "--property" | "-s" | "--set" | "-t" | "--type"
+                );
                 let value = if takes {
                     match inline {
                         Some(v) => Some(v),
@@ -1283,7 +1478,10 @@ fn value_target(argv: &[String]) -> Option<ValueTarget> {
             } else {
                 Vec::new()
             };
-            Some(ValueTarget { key: format!("xfconf {channel} {prop}"), kind: TargetKind::Xfconf { base, create } })
+            Some(ValueTarget {
+                key: format!("xfconf {channel} {prop}"),
+                kind: TargetKind::Xfconf { base, create },
+            })
         }
         _ => None,
     }
@@ -1316,7 +1514,11 @@ fn kconfig_written_file(argv: &[String], config_home: &str) -> Option<std::path:
     if file.is_empty() {
         return None;
     }
-    Some(if file.starts_with('/') { file.into() } else { Path::new(config_home).join(file) })
+    Some(if file.starts_with('/') {
+        file.into()
+    } else {
+        Path::new(config_home).join(file)
+    })
 }
 
 /// The desktop key the command changes (as [`ValueBefore::key`]) — so that our
@@ -1331,17 +1533,33 @@ pub fn value_key_of(argv: &[String]) -> Option<String> {
 /// ([`Undo::run_kept`]). A failure of such a read is not a reason for the click
 /// to fail.
 pub fn is_value_read(argv: &[String]) -> bool {
-    let Some((_, _, name, args)) = split_env(argv) else { return false };
+    let Some((_, _, name, args)) = split_env(argv) else {
+        return false;
+    };
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
     match name {
         "gsettings" => {
-            let rest = if a.first() == Some(&"--schemadir") { a.get(2..).unwrap_or(&[]) } else { &a[..] };
+            let rest = if a.first() == Some(&"--schemadir") {
+                a.get(2..).unwrap_or(&[])
+            } else {
+                &a[..]
+            };
             rest.first() == Some(&"get")
         }
         "dconf" => a.first() == Some(&"read"),
         "xfconf-query" => !a.iter().any(|o| {
-            matches!(*o, "-s" | "--set" | "-r" | "--reset" | "-n" | "--create" | "-T" | "--toggle" | "-l" | "--list")
-                || o.starts_with("--set=")
+            matches!(
+                *o,
+                "-s" | "--set"
+                    | "-r"
+                    | "--reset"
+                    | "-n"
+                    | "--create"
+                    | "-T"
+                    | "--toggle"
+                    | "-l"
+                    | "--list"
+            ) || o.starts_with("--set=")
         }),
         _ => false,
     }
@@ -1349,17 +1567,31 @@ pub fn is_value_read(argv: &[String]) -> bool {
 
 /// The read answer without a trailing newline.
 fn read_text(r: &crate::utils::RunReport) -> String {
-    crate::utils::decode_text(&r.stdout).trim_end_matches(['\n', '\r']).to_string()
+    crate::utils::decode_text(&r.stdout)
+        .trim_end_matches(['\n', '\r'])
+        .to_string()
 }
 
 /// Read the current value of `target` and assemble a command that will restore
 /// it. `None` — reading failed (there will be nothing to restore with).
-fn value_before(target: &ValueTarget, run: &dyn Fn(&[String], Option<u64>) -> crate::utils::RunReport) -> Option<ValueBefore> {
+fn value_before(
+    target: &ValueTarget,
+    run: &dyn Fn(&[String], Option<u64>) -> crate::utils::RunReport,
+) -> Option<ValueBefore> {
     let with = |base: &[String], tail: &[&str]| -> Vec<String> {
-        base.iter().cloned().chain(tail.iter().map(|s| s.to_string())).collect()
+        base.iter()
+            .cloned()
+            .chain(tail.iter().map(|s| s.to_string()))
+            .collect()
     };
     let restore = match &target.kind {
-        TargetKind::Gsettings { base, assigns, tool, schema, key } => {
+        TargetKind::Gsettings {
+            base,
+            assigns,
+            tool,
+            schema,
+            key,
+        } => {
             let now = run(&with(base, &["get", schema, key]), Some(5));
             if now.returncode != Some(0) {
                 return None;
@@ -1370,7 +1602,12 @@ fn value_before(target: &ValueTarget, run: &dyn Fn(&[String], Option<u64>) -> cr
             // no question "is the key set", and the desktop cannot tell a reset to
             // the same value apart anyway.
             let mut default = vec!["env".to_string()];
-            default.extend(assigns.iter().filter(|a| !a.starts_with("GSETTINGS_BACKEND=")).cloned());
+            default.extend(
+                assigns
+                    .iter()
+                    .filter(|a| !a.starts_with("GSETTINGS_BACKEND="))
+                    .cloned(),
+            );
             default.push("GSETTINGS_BACKEND=memory".into());
             default.extend(tool.iter().cloned());
             default.extend(["get", schema, key].map(|s| s.to_string()));
@@ -1412,12 +1649,18 @@ fn value_before(target: &ValueTarget, run: &dyn Fn(&[String], Option<u64>) -> cr
             }
         }
     };
-    Some(ValueBefore { key: target.key.clone(), restore })
+    Some(ValueBefore {
+        key: target.key.clone(),
+        restore,
+    })
 }
 
 /// Restore the previous desktop values — in reverse write order. Returns the
 /// keys that could not be restored.
-pub fn restore_values(values: &[ValueBefore], run: &dyn Fn(&[String], Option<u64>) -> crate::utils::RunReport) -> Vec<String> {
+pub fn restore_values(
+    values: &[ValueBefore],
+    run: &dyn Fn(&[String], Option<u64>) -> crate::utils::RunReport,
+) -> Vec<String> {
     let mut failed = Vec::new();
     for v in values.iter().rev() {
         if v.restore.is_empty() || run(&v.restore, Some(10)).returncode != Some(0) {
@@ -1432,7 +1675,8 @@ pub(crate) mod tests {
     use super::*;
 
     fn scratch(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("rexon-install-plan-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("rexon-install-plan-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -1453,7 +1697,16 @@ pub(crate) mod tests {
     fn no_spawn(_: &[String]) {}
 
     fn ctx() -> Ctx<'static> {
-        Ctx { install: true, steamos: false, privileged: None, run: &no_run, have: &nothing, spawn: &no_spawn, wayland: false, sync_env: &no_sync_env }
+        Ctx {
+            install: true,
+            steamos: false,
+            privileged: None,
+            run: &no_run,
+            have: &nothing,
+            spawn: &no_spawn,
+            wayland: false,
+            sync_env: &no_sync_env,
+        }
     }
 
     /// One plan — files and enabling: files are put, the enabling layer keeps `ok`,
@@ -1463,8 +1716,13 @@ pub(crate) mod tests {
         let dir = scratch("mixed");
         let file = dir.join("theme/index.theme");
         let steps = vec![
-            Step::from(ExtStep::WriteFile { path: s(&file), content: "[Icon Theme]\n".into() }),
-            Step::from(ExtStep::Notice { text: "часть пропущена".into() }),
+            Step::from(ExtStep::WriteFile {
+                path: s(&file),
+                content: "[Icon Theme]\n".into(),
+            }),
+            Step::from(ExtStep::Notice {
+                text: "часть пропущена".into(),
+            }),
             Step::from(ApplyStep::ForceOk),
         ];
         let report = exec(&steps, &mut Vec::new(), &ctx()).expect("план исполнен");
@@ -1481,11 +1739,16 @@ pub(crate) mod tests {
         let missing = s(&dir.join("нет-такого"));
         let after = dir.join("after");
         let steps = vec![
-            Step::from(ExtStep::RemoveFile { path: missing.clone() }),
+            Step::from(ExtStep::RemoveFile {
+                path: missing.clone(),
+            }),
             Step::from(ExtStep::MakeDirs { path: s(&after) }),
         ];
         let r = exec(&steps, &mut Vec::new(), &ctx());
-        assert!(matches!(r, Err(Failure::Remove { ref path, .. }) if *path == missing), "{r:?}");
+        assert!(
+            matches!(r, Err(Failure::Remove { ref path, .. }) if *path == missing),
+            "{r:?}"
+        );
         assert!(!after.exists(), "шаг после ошибки исполнен");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1500,7 +1763,10 @@ pub(crate) mod tests {
         std::fs::write(&src, "a").unwrap();
         let into = dir.join("into");
         std::fs::create_dir_all(&into).unwrap();
-        let step = [Step::from(ExtStep::CopyFile { src: s(&src), dest: s(&into) })];
+        let step = [Step::from(ExtStep::CopyFile {
+            src: s(&src),
+            dest: s(&into),
+        })];
         let r = exec(&step, &mut Vec::new(), &ctx());
         assert!(matches!(r, Err(Failure::Copy { .. })), "{r:?}");
         assert!(!into.join("a.txt").exists());
@@ -1510,11 +1776,21 @@ pub(crate) mod tests {
         let dest = dir.join("new/sub/b.txt");
         std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
         std::os::unix::fs::symlink(&outside, &dest).unwrap();
-        let step = [Step::from(ExtStep::CopyFile { src: s(&src), dest: s(&dest) })];
+        let step = [Step::from(ExtStep::CopyFile {
+            src: s(&src),
+            dest: s(&dest),
+        })];
         exec(&step, &mut Vec::new(), &ctx()).expect("файл в файл");
         assert_eq!(std::fs::read_to_string(&dest).unwrap(), "a");
-        assert!(!std::fs::symlink_metadata(&dest).unwrap().file_type().is_symlink());
-        assert_eq!(std::fs::read_to_string(&outside).unwrap(), "чужой", "копия прошла сквозь ссылку");
+        assert!(!std::fs::symlink_metadata(&dest)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(
+            std::fs::read_to_string(&outside).unwrap(),
+            "чужой",
+            "копия прошла сквозь ссылку"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1531,11 +1807,23 @@ pub(crate) mod tests {
         let dest = dir.join("dest");
         std::fs::create_dir_all(&dest).unwrap();
         std::os::unix::fs::symlink("старая", dest.join("alias.svg")).unwrap();
-        let step = [Step::from(ExtStep::CopyTree { src: s(&src), dest: s(&dest) })];
+        let step = [Step::from(ExtStep::CopyTree {
+            src: s(&src),
+            dest: s(&dest),
+        })];
         exec(&step, &mut Vec::new(), &ctx()).expect("дерево перенесено");
-        assert_eq!(std::fs::read_link(dest.join("alias.svg")).unwrap(), Path::new("sub/f.svg"));
-        assert_eq!(std::fs::read_link(dest.join("dangling.svg")).unwrap(), Path::new("../нет-такого"));
-        assert_eq!(std::fs::read_to_string(dest.join("alias.svg")).unwrap(), "<svg/>");
+        assert_eq!(
+            std::fs::read_link(dest.join("alias.svg")).unwrap(),
+            Path::new("sub/f.svg")
+        );
+        assert_eq!(
+            std::fs::read_link(dest.join("dangling.svg")).unwrap(),
+            Path::new("../нет-такого")
+        );
+        assert_eq!(
+            std::fs::read_to_string(dest.join("alias.svg")).unwrap(),
+            "<svg/>"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1550,19 +1838,45 @@ pub(crate) mod tests {
         let spawned = std::cell::RefCell::new(Vec::<Vec<String>>::new());
         let run = |argv: &[String], t: Option<u64>| {
             ran.borrow_mut().push((argv.to_vec(), t));
-            crate::utils::RunReport { returncode: Some(0), ..Default::default() }
+            crate::utils::RunReport {
+                returncode: Some(0),
+                ..Default::default()
+            }
         };
         let spawn = |argv: &[String]| spawned.borrow_mut().push(argv.to_vec());
         let have = |b: &str| b == "есть-такая";
-        let c = Ctx { run: &run, spawn: &spawn, have: &have, ..ctx() };
+        let c = Ctx {
+            run: &run,
+            spawn: &spawn,
+            have: &have,
+            ..ctx()
+        };
         let v = |a: &[&str]| a.iter().map(|x| x.to_string()).collect::<Vec<String>>();
         let steps = vec![
-            Step::from(ExtStep::Run { argv: v(&["кеш"]), timeout_secs: None }),
-            Step::from(ExtStep::RunNoted { argv: v(&["заметка"]), timeout_secs: Some(7), failed: "нет".into() }),
-            Step::from(ExtStep::Spawn { argv: v(&["cinnamon", "--replace"]) }),
-            Step::from(ApplyStep::Primary(Cmd { argv: v(&["включить"]), timeout: Some(5) })),
-            Step::from(ApplyStep::Live(Cmd { argv: v(&["нет-такой"]), timeout: None })),
-            Step::from(ApplyStep::Live(Cmd { argv: v(&["есть-такая"]), timeout: None })),
+            Step::from(ExtStep::Run {
+                argv: v(&["кеш"]),
+                timeout_secs: None,
+            }),
+            Step::from(ExtStep::RunNoted {
+                argv: v(&["заметка"]),
+                timeout_secs: Some(7),
+                failed: "нет".into(),
+            }),
+            Step::from(ExtStep::Spawn {
+                argv: v(&["cinnamon", "--replace"]),
+            }),
+            Step::from(ApplyStep::Primary(Cmd {
+                argv: v(&["включить"]),
+                timeout: Some(5),
+            })),
+            Step::from(ApplyStep::Live(Cmd {
+                argv: v(&["нет-такой"]),
+                timeout: None,
+            })),
+            Step::from(ApplyStep::Live(Cmd {
+                argv: v(&["есть-такая"]),
+                timeout: None,
+            })),
         ];
         let report = exec(&steps, &mut Vec::new(), &c).expect("план исполнен");
         assert!(report.apply.ok);
@@ -1587,11 +1901,21 @@ pub(crate) mod tests {
         let seen = std::cell::RefCell::new(Vec::<Vec<String>>::new());
         let run = |argv: &[String], _: Option<u64>| {
             seen.borrow_mut().push(argv.to_vec());
-            crate::utils::RunReport { returncode: Some(0), ..Default::default() }
+            crate::utils::RunReport {
+                returncode: Some(0),
+                ..Default::default()
+            }
         };
-        let c = Ctx { steamos: true, run: &run, ..ctx() };
+        let c = Ctx {
+            steamos: true,
+            run: &run,
+            ..ctx()
+        };
         let argv = vec!["pkexec".to_string(), "true".to_string()];
-        let steps = [Step::from(ExtStep::Run { argv: argv.clone(), timeout_secs: Some(5) })];
+        let steps = [Step::from(ExtStep::Run {
+            argv: argv.clone(),
+            timeout_secs: Some(5),
+        })];
         exec(&steps, &mut Vec::new(), &c).expect("план исполнен");
         assert_eq!(*seen.borrow(), vec![argv]);
     }
@@ -1652,24 +1976,60 @@ pub(crate) mod tests {
 
         let h = |p: &str| s(&home.join(p));
         let steps: Vec<Step> = vec![
-            ExtStep::MakeDirs { path: h("new/base") },
-            ExtStep::CopyTree { src: s(&src.join("Theme")), dest: h("icons/Foreign") },
-            ExtStep::RemoveTree { path: h("themes/Mine"), safe: false, ignore_errors: true },
-            ExtStep::CopyTree { src: s(&src.join("Theme")), dest: h("themes/Mine") },
-            ExtStep::CopyTree { src: s(&src.join("Theme")), dest: h("new/base/Fresh") },
-            ExtStep::CopyFile { src: s(&src.join("one.colors")), dest: h("schemes/one.colors") },
-            ExtStep::CopyFile { src: s(&src.join("one.colors")), dest: h("schemes/two.colors") },
-            ExtStep::WriteFile { path: h("app.conf"), content: "[a]\nkey=new\n".into() },
-            ExtStep::WriteFile { path: h("deep/new/rexon.conf"), content: "x".into() },
-            ExtStep::Symlink { target: "themes/Mine".into(), link: h("link") },
-            ExtStep::RemoveFile { path: h("нет-такого") },
+            ExtStep::MakeDirs {
+                path: h("new/base"),
+            },
+            ExtStep::CopyTree {
+                src: s(&src.join("Theme")),
+                dest: h("icons/Foreign"),
+            },
+            ExtStep::RemoveTree {
+                path: h("themes/Mine"),
+                safe: false,
+                ignore_errors: true,
+            },
+            ExtStep::CopyTree {
+                src: s(&src.join("Theme")),
+                dest: h("themes/Mine"),
+            },
+            ExtStep::CopyTree {
+                src: s(&src.join("Theme")),
+                dest: h("new/base/Fresh"),
+            },
+            ExtStep::CopyFile {
+                src: s(&src.join("one.colors")),
+                dest: h("schemes/one.colors"),
+            },
+            ExtStep::CopyFile {
+                src: s(&src.join("one.colors")),
+                dest: h("schemes/two.colors"),
+            },
+            ExtStep::WriteFile {
+                path: h("app.conf"),
+                content: "[a]\nkey=new\n".into(),
+            },
+            ExtStep::WriteFile {
+                path: h("deep/new/rexon.conf"),
+                content: "x".into(),
+            },
+            ExtStep::Symlink {
+                target: "themes/Mine".into(),
+                link: h("link"),
+            },
+            ExtStep::RemoveFile {
+                path: h("нет-такого"),
+            },
         ]
         .into_iter()
         .map(Step::from)
         .collect();
         let r = exec(&steps, &mut Vec::new(), &ctx());
         assert!(matches!(r, Err(Failure::Remove { .. })), "{r:?}");
-        assert_eq!(snapshot(&home), before, "сбой оставил профиль не таким, как до установки");
+        assert_eq!(
+            snapshot(&home),
+            before,
+            "сбой оставил профиль не таким, как до установки"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1685,13 +2045,22 @@ pub(crate) mod tests {
         let home = dir.join("home");
         let cfg = home.join(".config");
         std::fs::create_dir_all(cfg.join("gtk-3.0")).unwrap();
-        std::fs::write(cfg.join("gtk-3.0/settings.ini"), "[Settings]\ngtk-theme-name=Old\ngtk-cursor-theme-name=Old\n").unwrap();
-        std::fs::write(cfg.join("kdeglobals"), "[General]\nfoo=1\n[Icons]\nTheme=Old\n").unwrap();
+        std::fs::write(
+            cfg.join("gtk-3.0/settings.ini"),
+            "[Settings]\ngtk-theme-name=Old\ngtk-cursor-theme-name=Old\n",
+        )
+        .unwrap();
+        std::fs::write(
+            cfg.join("kdeglobals"),
+            "[General]\nfoo=1\n[Icons]\nTheme=Old\n",
+        )
+        .unwrap();
         // The person's config, laid out as a link from their store.
         std::fs::create_dir_all(dir.join("store")).unwrap();
         std::fs::write(dir.join("store/lxqt.conf"), "[General]\nicon_theme=Old\n").unwrap();
         std::fs::create_dir_all(cfg.join("lxqt")).unwrap();
-        std::os::unix::fs::symlink(dir.join("store/lxqt.conf"), cfg.join("lxqt/lxqt.conf")).unwrap();
+        std::os::unix::fs::symlink(dir.join("store/lxqt.conf"), cfg.join("lxqt/lxqt.conf"))
+            .unwrap();
         std::fs::write(cfg.join("ours.conf"), "наш прежний").unwrap();
         // A file in place of a directory: writing under it will fail.
         std::fs::write(cfg.join("gtk-4.0"), "не каталог").unwrap();
@@ -1701,29 +2070,80 @@ pub(crate) mod tests {
         let ran = std::cell::RefCell::new(Vec::<Vec<String>>::new());
         let run = |argv: &[String], _: Option<u64>| {
             ran.borrow_mut().push(argv.to_vec());
-            crate::utils::RunReport { returncode: Some(0), ..Default::default() }
+            crate::utils::RunReport {
+                returncode: Some(0),
+                ..Default::default()
+            }
         };
         let ctx = Ctx { run: &run, ..ctx() };
         let v = |a: &[&str]| a.iter().map(|x| x.to_string()).collect::<Vec<String>>();
         let steps: Vec<Step> = vec![
-            ApplyStep::Primary(Cmd { argv: v(&["включить"]), timeout: None }),
-            ApplyStep::GtkIni { path: c("gtk-3.0/settings.ini"), key: "gtk-theme-name".into(), value: "New".into() },
-            ApplyStep::GtkIniUnsetIfOk { path: c("gtk-3.0/settings.ini"), key: "gtk-cursor-theme-name".into() },
-            ApplyStep::IniSetIfOk { path: c("kdeglobals"), section: "[Icons]".into(), key: "Theme".into(), value: "New".into() },
-            ApplyStep::IniSetIfOk { path: c("lxqt/lxqt.conf"), section: "[General]".into(), key: "icon_theme".into(), value: "New".into() },
-            ApplyStep::WriteIfOk { dir: c("rexon-new/sub"), path: c("rexon-new/sub/cursor.conf"), content: "x".into() },
-            ApplyStep::WriteSetsOk { dir: c(""), path: c("ours.conf"), content: "наш новый".into() },
-            ApplyStep::RemoveIfOk { path: c("kdeglobals") },
-            ApplyStep::GtkIni { path: c("gtk-4.0/settings.ini"), key: "gtk-theme-name".into(), value: "New".into() },
-            ApplyStep::IfOk(Cmd { argv: v(&["после-сбоя"]), timeout: None }),
+            ApplyStep::Primary(Cmd {
+                argv: v(&["включить"]),
+                timeout: None,
+            }),
+            ApplyStep::GtkIni {
+                path: c("gtk-3.0/settings.ini"),
+                key: "gtk-theme-name".into(),
+                value: "New".into(),
+            },
+            ApplyStep::GtkIniUnsetIfOk {
+                path: c("gtk-3.0/settings.ini"),
+                key: "gtk-cursor-theme-name".into(),
+            },
+            ApplyStep::IniSetIfOk {
+                path: c("kdeglobals"),
+                section: "[Icons]".into(),
+                key: "Theme".into(),
+                value: "New".into(),
+            },
+            ApplyStep::IniSetIfOk {
+                path: c("lxqt/lxqt.conf"),
+                section: "[General]".into(),
+                key: "icon_theme".into(),
+                value: "New".into(),
+            },
+            ApplyStep::WriteIfOk {
+                dir: c("rexon-new/sub"),
+                path: c("rexon-new/sub/cursor.conf"),
+                content: "x".into(),
+            },
+            ApplyStep::WriteSetsOk {
+                dir: c(""),
+                path: c("ours.conf"),
+                content: "наш новый".into(),
+            },
+            ApplyStep::RemoveIfOk {
+                path: c("kdeglobals"),
+            },
+            ApplyStep::GtkIni {
+                path: c("gtk-4.0/settings.ini"),
+                key: "gtk-theme-name".into(),
+                value: "New".into(),
+            },
+            ApplyStep::IfOk(Cmd {
+                argv: v(&["после-сбоя"]),
+                timeout: None,
+            }),
         ]
         .into_iter()
         .map(Step::from)
         .collect();
         let r = exec(&steps, &mut Vec::new(), &ctx);
-        assert!(matches!(r, Err(Failure::Write { ref path, .. }) if path.ends_with("gtk-4.0/settings.ini")), "{r:?}");
-        assert_eq!((snapshot(&home), snapshot(&dir.join("store"))), before, "сбой посреди «Применить» оставил конфиги не прежними");
-        assert_eq!(*ran.borrow(), vec![v(&["включить"])], "шаг после сбоя исполнен");
+        assert!(
+            matches!(r, Err(Failure::Write { ref path, .. }) if path.ends_with("gtk-4.0/settings.ini")),
+            "{r:?}"
+        );
+        assert_eq!(
+            (snapshot(&home), snapshot(&dir.join("store"))),
+            before,
+            "сбой посреди «Применить» оставил конфиги не прежними"
+        );
+        assert_eq!(
+            *ran.borrow(),
+            vec![v(&["включить"])],
+            "шаг после сбоя исполнен"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1734,26 +2154,63 @@ pub(crate) mod tests {
         let dir = scratch("press-ok");
         let cfg = dir.join("cfg");
         std::fs::create_dir_all(cfg.join("gtk-3.0")).unwrap();
-        std::fs::write(cfg.join("gtk-3.0/settings.ini"), "[Settings]\ngtk-theme-name=Old\n").unwrap();
+        std::fs::write(
+            cfg.join("gtk-3.0/settings.ini"),
+            "[Settings]\ngtk-theme-name=Old\n",
+        )
+        .unwrap();
         std::fs::write(dir.join("real.conf"), "[General]\nicon_theme=Old\n").unwrap();
         std::os::unix::fs::symlink(dir.join("real.conf"), cfg.join("lxqt.conf")).unwrap();
         let c = |p: &str| s(&cfg.join(p));
         let steps: Vec<Step> = vec![
             ApplyStep::ForceOk,
-            ApplyStep::GtkIni { path: c("gtk-3.0/settings.ini"), key: "gtk-theme-name".into(), value: "New".into() },
-            ApplyStep::IniSetIfOk { path: c("lxqt.conf"), section: "[General]".into(), key: "icon_theme".into(), value: "New".into() },
-            ApplyStep::WriteSetsOk { dir: c("new"), path: c("new/ours.conf"), content: "наш".into() },
+            ApplyStep::GtkIni {
+                path: c("gtk-3.0/settings.ini"),
+                key: "gtk-theme-name".into(),
+                value: "New".into(),
+            },
+            ApplyStep::IniSetIfOk {
+                path: c("lxqt.conf"),
+                section: "[General]".into(),
+                key: "icon_theme".into(),
+                value: "New".into(),
+            },
+            ApplyStep::WriteSetsOk {
+                dir: c("new"),
+                path: c("new/ours.conf"),
+                content: "наш".into(),
+            },
         ]
         .into_iter()
         .map(Step::from)
         .collect();
         let report = exec(&steps, &mut Vec::new(), &ctx()).expect("нажатие удалось");
         assert!(report.apply.ok);
-        assert!(std::fs::read_to_string(cfg.join("gtk-3.0/settings.ini")).unwrap().contains("gtk-theme-name=New"));
-        assert!(std::fs::symlink_metadata(cfg.join("lxqt.conf")).unwrap().file_type().is_symlink(), "ссылка стала файлом");
-        assert!(std::fs::read_to_string(dir.join("real.conf")).unwrap().contains("icon_theme=New"));
+        assert!(std::fs::read_to_string(cfg.join("gtk-3.0/settings.ini"))
+            .unwrap()
+            .contains("gtk-theme-name=New"));
+        assert!(
+            std::fs::symlink_metadata(cfg.join("lxqt.conf"))
+                .unwrap()
+                .file_type()
+                .is_symlink(),
+            "ссылка стала файлом"
+        );
+        assert!(std::fs::read_to_string(dir.join("real.conf"))
+            .unwrap()
+            .contains("icon_theme=New"));
         let names: Vec<String> = snapshot(&cfg).into_iter().map(|(p, _)| p).collect();
-        assert_eq!(names, ["gtk-3.0", "gtk-3.0/settings.ini", "lxqt.conf", "new", "new/ours.conf"], "остались служебные копии");
+        assert_eq!(
+            names,
+            [
+                "gtk-3.0",
+                "gtk-3.0/settings.ini",
+                "lxqt.conf",
+                "new",
+                "new/ours.conf"
+            ],
+            "остались служебные копии"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1772,22 +2229,39 @@ pub(crate) mod tests {
         std::fs::create_dir_all(foreign.join("xfwm4")).unwrap();
         std::fs::write(foreign.join("index.theme"), "чужой").unwrap();
         std::fs::write(foreign.join("xfwm4/keep"), "чужой").unwrap();
-        std::fs::set_permissions(foreign.join("xfwm4"), std::fs::Permissions::from_mode(0o555)).unwrap();
+        std::fs::set_permissions(
+            foreign.join("xfwm4"),
+            std::fs::Permissions::from_mode(0o555),
+        )
+        .unwrap();
         let before = snapshot(&home);
         let steps = [
-            Step::from(ExtStep::CopyTree { src: s(&dir.join("src/Theme")), dest: s(&home.join("icons/Fresh")) }),
-            Step::from(ExtStep::CopyTree { src: s(&src), dest: s(&foreign) }),
+            Step::from(ExtStep::CopyTree {
+                src: s(&dir.join("src/Theme")),
+                dest: s(&home.join("icons/Fresh")),
+            }),
+            Step::from(ExtStep::CopyTree {
+                src: s(&src),
+                dest: s(&foreign),
+            }),
         ];
         let r = exec(&steps, &mut Vec::new(), &ctx());
         let after = snapshot(&home);
-        std::fs::set_permissions(foreign.join("xfwm4"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::set_permissions(
+            foreign.join("xfwm4"),
+            std::fs::Permissions::from_mode(0o755),
+        )
+        .unwrap();
         if std::fs::write(foreign.join("xfwm4/probe"), "").is_ok() && r.is_ok() {
             // Write permissions do not apply under root — there will be no failure.
             let _ = std::fs::remove_dir_all(&dir);
             return;
         }
         assert!(matches!(r, Err(Failure::Copy { .. })), "{r:?}");
-        assert_eq!(after, before, "сбой в чужом каталоге задел чужое или оставил своё");
+        assert_eq!(
+            after, before,
+            "сбой в чужом каталоге задел чужое или оставил своё"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1803,20 +2277,39 @@ pub(crate) mod tests {
         std::fs::write(&dest, "старый").unwrap();
         std::fs::create_dir_all(dir.join("home/Old")).unwrap();
         let steps = [
-            Step::from(ExtStep::RemoveTree { path: s(&dir.join("home/Old")), safe: false, ignore_errors: false }),
-            Step::from(ExtStep::CopyFile { src: s(&src), dest: s(&dest) }),
+            Step::from(ExtStep::RemoveTree {
+                path: s(&dir.join("home/Old")),
+                safe: false,
+                ignore_errors: false,
+            }),
+            Step::from(ExtStep::CopyFile {
+                src: s(&src),
+                dest: s(&dest),
+            }),
         ];
         exec(&steps, &mut Vec::new(), &ctx()).expect("план исполнен");
         assert_eq!(std::fs::read_to_string(&dest).unwrap(), "новый");
-        let names: Vec<String> = snapshot(&dir.join("home")).into_iter().map(|(p, _)| p).collect();
+        let names: Vec<String> = snapshot(&dir.join("home"))
+            .into_iter()
+            .map(|(p, _)| p)
+            .collect();
         assert_eq!(names, vec!["a.txt".to_string()], "остались служебные копии");
 
         std::fs::create_dir_all(dir.join("home/Gone")).unwrap();
         let removal = [
-            Step::from(ExtStep::RemoveTree { path: s(&dir.join("home/Gone")), safe: false, ignore_errors: false }),
-            Step::from(ExtStep::RemoveFile { path: s(&dir.join("home/нет-такого")) }),
+            Step::from(ExtStep::RemoveTree {
+                path: s(&dir.join("home/Gone")),
+                safe: false,
+                ignore_errors: false,
+            }),
+            Step::from(ExtStep::RemoveFile {
+                path: s(&dir.join("home/нет-такого")),
+            }),
         ];
-        let c = Ctx { install: false, ..ctx() };
+        let c = Ctx {
+            install: false,
+            ..ctx()
+        };
         assert!(exec(&removal, &mut Vec::new(), &c).is_err());
         assert!(!dir.join("home/Gone").exists(), "удаление откатилось");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1845,12 +2338,17 @@ pub(crate) mod tests {
             };
             let id = |s: &str, k: &str| format!("{s} {k}");
             match &a[..] {
-                ["env", "GSETTINGS_BACKEND=memory", "gsettings", "get", s, k] => match self.defaults.get(&id(s, k)) {
-                    Some(v) => answer(true, format!("{v}\n")),
-                    None => answer(false, String::new()),
-                },
+                ["env", "GSETTINGS_BACKEND=memory", "gsettings", "get", s, k] => {
+                    match self.defaults.get(&id(s, k)) {
+                        Some(v) => answer(true, format!("{v}\n")),
+                        None => answer(false, String::new()),
+                    }
+                }
                 ["gsettings", "get", s, k] => match self.defaults.get(&id(s, k)) {
-                    Some(d) => answer(true, format!("{}\n", self.gsettings.borrow().get(&id(s, k)).unwrap_or(d))),
+                    Some(d) => answer(
+                        true,
+                        format!("{}\n", self.gsettings.borrow().get(&id(s, k)).unwrap_or(d)),
+                    ),
                     None => answer(false, String::new()),
                 },
                 ["gsettings", "set", s, k, v] if self.defaults.contains_key(&id(s, k)) => {
@@ -1861,7 +2359,14 @@ pub(crate) mod tests {
                     self.gsettings.borrow_mut().remove(&id(s, k));
                     answer(true, String::new())
                 }
-                ["dconf", "read", k] => answer(true, self.dconf.borrow().get(*k).map(|v| format!("{v}\n")).unwrap_or_default()),
+                ["dconf", "read", k] => answer(
+                    true,
+                    self.dconf
+                        .borrow()
+                        .get(*k)
+                        .map(|v| format!("{v}\n"))
+                        .unwrap_or_default(),
+                ),
                 ["dconf", "write", k, v] => {
                     self.dconf.borrow_mut().insert(k.to_string(), v.to_string());
                     answer(true, String::new())
@@ -1874,7 +2379,14 @@ pub(crate) mod tests {
                     let key = id(c, p);
                     let exists = self.xfconf.borrow().contains_key(&key);
                     match rest {
-                        [] => answer(exists, self.xfconf.borrow().get(&key).map(|v| format!("{v}\n")).unwrap_or_default()),
+                        [] => answer(
+                            exists,
+                            self.xfconf
+                                .borrow()
+                                .get(&key)
+                                .map(|v| format!("{v}\n"))
+                                .unwrap_or_default(),
+                        ),
                         ["-r"] => {
                             self.xfconf.borrow_mut().remove(&key);
                             answer(true, String::new())
@@ -1896,7 +2408,12 @@ pub(crate) mod tests {
 
         /// Everything the desktop stores — for the "as it was" check.
         pub(crate) fn state(&self) -> String {
-            format!("{:?} {:?} {:?}", self.gsettings.borrow(), self.dconf.borrow(), self.xfconf.borrow())
+            format!(
+                "{:?} {:?} {:?}",
+                self.gsettings.borrow(),
+                self.dconf.borrow(),
+                self.xfconf.borrow()
+            )
         }
     }
 
@@ -1909,40 +2426,129 @@ pub(crate) mod tests {
     #[test]
     fn value_targets_of_commands() {
         let key = |a: &[&str]| value_target(&v(a)).map(|t| t.key);
-        assert_eq!(key(&["gsettings", "set", "org.a", "k", "'v'"]).as_deref(), Some("gsettings org.a k"));
-        assert_eq!(key(&["/usr/bin/gsettings", "reset", "org.a", "k"]).as_deref(), Some("gsettings org.a k"));
-        assert_eq!(key(&["env", "X=1", "gsettings", "--schemadir", "/d", "set", "org.a", "k", "1"]).as_deref(), Some("gsettings org.a k"));
+        assert_eq!(
+            key(&["gsettings", "set", "org.a", "k", "'v'"]).as_deref(),
+            Some("gsettings org.a k")
+        );
+        assert_eq!(
+            key(&["/usr/bin/gsettings", "reset", "org.a", "k"]).as_deref(),
+            Some("gsettings org.a k")
+        );
+        assert_eq!(
+            key(&[
+                "env",
+                "X=1",
+                "gsettings",
+                "--schemadir",
+                "/d",
+                "set",
+                "org.a",
+                "k",
+                "1"
+            ])
+            .as_deref(),
+            Some("gsettings org.a k")
+        );
         assert_eq!(key(&["gsettings", "get", "org.a", "k"]), None);
         assert_eq!(key(&["gsettings", "reset-recursively", "org.a"]), None);
-        assert_eq!(key(&["dconf", "write", "/org/a/k", "'v'"]).as_deref(), Some("dconf /org/a/k"));
-        assert_eq!(key(&["dconf", "reset", "-f", "/org/a/"]), None, "ветку целиком не снимаем");
-        assert_eq!(key(&["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-s", "X"]).as_deref(), Some("xfconf xsettings /Net/ThemeName"));
-        assert_eq!(key(&["xfconf-query", "--channel=xfwm4", "--property", "/general/theme", "--set=X"]).as_deref(), Some("xfconf xfwm4 /general/theme"));
-        assert_eq!(key(&["xfconf-query", "-c", "c", "-p", "/p", "-r", "-R"]), None, "ветку целиком не снимаем");
-        assert_eq!(key(&["xfconf-query", "-c", "c", "-p", "/p"]), None, "чтение не запись");
+        assert_eq!(
+            key(&["dconf", "write", "/org/a/k", "'v'"]).as_deref(),
+            Some("dconf /org/a/k")
+        );
+        assert_eq!(
+            key(&["dconf", "reset", "-f", "/org/a/"]),
+            None,
+            "ветку целиком не снимаем"
+        );
+        assert_eq!(
+            key(&[
+                "xfconf-query",
+                "-c",
+                "xsettings",
+                "-p",
+                "/Net/ThemeName",
+                "-s",
+                "X"
+            ])
+            .as_deref(),
+            Some("xfconf xsettings /Net/ThemeName")
+        );
+        assert_eq!(
+            key(&[
+                "xfconf-query",
+                "--channel=xfwm4",
+                "--property",
+                "/general/theme",
+                "--set=X"
+            ])
+            .as_deref(),
+            Some("xfconf xfwm4 /general/theme")
+        );
+        assert_eq!(
+            key(&["xfconf-query", "-c", "c", "-p", "/p", "-r", "-R"]),
+            None,
+            "ветку целиком не снимаем"
+        );
+        assert_eq!(
+            key(&["xfconf-query", "-c", "c", "-p", "/p"]),
+            None,
+            "чтение не запись"
+        );
         assert_eq!(key(&["bash", "-c", "gsettings set org.a k v"]), None);
-        assert_eq!(key(&["env", "-i", "gsettings", "set", "org.a", "k", "v"]), None);
+        assert_eq!(
+            key(&["env", "-i", "gsettings", "set", "org.a", "k", "v"]),
+            None
+        );
         // Reading the schema default — with the same variables and schema directory.
         let desk = FakeDesk::default();
         let run = |a: &[String], _: Option<u64>| desk.run(a);
-        let t = value_target(&v(&["env", "X=1", "gsettings", "--schemadir", "/d", "set", "org.a", "k", "1"])).unwrap();
+        let t = value_target(&v(&[
+            "env",
+            "X=1",
+            "gsettings",
+            "--schemadir",
+            "/d",
+            "set",
+            "org.a",
+            "k",
+            "1",
+        ]))
+        .unwrap();
         let _ = value_before(&t, &run);
         assert_eq!(
             desk.ran.borrow().clone(),
-            [
-                v(&["env", "X=1", "gsettings", "--schemadir", "/d", "get", "org.a", "k"]),
-            ],
+            [v(&[
+                "env",
+                "X=1",
+                "gsettings",
+                "--schemadir",
+                "/d",
+                "get",
+                "org.a",
+                "k"
+            ]),],
             "чтение не удалось — умолчание не спрашивается"
         );
         for read in [
             v(&["gsettings", "get", "org.a", "k"]),
-            v(&["env", "GSETTINGS_BACKEND=memory", "gsettings", "get", "org.a", "k"]),
+            v(&[
+                "env",
+                "GSETTINGS_BACKEND=memory",
+                "gsettings",
+                "get",
+                "org.a",
+                "k",
+            ]),
             v(&["dconf", "read", "/org/a/k"]),
             v(&["xfconf-query", "-c", "c", "-p", "/p"]),
         ] {
             assert!(is_value_read(&read), "{read:?}");
         }
-        for write in [v(&["gsettings", "set", "org.a", "k", "v"]), v(&["xfconf-query", "-c", "c", "-p", "/p", "-s", "v"]), v(&["dconf", "write", "/a", "1"])] {
+        for write in [
+            v(&["gsettings", "set", "org.a", "k", "v"]),
+            v(&["xfconf-query", "-c", "c", "-p", "/p", "-s", "v"]),
+            v(&["dconf", "write", "/a", "1"]),
+        ] {
             assert!(!is_value_read(&write), "{write:?}");
         }
     }
@@ -1958,30 +2564,72 @@ pub(crate) mod tests {
             defaults: [("org.a gtk-theme".to_string(), "'Adwaita'".to_string())].into(),
             ..Default::default()
         };
-        desk.gsettings.borrow_mut().insert("org.a gtk-theme".into(), "'Old'".into());
-        desk.xfconf.borrow_mut().insert("xsettings /Net/ThemeName".into(), "Old".into());
+        desk.gsettings
+            .borrow_mut()
+            .insert("org.a gtk-theme".into(), "'Old'".into());
+        desk.xfconf
+            .borrow_mut()
+            .insert("xsettings /Net/ThemeName".into(), "Old".into());
         let before = desk.state();
         let run = |a: &[String], _: Option<u64>| desk.run(a);
         let c = Ctx { run: &run, ..ctx() };
         let blocker = dir.join("файл");
         std::fs::write(&blocker, "").unwrap();
         let steps = vec![
-            Step::from(ApplyStep::Primary(Cmd { argv: v(&["gsettings", "set", "org.a", "gtk-theme", "'New'"]), timeout: None })),
-            Step::from(ExtStep::Run { argv: v(&["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-s", "New"]), timeout_secs: None }),
-            Step::from(ExtStep::Run { argv: v(&["xfconf-query", "-c", "xsettings", "-p", "/Net/IconThemeName", "-n", "-t", "string", "-s", "New"]), timeout_secs: None }),
+            Step::from(ApplyStep::Primary(Cmd {
+                argv: v(&["gsettings", "set", "org.a", "gtk-theme", "'New'"]),
+                timeout: None,
+            })),
+            Step::from(ExtStep::Run {
+                argv: v(&[
+                    "xfconf-query",
+                    "-c",
+                    "xsettings",
+                    "-p",
+                    "/Net/ThemeName",
+                    "-s",
+                    "New",
+                ]),
+                timeout_secs: None,
+            }),
+            Step::from(ExtStep::Run {
+                argv: v(&[
+                    "xfconf-query",
+                    "-c",
+                    "xsettings",
+                    "-p",
+                    "/Net/IconThemeName",
+                    "-n",
+                    "-t",
+                    "string",
+                    "-s",
+                    "New",
+                ]),
+                timeout_secs: None,
+            }),
             // Writing under a file as if under a directory — a failure.
-            Step::from(ExtStep::WriteFile { path: s(&blocker.join("x.ini")), content: "x".into() }),
+            Step::from(ExtStep::WriteFile {
+                path: s(&blocker.join("x.ini")),
+                content: "x".into(),
+            }),
         ];
         let mut undo = Undo::new().keeping_values();
         assert!(exec_undoable(&steps, &mut Vec::new(), &c, &mut undo).is_err());
-        assert_eq!(desk.state(), before, "значения стола не вернулись после сбоя");
+        assert_eq!(
+            desk.state(),
+            before,
+            "значения стола не вернулись после сбоя"
+        );
         assert!(undo.take_values().is_empty(), "снятое осталось в откате");
         undo.finish(false);
         // Without `keeping_values` there are no reads: other plans go as before.
         desk.ran.borrow_mut().clear();
         let mut plain = Undo::new();
         let _ = exec_undoable(&steps[..1], &mut Vec::new(), &c, &mut plain);
-        assert_eq!(desk.ran.borrow().clone(), [v(&["gsettings", "set", "org.a", "gtk-theme", "'New'"])]);
+        assert_eq!(
+            desk.ran.borrow().clone(),
+            [v(&["gsettings", "set", "org.a", "gtk-theme", "'New'"])]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1993,9 +2641,35 @@ pub(crate) mod tests {
     fn kwriteconfig_file_is_kept() {
         let cfg = "/h/.config";
         let f = |a: &[&str]| kconfig_written_file(&v(a), cfg);
-        assert_eq!(f(&["kwriteconfig6", "--file", "kwinrc", "--group", "G", "--key", "K", "v"]), Some("/h/.config/kwinrc".into()));
-        assert_eq!(f(&["kwriteconfig5", "--group", "Icons", "--key", "Theme", "x"]), Some("/h/.config/kdeglobals".into()));
-        assert_eq!(f(&["env", "A=1", "kwriteconfig6", "--file=/abs/rc", "--key", "K", "v"]), Some("/abs/rc".into()));
+        assert_eq!(
+            f(&[
+                "kwriteconfig6",
+                "--file",
+                "kwinrc",
+                "--group",
+                "G",
+                "--key",
+                "K",
+                "v"
+            ]),
+            Some("/h/.config/kwinrc".into())
+        );
+        assert_eq!(
+            f(&["kwriteconfig5", "--group", "Icons", "--key", "Theme", "x"]),
+            Some("/h/.config/kdeglobals".into())
+        );
+        assert_eq!(
+            f(&[
+                "env",
+                "A=1",
+                "kwriteconfig6",
+                "--file=/abs/rc",
+                "--key",
+                "K",
+                "v"
+            ]),
+            Some("/abs/rc".into())
+        );
         assert_eq!(f(&["kreadconfig6", "--file", "kwinrc", "--key", "K"]), None);
 
         let dir = scratch("kconfig");
@@ -2009,30 +2683,67 @@ pub(crate) mod tests {
                 std::fs::create_dir_all(p.parent().unwrap()).unwrap();
                 std::fs::write(p, "[Icons]\nTheme=New\n").unwrap();
             }
-            crate::utils::RunReport { returncode: Some(0), ..Default::default() }
+            crate::utils::RunReport {
+                returncode: Some(0),
+                ..Default::default()
+            }
         };
         let c = Ctx { run: &run, ..ctx() };
         let blocker = dir.join("файл");
         std::fs::write(&blocker, "").unwrap();
         let steps = vec![
-            Step::from(ExtStep::Run { argv: v(&["kwriteconfig6", "--file", &s(&rc), "--group", "Icons", "--key", "Theme", "New"]), timeout_secs: None }),
-            Step::from(ExtStep::Run { argv: v(&["kwriteconfig6", "--file", &s(&fresh), "--key", "K", "v"]), timeout_secs: None }),
+            Step::from(ExtStep::Run {
+                argv: v(&[
+                    "kwriteconfig6",
+                    "--file",
+                    &s(&rc),
+                    "--group",
+                    "Icons",
+                    "--key",
+                    "Theme",
+                    "New",
+                ]),
+                timeout_secs: None,
+            }),
+            Step::from(ExtStep::Run {
+                argv: v(&["kwriteconfig6", "--file", &s(&fresh), "--key", "K", "v"]),
+                timeout_secs: None,
+            }),
         ];
         // A failure after the commands: the file is as before, what was created is removed.
         let mut failing = steps.clone();
-        failing.push(Step::from(ExtStep::WriteFile { path: s(&blocker.join("x")), content: "x".into() }));
+        failing.push(Step::from(ExtStep::WriteFile {
+            path: s(&blocker.join("x")),
+            content: "x".into(),
+        }));
         let mut undo = Undo::new().keeping_values();
         assert!(exec_undoable(&failing, &mut Vec::new(), &c, &mut undo).is_err());
         undo.finish(false);
-        assert_eq!(std::fs::read_to_string(&rc).unwrap(), "[Icons]\nTheme=Old\n");
-        assert!(!fresh.exists() && !dir.join("sub").exists(), "заведённое командой осталось");
+        assert_eq!(
+            std::fs::read_to_string(&rc).unwrap(),
+            "[Icons]\nTheme=Old\n"
+        );
+        assert!(
+            !fresh.exists() && !dir.join("sub").exists(),
+            "заведённое командой осталось"
+        );
         // Success: the copy goes into the snapshot, what was created — as a mark.
         let mut undo = Undo::new().keeping_values();
         exec_undoable(&steps, &mut Vec::new(), &c, &mut undo).unwrap();
         let touched = undo.keep_into(&dir.join("snap"), 1);
         let paths: Vec<&Path> = touched.iter().map(|t| t.path.as_path()).collect();
-        assert_eq!(paths, [std::fs::canonicalize(&rc).unwrap().as_path(), dir.join("sub").as_path(), fresh.as_path()]);
-        assert_eq!(std::fs::read_to_string(touched[0].before.as_ref().unwrap()).unwrap(), "[Icons]\nTheme=Old\n");
+        assert_eq!(
+            paths,
+            [
+                std::fs::canonicalize(&rc).unwrap().as_path(),
+                dir.join("sub").as_path(),
+                fresh.as_path()
+            ]
+        );
+        assert_eq!(
+            std::fs::read_to_string(touched[0].before.as_ref().unwrap()).unwrap(),
+            "[Icons]\nTheme=Old\n"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -58,11 +58,11 @@ use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::thread;
 
 use super::op::PrivOp;
-use super::proto::{self, ClientMsg, ErrorCode, HelperMsg, Hello};
+use super::proto::{self, ClientMsg, ErrorCode, Hello, HelperMsg};
 use super::revoke;
 use super::validate::{self, HelperFailure};
-use crate::system_plan as plan;
 use crate::i18n::{tr, trf};
+use crate::system_plan as plan;
 
 /// Name of the session helper binary.
 pub const HELPER_NAME: &str = "rexon-priv-helper";
@@ -302,7 +302,9 @@ pub fn locate_helper(fs: &dyn HelperFs, candidates: &[PathBuf]) -> Located {
     for path in candidates {
         match fs.lstat(path) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
-            Err(e) => return Located::BadOwner(OwnerProblem::Unreadable(path.clone(), e.to_string())),
+            Err(e) => {
+                return Located::BadOwner(OwnerProblem::Unreadable(path.clone(), e.to_string()))
+            }
             Ok(_) => {
                 return match check_ownership(fs, path) {
                     Ok(()) => Located::Ready(path.clone()),
@@ -390,11 +392,13 @@ impl Spawner for CommandSpawner {
             .ok()?;
         let mut out = child.stdout.take()?;
         let (tx, rx) = mpsc::channel();
-        let _ = thread::Builder::new().name("rexon-priv-probe".into()).spawn(move || {
-            let mut text = String::new();
-            let _ = out.by_ref().take(4096).read_to_string(&mut text);
-            let _ = tx.send(text);
-        });
+        let _ = thread::Builder::new()
+            .name("rexon-priv-probe".into())
+            .spawn(move || {
+                let mut text = String::new();
+                let _ = out.by_ref().take(4096).read_to_string(&mut text);
+                let _ = tx.send(text);
+            });
         match rx.recv_timeout(BUILD_ID_PROBE_TIMEOUT) {
             Ok(text) => {
                 let ok = child.wait().ok().is_some_and(|st| st.success());
@@ -465,7 +469,10 @@ pub enum ClientError {
     Revoked { message_key: String },
     /// The session broke off. `outcome_unknown` — the operation had already gone to
     /// the helper, and whether it was executed is unknown.
-    SessionLost { outcome_unknown: bool, detail: String },
+    SessionLost {
+        outcome_unknown: bool,
+        detail: String,
+    },
     /// The window closed the session ([`Session::shutdown`]); the operation did not go out.
     Closed,
     /// The helper is busy with another operation (does not happen with the client's queue).
@@ -508,26 +515,45 @@ impl fmt::Display for ClientError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::HelperMissing => write!(f, "the privilege session helper is missing"),
-            Self::HelperBadOwner(p) => write!(f, "the privilege session helper is unacceptable: {p}"),
+            Self::HelperBadOwner(p) => {
+                write!(f, "the privilege session helper is unacceptable: {p}")
+            }
             Self::HelperOtherBuild { helper_build } => {
                 write!(f, "the privilege session helper is from another build ({helper_build}), using the old path")
             }
             Self::NotAuthorized { code } => write!(f, "password not confirmed (pkexec {code})"),
-            Self::BuildMismatch { helper_build: Some(b) } => {
-                write!(f, "helper from another build ({b}): Rexon was updated, a restart is needed")
+            Self::BuildMismatch {
+                helper_build: Some(b),
+            } => {
+                write!(
+                    f,
+                    "helper from another build ({b}): Rexon was updated, a restart is needed"
+                )
             }
             Self::BuildMismatch { helper_build: None } => {
-                write!(f, "helper from another build: Rexon was updated, a restart is needed")
+                write!(
+                    f,
+                    "helper from another build: Rexon was updated, a restart is needed"
+                )
             }
             Self::Refused { message_key } => write!(f, "the helper refused: {message_key}"),
             Self::HelperFailed { message_key } => write!(f, "helper failure: {message_key}"),
             Self::Cancelled => write!(f, "operation cancelled"),
             Self::Revoked { message_key } => write!(f, "privilege revoked: {message_key}"),
-            Self::SessionLost { outcome_unknown: true, detail } => {
+            Self::SessionLost {
+                outcome_unknown: true,
+                detail,
+            } => {
                 write!(f, "the privilege session broke off, the outcome of the operation is unknown: {detail}")
             }
-            Self::SessionLost { outcome_unknown: false, detail } => {
-                write!(f, "the privilege session broke off, the operation was not executed: {detail}")
+            Self::SessionLost {
+                outcome_unknown: false,
+                detail,
+            } => {
+                write!(
+                    f,
+                    "the privilege session broke off, the operation was not executed: {detail}"
+                )
             }
             Self::Closed => write!(f, "the privilege session was closed by the window"),
             Self::Busy => write!(f, "the helper is busy with another operation"),
@@ -613,11 +639,21 @@ pub fn key_text(key: &str) -> String {
     }
     // The default session of the login screen: the text comes from the core table
     // by the name of the X11 session.
-    let successor = |x11: &str| crate::system_plan::X11_SESSION_SUCCESSORS.iter().find(|s| s.x11 == x11);
-    if let Some(s) = key.strip_prefix(crate::system_plan::WAYLAND_SESSION_MISSING).and_then(successor) {
+    let successor = |x11: &str| {
+        crate::system_plan::X11_SESSION_SUCCESSORS
+            .iter()
+            .find(|s| s.x11 == x11)
+    };
+    if let Some(s) = key
+        .strip_prefix(crate::system_plan::WAYLAND_SESSION_MISSING)
+        .and_then(successor)
+    {
         return crate::system_plan::wayland_session_missing_text(s);
     }
-    if let Some(s) = key.strip_prefix(crate::system_plan::SESSION_SET_ELSEWHERE).and_then(successor) {
+    if let Some(s) = key
+        .strip_prefix(crate::system_plan::SESSION_SET_ELSEWHERE)
+        .and_then(successor)
+    {
         return crate::system_plan::session_set_elsewhere_text(s);
     }
     match code {
@@ -723,8 +759,12 @@ impl Death {
     fn queued_error(&self) -> ClientError {
         match self {
             Self::Closed => ClientError::Closed,
-            Self::Revoked(key) => ClientError::Revoked { message_key: key.clone() },
-            Self::BuildMismatch(b) => ClientError::BuildMismatch { helper_build: b.clone() },
+            Self::Revoked(key) => ClientError::Revoked {
+                message_key: key.clone(),
+            },
+            Self::BuildMismatch(b) => ClientError::BuildMismatch {
+                helper_build: b.clone(),
+            },
             Self::Lost(d) => ClientError::SessionLost {
                 outcome_unknown: false,
                 detail: d.clone(),
@@ -891,13 +931,18 @@ impl Session {
         let mut st = self.shared.lock();
         if let Some(pos) = st.queue.iter().position(|j| j.id == id) {
             if let Some(job) = st.queue.remove(pos) {
-                let _ = job.reply.send(JobEvent::Finished(Err(ClientError::Cancelled)));
+                let _ = job
+                    .reply
+                    .send(JobEvent::Finished(Err(ClientError::Cancelled)));
             }
             return true;
         }
         if st.current.as_ref().is_some_and(|c| c.id == id) {
-            return proto::send_msg(self.shared.sock.as_fd(), &ClientMsg::<PrivOp>::Cancel { id })
-                .is_ok();
+            return proto::send_msg(
+                self.shared.sock.as_fd(),
+                &ClientMsg::<PrivOp>::Cancel { id },
+            )
+            .is_ok();
         }
         false
     }
@@ -979,15 +1024,19 @@ fn session_loop(shared: &Shared) -> Death {
             if st.current.is_none() {
                 if let Some(job) = st.queue.pop_front() {
                     let fds: Vec<BorrowedFd<'_>> = job.fds.iter().map(|f| f.as_fd()).collect();
-                    if let Err(e) = proto::send_frame_with_fds(shared.sock.as_fd(), &job.frame, &fds) {
+                    if let Err(e) =
+                        proto::send_frame_with_fds(shared.sock.as_fd(), &job.frame, &fds)
+                    {
                         let detail = e.to_string();
                         // The session is dead BEFORE the waiter gets its answer: on waking up
                         // it must not see a "live" session (see [`handle_msg`]).
                         st.dead = Some(Death::Lost(detail.clone()));
-                        let _ = job.reply.send(JobEvent::Finished(Err(ClientError::SessionLost {
-                            outcome_unknown: false,
-                            detail: detail.clone(),
-                        })));
+                        let _ = job
+                            .reply
+                            .send(JobEvent::Finished(Err(ClientError::SessionLost {
+                                outcome_unknown: false,
+                                detail: detail.clone(),
+                            })));
                         return Death::Lost(detail);
                     }
                     // Our own copies of the files are closed here: the helper has duplicates.
@@ -1050,7 +1099,11 @@ fn handle_msg(shared: &Shared, msg: HelperMsg) -> Option<Death> {
             message_key,
         } if current == Some(id) => {
             if let Some(c) = st.current.take() {
-                c.finish(Ok(Outcome { ok, code, message_key }));
+                c.finish(Ok(Outcome {
+                    ok,
+                    code,
+                    message_key,
+                }));
             }
             None
         }
@@ -1131,7 +1184,9 @@ fn die(shared: &Shared, death: Death) {
         c.finish(Err(death.in_flight_error()));
     }
     for job in queued {
-        let _ = job.reply.send(JobEvent::Finished(Err(death.queued_error())));
+        let _ = job
+            .reply
+            .send(JobEvent::Finished(Err(death.queued_error())));
     }
     shared.shutdown_socket();
 }
@@ -1191,7 +1246,9 @@ fn handshake(sock: &OwnedFd, build_id: &str) -> Result<(), HandshakeFail> {
         Ok(Some(HelperMsg::Error {
             code: ErrorCode::BuildMismatch,
             ..
-        })) => Err(HandshakeFail::Error(ClientError::BuildMismatch { helper_build: None })),
+        })) => Err(HandshakeFail::Error(ClientError::BuildMismatch {
+            helper_build: None,
+        })),
         Ok(Some(HelperMsg::Error {
             code: ErrorCode::Revoked,
             message_key,
@@ -1277,7 +1334,9 @@ impl Client {
     /// If there is a session — return it; if not — raise one (the password dialog).
     pub fn ensure_session(&mut self) -> Result<Session, ClientError> {
         if let Some(b) = &self.stale_build {
-            return Err(ClientError::BuildMismatch { helper_build: b.clone() });
+            return Err(ClientError::BuildMismatch {
+                helper_build: b.clone(),
+            });
         }
         if let Some(s) = &self.session {
             if s.is_alive() {
@@ -1315,7 +1374,9 @@ impl Client {
         // path is closed after the handshake (Z5).
         if let Some(theirs) = self.spawner.probe_build_id(&helper) {
             if theirs != self.build_id {
-                return Err(ClientError::HelperOtherBuild { helper_build: theirs });
+                return Err(ClientError::HelperOtherBuild {
+                    helper_build: theirs,
+                });
             }
         }
         let argv = helper_argv(&helper, self.session_id.as_deref(), self.lang.as_deref());
@@ -1329,9 +1390,8 @@ impl Client {
             .spawn(&argv, theirs)
             .map_err(|e| ClientError::Spawn(e.to_string()))?;
         match handshake(&ours, &self.build_id) {
-            Ok(()) => Session::start(ours, wake, child).map_err(|e| {
-                ClientError::Spawn(format!("privilege session thread: {e}"))
-            }),
+            Ok(()) => Session::start(ours, wake, child)
+                .map_err(|e| ClientError::Spawn(format!("privilege session thread: {e}"))),
             Err(HandshakeFail::Eof) => {
                 drop(ours);
                 match child.wait() {
@@ -1368,8 +1428,14 @@ impl Client {
                 fds.len()
             )));
         }
-        if files.iter().enumerate().any(|(i, f)| usize::from(f.slot) != i) {
-            return Err(ClientError::InvalidRequest("file numbers out of order".into()));
+        if files
+            .iter()
+            .enumerate()
+            .any(|(i, f)| usize::from(f.slot) != i)
+        {
+            return Err(ClientError::InvalidRequest(
+                "file numbers out of order".into(),
+            ));
         }
         if fds.len() > proto::MAX_FDS {
             return Err(ClientError::InvalidRequest(format!(
@@ -1431,15 +1497,36 @@ mod tests {
 
     impl FakeFs {
         fn dir(mut self, p: &str, uid: u32, mode: u32) -> Self {
-            self.files.insert(p.into(), FileMeta { kind: FileKind::Dir, uid, mode });
+            self.files.insert(
+                p.into(),
+                FileMeta {
+                    kind: FileKind::Dir,
+                    uid,
+                    mode,
+                },
+            );
             self
         }
         fn file(mut self, p: &str, uid: u32, mode: u32) -> Self {
-            self.files.insert(p.into(), FileMeta { kind: FileKind::Regular, uid, mode });
+            self.files.insert(
+                p.into(),
+                FileMeta {
+                    kind: FileKind::Regular,
+                    uid,
+                    mode,
+                },
+            );
             self
         }
         fn link(mut self, p: &str, target: &str) -> Self {
-            self.files.insert(p.into(), FileMeta { kind: FileKind::Symlink, uid: 0, mode: 0o777 });
+            self.files.insert(
+                p.into(),
+                FileMeta {
+                    kind: FileKind::Symlink,
+                    uid: 0,
+                    mode: 0o777,
+                },
+            );
             self.links.insert(p.into(), target.into());
             self
         }
@@ -1469,7 +1556,11 @@ mod tests {
                 .ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
         }
         fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
-            Ok(self.links.get(path).cloned().unwrap_or_else(|| path.to_path_buf()))
+            Ok(self
+                .links
+                .get(path)
+                .cloned()
+                .unwrap_or_else(|| path.to_path_buf()))
         }
     }
 
@@ -1493,10 +1584,16 @@ mod tests {
     }
 
     impl Spawner for FakeSpawner {
-        fn spawn(&mut self, argv: &[String], helper_end: OwnedFd) -> io::Result<Box<dyn HelperChild>> {
+        fn spawn(
+            &mut self,
+            argv: &[String],
+            helper_end: OwnedFd,
+        ) -> io::Result<Box<dyn HelperChild>> {
             self.calls.lock().unwrap().push(argv.to_vec());
             let script = Arc::clone(&self.script);
-            Ok(Box::new(FakeChild(Some(thread::spawn(move || script(helper_end))))))
+            Ok(Box::new(FakeChild(Some(thread::spawn(move || {
+                script(helper_end)
+            })))))
         }
 
         fn probe_build_id(&mut self, _helper: &Path) -> Option<String> {
@@ -1522,7 +1619,12 @@ mod tests {
             script: Arc::new(script),
             probe: probe.map(str::to_string),
         };
-        let client = Client::new(Box::new(spawner), Box::new(fs), BUILD.into(), Some("2".into()));
+        let client = Client::new(
+            Box::new(spawner),
+            Box::new(fs),
+            BUILD.into(),
+            Some("2".into()),
+        );
         (client, calls)
     }
 
@@ -1533,8 +1635,18 @@ mod tests {
     /// Accept `Hello` and answer `Welcome`.
     fn accept_hello(sock: &OwnedFd) {
         let hello: ClientMsg<PrivOp> = proto::recv_msg(sock.as_fd()).unwrap().unwrap();
-        assert_eq!(hello, ClientMsg::Hello(Hello { build_id: BUILD.into() }));
-        send(sock, HelperMsg::Welcome { build_id: BUILD.into() });
+        assert_eq!(
+            hello,
+            ClientMsg::Hello(Hello {
+                build_id: BUILD.into()
+            })
+        );
+        send(
+            sock,
+            HelperMsg::Welcome {
+                build_id: BUILD.into(),
+            },
+        );
     }
 
     /// A helper that executes all operations successfully, with one progress line.
@@ -1549,10 +1661,21 @@ mod tests {
                 match proto::decode::<ClientMsg<PrivOp>>(&frame).unwrap() {
                     ClientMsg::Request { id, .. } => {
                         seen.lock().unwrap().push((id, fds.len()));
-                        send(&sock, HelperMsg::Progress { id, line: format!("progress {id}") });
                         send(
                             &sock,
-                            HelperMsg::Done { id, ok: true, code: Some(0), message_key: None },
+                            HelperMsg::Progress {
+                                id,
+                                line: format!("progress {id}"),
+                            },
+                        );
+                        send(
+                            &sock,
+                            HelperMsg::Done {
+                                id,
+                                ok: true,
+                                code: Some(0),
+                                message_key: None,
+                            },
                         );
                     }
                     other => panic!("unexpected: {other:?}"),
@@ -1562,7 +1685,9 @@ mod tests {
     }
 
     fn op() -> PrivOp {
-        PrivOp::BuildDeps { names: vec!["base-devel".into()] }
+        PrivOp::BuildDeps {
+            names: vec!["base-devel".into()],
+        }
     }
 
     fn no_progress() -> impl FnMut(&str) {
@@ -1587,7 +1712,10 @@ mod tests {
     #[test]
     fn locate_good_and_missing() {
         let cands = helper_candidates();
-        assert_eq!(locate_helper(&FakeFs::good(), &cands), Located::Ready(HELPER.into()));
+        assert_eq!(
+            locate_helper(&FakeFs::good(), &cands),
+            Located::Ready(HELPER.into())
+        );
         assert_eq!(locate_helper(&FakeFs::base(), &cands), Located::Missing);
         let steam = FakeFs::base().file("/var/lib/rexon/bin/rexon-priv-helper", 0, 0o755);
         assert_eq!(
@@ -1600,10 +1728,22 @@ mod tests {
     fn locate_refuses_foreign_owner_and_writable() {
         let cands = helper_candidates();
         let cases = [
-            (FakeFs::base().file(HELPER, 1000, 0o755), OwnerProblem::NotRoot(HELPER.into())),
-            (FakeFs::base().file(HELPER, 0, 0o775), OwnerProblem::Writable(HELPER.into())),
-            (FakeFs::base().file(HELPER, 0, 0o757), OwnerProblem::Writable(HELPER.into())),
-            (FakeFs::base().file(HELPER, 0, 0o644), OwnerProblem::NotExecutable(HELPER.into())),
+            (
+                FakeFs::base().file(HELPER, 1000, 0o755),
+                OwnerProblem::NotRoot(HELPER.into()),
+            ),
+            (
+                FakeFs::base().file(HELPER, 0, 0o775),
+                OwnerProblem::Writable(HELPER.into()),
+            ),
+            (
+                FakeFs::base().file(HELPER, 0, 0o757),
+                OwnerProblem::Writable(HELPER.into()),
+            ),
+            (
+                FakeFs::base().file(HELPER, 0, 0o644),
+                OwnerProblem::NotExecutable(HELPER.into()),
+            ),
             (
                 FakeFs::good().dir("/usr/lib", 0, 0o775),
                 OwnerProblem::Writable("/usr/lib".into()),
@@ -1622,9 +1762,11 @@ mod tests {
         }
         // The first one found decides: a bad one in /usr/lib is not bypassed by a
         // good one in /usr/local/lib.
-        let both = FakeFs::base()
-            .file(HELPER, 1000, 0o755)
-            .file("/usr/local/lib/rexon-priv-helper", 0, 0o755);
+        let both = FakeFs::base().file(HELPER, 1000, 0o755).file(
+            "/usr/local/lib/rexon-priv-helper",
+            0,
+            0o755,
+        );
         assert!(matches!(locate_helper(&both, &cands), Located::BadOwner(_)));
     }
 
@@ -1648,7 +1790,8 @@ mod tests {
             .file(HELPER, 0, 0o755)
             .file("/home/u/lib/rexon-priv-helper", 0, 0o755);
         let mut fs = fs;
-        fs.links.insert(HELPER.into(), "/home/u/lib/rexon-priv-helper".into());
+        fs.links
+            .insert(HELPER.into(), "/home/u/lib/rexon-priv-helper".into());
         assert_eq!(
             check_ownership(&fs, Path::new(HELPER)),
             Err(OwnerProblem::NotRoot("/home/u".into()))
@@ -1672,7 +1815,11 @@ mod tests {
     fn real_fs_root_binary_passes_user_file_fails() {
         // Real file system: a system binary owned by root passes, our own file does not.
         let sys = Path::new("/usr/bin/env");
-        if RealFs.lstat(sys).map(|m| m.kind == FileKind::Regular && m.uid == 0).unwrap_or(false) {
+        if RealFs
+            .lstat(sys)
+            .map(|m| m.kind == FileKind::Regular && m.uid == 0)
+            .unwrap_or(false)
+        {
             assert_eq!(check_ownership(&RealFs, sys), Ok(()));
         }
         // A file in the user's tree: the chain breaks at its directory.
@@ -1695,7 +1842,10 @@ mod tests {
     #[test]
     fn argv_carries_session_id_only_when_valid() {
         let p = Path::new(HELPER);
-        assert_eq!(helper_argv(p, Some("2"), None), ["pkexec", HELPER, "--session", "2"]);
+        assert_eq!(
+            helper_argv(p, Some("2"), None),
+            ["pkexec", HELPER, "--session", "2"]
+        );
         assert_eq!(helper_argv(p, None, None), ["pkexec", HELPER]);
         assert_eq!(helper_argv(p, Some("-p"), None), ["pkexec", HELPER]);
         assert_eq!(helper_argv(p, Some(""), None), ["pkexec", HELPER]);
@@ -1711,7 +1861,10 @@ mod tests {
             helper_argv(p, Some("2"), Some("ru")),
             ["pkexec", HELPER, "--session", "2", "--lang=ru"]
         );
-        assert_eq!(helper_argv(p, None, Some("de")), ["pkexec", HELPER, "--lang=de"]);
+        assert_eq!(
+            helper_argv(p, None, Some("de")),
+            ["pkexec", HELPER, "--lang=de"]
+        );
         // English, garbage and a language outside the catalog — no argument.
         for bad in ["en", "", "../x", "RU", "ru;id", "xx"] {
             assert_eq!(helper_argv(p, None, Some(bad)), ["pkexec", HELPER], "{bad}");
@@ -1728,10 +1881,18 @@ mod tests {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let (client, calls) = client_with(FakeFs::good(), obedient(Arc::clone(&seen)));
         let mut client = client.with_lang("ru");
-        client.request(&op(), Vec::new(), &mut no_progress()).unwrap();
+        client
+            .request(&op(), Vec::new(), &mut no_progress())
+            .unwrap();
         assert_eq!(
             calls.lock().unwrap().as_slice(),
-            [vec!["pkexec".to_string(), HELPER.into(), "--session".into(), "2".into(), "--lang=ru".into()]]
+            [vec![
+                "pkexec".to_string(),
+                HELPER.into(),
+                "--session".into(),
+                "2".into(),
+                "--lang=ru".into()
+            ]]
         );
     }
 
@@ -1746,7 +1907,10 @@ mod tests {
 
         let (mut c2, calls2) = client_with(FakeFs::base().file(HELPER, 1000, 0o755), |_| 0);
         let e = c2.request(&op(), vec![], &mut no_progress()).unwrap_err();
-        assert!(matches!(e, ClientError::HelperBadOwner(OwnerProblem::NotRoot(_))));
+        assert!(matches!(
+            e,
+            ClientError::HelperBadOwner(OwnerProblem::NotRoot(_))
+        ));
         assert!(e.raw_fallback_allowed());
         assert!(calls.lock().unwrap().is_empty());
         assert!(calls2.lock().unwrap().is_empty());
@@ -1758,8 +1922,17 @@ mod tests {
         let (mut c, calls) = client_with(FakeFs::good(), obedient(Arc::clone(&seen)));
         let mut lines = Vec::new();
         for _ in 0..3 {
-            let out = c.request(&op(), vec![], &mut |l: &str| lines.push(l.to_string())).unwrap();
-            assert_eq!(out, Outcome { ok: true, code: Some(0), message_key: None });
+            let out = c
+                .request(&op(), vec![], &mut |l: &str| lines.push(l.to_string()))
+                .unwrap();
+            assert_eq!(
+                out,
+                Outcome {
+                    ok: true,
+                    code: Some(0),
+                    message_key: None
+                }
+            );
         }
         assert!(c.has_session());
         let calls = calls.lock().unwrap();
@@ -1775,7 +1948,10 @@ mod tests {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let (mut c, _) = client_with(FakeFs::good(), obedient(Arc::clone(&seen)));
         let built = PrivOp::InstallBuilt {
-            package: LocalFile { slot: 0, label: "/home/u/x.pkg.tar.zst".into() },
+            package: LocalFile {
+                slot: 0,
+                label: "/home/u/x.pkg.tar.zst".into(),
+            },
             build_only: vec![],
             replace: false,
         };
@@ -1784,7 +1960,8 @@ mod tests {
         assert!(matches!(e, ClientError::InvalidRequest(_)));
         assert!(!c.has_session());
         let file = std::fs::File::open("/dev/null").unwrap();
-        c.request(&built, vec![OwnedFd::from(file)], &mut no_progress()).unwrap();
+        c.request(&built, vec![OwnedFd::from(file)], &mut no_progress())
+            .unwrap();
         assert_eq!(seen.lock().unwrap().last().map(|(_, n)| *n), Some(1));
     }
 
@@ -1818,9 +1995,17 @@ mod tests {
     fn other_build_found_before_password_allows_old_path() {
         let (mut c, calls) = client_probing(FakeFs::good(), Some("0.4.9+old"), |_| 0);
         let e = c.request(&op(), vec![], &mut no_progress()).unwrap_err();
-        assert_eq!(e, ClientError::HelperOtherBuild { helper_build: "0.4.9+old".into() });
+        assert_eq!(
+            e,
+            ClientError::HelperOtherBuild {
+                helper_build: "0.4.9+old".into()
+            }
+        );
         assert!(e.raw_fallback_allowed());
-        assert!(calls.lock().unwrap().is_empty(), "the password was not asked");
+        assert!(
+            calls.lock().unwrap().is_empty(),
+            "the password was not asked"
+        );
         // And next time — again via the old path, without "Rexon was updated".
         let again = c.request(&op(), vec![], &mut no_progress()).unwrap_err();
         assert!(matches!(again, ClientError::HelperOtherBuild { .. }));
@@ -1830,7 +2015,8 @@ mod tests {
     #[test]
     fn own_build_by_probe_starts_session() {
         let seen = Arc::new(Mutex::new(Vec::new()));
-        let (mut c, calls) = client_probing(FakeFs::good(), Some(BUILD), obedient(Arc::clone(&seen)));
+        let (mut c, calls) =
+            client_probing(FakeFs::good(), Some(BUILD), obedient(Arc::clone(&seen)));
         c.request(&op(), vec![], &mut no_progress()).unwrap();
         assert_eq!(calls.lock().unwrap().len(), 1);
     }
@@ -1848,7 +2034,10 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(f, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
-        assert_eq!(CommandSpawner.probe_build_id(&good).as_deref(), Some("1.2.3+abc"));
+        assert_eq!(
+            CommandSpawner.probe_build_id(&good).as_deref(),
+            Some("1.2.3+abc")
+        );
         assert_eq!(CommandSpawner.probe_build_id(&bad), None);
         assert_eq!(CommandSpawner.probe_build_id(&dir.join("absent")), None);
         let _ = std::fs::remove_dir_all(&dir);
@@ -1858,11 +2047,21 @@ mod tests {
     fn welcome_with_foreign_build_is_mismatch() {
         let (mut c, _) = client_with(FakeFs::good(), |sock| {
             let _: ClientMsg<PrivOp> = proto::recv_msg(sock.as_fd()).unwrap().unwrap();
-            send(&sock, HelperMsg::Welcome { build_id: "0.4.9+old".into() });
+            send(
+                &sock,
+                HelperMsg::Welcome {
+                    build_id: "0.4.9+old".into(),
+                },
+            );
             0
         });
         let e = c.request(&op(), vec![], &mut no_progress()).unwrap_err();
-        assert_eq!(e, ClientError::BuildMismatch { helper_build: Some("0.4.9+old".into()) });
+        assert_eq!(
+            e,
+            ClientError::BuildMismatch {
+                helper_build: Some("0.4.9+old".into())
+            }
+        );
     }
 
     #[test]
@@ -1874,7 +2073,10 @@ mod tests {
             });
             let e = c.request(&op(), vec![], &mut no_progress()).unwrap_err();
             assert_eq!(e, ClientError::NotAuthorized { code });
-            assert!(!e.raw_fallback_allowed(), "a refusal by the person is no reason for raw pkexec");
+            assert!(
+                !e.raw_fallback_allowed(),
+                "a refusal by the person is no reason for raw pkexec"
+            );
             assert!(!c.has_session());
             // The next request will ask for the password again.
             let _ = c.request(&op(), vec![], &mut no_progress());
@@ -1898,17 +2100,34 @@ mod tests {
                         message_key: "refused.vital".into(),
                     }
                 } else {
-                    HelperMsg::Done { id, ok: false, code: Some(1), message_key: None }
+                    HelperMsg::Done {
+                        id,
+                        ok: false,
+                        code: Some(1),
+                        message_key: None,
+                    }
                 };
                 send(&sock, msg);
             }
             0
         });
         let e = c.request(&op(), vec![], &mut no_progress()).unwrap_err();
-        assert_eq!(e, ClientError::Refused { message_key: "refused.vital".into() });
+        assert_eq!(
+            e,
+            ClientError::Refused {
+                message_key: "refused.vital".into()
+            }
+        );
         assert!(!e.raw_fallback_allowed());
         let out = c.request(&op(), vec![], &mut no_progress()).unwrap();
-        assert_eq!(out, Outcome { ok: false, code: Some(1), message_key: None });
+        assert_eq!(
+            out,
+            Outcome {
+                ok: false,
+                code: Some(1),
+                message_key: None
+            }
+        );
         assert_eq!(calls.lock().unwrap().len(), 1);
     }
 
@@ -1917,14 +2136,33 @@ mod tests {
         let (mut c, _) = client_with(FakeFs::good(), |sock| {
             accept_hello(&sock);
             let msg: ClientMsg<PrivOp> = proto::recv_msg(sock.as_fd()).unwrap().unwrap();
-            let ClientMsg::Request { id, .. } = msg else { panic!() };
-            send(&sock, HelperMsg::Progress { id, line: "started".into() });
+            let ClientMsg::Request { id, .. } = msg else {
+                panic!()
+            };
+            send(
+                &sock,
+                HelperMsg::Progress {
+                    id,
+                    line: "started".into(),
+                },
+            );
             drop(sock);
             0
         });
         let mut lines = Vec::new();
-        let e = c.request(&op(), vec![], &mut |l: &str| lines.push(l.to_string())).unwrap_err();
-        assert!(matches!(e, ClientError::SessionLost { outcome_unknown: true, .. }), "{e:?}");
+        let e = c
+            .request(&op(), vec![], &mut |l: &str| lines.push(l.to_string()))
+            .unwrap_err();
+        assert!(
+            matches!(
+                e,
+                ClientError::SessionLost {
+                    outcome_unknown: true,
+                    ..
+                }
+            ),
+            "{e:?}"
+        );
         assert!(!e.raw_fallback_allowed());
         assert_eq!(lines, ["started"]);
         assert!(!c.has_session());
@@ -1941,7 +2179,16 @@ mod tests {
             0
         });
         let e = c.request(&op(), vec![], &mut no_progress()).unwrap_err();
-        assert!(matches!(e, ClientError::SessionLost { outcome_unknown: true, .. }), "{e:?}");
+        assert!(
+            matches!(
+                e,
+                ClientError::SessionLost {
+                    outcome_unknown: true,
+                    ..
+                }
+            ),
+            "{e:?}"
+        );
         assert!(!e.raw_fallback_allowed());
     }
 
@@ -1967,7 +2214,15 @@ mod tests {
             while let Ok(Some(ClientMsg::Request { id, .. })) =
                 proto::recv_msg::<ClientMsg<PrivOp>>(sock.as_fd())
             {
-                send(&sock, HelperMsg::Done { id, ok: true, code: Some(0), message_key: None });
+                send(
+                    &sock,
+                    HelperMsg::Done {
+                        id,
+                        ok: true,
+                        code: Some(0),
+                        message_key: None,
+                    },
+                );
             }
             0
         });
@@ -1981,7 +2236,11 @@ mod tests {
         }
         assert!(!c.has_session());
         c.request(&op(), vec![], &mut no_progress()).unwrap();
-        assert_eq!(calls.lock().unwrap().len(), 2, "after revocation, a new password");
+        assert_eq!(
+            calls.lock().unwrap().len(),
+            2,
+            "after revocation, a new password"
+        );
     }
 
     #[test]
@@ -1995,12 +2254,21 @@ mod tests {
             };
             send(
                 &sock,
-                HelperMsg::Error { id: Some(id), code: ErrorCode::Revoked, message_key: "locked".into() },
+                HelperMsg::Error {
+                    id: Some(id),
+                    code: ErrorCode::Revoked,
+                    message_key: "locked".into(),
+                },
             );
             0
         });
         let e = c.request(&op(), vec![], &mut no_progress()).unwrap_err();
-        assert_eq!(e, ClientError::Revoked { message_key: "locked".into() });
+        assert_eq!(
+            e,
+            ClientError::Revoked {
+                message_key: "locked".into()
+            }
+        );
         assert!(!e.raw_fallback_allowed());
         assert!(!c.has_session());
     }
@@ -2064,7 +2332,10 @@ mod tests {
         assert!(rx.recv_timeout(Duration::from_secs(5)).unwrap());
         assert!(!session.is_alive());
         // A closed handle does not take new operations.
-        assert_eq!(session.submit(99, vec![1], vec![]).err(), Some(ClientError::Closed));
+        assert_eq!(
+            session.submit(99, vec![1], vec![]).err(),
+            Some(ClientError::Closed)
+        );
     }
 
     // ---------------------------------------------------------------- Z3
@@ -2079,8 +2350,13 @@ mod tests {
     /// Numbers of the sockets open in the process: fd → inode.
     fn socket_fds(pid: u32) -> HashMap<i32, u64> {
         let mut out = HashMap::new();
-        for entry in std::fs::read_dir(format!("/proc/{pid}/fd")).unwrap().flatten() {
-            let Ok(target) = std::fs::read_link(entry.path()) else { continue };
+        for entry in std::fs::read_dir(format!("/proc/{pid}/fd"))
+            .unwrap()
+            .flatten()
+        {
+            let Ok(target) = std::fs::read_link(entry.path()) else {
+                continue;
+            };
             let t = target.to_string_lossy().into_owned();
             if let Some(ino) = t.strip_prefix("socket:[").and_then(|s| s.strip_suffix(']')) {
                 let fd: i32 = entry.file_name().to_string_lossy().parse().unwrap();
@@ -2109,7 +2385,9 @@ mod tests {
         // our children.
         let other_socks = socket_fds(other.id());
         assert!(
-            !other_socks.values().any(|&i| i == ours_ino || i == theirs_ino),
+            !other_socks
+                .values()
+                .any(|&i| i == ours_ino || i == theirs_ino),
             "a foreign child sees the session socket: {other_socks:?}"
         );
         let helper_pid = child_pids()
@@ -2119,12 +2397,22 @@ mod tests {
         let hs = socket_fds(helper_pid);
         assert_eq!(hs.get(&0), Some(&theirs_ino));
         assert_eq!(hs.get(&1), Some(&theirs_ino));
-        assert!(!hs.values().any(|&i| i == ours_ino), "the window end leaked to the helper");
-        assert_eq!(hs.values().filter(|&&i| i == theirs_ino).count(), 2, "extra copies");
+        assert!(
+            !hs.values().any(|&i| i == ours_ino),
+            "the window end leaked to the helper"
+        );
+        assert_eq!(
+            hs.values().filter(|&&i| i == theirs_ino).count(),
+            2,
+            "extra copies"
+        );
 
         // The window has no copy of the helper's end left.
         let mine = socket_fds(std::process::id());
-        assert!(!mine.values().any(|&i| i == theirs_ino), "the window holds the helper end");
+        assert!(
+            !mine.values().any(|&i| i == theirs_ino),
+            "the window holds the helper end"
+        );
 
         other.kill().ok();
         other.wait().ok();
@@ -2139,11 +2427,22 @@ mod tests {
         let me = std::process::id();
         let mut out = Vec::new();
         for entry in std::fs::read_dir("/proc").unwrap().flatten() {
-            let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else { continue };
-            let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else { continue };
+            let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else {
+                continue;
+            };
+            let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
+                continue;
+            };
             // Field 4 is the ppid; the process name in parentheses may contain spaces.
-            let Some(rest) = stat.rsplit_once(')').map(|(_, r)| r) else { continue };
-            if rest.split_whitespace().nth(1).and_then(|p| p.parse::<u32>().ok()) == Some(me) {
+            let Some(rest) = stat.rsplit_once(')').map(|(_, r)| r) else {
+                continue;
+            };
+            if rest
+                .split_whitespace()
+                .nth(1)
+                .and_then(|p| p.parse::<u32>().ok())
+                == Some(me)
+            {
                 out.push(pid);
             }
         }
@@ -2171,27 +2470,96 @@ mod human_text_tests {
 
     /// Keys of helper refusals: argument check, unpacking, `.PKGINFO`.
     const REFUSED: &[&str] = &[
-        "wayland-session-missing.plasmax11", "session-set-elsewhere.plasmax11",
-        "empty", "too-long", "too-many", "operand", "package-name", "item-name", "family",
-        "unknown-desktop", "not-in-table", "build-dep", "vital", "current-desktop-package",
-        "current-desktop", "current-desktop-unknown", "path", "outside-root", "package-file",
-        "display-manager", "boot-splash-code", "peer", "plm-key", "read-only-system", "conflict",
-        "set-rule", "not-steamos", "not-regular", "too-large", "too-many-entries", "too-deep",
-        "link", "special", "unsupported", "dot-dot", "absolute", "bad-name", "set-id", "duplicate",
-        "escape", "malformed", "theme", "pkginfo", "not-orphan", "orphan-needed",
-        "not-rollback", "rollback-extra", "not-root-owned", "rollback-signature",
-        "orphan-in-use.kwin-x11", "orphan-login-default.kwin-x11",
-        "font-file", "not-a-font", "font-exists", "no-fontconfig",
-        "no-sddm-user", "sddm-theme", "login-image", "look-file", "look-value", "look-elsewhere",
+        "wayland-session-missing.plasmax11",
+        "session-set-elsewhere.plasmax11",
+        "empty",
+        "too-long",
+        "too-many",
+        "operand",
+        "package-name",
+        "item-name",
+        "family",
+        "unknown-desktop",
+        "not-in-table",
+        "build-dep",
+        "vital",
+        "current-desktop-package",
+        "current-desktop",
+        "current-desktop-unknown",
+        "path",
+        "outside-root",
+        "package-file",
+        "display-manager",
+        "boot-splash-code",
+        "peer",
+        "plm-key",
+        "read-only-system",
+        "conflict",
+        "set-rule",
+        "not-steamos",
+        "not-regular",
+        "too-large",
+        "too-many-entries",
+        "too-deep",
+        "link",
+        "special",
+        "unsupported",
+        "dot-dot",
+        "absolute",
+        "bad-name",
+        "set-id",
+        "duplicate",
+        "escape",
+        "malformed",
+        "theme",
+        "pkginfo",
+        "not-orphan",
+        "orphan-needed",
+        "not-rollback",
+        "rollback-extra",
+        "not-root-owned",
+        "rollback-signature",
+        "orphan-in-use.kwin-x11",
+        "orphan-login-default.kwin-x11",
+        "font-file",
+        "not-a-font",
+        "font-exists",
+        "no-fontconfig",
+        "no-sddm-user",
+        "sddm-theme",
+        "login-image",
+        "look-file",
+        "look-value",
+        "look-elsewhere",
         "no-setpriv",
     ];
 
     /// Technical words the buyer must not see (lower case).
     // i18n-exempt-begin: jargon searched for in the Russian catalog
     const JARGON: &[&str] = &[
-        "pkexec", "polkit", "helper", "помощник", "сеанс прав", "root", "sudo", "build", "сборк",
-        "refused.", "revoked.", "session", "socket", "сокет", "handshake", "рукопожат", "dbus",
-        "administrator", "администратор", "/usr/", "_", "{", "rexon-priv",
+        "pkexec",
+        "polkit",
+        "helper",
+        "помощник",
+        "сеанс прав",
+        "root",
+        "sudo",
+        "build",
+        "сборк",
+        "refused.",
+        "revoked.",
+        "session",
+        "socket",
+        "сокет",
+        "handshake",
+        "рукопожат",
+        "dbus",
+        "administrator",
+        "администратор",
+        "/usr/",
+        "_",
+        "{",
+        "rexon-priv",
     ];
     // i18n-exempt-end
 
@@ -2204,22 +2572,42 @@ mod human_text_tests {
             ClientError::HelperMissing,
             ClientError::HelperBadOwner(OwnerProblem::NotRoot("/x".into())),
             ClientError::NotAuthorized { code: 126 },
-            ClientError::BuildMismatch { helper_build: Some("0.5.0+x".into()) },
+            ClientError::BuildMismatch {
+                helper_build: Some("0.5.0+x".into()),
+            },
             ClientError::BuildMismatch { helper_build: None },
-            ClientError::HelperOtherBuild { helper_build: "0.5.0+x".into() },
-            ClientError::HelperFailed { message_key: "spawn_failed".into() },
+            ClientError::HelperOtherBuild {
+                helper_build: "0.5.0+x".into(),
+            },
+            ClientError::HelperFailed {
+                message_key: "spawn_failed".into(),
+            },
             ClientError::Cancelled,
-            ClientError::SessionLost { outcome_unknown: true, detail: "eof".into() },
-            ClientError::SessionLost { outcome_unknown: false, detail: "eof".into() },
+            ClientError::SessionLost {
+                outcome_unknown: true,
+                detail: "eof".into(),
+            },
+            ClientError::SessionLost {
+                outcome_unknown: false,
+                detail: "eof".into(),
+            },
             ClientError::Closed,
             ClientError::Busy,
             ClientError::Spawn("enoent".into()),
             ClientError::InvalidRequest("fds".into()),
-            ClientError::Refused { message_key: "fds_mismatch".into() },
-            ClientError::Refused { message_key: "unknown-future-key".into() },
+            ClientError::Refused {
+                message_key: "fds_mismatch".into(),
+            },
+            ClientError::Refused {
+                message_key: "unknown-future-key".into(),
+            },
         ];
-        v.extend(REFUSED.iter().map(|c| ClientError::Refused { message_key: format!("refused.{c}") }));
-        v.extend(REASONS.iter().map(|r| ClientError::Revoked { message_key: format!("revoked.{}", r.code()) }));
+        v.extend(REFUSED.iter().map(|c| ClientError::Refused {
+            message_key: format!("refused.{c}"),
+        }));
+        v.extend(REASONS.iter().map(|r| ClientError::Revoked {
+            message_key: format!("revoked.{}", r.code()),
+        }));
         v
     }
 
@@ -2234,8 +2622,15 @@ mod human_text_tests {
         for e in all_errors() {
             let text = e.human_text();
             assert!(!text.is_empty(), "{e:?}");
-            assert!(jargon(&text).is_none(), "technical word {:?} in the text {e:?}: {text}", jargon(&text));
-            assert!(!text.contains("0.5.0") && !text.contains("eof") && !text.contains("enoent"), "{text}");
+            assert!(
+                jargon(&text).is_none(),
+                "technical word {:?} in the text {e:?}: {text}",
+                jargon(&text)
+            );
+            assert!(
+                !text.contains("0.5.0") && !text.contains("eof") && !text.contains("enoent"),
+                "{text}"
+            );
         }
     }
 
@@ -2243,10 +2638,16 @@ mod human_text_tests {
     fn refusals_name_their_cause() {
         english();
         let t = |k: &str| key_text(&format!("refused.{k}"));
-        assert_eq!(t("vital"), "Rexon refused: this package is needed by the system.");
+        assert_eq!(
+            t("vital"),
+            "Rexon refused: this package is needed by the system."
+        );
         assert!(t("current-desktop").contains("using this desktop"));
         // An unknown key gives a general refusal; the key itself is not shown to the person.
-        assert_eq!(t("brand-new"), "Rexon refused to make this change — nothing was changed.");
+        assert_eq!(
+            t("brand-new"),
+            "Rexon refused to make this change — nothing was changed."
+        );
         assert!(!key_text("revoked.idle").contains("idle"));
         assert!(key_text("revoked.idle").contains("15 minutes"));
     }
@@ -2256,7 +2657,13 @@ mod human_text_tests {
         english();
         let text = ClientError::BuildMismatch { helper_build: None }.human_text();
         assert_eq!(text, "Rexon was updated — restart it to continue.");
-        assert_eq!(ClientError::HelperOtherBuild { helper_build: "x".into() }.human_text(), text);
+        assert_eq!(
+            ClientError::HelperOtherBuild {
+                helper_build: "x".into()
+            }
+            .human_text(),
+            text
+        );
     }
 
     #[test]
@@ -2287,14 +2694,23 @@ mod human_text_tests {
             .filter(|e| !matches!(e, ClientError::Revoked { .. }) && !filled(e))
             .map(ClientError::human_text)
             .collect();
-        msgids.extend(crate::update_guard::ORPHAN_SESSION_TEXTS.iter().map(|t| t.to_string()));
-        msgids.extend(crate::system_plan::WAYLAND_DEFAULT_TEXTS.iter().map(|t| t.to_string()));
+        msgids.extend(
+            crate::update_guard::ORPHAN_SESSION_TEXTS
+                .iter()
+                .map(|t| t.to_string()),
+        );
+        msgids.extend(
+            crate::system_plan::WAYLAND_DEFAULT_TEXTS
+                .iter()
+                .map(|t| t.to_string()),
+        );
         msgids.extend(REASONS.iter().map(|r| r.message()));
         msgids.push("%1 Nothing was changed.".into());
         msgids.sort();
         msgids.dedup();
         for lang in ["ru", "de"] {
-            let po = std::fs::read_to_string(root.join(format!("{lang}.po"))).expect("the catalog is readable");
+            let po = std::fs::read_to_string(root.join(format!("{lang}.po")))
+                .expect("the catalog is readable");
             for id in &msgids {
                 let Some(text) = crate::system_l10n::po_lookup(&po, id) else {
                     panic!("no {lang} translation: {id}");

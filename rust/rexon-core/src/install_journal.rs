@@ -335,7 +335,10 @@ pub fn value_key_label(key: &str) -> &str {
 
 impl From<crate::install_plan::ValueBefore> for AppliedValue {
     fn from(v: crate::install_plan::ValueBefore) -> Self {
-        AppliedValue { key: v.key, restore: v.restore }
+        AppliedValue {
+            key: v.key,
+            restore: v.restore,
+        }
     }
 }
 
@@ -343,9 +346,19 @@ impl From<crate::install_plan::ValueBefore> for AppliedValue {
 pub fn applied_snapshot_dir(rexon_dir: &Path, section: &str) -> PathBuf {
     let safe: String = section
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
-    rexon_dir.join("applied").join(if safe.is_empty() { "_".to_string() } else { safe })
+    rexon_dir.join("applied").join(if safe.is_empty() {
+        "_".to_string()
+    } else {
+        safe
+    })
 }
 
 /// An element of a `.rxn` v5 package (`rxn_manifest::Item`) — what exactly
@@ -383,10 +396,15 @@ impl ElementChoice {
         use crate::rxn_manifest::{Accuracy, Choice};
         match choice {
             Choice::Native { consumer, .. } => Some((consumer.clone(), ElementChoice::Native)),
-            Choice::Compatible { consumer, from, .. } => {
-                Some((consumer.clone(), ElementChoice::Compatible { from: from.clone() }))
-            }
-            Choice::Generate { consumer, model, accuracy } => Some((
+            Choice::Compatible { consumer, from, .. } => Some((
+                consumer.clone(),
+                ElementChoice::Compatible { from: from.clone() },
+            )),
+            Choice::Generate {
+                consumer,
+                model,
+                accuracy,
+            } => Some((
                 consumer.clone(),
                 ElementChoice::Generate {
                     model: model.clone(),
@@ -397,9 +415,10 @@ impl ElementChoice {
                     .to_string(),
                 },
             )),
-            Choice::Substitute { consumer, role, .. } => {
-                Some((consumer.clone(), ElementChoice::Substitute { role: role.clone() }))
-            }
+            Choice::Substitute { consumer, role, .. } => Some((
+                consumer.clone(),
+                ElementChoice::Substitute { role: role.clone() },
+            )),
             Choice::Refuse { .. } | Choice::Off => None,
         }
     }
@@ -434,7 +453,9 @@ pub enum Probe {
     File,
     Link,
     /// A directory and the text of its owner mark, if there is one.
-    Dir { owner: Option<String> },
+    Dir {
+        owner: Option<String>,
+    },
 }
 
 /// Live probe of a path.
@@ -444,7 +465,9 @@ pub fn probe_live(path: &str) -> Probe {
         Err(_) => Probe::Missing,
         Ok(m) if m.file_type().is_symlink() => Probe::Link,
         Ok(m) if m.is_dir() => Probe::Dir {
-            owner: std::fs::read_to_string(p.join(OWNER_MARK)).ok().map(|t| t.trim().to_string()),
+            owner: std::fs::read_to_string(p.join(OWNER_MARK))
+                .ok()
+                .map(|t| t.trim().to_string()),
         },
         Ok(_) => Probe::File,
     }
@@ -518,8 +541,12 @@ pub fn theme_links_of_paths<'a>(paths: impl Iterator<Item = &'a str>) -> BTreeMa
     const XDG_THEMES: &str = "/.local/share/themes";
     let mut out = BTreeMap::new();
     for path in paths {
-        let Some((dir, name)) = path.trim_end_matches('/').rsplit_once('/') else { continue };
-        let Some(home) = dir.strip_suffix(XDG_THEMES) else { continue };
+        let Some((dir, name)) = path.trim_end_matches('/').rsplit_once('/') else {
+            continue;
+        };
+        let Some(home) = dir.strip_suffix(XDG_THEMES) else {
+            continue;
+        };
         if home.is_empty() || name.is_empty() || !crate::installed_scan::is_theme_link(home, name) {
             continue;
         }
@@ -546,7 +573,13 @@ fn placed_of_probe(path: &str, probe: &Probe) -> Placed {
         Probe::Link => (Some(What::Link), None),
         Probe::Dir { owner } => (Some(What::Dir), owner.clone()),
     };
-    Placed { path: path.to_string(), what, owner, pre_existed: false, of: None }
+    Placed {
+        path: path.to_string(),
+        what,
+        owner,
+        pre_existed: false,
+        of: None,
+    }
 }
 
 /// The `~/.themes` link to theme `theme` (if it is ours, [`Legacy::theme_links`])
@@ -575,18 +608,34 @@ fn push_theme_link(placed: &mut Vec<Placed>, theme: &str, legacy: &Legacy) {
 /// * `.rxn`: name, kind, "enabled" and the package copy — from the extensions
 ///   directory; placed paths of the previous record are kept, a new record
 ///   has none (`placed_known = false`).
-pub fn reconcile(journal: Option<Journal>, legacy: &Legacy, probe: &dyn Fn(&str) -> Probe) -> Journal {
+pub fn reconcile(
+    journal: Option<Journal>,
+    legacy: &Legacy,
+    probe: &dyn Fn(&str) -> Probe,
+) -> Journal {
     let old = journal.unwrap_or_default();
     let mut items: BTreeMap<String, Entry> = BTreeMap::new();
 
     let mut store_order = Vec::new();
     let store = crate::ocs_store::parse_installed_log(legacy.store_log.as_deref());
     for (cid, rec) in &store {
-        let Some(card) = rec.as_object() else { continue };
+        let Some(card) = rec.as_object() else {
+            continue;
+        };
         let key = key_of(Source::Store, cid);
-        let kind = card.get("rexon_type").and_then(Value::as_str).unwrap_or_default().to_string();
+        let kind = card
+            .get("rexon_type")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
         let mut placed: Vec<Placed> = Vec::new();
-        for p in card.get("paths").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+        for p in card
+            .get("paths")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
             if p.is_empty() {
                 continue;
             }
@@ -594,17 +643,28 @@ pub fn reconcile(journal: Option<Journal>, legacy: &Legacy, probe: &dyn Fn(&str)
             push_theme_link(&mut placed, p, legacy);
         }
         store_order.push(cid.clone());
-        let elements = old.items.get(&key).map(|e| e.elements.clone()).unwrap_or_default();
+        let elements = old
+            .items
+            .get(&key)
+            .map(|e| e.elements.clone())
+            .unwrap_or_default();
         items.insert(
             key,
             Entry {
                 source: Source::Store,
                 id: cid.clone(),
-                name: card.get("name").and_then(Value::as_str).unwrap_or(cid).to_string(),
+                name: card
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or(cid)
+                    .to_string(),
                 section: (!kind.is_empty()).then(|| kind.clone()),
                 kind,
                 enabled: None,
-                installed_at: card.get("installed_at").and_then(Value::as_str).map(str::to_string),
+                installed_at: card
+                    .get("installed_at")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
                 package_copy: None,
                 placed_known: true,
                 placed,
@@ -675,10 +735,15 @@ pub fn reconcile(journal: Option<Journal>, legacy: &Legacy, probe: &dyn Fn(&str)
 /// journal but see the same as before.
 pub fn store_log_of(journal: &Journal) -> Map<String, Value> {
     let mut out = Map::new();
-    let ordered = journal.store_order.iter().map(|cid| key_of(Source::Store, cid));
+    let ordered = journal
+        .store_order
+        .iter()
+        .map(|cid| key_of(Source::Store, cid));
     let rest = journal.items.keys().cloned();
     for key in ordered.chain(rest) {
-        let Some(e) = journal.items.get(&key) else { continue };
+        let Some(e) = journal.items.get(&key) else {
+            continue;
+        };
         if e.source != Source::Store || out.contains_key(&e.id) {
             continue;
         }
@@ -721,7 +786,13 @@ pub fn placed_from_steps(steps: &[ExtStep], existed: &dyn Fn(&str) -> bool) -> V
         existed(p)
     };
 
-    fn put(out: &mut Vec<Placed>, now: &mut BTreeMap<String, bool>, path: &str, what: What, pre: bool) {
+    fn put(
+        out: &mut Vec<Placed>,
+        now: &mut BTreeMap<String, bool>,
+        path: &str,
+        what: What,
+        pre: bool,
+    ) {
         now.insert(path.to_string(), true);
         if let Some(p) = out.iter_mut().find(|p| p.path == path) {
             // A repeated step on the same path: kind — the last one, "existed
@@ -731,7 +802,13 @@ pub fn placed_from_steps(steps: &[ExtStep], existed: &dyn Fn(&str) -> bool) -> V
             }
             return;
         }
-        out.push(Placed { path: path.to_string(), what: Some(what), owner: None, pre_existed: pre, of: None });
+        out.push(Placed {
+            path: path.to_string(),
+            what: Some(what),
+            owner: None,
+            pre_existed: pre,
+            of: None,
+        });
     }
 
     // Missing parents of `path` (top down) — created directories.
@@ -759,7 +836,10 @@ pub fn placed_from_steps(steps: &[ExtStep], existed: &dyn Fn(&str) -> bool) -> V
             ExtStep::WriteFile { path, content } => {
                 let p = Path::new(path);
                 if p.file_name().is_some_and(|n| n == OWNER_MARK) {
-                    let dir = p.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+                    let dir = p
+                        .parent()
+                        .map(|d| d.to_string_lossy().into_owned())
+                        .unwrap_or_default();
                     if let Some(placed) = out.iter_mut().find(|x| x.path == dir) {
                         placed.owner = Some(content.trim().to_string());
                         continue;
@@ -801,7 +881,12 @@ pub fn placed_from_steps(steps: &[ExtStep], existed: &dyn Fn(&str) -> bool) -> V
 }
 
 /// Record of an installed `.rxn` package with the paths from its plan.
-pub fn rxn_entry(ext: &LegacyExt, placed: Vec<Placed>, placed_known: bool, installed_at: &str) -> Entry {
+pub fn rxn_entry(
+    ext: &LegacyExt,
+    placed: Vec<Placed>,
+    placed_known: bool,
+    installed_at: &str,
+) -> Entry {
     Entry {
         source: Source::Rxn,
         id: ext.id.clone(),
@@ -856,8 +941,14 @@ pub fn removal_plan(entry: &Entry, probe: &dyn Fn(&str) -> Probe) -> Removal {
         if !now.exists() {
             continue;
         }
-        let tree = |path: &str| ExtStep::RemoveTree { path: path.to_string(), safe: true, ignore_errors: false };
-        let file = |path: &str| ExtStep::RemoveFile { path: path.to_string() };
+        let tree = |path: &str| ExtStep::RemoveTree {
+            path: path.to_string(),
+            safe: true,
+            ignore_errors: false,
+        };
+        let file = |path: &str| ExtStep::RemoveFile {
+            path: path.to_string(),
+        };
         if let Some(owner) = &p.owner {
             match &now {
                 Probe::Dir { owner: Some(o) } if o == owner => r.steps.push(tree(&p.path)),
@@ -870,7 +961,9 @@ pub fn removal_plan(entry: &Entry, probe: &dyn Fn(&str) -> Probe) -> Removal {
                 r.kept.push((p.path.clone(), KeptWhy::PreExisted))
             }
             (Some(What::Dir), Probe::Dir { .. }) => r.steps.push(tree(&p.path)),
-            (Some(What::File), Probe::File) | (Some(What::Link), Probe::Link) => r.steps.push(file(&p.path)),
+            (Some(What::File), Probe::File) | (Some(What::Link), Probe::Link) => {
+                r.steps.push(file(&p.path))
+            }
             (Some(What::CreatedDir), Probe::Dir { .. }) => r.prune.push(p.path.clone()),
             // Kind unknown (a path from the old store journal): as before —
             // by what is on disk.
@@ -881,7 +974,11 @@ pub fn removal_plan(entry: &Entry, probe: &dyn Fn(&str) -> Probe) -> Removal {
     }
     if let Some(copy) = &entry.package_copy {
         if matches!(probe(copy), Probe::Dir { .. }) {
-            r.steps.push(ExtStep::RemoveTree { path: copy.clone(), safe: true, ignore_errors: false });
+            r.steps.push(ExtStep::RemoveTree {
+                path: copy.clone(),
+                safe: true,
+                ignore_errors: false,
+            });
         }
     }
     r
@@ -951,11 +1048,18 @@ pub fn removal_path(step: &ExtStep) -> Option<String> {
 /// ([`merge_into_plan`]); the caller removes the package copy, as before.
 /// `None` — the record has no paths (`placed_known = false`, the package was
 /// installed before the journal): remove by the old plan in full.
-pub fn rxn_removal(plan: &[ExtStep], entry: &Entry, probe: &dyn Fn(&str) -> Probe) -> Option<Removal> {
+pub fn rxn_removal(
+    plan: &[ExtStep],
+    entry: &Entry,
+    probe: &dyn Fn(&str) -> Probe,
+) -> Option<Removal> {
     if !entry.placed_known {
         return None;
     }
-    let bare = Entry { package_copy: None, ..entry.clone() };
+    let bare = Entry {
+        package_copy: None,
+        ..entry.clone()
+    };
     let mut r = removal_plan(&bare, probe);
     r.steps = merge_into_plan(plan, &removal_path, &bare, std::mem::take(&mut r.steps));
     Some(r)
@@ -966,8 +1070,15 @@ pub fn rxn_removal(plan: &[ExtStep], entry: &Entry, probe: &dyn Fn(&str) -> Prob
 /// `None` — the path is not recorded in the record.
 pub fn part_removal(entry: &Entry, path: &str, probe: &dyn Fn(&str) -> Probe) -> Option<Removal> {
     let path = path.trim_end_matches('/');
-    let mine = |p: &Placed| p.path.trim_end_matches('/') == path || p.of.as_deref().map(|o| o.trim_end_matches('/')) == Some(path);
-    if !entry.placed.iter().any(|p| p.path.trim_end_matches('/') == path) {
+    let mine = |p: &Placed| {
+        p.path.trim_end_matches('/') == path
+            || p.of.as_deref().map(|o| o.trim_end_matches('/')) == Some(path)
+    };
+    if !entry
+        .placed
+        .iter()
+        .any(|p| p.path.trim_end_matches('/') == path)
+    {
         return None;
     }
     let part = Entry {
@@ -1025,12 +1136,18 @@ struct Files {
 
 impl Files {
     fn of_dir(dir: &Path) -> Self {
-        Files { dir: dir.to_path_buf(), store_log: dir.join(STORE_LOG_NAME) }
+        Files {
+            dir: dir.to_path_buf(),
+            store_log: dir.join(STORE_LOG_NAME),
+        }
     }
 
     fn of_store_log(store_log: &str) -> Option<Self> {
         let dir = rexon_dir_of_store_log(store_log)?;
-        Some(Files { dir, store_log: PathBuf::from(store_log) })
+        Some(Files {
+            dir,
+            store_log: PathBuf::from(store_log),
+        })
     }
 
     fn state(&self) -> PathBuf {
@@ -1059,7 +1176,9 @@ fn disk_of(files: &Files) -> Disk {
 /// and length; for a missing file — `none`. The algorithm is pinned here
 /// rather than taken from `std` (its hash is not promised across Rust releases).
 pub fn fingerprint(text: Option<&str>) -> String {
-    let Some(text) = text else { return "none".to_string() };
+    let Some(text) = text else {
+        return "none".to_string();
+    };
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in text.as_bytes() {
         h ^= u64::from(*b);
@@ -1078,12 +1197,14 @@ fn seen_of(disk: &Disk) -> LegacySeen {
 /// Since journal `journal` last saw it, the store journal `disk` has been
 /// written only by us (see [`LegacySeen`]).
 fn trusts_store(journal: Option<&Journal>, disk: &Disk) -> bool {
-    journal.and_then(|j| j.legacy_seen.store.as_deref()) == Some(fingerprint(disk.store.as_deref()).as_str())
+    journal.and_then(|j| j.legacy_seen.store.as_deref())
+        == Some(fingerprint(disk.store.as_deref()).as_str())
 }
 
 /// The same for the `.rxn` state map.
 fn trusts_state(journal: Option<&Journal>, disk: &Disk) -> bool {
-    journal.and_then(|j| j.legacy_seen.state.as_deref()) == Some(fingerprint(disk.state.as_deref()).as_str())
+    journal.and_then(|j| j.legacy_seen.state.as_deref())
+        == Some(fingerprint(disk.state.as_deref()).as_str())
 }
 
 /// The journal's "is it enabled" map of `.rxn` packages — in the
@@ -1121,8 +1242,15 @@ fn sources(files: &Files, journal: Option<&Journal>, disk: &Disk) -> Legacy {
         Some(j) if trusts_state(journal, disk) => state_map_of(j),
         _ => crate::ext_manager::load_state(disk.state.as_deref()),
     };
-    let extensions = crate::qt_extensions::installed_in(&files.ext_dir(), &state).iter().map(legacy_ext).collect();
-    Legacy { store_log, extensions, theme_links }
+    let extensions = crate::qt_extensions::installed_in(&files.ext_dir(), &state)
+        .iter()
+        .map(legacy_ext)
+        .collect();
+    Legacy {
+        store_log,
+        extensions,
+        theme_links,
+    }
 }
 
 /// The old journals in `rexon_dir` as is — the same files their owners read
@@ -1135,7 +1263,9 @@ pub fn legacy_at(rexon_dir: &Path) -> Legacy {
 /// File text; not UTF-8 — with replacement (that is how the store journal's
 /// readers read it: a broken byte doesn't make the journal empty).
 fn read_lossy(path: &Path) -> Option<String> {
-    std::fs::read(path).ok().map(|raw| String::from_utf8_lossy(&raw).into_owned())
+    std::fs::read(path)
+        .ok()
+        .map(|raw| String::from_utf8_lossy(&raw).into_owned())
 }
 
 /// The shared journal of config directory `rexon_dir` for a reader: read and
@@ -1171,13 +1301,20 @@ pub fn store_log_view(log_path: &str) -> Map<String, Value> {
 /// `~/.themes` links. Read only (see [`store_log_view`]); store removals take
 /// from here what to remove.
 pub fn store_view(log_path: &str) -> Journal {
-    let disk = Disk { store: read_lossy(Path::new(log_path)), state: None };
+    let disk = Disk {
+        store: read_lossy(Path::new(log_path)),
+        state: None,
+    };
     let journal = rexon_dir_of_store_log(log_path)
         .and_then(|dir| read_lossy(&journal_path(&dir)))
         .and_then(|t| parse(Some(&t)));
     let store_log = store_source(journal.as_ref(), &disk);
     let theme_links = theme_links_of(&crate::ocs_store::parse_installed_log(store_log.as_deref()));
-    let legacy = Legacy { store_log, extensions: Vec::new(), theme_links };
+    let legacy = Legacy {
+        store_log,
+        extensions: Vec::new(),
+        theme_links,
+    };
     reconcile(journal, &legacy, &probe_live)
 }
 
@@ -1185,7 +1322,12 @@ pub fn store_view(log_path: &str) -> Journal {
 pub fn legacy_ext(ext: &crate::extension::Extension) -> LegacyExt {
     let id = ext.ext_id().to_string();
     LegacyExt {
-        name: ext.manifest.get("name").and_then(Value::as_str).unwrap_or(&id).to_string(),
+        name: ext
+            .manifest
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or(&id)
+            .to_string(),
         kind: ext.ext_type().to_string(),
         enabled: ext.enabled,
         dir: ext.dir.to_string_lossy().into_owned(),
@@ -1196,7 +1338,10 @@ pub fn legacy_ext(ext: &crate::extension::Extension) -> LegacyExt {
 /// Write the journal atomically: on failure the previous file is intact and there is no half-file.
 pub fn save_at(rexon_dir: &Path, journal: &Journal) -> std::io::Result<()> {
     std::fs::create_dir_all(rexon_dir)?;
-    crate::utils::atomic_write(&journal_path(rexon_dir).to_string_lossy(), &serialize(journal))
+    crate::utils::atomic_write(
+        &journal_path(rexon_dir).to_string_lossy(),
+        &serialize(journal),
+    )
 }
 
 // ── Writing: only the shared journal, the old files are its mirror ─────────
@@ -1223,7 +1368,13 @@ fn load_files(files: Files) -> Loaded {
     let disk = disk_of(&files);
     let legacy = legacy_with_rxn_links(sources(&files, parsed.as_ref(), &disk), parsed.as_ref());
     let journal = reconcile(parsed, &legacy, &probe_live);
-    Loaded { files, text, journal, legacy, disk }
+    Loaded {
+        files,
+        text,
+        journal,
+        legacy,
+        disk,
+    }
 }
 
 /// Which old journals are affected.
@@ -1245,10 +1396,11 @@ fn same_entries(a: &Map<String, Value>, b: &Map<String, Value>) -> bool {
 /// the directory.
 fn state_pairs_of(files: &Files, journal: &Journal) -> Vec<(String, bool)> {
     let state = state_map_of(journal);
-    let mut pairs: Vec<(String, bool)> = crate::qt_extensions::installed_in(&files.ext_dir(), &state)
-        .iter()
-        .map(|e| (e.ext_id().to_string(), e.enabled))
-        .collect();
+    let mut pairs: Vec<(String, bool)> =
+        crate::qt_extensions::installed_in(&files.ext_dir(), &state)
+            .iter()
+            .map(|e| (e.ext_id().to_string(), e.enabled))
+            .collect();
     for e in journal.items.values().filter(|e| e.source == Source::Rxn) {
         if let Some(on) = e.enabled {
             if !pairs.iter().any(|(id, _)| id == &e.id) {
@@ -1278,14 +1430,22 @@ fn mirror_legacy(files: &Files, journal: &Journal, parts: Parts) -> Parts {
         let text = crate::ocs_store::serialize_installed_log(&store_log_of(journal));
         match write(&files.store_log, &text) {
             Ok(()) => wrote.store = true,
-            Err(e) => crate::log_warn!("install", "зеркало журнала магазина не записано ({}) — {e}", files.store_log.display()),
+            Err(e) => crate::log_warn!(
+                "install",
+                "зеркало журнала магазина не записано ({}) — {e}",
+                files.store_log.display()
+            ),
         }
     }
     if parts.state {
         let text = crate::ext_manager::save_state_text(&state_pairs_of(files, journal));
         match write(&files.state(), &text) {
             Ok(()) => wrote.state = true,
-            Err(e) => crate::log_warn!("install", "зеркало карты состояний не записано ({}) — {e}", files.state().display()),
+            Err(e) => crate::log_warn!(
+                "install",
+                "зеркало карты состояний не записано ({}) — {e}",
+                files.state().display()
+            ),
         }
     }
     wrote
@@ -1304,16 +1464,35 @@ fn mirror_legacy(files: &Files, journal: &Journal, parts: Parts) -> Parts {
 /// the fingerprints of the written mirror. An error is reported only for
 /// writing the journal itself.
 fn commit(loaded: Loaded, mut after: Journal, touched: Parts) -> std::io::Result<Journal> {
-    let Loaded { files, text, journal: before, disk, .. } = loaded;
+    let Loaded {
+        files,
+        text,
+        journal: before,
+        disk,
+        ..
+    } = loaded;
     let store_want = store_log_of(&after);
     let store_differs = disk.store.is_none()
-        || !same_entries(&store_want, &crate::ocs_store::parse_installed_log(disk.store.as_deref()));
+        || !same_entries(
+            &store_want,
+            &crate::ocs_store::parse_installed_log(disk.store.as_deref()),
+        );
     let state_pairs = state_pairs_of(&files, &after);
-    let state_want: Map<String, Value> = state_pairs.iter().map(|(id, on)| (id.clone(), Value::Bool(*on))).collect();
+    let state_want: Map<String, Value> = state_pairs
+        .iter()
+        .map(|(id, on)| (id.clone(), Value::Bool(*on)))
+        .collect();
     let state_differs = disk.state.is_none()
-        || !same_entries(&state_want, &crate::ext_manager::load_state(disk.state.as_deref()));
-    let stale_store = trusts_store(Some(&before), &disk) && store_differs && !(disk.store.is_none() && store_want.is_empty());
-    let stale_state = trusts_state(Some(&before), &disk) && state_differs && !(disk.state.is_none() && state_want.is_empty());
+        || !same_entries(
+            &state_want,
+            &crate::ext_manager::load_state(disk.state.as_deref()),
+        );
+    let stale_store = trusts_store(Some(&before), &disk)
+        && store_differs
+        && !(disk.store.is_none() && store_want.is_empty());
+    let stale_state = trusts_state(Some(&before), &disk)
+        && state_differs
+        && !(disk.state.is_none() && state_want.is_empty());
     let parts = Parts {
         store: (touched.store && store_differs) || stale_store,
         state: (touched.state && state_differs) || stale_state,
@@ -1327,7 +1506,11 @@ fn commit(loaded: Loaded, mut after: Journal, touched: Parts) -> std::io::Result
     if wrote.store || wrote.state {
         after.legacy_seen = seen_of(&disk_of(&files));
         if let Err(e) = save_at(&files.dir, &after) {
-            crate::log_warn!("install", "отпечатки зеркала не записаны в общий журнал ({}) — {e}", files.dir.display());
+            crate::log_warn!(
+                "install",
+                "отпечатки зеркала не записаны в общий журнал ({}) — {e}",
+                files.dir.display()
+            );
         }
     }
     Ok(after)
@@ -1348,7 +1531,15 @@ pub fn record_rxn_at(rexon_dir: &Path, entry: Entry) -> std::io::Result<()> {
     let loaded = load_files(Files::of_dir(rexon_dir));
     let mut journal = loaded.journal.clone();
     journal.items.insert(entry.key(), entry);
-    commit(loaded, journal, Parts { state: true, ..Parts::default() }).map(drop)
+    commit(
+        loaded,
+        journal,
+        Parts {
+            state: true,
+            ..Parts::default()
+        },
+    )
+    .map(drop)
 }
 
 /// Record an applied «Distro Looks» look (after success).
@@ -1370,7 +1561,11 @@ pub fn forget_at(rexon_dir: &Path, key: &str) -> std::io::Result<()> {
 /// Mark `.rxn` package `id` enabled or disabled (`Some`) or forget it (`None`
 /// — the package was removed). A package not (yet) visible in the extensions
 /// directory is recorded anyway — as with the old state map.
-pub fn set_rxn_enabled_at(rexon_dir: &Path, id: &str, enabled: Option<bool>) -> std::io::Result<()> {
+pub fn set_rxn_enabled_at(
+    rexon_dir: &Path,
+    id: &str,
+    enabled: Option<bool>,
+) -> std::io::Result<()> {
     let loaded = load_files(Files::of_dir(rexon_dir));
     let mut journal = loaded.journal.clone();
     let key = key_of(Source::Rxn, id);
@@ -1399,7 +1594,15 @@ pub fn set_rxn_enabled_at(rexon_dir: &Path, id: &str, enabled: Option<bool>) -> 
                 .enabled = Some(on);
         }
     }
-    commit(loaded, journal, Parts { state: true, ..Parts::default() }).map(drop)
+    commit(
+        loaded,
+        journal,
+        Parts {
+            state: true,
+            ..Parts::default()
+        },
+    )
+    .map(drop)
 }
 
 /// Record store purchases: `data` is the whole store journal in the old format
@@ -1419,7 +1622,15 @@ pub fn put_store_log(log_path: &str, data: &Map<String, Value>) -> std::io::Resu
         Some(&loaded.journal),
     );
     let journal = reconcile(Some(loaded.journal.clone()), &legacy, &probe_live);
-    commit(loaded, journal, Parts { store: true, ..Parts::default() }).map(drop)
+    commit(
+        loaded,
+        journal,
+        Parts {
+            store: true,
+            ..Parts::default()
+        },
+    )
+    .map(drop)
 }
 
 /// Record a section's «Apply» (after the press succeeded). If the section
@@ -1432,7 +1643,11 @@ pub fn record_applied_at(rexon_dir: &Path, applied: Applied) -> std::io::Result<
 /// [`record_applied_at`] together with the previous desktop values `values`:
 /// the value of a key recorded earlier is not replaced — the early one is
 /// exactly "what was there before Rexon".
-pub fn record_applied_values_at(rexon_dir: &Path, applied: Applied, values: Vec<AppliedValue>) -> std::io::Result<()> {
+pub fn record_applied_values_at(
+    rexon_dir: &Path,
+    applied: Applied,
+    values: Vec<AppliedValue>,
+) -> std::io::Result<()> {
     let loaded = load_files(Files::of_dir(rexon_dir));
     let mut journal = loaded.journal.clone();
     // Values without a section record are orphans (their record was removed
@@ -1441,7 +1656,10 @@ pub fn record_applied_values_at(rexon_dir: &Path, applied: Applied, values: Vec<
         journal.applied_values.remove(&applied.section);
     }
     if !values.is_empty() {
-        let kept = journal.applied_values.entry(applied.section.clone()).or_default();
+        let kept = journal
+            .applied_values
+            .entry(applied.section.clone())
+            .or_default();
         for v in values {
             if !kept.iter().any(|k| k.key == v.key) {
                 kept.push(v);
@@ -1482,7 +1700,12 @@ pub fn record_applied_values_at(rexon_dir: &Path, applied: Applied, values: Vec<
 /// ([`crate::install_plan::run_live`]); for checks — [`revert_applied_with`]
 /// with a substitute runner.
 pub fn revert_applied_at(rexon_dir: &Path, section: &str) -> std::io::Result<Option<Vec<String>>> {
-    revert_applied_with(rexon_dir, section, &|_| false, &crate::install_plan::run_live)
+    revert_applied_with(
+        rexon_dir,
+        section,
+        &|_| false,
+        &crate::install_plan::run_live,
+    )
 }
 
 /// [`revert_applied_at`], but paths for which `handled` answers `true` are not
@@ -1538,7 +1761,10 @@ pub fn revert_applied_with(
         .get(section)
         .into_iter()
         .flatten()
-        .map(|v| crate::install_plan::ValueBefore { key: v.key.clone(), restore: v.restore.clone() })
+        .map(|v| crate::install_plan::ValueBefore {
+            key: v.key.clone(),
+            restore: v.restore.clone(),
+        })
         .collect();
     failed.extend(crate::install_plan::restore_values(&values, run));
     if failed.is_empty() {
@@ -1588,7 +1814,10 @@ mod tests {
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("rexon-install-journal-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "rexon-install-journal-{name}-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -1669,7 +1898,11 @@ mod tests {
         assert_eq!(store.kind, "gtk");
         assert_eq!(store.installed_at.as_deref(), Some("2026-10-01T10:00:00"));
         let whats: Vec<Option<What>> = store.placed.iter().map(|p| p.what).collect();
-        assert_eq!(whats, vec![Some(What::Dir), Some(What::File), None], "пустой путь отброшен, пропавший — без вида");
+        assert_eq!(
+            whats,
+            vec![Some(What::Dir), Some(What::File), None],
+            "пустой путь отброшен, пропавший — без вида"
+        );
         // The card is the old journal record as is.
         let old: Value = serde_json::from_str(&store_text).unwrap();
         assert_eq!(Value::Object(store.card.clone().unwrap()), old["12345"]);
@@ -1678,11 +1911,23 @@ mod tests {
         assert_eq!(rxn.name, "Мои значки");
         assert_eq!(rxn.kind, "theme-icons");
         assert_eq!(rxn.enabled, Some(false));
-        assert!(!rxn.placed_known, "путей у старого .rxn не было — и выдумывать их нельзя");
-        assert_eq!(rxn.package_copy.as_deref(), Some(s(&rexon.join("extensions/my-icons")).as_str()));
+        assert!(
+            !rxn.placed_known,
+            "путей у старого .rxn не было — и выдумывать их нельзя"
+        );
+        assert_eq!(
+            rxn.package_copy.as_deref(),
+            Some(s(&rexon.join("extensions/my-icons")).as_str())
+        );
 
-        assert_eq!(std::fs::read_to_string(rexon.join(STORE_LOG_NAME)).unwrap(), store_text);
-        assert_eq!(std::fs::read_to_string(rexon.join(EXT_STATE_NAME)).unwrap(), state_before);
+        assert_eq!(
+            std::fs::read_to_string(rexon.join(STORE_LOG_NAME)).unwrap(),
+            store_text
+        );
+        assert_eq!(
+            std::fs::read_to_string(rexon.join(EXT_STATE_NAME)).unwrap(),
+            state_before
+        );
 
         // The second read gives the same journal, the file is not rewritten.
         let again = load_at(&rexon).unwrap();
@@ -1694,18 +1939,45 @@ mod tests {
     /// "enabled" is taken from the map.
     #[test]
     fn reconcile_keeps_recorded_paths_and_follows_legacy() {
-        let ext = LegacyExt { id: "a".into(), name: "A".into(), kind: "theme-icons".into(), enabled: true, dir: "/x/a".into() };
-        let placed = vec![Placed { path: "/h/icons/A".into(), what: Some(What::Dir), owner: None, pre_existed: false, of: None }];
+        let ext = LegacyExt {
+            id: "a".into(),
+            name: "A".into(),
+            kind: "theme-icons".into(),
+            enabled: true,
+            dir: "/x/a".into(),
+        };
+        let placed = vec![Placed {
+            path: "/h/icons/A".into(),
+            what: Some(What::Dir),
+            owner: None,
+            pre_existed: false,
+            of: None,
+        }];
         let mut j = Journal::default();
         let e = rxn_entry(&ext, placed.clone(), true, "t");
         j.items.insert(e.key(), e);
         j.items.insert(
             "store:9".into(),
-            Entry { source: Source::Store, id: "9".into(), ..rxn_entry(&ext, Vec::new(), true, "t") },
+            Entry {
+                source: Source::Store,
+                id: "9".into(),
+                ..rxn_entry(&ext, Vec::new(), true, "t")
+            },
         );
-        let legacy = Legacy { store_log: None, extensions: vec![LegacyExt { enabled: false, ..ext }], ..Default::default() };
+        let legacy = Legacy {
+            store_log: None,
+            extensions: vec![LegacyExt {
+                enabled: false,
+                ..ext
+            }],
+            ..Default::default()
+        };
         let out = reconcile(Some(j), &legacy, &|_| Probe::Missing);
-        assert_eq!(out.items.keys().collect::<Vec<_>>(), vec!["rxn:a"], "снятое из магазина ушло");
+        assert_eq!(
+            out.items.keys().collect::<Vec<_>>(),
+            vec!["rxn:a"],
+            "снятое из магазина ушло"
+        );
         assert_eq!(out.items["rxn:a"].placed, placed);
         assert!(out.items["rxn:a"].placed_known);
         assert_eq!(out.items["rxn:a"].enabled, Some(false));
@@ -1716,25 +1988,60 @@ mod tests {
     /// directory is not recorded separately, our own previous copy is not "existed before".
     #[test]
     fn placed_from_plan_steps() {
-        let have = ["/h/.themes", "/h/.local/share/icons", "/h/.local/share/icons/Mine", "/h/.local/share"];
+        let have = [
+            "/h/.themes",
+            "/h/.local/share/icons",
+            "/h/.local/share/icons/Mine",
+            "/h/.local/share",
+        ];
         let existed = |p: &str| have.contains(&p);
         let v = |x: &str| x.to_string();
         let steps = vec![
-            ExtStep::MakeDirs { path: v("/h/.local/share") },
-            ExtStep::RemoveTree { path: v("/h/.themes/T"), safe: true, ignore_errors: true },
-            ExtStep::CopyTree { src: v("/e/data/T"), dest: v("/h/.themes/T") },
-            ExtStep::WriteFile { path: v("/h/.themes/T/.rexon-owner"), content: v("pkg\n") },
-            ExtStep::WriteFile { path: v("/h/.themes/T/extra.css"), content: v("") },
-            ExtStep::CopyTree { src: v("/e/data/Mine"), dest: v("/h/.local/share/icons/Mine") },
-            ExtStep::MakeDirs { path: v("/h/.local/share/fonts/rexon-pkg") },
-            ExtStep::CopyFile { src: v("/e/a.ttf"), dest: v("/h/.local/share/fonts/rexon-pkg/a.ttf") },
-            ExtStep::Symlink { target: v("/e/w"), link: v("/h/.local/share/rexon/wallpapers/pkg") },
-            ExtStep::Run { argv: vec![v("fc-cache")], timeout_secs: None },
+            ExtStep::MakeDirs {
+                path: v("/h/.local/share"),
+            },
+            ExtStep::RemoveTree {
+                path: v("/h/.themes/T"),
+                safe: true,
+                ignore_errors: true,
+            },
+            ExtStep::CopyTree {
+                src: v("/e/data/T"),
+                dest: v("/h/.themes/T"),
+            },
+            ExtStep::WriteFile {
+                path: v("/h/.themes/T/.rexon-owner"),
+                content: v("pkg\n"),
+            },
+            ExtStep::WriteFile {
+                path: v("/h/.themes/T/extra.css"),
+                content: v(""),
+            },
+            ExtStep::CopyTree {
+                src: v("/e/data/Mine"),
+                dest: v("/h/.local/share/icons/Mine"),
+            },
+            ExtStep::MakeDirs {
+                path: v("/h/.local/share/fonts/rexon-pkg"),
+            },
+            ExtStep::CopyFile {
+                src: v("/e/a.ttf"),
+                dest: v("/h/.local/share/fonts/rexon-pkg/a.ttf"),
+            },
+            ExtStep::Symlink {
+                target: v("/e/w"),
+                link: v("/h/.local/share/rexon/wallpapers/pkg"),
+            },
+            ExtStep::Run {
+                argv: vec![v("fc-cache")],
+                timeout_secs: None,
+            },
         ];
-        let got: Vec<(String, Option<What>, Option<String>, bool)> = placed_from_steps(&steps, &existed)
-            .into_iter()
-            .map(|p| (p.path, p.what, p.owner, p.pre_existed))
-            .collect();
+        let got: Vec<(String, Option<What>, Option<String>, bool)> =
+            placed_from_steps(&steps, &existed)
+                .into_iter()
+                .map(|p| (p.path, p.what, p.owner, p.pre_existed))
+                .collect();
         let d = |p: &str, w: What, o: Option<&str>, pre: bool| (v(p), Some(w), o.map(v), pre);
         assert_eq!(
             got,
@@ -1742,11 +2049,31 @@ mod tests {
                 d("/h/.themes/T", What::Dir, Some("pkg"), false),
                 d("/h/.local/share/icons/Mine", What::Dir, None, true),
                 d("/h/.local/share/fonts", What::CreatedDir, None, false),
-                d("/h/.local/share/fonts/rexon-pkg", What::CreatedDir, None, false),
-                d("/h/.local/share/fonts/rexon-pkg/a.ttf", What::File, None, false),
+                d(
+                    "/h/.local/share/fonts/rexon-pkg",
+                    What::CreatedDir,
+                    None,
+                    false
+                ),
+                d(
+                    "/h/.local/share/fonts/rexon-pkg/a.ttf",
+                    What::File,
+                    None,
+                    false
+                ),
                 d("/h/.local/share/rexon", What::CreatedDir, None, false),
-                d("/h/.local/share/rexon/wallpapers", What::CreatedDir, None, false),
-                d("/h/.local/share/rexon/wallpapers/pkg", What::Link, None, false),
+                d(
+                    "/h/.local/share/rexon/wallpapers",
+                    What::CreatedDir,
+                    None,
+                    false
+                ),
+                d(
+                    "/h/.local/share/rexon/wallpapers/pkg",
+                    What::Link,
+                    None,
+                    false
+                ),
             ]
         );
     }
@@ -1758,7 +2085,13 @@ mod tests {
     fn remove_rxn_entry_by_journal() {
         let root = scratch("rm-rxn");
         let p = |x: &str| s(&root.join(x));
-        for d in ["themes/T", "themes/Foreign", "icons/Mine", "fonts/rexon-pkg", "pkgcopy"] {
+        for d in [
+            "themes/T",
+            "themes/Foreign",
+            "icons/Mine",
+            "fonts/rexon-pkg",
+            "pkgcopy",
+        ] {
             std::fs::create_dir_all(root.join(d)).unwrap();
         }
         std::fs::write(root.join("themes/T/.rexon-owner"), "pkg\n").unwrap();
@@ -1774,7 +2107,13 @@ mod tests {
             pre_existed: pre,
             of: None,
         };
-        let ext = LegacyExt { id: "pkg".into(), name: "P".into(), kind: "theme-gtk".into(), enabled: true, dir: p("pkgcopy") };
+        let ext = LegacyExt {
+            id: "pkg".into(),
+            name: "P".into(),
+            kind: "theme-gtk".into(),
+            enabled: true,
+            dir: p("pkgcopy"),
+        };
         let entry = rxn_entry(
             &ext,
             vec![
@@ -1793,16 +2132,31 @@ mod tests {
         j.items.insert(entry.key(), entry);
         let removal = remove(&mut j, "rxn:pkg", &probe_live, &ctx()).expect("снято");
         assert!(!root.join("themes/T").exists());
-        assert!(root.join("themes/Foreign/.rexon-owner").is_file(), "снят каталог с чужой меткой");
-        assert!(root.join("icons/Mine/index.theme").is_file(), "снят каталог, бывший до установки");
-        assert!(!root.join("fonts/rexon-pkg").exists(), "пустой заведённый каталог остался");
-        assert!(root.join("fonts/human.ttf").is_file() && root.join("fonts").is_dir(), "непустой каталог снят");
+        assert!(
+            root.join("themes/Foreign/.rexon-owner").is_file(),
+            "снят каталог с чужой меткой"
+        );
+        assert!(
+            root.join("icons/Mine/index.theme").is_file(),
+            "снят каталог, бывший до установки"
+        );
+        assert!(
+            !root.join("fonts/rexon-pkg").exists(),
+            "пустой заведённый каталог остался"
+        );
+        assert!(
+            root.join("fonts/human.ttf").is_file() && root.join("fonts").is_dir(),
+            "непустой каталог снят"
+        );
         assert!(std::fs::symlink_metadata(root.join("wall")).is_err());
         assert!(!root.join("pkgcopy").exists(), "копия пакета осталась");
         assert!(j.items.is_empty());
         assert_eq!(
             removal.kept,
-            vec![(p("icons/Mine"), KeptWhy::PreExisted), (p("themes/Foreign"), KeptWhy::NotOwner)]
+            vec![
+                (p("icons/Mine"), KeptWhy::PreExisted),
+                (p("themes/Foreign"), KeptWhy::NotOwner)
+            ]
         );
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1830,7 +2184,10 @@ mod tests {
         let removal = remove(&mut j, "store:12345", &probe_live, &ctx()).expect("снято");
         assert!(!root.join("data/themes/Nordic").exists());
         assert!(!root.join("data/color-schemes/Nordic.colors").exists());
-        assert!(std::fs::symlink_metadata(&swapped).is_ok(), "снята чужая ссылка");
+        assert!(
+            std::fs::symlink_metadata(&swapped).is_ok(),
+            "снята чужая ссылка"
+        );
         assert_eq!(removal.kept, vec![(s(&swapped), KeptWhy::Changed)]);
         assert!(!j.items.contains_key("store:12345"));
         let _ = std::fs::remove_dir_all(&root);
@@ -1852,9 +2209,16 @@ mod tests {
             .collect();
         let mut sorted = names.clone();
         sorted.sort();
-        assert_eq!(sorted, vec!["extensions", EXT_STATE_NAME, JOURNAL_NAME, STORE_LOG_NAME], "полуфайл: {names:?}");
+        assert_eq!(
+            sorted,
+            vec!["extensions", EXT_STATE_NAME, JOURNAL_NAME, STORE_LOG_NAME],
+            "полуфайл: {names:?}"
+        );
         assert!(journal_path(&rexon).is_dir());
-        assert_eq!(std::fs::read_to_string(rexon.join(STORE_LOG_NAME)).unwrap(), store_text);
+        assert_eq!(
+            std::fs::read_to_string(rexon.join(STORE_LOG_NAME)).unwrap(),
+            store_text
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1869,27 +2233,57 @@ mod tests {
         let (rexon, store_text) = legacy_profile(&root);
         let log = s(&rexon.join(STORE_LOG_NAME));
         let mut j = load_at(&rexon).unwrap();
-        assert_eq!(j.legacy_seen.store.as_deref(), Some(fingerprint(Some(&store_text)).as_str()));
+        assert_eq!(
+            j.legacy_seen.store.as_deref(),
+            Some(fingerprint(Some(&store_text)).as_str())
+        );
         assert!(j.legacy_seen.state.is_some());
 
         // An edit only in the shared journal (the old file unchanged) — visible.
-        j.items.get_mut("store:12345").unwrap().card.as_mut().unwrap().insert("name".into(), "Nordic (журнал)".into());
+        j.items
+            .get_mut("store:12345")
+            .unwrap()
+            .card
+            .as_mut()
+            .unwrap()
+            .insert("name".into(), "Nordic (журнал)".into());
         save_at(&rexon, &j).unwrap();
-        assert_eq!(store_log_view(&log)["12345"]["name"], "Nordic (журнал)", "старый файл перечитан вместо журнала");
-        assert_eq!(view_at(&rexon).items["store:12345"].card.as_ref().unwrap()["name"], "Nordic (журнал)");
-        assert_eq!(std::fs::read_to_string(&log).unwrap(), store_text, "читатель переписал старый файл");
+        assert_eq!(
+            store_log_view(&log)["12345"]["name"],
+            "Nordic (журнал)",
+            "старый файл перечитан вместо журнала"
+        );
+        assert_eq!(
+            view_at(&rexon).items["store:12345"].card.as_ref().unwrap()["name"],
+            "Nordic (журнал)"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&log).unwrap(),
+            store_text,
+            "читатель переписал старый файл"
+        );
 
         // An older Rexon version added a purchase to the old file — migration.
         let mut old = crate::ocs_store::parse_installed_log(Some(&store_text));
-        old.insert("777".into(), serde_json::json!({"name": "Neon", "rexon_type": "icons", "paths": []}));
+        old.insert(
+            "777".into(),
+            serde_json::json!({"name": "Neon", "rexon_type": "icons", "paths": []}),
+        );
         let rolled = crate::ocs_store::serialize_installed_log(&old);
         std::fs::write(&log, &rolled).unwrap();
         let view = store_log_view(&log);
         assert_eq!(view, old, "правка прежней версии потерялась");
         let j = load_at(&rexon).unwrap();
         assert!(j.items.contains_key("store:777"));
-        assert_eq!(j.legacy_seen.store.as_deref(), Some(fingerprint(Some(&rolled)).as_str()));
-        assert_eq!(std::fs::read_to_string(&log).unwrap(), rolled, "перенос переписал старый файл");
+        assert_eq!(
+            j.legacy_seen.store.as_deref(),
+            Some(fingerprint(Some(&rolled)).as_str())
+        );
+        assert_eq!(
+            std::fs::read_to_string(&log).unwrap(),
+            rolled,
+            "перенос переписал старый файл"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1914,38 +2308,76 @@ mod tests {
             rexon_type: "icons".into(),
             ..Default::default()
         };
-        crate::ocs_store::record_installed(&mut data, &item, &[s(&root.join("data/icons/Neon"))], "2026-10-25T10:00:00");
+        crate::ocs_store::record_installed(
+            &mut data,
+            &item,
+            &[s(&root.join("data/icons/Neon"))],
+            "2026-10-25T10:00:00",
+        );
         put_store_log(&log, &data).unwrap();
         let mirror = std::fs::read_to_string(&log).unwrap();
-        assert_eq!(mirror, crate::ocs_store::serialize_installed_log(&data), "зеркало — не прежний текст");
+        assert_eq!(
+            mirror,
+            crate::ocs_store::serialize_installed_log(&data),
+            "зеркало — не прежний текст"
+        );
         assert_ne!(mirror, store_text);
-        let j = parse(std::fs::read_to_string(journal_path(&rexon)).ok().as_deref()).unwrap();
+        let j = parse(
+            std::fs::read_to_string(journal_path(&rexon))
+                .ok()
+                .as_deref(),
+        )
+        .unwrap();
         assert!(j.items.contains_key("store:777") && j.items.contains_key("store:12345"));
         assert_eq!(j.store_order, vec!["12345".to_string(), "777".to_string()]);
-        assert_eq!(j.legacy_seen.store.as_deref(), Some(fingerprint(Some(&mirror)).as_str()));
-        assert_eq!(std::fs::read_to_string(&state).unwrap(), state_before, "покупка магазина переписала карту состояний");
+        assert_eq!(
+            j.legacy_seen.store.as_deref(),
+            Some(fingerprint(Some(&mirror)).as_str())
+        );
+        assert_eq!(
+            std::fs::read_to_string(&state).unwrap(),
+            state_before,
+            "покупка магазина переписала карту состояний"
+        );
 
         // Toggling a `.rxn` package and a second package: the order is the directory's.
         let pkg = rexon.join("extensions/a-first");
         std::fs::create_dir_all(&pkg).unwrap();
-        std::fs::write(pkg.join("manifest.json"), r#"{"id": "a-first", "name": "A", "type": "theme-icons"}"#).unwrap();
+        std::fs::write(
+            pkg.join("manifest.json"),
+            r#"{"id": "a-first", "name": "A", "type": "theme-icons"}"#,
+        )
+        .unwrap();
         set_rxn_enabled_at(&rexon, "a-first", Some(false)).unwrap();
         set_rxn_enabled_at(&rexon, "my-icons", Some(true)).unwrap();
-        let want = crate::ext_manager::save_state_text(&[("a-first".into(), false), ("my-icons".into(), true)]);
+        let want = crate::ext_manager::save_state_text(&[
+            ("a-first".into(), false),
+            ("my-icons".into(), true),
+        ]);
         assert_eq!(std::fs::read_to_string(&state).unwrap(), want);
         let j = view_at(&rexon);
         assert_eq!(j.items["rxn:my-icons"].enabled, Some(true));
         assert_eq!(j.items["rxn:a-first"].enabled, Some(false));
-        assert_eq!(std::fs::read_to_string(&log).unwrap(), mirror, "переключение .rxn переписало журнал магазина");
+        assert_eq!(
+            std::fs::read_to_string(&log).unwrap(),
+            mirror,
+            "переключение .rxn переписало журнал магазина"
+        );
 
         // Removing the package and the purchase.
         std::fs::remove_dir_all(&pkg).unwrap();
         set_rxn_enabled_at(&rexon, "a-first", None).unwrap();
-        assert_eq!(std::fs::read_to_string(&state).unwrap(), crate::ext_manager::save_state_text(&[("my-icons".into(), true)]));
+        assert_eq!(
+            std::fs::read_to_string(&state).unwrap(),
+            crate::ext_manager::save_state_text(&[("my-icons".into(), true)])
+        );
         let mut data = store_log_view(&log);
         assert!(crate::ocs_store::forget_installed(&mut data, "777"));
         put_store_log(&log, &data).unwrap();
-        assert_eq!(std::fs::read_to_string(&log).unwrap(), crate::ocs_store::serialize_installed_log(&data));
+        assert_eq!(
+            std::fs::read_to_string(&log).unwrap(),
+            crate::ocs_store::serialize_installed_log(&data)
+        );
         let j = view_at(&rexon);
         assert!(!j.items.contains_key("store:777") && !j.items.contains_key("rxn:a-first"));
         let _ = std::fs::remove_dir_all(&root);
@@ -1972,7 +2404,11 @@ mod tests {
         let res = put_store_log(&log, &data);
         let after_fail = std::fs::read_to_string(&log).unwrap();
         let names = |d: &Path| {
-            let mut v: Vec<String> = std::fs::read_dir(d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+            let mut v: Vec<String> = std::fs::read_dir(d)
+                .unwrap()
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
             v.sort();
             v
         };
@@ -1984,13 +2420,26 @@ mod tests {
         assert!(res.is_ok(), "сбой зеркала уронил запись: {res:?}");
         assert_eq!(after_fail, store_text, "старый файл испорчен");
         assert_eq!(locked_names, vec![STORE_LOG_NAME], "полуфайл зеркала");
-        assert_eq!(rexon_names, vec!["extensions", EXT_STATE_NAME, JOURNAL_NAME, STORE_LOG_NAME], "полуфайл журнала");
-        assert!(view.is_empty(), "снятая покупка видна: источник — старый файл, а не журнал");
+        assert_eq!(
+            rexon_names,
+            vec!["extensions", EXT_STATE_NAME, JOURNAL_NAME, STORE_LOG_NAME],
+            "полуфайл журнала"
+        );
+        assert!(
+            view.is_empty(),
+            "снятая покупка видна: источник — старый файл, а не журнал"
+        );
 
         // The next write (or a read by a writer) completes the mirror.
         load_at(&rexon).unwrap();
         assert_eq!(std::fs::read_to_string(&log).unwrap(), "{}");
-        assert!(std::fs::symlink_metadata(&log).unwrap().file_type().is_symlink(), "ссылка на файл заменена файлом");
+        assert!(
+            std::fs::symlink_metadata(&log)
+                .unwrap()
+                .file_type()
+                .is_symlink(),
+            "ссылка на файл заменена файлом"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2002,7 +2451,10 @@ mod tests {
         std::fs::write(journal_path(&rexon), "{не json").unwrap();
         let j = load_at(&rexon).unwrap();
         assert!(j.items.contains_key("store:12345") && j.items.contains_key("rxn:my-icons"));
-        assert_eq!(std::fs::read_to_string(rexon.join(format!("{JOURNAL_NAME}.broken"))).unwrap(), "{не json");
+        assert_eq!(
+            std::fs::read_to_string(rexon.join(format!("{JOURNAL_NAME}.broken"))).unwrap(),
+            "{не json"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2017,7 +2469,13 @@ mod tests {
         })
         .unwrap();
         assert!(ElementChoice::from_choice(&Choice::Off).is_none());
-        let ext = LegacyExt { id: "v5".into(), name: "V".into(), kind: "theme-gtk".into(), enabled: true, dir: "/c".into() };
+        let ext = LegacyExt {
+            id: "v5".into(),
+            name: "V".into(),
+            kind: "theme-gtk".into(),
+            enabled: true,
+            dir: "/c".into(),
+        };
         let mut e = rxn_entry(&ext, Vec::new(), true, "t");
         e.elements.push(Element {
             kind: "window-decoration".into(),
@@ -2062,20 +2520,56 @@ mod tests {
         assert_eq!(old.len(), 4);
 
         let view = store_log_view(&s(&log));
-        assert_eq!(Value::Object(view.clone()), Value::Object(old.clone()), "карточки — как в журнале магазина");
-        assert_eq!(view.keys().collect::<Vec<_>>(), old.keys().collect::<Vec<_>>(), "порядок прежний");
-        assert!(!journal_path(&rexon).exists(), "читатель записал общий журнал");
-        assert_eq!(store_log_of(&view_at(&rexon)), old, "вид всего каталога конфигов — тот же");
-        assert!(!journal_path(&rexon).exists(), "view_at записал общий журнал");
+        assert_eq!(
+            Value::Object(view.clone()),
+            Value::Object(old.clone()),
+            "карточки — как в журнале магазина"
+        );
+        assert_eq!(
+            view.keys().collect::<Vec<_>>(),
+            old.keys().collect::<Vec<_>>(),
+            "порядок прежний"
+        );
+        assert!(
+            !journal_path(&rexon).exists(),
+            "читатель записал общий журнал"
+        );
+        assert_eq!(
+            store_log_of(&view_at(&rexon)),
+            old,
+            "вид всего каталога конфигов — тот же"
+        );
+        assert!(
+            !journal_path(&rexon).exists(),
+            "view_at записал общий журнал"
+        );
 
         // Step 3b shared journal (no order, with the previous record) — the view is the same.
-        let prev = reconcile(None, &Legacy { store_log: Some(String::from_utf8_lossy(&raw).into_owned()), ..Default::default() }, &probe_live);
-        let mut text = serialize(&Journal { store_order: Vec::new(), ..prev });
+        let prev = reconcile(
+            None,
+            &Legacy {
+                store_log: Some(String::from_utf8_lossy(&raw).into_owned()),
+                ..Default::default()
+            },
+            &probe_live,
+        );
+        let mut text = serialize(&Journal {
+            store_order: Vec::new(),
+            ..prev
+        });
         assert!(!text.contains("store_order"));
         text = text.replace("\"Ten\"", "\"Ten (старое имя)\"");
         std::fs::write(journal_path(&rexon), &text).unwrap();
-        assert_eq!(store_log_view(&s(&log)), old, "журнал магазина главнее записи общего");
-        assert_eq!(std::fs::read_to_string(journal_path(&rexon)).unwrap(), text, "чтение переписало общий журнал");
+        assert_eq!(
+            store_log_view(&s(&log)),
+            old,
+            "журнал магазина главнее записи общего"
+        );
+        assert_eq!(
+            std::fs::read_to_string(journal_path(&rexon)).unwrap(),
+            text,
+            "чтение переписало общий журнал"
+        );
 
         // No store journal — empty, as before.
         std::fs::remove_file(&log).unwrap();
@@ -2106,23 +2600,49 @@ mod tests {
         let rexon = home.join(".config/rexon");
         std::fs::create_dir_all(&rexon).unwrap();
         let card = |t: &str| serde_json::json!({"name": t, "rexon_type": "gtk", "paths": [s(&xdg.join(t))]});
-        let log = serde_json::json!({"100": card("Nord"), "101": card("Mine"), "102": card("Other")});
-        std::fs::write(rexon.join(STORE_LOG_NAME), serde_json::to_string_pretty(&log).unwrap()).unwrap();
+        let log =
+            serde_json::json!({"100": card("Nord"), "101": card("Mine"), "102": card("Other")});
+        std::fs::write(
+            rexon.join(STORE_LOG_NAME),
+            serde_json::to_string_pretty(&log).unwrap(),
+        )
+        .unwrap();
 
         let j = load_at(&rexon).unwrap();
         let link = s(&home.join(".themes/Nord"));
         let nord = &j.items[&key_of(Source::Store, "100")];
         assert_eq!(
-            nord.placed.iter().map(|p| (p.path.clone(), p.what)).collect::<Vec<_>>(),
-            vec![(s(&xdg.join("Nord")), Some(What::Dir)), (link.clone(), Some(What::Link))]
+            nord.placed
+                .iter()
+                .map(|p| (p.path.clone(), p.what))
+                .collect::<Vec<_>>(),
+            vec![
+                (s(&xdg.join("Nord")), Some(What::Dir)),
+                (link.clone(), Some(What::Link))
+            ]
         );
         for cid in ["101", "102"] {
-            assert_eq!(j.items[&key_of(Source::Store, cid)].placed.len(), 1, "{cid}: чужое имя в ~/.themes записано");
+            assert_eq!(
+                j.items[&key_of(Source::Store, cid)].placed.len(),
+                1,
+                "{cid}: чужое имя в ~/.themes записано"
+            );
         }
         // Recorded in the file, while the readers' view has no link, like the store journal.
-        let on_disk = parse(std::fs::read_to_string(journal_path(&rexon)).ok().as_deref()).unwrap();
-        assert!(on_disk.items[&key_of(Source::Store, "100")].placed.iter().any(|p| p.path == link));
-        assert_eq!(Value::Object(store_log_view(&s(&rexon.join(STORE_LOG_NAME)))), log);
+        let on_disk = parse(
+            std::fs::read_to_string(journal_path(&rexon))
+                .ok()
+                .as_deref(),
+        )
+        .unwrap();
+        assert!(on_disk.items[&key_of(Source::Store, "100")]
+            .placed
+            .iter()
+            .any(|p| p.path == link));
+        assert_eq!(
+            Value::Object(store_log_view(&s(&rexon.join(STORE_LOG_NAME)))),
+            log
+        );
 
         // Removal by journal: the link goes before the theme.
         let r = removal_plan(nord, &probe_live);
@@ -2130,7 +2650,11 @@ mod tests {
             r.steps,
             vec![
                 ExtStep::RemoveFile { path: link.clone() },
-                ExtStep::RemoveTree { path: s(&xdg.join("Nord")), safe: true, ignore_errors: false },
+                ExtStep::RemoveTree {
+                    path: s(&xdg.join("Nord")),
+                    safe: true,
+                    ignore_errors: false
+                },
             ]
         );
         // The link is gone (removed by hand) — the record forgets it.
@@ -2152,7 +2676,13 @@ mod tests {
             std::fs::create_dir_all(root.join(d)).unwrap();
         }
         std::fs::write(root.join("themes/T/.rexon-owner"), "pkg\n").unwrap();
-        let ext = LegacyExt { id: "pkg".into(), name: "P".into(), kind: "theme-window-decoration".into(), enabled: true, dir: p("pkgcopy") };
+        let ext = LegacyExt {
+            id: "pkg".into(),
+            name: "P".into(),
+            kind: "theme-window-decoration".into(),
+            enabled: true,
+            dir: p("pkgcopy"),
+        };
         let pl = |path: String, pre: bool, owner: Option<&str>| Placed {
             path,
             what: Some(What::Dir),
@@ -2162,14 +2692,28 @@ mod tests {
         };
         let entry = rxn_entry(
             &ext,
-            vec![pl(p("aurorae/T"), false, None), pl(p("themes/T"), false, Some("pkg")), pl(p("icons/Mine"), true, None)],
+            vec![
+                pl(p("aurorae/T"), false, None),
+                pl(p("themes/T"), false, Some("pkg")),
+                pl(p("icons/Mine"), true, None),
+            ],
             true,
             "t",
         );
         let v = |x: &str| x.to_string();
-        let off = ExtStep::Run { argv: vec![v("kpackagetool6"), v("-r"), v("T")], timeout_secs: None };
-        let reload = ExtStep::Run { argv: vec![v("qdbus6"), v("org.kde.KWin"), v("/KWin"), v("reconfigure")], timeout_secs: None };
-        let tree = |path: String| ExtStep::RemoveTree { path, safe: true, ignore_errors: true };
+        let off = ExtStep::Run {
+            argv: vec![v("kpackagetool6"), v("-r"), v("T")],
+            timeout_secs: None,
+        };
+        let reload = ExtStep::Run {
+            argv: vec![v("qdbus6"), v("org.kde.KWin"), v("/KWin"), v("reconfigure")],
+            timeout_secs: None,
+        };
+        let tree = |path: String| ExtStep::RemoveTree {
+            path,
+            safe: true,
+            ignore_errors: true,
+        };
         let plan = vec![
             off.clone(),
             tree(p("aurorae/T")),
@@ -2179,7 +2723,11 @@ mod tests {
             reload.clone(),
         ];
         let r = rxn_removal(&plan, &entry, &probe_live).expect("пути известны");
-        let journal_tree = |path: String| ExtStep::RemoveTree { path, safe: true, ignore_errors: false };
+        let journal_tree = |path: String| ExtStep::RemoveTree {
+            path,
+            safe: true,
+            ignore_errors: false,
+        };
         assert_eq!(
             r.steps,
             vec![
@@ -2192,10 +2740,22 @@ mod tests {
             ]
         );
         assert_eq!(r.kept, vec![(p("icons/Mine"), KeptWhy::PreExisted)]);
-        assert!(!r.steps.iter().any(|st| removal_path(st).as_deref() == Some(p("pkgcopy").as_str())), "копия пакета в плане");
+        assert!(
+            !r.steps
+                .iter()
+                .any(|st| removal_path(st).as_deref() == Some(p("pkgcopy").as_str())),
+            "копия пакета в плане"
+        );
 
-        let old = Entry { placed_known: false, placed: Vec::new(), ..entry };
-        assert!(rxn_removal(&plan, &old, &probe_live).is_none(), "пакет до журнала снят не прежним планом");
+        let old = Entry {
+            placed_known: false,
+            placed: Vec::new(),
+            ..entry
+        };
+        assert!(
+            rxn_removal(&plan, &old, &probe_live).is_none(),
+            "пакет до журнала снят не прежним планом"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2213,17 +2773,39 @@ mod tests {
         let rexon = home.join(".config/rexon");
         let pkg = rexon.join("extensions/pkg");
         std::fs::create_dir_all(&pkg).unwrap();
-        std::fs::write(pkg.join("manifest.json"), r#"{"id": "pkg", "name": "P", "type": "theme-gtk", "version": "1"}"#).unwrap();
-        let ext = LegacyExt { id: "pkg".into(), name: "P".into(), kind: "theme-gtk".into(), enabled: true, dir: s(&pkg) };
-        let placed = vec![Placed { path: s(&theme), what: Some(What::Dir), owner: None, pre_existed: false, of: None }];
+        std::fs::write(
+            pkg.join("manifest.json"),
+            r#"{"id": "pkg", "name": "P", "type": "theme-gtk", "version": "1"}"#,
+        )
+        .unwrap();
+        let ext = LegacyExt {
+            id: "pkg".into(),
+            name: "P".into(),
+            kind: "theme-gtk".into(),
+            enabled: true,
+            dir: s(&pkg),
+        };
+        let placed = vec![Placed {
+            path: s(&theme),
+            what: Some(What::Dir),
+            owner: None,
+            pre_existed: false,
+            of: None,
+        }];
         record_rxn_at(&rexon, rxn_entry(&ext, placed, true, "t")).unwrap();
 
         let link = s(&home.join(".themes/Pkg"));
         let j = load_at(&rexon).unwrap();
         let e = &j.items["rxn:pkg"];
         assert_eq!(
-            e.placed.iter().map(|p| (p.path.clone(), p.what, p.of.clone())).collect::<Vec<_>>(),
-            vec![(s(&theme), Some(What::Dir), None), (link.clone(), Some(What::Link), Some(s(&theme)))]
+            e.placed
+                .iter()
+                .map(|p| (p.path.clone(), p.what, p.of.clone()))
+                .collect::<Vec<_>>(),
+            vec![
+                (s(&theme), Some(What::Dir), None),
+                (link.clone(), Some(What::Link), Some(s(&theme)))
+            ]
         );
         assert_eq!(view_at(&rexon), j, "читатель видит ту же запись");
         let r = rxn_removal(&[], e, &probe_live).unwrap();
@@ -2231,11 +2813,19 @@ mod tests {
             r.steps,
             vec![
                 ExtStep::RemoveFile { path: link.clone() },
-                ExtStep::RemoveTree { path: s(&theme), safe: true, ignore_errors: false },
+                ExtStep::RemoveTree {
+                    path: s(&theme),
+                    safe: true,
+                    ignore_errors: false
+                },
             ]
         );
         std::fs::remove_file(&link).unwrap();
-        assert_eq!(load_at(&rexon).unwrap().items["rxn:pkg"].placed.len(), 1, "пропавшая ссылка осталась в записи");
+        assert_eq!(
+            load_at(&rexon).unwrap().items["rxn:pkg"].placed.len(),
+            1,
+            "пропавшая ссылка осталась в записи"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -2243,26 +2833,72 @@ mod tests {
     /// link are removed, other paths of the purchase are not; an unrecorded path — `None`.
     #[test]
     fn part_removal_takes_theme_and_its_link_only() {
-        let link = Placed { path: "/h/.themes/N".into(), what: Some(What::Link), owner: None, pre_existed: false, of: Some("/h/.local/share/themes/N".into()) };
-        let theme = Placed { path: "/h/.local/share/themes/N".into(), what: Some(What::Dir), owner: None, pre_existed: false, of: None };
-        let colors = Placed { path: "/h/.local/share/color-schemes/N.colors".into(), what: Some(What::File), owner: None, pre_existed: false, of: None };
-        let ext = LegacyExt { id: "1".into(), name: "N".into(), kind: "gtk".into(), enabled: true, dir: "/c".into() };
+        let link = Placed {
+            path: "/h/.themes/N".into(),
+            what: Some(What::Link),
+            owner: None,
+            pre_existed: false,
+            of: Some("/h/.local/share/themes/N".into()),
+        };
+        let theme = Placed {
+            path: "/h/.local/share/themes/N".into(),
+            what: Some(What::Dir),
+            owner: None,
+            pre_existed: false,
+            of: None,
+        };
+        let colors = Placed {
+            path: "/h/.local/share/color-schemes/N.colors".into(),
+            what: Some(What::File),
+            owner: None,
+            pre_existed: false,
+            of: None,
+        };
+        let ext = LegacyExt {
+            id: "1".into(),
+            name: "N".into(),
+            kind: "gtk".into(),
+            enabled: true,
+            dir: "/c".into(),
+        };
         let e = Entry {
             source: Source::Store,
             package_copy: None,
-            ..rxn_entry(&ext, vec![theme.clone(), link.clone(), colors.clone()], true, "t")
+            ..rxn_entry(
+                &ext,
+                vec![theme.clone(), link.clone(), colors.clone()],
+                true,
+                "t",
+            )
         };
-        let probe = |p: &str| if p.ends_with(".colors") { Probe::File } else if p.contains("/.themes/") { Probe::Link } else { Probe::Dir { owner: None } };
+        let probe = |p: &str| {
+            if p.ends_with(".colors") {
+                Probe::File
+            } else if p.contains("/.themes/") {
+                Probe::Link
+            } else {
+                Probe::Dir { owner: None }
+            }
+        };
         let r = part_removal(&e, "/h/.local/share/themes/N/", &probe).expect("записано");
         assert_eq!(
             r.steps,
             vec![
-                ExtStep::RemoveFile { path: link.path.clone() },
-                ExtStep::RemoveTree { path: theme.path.clone(), safe: true, ignore_errors: false },
+                ExtStep::RemoveFile {
+                    path: link.path.clone()
+                },
+                ExtStep::RemoveTree {
+                    path: theme.path.clone(),
+                    safe: true,
+                    ignore_errors: false
+                },
             ]
         );
         assert!(part_removal(&e, "/h/.local/share/themes/Other", &probe).is_none());
-        assert!(part_removal(&e, &link.path, &probe).is_some_and(|r| r.steps == vec![ExtStep::RemoveFile { path: link.path.clone() }]));
+        assert!(part_removal(&e, &link.path, &probe).is_some_and(|r| r.steps
+            == vec![ExtStep::RemoveFile {
+                path: link.path.clone()
+            }]));
     }
 
     /// Everything under `root` byte for byte (except `skip`): path, kind, content.
@@ -2284,7 +2920,10 @@ mod tests {
                 } else {
                     format!("file {:?}", std::fs::read(&p).unwrap())
                 };
-                out.push((p.strip_prefix(root).unwrap().to_string_lossy().into_owned(), what));
+                out.push((
+                    p.strip_prefix(root).unwrap().to_string_lossy().into_owned(),
+                    what,
+                ));
             }
         }
         out.sort();
@@ -2304,27 +2943,54 @@ mod tests {
         let cfg = home.join(".config");
         let rexon = cfg.join("rexon");
         std::fs::create_dir_all(cfg.join("gtk-3.0")).unwrap();
-        std::fs::write(cfg.join("gtk-3.0/settings.ini"), "[Settings]\ngtk-icon-theme-name=Old\n").unwrap();
+        std::fs::write(
+            cfg.join("gtk-3.0/settings.ini"),
+            "[Settings]\ngtk-icon-theme-name=Old\n",
+        )
+        .unwrap();
         std::fs::write(cfg.join("kdeglobals"), "[Icons]\nTheme=Old\n").unwrap();
         let before = bytes_under(&home, &rexon);
 
         let no_run = |_: &[String], _: Option<u64>| crate::utils::RunReport::default();
         let no = |_: &str| false;
         let no_spawn = |_: &[String]| {};
-        let ctx = Ctx { install: true, steamos: false, privileged: None, run: &no_run, have: &no, spawn: &no_spawn, wayland: false, sync_env: &crate::install_plan::no_sync_env };
+        let ctx = Ctx {
+            install: true,
+            steamos: false,
+            privileged: None,
+            run: &no_run,
+            have: &no,
+            spawn: &no_spawn,
+            wayland: false,
+            sync_env: &crate::install_plan::no_sync_env,
+        };
         let press = |theme: &str| {
             let c = |p: &str| s(&cfg.join(p));
             let steps: Vec<Step> = vec![
                 ApplyStep::ForceOk,
-                ApplyStep::GtkIni { path: c("gtk-3.0/settings.ini"), key: "gtk-icon-theme-name".into(), value: theme.into() },
-                ApplyStep::GtkIni { path: c("gtk-4.0/settings.ini"), key: "gtk-icon-theme-name".into(), value: theme.into() },
-                ApplyStep::IniSetIfOk { path: c("kdeglobals"), section: "[Icons]".into(), key: "Theme".into(), value: theme.into() },
+                ApplyStep::GtkIni {
+                    path: c("gtk-3.0/settings.ini"),
+                    key: "gtk-icon-theme-name".into(),
+                    value: theme.into(),
+                },
+                ApplyStep::GtkIni {
+                    path: c("gtk-4.0/settings.ini"),
+                    key: "gtk-icon-theme-name".into(),
+                    value: theme.into(),
+                },
+                ApplyStep::IniSetIfOk {
+                    path: c("kdeglobals"),
+                    section: "[Icons]".into(),
+                    key: "Theme".into(),
+                    value: theme.into(),
+                },
             ]
             .into_iter()
             .map(Step::from)
             .collect();
             let mut undo = Undo::new();
-            let report = exec_undoable(&steps, &mut Vec::new(), &ctx, &mut undo).expect("нажатие удалось");
+            let report =
+                exec_undoable(&steps, &mut Vec::new(), &ctx, &mut undo).expect("нажатие удалось");
             assert!(report.apply.ok);
             let snap = applied_snapshot_dir(&rexon, "icons");
             let first = std::fs::read_dir(&snap).map(|r| r.count() + 1).unwrap_or(1);
@@ -2339,7 +3005,11 @@ mod tests {
                     snapshot: s(&snap),
                     files: touched
                         .iter()
-                        .map(|t| AppliedFile { path: s(&t.path), before: t.before.as_deref().map(s), dir: t.dir })
+                        .map(|t| AppliedFile {
+                            path: s(&t.path),
+                            before: t.before.as_deref().map(s),
+                            dir: t.dir,
+                        })
                         .collect(),
                 },
             )
@@ -2347,26 +3017,52 @@ mod tests {
         };
         press("First");
         press("Second");
-        assert!(std::fs::read_to_string(cfg.join("kdeglobals")).unwrap().contains("Theme=Second"));
+        assert!(std::fs::read_to_string(cfg.join("kdeglobals"))
+            .unwrap()
+            .contains("Theme=Second"));
         let j = view_at(&rexon);
         let rec = &j.applied["icons"];
         assert_eq!(rec.theme, "Second");
         let paths: Vec<&str> = rec.files.iter().map(|f| f.path.as_str()).collect();
         assert_eq!(
             paths,
-            [s(&cfg.join("gtk-3.0/settings.ini")), s(&cfg.join("gtk-4.0")), s(&cfg.join("gtk-4.0/settings.ini")), s(&cfg.join("kdeglobals"))],
+            [
+                s(&cfg.join("gtk-3.0/settings.ini")),
+                s(&cfg.join("gtk-4.0")),
+                s(&cfg.join("gtk-4.0/settings.ini")),
+                s(&cfg.join("kdeglobals"))
+            ],
             "пути записаны не по разу или не в порядке записи"
         );
         // Early snapshot: GTK 3 settings.ini has the content from before the FIRST press.
         let copy = rec.files[0].before.clone().expect("копия прежнего");
-        assert_eq!(std::fs::read_to_string(copy).unwrap(), "[Settings]\ngtk-icon-theme-name=Old\n");
-        assert_eq!(std::fs::read_dir(applied_snapshot_dir(&rexon, "icons")).unwrap().count(), 2, "лишние копии второго нажатия остались");
+        assert_eq!(
+            std::fs::read_to_string(copy).unwrap(),
+            "[Settings]\ngtk-icon-theme-name=Old\n"
+        );
+        assert_eq!(
+            std::fs::read_dir(applied_snapshot_dir(&rexon, "icons"))
+                .unwrap()
+                .count(),
+            2,
+            "лишние копии второго нажатия остались"
+        );
         // «Apply» doesn't touch other journal records and reconciliation doesn't lose them.
         assert!(j.items.is_empty());
 
-        assert_eq!(revert_applied_at(&rexon, "icons").unwrap(), Some(Vec::new()));
-        assert_eq!(bytes_under(&home, &rexon), before, "«вернуть как было» оставило конфиги не прежними");
-        assert!(!applied_snapshot_dir(&rexon, "icons").exists(), "снимок остался");
+        assert_eq!(
+            revert_applied_at(&rexon, "icons").unwrap(),
+            Some(Vec::new())
+        );
+        assert_eq!(
+            bytes_under(&home, &rexon),
+            before,
+            "«вернуть как было» оставило конфиги не прежними"
+        );
+        assert!(
+            !applied_snapshot_dir(&rexon, "icons").exists(),
+            "снимок остался"
+        );
         assert!(view_at(&rexon).applied.is_empty(), "запись осталась");
         assert_eq!(revert_applied_at(&rexon, "icons").unwrap(), None);
         let _ = std::fs::remove_dir_all(&dir);
@@ -2392,14 +3088,30 @@ mod tests {
             .into(),
             ..Default::default()
         };
-        desk.gsettings.borrow_mut().insert("org.a gtk-theme".into(), "'Old'".into());
-        desk.xfconf.borrow_mut().insert("xsettings /Net/ThemeName".into(), "Greybird".into());
+        desk.gsettings
+            .borrow_mut()
+            .insert("org.a gtk-theme".into(), "'Old'".into());
+        desk.xfconf
+            .borrow_mut()
+            .insert("xsettings /Net/ThemeName".into(), "Greybird".into());
         let before = desk.state();
         let run = |a: &[String], _: Option<u64>| desk.run(a);
         let no = |_: &str| false;
         let no_spawn = |_: &[String]| {};
-        let ctx = Ctx { install: true, steamos: false, privileged: None, run: &run, have: &no, spawn: &no_spawn, wayland: false, sync_env: &crate::install_plan::no_sync_env };
-        let cmd = |a: &[&str]| Cmd { argv: v(a), timeout: None };
+        let ctx = Ctx {
+            install: true,
+            steamos: false,
+            privileged: None,
+            run: &run,
+            have: &no,
+            spawn: &no_spawn,
+            wayland: false,
+            sync_env: &crate::install_plan::no_sync_env,
+        };
+        let cmd = |a: &[&str]| Cmd {
+            argv: v(a),
+            timeout: None,
+        };
         let press = |theme: &str| {
             let q = format!("'{theme}'");
             let steps: Vec<Step> = vec![
@@ -2409,49 +3121,138 @@ mod tests {
                 ApplyStep::BestEffort(cmd(&["gsettings", "set", "org.a", "gtk-theme", &q])).into(),
                 // No schema — the write failed, nothing to capture.
                 ApplyStep::BestEffort(cmd(&["gsettings", "set", "org.nope", "k", &q])).into(),
-                ExtStep::Run { argv: v(&["dconf", "write", "/org/mate/marco/general/theme", &q]), timeout_secs: None }.into(),
-                ApplyStep::IfOk(cmd(&["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-s", theme])).into(),
-                ApplyStep::IfOk(cmd(&["xfconf-query", "-c", "xsettings", "-p", "/Net/IconThemeName", "-n", "-t", "string", "-s", theme])).into(),
+                ExtStep::Run {
+                    argv: v(&["dconf", "write", "/org/mate/marco/general/theme", &q]),
+                    timeout_secs: None,
+                }
+                .into(),
+                ApplyStep::IfOk(cmd(&[
+                    "xfconf-query",
+                    "-c",
+                    "xsettings",
+                    "-p",
+                    "/Net/ThemeName",
+                    "-s",
+                    theme,
+                ]))
+                .into(),
+                ApplyStep::IfOk(cmd(&[
+                    "xfconf-query",
+                    "-c",
+                    "xsettings",
+                    "-p",
+                    "/Net/IconThemeName",
+                    "-n",
+                    "-t",
+                    "string",
+                    "-s",
+                    theme,
+                ]))
+                .into(),
             ];
             let mut undo = Undo::new().keeping_values();
-            let report = exec_undoable(&steps, &mut Vec::new(), &ctx, &mut undo).expect("нажатие удалось");
+            let report =
+                exec_undoable(&steps, &mut Vec::new(), &ctx, &mut undo).expect("нажатие удалось");
             assert!(report.apply.ok);
             let values = undo.take_values();
             let snap = applied_snapshot_dir(&rexon, "gtk");
             let touched = undo.keep_into(&snap, 1);
             assert!(touched.is_empty());
-            let rec = Applied { section: "gtk".into(), theme: theme.into(), item: None, applied_at: None, snapshot: s(&snap), files: Vec::new() };
-            record_applied_values_at(&rexon, rec, values.into_iter().map(AppliedValue::from).collect()).unwrap();
+            let rec = Applied {
+                section: "gtk".into(),
+                theme: theme.into(),
+                item: None,
+                applied_at: None,
+                snapshot: s(&snap),
+                files: Vec::new(),
+            };
+            record_applied_values_at(
+                &rexon,
+                rec,
+                values.into_iter().map(AppliedValue::from).collect(),
+            )
+            .unwrap();
         };
         press("First");
         press("Second");
         assert_eq!(desk.gsettings.borrow()["org.a gtk-theme"], "'Second'");
         let j = view_at(&rexon);
         assert_eq!(j.applied["gtk"].theme, "Second");
-        let got: Vec<(String, Vec<String>)> = j.applied_values["gtk"].iter().map(|v| (v.key.clone(), v.restore.clone())).collect();
+        let got: Vec<(String, Vec<String>)> = j.applied_values["gtk"]
+            .iter()
+            .map(|v| (v.key.clone(), v.restore.clone()))
+            .collect();
         assert_eq!(
             got,
             [
-                ("gsettings org.a gtk-theme".to_string(), v(&["gsettings", "set", "org.a", "gtk-theme", "'Old'"])),
-                ("gsettings org.a icon-theme".to_string(), v(&["gsettings", "reset", "org.a", "icon-theme"])),
-                ("dconf /org/mate/marco/general/theme".to_string(), v(&["dconf", "reset", "/org/mate/marco/general/theme"])),
-                ("xfconf xsettings /Net/ThemeName".to_string(), v(&["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-s", "Greybird"])),
-                ("xfconf xsettings /Net/IconThemeName".to_string(), v(&["xfconf-query", "-c", "xsettings", "-p", "/Net/IconThemeName", "-r"])),
+                (
+                    "gsettings org.a gtk-theme".to_string(),
+                    v(&["gsettings", "set", "org.a", "gtk-theme", "'Old'"])
+                ),
+                (
+                    "gsettings org.a icon-theme".to_string(),
+                    v(&["gsettings", "reset", "org.a", "icon-theme"])
+                ),
+                (
+                    "dconf /org/mate/marco/general/theme".to_string(),
+                    v(&["dconf", "reset", "/org/mate/marco/general/theme"])
+                ),
+                (
+                    "xfconf xsettings /Net/ThemeName".to_string(),
+                    v(&[
+                        "xfconf-query",
+                        "-c",
+                        "xsettings",
+                        "-p",
+                        "/Net/ThemeName",
+                        "-s",
+                        "Greybird"
+                    ])
+                ),
+                (
+                    "xfconf xsettings /Net/IconThemeName".to_string(),
+                    v(&[
+                        "xfconf-query",
+                        "-c",
+                        "xsettings",
+                        "-p",
+                        "/Net/IconThemeName",
+                        "-r"
+                    ])
+                ),
             ],
             "прежние значения не те или не по разу"
         );
 
         // A restore that failed — the record and the values stay.
-        let refuse = |_: &[String], _: Option<u64>| crate::utils::RunReport { returncode: Some(1), ..Default::default() };
-        let left = revert_applied_with(&rexon, "gtk", &|_| false, &refuse).unwrap().unwrap();
+        let refuse = |_: &[String], _: Option<u64>| crate::utils::RunReport {
+            returncode: Some(1),
+            ..Default::default()
+        };
+        let left = revert_applied_with(&rexon, "gtk", &|_| false, &refuse)
+            .unwrap()
+            .unwrap();
         assert_eq!(left.len(), 5, "{left:?}");
         assert!(view_at(&rexon).applied_values.contains_key("gtk"));
 
-        assert_eq!(revert_applied_with(&rexon, "gtk", &|_| false, &run).unwrap(), Some(Vec::new()));
-        assert_eq!(desk.state(), before, "«вернуть как было» не вернуло значения стола");
+        assert_eq!(
+            revert_applied_with(&rexon, "gtk", &|_| false, &run).unwrap(),
+            Some(Vec::new())
+        );
+        assert_eq!(
+            desk.state(),
+            before,
+            "«вернуть как было» не вернуло значения стола"
+        );
         let j = view_at(&rexon);
-        assert!(j.applied.is_empty() && j.applied_values.is_empty(), "запись осталась после возврата");
-        assert_eq!(revert_applied_with(&rexon, "gtk", &|_| false, &run).unwrap(), None);
+        assert!(
+            j.applied.is_empty() && j.applied_values.is_empty(),
+            "запись осталась после возврата"
+        );
+        assert_eq!(
+            revert_applied_with(&rexon, "gtk", &|_| false, &run).unwrap(),
+            None
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -2463,6 +3264,8 @@ mod tests {
         let j: Journal = serde_json::from_str(old).unwrap();
         assert_eq!(j.applied["icons"].files.len(), 1);
         assert!(j.applied_values.is_empty());
-        assert!(!serde_json::to_string(&j).unwrap().contains("applied_values"));
+        assert!(!serde_json::to_string(&j)
+            .unwrap()
+            .contains("applied_values"));
     }
 }

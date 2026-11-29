@@ -30,8 +30,8 @@
 mod i18n_pin;
 
 use rexon_core::distro_compat::{
-    get_regional_distros, get_supported_regional_distros, get_supported_russian_distros,
-    Detector, DistroCompat, PkgFamily, ALT_DE_PACKAGES, DISTRO_INFO, ROSA_BRANDING_PACKAGES,
+    get_regional_distros, get_supported_regional_distros, get_supported_russian_distros, Detector,
+    DistroCompat, PkgFamily, ALT_DE_PACKAGES, DISTRO_INFO, ROSA_BRANDING_PACKAGES,
     ROSA_DE_PACKAGES,
 };
 use serde_json::{json, Map, Value};
@@ -65,13 +65,21 @@ fn tables_match_python() {
     for (id, pkgs) in ALT_DE_PACKAGES {
         alt.insert((*id).to_string(), serde_json::to_value(pkgs).unwrap());
     }
-    assert_eq!(Value::Object(alt), tables["alt_de_packages"], "ALT_DE_PACKAGES");
+    assert_eq!(
+        Value::Object(alt),
+        tables["alt_de_packages"],
+        "ALT_DE_PACKAGES"
+    );
 
     let mut rosa = Map::new();
     for (id, pkgs) in ROSA_DE_PACKAGES {
         rosa.insert((*id).to_string(), serde_json::to_value(pkgs).unwrap());
     }
-    assert_eq!(Value::Object(rosa), tables["rosa_de_packages"], "ROSA_DE_PACKAGES");
+    assert_eq!(
+        Value::Object(rosa),
+        tables["rosa_de_packages"],
+        "ROSA_DE_PACKAGES"
+    );
 
     // ROSA_BRANDING_PACKAGES: id → [packages].
     let mut branding = Map::new();
@@ -88,7 +96,11 @@ fn tables_match_python() {
     let di_order: Vec<&str> = DISTRO_INFO.iter().map(|(k, _)| *k).collect();
     let alt_order: Vec<&str> = ALT_DE_PACKAGES.iter().map(|(k, _)| *k).collect();
     let rosa_order: Vec<&str> = ROSA_DE_PACKAGES.iter().map(|(k, _)| *k).collect();
-    assert_eq!(json!(di_order), tables["distro_info_order"], "distro_info order");
+    assert_eq!(
+        json!(di_order),
+        tables["distro_info_order"],
+        "distro_info order"
+    );
     assert_eq!(json!(alt_order), tables["alt_order"], "alt order");
     assert_eq!(json!(rosa_order), tables["rosa_order"], "rosa order");
 }
@@ -154,9 +166,17 @@ fn cases_match_python() {
             exp["is_russian_distro"],
             "{label}: is_russian_distro"
         );
-        assert_eq!(json!(c.distro_name()), exp["distro_name"], "{label}: distro_name");
+        assert_eq!(
+            json!(c.distro_name()),
+            exp["distro_name"],
+            "{label}: distro_name"
+        );
         assert_eq!(json!(c.is_known()), exp["is_known"], "{label}: is_known");
-        assert_eq!(json!(c.has_de_repos()), exp["has_de_repos"], "{label}: has_de_repos");
+        assert_eq!(
+            json!(c.has_de_repos()),
+            exp["has_de_repos"],
+            "{label}: has_de_repos"
+        );
         assert_eq!(
             serde_json::to_value(c.get_info()).unwrap(),
             exp["get_info"],
@@ -209,7 +229,10 @@ fn side_effect_pure_parts() {
     assert!(!is_apt_rpm(true, false, false));
 
     // detect_alt_variant_from: check priority as in Python (top to bottom).
-    assert_eq!(detect_alt_variant_from("NAME=\"ALT Workstation\""), "workstation");
+    assert_eq!(
+        detect_alt_variant_from("NAME=\"ALT Workstation\""),
+        "workstation"
+    );
     assert_eq!(detect_alt_variant_from("Рабочая станция"), "workstation");
     assert_eq!(detect_alt_variant_from("ALT Education 10"), "education");
     assert_eq!(detect_alt_variant_from("Образование"), "education");
@@ -224,7 +247,10 @@ fn side_effect_pure_parts() {
     // zps_enabled_from: a kernel module OR the config.
     assert!(zps_enabled_from(Some("... digsig_verif ..."), None));
     assert!(zps_enabled_from(None, Some("DIGSIG_ELF_MODE=1")));
-    assert!(!zps_enabled_from(Some("no such module"), Some("DIGSIG_ELF_MODE=0")));
+    assert!(!zps_enabled_from(
+        Some("no such module"),
+        Some("DIGSIG_ELF_MODE=0")
+    ));
     assert!(!zps_enabled_from(None, None));
 }
 
@@ -232,7 +258,10 @@ fn side_effect_pure_parts() {
 /// to the buyer: what works and which desktops are installed as images (since 25.10.2026),
 /// without dates and without commands.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn steamos_texts_in_russian_catalog() {
     use rexon_core::distro_compat as dc;
     let po = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../po/ru.po");
@@ -247,7 +276,11 @@ fn steamos_texts_in_russian_catalog() {
     assert!(status.success(), "msgfmt отверг {}", po.display());
     let ru = rexon_core::i18n::Catalog::load(&out).expect("каталог читается");
     let _ = std::fs::remove_file(&out);
-    let t = |msgid: &str| ru.get(None, msgid).unwrap_or_else(|| panic!("нет перевода «{msgid}»")).to_string();
+    let t = |msgid: &str| {
+        ru.get(None, msgid)
+            .unwrap_or_else(|| panic!("нет перевода «{msgid}»"))
+            .to_string()
+    };
 
     assert_eq!(
         t(dc::STEAMOS_SUMMARY_WORKS),
@@ -267,14 +300,20 @@ fn steamos_texts_in_russian_catalog() {
     .collect::<Vec<_>>()
     .join(" ");
     for banned in ["steamos-readonly", "pacman", "readonly", "скоро"] {
-        assert!(!everything.contains(banned), "«{banned}» в тексте для покупателя: {everything}");
+        assert!(
+            !everything.contains(banned),
+            "«{banned}» в тексте для покупателя: {everything}"
+        );
     }
 }
 
 /// Warnings and the badge in Russian — word for word what was captured from Python
 /// before switching to the translation catalog.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn warnings_in_russian_as_before() {
     let before: Value =
         serde_json::from_str(include_str!("golden/distro_compat_ru_before.json")).unwrap();
@@ -283,7 +322,9 @@ fn warnings_in_russian_as_before() {
     let mut seen = 0;
     for case in fx["cases"].as_array().expect("cases[]") {
         let label = case["label"].as_str().unwrap();
-        let Some(want) = before.get(label) else { continue };
+        let Some(want) = before.get(label) else {
+            continue;
+        };
         let d = &case["detector"];
         let c = DistroCompat::new(Detector {
             distro_id: d["distro_id"].as_str().unwrap().to_string(),
@@ -293,7 +334,11 @@ fn warnings_in_russian_as_before() {
             name: d["name"].as_str().unwrap().to_string(),
         });
         let zps = case["zps"].as_bool().unwrap();
-        assert_eq!(json!(c.get_warnings(zps)), want["get_warnings"], "{label}: get_warnings");
+        assert_eq!(
+            json!(c.get_warnings(zps)),
+            want["get_warnings"],
+            "{label}: get_warnings"
+        );
         assert_eq!(
             json!(c.get_compatibility_badge()),
             want["get_compatibility_badge"],
@@ -301,5 +346,9 @@ fn warnings_in_russian_as_before() {
         );
         seen += 1;
     }
-    assert_eq!(seen, before.as_object().unwrap().len(), "не все случаи сверены");
+    assert_eq!(
+        seen,
+        before.as_object().unwrap().len(),
+        "не все случаи сверены"
+    );
 }

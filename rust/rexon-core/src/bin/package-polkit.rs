@@ -122,8 +122,8 @@ mod tests {
 
     /// The package's install step (`scripts/package-build`, called by the PKGBUILD).
     fn pkgbuild() -> String {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../scripts/package-build");
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/package-build");
         std::fs::read_to_string(path).expect("scripts/package-build читается")
     }
 
@@ -186,7 +186,10 @@ mod tests {
         )));
         assert!(xml.contains(inst::SYSTEM_INSTALL_ACTION));
         // The manual installation form has not moved.
-        assert_eq!(inst::system_policy_xml(), inst::system_policy_xml_for(inst::SYSTEM_HELPER_PATH));
+        assert_eq!(
+            inst::system_policy_xml(),
+            inst::system_policy_xml_for(inst::SYSTEM_HELPER_PATH)
+        );
         assert_eq!(
             inst::SYSTEM_HELPER_PATH,
             plan::helper_path_in(plan::HELPER_DIR_SYSTEM, inst::SYSTEM_HELPER_NAME)
@@ -200,7 +203,10 @@ mod tests {
     #[test]
     fn package_ships_privilege_session_helper() {
         assert!(super::BINARY_HELPERS.contains(&"session"));
-        assert!(!super::HELPERS.contains(&"session"), "тело сеанса не печатается: это бинарь");
+        assert!(
+            !super::HELPERS.contains(&"session"),
+            "тело сеанса не печатается: это бинарь"
+        );
         let path = plan::helper_path_in(plan::HELPER_DIR_PACKAGE, plan::SESSION_HELPER_NAME);
         assert_eq!(path, "/usr/lib/rexon-priv-helper");
         assert!(rexon_core::privilege::client::helper_candidates()
@@ -210,11 +216,19 @@ mod tests {
             "<annotate key=\"org.freedesktop.policykit.exec.path\">{path}</annotate>"
         )));
         assert!(xml.contains(plan::SESSION_ACTION));
-        assert_eq!(plan::session_policy_xml(), plan::session_policy_xml_for(plan::SESSION_HELPER_PATH));
+        assert_eq!(
+            plan::session_policy_xml(),
+            plan::session_policy_xml_for(plan::SESSION_HELPER_PATH)
+        );
         let src = pkgbuild();
-        let block = &src[src.find("package-polkit\" --list-binaries)").expect("цикл бинарей")..];
+        let block = &src[src
+            .find("package-polkit\" --list-binaries)")
+            .expect("цикл бинарей")..];
         let block = &block[..block.find("done").expect("конец цикла")];
-        assert!(block.contains("install -Dm755 \"$rel/${path##*/}\" \"$pkgdir$path\""), "{block}");
+        assert!(
+            block.contains("install -Dm755 \"$rel/${path##*/}\" \"$pkgdir$path\""),
+            "{block}"
+        );
         assert!(block.contains("--policy-path \"$who\""), "{block}");
         assert!(block.contains("--policy \"$who\""), "{block}");
     }

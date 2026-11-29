@@ -267,9 +267,14 @@ impl WorkDir {
         let st = fstat(fd.as_fd())?;
         // SAFETY: geteuid has no preconditions.
         let euid = unsafe { libc::geteuid() };
-        if st.st_mode & libc::S_IFMT != libc::S_IFDIR || st.st_uid != euid || st.st_mode & 0o7777 != 0o700 {
+        if st.st_mode & libc::S_IFMT != libc::S_IFDIR
+            || st.st_uid != euid
+            || st.st_mode & 0o7777 != 0o700
+        {
             let _ = std::fs::remove_dir(&path);
-            return Err(io::Error::other("the working directory is not 0700 or not ours"));
+            return Err(io::Error::other(
+                "the working directory is not 0700 or not ours",
+            ));
         }
         Ok(Self { path, fd })
     }
@@ -365,7 +370,10 @@ fn openat2(dir: BorrowedFd<'_>, path: &str, flags: libc::c_int, mode: u32) -> Re
             Some(libc::ELOOP) | Some(libc::EXDEV) => return Err(UnpackError::Escape(clip(path))),
             Some(libc::EEXIST) => return Err(UnpackError::Duplicate(clip(path))),
             Some(libc::ENOENT) | Some(libc::ENOTDIR) => {
-                return Err(UnpackError::Malformed(format!("no directory for {}", clip(path))))
+                return Err(UnpackError::Malformed(format!(
+                    "no directory for {}",
+                    clip(path)
+                )))
             }
             _ => return Err(err.into()),
         }
@@ -404,7 +412,12 @@ pub fn receive_file(src: BorrowedFd<'_>, work: &WorkDir, name: &str, max: u64) -
     if name.is_empty() || name.contains('/') || name == "." || name == ".." {
         return Err(UnpackError::BadName(clip(name)));
     }
-    let out = openat2(work.as_fd(), name, libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL, 0o600)?;
+    let out = openat2(
+        work.as_fd(),
+        name,
+        libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL,
+        0o600,
+    )?;
     let mut out = File::from(out);
     let mut buf = vec![0u8; 256 * 1024];
     let mut off: u64 = 0;
@@ -413,7 +426,12 @@ pub fn receive_file(src: BorrowedFd<'_>, work: &WorkDir, name: &str, max: u64) -
         // us and is not moved by the window.
         // SAFETY: a live buffer, the length is its own.
         let n = unsafe {
-            libc::pread(src.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len(), off as libc::off_t)
+            libc::pread(
+                src.as_raw_fd(),
+                buf.as_mut_ptr().cast(),
+                buf.len(),
+                off as libc::off_t,
+            )
         };
         if n < 0 {
             let err = io::Error::last_os_error();
@@ -443,9 +461,18 @@ pub fn receive_file(src: BorrowedFd<'_>, work: &WorkDir, name: &str, max: u64) -
 /// A file or directory root can trust as its own: owned by root, the group and
 /// others cannot write; a file is regular (`want_dir` — a directory). `what` —
 /// for the log.
-pub fn check_root_stat(mode: libc::mode_t, uid: libc::uid_t, want_dir: bool, what: &str) -> Res<()> {
+pub fn check_root_stat(
+    mode: libc::mode_t,
+    uid: libc::uid_t,
+    want_dir: bool,
+    what: &str,
+) -> Res<()> {
     let kind = mode & libc::S_IFMT;
-    let want = if want_dir { libc::S_IFDIR } else { libc::S_IFREG };
+    let want = if want_dir {
+        libc::S_IFDIR
+    } else {
+        libc::S_IFREG
+    };
     if kind != want {
         return Err(UnpackError::NotRegular(file_kind(mode)));
     }
@@ -463,8 +490,14 @@ pub fn check_root_stat(mode: libc::mode_t, uid: libc::uid_t, want_dir: bool, wha
 /// [`check_root_stat`]; the file is no larger than [`MAX_PACKAGE_BYTES`]. Then
 /// the helper works with a copy via this fd.
 pub fn open_root_file(dir: &str, name: &str) -> Res<OwnedFd> {
-    let rel = dir.strip_prefix('/').ok_or_else(|| UnpackError::Absolute(clip(dir)))?;
-    if rel.is_empty() || rel.split('/').any(|s| s.is_empty() || s == "." || s == "..") {
+    let rel = dir
+        .strip_prefix('/')
+        .ok_or_else(|| UnpackError::Absolute(clip(dir)))?;
+    if rel.is_empty()
+        || rel
+            .split('/')
+            .any(|s| s.is_empty() || s == "." || s == "..")
+    {
         return Err(UnpackError::BadName(clip(dir)));
     }
     if name.is_empty() || name.contains('/') || name == "." || name == ".." {
@@ -539,7 +572,11 @@ fn field_str(b: &[u8]) -> &[u8] {
 }
 
 fn parse_octal(b: &[u8], what: &str) -> Res<u64> {
-    let t: Vec<u8> = field_str(b).iter().copied().filter(|&c| c != b' ').collect();
+    let t: Vec<u8> = field_str(b)
+        .iter()
+        .copied()
+        .filter(|&c| c != b' ')
+        .collect();
     if t.is_empty() {
         return Ok(0);
     }
@@ -553,7 +590,13 @@ fn parse_octal(b: &[u8], what: &str) -> Res<u64> {
 fn checksum(h: &[u8; BLOCK]) -> u64 {
     h.iter()
         .enumerate()
-        .map(|(i, &c)| if (148..156).contains(&i) { b' ' as u64 } else { c as u64 })
+        .map(|(i, &c)| {
+            if (148..156).contains(&i) {
+                b' ' as u64
+            } else {
+                c as u64
+            }
+        })
         .sum()
 }
 
@@ -596,7 +639,11 @@ fn entry_segments<'a>(name: &'a str, is_dir: bool, max_depth: usize) -> Res<Opti
     }
     let mut rel = name.strip_prefix("./").unwrap_or(name);
     if rel.is_empty() || rel == "." {
-        return if is_dir { Ok(None) } else { Err(UnpackError::BadName(clip(name))) };
+        return if is_dir {
+            Ok(None)
+        } else {
+            Err(UnpackError::BadName(clip(name)))
+        };
     }
     if let Some(r) = rel.strip_suffix('/') {
         if !is_dir {
@@ -620,7 +667,11 @@ fn entry_segments<'a>(name: &'a str, is_dir: bool, max_depth: usize) -> Res<Opti
 /// Open the parent directory of an entry under `dest` (`openat2`, without symlinks).
 fn open_parent(dest: BorrowedFd<'_>, segs: &[&str]) -> Res<OwnedFd> {
     let parent = segs[..segs.len() - 1].join("/");
-    let path = if parent.is_empty() { "." } else { parent.as_str() };
+    let path = if parent.is_empty() {
+        "."
+    } else {
+        parent.as_str()
+    };
     openat2(dest, path, libc::O_PATH | libc::O_DIRECTORY, 0)
 }
 
@@ -636,7 +687,12 @@ fn mkdir_beneath(dest: BorrowedFd<'_>, segs: &[&str], full: &str) -> Res<()> {
         });
     }
     // The mode is taken from the descriptor of the directory just created, not from the path.
-    let dir = openat2(parent.as_fd(), segs[segs.len() - 1], libc::O_RDONLY | libc::O_DIRECTORY, 0)?;
+    let dir = openat2(
+        parent.as_fd(),
+        segs[segs.len() - 1],
+        libc::O_RDONLY | libc::O_DIRECTORY,
+        0,
+    )?;
     // SAFETY: a live fd.
     if unsafe { libc::fchmod(dir.as_raw_fd(), 0o755) } != 0 {
         return Err(io::Error::last_os_error().into());
@@ -666,7 +722,9 @@ pub fn unpack_tar_into(
             // End: a second zero block is mandatory (otherwise the archive is truncated).
             read_block(archive, &mut block)?;
             if block.iter().any(|&c| c != 0) {
-                return Err(UnpackError::Malformed("data after the end of the archive".into()));
+                return Err(UnpackError::Malformed(
+                    "data after the end of the archive".into(),
+                ));
             }
             return Ok(entries);
         };
@@ -680,7 +738,11 @@ pub fn unpack_tar_into(
             b'1' | b'2' => return Err(UnpackError::Link(clip(name))),
             b'3' | b'4' | b'6' => return Err(UnpackError::Special(clip(name))),
             t => {
-                return Err(UnpackError::Unsupported(format!("{} (type {:?})", clip(name), t as char)))
+                return Err(UnpackError::Unsupported(format!(
+                    "{} (type {:?})",
+                    clip(name),
+                    t as char
+                )))
             }
         }
         if h.mode & 0o6000 != 0 {
@@ -690,7 +752,10 @@ pub fn unpack_tar_into(
         let segs = entry_segments(name, is_dir, limits.max_depth)?;
         if is_dir {
             if h.size != 0 {
-                return Err(UnpackError::Malformed(format!("directory with data: {}", clip(name))));
+                return Err(UnpackError::Malformed(format!(
+                    "directory with data: {}",
+                    clip(name)
+                )));
             }
             if let Some(segs) = segs {
                 mkdir_beneath(dest, &segs, name)?;
@@ -714,7 +779,10 @@ pub fn unpack_tar_into(
         let mut out = File::from(out);
         let copied = io::copy(&mut archive.by_ref().take(h.size), &mut out)?;
         if copied != h.size {
-            return Err(UnpackError::Malformed(format!("data cut off: {}", clip(name))));
+            return Err(UnpackError::Malformed(format!(
+                "data cut off: {}",
+                clip(name)
+            )));
         }
         let mode = if h.mode & 0o111 != 0 { 0o755 } else { 0o644 };
         // SAFETY: a live fd.
@@ -793,8 +861,11 @@ pub fn receive_system_theme(
 ) -> Res<PathBuf> {
     validate::check_item_name(theme)?;
     let plymouth = kind == SystemThemeKind::Plymouth;
-    let check: fn(&str) -> Result<(), Refusal> =
-        if plymouth { validate::check_theme_file_not_code } else { no_check };
+    let check: fn(&str) -> Result<(), Refusal> = if plymouth {
+        validate::check_theme_file_not_code
+    } else {
+        no_check
+    };
     let tree = receive_tree(src, work, Limits::TREE, &check)?;
     let kind_str = if plymouth { "plymouth" } else { "sddm" };
     if let Some(p) = crate::installer::system_theme_problem(kind_str, &tree, Some(theme)) {
@@ -804,7 +875,9 @@ pub fn receive_system_theme(
         let main = format!("{theme}.plymouth");
         let st = std::fs::symlink_metadata(tree.join(&main));
         if !st.map(|m| m.file_type().is_file()).unwrap_or(false) {
-            return Err(UnpackError::Theme(crate::installer::SystemThemeProblem::BootSplashCode(main)));
+            return Err(UnpackError::Theme(
+                crate::installer::SystemThemeProblem::BootSplashCode(main),
+            ));
         }
     }
     Ok(tree)
@@ -816,7 +889,13 @@ pub fn receive_system_theme(
 
 /// A ustar header. `name` — up to 255 bytes (100 of name + 155 of prefix split
 /// at a `/`), otherwise an error.
-fn ustar_header(name: &str, typeflag: u8, mode: u32, size: u64, linkname: &str) -> io::Result<[u8; BLOCK]> {
+fn ustar_header(
+    name: &str,
+    typeflag: u8,
+    mode: u32,
+    size: u64,
+    linkname: &str,
+) -> io::Result<[u8; BLOCK]> {
     let mut h = [0u8; BLOCK];
     let nb = name.as_bytes();
     let (prefix, base): (&[u8], &[u8]) = if nb.len() <= 100 {
@@ -825,21 +904,34 @@ fn ustar_header(name: &str, typeflag: u8, mode: u32, size: u64, linkname: &str) 
         let cut = nb
             .iter()
             .enumerate()
-            .filter(|&(i, &c)| c == b'/' && i <= 155 && nb.len() - i - 1 <= 100 && nb.len() - i - 1 > 0)
+            .filter(|&(i, &c)| {
+                c == b'/' && i <= 155 && nb.len() - i - 1 <= 100 && nb.len() - i - 1 > 0
+            })
             .map(|(i, _)| i)
             .next_back()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, format!("name longer than ustar allows: {name}")))?;
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("name longer than ustar allows: {name}"),
+                )
+            })?;
         (&nb[..cut], &nb[cut + 1..])
     };
     if linkname.len() > 100 {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "link longer than ustar allows"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "link longer than ustar allows",
+        ));
     }
     h[..base.len()].copy_from_slice(base);
     h[100..108].copy_from_slice(format!("{mode:07o}\0").as_bytes());
     h[108..116].copy_from_slice(b"0000000\0");
     h[116..124].copy_from_slice(b"0000000\0");
     if size >= 8u64.pow(11) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "file exceeds the ustar limit"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "file exceeds the ustar limit",
+        ));
     }
     h[124..136].copy_from_slice(format!("{size:011o}\0").as_bytes());
     h[136..148].copy_from_slice(b"00000000000\0");
@@ -860,19 +952,27 @@ fn ustar_header(name: &str, typeflag: u8, mode: u32, size: u64, linkname: &str) 
 /// order by name: the same directory gives the same bytes.
 pub fn pack_tree(dir: &Path, out: &mut impl Write) -> io::Result<()> {
     fn walk(root: &Path, rel: &str, out: &mut dyn Write) -> io::Result<()> {
-        let abs = if rel.is_empty() { root.to_path_buf() } else { root.join(rel) };
+        let abs = if rel.is_empty() {
+            root.to_path_buf()
+        } else {
+            root.join(rel)
+        };
         let mut names: Vec<String> = std::fs::read_dir(&abs)?
             .map(|e| {
                 e.and_then(|e| {
-                    e.file_name()
-                        .into_string()
-                        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "name is not UTF-8"))
+                    e.file_name().into_string().map_err(|_| {
+                        io::Error::new(io::ErrorKind::InvalidData, "name is not UTF-8")
+                    })
                 })
             })
             .collect::<io::Result<_>>()?;
         names.sort();
         for n in names {
-            let r = if rel.is_empty() { n.clone() } else { format!("{rel}/{n}") };
+            let r = if rel.is_empty() {
+                n.clone()
+            } else {
+                format!("{rel}/{n}")
+            };
             let md = std::fs::symlink_metadata(root.join(&r))?;
             let ft = md.file_type();
             if ft.is_dir() {
@@ -880,13 +980,20 @@ pub fn pack_tree(dir: &Path, out: &mut impl Write) -> io::Result<()> {
                 walk(root, &r, out)?;
             } else if ft.is_file() {
                 use std::os::unix::fs::PermissionsExt;
-                let mode = if md.permissions().mode() & 0o111 != 0 { 0o755 } else { 0o644 };
+                let mode = if md.permissions().mode() & 0o111 != 0 {
+                    0o755
+                } else {
+                    0o644
+                };
                 let mut f = File::open(root.join(&r))?;
                 let size = md.len();
                 out.write_all(&ustar_header(&r, b'0', mode, size, "")?)?;
                 let copied = io::copy(&mut (&mut f).take(size), out)?;
                 if copied != size {
-                    return Err(io::Error::new(io::ErrorKind::UnexpectedEof, format!("file changed: {r}")));
+                    return Err(io::Error::new(
+                        io::ErrorKind::UnexpectedEof,
+                        format!("file changed: {r}"),
+                    ));
                 }
                 let pad = (BLOCK - (size as usize % BLOCK)) % BLOCK;
                 out.write_all(&[0u8; BLOCK][..pad])?;
@@ -934,7 +1041,11 @@ mod tests {
     }
 
     fn small() -> Limits {
-        Limits { max_total: 64 * 1024, max_entries: 16, max_depth: 4 }
+        Limits {
+            max_total: 64 * 1024,
+            max_entries: 16,
+            max_depth: 4,
+        }
     }
 
     /// Build an archive from entries (name, type, mode, data, link).
@@ -970,7 +1081,9 @@ mod tests {
         assert!(fd >= 0);
         // SAFETY: a new fd.
         let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-        File::from(fd.try_clone().unwrap()).write_all(bytes).unwrap();
+        File::from(fd.try_clone().unwrap())
+            .write_all(bytes)
+            .unwrap();
         fd
     }
 
@@ -993,20 +1106,44 @@ mod tests {
         let src = WorkDir::create(&base()).unwrap();
         let s = src.path();
         std::fs::create_dir_all(s.join("images/sub")).unwrap();
-        std::fs::write(s.join("neon.plymouth"), b"[Plymouth Theme]\nModuleName=script\n").unwrap();
+        std::fs::write(
+            s.join("neon.plymouth"),
+            b"[Plymouth Theme]\nModuleName=script\n",
+        )
+        .unwrap();
         std::fs::write(s.join("images/sub/a.png"), vec![7u8; 1500]).unwrap();
         std::fs::write(s.join("run.sh"), b"#!/bin/sh\n").unwrap();
         std::fs::set_permissions(s.join("run.sh"), std::fs::Permissions::from_mode(0o775)).unwrap();
-        std::fs::set_permissions(s.join("neon.plymouth"), std::fs::Permissions::from_mode(0o666)).unwrap();
+        std::fs::set_permissions(
+            s.join("neon.plymouth"),
+            std::fs::Permissions::from_mode(0o666),
+        )
+        .unwrap();
         let fd = pack_tree_memfd(s).unwrap();
         let work = WorkDir::create(&base()).unwrap();
         let tree = receive_tree(fd.as_fd(), &work, small(), &|_| Ok(())).unwrap();
-        assert_eq!(std::fs::read(tree.join("images/sub/a.png")).unwrap(), vec![7u8; 1500]);
-        let mode = |p: &str| std::fs::metadata(tree.join(p)).unwrap().permissions().mode() & 0o7777;
+        assert_eq!(
+            std::fs::read(tree.join("images/sub/a.png")).unwrap(),
+            vec![7u8; 1500]
+        );
+        let mode = |p: &str| {
+            std::fs::metadata(tree.join(p))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o7777
+        };
         assert_eq!(mode("run.sh"), 0o755);
-        assert_eq!(mode("neon.plymouth"), 0o644, "write access for others is removed");
+        assert_eq!(
+            mode("neon.plymouth"),
+            0o644,
+            "write access for others is removed"
+        );
         assert_eq!(mode("images"), 0o755);
-        assert!(!work.path().join("bundle.tar").exists(), "the archive copy is removed");
+        assert!(
+            !work.path().join("bundle.tar").exists(),
+            "the archive copy is removed"
+        );
         // The same directory — the same bytes.
         let (mut a, mut b) = (Vec::new(), Vec::new());
         pack_tree(s, &mut a).unwrap();
@@ -1025,7 +1162,9 @@ mod tests {
     #[test]
     fn bomb_total_size_refused_before_write() {
         // One file "declares" more than the limit — refusal by the header.
-        let mut v = ustar_header("big", b'0', 0o644, 1024 * 1024, "").unwrap().to_vec();
+        let mut v = ustar_header("big", b'0', 0o644, 1024 * 1024, "")
+            .unwrap()
+            .to_vec();
         v.extend_from_slice(&[0u8; 4 * BLOCK]);
         let (work, r) = unpack(&v, small());
         assert!(matches!(r, Err(UnpackError::TooLarge(_))), "{r:?}");
@@ -1058,7 +1197,10 @@ mod tests {
     fn links_refused() {
         let (_w, r) = unpack(&tar(&[("evil", b'2', 0o777, b"", "/etc/passwd")]), small());
         assert!(matches!(r, Err(UnpackError::Link(_))), "symlink: {r:?}");
-        let (_w, r) = unpack(&tar(&[file_e("a", b"x"), ("b", b'1', 0o644, b"", "a")]), small());
+        let (_w, r) = unpack(
+            &tar(&[file_e("a", b"x"), ("b", b'1', 0o644, b"", "a")]),
+            small(),
+        );
         assert!(matches!(r, Err(UnpackError::Link(_))), "hard link: {r:?}");
     }
 
@@ -1082,11 +1224,19 @@ mod tests {
     fn devices_fifo_and_unknown_types_refused() {
         for t in [b'3', b'4', b'6'] {
             let (_w, r) = unpack(&tar(&[("dev", t, 0o644, b"", "")]), small());
-            assert!(matches!(r, Err(UnpackError::Special(_))), "{}: {r:?}", t as char);
+            assert!(
+                matches!(r, Err(UnpackError::Special(_))),
+                "{}: {r:?}",
+                t as char
+            );
         }
         for t in [b'x', b'g', b'L', b'K', b'7'] {
             let (_w, r) = unpack(&tar(&[("p", t, 0o644, b"", "")]), small());
-            assert!(matches!(r, Err(UnpackError::Unsupported(_))), "{}: {r:?}", t as char);
+            assert!(
+                matches!(r, Err(UnpackError::Unsupported(_))),
+                "{}: {r:?}",
+                t as char
+            );
         }
     }
 
@@ -1099,7 +1249,14 @@ mod tests {
         // sticky and write-for-all are not a refusal, they are stripped.
         let (w, r) = unpack(&tar(&[("x", b'0', 0o1777, b"x", "")]), small());
         r.unwrap();
-        assert_eq!(std::fs::metadata(w.path().join("x")).unwrap().permissions().mode() & 0o7777, 0o755);
+        assert_eq!(
+            std::fs::metadata(w.path().join("x"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o7777,
+            0o755
+        );
     }
 
     #[test]
@@ -1118,10 +1275,26 @@ mod tests {
         let work = WorkDir::create(&base()).unwrap();
         std::os::unix::fs::symlink(outside.path(), work.path().join("link")).unwrap();
         for n in ["link/x", "link"] {
-            let r = unpack_tar_into(&mut &tar(&[file_e(n, b"evil")])[..], work.as_fd(), small(), &|_| Ok(()));
-            assert!(matches!(r, Err(UnpackError::Escape(_)) | Err(UnpackError::Duplicate(_))), "{n}: {r:?}");
+            let r = unpack_tar_into(
+                &mut &tar(&[file_e(n, b"evil")])[..],
+                work.as_fd(),
+                small(),
+                &|_| Ok(()),
+            );
+            assert!(
+                matches!(
+                    r,
+                    Err(UnpackError::Escape(_)) | Err(UnpackError::Duplicate(_))
+                ),
+                "{n}: {r:?}"
+            );
         }
-        let r = unpack_tar_into(&mut &tar(&[dir_e("link/sub/")])[..], work.as_fd(), small(), &|_| Ok(()));
+        let r = unpack_tar_into(
+            &mut &tar(&[dir_e("link/sub/")])[..],
+            work.as_fd(),
+            small(),
+            &|_| Ok(()),
+        );
         assert!(matches!(r, Err(UnpackError::Escape(_))), "{r:?}");
         assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0);
     }
@@ -1136,11 +1309,17 @@ mod tests {
         // No end of the archive.
         let mut v = tar(&[file_e("a", b"x")]);
         v.truncate(v.len() - 2 * BLOCK);
-        assert!(matches!(unpack(&v, small()).1, Err(UnpackError::Malformed(_))));
+        assert!(matches!(
+            unpack(&v, small()).1,
+            Err(UnpackError::Malformed(_))
+        ));
         // A corrupted checksum.
         let mut v = tar(&[file_e("a", b"x")]);
         v[0] = b'b';
-        assert!(matches!(unpack(&v, small()).1, Err(UnpackError::Malformed(_))));
+        assert!(matches!(
+            unpack(&v, small()).1,
+            Err(UnpackError::Malformed(_))
+        ));
         // A GNU header instead of POSIX.
         let mut h = ustar_header("a", b'0', 0o644, 0, "").unwrap();
         h[257..265].copy_from_slice(b"ustar  \0");
@@ -1148,9 +1327,15 @@ mod tests {
         h[148..156].copy_from_slice(format!("{sum:06o}\0 ").as_bytes());
         let mut v = h.to_vec();
         v.extend_from_slice(&[0u8; 2 * BLOCK]);
-        assert!(matches!(unpack(&v, small()).1, Err(UnpackError::Malformed(_))));
+        assert!(matches!(
+            unpack(&v, small()).1,
+            Err(UnpackError::Malformed(_))
+        ));
         // A file without a parent directory.
-        assert!(matches!(unpack(&tar(&[file_e("no/x", b"1")]), small()).1, Err(UnpackError::Malformed(_))));
+        assert!(matches!(
+            unpack(&tar(&[file_e("no/x", b"1")]), small()).1,
+            Err(UnpackError::Malformed(_))
+        ));
     }
 
     #[test]
@@ -1171,17 +1356,29 @@ mod tests {
     fn receive_refuses_non_regular() {
         let work = WorkDir::create(&base()).unwrap();
         let dir = File::open(work.path()).unwrap();
-        assert!(matches!(receive_file(dir.as_fd(), &work, "x", 10), Err(UnpackError::NotRegular("directory"))));
+        assert!(matches!(
+            receive_file(dir.as_fd(), &work, "x", 10),
+            Err(UnpackError::NotRegular("directory"))
+        ));
         let mut p = [0; 2];
         // SAFETY: an array of two ints.
         assert_eq!(unsafe { libc::pipe2(p.as_mut_ptr(), libc::O_CLOEXEC) }, 0);
         // SAFETY: new fds.
         let (r, _w) = unsafe { (OwnedFd::from_raw_fd(p[0]), OwnedFd::from_raw_fd(p[1])) };
-        assert!(matches!(receive_file(r.as_fd(), &work, "x", 10), Err(UnpackError::NotRegular("fifo"))));
+        assert!(matches!(
+            receive_file(r.as_fd(), &work, "x", 10),
+            Err(UnpackError::NotRegular("fifo"))
+        ));
         let null = File::open("/dev/null").unwrap();
-        assert!(matches!(receive_file(null.as_fd(), &work, "x", 10), Err(UnpackError::NotRegular("char-device"))));
+        assert!(matches!(
+            receive_file(null.as_fd(), &work, "x", 10),
+            Err(UnpackError::NotRegular("char-device"))
+        ));
         let (a, _b) = super::super::proto::seqpacket_pair().unwrap();
-        assert!(matches!(receive_file(a.as_fd(), &work, "x", 10), Err(UnpackError::NotRegular("socket"))));
+        assert!(matches!(
+            receive_file(a.as_fd(), &work, "x", 10),
+            Err(UnpackError::NotRegular("socket"))
+        ));
         // Nothing was created.
         assert_eq!(std::fs::read_dir(work.path()).unwrap().count(), 0);
     }
@@ -1190,15 +1387,27 @@ mod tests {
     fn receive_file_size_limit_and_offset() {
         let work = WorkDir::create(&base()).unwrap();
         let fd = memfd_with(&[5u8; 100]);
-        assert!(matches!(receive_file(fd.as_fd(), &work, "big", 99), Err(UnpackError::TooLarge(99))));
+        assert!(matches!(
+            receive_file(fd.as_fd(), &work, "big", 99),
+            Err(UnpackError::TooLarge(99))
+        ));
         // The window's position is moved to the end — the copy is still complete (pread from 0).
         let fd = memfd_with(&[5u8; 100]);
         let p = receive_file(fd.as_fd(), &work, "ok", 100).unwrap();
         assert_eq!(std::fs::read(&p).unwrap(), vec![5u8; 100]);
-        assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
-        assert!(matches!(receive_file(fd.as_fd(), &work, "ok", 100), Err(UnpackError::Duplicate(_))));
+        assert_eq!(
+            std::fs::metadata(&p).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        assert!(matches!(
+            receive_file(fd.as_fd(), &work, "ok", 100),
+            Err(UnpackError::Duplicate(_))
+        ));
         for bad in ["", "a/b", "..", "."] {
-            assert!(matches!(receive_file(fd.as_fd(), &work, bad, 100), Err(UnpackError::BadName(_))));
+            assert!(matches!(
+                receive_file(fd.as_fd(), &work, bad, 100),
+                Err(UnpackError::BadName(_))
+            ));
         }
     }
 
@@ -1214,7 +1423,11 @@ mod tests {
             &work,
         )
         .unwrap();
-        assert_eq!(p, work.path().join("deepin-session-treeland-1.0-1-x86_64.pkg.tar.zst"));
+        assert_eq!(
+            p,
+            work.path()
+                .join("deepin-session-treeland-1.0-1-x86_64.pkg.tar.zst")
+        );
         assert_eq!(std::fs::read(&p).unwrap(), b"zstd-bytes");
         for bad in [
             "/tmp/x.deb",
@@ -1237,43 +1450,84 @@ mod tests {
     fn plymouth_theme_checks() {
         let good = b"[Plymouth Theme]\nName=Neon\nModuleName=script\n" as &[u8];
         let work = WorkDir::create(&base()).unwrap();
-        let tree = receive_system_theme(theme_fd(&[("neon.plymouth", good)]).as_fd(), &work, SystemThemeKind::Plymouth, "neon").unwrap();
+        let tree = receive_system_theme(
+            theme_fd(&[("neon.plymouth", good)]).as_fd(),
+            &work,
+            SystemThemeKind::Plymouth,
+            "neon",
+        )
+        .unwrap();
         assert!(tree.join("neon.plymouth").is_file());
 
         let cases: &[&[(&str, &[u8])]] = &[
             &[("neon.plymouth", b"[Plymouth Theme]\nModuleName=../x\n")],
-            &[("neon.plymouth", b"[Plymouth Theme]\nModuleName=../../../share/plymouth/themes/neon/evil\n")],
+            &[(
+                "neon.plymouth",
+                b"[Plymouth Theme]\nModuleName=../../../share/plymouth/themes/neon/evil\n",
+            )],
             &[("neon.plymouth", b"[Plymouth Theme]\nModuleName\n=../x\n")],
             &[("neon.plymouth", b"[Plymouth Theme]\nModuleName=script\0\n")],
-            &[("neon.plymouth", good), ("other.plymouth", b"modulename=../x\n")],
+            &[
+                ("neon.plymouth", good),
+                ("other.plymouth", b"modulename=../x\n"),
+            ],
             &[("neon.plymouth", b"[Plymouth Theme]\nName=Neon\n")],
             &[("other.plymouth", good)],
         ];
         for files in cases {
             let work = WorkDir::create(&base()).unwrap();
-            let r = receive_system_theme(theme_fd(files).as_fd(), &work, SystemThemeKind::Plymouth, "neon");
+            let r = receive_system_theme(
+                theme_fd(files).as_fd(),
+                &work,
+                SystemThemeKind::Plymouth,
+                "neon",
+            );
             assert!(matches!(r, Err(UnpackError::Theme(_))), "{files:?}: {r:?}");
         }
         for so in ["evil.so", "lib/evil.so.1"] {
             let work = WorkDir::create(&base()).unwrap();
-            let entries = [dir_e("lib/"), file_e("neon.plymouth", good), file_e(so, b"\x7fELF")];
-            let r = receive_system_theme(memfd_with(&tar(&entries)).as_fd(), &work, SystemThemeKind::Plymouth, "neon");
-            assert!(matches!(r, Err(UnpackError::Refused(Refusal::BootSplashCode(_)))), "{so}: {r:?}");
-            assert!(!work.path().join("tree").join(so).exists(), ".so not written");
+            let entries = [
+                dir_e("lib/"),
+                file_e("neon.plymouth", good),
+                file_e(so, b"\x7fELF"),
+            ];
+            let r = receive_system_theme(
+                memfd_with(&tar(&entries)).as_fd(),
+                &work,
+                SystemThemeKind::Plymouth,
+                "neon",
+            );
+            assert!(
+                matches!(r, Err(UnpackError::Refused(Refusal::BootSplashCode(_)))),
+                "{so}: {r:?}"
+            );
+            assert!(
+                !work.path().join("tree").join(so).exists(),
+                ".so not written"
+            );
         }
         // The theme name is a name, not a path.
         let work = WorkDir::create(&base()).unwrap();
-        let r = receive_system_theme(theme_fd(&[("neon.plymouth", good)]).as_fd(), &work, SystemThemeKind::Plymouth, "../neon");
+        let r = receive_system_theme(
+            theme_fd(&[("neon.plymouth", good)]).as_fd(),
+            &work,
+            SystemThemeKind::Plymouth,
+            "../neon",
+        );
         assert!(matches!(r, Err(UnpackError::Refused(_))), "{r:?}");
     }
 
     #[test]
     fn sddm_theme_and_stage() {
         let work = WorkDir::create(&base()).unwrap();
-        let fd = theme_fd(&[("Main.qml", b"Item {}"), ("metadata.desktop", b"[SddmGreeterTheme]\n")]);
+        let fd = theme_fd(&[
+            ("Main.qml", b"Item {}"),
+            ("metadata.desktop", b"[SddmGreeterTheme]\n"),
+        ]);
         receive_system_theme(fd.as_fd(), &work, SystemThemeKind::Sddm, "rexon").unwrap();
         let work = WorkDir::create(&base()).unwrap();
-        let tree = receive_stage(theme_fd(&[("bg.png", b"\x89PNG")]).as_fd(), &work, "gdm-bg").unwrap();
+        let tree =
+            receive_stage(theme_fd(&[("bg.png", b"\x89PNG")]).as_fd(), &work, "gdm-bg").unwrap();
         assert!(tree.join("bg.png").is_file());
         let work = WorkDir::create(&base()).unwrap();
         let r = receive_stage(theme_fd(&[("bg.png", b"x")]).as_fd(), &work, "../etc");
@@ -1282,10 +1536,19 @@ mod tests {
 
     #[test]
     fn error_codes() {
-        assert_eq!(UnpackError::Link("x".into()).error_code(), ErrorCode::Refused);
-        assert_eq!(UnpackError::Io(io::Error::other("x")).error_code(), ErrorCode::Internal);
+        assert_eq!(
+            UnpackError::Link("x".into()).error_code(),
+            ErrorCode::Refused
+        );
+        assert_eq!(
+            UnpackError::Io(io::Error::other("x")).error_code(),
+            ErrorCode::Internal
+        );
         assert_eq!(UnpackError::Refused(Refusal::Empty).code(), "empty");
-        assert_eq!(UnpackError::NotRootOwned("x".into()).code(), "not-root-owned");
+        assert_eq!(
+            UnpackError::NotRootOwned("x".into()).code(),
+            "not-root-owned"
+        );
     }
 
     /// Owner and permissions of a root file: only root, group and others do not write.
@@ -1296,13 +1559,34 @@ mod tests {
         assert!(check_root_stat(reg | 0o600, 0, false, "f").is_ok());
         assert!(check_root_stat(libc::S_IFDIR | 0o755, 0, true, "d").is_ok());
         for mode in [0o664, 0o646, 0o666, 0o777] {
-            assert!(matches!(check_root_stat(reg | mode, 0, false, "f"), Err(UnpackError::NotRootOwned(_))), "{mode:o}");
+            assert!(
+                matches!(
+                    check_root_stat(reg | mode, 0, false, "f"),
+                    Err(UnpackError::NotRootOwned(_))
+                ),
+                "{mode:o}"
+            );
         }
-        assert!(matches!(check_root_stat(reg | 0o644, 1000, false, "f"), Err(UnpackError::NotRootOwned(_))));
-        assert!(matches!(check_root_stat(libc::S_IFDIR | 0o775, 0, true, "d"), Err(UnpackError::NotRootOwned(_))));
-        assert!(matches!(check_root_stat(libc::S_IFIFO | 0o644, 0, false, "f"), Err(UnpackError::NotRegular("fifo"))));
-        assert!(matches!(check_root_stat(libc::S_IFDIR | 0o755, 0, false, "f"), Err(UnpackError::NotRegular(_))));
-        assert!(matches!(check_root_stat(reg | 0o644, 0, true, "d"), Err(UnpackError::NotRegular(_))));
+        assert!(matches!(
+            check_root_stat(reg | 0o644, 1000, false, "f"),
+            Err(UnpackError::NotRootOwned(_))
+        ));
+        assert!(matches!(
+            check_root_stat(libc::S_IFDIR | 0o775, 0, true, "d"),
+            Err(UnpackError::NotRootOwned(_))
+        ));
+        assert!(matches!(
+            check_root_stat(libc::S_IFIFO | 0o644, 0, false, "f"),
+            Err(UnpackError::NotRegular("fifo"))
+        ));
+        assert!(matches!(
+            check_root_stat(libc::S_IFDIR | 0o755, 0, false, "f"),
+            Err(UnpackError::NotRegular(_))
+        ));
+        assert!(matches!(
+            check_root_stat(reg | 0o644, 0, true, "d"),
+            Err(UnpackError::NotRegular(_))
+        ));
     }
 
     /// The live file system (without root): a symlink in place of the file and in
@@ -1315,7 +1599,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("real")).unwrap();
         std::fs::write(dir.join("real/a-1-1-x86_64.pkg.tar.zst"), b"x").unwrap();
-        symlink(dir.join("real/a-1-1-x86_64.pkg.tar.zst"), dir.join("real/link-1-1-x86_64.pkg.tar.zst")).unwrap();
+        symlink(
+            dir.join("real/a-1-1-x86_64.pkg.tar.zst"),
+            dir.join("real/link-1-1-x86_64.pkg.tar.zst"),
+        )
+        .unwrap();
         symlink(dir.join("real"), dir.join("via")).unwrap();
         let real = dir.join("real").to_string_lossy().into_owned();
         let via = dir.join("via").to_string_lossy().into_owned();
@@ -1338,10 +1626,22 @@ mod tests {
         }
         let top = open_dir_nofollow(&dir).unwrap();
         let r = open_root_file_in(top.as_fd(), "real");
-        assert!(matches!(r, Err(UnpackError::NotRegular("directory"))), "{r:?}");
-        assert!(matches!(open_root_file("var/cache", "a"), Err(UnpackError::Absolute(_))));
-        assert!(matches!(open_root_file(&real, "../a"), Err(UnpackError::BadName(_))));
-        assert!(matches!(open_root_file("/var/../etc", "a"), Err(UnpackError::BadName(_))));
+        assert!(
+            matches!(r, Err(UnpackError::NotRegular("directory"))),
+            "{r:?}"
+        );
+        assert!(matches!(
+            open_root_file("var/cache", "a"),
+            Err(UnpackError::Absolute(_))
+        ));
+        assert!(matches!(
+            open_root_file(&real, "../a"),
+            Err(UnpackError::BadName(_))
+        ));
+        assert!(matches!(
+            open_root_file("/var/../etc", "a"),
+            Err(UnpackError::BadName(_))
+        ));
         assert!(open_root_file(&real, "none").is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }

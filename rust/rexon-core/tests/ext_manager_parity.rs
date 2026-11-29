@@ -23,11 +23,10 @@
 use std::collections::HashMap;
 
 use rexon_core::ext_manager::{
-    bad_manifest_json_error, check_rexon_compat, discover, find_background,
-    find_manifest_root, install_rxn_check, is_safe_sys_name, load_state,
-    safe_install_plan, safe_uninstall_plan, save_state_text, stats, ExtEnv,
-    ExtInfo, FsSnap, TmpAlloc, ExtStep, lightdm_greeter, lightdm_background_way,
-    LightdmBackground, deepin_greeter_background_step,
+    bad_manifest_json_error, check_rexon_compat, deepin_greeter_background_step, discover,
+    find_background, find_manifest_root, install_rxn_check, is_safe_sys_name,
+    lightdm_background_way, lightdm_greeter, load_state, safe_install_plan, safe_uninstall_plan,
+    save_state_text, stats, ExtEnv, ExtInfo, ExtStep, FsSnap, LightdmBackground, TmpAlloc,
 };
 use serde_json::{json, Map, Value};
 
@@ -67,9 +66,7 @@ impl CaseData {
             .as_object()
             .map(|m| {
                 m.iter()
-                    .filter_map(|(k, v)| {
-                        v.as_str().map(|s| (k.clone(), s.to_string()))
-                    })
+                    .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
                     .collect()
             })
             .unwrap_or_default();
@@ -129,7 +126,10 @@ impl CaseData {
             helper_family: &self.helper_family,
             tmp: &tmp,
         };
-        let ext = ExtInfo { dir: &self.ext_dir, manifest: &self.manifest };
+        let ext = ExtInfo {
+            dir: &self.ext_dir,
+            manifest: &self.manifest,
+        };
         f(&env, &ext)
     }
 }
@@ -148,7 +148,10 @@ fn safe_install_plans_match_python() {
         let data = CaseData::load(case);
         let plan = serde_json::to_value(data.run(safe_install_plan)).unwrap();
         if plan != case["ops"] {
-            diverged.push(format!("install/{name}: план ≠ op-лог Python\n  было:  {}\n  стало: {plan}", case["ops"]));
+            diverged.push(format!(
+                "install/{name}: план ≠ op-лог Python\n  было:  {}\n  стало: {plan}",
+                case["ops"]
+            ));
         }
     }
     assert!(diverged.is_empty(), "{}", diverged.join("\n"));
@@ -166,7 +169,10 @@ fn safe_uninstall_plans_match_python() {
         let data = CaseData::load(case);
         let plan = serde_json::to_value(data.run(safe_uninstall_plan)).unwrap();
         if plan != case["ops"] {
-            diverged.push(format!("uninstall/{name}: план ≠ op-лог Python\n  было:  {}\n  стало: {plan}", case["ops"]));
+            diverged.push(format!(
+                "uninstall/{name}: план ≠ op-лог Python\n  было:  {}\n  стало: {plan}",
+                case["ops"]
+            ));
         }
     }
     assert!(diverged.is_empty(), "{}", diverged.join("\n"));
@@ -257,11 +263,7 @@ fn install_rxn_check_matches_python() {
                 let want = &result["ok"];
                 assert!(!want.is_null(), "{name}: Python дал ошибку, Rust — ok");
                 assert_eq!(json!(check.ext_id), want["ext_id"], "{name}: id");
-                assert_eq!(
-                    json!(check.ext_type),
-                    want["ext_type"],
-                    "{name}: type"
-                );
+                assert_eq!(json!(check.ext_type), want["ext_type"], "{name}: type");
                 let rewritten = check
                     .rewritten_manifest_text
                     .map(Value::String)
@@ -306,11 +308,7 @@ fn discover_stats_state_match_python() {
         .iter()
         .map(|e| (e.ext_type().to_string(), e.enabled))
         .collect();
-    assert_eq!(
-        Value::Object(stats(&pairs)),
-        case["stats"],
-        "get_stats"
-    );
+    assert_eq!(Value::Object(stats(&pairs)), case["stats"], "get_stats");
 
     let state_pairs: Vec<(String, bool)> = exts
         .iter()
@@ -343,10 +341,7 @@ fn pure_helpers_match_python() {
 
     for (req, want) in pure["check_rexon_compat"].as_object().unwrap() {
         let mut meta = Map::new();
-        meta.insert(
-            "rexon_version".to_string(),
-            Value::String(req.clone()),
-        );
+        meta.insert("rexon_version".to_string(), Value::String(req.clone()));
         let got = match check_rexon_compat(&meta) {
             Ok(()) => Value::Null,
             Err(msg) => Value::String(msg),
@@ -412,7 +407,9 @@ fn english_install_errors_have_no_russian() {
             &dest_exists,
         ) {
             assert!(
-                !e.message.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
+                !e.message
+                    .chars()
+                    .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
                 "{name}: русское в английском отказе: {}",
                 e.message
             );
@@ -432,7 +429,10 @@ fn lightdm_bg_plan(lightdm_files: &[(&str, &str)]) -> Vec<ExtStep> {
     let mut dirs = serde_json::Map::new();
     let mut files = serde_json::Map::new();
     dirs.insert("/x/ext/data".into(), json!(["background.jpg"]));
-    files.insert("/x/ext/data/background.jpg".into(), json!({"size": 200000, "text": null}));
+    files.insert(
+        "/x/ext/data/background.jpg".into(),
+        json!({"size": 200000, "text": null}),
+    );
     for (path, text) in lightdm_files {
         let (dir, name) = path.rsplit_once('/').unwrap();
         let list = dirs.entry(dir.to_string()).or_insert_with(|| json!([]));
@@ -458,15 +458,19 @@ fn lightdm_bg_plan(lightdm_files: &[(&str, &str)]) -> Vec<ExtStep> {
         tmp: &tmp,
     };
     let manifest = json!({"id": "login-bg", "name": "Login", "type": "theme-login-screen"});
-    let ext = ExtInfo { dir: "/x/ext", manifest: manifest.as_object().unwrap() };
+    let ext = ExtInfo {
+        dir: "/x/ext",
+        manifest: manifest.as_object().unwrap(),
+    };
     safe_install_plan(&env, &ext)
 }
 
 fn staged_category(steps: &[ExtStep]) -> Option<String> {
     steps.iter().find_map(|s| match s {
-        ExtStep::Run { argv, .. } if argv.first().map(String::as_str) == Some("pkexec") => {
-            argv.iter().find(|a| a.ends_with("-bg") || a.as_str() == "cosmic-greeter").cloned()
-        }
+        ExtStep::Run { argv, .. } if argv.first().map(String::as_str) == Some("pkexec") => argv
+            .iter()
+            .find(|a| a.ends_with("-bg") || a.as_str() == "cosmic-greeter")
+            .cloned(),
         _ => None,
     })
 }
@@ -494,11 +498,27 @@ fn lightdm_greeter_is_read_from_its_config() {
     }));
     assert_eq!(lightdm_greeter(&over), "lightdm-deepin-greeter");
     assert_eq!(lightdm_greeter(&FsSnap::from_json(&json!({}))), "");
-    assert_eq!(lightdm_background_way("slick-greeter"), LightdmBackground::GreeterConfig);
-    assert_eq!(lightdm_background_way(""), LightdmBackground::GreeterConfig, "не узнали — как прежде");
-    assert_eq!(lightdm_background_way("io.elementary.greeter"), LightdmBackground::UserWallpaper);
-    assert_eq!(lightdm_background_way("lightdm-deepin-greeter"), LightdmBackground::DeepinAccount);
-    assert_eq!(lightdm_background_way("lightdm-webkit2-greeter"), LightdmBackground::Unknown);
+    assert_eq!(
+        lightdm_background_way("slick-greeter"),
+        LightdmBackground::GreeterConfig
+    );
+    assert_eq!(
+        lightdm_background_way(""),
+        LightdmBackground::GreeterConfig,
+        "не узнали — как прежде"
+    );
+    assert_eq!(
+        lightdm_background_way("io.elementary.greeter"),
+        LightdmBackground::UserWallpaper
+    );
+    assert_eq!(
+        lightdm_background_way("lightdm-deepin-greeter"),
+        LightdmBackground::DeepinAccount
+    );
+    assert_eq!(
+        lightdm_background_way("lightdm-webkit2-greeter"),
+        LightdmBackground::Unknown
+    );
 }
 
 /// slick-greeter and lightdm-gtk-greeter — their settings file (as before);
@@ -516,20 +536,39 @@ fn lightdm_background_follows_the_greeter() {
 
     let deepin = lightdm_bg_plan(&[("/etc/lightdm/lightdm.conf", &conf("lightdm-deepin-greeter"))]);
     assert_eq!(staged_category(&deepin).as_deref(), Some("login-bg"));
-    let account = deepin.iter().position(|s| *s == deepin_greeter_background_step()).expect("в учётную запись");
-    let helper = deepin.iter().position(|s| matches!(s, ExtStep::Run { argv, .. } if argv[0] == "pkexec")).unwrap();
+    let account = deepin
+        .iter()
+        .position(|s| *s == deepin_greeter_background_step())
+        .expect("в учётную запись");
+    let helper = deepin
+        .iter()
+        .position(|s| matches!(s, ExtStep::Run { argv, .. } if argv[0] == "pkexec"))
+        .unwrap();
     assert!(helper < account, "сначала картинка в общий каталог");
-    let ExtStep::RunNoted { argv, .. } = &deepin[account] else { unreachable!() };
-    assert!(argv[2].contains("SetGreeterBackground") && argv[2].contains("--system"), "{argv:?}");
+    let ExtStep::RunNoted { argv, .. } = &deepin[account] else {
+        unreachable!()
+    };
+    assert!(
+        argv[2].contains("SetGreeterBackground") && argv[2].contains("--system"),
+        "{argv:?}"
+    );
 
-    let pantheon = lightdm_bg_plan(&[("/etc/lightdm/lightdm.conf", &conf("io.elementary.greeter"))]);
+    let pantheon =
+        lightdm_bg_plan(&[("/etc/lightdm/lightdm.conf", &conf("io.elementary.greeter"))]);
     assert_eq!(staged_category(&pantheon), None, "{pantheon:?}");
     assert!(!pantheon.iter().any(|s| matches!(s, ExtStep::Stage { .. })));
-    assert!(pantheon.iter().any(|s| matches!(s, ExtStep::Notice { text } if text.contains("Pantheon"))));
+    assert!(pantheon
+        .iter()
+        .any(|s| matches!(s, ExtStep::Notice { text } if text.contains("Pantheon"))));
 
-    let web = lightdm_bg_plan(&[("/etc/lightdm/lightdm.conf", &conf("lightdm-webkit2-greeter"))]);
+    let web = lightdm_bg_plan(&[(
+        "/etc/lightdm/lightdm.conf",
+        &conf("lightdm-webkit2-greeter"),
+    )]);
     assert_eq!(staged_category(&web), None);
-    assert!(web.iter().any(|s| matches!(s, ExtStep::Notice { text } if text.contains("lightdm-webkit2-greeter"))));
+    assert!(web.iter().any(
+        |s| matches!(s, ExtStep::Notice { text } if text.contains("lightdm-webkit2-greeter"))
+    ));
 }
 
 // ============================================================================
@@ -574,7 +613,10 @@ fn rxn_never_installs_shared_hicolor() {
             tmp: &tmp,
         };
         let manifest = json!({"id": "my-icons", "name": "My", "type": kind});
-        let ext = ExtInfo { dir: "/x/ext", manifest: manifest.as_object().unwrap() };
+        let ext = ExtInfo {
+            dir: "/x/ext",
+            manifest: manifest.as_object().unwrap(),
+        };
         let steps = safe_install_plan(&env, &ext);
         let dests: Vec<&str> = steps
             .iter()
@@ -583,7 +625,11 @@ fn rxn_never_installs_shared_hicolor() {
                 _ => None,
             })
             .collect();
-        assert_eq!(dests, ["/home/w/.local/share/icons/MyIcons"], "{kind}: {steps:?}");
+        assert_eq!(
+            dests,
+            ["/home/w/.local/share/icons/MyIcons"],
+            "{kind}: {steps:?}"
+        );
         let notes: Vec<&str> = steps
             .iter()
             .filter_map(|s| match s {
@@ -592,6 +638,11 @@ fn rxn_never_installs_shared_hicolor() {
             })
             .collect();
         assert_eq!(notes.len(), 2, "{kind}: {notes:?}");
-        assert!(notes.iter().all(|n| n.contains("shared icon set of all programs")), "{notes:?}");
+        assert!(
+            notes
+                .iter()
+                .all(|n| n.contains("shared icon set of all programs")),
+            "{notes:?}"
+        );
     }
 }

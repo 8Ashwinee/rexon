@@ -119,14 +119,24 @@ fn registry_matches_original() {
             "choices для «{}»",
             got.key
         );
-        assert_eq!(got.note, exp["note"].as_str().unwrap(), "примечание «{}»", got.key);
+        assert_eq!(
+            got.note,
+            exp["note"].as_str().unwrap(),
+            "примечание «{}»",
+            got.key
+        );
         let want_types: Vec<&str> = exp["only_types"]
             .as_array()
             .unwrap()
             .iter()
             .map(|v| v.as_str().unwrap())
             .collect();
-        assert_eq!(got.only_types.to_vec(), want_types, "типы обоев «{}»", got.key);
+        assert_eq!(
+            got.only_types.to_vec(),
+            want_types,
+            "типы обоев «{}»",
+            got.key
+        );
     }
 }
 
@@ -197,7 +207,11 @@ fn quirks_preserved() {
 
     // Special keys do not complain even about a clearly foreign type.
     let r = p::compare_schema(&build(&cases["unknown_type_special"]["input"]));
-    assert!(r.issues.is_empty(), "спец-ключи должны молчать: {:?}", r.issues);
+    assert!(
+        r.issues.is_empty(),
+        "спец-ключи должны молчать: {:?}",
+        r.issues
+    );
 
     // An empty choices set on the engine does not trigger the check…
     let r = p::compare_schema(&build(&cases["choices_empty_silent"]["input"]));
@@ -210,7 +224,10 @@ fn quirks_preserved() {
     let r = p::compare_schema(&build(&cases["duplicate_renderer_name"]["input"]));
     assert_eq!(r.renderers, vec!["mpv", "mpv"]);
     assert_eq!(r.engine_keys.len(), 1);
-    assert_eq!(r.engine_keys_of("mpv"), Some(["volume".to_string()].as_slice()));
+    assert_eq!(
+        r.engine_keys_of("mpv"),
+        Some(["volume".to_string()].as_slice())
+    );
     assert_eq!(r.engine_keys_of("weweb"), None);
 
     // A full schema without divergences and an empty response — the extreme points.
@@ -218,12 +235,18 @@ fn quirks_preserved() {
     let empty = p::compare_schema(&build(&cases["empty_response"]["input"]));
     // Without a single renderer only the settings of built-in ones count as
     // «missing»; settings of plugin ones (scenes, web) — «not checked».
-    let builtin = p::REXON_SETTING_REGISTRY.iter().filter(|e| e.only_types.is_empty()).count();
+    let builtin = p::REXON_SETTING_REGISTRY
+        .iter()
+        .filter(|e| e.only_types.is_empty())
+        .count();
     assert_eq!(empty.issues.len(), builtin);
     assert_eq!(builtin, 7);
     let unchecked: usize = empty.unchecked.iter().map(|(_, keys)| keys.len()).sum();
     assert_eq!(builtin + unchecked, p::REXON_SETTING_REGISTRY.len());
-    assert!(empty.issues.iter().all(|i| i.kind == p::IssueKind::StaleInUi));
+    assert!(empty
+        .issues
+        .iter()
+        .all(|i| i.kind == p::IssueKind::StaleInUi));
     assert_eq!(empty.warning_count(), 0);
 }
 
@@ -255,7 +278,10 @@ fn upstream_tag_reads_like_original() {
         "<UnicodeDecodeError>",
         "эталон обязан фиксировать падение оригинала"
     );
-    assert_eq!(p::proto_upstream_tag(Some(b"v0.2.\xff6\n")), "v0.2.\u{fffd}6");
+    assert_eq!(
+        p::proto_upstream_tag(Some(b"v0.2.\xff6\n")),
+        "v0.2.\u{fffd}6"
+    );
 }
 
 #[test]
@@ -279,14 +305,22 @@ fn daemon_matches_snapshot_matches_original() {
         let got = p::daemon_matches_snapshot(tag, ver);
         let want = case["result"].as_bool();
         if fixed.contains(&(tag, ver)) {
-            assert_eq!(want, Some(true), "эталон обязан фиксировать квирк оригинала");
+            assert_eq!(
+                want,
+                Some(true),
+                "эталон обязан фиксировать квирк оригинала"
+            );
             assert_eq!(got, Some(false), "«{tag}» ≠ «{ver}» после починки lstrip");
             diverged += 1;
             continue;
         }
         assert_eq!(got, want, "tag «{tag}» ↔ версия «{ver}»");
     }
-    assert_eq!(diverged, fixed.len(), "набор расхождений изменился — пересмотреть эталон");
+    assert_eq!(
+        diverged,
+        fixed.len(),
+        "набор расхождений изменился — пересмотреть эталон"
+    );
 
     // Live path: the tag from the file is already trimmed, the daemon version — with and without «v».
     assert_eq!(p::daemon_matches_snapshot("v0.2.6", "0.2.6"), Some(true));
@@ -295,10 +329,19 @@ fn daemon_matches_snapshot_matches_original() {
     // ⚠ rule #16: in the live tag file the upstream commit hash stands next to
     // the version. The original compared the whole string and always reported a
     // divergence — the «✓ schema» badge could never show for any version.
-    assert_eq!(p::daemon_matches_snapshot("v0.3.8 (8550258)", "0.3.8"), Some(true));
-    assert_eq!(p::daemon_matches_snapshot("v0.3.8 (8550258)", "0.3.7"), Some(false));
+    assert_eq!(
+        p::daemon_matches_snapshot("v0.3.8 (8550258)", "0.3.8"),
+        Some(true)
+    );
+    assert_eq!(
+        p::daemon_matches_snapshot("v0.3.8 (8550258)", "0.3.7"),
+        Some(false)
+    );
     // No brackets — this is part of the version, it must not be cut.
-    assert_eq!(p::daemon_matches_snapshot("v0.3.8", "0.3.8 dirty"), Some(false));
+    assert_eq!(
+        p::daemon_matches_snapshot("v0.3.8", "0.3.8 dirty"),
+        Some(false)
+    );
     // Nothing to compare with.
     assert_eq!(p::daemon_matches_snapshot("", "0.2.6"), None);
     assert_eq!(p::daemon_matches_snapshot("v0.2.6", ""), None);
@@ -338,7 +381,10 @@ fn tag_is_read_from_the_tab_package_inside_rexon() {
     // With the step into the tab directory — it is there, and non-empty.
     let tag = p::read_proto_upstream_tag_from_pkg(pkg);
     assert!(!tag.is_empty(), "UPSTREAM_TAG вкладки не прочитался");
-    assert!(tag.starts_with('v'), "тег апстрима пишется как «v0.3.7»: {tag}");
+    assert!(
+        tag.starts_with('v'),
+        "тег апстрима пишется как «v0.3.7»: {tag}"
+    );
 }
 
 /// The parity report on the «Developer» page is in English: no scenario of the
@@ -356,14 +402,33 @@ fn english_parity_report_has_no_russian() {
         seen_issue |= !report.issues.is_empty();
         let text = p::render_report_text(&report);
         for word in [
-            "Типы обоев", "Renderer'ы", "Паритет", "Расхождений", "предупреждений",
-            "движок умеет", "в реестре", "UI ждёт", "движок отдаёт", "неизвестен UI",
-            "известные", "ожидает", "группа", "тип значения", "Не проверено", "сверить",
+            "Типы обоев",
+            "Renderer'ы",
+            "Паритет",
+            "Расхождений",
+            "предупреждений",
+            "движок умеет",
+            "в реестре",
+            "UI ждёт",
+            "движок отдаёт",
+            "неизвестен UI",
+            "известные",
+            "ожидает",
+            "группа",
+            "тип значения",
+            "Не проверено",
+            "сверить",
         ] {
-            assert!(!text.contains(word), "{name}: «{word}» в английском отчёте:\n{text}");
+            assert!(
+                !text.contains(word),
+                "{name}: «{word}» в английском отчёте:\n{text}"
+            );
         }
     }
-    assert!(seen_issue, "в эталоне нет ни одного расхождения — английские детали не проверены");
+    assert!(
+        seen_issue,
+        "в эталоне нет ни одного расхождения — английские детали не проверены"
+    );
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -401,7 +466,13 @@ fn builtin_renderers() -> Vec<pb::RendererPluginInfo> {
             "waywallen-video",
             &["video"],
             &[
-                "loop_file", "hwdec", "render_node", "enable_audio", "volume", "fps", "resolution",
+                "loop_file",
+                "hwdec",
+                "render_node",
+                "enable_audio",
+                "volume",
+                "fps",
+                "resolution",
                 "custom_extent",
             ],
         ),
@@ -416,22 +487,37 @@ fn plugin_renderers() -> Vec<pb::RendererPluginInfo> {
             "weweb-renderer",
             &["web"],
             &[
-                "enable_audio", "volume", "fps", "resolution", "custom_extent",
-                "shared_texture_enabled", "render_node", "remote_debugging_port",
+                "enable_audio",
+                "volume",
+                "fps",
+                "resolution",
+                "custom_extent",
+                "shared_texture_enabled",
+                "render_node",
+                "remote_debugging_port",
             ],
         ),
         renderer(
             "wescene-renderer",
             &["scene"],
             &[
-                "enable_audio", "volume", "fps", "hwdec", "resolution", "custom_extent",
-                "msaa", "render_node",
+                "enable_audio",
+                "volume",
+                "fps",
+                "hwdec",
+                "resolution",
+                "custom_extent",
+                "msaa",
+                "render_node",
             ],
         ),
     ]
 }
 
-fn response(types: &[&str], renderers: Vec<pb::RendererPluginInfo>) -> pb::RendererPluginListResponse {
+fn response(
+    types: &[&str],
+    renderers: Vec<pb::RendererPluginInfo>,
+) -> pb::RendererPluginListResponse {
     pb::RendererPluginListResponse {
         supported_types: types.iter().map(|t| t.to_string()).collect(),
         renderers,
@@ -446,10 +532,21 @@ fn live_daemon_with_plugin_has_no_differences() {
     let mut all = builtin_renderers();
     all.extend(plugin_renderers());
     let r = p::compare_schema(&response(&["image", "scene", "video", "web"], all));
-    assert!(r.issues.is_empty(), "расхождения на полном демоне: {:?}", r.issues);
-    assert!(r.unchecked.is_empty(), "непроверенное на полном демоне: {:?}", r.unchecked);
+    assert!(
+        r.issues.is_empty(),
+        "расхождения на полном демоне: {:?}",
+        r.issues
+    );
+    assert!(
+        r.unchecked.is_empty(),
+        "непроверенное на полном демоне: {:?}",
+        r.unchecked
+    );
     let text = p::render_report_text(&r);
-    assert!(text.ends_with("Паритет UI: расхождений не найдено ✅"), "{text}");
+    assert!(
+        text.ends_with("Паритет UI: расхождений не найдено ✅"),
+        "{text}"
+    );
 }
 
 /// A daemon WITHOUT the plugin (only image/video): four scene and web
@@ -460,13 +557,20 @@ fn live_daemon_with_plugin_has_no_differences() {
 fn absent_plugin_settings_are_unchecked_not_differences() {
     let _lang = i18n_pin::ru();
     let r = p::compare_schema(&response(&["image", "video"], builtin_renderers()));
-    assert!(r.issues.is_empty(), "расхождения без плагина: {:?}", r.issues);
+    assert!(
+        r.issues.is_empty(),
+        "расхождения без плагина: {:?}",
+        r.issues
+    );
     assert!(!r.has_drift());
     // `custom_extent` is served by image/video since 0.5.0 — checked, not in the list.
     let scene = ("scene".to_string(), vec!["msaa".to_string()]);
     let web = (
         "web".to_string(),
-        vec!["shared_texture_enabled".to_string(), "remote_debugging_port".to_string()],
+        vec![
+            "shared_texture_enabled".to_string(),
+            "remote_debugging_port".to_string(),
+        ],
     );
     assert_eq!(r.unchecked, vec![scene, web]);
     assert_eq!(
@@ -486,7 +590,11 @@ fn present_renderer_missing_its_setting_is_still_a_difference() {
     let _lang = i18n_pin::ru();
     // The «web» type is named only by the renderer itself, not in the common list.
     let mut all = builtin_renderers();
-    all.push(renderer("weweb-renderer", &["web"], &["fps", "shared_texture_enabled"]));
+    all.push(renderer(
+        "weweb-renderer",
+        &["web"],
+        &["fps", "shared_texture_enabled"],
+    ));
     let r = p::compare_schema(&response(&["image", "video"], all));
     let stale: Vec<&str> = r.issues.iter().map(|i| i.key.as_str()).collect();
     assert_eq!(stale, vec!["remote_debugging_port"]);
@@ -498,7 +606,10 @@ fn present_renderer_missing_its_setting_is_still_a_difference() {
     // The type is named in the common list, but there is no renderer with
     // settings — also a divergence: the engine declared the type, someone can be asked.
     // Since 0.5.0 `custom_extent` is served by image/video — three divergences, not four.
-    let r = p::compare_schema(&response(&["image", "video", "scene", "web"], builtin_renderers()));
+    let r = p::compare_schema(&response(
+        &["image", "video", "scene", "web"],
+        builtin_renderers(),
+    ));
     assert_eq!(r.issues.len(), 3);
     assert!(r.unchecked.is_empty());
 }

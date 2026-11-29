@@ -67,7 +67,14 @@ unsafe extern "C" {
         cw: f64,
         ch: f64,
     );
-    fn rexon_lp_image_tiled(canvas: *mut c_void, path: *const c_char, x: f64, y: f64, w: f64, h: f64);
+    fn rexon_lp_image_tiled(
+        canvas: *mut c_void,
+        path: *const c_char,
+        x: f64,
+        y: f64,
+        w: f64,
+        h: f64,
+    );
     fn rexon_lp_svg_size(
         canvas: *mut c_void,
         path: *const c_char,
@@ -84,7 +91,14 @@ unsafe extern "C" {
         w: f64,
         h: f64,
     );
-    fn rexon_lp_pixels(canvas: *mut c_void, rgba: *const u8, width: i32, height: i32, x: f64, y: f64);
+    fn rexon_lp_pixels(
+        canvas: *mut c_void,
+        rgba: *const u8,
+        width: i32,
+        height: i32,
+        x: f64,
+        y: f64,
+    );
     #[allow(clippy::too_many_arguments)]
     fn rexon_lp_clip_push(
         canvas: *mut c_void,
@@ -99,7 +113,18 @@ unsafe extern "C" {
     );
     fn rexon_lp_clip_pop(canvas: *mut c_void);
     #[allow(clippy::too_many_arguments)]
-    fn rexon_lp_line(canvas: *mut c_void, x1: f64, y1: f64, x2: f64, y2: f64, width: f64, r: u8, g: u8, b: u8, a: u8);
+    fn rexon_lp_line(
+        canvas: *mut c_void,
+        x1: f64,
+        y1: f64,
+        x2: f64,
+        y2: f64,
+        width: f64,
+        r: u8,
+        g: u8,
+        b: u8,
+        a: u8,
+    );
     #[allow(clippy::too_many_arguments)]
     fn rexon_lp_arc(
         canvas: *mut c_void,
@@ -116,7 +141,16 @@ unsafe extern "C" {
         a: u8,
     );
     #[allow(clippy::too_many_arguments)]
-    fn rexon_lp_shade(canvas: *mut c_void, x: f64, y: f64, w: f64, h: f64, direction: i32, rgba: *const u8, count: i32);
+    fn rexon_lp_shade(
+        canvas: *mut c_void,
+        x: f64,
+        y: f64,
+        w: f64,
+        h: f64,
+        direction: i32,
+        rgba: *const u8,
+        count: i32,
+    );
     #[allow(clippy::too_many_arguments)]
     fn rexon_lp_picture(
         canvas: *mut c_void,
@@ -176,8 +210,16 @@ pub fn render_scaled_to_png(picture: &lp::CardPicture, dest: &str, scale: f64) -
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let part = format!("{dest}.{}-{seq}.part", std::process::id());
-    let Ok(part_c) = CString::new(part.as_str()) else { return false };
-    let canvas = paint_ops(picture.width, picture.height, scale, picture.base, &picture.ops);
+    let Ok(part_c) = CString::new(part.as_str()) else {
+        return false;
+    };
+    let canvas = paint_ops(
+        picture.width,
+        picture.height,
+        scale,
+        picture.base,
+        &picture.ops,
+    );
     let written = unsafe { rexon_lp_finish_png(canvas, part_c.as_ptr()) };
     if written && std::fs::rename(&part, dest_path).is_ok() {
         return true;
@@ -204,13 +246,25 @@ fn fitted(rect: lp::Rect, iw: f64, ih: f64, cover: bool) -> lp::Rect {
 /// `canvas` is a live canvas from `rexon_lp_canvas_new`.
 unsafe fn svg_frame(canvas: *mut c_void, rect: lp::Rect, path: &CString, prefixes: &[String]) {
     let id_of = |prefix: &str, part: &str| {
-        let name = if prefix.is_empty() { part.to_string() } else { format!("{prefix}-{part}") };
+        let name = if prefix.is_empty() {
+            part.to_string()
+        } else {
+            format!("{prefix}-{part}")
+        };
         CString::new(name).unwrap_or_default()
     };
     let size_of = |prefix: &str, part: &str| -> Option<(f64, f64)> {
         let (mut w, mut h) = (0.0, 0.0);
-        unsafe { rexon_lp_svg_size(canvas, path.as_ptr(), id_of(prefix, part).as_ptr(), &mut w, &mut h) }
-            .then_some((w, h))
+        unsafe {
+            rexon_lp_svg_size(
+                canvas,
+                path.as_ptr(),
+                id_of(prefix, part).as_ptr(),
+                &mut w,
+                &mut h,
+            )
+        }
+        .then_some((w, h))
     };
     let Some(prefix) = prefixes.iter().find(|p| size_of(p, "center").is_some()) else {
         return;
@@ -222,7 +276,11 @@ unsafe fn svg_frame(canvas: *mut c_void, rect: lp::Rect, path: &CString, prefixe
     // from the corner; no wider than half the frame, otherwise the corners
     // would overlap.
     let edge = |side: &str, corner: &str, pick: fn((f64, f64)) -> f64, limit: f64| {
-        size(side).or_else(|| size(corner)).map(pick).unwrap_or(0.0).clamp(0.0, limit)
+        size(side)
+            .or_else(|| size(corner))
+            .map(pick)
+            .unwrap_or(0.0)
+            .clamp(0.0, limit)
     };
     let left = edge("left", "topleft", |s| s.0, w / 2.0);
     let right = edge("right", "topright", |s| s.0, w / 2.0);
@@ -252,7 +310,11 @@ unsafe fn svg_frame(canvas: *mut c_void, rect: lp::Rect, path: &CString, prefixe
 /// Returns a LIVE canvas — the caller must close it (`rexon_lp_finish_png`).
 fn paint_ops(width: i64, height: i64, scale: f64, base: &str, ops: &[lp::DrawOp]) -> *mut c_void {
     let base = CString::new(base).unwrap_or_default();
-    let scale = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
+    let scale = if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    };
     unsafe {
         let canvas = rexon_lp_canvas_new(
             (width as f64 * scale).round() as i32,
@@ -275,15 +337,7 @@ fn paint_ops(width: i64, height: i64, scale: f64, base: &str, ops: &[lp::DrawOp]
                 } => {
                     let top_c = CString::new(*top).unwrap_or_default();
                     let bottom_c = CString::new(*bottom).unwrap_or_default();
-                    rexon_lp_gradient(
-                        canvas,
-                        *x,
-                        *y,
-                        *w,
-                        *h,
-                        top_c.as_ptr(),
-                        bottom_c.as_ptr(),
-                    );
+                    rexon_lp_gradient(canvas, *x, *y, *w, *h, top_c.as_ptr(), bottom_c.as_ptr());
                 }
                 lp::DrawOp::Text {
                     rect: (x, y, w, h),
@@ -292,26 +346,66 @@ fn paint_ops(width: i64, height: i64, scale: f64, base: &str, ops: &[lp::DrawOp]
                     color: (r, g, b, a),
                 } => {
                     let text_c = CString::new(text.as_str()).unwrap_or_default();
-                    rexon_lp_text(canvas, *x, *y, *w, *h, text_c.as_ptr(), *point_size as i32, *r, *g, *b, *a);
+                    rexon_lp_text(
+                        canvas,
+                        *x,
+                        *y,
+                        *w,
+                        *h,
+                        text_c.as_ptr(),
+                        *point_size as i32,
+                        *r,
+                        *g,
+                        *b,
+                        *a,
+                    );
                 }
                 lp::DrawOp::Image { rect, path, cover } => {
-                    let Ok(path_c) = CString::new(path.as_str()) else { continue };
+                    let Ok(path_c) = CString::new(path.as_str()) else {
+                        continue;
+                    };
                     let (mut iw, mut ih) = (0, 0);
                     if !rexon_lp_image_size(path_c.as_ptr(), &mut iw, &mut ih) {
                         continue;
                     }
                     let (dx, dy, dw, dh) = fitted(*rect, iw as f64, ih as f64, *cover);
-                    rexon_lp_image(canvas, path_c.as_ptr(), dx, dy, dw, dh, rect.0, rect.1, rect.2, rect.3);
+                    rexon_lp_image(
+                        canvas,
+                        path_c.as_ptr(),
+                        dx,
+                        dy,
+                        dw,
+                        dh,
+                        rect.0,
+                        rect.1,
+                        rect.2,
+                        rect.3,
+                    );
                 }
-                lp::DrawOp::Tiled { rect: (x, y, w, h), path } => {
-                    let Ok(path_c) = CString::new(path.as_str()) else { continue };
+                lp::DrawOp::Tiled {
+                    rect: (x, y, w, h),
+                    path,
+                } => {
+                    let Ok(path_c) = CString::new(path.as_str()) else {
+                        continue;
+                    };
                     rexon_lp_image_tiled(canvas, path_c.as_ptr(), *x, *y, *w, *h);
                 }
-                lp::DrawOp::SvgFrame { rect, path, prefixes } => {
-                    let Ok(path_c) = CString::new(path.as_str()) else { continue };
+                lp::DrawOp::SvgFrame {
+                    rect,
+                    path,
+                    prefixes,
+                } => {
+                    let Ok(path_c) = CString::new(path.as_str()) else {
+                        continue;
+                    };
                     svg_frame(canvas, *rect, &path_c, prefixes);
                 }
-                lp::DrawOp::SvgElement { rect: (x, y, w, h), path, element } => {
+                lp::DrawOp::SvgElement {
+                    rect: (x, y, w, h),
+                    path,
+                    element,
+                } => {
                     let (Ok(path_c), Ok(element_c)) =
                         (CString::new(path.as_str()), CString::new(element.as_str()))
                     else {
@@ -319,38 +413,122 @@ fn paint_ops(width: i64, height: i64, scale: f64, base: &str, ops: &[lp::DrawOp]
                     };
                     rexon_lp_svg(canvas, path_c.as_ptr(), element_c.as_ptr(), *x, *y, *w, *h);
                 }
-                lp::DrawOp::Pixels { x, y, width, height, rgba } => {
+                lp::DrawOp::Pixels {
+                    x,
+                    y,
+                    width,
+                    height,
+                    rgba,
+                } => {
                     if rgba.len() == (*width as usize) * (*height as usize) * 4 {
-                        rexon_lp_pixels(canvas, rgba.as_ptr(), *width as i32, *height as i32, *x, *y);
+                        rexon_lp_pixels(
+                            canvas,
+                            rgba.as_ptr(),
+                            *width as i32,
+                            *height as i32,
+                            *x,
+                            *y,
+                        );
                     }
                 }
-                lp::DrawOp::Clip { rect: (x, y, w, h), radii } => {
-                    rexon_lp_clip_push(canvas, *x, *y, *w, *h, radii[0], radii[1], radii[2], radii[3]);
+                lp::DrawOp::Clip {
+                    rect: (x, y, w, h),
+                    radii,
+                } => {
+                    rexon_lp_clip_push(
+                        canvas, *x, *y, *w, *h, radii[0], radii[1], radii[2], radii[3],
+                    );
                 }
                 lp::DrawOp::Unclip => rexon_lp_clip_pop(canvas),
-                lp::DrawOp::Line { from, to, width, color: (r, g, b, a) } => {
+                lp::DrawOp::Line {
+                    from,
+                    to,
+                    width,
+                    color: (r, g, b, a),
+                } => {
                     rexon_lp_line(canvas, from.0, from.1, to.0, to.1, *width, *r, *g, *b, *a);
                 }
-                lp::DrawOp::Arc { rect: (x, y, w, h), start, extent, filled, color: (r, g, b, a) } => {
-                    rexon_lp_arc(canvas, *x, *y, *w, *h, *start, *extent, *filled, *r, *g, *b, *a);
+                lp::DrawOp::Arc {
+                    rect: (x, y, w, h),
+                    start,
+                    extent,
+                    filled,
+                    color: (r, g, b, a),
+                } => {
+                    rexon_lp_arc(
+                        canvas, *x, *y, *w, *h, *start, *extent, *filled, *r, *g, *b, *a,
+                    );
                 }
-                lp::DrawOp::Shade { rect: (x, y, w, h), direction, colors } => {
+                lp::DrawOp::Shade {
+                    rect: (x, y, w, h),
+                    direction,
+                    colors,
+                } => {
                     let bytes: Vec<u8> = colors.iter().flat_map(|c| [c.0, c.1, c.2, c.3]).collect();
                     let direction = match direction {
                         lp::ShadeDirection::Horizontal => 0,
                         lp::ShadeDirection::Vertical => 1,
                         lp::ShadeDirection::Diagonal => 2,
                     };
-                    rexon_lp_shade(canvas, *x, *y, *w, *h, direction, bytes.as_ptr(), colors.len() as i32);
+                    rexon_lp_shade(
+                        canvas,
+                        *x,
+                        *y,
+                        *w,
+                        *h,
+                        direction,
+                        bytes.as_ptr(),
+                        colors.len() as i32,
+                    );
                 }
-                lp::DrawOp::Picture { rect: (x, y, w, h), path, tile, alpha, colorize } => {
-                    let Ok(path_c) = CString::new(path.as_str()) else { continue };
+                lp::DrawOp::Picture {
+                    rect: (x, y, w, h),
+                    path,
+                    tile,
+                    alpha,
+                    colorize,
+                } => {
+                    let Ok(path_c) = CString::new(path.as_str()) else {
+                        continue;
+                    };
                     let (r, g, b, _) = colorize.unwrap_or((0, 0, 0, 0));
-                    rexon_lp_picture(canvas, path_c.as_ptr(), *x, *y, *w, *h, *tile, *alpha, colorize.is_some(), r, g, b);
+                    rexon_lp_picture(
+                        canvas,
+                        path_c.as_ptr(),
+                        *x,
+                        *y,
+                        *w,
+                        *h,
+                        *tile,
+                        *alpha,
+                        colorize.is_some(),
+                        r,
+                        g,
+                        b,
+                    );
                 }
-                lp::DrawOp::Label { rect: (x, y, w, h), text, pixel_size, bold, color: (r, g, b, a) } => {
+                lp::DrawOp::Label {
+                    rect: (x, y, w, h),
+                    text,
+                    pixel_size,
+                    bold,
+                    color: (r, g, b, a),
+                } => {
                     let text_c = CString::new(text.as_str()).unwrap_or_default();
-                    rexon_lp_label(canvas, *x, *y, *w, *h, text_c.as_ptr(), *pixel_size as i32, *bold, *r, *g, *b, *a);
+                    rexon_lp_label(
+                        canvas,
+                        *x,
+                        *y,
+                        *w,
+                        *h,
+                        text_c.as_ptr(),
+                        *pixel_size as i32,
+                        *bold,
+                        *r,
+                        *g,
+                        *b,
+                        *a,
+                    );
                 }
             }
         }

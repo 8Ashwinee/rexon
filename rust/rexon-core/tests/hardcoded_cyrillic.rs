@@ -56,12 +56,22 @@ fn has_cyrillic(text: &str) -> bool {
 /// Source files under the guard, as paths relative to the repository root.
 fn guarded_files(root: &Path) -> Vec<String> {
     let mut files = Vec::new();
-    collect_files(&root.join("rust"), &["rs"], &["tests", "vendor"], &mut files);
+    collect_files(
+        &root.join("rust"),
+        &["rs"],
+        &["tests", "vendor"],
+        &mut files,
+    );
     collect_files(&root.join("rust/rexon-gui/qml"), &["qml"], &[], &mut files);
     collect_files(&root.join("data"), &["js"], &[], &mut files);
     let mut rel: Vec<String> = files
         .iter()
-        .map(|p| p.strip_prefix(root).unwrap_or(p).to_string_lossy().replace('\\', "/"))
+        .map(|p| {
+            p.strip_prefix(root)
+                .unwrap_or(p)
+                .to_string_lossy()
+                .replace('\\', "/")
+        })
         .collect();
     rel.sort();
     rel.dedup();
@@ -87,20 +97,32 @@ fn exempt_lines(text: &str) -> (BTreeSet<usize>, Vec<BadMarker>) {
         let comment = &raw[at..];
         if let Some(pos) = comment.find(BEGIN) {
             if comment[pos + BEGIN.len()..].trim().is_empty() {
-                bad.push(BadMarker { line: n, what: "exemption block without a reason" });
+                bad.push(BadMarker {
+                    line: n,
+                    what: "exemption block without a reason",
+                });
             }
             if open.is_some() {
-                bad.push(BadMarker { line: n, what: "exemption block opened twice" });
+                bad.push(BadMarker {
+                    line: n,
+                    what: "exemption block opened twice",
+                });
             }
             open = Some(n);
         } else if comment.contains(END) {
             match open.take() {
                 Some(from) => lines.extend(from..=n),
-                None => bad.push(BadMarker { line: n, what: "exemption block end without a start" }),
+                None => bad.push(BadMarker {
+                    line: n,
+                    what: "exemption block end without a start",
+                }),
             }
         } else if let Some(pos) = comment.find(MARKER) {
             if comment[pos + MARKER.len()..].trim().is_empty() {
-                bad.push(BadMarker { line: n, what: "exemption marker without a reason" });
+                bad.push(BadMarker {
+                    line: n,
+                    what: "exemption marker without a reason",
+                });
             }
             lines.insert(n);
             // A marker alone on its line covers the next line.
@@ -110,7 +132,10 @@ fn exempt_lines(text: &str) -> (BTreeSet<usize>, Vec<BadMarker>) {
         }
     }
     if let Some(from) = open {
-        bad.push(BadMarker { line: from, what: "exemption block is never closed" });
+        bad.push(BadMarker {
+            line: from,
+            what: "exemption block is never closed",
+        });
     }
     (lines, bad)
 }
@@ -140,7 +165,10 @@ fn read_allowlist(path: &Path) -> BTreeMap<String, usize> {
         }
         let mut parts = line.split_whitespace();
         let (Some(file), Some(count), None) = (parts.next(), parts.next(), parts.next()) else {
-            panic!("{ALLOWLIST}:{}: expected `<path> <count>`, got {line:?}", k + 1);
+            panic!(
+                "{ALLOWLIST}:{}: expected `<path> <count>`, got {line:?}",
+                k + 1
+            );
         };
         let count: usize = count
             .parse()
@@ -169,16 +197,27 @@ fn write_allowlist(path: &Path, counts: &BTreeMap<String, usize>) {
 }
 
 fn one_line(text: &str) -> String {
-    let flat: String = text.chars().map(|c| if c == '\n' || c == '\t' { ' ' } else { c }).collect();
+    let flat: String = text
+        .chars()
+        .map(|c| if c == '\n' || c == '\t' { ' ' } else { c })
+        .collect();
     let short: String = flat.chars().take(80).collect();
-    if flat.chars().count() > 80 { format!("{short}…") } else { short }
+    if flat.chars().count() > 80 {
+        format!("{short}…")
+    } else {
+        short
+    }
 }
 
 #[test]
 fn hardcoded_cyrillic_only_shrinks() {
     let root = repo_root();
     let files = guarded_files(&root);
-    assert!(files.len() > 300, "sources not found under {}", root.display());
+    assert!(
+        files.len() > 300,
+        "sources not found under {}",
+        root.display()
+    );
 
     let mut actual: BTreeMap<String, usize> = BTreeMap::new();
     let mut shown: BTreeMap<String, Vec<Literal>> = BTreeMap::new();
@@ -187,9 +226,17 @@ fn hardcoded_cyrillic_only_shrinks() {
     for rel in &files {
         let text = fs::read_to_string(root.join(rel)).expect("source is not readable");
         let (found, bad) = cyrillic_literals(rel, &text);
-        bad_markers.extend(bad.into_iter().map(|b| format!("  {rel}:{}: {}", b.line, b.what)));
+        bad_markers.extend(
+            bad.into_iter()
+                .map(|b| format!("  {rel}:{}: {}", b.line, b.what)),
+        );
         for (lit, exempt) in found {
-            dump.push_str(&format!("{rel}\t{}\t{}\t{}\n", lit.line, exempt as u8, one_line(&lit.text)));
+            dump.push_str(&format!(
+                "{rel}\t{}\t{}\t{}\n",
+                lit.line,
+                exempt as u8,
+                one_line(&lit.text)
+            ));
             if !exempt {
                 *actual.entry(rel.clone()).or_default() += 1;
                 shown.entry(rel.clone()).or_default().push(lit);
@@ -199,7 +246,11 @@ fn hardcoded_cyrillic_only_shrinks() {
     if let Ok(out) = std::env::var("REXON_CYRILLIC_DUMP") {
         fs::write(&out, &dump).expect("cannot write the dump");
     }
-    assert!(bad_markers.is_empty(), "broken i18n-exempt markers:\n{}", bad_markers.join("\n"));
+    assert!(
+        bad_markers.is_empty(),
+        "broken i18n-exempt markers:\n{}",
+        bad_markers.join("\n")
+    );
 
     let list_path = Path::new(env!("CARGO_MANIFEST_DIR")).join(ALLOWLIST);
     let listed = read_allowlist(&list_path);
@@ -214,7 +265,9 @@ fn hardcoded_cyrillic_only_shrinks() {
                 .map(|l| format!("      {}: «{}»", l.line, one_line(&l.text)))
                 .collect::<Vec<_>>()
                 .join("\n");
-            grown.push(format!("  {file}: {n} literal(s), allowed {allowed}\n{lits}"));
+            grown.push(format!(
+                "  {file}: {n} literal(s), allowed {allowed}\n{lits}"
+            ));
         }
     }
     for (file, &allowed) in &listed {
@@ -269,7 +322,11 @@ fn guard_sees_literals_not_comments() {
     );
     let (found, bad) = cyrillic_literals("x.rs", rust);
     assert!(bad.is_empty(), "{bad:?}");
-    let free: Vec<_> = found.iter().filter(|(_, e)| !*e).map(|(l, _)| l.text.as_str()).collect();
+    let free: Vec<_> = found
+        .iter()
+        .filter(|(_, e)| !*e)
+        .map(|(l, _)| l.text.as_str())
+        .collect();
     assert_eq!(free, ["Привет", "сырая \"строка\"", "конец"]);
     assert_eq!(found.iter().filter(|(_, e)| *e).count(), 4);
 

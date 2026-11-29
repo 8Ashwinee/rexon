@@ -161,12 +161,7 @@ pub mod qobject {
 
     unsafe extern "RustQt" {
         #[inherit]
-        fn index(
-            self: &DesktopsModel,
-            row: i32,
-            column: i32,
-            parent: &QModelIndex,
-        ) -> QModelIndex;
+        fn index(self: &DesktopsModel, row: i32, column: i32, parent: &QModelIndex) -> QModelIndex;
     }
 
     // Without #[qinvokable]: an invokable in a subclass shadows the shortened
@@ -314,11 +309,8 @@ pub mod qobject {
         /// widths by the font; the numbers and the arithmetic are in the core.
         #[qinvokable]
         #[cxx_name = "looksPanelMinWidth"]
-        fn looks_panel_min_width(
-            self: &DesktopsModel,
-            header_width: i32,
-            column_width: i32,
-        ) -> i32;
+        fn looks_panel_min_width(self: &DesktopsModel, header_width: i32, column_width: i32)
+            -> i32;
 
         /// Whether "Like in the distribution" and "Tools" go side by side in a
         /// middle panel of width `inner_width` (without paddings) — the core
@@ -336,8 +328,11 @@ pub mod qobject {
         /// — the whole width).
         #[qinvokable]
         #[cxx_name = "looksToolsBlockWidth"]
-        fn looks_tools_block_width(self: &DesktopsModel, inner_width: i32, side_by_side: bool)
-            -> i32;
+        fn looks_tools_block_width(
+            self: &DesktopsModel,
+            inner_width: i32,
+            side_by_side: bool,
+        ) -> i32;
 
         /// Left spacer of the card wrapper at viewport width `viewport`: the card is
         /// pressed to the right edge of the panel, as in the original.
@@ -370,8 +365,8 @@ use cxx_qt_lib::{
     QByteArray, QList, QMap, QMapPair_QString_QVariant, QModelIndex, QString, QVariant, QVector,
 };
 
-use rexon_core::qt_compare as qc;
 use rexon_core::distro_compat::SteamOsBlock;
+use rexon_core::qt_compare as qc;
 use rexon_core::qt_desktops as qd;
 use rexon_core::screenshots;
 use rexon_core::system::{self, DistroDetector, PkgFamily};
@@ -383,24 +378,42 @@ use rexon_core::system::DesktopShell;
 
 /// State of a shell on THIS machine for the card of compositor `wm`: the
 /// package in `PATH`, our block in the config, the mode mark. Read-only.
-fn live_shell_state(wm: &str, shell: DesktopShell, wm_installed: bool, current: &str) -> ShellState {
+fn live_shell_state(
+    wm: &str,
+    shell: DesktopShell,
+    wm_installed: bool,
+    current: &str,
+) -> ShellState {
     let home = std::env::var("HOME").unwrap_or_default();
-    let cfg = std::env::var("XDG_CONFIG_HOME").ok().filter(|v| !v.is_empty());
-    let state = std::env::var("XDG_STATE_HOME").ok().filter(|v| !v.is_empty());
+    let cfg = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|v| !v.is_empty());
+    let state = std::env::var("XDG_STATE_HOME")
+        .ok()
+        .filter(|v| !v.is_empty());
     let read = |p: &str| std::fs::read_to_string(p).ok();
     ShellState {
         wm_installed,
-        binary_present: rexon_core::utils::which(sb::binary(shell), std::env::var("PATH").ok().as_deref())
-            .is_some(),
+        binary_present: rexon_core::utils::which(
+            sb::binary(shell),
+            std::env::var("PATH").ok().as_deref(),
+        )
+        .is_some(),
         block_present: sb::block_installed(wm, shell, &home, cfg.as_deref(), &read),
-        marker_on: std::path::Path::new(&sb::marker_path(wm, shell, &home, state.as_deref())).is_file(),
+        marker_on: std::path::Path::new(&sb::marker_path(wm, shell, &home, state.as_deref()))
+            .is_file(),
         is_current_wm: current == wm,
     }
 }
 
 /// The card's "Shells" block as a list of maps for QML; empty means there is
 /// no block.
-fn shell_rows_qml(wm: &str, family: PkgFamily, wm_installed: bool, current: &str) -> QList<QVariant> {
+fn shell_rows_qml(
+    wm: &str,
+    family: PkgFamily,
+    wm_installed: bool,
+    current: &str,
+) -> QList<QVariant> {
     let block = SteamOsBlock::Desktops.live();
     let rows = qd::shell_rows(
         wm,
@@ -468,7 +481,9 @@ fn carousel_images(dir: &str, de_id: &str) -> Vec<String> {
     }
     // The placeholder and its label ("loading" / "will appear when there is
     // internet" / "not yet") are chosen by the core according to its download.
-    screenshots::placeholder_on_disk(dir, de_id).into_iter().collect()
+    screenshots::placeholder_on_disk(dir, de_id)
+        .into_iter()
+        .collect()
 }
 
 // ============================================================================
@@ -563,7 +578,14 @@ pub(crate) fn insert_operation_tones(out: &mut QMap<QMapPair_QString_QVariant>) 
     for (key, t) in qd::OPERATION_DIALOG_TONES {
         out.insert(
             QString::from(key),
-            tone(qcss(t.background), qcss(t.hover), t.color, t.radius, t.bold, None),
+            tone(
+                qcss(t.background),
+                qcss(t.hover),
+                t.color,
+                t.radius,
+                t.bold,
+                None,
+            ),
         );
     }
 }
@@ -606,7 +628,9 @@ impl DesktopsModelRust {
         let home = std::env::var("HOME").unwrap_or_default();
         // Taking `$XDG_CONFIG_HOME` into account: Python takes the screenshots by
         // an XDG-aware path, and the carousel must look in the same place.
-        let xdg = std::env::var("XDG_CONFIG_HOME").ok().filter(|v| !v.is_empty());
+        let xdg = std::env::var("XDG_CONFIG_HOME")
+            .ok()
+            .filter(|v| !v.is_empty());
         self.screenshot_dir = screenshots::screenshot_dir_xdg(xdg.as_deref(), &home);
         self.rows = qd::list_rows(self.family(), &de_installed);
         // The CURRENT desktop is shown first: the user opens the tab and sees their
@@ -625,7 +649,9 @@ impl DesktopsModelRust {
     }
 
     fn row_of(&self, de_id: &str) -> Option<&qd::ListRow> {
-        self.rows.iter().find(|r| r.kind == "de" && r.de_id == de_id)
+        self.rows
+            .iter()
+            .find(|r| r.kind == "de" && r.de_id == de_id)
     }
 
     /// How many OTHER desktops are installed (the desktop itself is not
@@ -779,7 +805,10 @@ impl qobject::DesktopsModel {
             ("zoomTooltip", qstr(&qd::carousel_zoom_tooltip())),
             ("prevTooltip", qstr(&qd::carousel_prev_tooltip())),
             ("nextTooltip", qstr(&qd::carousel_next_tooltip())),
-            ("zoomButtonTooltip", qstr(&qd::carousel_zoom_button_tooltip())),
+            (
+                "zoomButtonTooltip",
+                qstr(&qd::carousel_zoom_button_tooltip()),
+            ),
             ("zoomPrevTooltip", qstr(&qd::zoom_prev_tooltip())),
             ("zoomNextTooltip", qstr(&qd::zoom_next_tooltip())),
             ("zoomCloseTooltip", qstr(&qd::zoom_close_tooltip())),
@@ -836,7 +865,10 @@ impl qobject::DesktopsModel {
             ("carouselFrameRadius", qint(qd::CAROUSEL_FRAME_RADIUS)),
             ("carouselFramePaddingH", qint(qd::CAROUSEL_FRAME_PADDING_H)),
             ("carouselDotsSpacing", qint(qd::CAROUSEL_DOTS_SPACING)),
-            ("noScreenshotsPointSize", qint(qd::NO_SCREENSHOTS_POINT_SIZE)),
+            (
+                "noScreenshotsPointSize",
+                qint(qd::NO_SCREENSHOTS_POINT_SIZE),
+            ),
             ("overlayMargin", qint(qd::OVERLAY_MARGIN)),
             ("arrowSize", qint(qd::ARROW_SIZE)),
             ("arrowPointSize", qint(qd::ARROW_POINT_SIZE)),
@@ -851,7 +883,10 @@ impl qobject::DesktopsModel {
             ("shellsPanelPadding", qint(qd::SHELLS_PANEL_PADDING)),
             ("shellsRowSpacing", qint(qd::SHELLS_ROW_SPACING)),
             ("shellsHeaderPointSize", qint(qd::SHELLS_HEADER_POINT_SIZE)),
-            ("shellsSideBySideMinWidth", qint(qd::SHELLS_SIDE_BY_SIDE_MIN_WIDTH)),
+            (
+                "shellsSideBySideMinWidth",
+                qint(qd::SHELLS_SIDE_BY_SIDE_MIN_WIDTH),
+            ),
         ])
     }
 
@@ -912,7 +947,10 @@ impl qobject::DesktopsModel {
             QString::from("split_handle"),
             qcss(qd::split_handle_qss(dark)),
         );
-        out.insert(QString::from("tools_bg"), qneutral(qd::TOOLS_PANEL_BG_ALPHA));
+        out.insert(
+            QString::from("tools_bg"),
+            qneutral(qd::TOOLS_PANEL_BG_ALPHA),
+        );
         out.insert(
             QString::from("tools_border"),
             qneutral(qd::TOOLS_PANEL_BORDER_ALPHA),
@@ -1042,7 +1080,10 @@ impl qobject::DesktopsModel {
                 // It installs the desktop's set: disabled while it conflicts with
                 // something installed (the `packagesReady` answer, the reason is above the
                 // buttons).
-                ("installsSet", QVariant::from(&qd::installs_desktop_set(button.kind))),
+                (
+                    "installsSet",
+                    QVariant::from(&qd::installs_desktop_set(button.kind)),
+                ),
             ])));
         }
         let blocked_notice = reasons.join("\n");
@@ -1089,7 +1130,14 @@ impl qobject::DesktopsModel {
             ("packagesProbe", QVariant::from(&probe)),
             ("buttons", QVariant::from(&buttons)),
             ("blockedNotice", qstr(&blocked_notice)),
-            ("notice", qstr(&if row.available { String::new() } else { qd::unavailable_notice() })),
+            (
+                "notice",
+                qstr(&if row.available {
+                    String::new()
+                } else {
+                    qd::unavailable_notice()
+                }),
+            ),
             ("currentBadgeText", qstr(&qd::current_badge_text())),
             ("currentBadgeTooltip", qstr(&qd::current_badge_tooltip())),
             ("versionChecking", qstr(&qd::version_checking())),
@@ -1099,7 +1147,12 @@ impl qobject::DesktopsModel {
             ("shellsTooltip", qstr(&qd::shells_header_tooltip())),
             (
                 "shells",
-                QVariant::from(&shell_rows_qml(de_id, state.family(), row.installed, &state.current_de)),
+                QVariant::from(&shell_rows_qml(
+                    de_id,
+                    state.family(),
+                    row.installed,
+                    &state.current_de,
+                )),
             ),
         ])
     }
@@ -1295,7 +1348,12 @@ impl qobject::DesktopsModel {
         qd::looks_panel_min_width(header_width, column_width)
     }
 
-    fn looks_tools_side_by_side(&self, inner_width: i32, looks_width: i32, tools_width: i32) -> bool {
+    fn looks_tools_side_by_side(
+        &self,
+        inner_width: i32,
+        looks_width: i32,
+        tools_width: i32,
+    ) -> bool {
         qd::looks_tools_side_by_side(inner_width, looks_width, tools_width)
     }
 

@@ -804,16 +804,24 @@ pub fn text_qml_modules_wrong_qt(built: (u32, u32), running: (u32, u32)) -> Stri
 but the system now runs Qt {running}. They are not loaded, so the tab does not crash.\n\n\
 Update or reinstall Rexon so they are rebuilt for the new Qt version, then restart Rexon.",
     )
-    .replace("{built}", &crate::i18n::isolate(&format!("{}.{}", built.0, built.1)))
-    .replace("{running}", &crate::i18n::isolate(&format!("{}.{}", running.0, running.1)))
+    .replace(
+        "{built}",
+        &crate::i18n::isolate(&format!("{}.{}", built.0, built.1)),
+    )
+    .replace(
+        "{running}",
+        &crate::i18n::isolate(&format!("{}.{}", running.0, running.1)),
+    )
 }
 
 /// Placeholder text when the QML plugins are not built.
 pub fn text_no_qml_modules() -> String {
-    crate::i18n::tr("The interface QML modules are not built.\n\n\
+    crate::i18n::tr(
+        "The interface QML modules are not built.\n\n\
 Build them and restart Rexon:\n\
   bash tools/build_qml_material.sh\n\
-  bash tools/build_qml_control.sh")
+  bash tools/build_qml_control.sh",
+    )
 }
 
 // ── Failure screen: words for the buyer, details — to the log ───────────────
@@ -1114,7 +1122,9 @@ pub fn cb_auto_upstream() -> String {
 }
 /// Label of the auto-install checkbox.
 pub fn cb_auto_download() -> String {
-    crate::i18n::tr("Install waywallen and OWE plugin updates automatically (after validation, with .bak)")
+    crate::i18n::tr(
+        "Install waywallen and OWE plugin updates automatically (after validation, with .bak)",
+    )
 }
 /// Label of the parity auto-check checkbox.
 pub fn cb_auto_parity() -> String {
@@ -1186,7 +1196,11 @@ pub const STATUS_NEUTRAL_QSS: &str = "font-size: 13px;";
 
 /// Initial target status line.
 pub fn target_status_initial_parts(display_name: &str) -> StatusLine {
-    StatusLine::new(crate::i18n::trf("%1: not checked yet", &[&display_name]), "", false)
+    StatusLine::new(
+        crate::i18n::trf("%1: not checked yet", &[&display_name]),
+        "",
+        false,
+    )
 }
 
 /// The same with a ready style sheet — for the widget version.
@@ -1208,7 +1222,11 @@ pub fn target_status_parts(
         return StatusLine::new(format!("{title}: {note}"), COLOR_ERR, false);
     }
     let mark = if update_available { "⬆️" } else { "✅" };
-    let color = if update_available { COLOR_WARN } else { COLOR_OK };
+    let color = if update_available {
+        COLOR_WARN
+    } else {
+        COLOR_OK
+    };
     StatusLine::new(format!("{mark} {title}: {note}"), color, false)
 }
 
@@ -1233,9 +1251,16 @@ pub fn waywallen_installed_line() -> Styled {
 
 /// OWE status line after a successful plugin install.
 pub fn owe_installed_parts(version: &str) -> StatusLine {
-    let v = if version.trim().is_empty() { "?" } else { version };
+    let v = if version.trim().is_empty() {
+        "?"
+    } else {
+        version
+    };
     StatusLine::new(
-        crate::i18n::trf("✅ open-wallpaper-engine (renderer engine): plugin %1 installed", &[&v]),
+        crate::i18n::trf(
+            "✅ open-wallpaper-engine (renderer engine): plugin %1 installed",
+            &[&v],
+        ),
         COLOR_OK,
         false,
     )
@@ -1292,7 +1317,11 @@ pub fn changelog_panel_text(rendered: &str) -> String {
 
 /// Confirmation of installing a new engine.
 pub fn confirm_update_text(latest: &str, asset_url: &str) -> String {
-    let v = if latest.trim().is_empty() { "?" } else { latest };
+    let v = if latest.trim().is_empty() {
+        "?"
+    } else {
+        latest
+    };
     crate::i18n::trf(
         "A new engine version is out (%1).\nDownload and install it?\n\nSource:\n%2",
         &[&v, &asset_url],
@@ -1306,7 +1335,11 @@ pub fn confirm_update_title() -> String {
 
 /// Confirmation of installing the OWE plugin.
 pub fn confirm_owe_text(latest: &str, asset_url: &str) -> String {
-    let v = if latest.trim().is_empty() { "?" } else { latest };
+    let v = if latest.trim().is_empty() {
+        "?"
+    } else {
+        latest
+    };
     crate::i18n::trf(
         "Install open-wallpaper-engine %1 as a waywallen plugin?\n\nSource:\n%2",
         &[&v, &asset_url],
@@ -1440,7 +1473,11 @@ pub fn parity_badge_parts(
         } else {
             daemon_version
         };
-        let tag = if proto_tag.trim().is_empty() { "?" } else { proto_tag };
+        let tag = if proto_tag.trim().is_empty() {
+            "?"
+        } else {
+            proto_tag
+        };
         return StatusLine::new(
             crate::i18n::trf(
                 "⚠️ daemon %1 ≠ protocol snapshot %2 — proto-resync needed",
@@ -1462,22 +1499,17 @@ pub fn parity_badge_parts(
             let note = crate::i18n::trf("not checked: %1", &[&unchecked_count]);
             return StatusLine::new(format!("⚠️ {text} · {note}"), COLOR_WARN, false);
         }
-        return StatusLine::new(
-            format!("✅ {text}"),
-            COLOR_OK,
-            false,
-        );
+        return StatusLine::new(format!("✅ {text}"), COLOR_OK, false);
     }
     let text = if warning_count > 0 {
-        crate::i18n::trf("⚠️ mismatches: %1 (%2 important)", &[&issue_count, &warning_count])
+        crate::i18n::trf(
+            "⚠️ mismatches: %1 (%2 important)",
+            &[&issue_count, &warning_count],
+        )
     } else {
         crate::i18n::trf("⚠️ mismatches: %1", &[&issue_count])
     };
-    StatusLine::new(
-        text,
-        COLOR_ERR,
-        true,
-    )
+    StatusLine::new(text, COLOR_ERR, true)
 }
 
 /// The same badge with a ready style sheet — for the widget version.

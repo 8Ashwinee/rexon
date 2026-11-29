@@ -12,7 +12,10 @@ use rexon_core::we_notify as n;
 
 /// A translatable string without a catalog key — what the daemon sent before 0.3.8.
 fn plain(text: &str) -> n::PluginText {
-    n::PluginText { fallback: text.to_string(), ..Default::default() }
+    n::PluginText {
+        fallback: text.to_string(),
+        ..Default::default()
+    }
 }
 
 fn frame(payload: pb::event::Payload) -> Vec<u8> {
@@ -45,24 +48,33 @@ fn status(
 fn status_sync_updates_state_and_signals_ready_edge() {
     let mut st = n::NotifyState::default();
     // start: the daemon is not ready yet, but a task appeared → only statusChanged
-    let sig = n::apply_frame(&mut st, &status(true, 2, pb::DaemonPhase::Starting as i32, None)).unwrap();
+    let sig = n::apply_frame(
+        &mut st,
+        &status(true, 2, pb::DaemonPhase::Starting as i32, None),
+    )
+    .unwrap();
     assert_eq!(sig, vec![n::NotifySignal::StatusChanged]);
     assert!(st.scan_in_progress && st.active_task_count == 2);
     assert_eq!(st.daemon_phase, n::PHASE_STARTING);
 
     // transition to Ready → statusChanged + daemonReady (exactly in this order)
-    let sig = n::apply_frame(&mut st, &status(false, 0, pb::DaemonPhase::Ready as i32, None)).unwrap();
+    let sig = n::apply_frame(
+        &mut st,
+        &status(false, 0, pb::DaemonPhase::Ready as i32, None),
+    )
+    .unwrap();
     assert_eq!(
         sig,
-        vec![
-            n::NotifySignal::StatusChanged,
-            n::NotifySignal::DaemonReady
-        ]
+        vec![n::NotifySignal::StatusChanged, n::NotifySignal::DaemonReady]
     );
     assert_eq!(st.daemon_phase, n::PHASE_READY);
 
     // repeated Ready with the same snapshot → NOT A SINGLE signal (fix #2/#3)
-    let sig = n::apply_frame(&mut st, &status(false, 0, pb::DaemonPhase::Ready as i32, None)).unwrap();
+    let sig = n::apply_frame(
+        &mut st,
+        &status(false, 0, pb::DaemonPhase::Ready as i32, None),
+    )
+    .unwrap();
     assert!(sig.is_empty(), "{sig:?}");
 }
 
@@ -77,7 +89,11 @@ fn display_backend_snapshot_reaches_state() {
         reason: String::new(),
         flatpak_id: String::new(),
     };
-    let sig = n::apply_frame(&mut st, &status(false, 0, pb::DaemonPhase::Ready as i32, Some(backend))).unwrap();
+    let sig = n::apply_frame(
+        &mut st,
+        &status(false, 0, pb::DaemonPhase::Ready as i32, Some(backend)),
+    )
+    .unwrap();
     assert_eq!(sig.len(), 2);
     assert_eq!(st.display_backend.name, "kde");
     assert_eq!(st.display_backend.binary, "/usr/bin/waywallen");
@@ -90,9 +106,12 @@ fn display_backend_snapshot_reaches_state() {
         reason: String::new(),
         flatpak_id: String::new(),
     };
-    assert!(n::apply_frame(&mut st, &status(false, 0, pb::DaemonPhase::Ready as i32, Some(same)))
-        .unwrap()
-        .is_empty());
+    assert!(n::apply_frame(
+        &mut st,
+        &status(false, 0, pb::DaemonPhase::Ready as i32, Some(same))
+    )
+    .unwrap()
+    .is_empty());
     // one field changed — statusChanged again, without daemonReady
     let moved = pb::DisplayBackendStatus {
         name: "kde".into(),
@@ -103,7 +122,11 @@ fn display_backend_snapshot_reaches_state() {
         flatpak_id: String::new(),
     };
     assert_eq!(
-        n::apply_frame(&mut st, &status(false, 0, pb::DaemonPhase::Ready as i32, Some(moved))).unwrap(),
+        n::apply_frame(
+            &mut st,
+            &status(false, 0, pb::DaemonPhase::Ready as i32, Some(moved))
+        )
+        .unwrap(),
         vec![n::NotifySignal::StatusChanged]
     );
 }
@@ -114,9 +137,15 @@ fn transient_events_map_one_to_one() {
     let cases: Vec<(Vec<u8>, n::NotifySignal)> = vec![
         (
             frame(pb::event::Payload::WallpaperSyncFinished(
-                pb::WallpaperSyncFinished { count: 42, error: "ошибка".into() },
+                pb::WallpaperSyncFinished {
+                    count: 42,
+                    error: "ошибка".into(),
+                },
             )),
-            n::NotifySignal::WallpaperSyncFinished { count: 42, error: "ошибка".into() },
+            n::NotifySignal::WallpaperSyncFinished {
+                count: 42,
+                error: "ошибка".into(),
+            },
         ),
         (
             frame(pb::event::Payload::LibrariesAdded(pb::LibrariesAdded {
@@ -127,7 +156,9 @@ fn transient_events_map_one_to_one() {
             },
         ),
         (
-            frame(pb::event::Payload::SettingsChanged(pb::SettingsChanged::default())),
+            frame(pb::event::Payload::SettingsChanged(
+                pb::SettingsChanged::default(),
+            )),
             n::NotifySignal::SettingsChanged,
         ),
         (
@@ -172,7 +203,9 @@ fn transient_events_map_one_to_one() {
             },
         ),
         (
-            frame(pb::event::Payload::PlaylistChanged(pb::PlaylistChanged::default())),
+            frame(pb::event::Payload::PlaylistChanged(
+                pb::PlaylistChanged::default(),
+            )),
             n::NotifySignal::PlaylistChanged,
         ),
         (
@@ -216,15 +249,17 @@ fn transient_events_map_one_to_one() {
         (
             // waywallen 0.6.1: browser sign-in (Pixiv). Same texts as the QR
             // flow, no image.
-            frame(pb::event::Payload::BrowserLoginProgress(pb::BrowserLoginProgress {
-                session_id: "b1".into(),
-                plugin_id: "org.waywallen.pixiv".into(),
-                action_id: "login".into(),
-                state: 2,
-                title: "Sign in".into(),
-                instruction: "Finish in the browser window".into(),
-                ..Default::default()
-            })),
+            frame(pb::event::Payload::BrowserLoginProgress(
+                pb::BrowserLoginProgress {
+                    session_id: "b1".into(),
+                    plugin_id: "org.waywallen.pixiv".into(),
+                    action_id: "login".into(),
+                    state: 2,
+                    title: "Sign in".into(),
+                    instruction: "Finish in the browser window".into(),
+                    ..Default::default()
+                },
+            )),
             n::NotifySignal::BrowserLoginProgress {
                 session_id: "b1".into(),
                 plugin_id: "org.waywallen.pixiv".into(),
@@ -292,7 +327,11 @@ fn disconnect_resets_only_when_dirty() {
     // clean state — no signal (fix #3)
     assert!(n::on_disconnected(&mut st).is_empty());
 
-    n::apply_frame(&mut st, &status(true, 3, pb::DaemonPhase::Ready as i32, None)).unwrap();
+    n::apply_frame(
+        &mut st,
+        &status(true, 3, pb::DaemonPhase::Ready as i32, None),
+    )
+    .unwrap();
     assert_eq!(
         n::on_disconnected(&mut st),
         vec![n::NotifySignal::StatusChanged]

@@ -15,7 +15,6 @@
 //! The Rust port must return BYTE-FOR-BYTE the same `get_info()` serialization (after
 //! the same directory normalization) and the same error texts.
 
-
 mod i18n_pin;
 
 use std::path::Path;
@@ -56,7 +55,10 @@ fn enabled_map(v: &Value) -> Map<String, Value> {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn get_info_matches_python_all_cases() {
     // The Python golden remembers Russian type labels — the check runs on the Russian
     // catalog (`po/ru.po`); in the core the labels are English `msgid`s.
@@ -98,8 +100,7 @@ fn get_info_matches_python_all_cases() {
 #[test]
 fn errors_match_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
-    let golden: Value =
-        serde_json::from_str(include_str!("golden/extension_errors.json")).unwrap();
+    let golden: Value = serde_json::from_str(include_str!("golden/extension_errors.json")).unwrap();
     let cases = golden.as_array().expect("массив кейсов");
     let empty = Map::new();
     for case in cases {
@@ -152,29 +153,56 @@ fn load_from_dir_roundtrip() {
 fn english_errors_and_defaults_have_no_russian() {
     let _lang = i18n_pin::en();
     let empty = Map::new();
-    let err = Extension::from_manifest(serde_json::json!({"id": "x", "name": "X", "type": "nope"}), "/tmp/x", &empty)
-        .expect_err("неизвестный тип");
+    let err = Extension::from_manifest(
+        serde_json::json!({"id": "x", "name": "X", "type": "nope"}),
+        "/tmp/x",
+        &empty,
+    )
+    .expect_err("неизвестный тип");
     let text = err.to_string();
-    assert!(text.starts_with("manifest.json: unknown type 'nope'. Allowed: "), "{text}");
-    let err = Extension::from_manifest(serde_json::json!({"name": "X", "type": "plugin"}), "/tmp/x", &empty)
-        .expect_err("нет id");
-    assert_eq!(err.to_string(), "manifest.json: the required field 'id' is missing");
+    assert!(
+        text.starts_with("manifest.json: unknown type 'nope'. Allowed: "),
+        "{text}"
+    );
+    let err = Extension::from_manifest(
+        serde_json::json!({"name": "X", "type": "plugin"}),
+        "/tmp/x",
+        &empty,
+    )
+    .expect_err("нет id");
+    assert_eq!(
+        err.to_string(),
+        "manifest.json: the required field 'id' is missing"
+    );
     assert_eq!(
         ExtensionError::ManifestNotFound("/d".into()).to_string(),
         "manifest.json not found in /d"
     );
-    let ext = Extension::from_manifest(serde_json::json!({"id": "x", "name": "X", "type": "plugin"}), "/tmp/x", &empty).unwrap();
+    let ext = Extension::from_manifest(
+        serde_json::json!({"id": "x", "name": "X", "type": "plugin"}),
+        "/tmp/x",
+        &empty,
+    )
+    .unwrap();
     let info = ext.get_info();
     assert_eq!(info["author"], "Unknown");
 }
 
 /// In Russian the default labels are as they were.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn russian_defaults_keep_old_texts() {
     let _lang = i18n_pin::ru();
     let empty = Map::new();
-    let ext = Extension::from_manifest(serde_json::json!({"id": "x", "name": "X", "type": "plugin"}), "/tmp/x", &empty).unwrap();
+    let ext = Extension::from_manifest(
+        serde_json::json!({"id": "x", "name": "X", "type": "plugin"}),
+        "/tmp/x",
+        &empty,
+    )
+    .unwrap();
     let info = ext.get_info();
     assert_eq!(info["author"], "Неизвестно");
 }

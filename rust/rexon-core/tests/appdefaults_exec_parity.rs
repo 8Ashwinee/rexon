@@ -74,13 +74,18 @@ impl FakeIo {
     }
 
     fn file(self, path: &str, content: &str) -> Self {
-        self.files.borrow_mut().insert(path.to_string(), content.to_string());
+        self.files
+            .borrow_mut()
+            .insert(path.to_string(), content.to_string());
         self
     }
 
     /// An installed `.desktop` in the system directory.
     fn desktop(self, id: &str) -> Self {
-        self.file(&format!("/usr/share/applications/{id}"), "[Desktop Entry]\n")
+        self.file(
+            &format!("/usr/share/applications/{id}"),
+            "[Desktop Entry]\n",
+        )
     }
 
     fn tool(mut self, name: &str) -> Self {
@@ -89,7 +94,8 @@ impl FakeIo {
     }
 
     fn reply(mut self, bin: &str, ok: bool, stdout: &str) -> Self {
-        self.replies.insert(bin.to_string(), (ok, stdout.to_string()));
+        self.replies
+            .insert(bin.to_string(), (ok, stdout.to_string()));
         self
     }
 
@@ -120,7 +126,9 @@ impl FakeIo {
     }
 
     fn record(&self, op: &str, arg: &str) {
-        self.log.borrow_mut().push(Op(op.to_string(), arg.to_string()));
+        self.log
+            .borrow_mut()
+            .push(Op(op.to_string(), arg.to_string()));
     }
 }
 
@@ -137,7 +145,9 @@ impl AppDefaultsIo for FakeIo {
         if name == "rexon" {
             return self.rexon_path.clone();
         }
-        self.tools.contains(name).then(|| format!("/usr/bin/{name}"))
+        self.tools
+            .contains(name)
+            .then(|| format!("/usr/bin/{name}"))
     }
 
     fn read_text(&self, path: &str) -> Option<String> {
@@ -147,7 +157,9 @@ impl AppDefaultsIo for FakeIo {
 
     fn write_text(&self, path: &str, content: &str) -> Result<(), String> {
         self.record("write_text", path);
-        self.files.borrow_mut().insert(path.to_string(), content.to_string());
+        self.files
+            .borrow_mut()
+            .insert(path.to_string(), content.to_string());
         Ok(())
     }
 
@@ -249,27 +261,42 @@ fn profile_kde_written_into_fake_config_home() {
     assert_eq!(path, format!("{CFG}/kde-mimeapps.list"));
 
     let text = io.content(&path).expect("файл профиля");
-    assert!(text.starts_with("# Rexon: per-desktop defaults\n\n[Default Applications]\n"), "{text}");
-    assert!(text.contains("inode/directory=org.kde.dolphin.desktop"), "{text}");
+    assert!(
+        text.starts_with("# Rexon: per-desktop defaults\n\n[Default Applications]\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("inode/directory=org.kde.dolphin.desktop"),
+        "{text}"
+    );
     // The terminal is not assigned through MIME — it has no type.
     assert!(!text.contains("konsole"), "{text}");
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn profile_skipped_when_de_not_installed() {
     let _lang = i18n_pin::ru();
     // Not a single .desktop: GNOME is not installed.
     let io = FakeIo::new();
     let sw = DeAppSwitcher::new(&io, env_for("GNOME"));
     let out = sw.generate_profile("gnome");
-    assert_eq!(out, GenerateOutcome::Skipped("gnome: не установлен, пропуск".into()));
+    assert_eq!(
+        out,
+        GenerateOutcome::Skipped("gnome: не установлен, пропуск".into())
+    );
     // Not a single write to disk.
     assert!(io.written_paths().is_empty(), "{:?}", io.written_paths());
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn apply_for_current_de_kde_full_pass() {
     let _lang = i18n_pin::ru();
     let io = kde_io();
@@ -286,22 +313,37 @@ fn apply_for_current_de_kde_full_pass() {
     // then the «Показать в папке» slot — so the log reads top to bottom.
     let cmds = io.commands();
     assert_eq!(cmds.len(), 4, "{cmds:?}");
-    assert!(cmds[0].starts_with("kwriteconfig6 --file kdeglobals"), "{cmds:?}");
+    assert!(
+        cmds[0].starts_with("kwriteconfig6 --file kdeglobals"),
+        "{cmds:?}"
+    );
     assert!(cmds[0].ends_with("TerminalApplication konsole"), "{cmds:?}");
-    assert!(cmds[1].ends_with("TerminalService org.kde.konsole.desktop"), "{cmds:?}");
-    assert_eq!(cmds[2], "xdg-mime query default inode/directory", "{cmds:?}");
+    assert!(
+        cmds[1].ends_with("TerminalService org.kde.konsole.desktop"),
+        "{cmds:?}"
+    );
     assert_eq!(
-        cmds[3],
-        "busctl --user --no-pager status org.freedesktop.FileManager1",
+        cmds[2], "xdg-mime query default inode/directory",
+        "{cmds:?}"
+    );
+    assert_eq!(
+        cmds[3], "busctl --user --no-pager status org.freedesktop.FileManager1",
         "{cmds:?}"
     );
     // Nobody holds the name — nobody to stop.
     assert!(logs.last().unwrap().contains("свободно"), "{logs:?}");
-    assert!(io.ops().iter().all(|o| o.0 != "terminate"), "{:?}", io.ops());
+    assert!(
+        io.ops().iter().all(|o| o.0 != "terminate"),
+        "{:?}",
+        io.ops()
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn apply_for_current_de_keeps_existing_profile() {
     let _lang = i18n_pin::ru();
     let io = kde_io().file(&format!("{CFG}/kde-mimeapps.list"), "старое\n");
@@ -311,11 +353,17 @@ fn apply_for_current_de_keeps_existing_profile() {
     assert!(ok);
     assert_eq!(logs[1], "✅ kde-mimeapps.list уже существует");
     // A ready profile is not overwritten.
-    assert_eq!(io.content(&format!("{CFG}/kde-mimeapps.list")).unwrap(), "старое\n");
+    assert_eq!(
+        io.content(&format!("{CFG}/kde-mimeapps.list")).unwrap(),
+        "старое\n"
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn apply_for_current_de_unknown_desktop() {
     let _lang = i18n_pin::ru();
     let io = FakeIo::new();
@@ -325,14 +373,23 @@ fn apply_for_current_de_unknown_desktop() {
 
     let (ok, logs) = sw.apply_for_current_de();
     assert!(!ok);
-    assert_eq!(logs, vec!["⚠️ Не удалось определить текущий рабочий стол".to_string()]);
-    assert!(io.ops().is_empty(), "неопознанное окружение ничего не делает");
+    assert_eq!(
+        logs,
+        vec!["⚠️ Не удалось определить текущий рабочий стол".to_string()]
+    );
+    assert!(
+        io.ops().is_empty(),
+        "неопознанное окружение ничего не делает"
+    );
 }
 
 /// ⭐ FIXED DURING THE MOVE: the original printed «📝 Создан …» even when
 /// the desktop was not installed and no file appeared.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn skip_is_not_reported_as_created_file() {
     let _lang = i18n_pin::ru();
     // XFCE is recognized, but not a single one of its .desktop files is on the system.
@@ -366,7 +423,10 @@ fn mate_io() -> FakeIo {
 /// and a program with `Terminal=true` opened not in mate-terminal. Logging into the session
 /// fixes the desktop's own list; the common one is not touched.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn login_fixes_foreign_desktop_terminals_list() {
     let _lang = i18n_pin::ru();
     let list = format!("{CFG}/mate-xdg-terminals.list");
@@ -380,15 +440,24 @@ fn login_fixes_foreign_desktop_terminals_list() {
     assert!(ok);
     let text = io.content(&list).unwrap();
     assert_eq!(text.lines().next(), Some("mate-terminal.desktop"), "{text}");
-    assert!(text.contains(rexon_core::defaults::TERMINALS_LIST_NATIVE_MARK), "{text}");
-    assert!(logs.contains(&"✅ Исправлено: терминал → mate-terminal".to_string()), "{logs:?}");
+    assert!(
+        text.contains(rexon_core::defaults::TERMINALS_LIST_NATIVE_MARK),
+        "{text}"
+    );
+    assert!(
+        logs.contains(&"✅ Исправлено: терминал → mate-terminal".to_string()),
+        "{logs:?}"
+    );
     assert_eq!(io.content(&general).unwrap(), "org.kde.konsole.desktop\n");
 
     // A second login rewrites nothing.
     let before = io.written_paths().len();
     let (_, logs) = sw.apply_for_current_de();
     assert!(!io.written_paths()[before..].contains(&list), "{logs:?}");
-    assert!(logs.contains(&"✅ mate-xdg-terminals.list уже существует".to_string()), "{logs:?}");
+    assert!(
+        logs.contains(&"✅ mate-xdg-terminals.list уже существует".to_string()),
+        "{logs:?}"
+    );
 }
 
 /// A deliberate choice in the «Настройки» tab (marked "chosen by the person")
@@ -402,14 +471,24 @@ fn login_keeps_terminal_chosen_in_rexon() {
 
     sw.apply_for_current_de();
     assert_eq!(io.content(&list).unwrap(), chosen);
-    assert!(!io.written_paths().contains(&list), "{:?}", io.written_paths());
+    assert!(
+        !io.written_paths().contains(&list),
+        "{:?}",
+        io.written_paths()
+    );
 
     // And it is the one that goes into the desktop's native place (the MATE schema), not mate-terminal.
     let io = mate_io().tool("gsettings").file(&list, &chosen);
     DeAppSwitcher::new(&io, env_for("MATE")).apply_for_current_de();
     let cmds = io.commands();
-    assert!(cmds.contains(&"gsettings set org.mate.applications-terminal exec konsole".to_string()), "{cmds:?}");
-    assert!(!cmds.iter().any(|c| c.contains("exec mate-terminal")), "{cmds:?}");
+    assert!(
+        cmds.contains(&"gsettings set org.mate.applications-terminal exec konsole".to_string()),
+        "{cmds:?}"
+    );
+    assert!(
+        !cmds.iter().any(|c| c.contains("exec mate-terminal")),
+        "{cmds:?}"
+    );
 }
 
 /// Switching the desktop through Rexon creates the target desktop's list by its
@@ -422,8 +501,14 @@ fn switch_de_writes_target_desktop_terminals_list() {
     let sw = DeAppSwitcher::new(&io, env_for("KDE"));
     let mut logs = Vec::new();
     sw.on_switch_de("cinnamon-mint", &mut logs);
-    let text = io.content(&format!("{CFG}/x-cinnamon-xdg-terminals.list")).expect("список Cinnamon");
-    assert_eq!(text.lines().next(), Some("org.gnome.Terminal.desktop"), "{text}");
+    let text = io
+        .content(&format!("{CFG}/x-cinnamon-xdg-terminals.list"))
+        .expect("список Cinnamon");
+    assert_eq!(
+        text.lines().next(),
+        Some("org.gnome.Terminal.desktop"),
+        "{text}"
+    );
 }
 
 // ============================================================================
@@ -456,7 +541,11 @@ fn xfce_helpers_rc_respects_xdg_config_home() {
         .map(|o| o.1)
         .collect();
     assert!(reads.contains(&path), "{reads:?}");
-    assert!(io.written_paths().contains(&path), "{:?}", io.written_paths());
+    assert!(
+        io.written_paths().contains(&path),
+        "{:?}",
+        io.written_paths()
+    );
 }
 
 // ============================================================================
@@ -473,7 +562,10 @@ fn autostart_prefers_rexon_from_path() {
     assert!(ok, "{notes:?}");
     let path = format!("{CFG}/autostart/rexon-appdefaults.desktop");
     let text = io.content(&path).expect("autostart");
-    assert!(text.contains("Exec=/usr/bin/rexon --apply-defaults"), "{text}");
+    assert!(
+        text.contains("Exec=/usr/bin/rexon --apply-defaults"),
+        "{text}"
+    );
 }
 
 /// ⛔ gnome-session 49+ does not execute third-party entries with
@@ -520,7 +612,11 @@ fn login_heals_legacy_autostart_phase() {
     let sw = DeAppSwitcher::new(&io, env_for("KDE"));
     assert!(sw.apply_for_current_de().0);
     assert_eq!(io.content(&path), None);
-    assert!(!io.written_paths().contains(&path), "{:?}", io.written_paths());
+    assert!(
+        !io.written_paths().contains(&path),
+        "{:?}",
+        io.written_paths()
+    );
 }
 
 #[test]
@@ -532,8 +628,14 @@ fn heal_autostart_text_cases() {
         Some("[Desktop Entry]\nExec=x\n")
     );
     // Foreign keys with a similar beginning are not touched.
-    assert_eq!(heal("[Desktop Entry]\nX-GNOME-Autostart-Phases-Note=1\n"), None);
-    assert_eq!(heal("[Desktop Entry]\nX-GNOME-Autostart-enabled=true\n"), None);
+    assert_eq!(
+        heal("[Desktop Entry]\nX-GNOME-Autostart-Phases-Note=1\n"),
+        None
+    );
+    assert_eq!(
+        heal("[Desktop Entry]\nX-GNOME-Autostart-enabled=true\n"),
+        None
+    );
     // The last line without a line break.
     assert_eq!(
         heal("[Desktop Entry]\nExec=x\nX-GNOME-Autostart-Phase=Initialization").as_deref(),
@@ -554,7 +656,10 @@ fn autostart_falls_back_to_own_binary_not_to_system_path() {
     assert!(ok, "{notes:?}");
     let path = format!("{CFG}/autostart/rexon-appdefaults.desktop");
     let text = io.content(&path).expect("autostart");
-    assert!(text.contains("Exec=/opt/rexon/bin/rexon --apply-defaults"), "{text}");
+    assert!(
+        text.contains("Exec=/opt/rexon/bin/rexon --apply-defaults"),
+        "{text}"
+    );
     assert!(!text.contains("/usr/local/lib/rexon"), "{text}");
     assert!(
         !io.written_paths().iter().any(|p| p.starts_with("/usr/")),
@@ -581,7 +686,10 @@ fn autostart_follows_rust_entry() {
         text.contains("\nExec=\"/opt/Rexon tree/rexon-main-window\" --apply-defaults\n"),
         "{text}"
     );
-    assert!(!text.contains("/usr/bin/rexon") && !text.contains("python"), "{text}");
+    assert!(
+        !text.contains("/usr/bin/rexon") && !text.contains("python"),
+        "{text}"
+    );
 
     // ⭐ Fallback with a space in the launcher path: the path in quotes, not two arguments.
     let mut io = kde_io();
@@ -589,11 +697,17 @@ fn autostart_follows_rust_entry() {
     let sw = DeAppSwitcher::new(&io, env_for("KDE"));
     assert!(sw.install_autostart().0);
     let text = io.content(&path).expect("autostart");
-    assert!(text.contains("\nExec=\"/home/u/my bin/rexon\" --apply-defaults\n"), "{text}");
+    assert!(
+        text.contains("\nExec=\"/home/u/my bin/rexon\" --apply-defaults\n"),
+        "{text}"
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn autostart_says_why_it_did_not_install() {
     let _lang = i18n_pin::ru();
     let mut io = kde_io();
@@ -614,7 +728,10 @@ fn autostart_says_why_it_did_not_install() {
 const NAUTILUS_SERVICE: &str = "[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec=/usr/bin/nautilus --gapplication-service\n";
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn file_manager_default_writes_override_and_evicts_owner() {
     let _lang = i18n_pin::ru();
     let io = kde_io()
@@ -641,12 +758,21 @@ fn file_manager_default_writes_override_and_evicts_owner() {
 
     // The foreign daemon was stopped THE PROPER WAY — by its own binary, not by a signal or by name.
     assert!(
-        io.commands().iter().any(|c| c == "/usr/bin/nautilus --quit"),
+        io.commands()
+            .iter()
+            .any(|c| c == "/usr/bin/nautilus --quit"),
         "{:?}",
         io.commands()
     );
-    assert!(io.ops().iter().all(|o| o.0 != "terminate"), "{:?}", io.ops());
-    assert!(notes.iter().any(|n| n.contains("завершён штатно")), "{notes:?}");
+    assert!(
+        io.ops().iter().all(|o| o.0 != "terminate"),
+        "{:?}",
+        io.ops()
+    );
+    assert!(
+        notes.iter().any(|n| n.contains("завершён штатно")),
+        "{notes:?}"
+    );
 }
 
 /// Live `busctl status` output for a foreign daemon (nautilus in service mode).
@@ -666,7 +792,10 @@ restartCommand1=Thunar,--sm-client-id,10188108,--daemon\n";
 /// «Открыть содержащую папку» opens Thunar, because the name on the bus
 /// is held by its daemon from the saved KDE session.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn login_route_takes_filemanager1_back_from_foreign_daemon() {
     let _lang = i18n_pin::ru();
     let io = kde_io()
@@ -692,23 +821,35 @@ fn login_route_takes_filemanager1_back_from_foreign_daemon() {
         "{:?}",
         io.commands()
     );
-    assert!(io.ops().iter().all(|o| o.0 != "terminate"), "{:?}", io.ops());
+    assert!(
+        io.ops().iter().all(|o| o.0 != "terminate"),
+        "{:?}",
+        io.ops()
+    );
 
     // The entry was removed from the saved KDE session, the name added to the exclusions —
     // otherwise the next login would raise the daemon again.
-    let ksm = io.content(&format!("{CFG}/ksmserverrc")).expect("ksmserverrc");
+    let ksm = io
+        .content(&format!("{CFG}/ksmserverrc"))
+        .expect("ksmserverrc");
     assert!(!ksm.contains("Thunar"), "{ksm}");
     assert!(ksm.contains("excludeApps=thunar"), "{ksm}");
     assert!(all.contains("убран из сохранённой сессии KDE"), "{all}");
 
     // Our activation override landed next to it and points to Dolphin.
     let target = format!("{DATA}/dbus-1/services/org.freedesktop.FileManager1.service");
-    assert!(io.content(&target).unwrap().contains("dolphin"), "нет override");
+    assert!(
+        io.content(&target).unwrap().contains("dolphin"),
+        "нет override"
+    );
 }
 
 /// ⛔ The foreign manager has open windows — the route does NOT touch it.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn login_route_never_kills_file_manager_with_open_windows() {
     let _lang = i18n_pin::ru();
     let mut io = kde_io()
@@ -722,7 +863,11 @@ fn login_route_never_kills_file_manager_with_open_windows() {
     let (_, logs) = sw.apply_for_current_de();
     let all = logs.join("\n");
     assert!(all.contains("Закройте его окна"), "{all}");
-    assert!(io.ops().iter().all(|o| o.0 != "terminate"), "{:?}", io.ops());
+    assert!(
+        io.ops().iter().all(|o| o.0 != "terminate"),
+        "{:?}",
+        io.ops()
+    );
     assert!(
         !io.commands().iter().any(|c| c.contains("--quit")),
         "{:?}",
@@ -732,7 +877,10 @@ fn login_route_never_kills_file_manager_with_open_windows() {
 
 /// The name is held by the one assigned as default — we do nothing.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn login_route_leaves_matching_owner_alone() {
     let _lang = i18n_pin::ru();
     let io = kde_io()
@@ -748,13 +896,20 @@ fn login_route_leaves_matching_owner_alone() {
         logs.iter().any(|l| l.contains("имя держит dolphin")),
         "{logs:?}"
     );
-    assert!(io.ops().iter().all(|o| o.0 != "terminate"), "{:?}", io.ops());
+    assert!(
+        io.ops().iter().all(|o| o.0 != "terminate"),
+        "{:?}",
+        io.ops()
+    );
 }
 
 /// A manager without its own quit command is stopped by a signal to EXACTLY the PID
 /// the bus named.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn foreign_daemon_without_quit_option_gets_signal_by_pid() {
     let _lang = i18n_pin::ru();
     let io = kde_io().reply("xdg-mime", true, "nemo.desktop\n").reply(
@@ -765,12 +920,22 @@ fn foreign_daemon_without_quit_option_gets_signal_by_pid() {
     let sw = DeAppSwitcher::new(&io, env_for("KDE"));
     let mut notes = Vec::new();
     assert!(sw.reclaim_filemanager1("nemo", &mut notes));
-    assert!(io.ops().contains(&Op("terminate".into(), "31".into())), "{:?}", io.ops());
-    assert!(notes.iter().any(|n| n.contains("сигнал завершения")), "{notes:?}");
+    assert!(
+        io.ops().contains(&Op("terminate".into(), "31".into())),
+        "{:?}",
+        io.ops()
+    );
+    assert!(
+        notes.iter().any(|n| n.contains("сигнал завершения")),
+        "{notes:?}"
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn file_manager_default_without_vendor_service_says_so() {
     let _lang = i18n_pin::ru();
     let io = kde_io()
@@ -781,14 +946,19 @@ fn file_manager_default_without_vendor_service_says_so() {
     let (applied, notes) = sw.set_file_manager_default("dolphin", Some("kde"));
     assert!(applied, "{notes:?}");
     assert!(
-        notes.iter().any(|n| n.contains("нет собственного файла службы D-Bus")),
+        notes
+            .iter()
+            .any(|n| n.contains("нет собственного файла службы D-Bus")),
         "{notes:?}"
     );
     assert!(io.written_paths().is_empty(), "{:?}", io.written_paths());
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn file_manager_default_missing_desktop_is_reported() {
     let _lang = i18n_pin::ru();
     let io = FakeIo::new();
@@ -796,7 +966,11 @@ fn file_manager_default_missing_desktop_is_reported() {
     let (applied, notes) = sw.set_file_manager_default("nemo", None);
     assert!(!applied);
     assert!(notes[0].contains("не установлен"), "{notes:?}");
-    assert!(io.commands().is_empty(), "команд не запускаем: {:?}", io.commands());
+    assert!(
+        io.commands().is_empty(),
+        "команд не запускаем: {:?}",
+        io.commands()
+    );
 }
 
 // ============================================================================
@@ -897,19 +1071,34 @@ fn diagnosis_finds_helpers_in_both_layouts() {
 
     // A machine with the package: helpers in /usr/lib.
     let pkg_machine = probe(&[PKG, STAGE]);
-    assert!(pkg_machine.pkg_helper_available, "пакет: помощник в /usr/lib не найден");
-    assert!(pkg_machine.stage_helper_available, "пакет: помощник в /usr/lib не найден");
+    assert!(
+        pkg_machine.pkg_helper_available,
+        "пакет: помощник в /usr/lib не найден"
+    );
+    assert!(
+        pkg_machine.stage_helper_available,
+        "пакет: помощник в /usr/lib не найден"
+    );
 
     // A machine with a manual install: helpers in /usr/local/lib.
     let manual = probe(&[PKG_LOCAL, STAGE_LOCAL]);
-    assert!(manual.pkg_helper_available, "ручная установка: помощник не найден");
-    assert!(manual.stage_helper_available, "ручная установка: помощник не найден");
+    assert!(
+        manual.pkg_helper_available,
+        "ручная установка: помощник не найден"
+    );
+    assert!(
+        manual.stage_helper_available,
+        "ручная установка: помощник не найден"
+    );
 
     // Both layouts at once — still "present"; none — an honest "no".
     let both = probe(&[PKG, STAGE, PKG_LOCAL, STAGE_LOCAL]);
     assert_eq!(both, pkg_machine);
     let bare = probe(&[]);
-    assert!(!bare.pkg_helper_available && !bare.stage_helper_available, "{bare:?}");
+    assert!(
+        !bare.pkg_helper_available && !bare.stage_helper_available,
+        "{bare:?}"
+    );
 
     // The helpers are in place, but there is no pkexec on the system — nothing to ask for the password with.
     let seen = layout(&[PKG, STAGE]);
@@ -932,7 +1121,10 @@ fn run_route(io: &FakeIo, de: &str) -> (i32, Vec<String>, FakeComplianceIo) {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn route_applies_then_checks() {
     let _lang = i18n_pin::ru();
     let io = kde_io();
@@ -946,11 +1138,17 @@ fn route_applies_then_checks() {
         .position(|l| l.starts_with("🔍 Проверка рабочего стола"))
         .expect("проверка комплектности в выводе");
     assert!(check_at >= 3, "проверка идёт ПОСЛЕ применения: {printed:?}");
-    assert!(printed.last().unwrap().starts_with("✅ Проверка завершена"), "{printed:?}");
+    assert!(
+        printed.last().unwrap().starts_with("✅ Проверка завершена"),
+        "{printed:?}"
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn route_returns_one_when_desktop_unknown() {
     let _lang = i18n_pin::ru();
     let io = FakeIo::new();
@@ -979,7 +1177,10 @@ fn guard_route_writes_only_under_fake_xdg_dirs() {
     sw.set_file_manager_default("dolphin", Some("kde"));
 
     let written = io.written_paths();
-    assert!(!written.is_empty(), "сверка должна что-то писать, иначе она пустая");
+    assert!(
+        !written.is_empty(),
+        "сверка должна что-то писать, иначе она пустая"
+    );
     for path in &written {
         let allowed = path.starts_with(&format!("{CFG}/")) || path.starts_with(&format!("{DATA}/"));
         assert!(
@@ -1006,7 +1207,9 @@ fn guard_route_writes_only_under_fake_xdg_dirs() {
 /// on `pkexec pacman` in the command list.
 #[test]
 fn guard_login_route_stays_unprivileged() {
-    let io = FakeIo::new().desktop("caja.desktop").desktop("mate-terminal.desktop");
+    let io = FakeIo::new()
+        .desktop("caja.desktop")
+        .desktop("mate-terminal.desktop");
     let (_, printed, cio) = run_route(&io, "MATE");
     assert!(
         printed.iter().any(|l| *l == privileged_deferred_note()),
@@ -1027,8 +1230,14 @@ fn guard_login_route_stays_unprivileged() {
         );
     }
     // The line about deferred repair — no more than one per run.
-    let deferred = printed.iter().filter(|l| **l == privileged_deferred_note()).count();
-    assert!(deferred <= 1, "строка об отложенном лечении не должна повторяться");
+    let deferred = printed
+        .iter()
+        .filter(|l| **l == privileged_deferred_note())
+        .count();
+    assert!(
+        deferred <= 1,
+        "строка об отложенном лечении не должна повторяться"
+    );
 }
 
 /// A LIVE check of OBSERVATION (changes nothing and stops nobody): ask
@@ -1065,7 +1274,10 @@ fn live_bus_owner_of_filemanager1_is_understood() {
     );
     // The owner's live machine: the name is held by a file manager, and it is recognized.
     if let Some(short) = ad::fm_short_from_process(&facts.comm, &facts.exe) {
-        assert!(ad::fm_daemon_info(&short).is_some(), "нет записи в FM_DAEMONS: {short}");
+        assert!(
+            ad::fm_daemon_info(&short).is_some(),
+            "нет записи в FM_DAEMONS: {short}"
+        );
     }
 }
 
@@ -1074,7 +1286,8 @@ fn live_bus_owner_of_filemanager1_is_understood() {
 // ============================================================================
 
 fn has_cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// The switcher log in English — without Russian letters, in phrases.
@@ -1099,7 +1312,9 @@ fn english_switcher_log_has_no_russian() {
         .reply("/usr/bin/Thunar", true, "");
     let (_, thunar) = DeAppSwitcher::new(&io, env_for("KDE")).apply_for_current_de();
     assert!(
-        thunar.iter().any(|l| l.contains("took over “Show in Folder” instead of")),
+        thunar
+            .iter()
+            .any(|l| l.contains("took over “Show in Folder” instead of")),
         "{thunar:?}"
     );
 
@@ -1107,7 +1322,10 @@ fn english_switcher_log_has_no_russian() {
     let (ok, unknown) = DeAppSwitcher::new(&io, env_for("")).apply_for_current_de();
     assert!(!ok);
     let gnome = DeAppSwitcher::new(&io, env_for("GNOME")).generate_profile("gnome");
-    assert_eq!(gnome, GenerateOutcome::Skipped("gnome: not installed, skipping".into()));
+    assert_eq!(
+        gnome,
+        GenerateOutcome::Skipped("gnome: not installed, skipping".into())
+    );
 
     for line in logs.iter().chain(&thunar).chain(&unknown) {
         assert!(!has_cyrillic(line), "{line}");
@@ -1123,21 +1341,31 @@ fn login_confines_deepin_input_method_autostart() {
     let fcitx = "/etc/xdg/autostart/org.fcitx.Fcitx5.desktop";
     let entry = "[Desktop Entry]\nType=Application\nExec=fcitx5 -d\n";
     let io = mate_io()
-        .file(helper, "[Desktop Entry]\nType=Application\nExec=fcitx5-helper\n")
+        .file(
+            helper,
+            "[Desktop Entry]\nType=Application\nExec=fcitx5-helper\n",
+        )
         .file(fcitx, entry)
         .tool("pacman")
         .reply("pacman", true, "fcitx5\n");
     let sw = DeAppSwitcher::new(&io, env_for("MATE"));
     sw.apply_for_current_de();
     for name in ["fcitx5-helper.desktop", "org.fcitx.Fcitx5.desktop"] {
-        let text = io.content(&format!("{CFG}/autostart/{name}")).unwrap_or_default();
+        let text = io
+            .content(&format!("{CFG}/autostart/{name}"))
+            .unwrap_or_default();
         assert!(text.contains("OnlyShowIn=Deepin;DDE;"), "{name}: {text}");
         assert!(text.contains("X-Rexon-Confined=true"), "{name}: {text}");
     }
     // A second login rewrites nothing: the copy is already ours.
     let before = io.written_paths().len();
     sw.apply_for_current_de();
-    let again: Vec<String> = io.written_paths().into_iter().skip(before).filter(|p| p.contains("/autostart/")).collect();
+    let again: Vec<String> = io
+        .written_paths()
+        .into_iter()
+        .skip(before)
+        .filter(|p| p.contains("/autostart/"))
+        .collect();
     assert!(again.is_empty(), "второй вход переписал: {again:?}");
 }
 
@@ -1146,14 +1374,24 @@ fn login_confines_deepin_input_method_autostart() {
 #[test]
 fn login_keeps_input_method_installed_on_purpose() {
     let io = mate_io()
-        .file("/etc/xdg/autostart/fcitx5-helper.desktop", "[Desktop Entry]\nExec=fcitx5-helper\n")
-        .file("/etc/xdg/autostart/org.fcitx.Fcitx5.desktop", "[Desktop Entry]\nExec=fcitx5 -d\n")
+        .file(
+            "/etc/xdg/autostart/fcitx5-helper.desktop",
+            "[Desktop Entry]\nExec=fcitx5-helper\n",
+        )
+        .file(
+            "/etc/xdg/autostart/org.fcitx.Fcitx5.desktop",
+            "[Desktop Entry]\nExec=fcitx5 -d\n",
+        )
         .tool("pacman")
         .reply("pacman", false, "");
     let sw = DeAppSwitcher::new(&io, env_for("MATE"));
     sw.apply_for_current_de();
-    assert!(io.content(&format!("{CFG}/autostart/fcitx5-helper.desktop")).is_some());
-    assert!(io.content(&format!("{CFG}/autostart/org.fcitx.Fcitx5.desktop")).is_none());
+    assert!(io
+        .content(&format!("{CFG}/autostart/fcitx5-helper.desktop"))
+        .is_some());
+    assert!(io
+        .content(&format!("{CFG}/autostart/org.fcitx.Fcitx5.desktop"))
+        .is_none());
 }
 
 /// The person's own copy and an already restricted system entry are not touched.
@@ -1163,10 +1401,19 @@ fn confined_autostart_respects_existing_choices() {
     let only = "Deepin;DDE;";
     // The person's own copy (no mark) — never touched, whatever the system has.
     let mine = "[Desktop Entry]\nHidden=true\n";
-    assert_eq!(ad::confined_copy_action(Some("[Desktop Entry]\nExec=x\n"), Some(mine), only), ConfinedCopy::Keep);
-    assert_eq!(ad::confined_copy_action(None, Some(mine), only), ConfinedCopy::Keep);
+    assert_eq!(
+        ad::confined_copy_action(Some("[Desktop Entry]\nExec=x\n"), Some(mine), only),
+        ConfinedCopy::Keep
+    );
+    assert_eq!(
+        ad::confined_copy_action(None, Some(mine), only),
+        ConfinedCopy::Keep
+    );
     // A record that restricts itself needs no copy.
-    assert_eq!(ad::confined_copy_action(Some("[Desktop Entry]\nOnlyShowIn=Deepin;\n"), None, only), ConfinedCopy::Keep);
+    assert_eq!(
+        ad::confined_copy_action(Some("[Desktop Entry]\nOnlyShowIn=Deepin;\n"), None, only),
+        ConfinedCopy::Keep
+    );
     let text = ad::confined_autostart_text("[Desktop Entry]\nNotShowIn=KDE;\nExec=x\n", only);
     assert!(!text.contains("NotShowIn"));
     assert!(text.ends_with("OnlyShowIn=Deepin;DDE;\nX-Rexon-Confined=true\n"));
@@ -1186,41 +1433,66 @@ fn confined_copy_four_cases() {
     let v2 = "[Desktop Entry]\nExec=fcitx5 -d --replace\n";
     let ours_v1 = ad::confined_autostart_text(v1, only);
     // none yet → write
-    assert_eq!(ad::confined_copy_action(Some(v1), None, only), ConfinedCopy::Write(ours_v1.clone()));
+    assert_eq!(
+        ad::confined_copy_action(Some(v1), None, only),
+        ConfinedCopy::Write(ours_v1.clone())
+    );
     // up to date → keep
-    assert_eq!(ad::confined_copy_action(Some(v1), Some(&ours_v1), only), ConfinedCopy::Keep);
+    assert_eq!(
+        ad::confined_copy_action(Some(v1), Some(&ours_v1), only),
+        ConfinedCopy::Keep
+    );
     // stale after an update → rewrite
     assert_eq!(
         ad::confined_copy_action(Some(v2), Some(&ours_v1), only),
         ConfinedCopy::Write(ad::confined_autostart_text(v2, only))
     );
     // package removed → remove ours
-    assert_eq!(ad::confined_copy_action(None, Some(&ours_v1), only), ConfinedCopy::Remove);
+    assert_eq!(
+        ad::confined_copy_action(None, Some(&ours_v1), only),
+        ConfinedCopy::Remove
+    );
     // the record restricts itself now → ours is not needed
     assert_eq!(
-        ad::confined_copy_action(Some("[Desktop Entry]\nExec=x\nOnlyShowIn=DDE;\n"), Some(&ours_v1), only),
+        ad::confined_copy_action(
+            Some("[Desktop Entry]\nExec=x\nOnlyShowIn=DDE;\n"),
+            Some(&ours_v1),
+            only
+        ),
         ConfinedCopy::Remove
     );
 
     // The executor: login removes our copy once the package is gone.
     let io = kde_io().file(&format!("{CFG}/autostart/fcitx5-helper.desktop"), &ours_v1);
     DeAppSwitcher::new(&io, env_for("KDE")).apply_for_current_de();
-    assert!(io.content(&format!("{CFG}/autostart/fcitx5-helper.desktop")).is_none());
+    assert!(io
+        .content(&format!("{CFG}/autostart/fcitx5-helper.desktop"))
+        .is_none());
 }
 
 /// «Switch desktop» no longer throws away what the person chose in that
 /// desktop: an installed program in the list wins, missing types are added.
 #[test]
 fn switch_keeps_choice_in_desktop_list() {
-    let io = kde_io()
-        .desktop("gimp.desktop")
-        .file(&format!("{CFG}/kde-mimeapps.list"), "[Default Applications]\nimage/jpeg=gimp.desktop\ntext/plain=gone.desktop\n");
+    let io = kde_io().desktop("gimp.desktop").file(
+        &format!("{CFG}/kde-mimeapps.list"),
+        "[Default Applications]\nimage/jpeg=gimp.desktop\ntext/plain=gone.desktop\n",
+    );
     let sw = DeAppSwitcher::new(&io, env_for("KDE"));
-    assert!(matches!(sw.generate_profile("kde"), GenerateOutcome::Wrote(_)));
+    assert!(matches!(
+        sw.generate_profile("kde"),
+        GenerateOutcome::Wrote(_)
+    ));
     let text = io.content(&format!("{CFG}/kde-mimeapps.list")).unwrap();
     assert!(text.contains("\nimage/jpeg=gimp.desktop\n"), "{text}");
-    assert!(text.contains("\ntext/plain=org.kde.kate.desktop\n"), "a removed program is replaced: {text}");
-    assert!(text.contains("\nimage/png=org.kde.gwenview.desktop\n"), "{text}");
+    assert!(
+        text.contains("\ntext/plain=org.kde.kate.desktop\n"),
+        "a removed program is replaced: {text}"
+    );
+    assert!(
+        text.contains("\nimage/png=org.kde.gwenview.desktop\n"),
+        "{text}"
+    );
 }
 
 /// A choice the person made during a session (the shared `mimeapps.list`
@@ -1229,18 +1501,33 @@ fn switch_keeps_choice_in_desktop_list() {
 #[test]
 fn login_carries_last_session_choice_into_its_list() {
     let ours = rexon_core::defaults::serialize_mimeapps_list(
-        &[("image/jpeg".into(), "xviewer.desktop".into()), ("video/mp4".into(), "xplayer.desktop".into())],
+        &[
+            ("image/jpeg".into(), "xviewer.desktop".into()),
+            ("video/mp4".into(), "xplayer.desktop".into()),
+        ],
         "ts",
     );
     let io = kde_io()
-        .file(&format!("{CFG}/kde-mimeapps.list"), "[Default Applications]\n")
+        .file(
+            &format!("{CFG}/kde-mimeapps.list"),
+            "[Default Applications]\n",
+        )
         .file(&format!("{CFG}/x-cinnamon-mimeapps.list"), &ours)
-        .file(&format!("{CFG}/mimeapps.list"), "[Default Applications]\nimage/jpeg=xviewer.desktop\n");
+        .file(
+            &format!("{CFG}/mimeapps.list"),
+            "[Default Applications]\nimage/jpeg=xviewer.desktop\n",
+        );
     let sw = DeAppSwitcher::new(&io, env_for("X-Cinnamon"));
     // First login: nothing to compare with — only remembered.
     sw.apply_for_current_de();
-    assert_eq!(io.content(&format!("{CFG}/x-cinnamon-mimeapps.list")).as_deref(), Some(ours.as_str()));
-    let seen = io.content(&format!("{CFG}/rexon/mimeapps_seen.json")).unwrap();
+    assert_eq!(
+        io.content(&format!("{CFG}/x-cinnamon-mimeapps.list"))
+            .as_deref(),
+        Some(ours.as_str())
+    );
+    let seen = io
+        .content(&format!("{CFG}/rexon/mimeapps_seen.json"))
+        .unwrap();
     assert!(seen.contains("\"x-cinnamon-mimeapps.list\""), "{seen}");
     // During the Cinnamon session the person picks gThumb in Nemo and Firefox for pages.
     io.write_text(
@@ -1250,12 +1537,23 @@ fn login_carries_last_session_choice_into_its_list() {
     .unwrap();
     // The next login is into Plasma: the choice goes into the Cinnamon list.
     DeAppSwitcher::new(&io, env_for("KDE")).apply_for_current_de();
-    let cin = io.content(&format!("{CFG}/x-cinnamon-mimeapps.list")).unwrap();
-    assert!(cin.contains("\nimage/jpeg=org.gnome.gThumb.desktop\n"), "{cin}");
+    let cin = io
+        .content(&format!("{CFG}/x-cinnamon-mimeapps.list"))
+        .unwrap();
+    assert!(
+        cin.contains("\nimage/jpeg=org.gnome.gThumb.desktop\n"),
+        "{cin}"
+    );
     assert!(cin.contains("\nvideo/mp4=xplayer.desktop\n"), "{cin}");
-    assert!(!cin.contains("text/html"), "the browser is never written: {cin}");
+    assert!(
+        !cin.contains("text/html"),
+        "the browser is never written: {cin}"
+    );
     // The Plasma list is not touched by a Cinnamon choice.
-    assert!(!io.content(&format!("{CFG}/kde-mimeapps.list")).unwrap().contains("gThumb"));
+    assert!(!io
+        .content(&format!("{CFG}/kde-mimeapps.list"))
+        .unwrap()
+        .contains("gThumb"));
 }
 
 /// labwc: `default=wlr;*` would give the file chooser and the colour scheme to
@@ -1278,20 +1576,47 @@ fn labwc_portals_go_to_gtk() {
     ] {
         assert!(text.contains(l), "{l:?} in {text}");
     }
-    assert_eq!(ad::labwc_portals_action(Some(sys), Some(&text), true, true), ConfinedCopy::Keep);
+    assert_eq!(
+        ad::labwc_portals_action(Some(sys), Some(&text), true, true),
+        ConfinedCopy::Keep
+    );
     // The person's own file stays; without labwc, GTK portal or `*` ours goes.
-    assert_eq!(ad::labwc_portals_action(Some(sys), Some("[preferred]\ndefault=gtk\n"), true, true), ConfinedCopy::Keep);
-    assert_eq!(ad::labwc_portals_action(Some(sys), Some(&text), false, true), ConfinedCopy::Remove);
-    assert_eq!(ad::labwc_portals_action(Some(sys), None, true, false), ConfinedCopy::Keep);
-    assert_eq!(ad::labwc_portals_action(Some("[preferred]\ndefault=wlr;gtk\n"), Some(&text), true, true), ConfinedCopy::Remove);
+    assert_eq!(
+        ad::labwc_portals_action(Some(sys), Some("[preferred]\ndefault=gtk\n"), true, true),
+        ConfinedCopy::Keep
+    );
+    assert_eq!(
+        ad::labwc_portals_action(Some(sys), Some(&text), false, true),
+        ConfinedCopy::Remove
+    );
+    assert_eq!(
+        ad::labwc_portals_action(Some(sys), None, true, false),
+        ConfinedCopy::Keep
+    );
+    assert_eq!(
+        ad::labwc_portals_action(
+            Some("[preferred]\ndefault=wlr;gtk\n"),
+            Some(&text),
+            true,
+            true
+        ),
+        ConfinedCopy::Remove
+    );
 
     // The executor writes it at login.
     let io = kde_io()
         .tool("labwc")
         .file("/usr/share/xdg-desktop-portal/labwc-portals.conf", sys)
-        .file("/usr/share/xdg-desktop-portal/portals/gtk.portal", "[portal]\n");
+        .file(
+            "/usr/share/xdg-desktop-portal/portals/gtk.portal",
+            "[portal]\n",
+        );
     DeAppSwitcher::new(&io, env_for("KDE")).apply_for_current_de();
-    assert_eq!(io.content(&format!("{CFG}/xdg-desktop-portal/labwc-portals.conf")).as_deref(), Some(text.as_str()));
+    assert_eq!(
+        io.content(&format!("{CFG}/xdg-desktop-portal/labwc-portals.conf"))
+            .as_deref(),
+        Some(text.as_str())
+    );
 }
 
 /// Login moves Rexon's Cinnamon list from the unread `cinnamon-mimeapps.list`
@@ -1305,12 +1630,24 @@ fn login_moves_misnamed_cinnamon_list() {
     );
     let io = kde_io().file(&format!("{CFG}/cinnamon-mimeapps.list"), &ours);
     DeAppSwitcher::new(&io, env_for("KDE")).apply_for_current_de();
-    assert!(io.content(&format!("{CFG}/cinnamon-mimeapps.list")).is_none());
-    assert_eq!(io.content(&format!("{CFG}/x-cinnamon-mimeapps.list")).as_deref(), Some(ours.as_str()));
+    assert!(io
+        .content(&format!("{CFG}/cinnamon-mimeapps.list"))
+        .is_none());
+    assert_eq!(
+        io.content(&format!("{CFG}/x-cinnamon-mimeapps.list"))
+            .as_deref(),
+        Some(ours.as_str())
+    );
 
     let mine = "[Default Applications]\nimage/jpeg=gimp.desktop\n";
     let io = kde_io().file(&format!("{CFG}/cinnamon-mimeapps.list"), mine);
     DeAppSwitcher::new(&io, env_for("KDE")).apply_for_current_de();
-    assert_eq!(io.content(&format!("{CFG}/cinnamon-mimeapps.list")).as_deref(), Some(mine));
-    assert!(io.content(&format!("{CFG}/x-cinnamon-mimeapps.list")).is_none());
+    assert_eq!(
+        io.content(&format!("{CFG}/cinnamon-mimeapps.list"))
+            .as_deref(),
+        Some(mine)
+    );
+    assert!(io
+        .content(&format!("{CFG}/x-cinnamon-mimeapps.list"))
+        .is_none());
 }

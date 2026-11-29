@@ -63,8 +63,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut TagListQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut TagListQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut TagListQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "tagsChanged"]
         fn tags_changed(self: Pin<&mut TagListQuery>);
@@ -91,8 +95,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut ContentRatingListQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut ContentRatingListQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut ContentRatingListQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "ratingsChanged"]
         fn ratings_changed(self: Pin<&mut ContentRatingListQuery>);
@@ -129,8 +137,7 @@ pub mod qobject {
         fn reload(self: Pin<&mut ContentRatingListQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut ContentRatingListQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut ContentRatingListQuery>, token: i64, frame: &QByteArray);
     }
 }
 

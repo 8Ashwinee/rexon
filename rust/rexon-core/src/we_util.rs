@@ -231,9 +231,7 @@ fn replace_url_with_target(input: &str) -> String {
         };
         // A quote around the address is an optional pair (as in the original).
         let target = match raw.chars().next() {
-            Some(q @ ('"' | '\'')) if raw.len() >= 2 && raw.ends_with(q) => {
-                &raw[1..raw.len() - 1]
-            }
+            Some(q @ ('"' | '\'')) if raw.len() >= 2 && raw.ends_with(q) => &raw[1..raw.len() - 1],
             _ => raw,
         };
         out.push_str(&input[cursor..start]);
@@ -260,8 +258,7 @@ pub(crate) fn autolink(input: &str) -> String {
     let mut i = 0usize;
     while i < input.len() {
         if bytes[i] == b'<' {
-            let anchor = find_ci(input, "<a ", i) == Some(i)
-                || find_ci(input, "<a>", i) == Some(i);
+            let anchor = find_ci(input, "<a ", i) == Some(i) || find_ci(input, "<a>", i) == Some(i);
             let tag_end = match input[i..].find('>') {
                 Some(rel) => i + rel + 1,
                 None => input.len(),
@@ -277,8 +274,8 @@ pub(crate) fn autolink(input: &str) -> String {
             }
             continue;
         }
-        let is_url = find_ci(input, "http://", i) == Some(i)
-            || find_ci(input, "https://", i) == Some(i);
+        let is_url =
+            find_ci(input, "http://", i) == Some(i) || find_ci(input, "https://", i) == Some(i);
         if is_url {
             let mut end = i;
             while let Some(ch) = input[end..].chars().next() {
@@ -423,7 +420,10 @@ fn restore_noparse(input: &str, stash: &[String]) -> String {
         let token = &rest[..rel];
         let after = start + 1 + rel + 1;
         out.push_str(&input[cursor..start]);
-        if let Some(idx) = token.strip_prefix("NP").and_then(|d| d.parse::<usize>().ok()) {
+        if let Some(idx) = token
+            .strip_prefix("NP")
+            .and_then(|d| d.parse::<usize>().ok())
+        {
             if let Some(body) = stash.get(idx) {
                 out.push_str(&escape_html(body));
             }
@@ -460,7 +460,11 @@ pub fn color_from_wire(s: &str) -> [f64; 4] {
     if nums.len() < 3 {
         return [0.0, 0.0, 0.0, 1.0];
     }
-    let a = if nums.len() >= 4 { clamp01(nums[3]) } else { 1.0 };
+    let a = if nums.len() >= 4 {
+        clamp01(nums[3])
+    } else {
+        1.0
+    };
     [clamp01(nums[0]), clamp01(nums[1]), clamp01(nums[2]), a]
 }
 
@@ -511,12 +515,24 @@ mod external_link_tests {
 
     #[test]
     fn only_web_pages_with_a_host() {
-        for link in ["https://example.org", " http://example.org/a?b#c ", "HTTPS://user@host:8080/x",
-                     "http://[::1]/"] {
+        for link in [
+            "https://example.org",
+            " http://example.org/a?b#c ",
+            "HTTPS://user@host:8080/x",
+            "http://[::1]/",
+        ] {
             assert!(ok(link), "{link}");
         }
-        for link in ["file:///etc/passwd", "javascript:alert(1)", "steam://run/1", "https:///nohost",
-                     "mailto:a@b.c", "", "example.org", "https://exa mple.org"] {
+        for link in [
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "steam://run/1",
+            "https:///nohost",
+            "mailto:a@b.c",
+            "",
+            "example.org",
+            "https://exa mple.org",
+        ] {
             assert!(!ok(link), "{link}");
         }
     }

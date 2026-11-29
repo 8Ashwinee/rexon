@@ -271,7 +271,10 @@ fn github_releases(net: &mut UreqNet, repo: &str) -> Result<Vec<Release>, String
                 .map(|a| {
                     a.iter()
                         .filter_map(|x| {
-                            Some((x["name"].as_str()?.to_string(), x["digest"].as_str()?.to_string()))
+                            Some((
+                                x["name"].as_str()?.to_string(),
+                                x["digest"].as_str()?.to_string(),
+                            ))
                         })
                         .collect()
                 })
@@ -374,7 +377,13 @@ fn check_pkgbuild(root: &Path, piece: &Piece, sum: &str) -> Result<Option<String
     let values: Vec<&str> = text
         .lines()
         .filter_map(|l| l.trim_start().strip_prefix(&prefix))
-        .map(|v| v.split('#').next().unwrap_or("").trim().trim_matches(['"', '\'']))
+        .map(|v| {
+            v.split('#')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .trim_matches(['"', '\''])
+        })
         .collect();
     match values.as_slice() {
         [] => return Err(format!("в {PKGBUILD_REL} нет строки {prefix}…")),
@@ -394,7 +403,10 @@ fn check_pkgbuild(root: &Path, piece: &Piece, sum: &str) -> Result<Option<String
             &sum[..sum.len().min(16)]
         ));
     }
-    Ok(Some(format!("{prefix}{} и сумма архива совпадают", piece.version)))
+    Ok(Some(format!(
+        "{prefix}{} и сумма архива совпадают",
+        piece.version
+    )))
 }
 
 /// Download a piece's archive, check the sum and unpack it into its directory
@@ -433,7 +445,9 @@ fn fetch_archive(net: &mut UreqNet, piece: &Piece, sum: &str) -> Result<usize, S
     // First make sure the archive's layout is entirely ours, then remove.
     let mut plan = Vec::new();
     for i in 0..zip.len() {
-        let f = zip.by_index_raw(i).map_err(|e| format!("архив не читается: {e}"))?;
+        let f = zip
+            .by_index_raw(i)
+            .map_err(|e| format!("архив не читается: {e}"))?;
         let Some(rel) = f.enclosed_name() else {
             return Err(format!("в архиве небезопасный путь: {}", f.name()));
         };
@@ -448,7 +462,10 @@ fn fetch_archive(net: &mut UreqNet, piece: &Piece, sum: &str) -> Result<usize, S
         }
         plan.push((i, inner.to_path_buf(), f.unix_mode()));
     }
-    for e in std::fs::read_dir(&piece.dir).map_err(|e| e.to_string())?.flatten() {
+    for e in std::fs::read_dir(&piece.dir)
+        .map_err(|e| e.to_string())?
+        .flatten()
+    {
         if e.file_name() == MANIFEST {
             continue;
         }
@@ -461,14 +478,17 @@ fn fetch_archive(net: &mut UreqNet, piece: &Piece, sum: &str) -> Result<usize, S
         r.map_err(|err| format!("не удалось убрать {}: {err}", p.display()))?;
     }
     for (i, inner, mode) in &plan {
-        let mut f = zip.by_index(*i).map_err(|e| format!("архив не читается: {e}"))?;
+        let mut f = zip
+            .by_index(*i)
+            .map_err(|e| format!("архив не читается: {e}"))?;
         let dest = piece.dir.join(inner);
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let mut out = std::fs::File::create(&dest)
             .map_err(|e| format!("не пишется {}: {e}", dest.display()))?;
-        std::io::copy(&mut f, &mut out).map_err(|e| format!("не пишется {}: {e}", dest.display()))?;
+        std::io::copy(&mut f, &mut out)
+            .map_err(|e| format!("не пишется {}: {e}", dest.display()))?;
         if let Some(m) = mode {
             use std::os::unix::fs::PermissionsExt;
             let _ = std::fs::set_permissions(&dest, std::fs::Permissions::from_mode(m & 0o777));
@@ -569,7 +589,11 @@ fn main() {
             } else {
                 &piece.version
             },
-            if piece.tag.is_empty() { "—" } else { &piece.tag },
+            if piece.tag.is_empty() {
+                "—"
+            } else {
+                &piece.tag
+            },
             if piece.vendored.is_empty() {
                 "дата неизвестна"
             } else {
@@ -587,7 +611,11 @@ fn main() {
 
         if let Some(sum) = piece.archive_sum() {
             // ── the piece is downloaded as an archive ──
-            println!("    архив        : {} (sha256 {}…)", piece.asset, &sum[..sum.len().min(16)]);
+            println!(
+                "    архив        : {} (sha256 {}…)",
+                piece.asset,
+                &sum[..sum.len().min(16)]
+            );
             match check_pkgbuild(&root, &piece, sum) {
                 Ok(Some(ok)) => println!("    PKGBUILD     : {ok}"),
                 Ok(None) => println!("    PKGBUILD     : pkgbuild_var не задан — не сверялось"),
@@ -702,7 +730,11 @@ fn main() {
                 println!(
                     "    состояние    : ОТСТАЛИ на {count} {} — у нас {}, у апстрима {latest}",
                     releases_word(count),
-                    if piece.tag.is_empty() { "—" } else { &piece.tag }
+                    if piece.tag.is_empty() {
+                        "—"
+                    } else {
+                        &piece.tag
+                    }
                 );
                 behind += 1;
             }

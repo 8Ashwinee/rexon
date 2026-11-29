@@ -44,7 +44,8 @@ use std::collections::{BTreeMap, HashMap};
 pub const JOURNAL_PROCESSES: &[&str] = &["kwin_wayland", "kwin_x11", "plasmashell"];
 
 /// Filtering on the journalctl side (`--grep`, PCRE2): only the needed lines.
-pub const JOURNAL_PATTERN: &str = "was built for a different version of KWin|has not matching plugin version|\
+pub const JOURNAL_PATTERN: &str =
+    "was built for a different version of KWin|has not matching plugin version|\
 Did not get KPluginFactory for|has mismatching plugin version|Failed to get plugin factory for|\
 Could not load plugin from|error when loading applet";
 
@@ -64,10 +65,18 @@ pub const SHOWN_FINDINGS: usize = 6;
 /// the journalctl side; without it — the last [`JOURNAL_FALLBACK_LINES`] lines
 /// and without `--output-fields` (old systemd does not have it).
 pub fn journal_argv(grep: bool) -> Vec<String> {
-    let mut argv: Vec<String> = ["journalctl", "--user", "-b", "--no-pager", "-q", "-o", "json"]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
+    let mut argv: Vec<String> = [
+        "journalctl",
+        "--user",
+        "-b",
+        "--no-pager",
+        "-q",
+        "-o",
+        "json",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
     if grep {
         argv.push("--output-fields=MESSAGE,_COMM".to_string());
         argv.push("--case-sensitive=true".to_string());
@@ -99,7 +108,9 @@ pub fn journal_answer(grep: bool, rc: Option<i32>, stdout: &str, stderr: &str) -
     match rc {
         Some(0) if stdout.trim().is_empty() => JournalAnswer::Empty,
         Some(0) => JournalAnswer::Text,
-        Some(1) if grep && stdout.trim().is_empty() && stderr.trim().is_empty() => JournalAnswer::Empty,
+        Some(1) if grep && stdout.trim().is_empty() && stderr.trim().is_empty() => {
+            JournalAnswer::Empty
+        }
         _ if grep => JournalAnswer::RetryWithoutGrep,
         _ => JournalAnswer::Unavailable,
     }
@@ -132,14 +143,21 @@ pub fn parse_journal_json(text: &str) -> Vec<JournalLine> {
             let message = match v.get("MESSAGE")? {
                 Value::String(s) => s.clone(),
                 Value::Array(bytes) => {
-                    let raw: Vec<u8> = bytes.iter().filter_map(|b| b.as_u64().map(|b| b as u8)).collect();
+                    let raw: Vec<u8> = bytes
+                        .iter()
+                        .filter_map(|b| b.as_u64().map(|b| b as u8))
+                        .collect();
                     String::from_utf8_lossy(&raw).into_owned()
                 }
                 _ => return None,
             };
             let time_us = v
                 .get("__REALTIME_TIMESTAMP")
-                .and_then(|t| t.as_str().and_then(|s| s.parse().ok()).or_else(|| t.as_u64()))
+                .and_then(|t| {
+                    t.as_str()
+                        .and_then(|s| s.parse().ok())
+                        .or_else(|| t.as_u64())
+                })
                 .unwrap_or(0);
             Some(JournalLine { message, time_us })
         })
@@ -167,7 +185,10 @@ pub enum Cause {
     /// Built for a different KWin version: `built_for` — the build version,
     /// `expected` — the current KWin version (None — the message did not name the
     /// versions).
-    KwinVersion { built_for: Option<String>, expected: Option<String> },
+    KwinVersion {
+        built_for: Option<String>,
+        expected: Option<String>,
+    },
     /// The module library failed to load (a symbol, soname, Qt): rebuild.
     LoadFailed { detail: String },
     /// The widget's QML is broken (a type unavailable, a property missing, etc.).
@@ -190,12 +211,17 @@ impl Cause {
     /// A short technical line for the Rexon log and the details.
     pub fn technical(&self) -> String {
         match self {
-            Cause::KwinVersion { built_for, expected } => format!(
+            Cause::KwinVersion {
+                built_for,
+                expected,
+            } => format!(
                 "built for KWin {}, KWin {} installed",
                 built_for.as_deref().unwrap_or("?"),
                 expected.as_deref().unwrap_or("?")
             ),
-            Cause::LoadFailed { detail } if detail.is_empty() => "library failed to load".to_string(),
+            Cause::LoadFailed { detail } if detail.is_empty() => {
+                "library failed to load".to_string()
+            }
             Cause::LoadFailed { detail } => detail.clone(),
             Cause::QmlBroken { detail } => detail.clone(),
             Cause::NotFound => "package not found".to_string(),
@@ -256,7 +282,10 @@ fn iid_versions(text: &str) -> Vec<String> {
     let mut rest = text;
     while let Some(pos) = rest.find(EFFECT_IID) {
         rest = &rest[pos + EFFECT_IID.len()..];
-        let v: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+        let v: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_digit() || *c == '.')
+            .collect();
         let v = v.trim_end_matches('.').to_string();
         if v.contains('.') {
             out.push(v);
@@ -277,7 +306,10 @@ pub fn extract_paths(text: &str) -> Vec<String> {
     let mut rest = text;
     while let Some(pos) = rest.find("file://") {
         rest = &rest[pos + "file://".len()..];
-        let token: String = rest.chars().take_while(|c| !c.is_whitespace() && !"\"«»'()".contains(*c)).collect();
+        let token: String = rest
+            .chars()
+            .take_while(|c| !c.is_whitespace() && !"\"«»'()".contains(*c))
+            .collect();
         let path = token.split(".qml").next().unwrap_or("");
         if token.contains(".qml") && path.starts_with('/') {
             push(format!("{path}.qml"));
@@ -379,28 +411,48 @@ pub fn parse_message(message: &str, time_us: u64) -> Option<Failure> {
     if message.contains("Did not get KPluginFactory for") {
         let id = quoted.first()?.clone();
         let detail = quoted.get(1).map(|d| short(d)).unwrap_or_default();
-        return Some(make(PluginKind::Effect, &id, Cause::LoadFailed { detail }, extract_paths(message)));
+        return Some(make(
+            PluginKind::Effect,
+            &id,
+            Cause::LoadFailed { detail },
+            extract_paths(message),
+        ));
     }
     if message.contains("has mismatching plugin version") {
         let id = quoted.first()?.clone();
         return Some(make(
             PluginKind::KwinPlugin,
             &id,
-            Cause::KwinVersion { built_for: None, expected: None },
+            Cause::KwinVersion {
+                built_for: None,
+                expected: None,
+            },
             Vec::new(),
         ));
     }
     if message.contains("Failed to get plugin factory for") {
         let id = quoted.first()?.clone();
         let detail = quoted.get(1).map(|d| short(d)).unwrap_or_default();
-        return Some(make(PluginKind::KwinPlugin, &id, Cause::LoadFailed { detail }, extract_paths(message)));
+        return Some(make(
+            PluginKind::KwinPlugin,
+            &id,
+            Cause::LoadFailed { detail },
+            extract_paths(message),
+        ));
     }
     if let Some(pos) = message.find("Could not load plugin from ") {
         let rest = &message[pos + "Could not load plugin from ".len()..];
-        let path = extract_paths(&format!(" {rest}")).into_iter().find(|p| !p.ends_with(".qml"))?;
+        let path = extract_paths(&format!(" {rest}"))
+            .into_iter()
+            .find(|p| !p.ends_with(".qml"))?;
         let kind = kind_by_path(&path)?;
         let detail = after_path(rest.trim_end_matches('"'), &path);
-        return Some(make(kind, &file_stem(&path), Cause::LoadFailed { detail }, vec![path]));
+        return Some(make(
+            kind,
+            &file_stem(&path),
+            Cause::LoadFailed { detail },
+            vec![path],
+        ));
     }
     if let Some(pos) = message.find("error when loading applet ") {
         let rest = &message[pos..];
@@ -432,8 +484,13 @@ pub fn parse_message(message: &str, time_us: u64) -> Option<Failure> {
             (None, Some(detail)) => Cause::QmlBroken { detail },
             // The libplasma fix (MR !1597) says this directly; such a line always has a
             // path, but the phrase is a fallback sign.
-            _ if strings.iter().any(|s| s.contains("built for a different version of Plasma")) => {
-                Cause::LoadFailed { detail: String::new() }
+            _ if strings
+                .iter()
+                .any(|s| s.contains("built for a different version of Plasma")) =>
+            {
+                Cause::LoadFailed {
+                    detail: String::new(),
+                }
             }
             _ => Cause::NotFound,
         };
@@ -447,7 +504,9 @@ pub fn parse_message(message: &str, time_us: u64) -> Option<Failure> {
 pub fn failures_from_journal(text: &str) -> Vec<Failure> {
     let mut merged: BTreeMap<(PluginKind, String), Failure> = BTreeMap::new();
     for line in parse_journal_json(text) {
-        let Some(f) = parse_message(&line.message, line.time_us) else { continue };
+        let Some(f) = parse_message(&line.message, line.time_us) else {
+            continue;
+        };
         match merged.get_mut(&(f.kind, f.id.clone())) {
             None => {
                 merged.insert((f.kind, f.id.clone()), f);
@@ -622,7 +681,10 @@ pub fn embedded_value(data: &[u8], key: &str, accept: impl Fn(&Value) -> bool) -
     };
     needle.extend_from_slice(key.as_bytes());
     let mut from = 0;
-    while let Some(off) = data[from..].windows(needle.len()).position(|w| w == needle.as_slice()) {
+    while let Some(off) = data[from..]
+        .windows(needle.len())
+        .position(|w| w == needle.as_slice())
+    {
         let mut pos = from + off + needle.len();
         if let Some(v) = cbor_item(data, &mut pos, 0).filter(|v| accept(v)) {
             return Some(v);
@@ -646,7 +708,10 @@ fn kplugin_name(kplugin: &Value, keys: &[String]) -> Option<String> {
 
 /// Identifier from the `KPlugin` section.
 fn kplugin_id(kplugin: &Value) -> Option<String> {
-    kplugin.get("Id").and_then(Value::as_str).map(str::to_string)
+    kplugin
+        .get("Id")
+        .and_then(Value::as_str)
+        .map(str::to_string)
 }
 
 // ── Matching against the disk and packages ────────────────────────────────
@@ -731,7 +796,11 @@ pub fn qt_plugin_dirs(qt_plugin_path: &str) -> Vec<String> {
 
 /// System data directories from XDG_DATA_DIRS (by default — per the specification).
 pub fn data_dirs(xdg_data_dirs: &str) -> Vec<String> {
-    let raw = if xdg_data_dirs.trim().is_empty() { "/usr/local/share:/usr/share" } else { xdg_data_dirs };
+    let raw = if xdg_data_dirs.trim().is_empty() {
+        "/usr/local/share:/usr/share"
+    } else {
+        xdg_data_dirs
+    };
     raw.split(':')
         .filter(|d| d.starts_with('/'))
         .map(|d| d.trim_end_matches('/').to_string())
@@ -740,7 +809,12 @@ pub fn data_dirs(xdg_data_dirs: &str) -> Vec<String> {
 
 /// Where a module may lie: (library files, metadata.json files).
 fn candidates(f: &Failure, env: &ResolveEnv) -> (Vec<String>, Vec<String>) {
-    let mut libs: Vec<String> = f.paths.iter().filter(|p| !p.ends_with(".qml")).cloned().collect();
+    let mut libs: Vec<String> = f
+        .paths
+        .iter()
+        .filter(|p| !p.ends_with(".qml"))
+        .cloned()
+        .collect();
     let mut meta = Vec::new();
     let (lib_sub, data_sub) = match f.kind {
         PluginKind::Effect => ("kwin/effects/plugins", Some("kwin/effects")),
@@ -790,7 +864,10 @@ fn effect_by_embedded_id(id: &str, env: &ResolveEnv) -> Option<String> {
 /// The widget is still on a panel or the desktop: `plugin=<id>` in the layout.
 /// If there is no layout or it cannot be read, we assume it is there.
 fn applet_placed(id: &str, env: &ResolveEnv) -> bool {
-    let path = format!("{}/plasma-org.kde.plasma.desktop-appletsrc", env.config_home);
+    let path = format!(
+        "{}/plasma-org.kde.plasma.desktop-appletsrc",
+        env.config_home
+    );
     match (env.read)(&path) {
         Some(raw) => String::from_utf8_lossy(&raw)
             .lines()
@@ -802,7 +879,9 @@ fn applet_placed(id: &str, env: &ResolveEnv) -> bool {
 /// The effect was disabled by the person themselves (`<id>Enabled=false` in kwinrc).
 fn effect_disabled(id: &str, env: &ResolveEnv) -> bool {
     let path = format!("{}/kwinrc", env.config_home);
-    let Some(raw) = (env.read)(&path) else { return false };
+    let Some(raw) = (env.read)(&path) else {
+        return false;
+    };
     let text = String::from_utf8_lossy(&raw);
     let mut in_plugins = false;
     for line in text.lines() {
@@ -837,8 +916,14 @@ pub fn resolve(failures: &[Failure], env: &ResolveEnv) -> Vec<Finding> {
             _ => {}
         }
         let (libs, metas) = candidates(f, env);
-        let mut libs: Vec<String> = dedup(libs).into_iter().filter(|p| (env.mtime_us)(p).is_some()).collect();
-        let metas: Vec<String> = dedup(metas).into_iter().filter(|p| (env.mtime_us)(p).is_some()).collect();
+        let mut libs: Vec<String> = dedup(libs)
+            .into_iter()
+            .filter(|p| (env.mtime_us)(p).is_some())
+            .collect();
+        let metas: Vec<String> = dedup(metas)
+            .into_iter()
+            .filter(|p| (env.mtime_us)(p).is_some())
+            .collect();
         if libs.is_empty() && f.kind == PluginKind::Effect {
             libs.extend(effect_by_embedded_id(&f.id, env));
         }
@@ -852,13 +937,26 @@ pub fn resolve(failures: &[Failure], env: &ResolveEnv) -> Vec<Finding> {
         }
         let mut failure = f.clone();
         if failure.cause == Cause::NotFound && !(libs.is_empty() && metas.is_empty()) {
-            failure.cause = Cause::LoadFailed { detail: String::new() };
+            failure.cause = Cause::LoadFailed {
+                detail: String::new(),
+            };
         }
-        pending.push(Pending { failure, libs, metas });
+        pending.push(Pending {
+            failure,
+            libs,
+            metas,
+        });
     }
 
-    let all: Vec<String> = pending.iter().flat_map(|p| p.libs.iter().chain(p.metas.iter()).cloned()).collect();
-    let owners = if all.is_empty() { HashMap::new() } else { (env.owners)(&all) };
+    let all: Vec<String> = pending
+        .iter()
+        .flat_map(|p| p.libs.iter().chain(p.metas.iter()).cloned())
+        .collect();
+    let owners = if all.is_empty() {
+        HashMap::new()
+    } else {
+        (env.owners)(&all)
+    };
     let keys = crate::installed_scan::locale_name_keys(env.locale);
     let home_prefix = format!("{}/", env.home.trim_end_matches('/'));
 
@@ -916,7 +1014,11 @@ pub fn rebuild_packages(findings: &[Finding]) -> Vec<String> {
         if f.failure.cause == Cause::NotFound {
             continue;
         }
-        if let Origin::Package { name, foreign: true } = &f.origin {
+        if let Origin::Package {
+            name,
+            foreign: true,
+        } = &f.origin
+        {
             if !out.contains(name) {
                 out.push(name.clone());
             }
@@ -970,12 +1072,18 @@ pub fn finding_action(f: &Finding) -> String {
         return tr("Remove it from the panel or install it again.");
     }
     match &f.origin {
-        Origin::Package { name, foreign: true } => trf(
+        Origin::Package {
+            name,
+            foreign: true,
+        } => trf(
             // TRANSLATORS: %1 is the name of an AUR package.
             "Rebuild the AUR package %1.",
             &[name],
         ),
-        Origin::Package { name, foreign: false } => trf(
+        Origin::Package {
+            name,
+            foreign: false,
+        } => trf(
             // TRANSLATORS: %1 is the name of a package from the distribution.
             "Update the whole system: the package %1 doesn't match the rest of Plasma.",
             &[name],
@@ -992,7 +1100,11 @@ pub fn finding_line(f: &Finding) -> String {
 
 /// Lines for display (no more than [`SHOWN_FINDINGS`], the rest as a number).
 pub fn finding_lines(findings: &[Finding]) -> Vec<String> {
-    let mut lines: Vec<String> = findings.iter().take(SHOWN_FINDINGS).map(finding_line).collect();
+    let mut lines: Vec<String> = findings
+        .iter()
+        .take(SHOWN_FINDINGS)
+        .map(finding_line)
+        .collect();
     if findings.len() > SHOWN_FINDINGS {
         lines.push(crate::i18n::ntr(
             "…and %n more.",
@@ -1006,7 +1118,9 @@ pub fn finding_lines(findings: &[Finding]) -> Vec<String> {
 /// A technical line for the Rexon log.
 pub fn finding_technical(f: &Finding) -> String {
     let origin = match &f.origin {
-        Origin::Package { name, foreign } => format!("{name}{}", if *foreign { " (AUR)" } else { "" }),
+        Origin::Package { name, foreign } => {
+            format!("{name}{}", if *foreign { " (AUR)" } else { "" })
+        }
         Origin::UserDir => "~".to_string(),
         Origin::Unknown => "?".to_string(),
     };
@@ -1072,11 +1186,13 @@ Type Task unavailable\", \"file:///home/antonio/.local/share/plasma/plasmoids/io
 contents/ui/Task.qml:35:5: Cannot assign to non-existent property \\\"windowTitle\\\"\")";
     // The live journal of this machine, 03.10.2026: widgets removed from disk but
     // left in the layout.
-    const LIVE_MISSING: &str = "error when loading applet \"Nori.Weather\" QList(\"Ошибка загрузки виджета: пакет \
+    const LIVE_MISSING: &str =
+        "error when loading applet \"Nori.Weather\" QList(\"Ошибка загрузки виджета: пакет \
 «Nori.Weather» не существует.\", \"Невозможно найти компонент Nori.Weather\")";
 
     fn json_line(message: &str, t: u64) -> String {
-        serde_json::json!({"MESSAGE": message, "_COMM": "x", "__REALTIME_TIMESTAMP": t.to_string()}).to_string()
+        serde_json::json!({"MESSAGE": message, "_COMM": "x", "__REALTIME_TIMESTAMP": t.to_string()})
+            .to_string()
     }
 
     #[test]
@@ -1087,7 +1203,10 @@ contents/ui/Task.qml:35:5: Cannot assign to non-existent property \\\"windowTitl
             assert_eq!(f.id, "brokenversiontest");
             assert_eq!(
                 f.cause,
-                Cause::KwinVersion { built_for: Some("6.7.4".into()), expected: Some("6.7.5".into()) },
+                Cause::KwinVersion {
+                    built_for: Some("6.7.4".into()),
+                    expected: Some("6.7.5".into())
+                },
                 "{m}"
             );
         }
@@ -1101,8 +1220,14 @@ contents/ui/Task.qml:35:5: Cannot assign to non-existent property \\\"windowTitl
         )
         .unwrap();
         assert_eq!((f.kind, f.id.as_str()), (PluginKind::Effect, "aeroglide"));
-        assert!(matches!(&f.cause, Cause::LoadFailed { detail } if detail.contains("undefined symbol")), "{f:?}");
-        assert_eq!(f.paths, ["/usr/lib/qt6/plugins/kwin/effects/plugins/aeroglide.so"]);
+        assert!(
+            matches!(&f.cause, Cause::LoadFailed { detail } if detail.contains("undefined symbol")),
+            "{f:?}"
+        );
+        assert_eq!(
+            f.paths,
+            ["/usr/lib/qt6/plugins/kwin/effects/plugins/aeroglide.so"]
+        );
         let p = parse_message("\"krohnkite\" has mismatching plugin version", 1).unwrap();
         assert_eq!(p.kind, PluginKind::KwinPlugin);
         assert!(parse_message("Wireless scan on \"wlan0\" failed", 1).is_none());
@@ -1111,16 +1236,29 @@ contents/ui/Task.qml:35:5: Cannot assign to non-existent property \\\"windowTitl
     #[test]
     fn coreaddons_line_names_module_by_path() {
         let f = parse_message(COREADDONS, 1).unwrap();
-        assert_eq!((f.kind, f.id.as_str()), (PluginKind::Applet, "org.kde.test.brokenbinary"));
-        assert!(matches!(&f.cause, Cause::LoadFailed { detail } if detail.starts_with("libPlasma.so.8: cannot open")), "{f:?}");
+        assert_eq!(
+            (f.kind, f.id.as_str()),
+            (PluginKind::Applet, "org.kde.test.brokenbinary")
+        );
+        assert!(
+            matches!(&f.cause, Cause::LoadFailed { detail } if detail.starts_with("libPlasma.so.8: cannot open")),
+            "{f:?}"
+        );
         let deco = parse_message(
             "\"Could not load plugin from /usr/lib/qt6/plugins/org.kde.kdecoration3/org.smod.smod.so: x\"",
             1,
         )
         .unwrap();
-        assert_eq!((deco.kind, deco.id.as_str()), (PluginKind::Decoration, "org.smod.smod"));
+        assert_eq!(
+            (deco.kind, deco.id.as_str()),
+            (PluginKind::Decoration, "org.smod.smod")
+        );
         // A foreign plugin (not an effect, an applet or a decoration) — not our concern.
-        assert!(parse_message("\"Could not load plugin from /usr/lib/qt6/plugins/kf6/kio/x.so: y\"", 1).is_none());
+        assert!(parse_message(
+            "\"Could not load plugin from /usr/lib/qt6/plugins/kf6/kio/x.so: y\"",
+            1
+        )
+        .is_none());
     }
 
     #[test]
@@ -1133,11 +1271,24 @@ contents/ui/Task.qml:35:5: Cannot assign to non-existent property \\\"windowTitl
             assert_eq!(f.paths.len(), 1, "{:?}", f.paths);
         }
         let lib = parse_message(SEVENTASKS_LIB, 1).unwrap();
-        assert!(matches!(&lib.cause, Cause::LoadFailed { detail } if detail.starts_with("libprocesscore.so.10")), "{lib:?}");
-        assert!(lib.paths.contains(&"/usr/lib/qt6/qml/aeroshell/taskmanager/libtaskmanagerplugin.so".to_string()));
-        assert!(lib.paths.iter().any(|p| p.ends_with("contents/ui/main.qml")), "{:?}", lib.paths);
+        assert!(
+            matches!(&lib.cause, Cause::LoadFailed { detail } if detail.starts_with("libprocesscore.so.10")),
+            "{lib:?}"
+        );
+        assert!(lib.paths.contains(
+            &"/usr/lib/qt6/qml/aeroshell/taskmanager/libtaskmanagerplugin.so".to_string()
+        ));
+        assert!(
+            lib.paths
+                .iter()
+                .any(|p| p.ends_with("contents/ui/main.qml")),
+            "{:?}",
+            lib.paths
+        );
         let qml = parse_message(SEVENTASKS_QML, 1).unwrap();
-        assert!(matches!(&qml.cause, Cause::QmlBroken { detail } if detail.contains("Type Task unavailable")));
+        assert!(
+            matches!(&qml.cause, Cause::QmlBroken { detail } if detail.contains("Type Task unavailable"))
+        );
         assert_eq!(parse_message(LIVE_MISSING, 1).unwrap().id, "Nori.Weather");
     }
 
@@ -1145,26 +1296,56 @@ contents/ui/Task.qml:35:5: Cannot assign to non-existent property \\\"windowTitl
     fn merge_keeps_most_precise_cause() {
         // Stock libplasma: first a KCoreAddons line with a path, then "package not
         // found" — the result is "the library failed to load".
-        let text = [json_line(COREADDONS, 10), json_line(APPLET_STOCK_RU, 11), json_line(KWIN_NEW, 12), json_line(KWIN_NEW, 20)]
-            .join("\n");
+        let text = [
+            json_line(COREADDONS, 10),
+            json_line(APPLET_STOCK_RU, 11),
+            json_line(KWIN_NEW, 12),
+            json_line(KWIN_NEW, 20),
+        ]
+        .join("\n");
         let all = failures_from_journal(&text);
         assert_eq!(all.len(), 2, "{all:#?}");
         let applet = all.iter().find(|f| f.kind == PluginKind::Applet).unwrap();
         assert!(matches!(applet.cause, Cause::LoadFailed { .. }));
         assert_eq!(applet.time_us, 11);
-        assert_eq!(all.iter().find(|f| f.kind == PluginKind::Effect).unwrap().time_us, 20);
+        assert_eq!(
+            all.iter()
+                .find(|f| f.kind == PluginKind::Effect)
+                .unwrap()
+                .time_us,
+            20
+        );
     }
 
     #[test]
     fn journal_json_and_answers() {
         let bytes = r#"{"MESSAGE":[104,105],"__REALTIME_TIMESTAMP":"7"}"#;
-        assert_eq!(parse_journal_json(bytes), vec![JournalLine { message: "hi".into(), time_us: 7 }]);
+        assert_eq!(
+            parse_journal_json(bytes),
+            vec![JournalLine {
+                message: "hi".into(),
+                time_us: 7
+            }]
+        );
         assert_eq!(journal_answer(true, Some(1), "", ""), JournalAnswer::Empty);
-        assert_eq!(journal_answer(true, Some(1), "", "Compiled without pattern matching support"), JournalAnswer::RetryWithoutGrep);
-        assert_eq!(journal_answer(false, Some(1), "", "No journal files"), JournalAnswer::Unavailable);
+        assert_eq!(
+            journal_answer(
+                true,
+                Some(1),
+                "",
+                "Compiled without pattern matching support"
+            ),
+            JournalAnswer::RetryWithoutGrep
+        );
+        assert_eq!(
+            journal_answer(false, Some(1), "", "No journal files"),
+            JournalAnswer::Unavailable
+        );
         assert_eq!(journal_answer(true, Some(0), "{}", ""), JournalAnswer::Text);
         let argv = journal_argv(true);
-        assert!(argv.contains(&"--user".to_string()) && argv.contains(&"_COMM=plasmashell".to_string()));
+        assert!(
+            argv.contains(&"--user".to_string()) && argv.contains(&"_COMM=plasmashell".to_string())
+        );
         assert!(!journal_argv(false).iter().any(|a| a.starts_with("--grep")));
     }
 
@@ -1176,7 +1357,9 @@ contents/ui/Task.qml:35:5: Cannot assign to non-existent property \\\"windowTitl
         d.extend_from_slice(b"\x67Authors\x81\xa1\x64Name\x66Sourish");
         d.extend_from_slice(b"\x70EnabledByDefault\xf4");
         d.extend_from_slice(b"\x64Name\x69SMOD Glow");
-        d.extend_from_slice(b"\x68Name[ru]\x78\x0c\xd0\xa1\xd0\xb2\xd0\xb5\xd1\x87\xd0\xb5\xd0\xbd");
+        d.extend_from_slice(
+            b"\x68Name[ru]\x78\x0c\xd0\xa1\xd0\xb2\xd0\xb5\xd1\x87\xd0\xb5\xd0\xbd",
+        );
         d.extend_from_slice(b"\xff\x00");
         d
     }
@@ -1201,10 +1384,17 @@ contents/ui/Task.qml:35:5: Cannot assign to non-existent property \\\"windowTitl
         let mtime = |p: &str| disk.files.get(p).map(|x| x.0);
         let read = |p: &str| disk.files.get(p).map(|x| x.1.clone());
         let list = |dir: &str| {
-            disk.files.keys().filter(|k| k.rsplit_once('/').map(|x| x.0) == Some(dir)).cloned().collect()
+            disk.files
+                .keys()
+                .filter(|k| k.rsplit_once('/').map(|x| x.0) == Some(dir))
+                .cloned()
+                .collect()
         };
         let owners = |paths: &[String]| {
-            paths.iter().filter_map(|p| disk.owners.get(p).map(|o| (p.clone(), o.clone()))).collect()
+            paths
+                .iter()
+                .filter_map(|p| disk.owners.get(p).map(|o| (p.clone(), o.clone())))
+                .collect()
         };
         let foreign = |p: &str| disk.foreign.iter().any(|x| x == p);
         let env = ResolveEnv {
@@ -1232,7 +1422,10 @@ contents/ui/Task.qml:35:5: Cannot assign to non-existent property \\\"windowTitl
                 (glow.to_string(), (100, cbor_blob())),
                 (
                     "/home/t/.config/plasma-org.kde.plasma.desktop-appletsrc".to_string(),
-                    (1, b"[Containments][1][Applets][2]\nplugin=Nori.Weather\n".to_vec()),
+                    (
+                        1,
+                        b"[Containments][1][Applets][2]\nplugin=Nori.Weather\n".to_vec(),
+                    ),
                 ),
             ]),
             owners: HashMap::from([(glow.to_string(), "aeroshell-smod-git".to_string())]),
@@ -1241,15 +1434,24 @@ contents/ui/Task.qml:35:5: Cannot assign to non-existent property \\\"windowTitl
         let effect = Failure {
             kind: PluginKind::Effect,
             id: "smodglow".into(),
-            cause: Cause::KwinVersion { built_for: Some("6.7.4".into()), expected: Some("6.7.5".into()) },
+            cause: Cause::KwinVersion {
+                built_for: Some("6.7.4".into()),
+                expected: Some("6.7.5".into()),
+            },
             paths: vec![],
             time_us: 200,
         };
         let missing = parse_message(LIVE_MISSING, 50).unwrap();
         let mut gone = missing.clone();
         gone.id = "Start.Next.Menu".into();
-        let found = with_env(&disk, |env| resolve(&[effect.clone(), missing.clone(), gone.clone()], env));
-        assert_eq!(found.len(), 2, "снятый с панели виджет не показывается: {found:#?}");
+        let found = with_env(&disk, |env| {
+            resolve(&[effect.clone(), missing.clone(), gone.clone()], env)
+        });
+        assert_eq!(
+            found.len(),
+            2,
+            "снятый с панели виджет не показывается: {found:#?}"
+        );
         assert_eq!(found[0].name, "SMOD Glow");
         assert_eq!(found[0].package(), Some("aeroshell-smod-git"));
         assert_eq!(
@@ -1266,18 +1468,25 @@ contents/ui/Task.qml:35:5: Cannot assign to non-existent property \\\"windowTitl
         assert!(with_env(&disk, |env| resolve(&[effect.clone()], env)).is_empty());
         // Disabled by the person — also silent.
         disk.files.get_mut(glow).unwrap().0 = 100;
-        disk.files.insert("/home/t/.config/kwinrc".into(), (1, b"[Plugins]\nsmodglowEnabled=false\n".to_vec()));
+        disk.files.insert(
+            "/home/t/.config/kwinrc".into(),
+            (1, b"[Plugins]\nsmodglowEnabled=false\n".to_vec()),
+        );
         assert!(with_env(&disk, |env| resolve(&[effect.clone()], env)).is_empty());
     }
 
     #[test]
     fn resolve_stock_not_found_with_package_on_disk_is_load_failure() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let meta = "/home/t/.local/share/plasma/plasmoids/io.gitgud.wackyideas.seventasks/metadata.json";
+        let meta =
+            "/home/t/.local/share/plasma/plasmoids/io.gitgud.wackyideas.seventasks/metadata.json";
         let disk = Disk {
             files: HashMap::from([(
                 meta.to_string(),
-                (10, br#"{"KPlugin":{"Name":"SevenTasks","Name[de]":"Sieben Aufgaben"}}"#.to_vec()),
+                (
+                    10,
+                    br#"{"KPlugin":{"Name":"SevenTasks","Name[de]":"Sieben Aufgaben"}}"#.to_vec(),
+                ),
             )]),
             owners: HashMap::new(),
             foreign: vec![],

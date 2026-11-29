@@ -53,8 +53,11 @@ pub mod qobject {
         include!("rexon_gadget_shim.h");
         fn rexon_default_gadget(type_name: &str) -> QVariant;
         fn rexon_coerce_gadget(type_name: &str, value: &QVariant) -> QVariant;
-        fn rexon_gadget_set_by_role(gadget: &QVariant, role_index: i32, value: &QVariant)
-            -> QVariant;
+        fn rexon_gadget_set_by_role(
+            gadget: &QVariant,
+            role_index: i32,
+            value: &QVariant,
+        ) -> QVariant;
         fn rexon_gadget_set_int(gadget: &QVariant, prop: &str, value: i32) -> QVariant;
         fn rexon_role_names(type_name: &str) -> QHash_i32_QByteArray;
     }
@@ -73,8 +76,10 @@ pub mod qobject {
         /// # Safety
         /// `owner` is a live QObject with a `reload()` invokable.
         #[allow(clippy::missing_safety_doc)]
-        unsafe fn rexon_new_wallpaper_debounce(owner: *mut QObject, interval_ms: i32)
-            -> *mut QObject;
+        unsafe fn rexon_new_wallpaper_debounce(
+            owner: *mut QObject,
+            interval_ms: i32,
+        ) -> *mut QObject;
 
         /// # Safety
         /// `timer` is a timer created by `rexon_new_reload_debounce`.
@@ -104,8 +109,7 @@ pub mod qobject {
         #[allow(clippy::missing_safety_doc)]
         unsafe fn rexon_new_wallpaper_layout_set_query(parent: *mut QObject) -> *mut QObject;
         #[allow(clippy::missing_safety_doc)]
-        unsafe fn rexon_new_wallpaper_apply_via_portal_query(parent: *mut QObject)
-            -> *mut QObject;
+        unsafe fn rexon_new_wallpaper_apply_via_portal_query(parent: *mut QObject) -> *mut QObject;
         /// waywallen 0.4.4: "hide wallpaper" (the v0.4.4 check of the same bench).
         #[allow(clippy::missing_safety_doc)]
         unsafe fn rexon_new_wallpaper_hide_query(parent: *mut QObject) -> *mut QObject;
@@ -560,7 +564,9 @@ fn strings_value(list: &QStringList) -> Value {
 /// (`we_wallpaper::decode_selection`). `PlaylistMutationQuery.saveSmart`
 /// accepts a selection the same way.
 pub(crate) fn selection_bytes(value: &QVariant) -> Option<Vec<u8>> {
-    value.value::<QByteArray>().map(|bytes| bytes.as_slice().to_vec())
+    value
+        .value::<QByteArray>()
+        .map(|bytes| bytes.as_slice().to_vec())
 }
 
 fn maps_to_variant(maps: &[VMap]) -> QVariant {
@@ -778,7 +784,8 @@ impl qobject::WallpaperListQuery {
     }
 
     pub fn matches_selection(&self, value: &QVariant) -> bool {
-        selection_bytes(value).is_some_and(|bytes| we_wallpaper::matches_selection(&self.data, &bytes))
+        selection_bytes(value)
+            .is_some_and(|bytes| we_wallpaper::matches_selection(&self.data, &bytes))
     }
 
     pub fn hidden_library_ids(&self) -> QVariant {
@@ -907,7 +914,11 @@ impl qobject::WallpaperListQuery {
         we_transport::send(token, "wallpaper_list", &bytes);
     }
 
-    pub fn replace_filter_state(mut self: Pin<&mut Self>, filters: QVariant, logics: QVariant) -> bool {
+    pub fn replace_filter_state(
+        mut self: Pin<&mut Self>,
+        filters: QVariant,
+        logics: QVariant,
+    ) -> bool {
         let filters = rules_value(&filters);
         let logics = rules_value(&logics);
         let (changed, signals) = {
@@ -966,7 +977,10 @@ impl qobject::WallpaperListQuery {
                 // not allowed.
                 let signals = {
                     let mut rust = self.as_mut().rust_mut();
-                    let mut out = we_query::set_error(&mut rust.base, &rexon_core::i18n::tr("could not parse the daemon response"));
+                    let mut out = we_query::set_error(
+                        &mut rust.base,
+                        &rexon_core::i18n::tr("could not parse the daemon response"),
+                    );
                     out.extend(we_query::set_status(&mut rust.base, STATUS_ERROR));
                     out
                 };

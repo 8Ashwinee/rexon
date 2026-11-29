@@ -199,7 +199,11 @@ pub fn phase_by_times(now_min: u32, light_from: u32, dark_from: u32) -> Phase {
     } else {
         now_min >= light_from || now_min < dark_from
     };
-    if light || light_from == dark_from { Phase::Light } else { Phase::Dark }
+    if light || light_from == dark_from {
+        Phase::Light
+    } else {
+        Phase::Dark
+    }
 }
 
 /// The sun on one solar day.
@@ -252,7 +256,10 @@ pub fn sun_day(n: i64, lat: f64, lon: f64) -> SunDay {
         return SunDay::PolarNight;
     }
     let half = cos_w.acos().to_degrees() / 360.0;
-    SunDay::Normal { rise: unix_of_jd(transit - half), set: unix_of_jd(transit + half) }
+    SunDay::Normal {
+        rise: unix_of_jd(transit - half),
+        set: unix_of_jd(transit + half),
+    }
 }
 
 /// The sun on the day whose noon is closest to `t`.
@@ -293,7 +300,10 @@ pub fn next_time_switches(now_min: u32, light_from: u32, dark_from: u32) -> Vec<
         return Vec::new();
     }
     let until = |at: u32| (at + 1440 - now_min - 1) % 1440 + 1;
-    let mut out = vec![(until(light_from), Phase::Light), (until(dark_from), Phase::Dark)];
+    let mut out = vec![
+        (until(light_from), Phase::Light),
+        (until(dark_from), Phase::Dark),
+    ];
     out.sort_by_key(|(m, _)| *m);
     out
 }
@@ -328,7 +338,12 @@ pub fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
 pub fn utc_calendar(t: i64) -> String {
     let (y, mo, d) = civil_from_days(t.div_euclid(86_400));
     let s = t.rem_euclid(86_400);
-    format!("{y:04}-{mo:02}-{d:02} {:02}:{:02}:{:02} UTC", s / 3600, s / 60 % 60, s % 60)
+    format!(
+        "{y:04}-{mo:02}-{d:02} {:02}:{:02}:{:02} UTC",
+        s / 3600,
+        s / 60 % 60,
+        s % 60
+    )
 }
 
 /// "HH:MM" of moment `t` on the local clock with offset `offset` (seconds).
@@ -344,12 +359,17 @@ pub fn local_hhmm(t: i64, offset: i64) -> String {
 /// The zone name: `$TZ` (without a leading `:`), otherwise the target of the
 /// `/etc/localtime` link after `zoneinfo/`.
 pub fn tz_name(tz_env: Option<&str>, localtime_link: Option<&str>) -> Option<String> {
-    if let Some(tz) = tz_env.map(|t| t.trim().trim_start_matches(':')).filter(|t| t.contains('/')) {
+    if let Some(tz) = tz_env
+        .map(|t| t.trim().trim_start_matches(':'))
+        .filter(|t| t.contains('/'))
+    {
         return Some(tz.rsplit("zoneinfo/").next().unwrap_or(tz).to_string());
     }
     let link = localtime_link?;
     let (_, zone) = link.split_once("zoneinfo/")?;
-    let zone = zone.trim_start_matches("posix/").trim_start_matches("right/");
+    let zone = zone
+        .trim_start_matches("posix/")
+        .trim_start_matches("right/");
     (!zone.is_empty()).then(|| zone.to_string())
 }
 
@@ -367,7 +387,11 @@ fn iso6709_part(s: &str, deg_digits: usize) -> Option<f64> {
     let num = |a: usize, b: usize| digits.get(a..b).and_then(|p| p.parse::<f64>().ok());
     let deg = num(0, deg_digits)?;
     let min = num(deg_digits, deg_digits + 2)?;
-    let sec = if digits.len() >= deg_digits + 4 { num(deg_digits + 2, deg_digits + 4)? } else { 0.0 };
+    let sec = if digits.len() >= deg_digits + 4 {
+        num(deg_digits + 2, deg_digits + 4)?
+    } else {
+        0.0
+    };
     Some(sign * (deg + min / 60.0 + sec / 3600.0))
 }
 
@@ -376,16 +400,18 @@ fn iso6709_part(s: &str, deg_digits: usize) -> Option<f64> {
 /// follows, and the accuracy is enough for sunrise and sunset to within
 /// minutes or tens of minutes.
 pub fn zone_coords(tab: &str, zone: &str) -> Option<(f64, f64)> {
-    tab.lines().filter(|l| !l.starts_with('#')).find_map(|line| {
-        let mut cols = line.split('\t');
-        let (_, coords, name) = (cols.next()?, cols.next()?, cols.next()?);
-        if name.trim() != zone {
-            return None;
-        }
-        let split = coords[1..].find(['+', '-'])? + 1;
-        let (lat, lon) = coords.split_at(split);
-        Some((iso6709_part(lat, 2)?, iso6709_part(lon, 3)?))
-    })
+    tab.lines()
+        .filter(|l| !l.starts_with('#'))
+        .find_map(|line| {
+            let mut cols = line.split('\t');
+            let (_, coords, name) = (cols.next()?, cols.next()?, cols.next()?);
+            if name.trim() != zone {
+                return None;
+            }
+            let split = coords[1..].find(['+', '-'])? + 1;
+            let (lat, lon) = coords.split_at(split);
+            Some((iso6709_part(lat, 2)?, iso6709_part(lon, 3)?))
+        })
 }
 
 /// The place name from the zone: "Europe/Berlin" → "Berlin".
@@ -427,7 +453,12 @@ pub fn needs_timer(cfg: &Config, de: &str) -> bool {
     let portal_ours = cfg.portal && de != "kde" && !cosmic_native(cfg, de);
     let global_ours = cfg.global.on && has_global(de) && !kde_native(cfg, de);
     let covered = global_covers(cfg, de);
-    portal_ours || global_ours || (cfg.colors.on && !covered) || cfg.gtk.on || (cfg.icons.on && !covered) || cfg.wallpaper.on
+    portal_ours
+        || global_ours
+        || (cfg.colors.on && !covered)
+        || cfg.gtk.on
+        || (cfg.icons.on && !covered)
+        || cfg.wallpaper.on
 }
 
 /// In Plasma a global theme carries its own color scheme and icons: when a
@@ -453,7 +484,12 @@ pub enum Action {
 }
 
 fn gsettings(schema: &str, key: &str, value: &str) -> Action {
-    Action::Run { argv: ["gsettings", "set", schema, key, value].iter().map(|s| s.to_string()).collect() }
+    Action::Run {
+        argv: ["gsettings", "set", schema, key, value]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+    }
 }
 
 /// Application mode: how to tell the environment "light / dark". Plasma needs
@@ -467,11 +503,21 @@ pub fn portal_actions(de: &str, phase: Phase) -> Vec<Action> {
         "cosmic" => vec![Action::CosmicDark { dark }, gnome],
         // The xapp portal takes the mode from its own schema.
         "cinnamon" | "cinnamon-mint" | "xfce" => {
-            vec![gsettings("org.x.apps.portal", "color-scheme", if dark { "prefer-dark" } else { "prefer-light" }), gnome]
+            vec![
+                gsettings(
+                    "org.x.apps.portal",
+                    "color-scheme",
+                    if dark { "prefer-dark" } else { "prefer-light" },
+                ),
+                gnome,
+            ]
         }
         "pantheon" => {
             let (ps, pk) = crate::themes::PANTHEON_COLOR_SCHEME_KEY;
-            vec![gsettings(ps, pk, crate::themes::pantheon_color_scheme_value(dark)), gnome]
+            vec![
+                gsettings(ps, pk, crate::themes::pantheon_color_scheme_value(dark)),
+                gnome,
+            ]
         }
         _ => vec![gnome],
     }
@@ -487,14 +533,23 @@ pub fn plan(cfg: &Config, de: &str, phase: Phase, scheduled: bool) -> Vec<Action
         return Vec::new();
     }
     let mut out = Vec::new();
-    let named = |p: &Pair| (p.on && !p.pick(phase).trim().is_empty()).then(|| p.pick(phase).trim().to_string());
+    let named = |p: &Pair| {
+        (p.on && !p.pick(phase).trim().is_empty()).then(|| p.pick(phase).trim().to_string())
+    };
     if has_global(de) && !(scheduled && kde_native(cfg, de)) {
         if let Some(name) = named(&cfg.global) {
-            out.push(Action::Theme { kind: "global", name });
+            out.push(Action::Theme {
+                kind: "global",
+                name,
+            });
         }
     }
     let covered = global_covers(cfg, de);
-    for (kind, pair) in [("colors", &cfg.colors), ("icons", &cfg.icons), ("gtk", &cfg.gtk)] {
+    for (kind, pair) in [
+        ("colors", &cfg.colors),
+        ("icons", &cfg.icons),
+        ("gtk", &cfg.gtk),
+    ] {
         if covered && kind != "gtk" {
             continue;
         }
@@ -542,13 +597,19 @@ impl Paths {
         format!("{}/rexon/day-night.json", self.state_home)
     }
     pub fn unit(&self, name: &str) -> String {
-        format!("{}/{name}", crate::update_guard::user_unit_dir(&self.config_home))
+        format!(
+            "{}/{name}",
+            crate::update_guard::user_unit_dir(&self.config_home)
+        )
     }
     pub fn autostart(&self) -> String {
         format!("{}/autostart/{AUTOSTART_FILE}", self.config_home)
     }
     pub fn cosmic_mode(&self, key: &str) -> String {
-        format!("{}/cosmic/com.system76.CosmicTheme.Mode/v1/{key}", self.config_home)
+        format!(
+            "{}/cosmic/com.system76.CosmicTheme.Mode/v1/{key}",
+            self.config_home
+        )
     }
 }
 
@@ -562,7 +623,11 @@ pub fn timer_text(cfg: &Config, sun_events: &[i64]) -> String {
         Schedule::Times => {
             for at in [&cfg.light_at, &cfg.dark_at] {
                 if let Some(m) = parse_hhmm(at) {
-                    calendar.push_str(&format!("OnCalendar=*-*-* {:02}:{:02}:00\n", m / 60, m % 60));
+                    calendar.push_str(&format!(
+                        "OnCalendar=*-*-* {:02}:{:02}:00\n",
+                        m / 60,
+                        m % 60
+                    ));
                 }
             }
         }
@@ -619,10 +684,20 @@ pub fn autostart_text(exec: &str) -> String {
 }
 
 fn kwrite(file: &str, group: &str, key: &str, value: &str) -> Vec<String> {
-    ["kwriteconfig6", "--file", file, "--group", group, "--key", key, "--notify", value]
-        .iter()
-        .map(|s| s.to_string())
-        .collect()
+    [
+        "kwriteconfig6",
+        "--file",
+        file,
+        "--group",
+        group,
+        "--key",
+        key,
+        "--notify",
+        value,
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect()
 }
 
 /// Plasma settings: global theme switching and the shared schedule
@@ -638,15 +713,33 @@ pub fn kde_native_argv(cfg: &Config, currently_auto: bool) -> Vec<Vec<String>> {
         };
     }
     let mut out = vec![
-        kwrite("kdeglobals", "KDE", "DefaultLightLookAndFeel", cfg.global.light.trim()),
-        kwrite("kdeglobals", "KDE", "DefaultDarkLookAndFeel", cfg.global.dark.trim()),
+        kwrite(
+            "kdeglobals",
+            "KDE",
+            "DefaultLightLookAndFeel",
+            cfg.global.light.trim(),
+        ),
+        kwrite(
+            "kdeglobals",
+            "KDE",
+            "DefaultDarkLookAndFeel",
+            cfg.global.dark.trim(),
+        ),
     ];
     match cfg.schedule {
         Schedule::Times => {
             out.push(kwrite("knighttimerc", "General", "Source", "Times"));
-            for (key, at) in [("SunriseStart", &cfg.light_at), ("SunsetStart", &cfg.dark_at)] {
+            for (key, at) in [
+                ("SunriseStart", &cfg.light_at),
+                ("SunsetStart", &cfg.dark_at),
+            ] {
                 if let Some(m) = parse_hhmm(at) {
-                    out.push(kwrite("knighttimerc", "Times", key, &format!("{:02}:{:02}:00", m / 60, m % 60)));
+                    out.push(kwrite(
+                        "knighttimerc",
+                        "Times",
+                        key,
+                        &format!("{:02}:{:02}:00", m / 60, m % 60),
+                    ));
                 }
             }
         }
@@ -655,8 +748,18 @@ pub fn kde_native_argv(cfg: &Config, currently_auto: bool) -> Vec<Vec<String>> {
             match (cfg.auto_location, cfg.lat, cfg.lon) {
                 (false, Some(lat), Some(lon)) => {
                     out.push(kwrite("knighttimerc", "Location", "Automatic", "false"));
-                    out.push(kwrite("knighttimerc", "Location", "Latitude", &format!("{lat}")));
-                    out.push(kwrite("knighttimerc", "Location", "Longitude", &format!("{lon}")));
+                    out.push(kwrite(
+                        "knighttimerc",
+                        "Location",
+                        "Latitude",
+                        &format!("{lat}"),
+                    ));
+                    out.push(kwrite(
+                        "knighttimerc",
+                        "Location",
+                        "Longitude",
+                        &format!("{lon}"),
+                    ));
                 }
                 _ => out.push(kwrite("knighttimerc", "Location", "Automatic", "true")),
             }
@@ -715,7 +818,11 @@ impl DayNightIo for SystemDayNightIo {
         let Some(cat) = crate::categories::category_by_kind(Path::new(&home), kind) else {
             return (false, String::new());
         };
-        let item = crate::models::ThemeItem { category_id: cat.id, name: name.to_string(), ..Default::default() };
+        let item = crate::models::ThemeItem {
+            category_id: cat.id,
+            name: name.to_string(),
+            ..Default::default()
+        };
         let mut installer = crate::appearance_installer::LiveInstaller::new(
             de,
             Box::new(|line: &str| crate::log_info!("day-night", "{line}")),
@@ -734,15 +841,22 @@ impl DayNightIo for SystemDayNightIo {
 }
 
 pub fn read_config(io: &dyn DayNightIo, paths: &Paths) -> Config {
-    io.read(&paths.config()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    io.read(&paths.config())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
 }
 
 pub fn read_memo(io: &dyn DayNightIo, paths: &Paths) -> Memo {
-    io.read(&paths.memo()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    io.read(&paths.memo())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
 }
 
 fn write_json<T: Serialize>(io: &dyn DayNightIo, path: &str, v: &T) -> bool {
-    io.write(path, &(serde_json::to_string_pretty(v).unwrap_or_default() + "\n"))
+    io.write(
+        path,
+        &(serde_json::to_string_pretty(v).unwrap_or_default() + "\n"),
+    )
 }
 
 /// The clock and the location for the decision.
@@ -778,14 +892,21 @@ impl Clock {
 }
 
 /// The location for the sun calculation: one's own or by the time zone.
-pub fn location(io: &dyn DayNightIo, cfg: &Config, tz_env: Option<&str>, localtime_link: Option<&str>) -> Option<(f64, f64, String)> {
+pub fn location(
+    io: &dyn DayNightIo,
+    cfg: &Config,
+    tz_env: Option<&str>,
+    localtime_link: Option<&str>,
+) -> Option<(f64, f64, String)> {
     if !cfg.auto_location {
         if let (Some(lat), Some(lon)) = (cfg.lat, cfg.lon) {
             return Some((lat, lon, String::new()));
         }
     }
     let zone = tz_name(tz_env, localtime_link)?;
-    let tab = io.read("/usr/share/zoneinfo/zone1970.tab").or_else(|| io.read("/usr/share/zoneinfo/zone.tab"))?;
+    let tab = io
+        .read("/usr/share/zoneinfo/zone1970.tab")
+        .or_else(|| io.read("/usr/share/zoneinfo/zone.tab"))?;
     let (lat, lon) = zone_coords(&tab, &zone)?;
     Some((lat, lon, zone_place(&zone)))
 }
@@ -793,7 +914,9 @@ pub fn location(io: &dyn DayNightIo, cfg: &Config, tz_env: Option<&str>, localti
 fn live_tz() -> (Option<String>, Option<String>) {
     (
         std::env::var("TZ").ok(),
-        std::fs::read_link("/etc/localtime").ok().map(|p| p.to_string_lossy().to_string()),
+        std::fs::read_link("/etc/localtime")
+            .ok()
+            .map(|p| p.to_string_lossy().to_string()),
     )
 }
 
@@ -807,7 +930,9 @@ pub fn current_phase(cfg: &Config, clock: Clock, place: Option<(f64, f64)>) -> P
                 (Some(l), Some(d)) => phase_by_times(clock.local_min(), l, d),
                 _ => Phase::Light,
             },
-            Schedule::Sun => place.map(|(lat, lon)| phase_by_sun(clock.now, lat, lon)).unwrap_or(Phase::Light),
+            Schedule::Sun => place
+                .map(|(lat, lon)| phase_by_sun(clock.now, lat, lon))
+                .unwrap_or(Phase::Light),
         },
     }
 }
@@ -832,9 +957,13 @@ pub fn run_plan(io: &dyn DayNightIo, paths: &Paths, de: &str, actions: &[Action]
             }
             Action::Wallpaper { path } => io.apply_wallpaper(path),
             Action::Run { argv } => io.run(argv),
-            Action::CosmicDark { dark } => {
-                (io.write(&paths.cosmic_mode("is_dark"), if *dark { "true" } else { "false" }), String::new())
-            }
+            Action::CosmicDark { dark } => (
+                io.write(
+                    &paths.cosmic_mode("is_dark"),
+                    if *dark { "true" } else { "false" },
+                ),
+                String::new(),
+            ),
         };
         if !ok {
             let what = match action {
@@ -843,7 +972,11 @@ pub fn run_plan(io: &dyn DayNightIo, paths: &Paths, de: &str, actions: &[Action]
                 Action::Run { argv } => argv.join(" "),
                 Action::CosmicDark { .. } => "COSMIC".into(),
             };
-            failed.push(if detail.is_empty() { what } else { format!("{what}: {detail}") });
+            failed.push(if detail.is_empty() {
+                what
+            } else {
+                format!("{what}: {detail}")
+            });
         }
     }
     failed
@@ -870,11 +1003,19 @@ pub fn units_plan(
     existing: &dyn Fn(&str) -> Option<String>,
 ) -> UnitsPlan {
     let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-    let files = [paths.unit(TIMER_UNIT), paths.unit(SERVICE_UNIT), paths.autostart()];
+    let files = [
+        paths.unit(TIMER_UNIT),
+        paths.unit(SERVICE_UNIT),
+        paths.autostart(),
+    ];
     let mut plan = UnitsPlan::default();
     match (needs_timer(cfg, de), launch) {
         (true, Some((exec_start, exec_desktop, program))) => {
-            let texts = [timer_text(cfg, sun_events), service_text(exec_start, program), autostart_text(exec_desktop)];
+            let texts = [
+                timer_text(cfg, sun_events),
+                service_text(exec_start, program),
+                autostart_text(exec_desktop),
+            ];
             for (path, text) in files.iter().zip(texts) {
                 if existing(path).as_deref() != Some(text.as_str()) {
                     plan.write.push((path.clone(), text));
@@ -883,7 +1024,11 @@ pub fn units_plan(
             if plan.write.iter().any(|(p, _)| p != &files[2]) {
                 // `restart` both starts a new timer and makes the previous one pick up the
                 // new moments.
-                plan.systemctl = vec![v(&["daemon-reload"]), v(&["enable", TIMER_UNIT]), v(&["restart", TIMER_UNIT])];
+                plan.systemctl = vec![
+                    v(&["daemon-reload"]),
+                    v(&["enable", TIMER_UNIT]),
+                    v(&["restart", TIMER_UNIT]),
+                ];
             }
         }
         _ => {
@@ -905,18 +1050,28 @@ pub fn units_plan(
 
 /// `systemctl --user` when Rexon is removed.
 pub fn uninstall_paths(paths: &Paths) -> Vec<String> {
-    vec![paths.unit(TIMER_UNIT), paths.unit(SERVICE_UNIT), paths.autostart()]
+    vec![
+        paths.unit(TIMER_UNIT),
+        paths.unit(SERVICE_UNIT),
+        paths.autostart(),
+    ]
 }
 
 fn exec_units(io: &dyn DayNightIo, plan: &UnitsPlan) -> Result<(), String> {
     // Removal: first `disable --now` (the file is still in place), then the files.
-    let (first, rest): (Vec<&Vec<String>>, Vec<&Vec<String>>) =
-        plan.systemctl.iter().partition(|a| a.first().map(String::as_str) == Some("disable"));
+    let (first, rest): (Vec<&Vec<String>>, Vec<&Vec<String>>) = plan
+        .systemctl
+        .iter()
+        .partition(|a| a.first().map(String::as_str) == Some("disable"));
     let systemctl = |args: &Vec<String>| -> Result<(), String> {
         let mut argv = vec!["systemctl".to_string(), "--user".to_string()];
         argv.extend(args.iter().cloned());
         let (ok, out) = io.run(&argv);
-        if ok { Ok(()) } else { Err(format!("{}: {}", argv.join(" "), out.trim())) }
+        if ok {
+            Ok(())
+        } else {
+            Err(format!("{}: {}", argv.join(" "), out.trim()))
+        }
     };
     for args in first {
         systemctl(args)?;
@@ -933,7 +1088,9 @@ fn exec_units(io: &dyn DayNightIo, plan: &UnitsPlan) -> Result<(), String> {
         return Ok(());
     }
     if !io.have("systemctl") {
-        return Err(tr("systemd isn't available for the user session — switching on a schedule needs it."));
+        return Err(tr(
+            "systemd isn't available for the user session — switching on a schedule needs it.",
+        ));
     }
     for args in rest {
         systemctl(args)?;
@@ -944,14 +1101,19 @@ fn exec_units(io: &dyn DayNightIo, plan: &UnitsPlan) -> Result<(), String> {
 /// The moments of the next switches by the sun, for the timer.
 fn sun_events_for(cfg: &Config, clock: Clock, place: Option<(f64, f64)>) -> Vec<i64> {
     match (cfg.schedule, place) {
-        (Schedule::Sun, Some((lat, lon))) => next_sun_switches(clock.now, lat, lon, 2).into_iter().map(|(t, _)| t).collect(),
+        (Schedule::Sun, Some((lat, lon))) => next_sun_switches(clock.now, lat, lon, 2)
+            .into_iter()
+            .map(|(t, _)| t)
+            .collect(),
         _ => Vec::new(),
     }
 }
 
 /// The launch environment: from the session variables, otherwise from the last login.
 fn de_of(env_de: Option<String>, memo: &Memo) -> String {
-    env_de.filter(|d| !d.is_empty()).unwrap_or_else(|| memo.de.clone())
+    env_de
+        .filter(|d| !d.is_empty())
+        .unwrap_or_else(|| memo.de.clone())
 }
 
 /// Everything machine-dependent, for a single pass.
@@ -971,7 +1133,9 @@ impl Env<'_> {
         location(self.io, cfg, self.tz.0.as_deref(), self.tz.1.as_deref()).map(|(a, b, _)| (a, b))
     }
     fn launch_ref(&self) -> Option<(&str, &str, Option<&str>)> {
-        self.launch.as_ref().map(|(a, b, c)| (a.as_str(), b.as_str(), c.as_deref()))
+        self.launch
+            .as_ref()
+            .map(|(a, b, c)| (a.as_str(), b.as_str(), c.as_deref()))
     }
 }
 
@@ -984,12 +1148,29 @@ pub fn validate(cfg: &Config, de: &str) -> Option<String> {
             _ => return Some(tr("Enter the times as HH:MM, for example 07:00.")),
         }
     }
-    if cfg.mode == Mode::Auto && cfg.schedule == Schedule::Sun && !cfg.auto_location && (cfg.lat.is_none() || cfg.lon.is_none()) {
-        return Some(tr("Enter the latitude and longitude, or let Rexon find them by the time zone."));
+    if cfg.mode == Mode::Auto
+        && cfg.schedule == Schedule::Sun
+        && !cfg.auto_location
+        && (cfg.lat.is_none() || cfg.lon.is_none())
+    {
+        return Some(tr(
+            "Enter the latitude and longitude, or let Rexon find them by the time zone.",
+        ));
     }
-    let pairs = [(&cfg.global, has_global(de)), (&cfg.colors, true), (&cfg.gtk, true), (&cfg.icons, true), (&cfg.wallpaper, true)];
-    if pairs.iter().any(|(p, here)| *here && p.on && (p.light.trim().is_empty() || p.dark.trim().is_empty())) {
-        return Some(tr("Choose both the light and the dark variant for every part that is switched on."));
+    let pairs = [
+        (&cfg.global, has_global(de)),
+        (&cfg.colors, true),
+        (&cfg.gtk, true),
+        (&cfg.icons, true),
+        (&cfg.wallpaper, true),
+    ];
+    if pairs
+        .iter()
+        .any(|(p, here)| *here && p.on && (p.light.trim().is_empty() || p.dark.trim().is_empty()))
+    {
+        return Some(tr(
+            "Choose both the light and the dark variant for every part that is switched on.",
+        ));
     }
     let any = pairs.iter().any(|(p, here)| *here && p.on) || (cfg.portal && de != "kde");
     if cfg.mode != Mode::Off && !any {
@@ -1029,15 +1210,27 @@ pub fn save(env: &Env, cfg: &Config) -> (bool, String) {
     }
     if de == "cosmic" && cfg.mode != Mode::Off {
         let auto = cosmic_native(cfg, &de);
-        if !io.write(&env.paths.cosmic_mode("auto_switch"), if auto { "true" } else { "false" }) {
+        if !io.write(
+            &env.paths.cosmic_mode("auto_switch"),
+            if auto { "true" } else { "false" },
+        ) {
             problems.push(env.paths.cosmic_mode("auto_switch"));
         }
     }
     let place = env.place(cfg);
     if cfg.mode == Mode::Auto && cfg.schedule == Schedule::Sun && place.is_none() {
-        problems.push(tr("Couldn't find your location by the time zone — enter the latitude and longitude."));
+        problems.push(tr(
+            "Couldn't find your location by the time zone — enter the latitude and longitude.",
+        ));
     }
-    let units = units_plan(&env.paths, cfg, &de, &sun_events_for(cfg, env.clock, place), env.launch_ref(), &|p| io.read(p));
+    let units = units_plan(
+        &env.paths,
+        cfg,
+        &de,
+        &sun_events_for(cfg, env.clock, place),
+        env.launch_ref(),
+        &|p| io.read(p),
+    );
     if needs_timer(cfg, &de) && env.launch.is_none() {
         problems.push(crate::app::MSG_NOTHING_TO_LAUNCH.to_string());
     }
@@ -1049,7 +1242,15 @@ pub fn save(env: &Env, cfg: &Config) -> (bool, String) {
     } else {
         let phase = current_phase(cfg, env.clock, place);
         let failed = run_plan(io, &env.paths, &de, &plan(cfg, &de, phase, true));
-        write_json(io, &env.paths.memo(), &Memo { de: de.clone(), phase: Some(phase), at: env.clock.now });
+        write_json(
+            io,
+            &env.paths.memo(),
+            &Memo {
+                de: de.clone(),
+                phase: Some(phase),
+                at: env.clock.now,
+            },
+        );
         failed
     };
     if !failed.is_empty() {
@@ -1078,16 +1279,37 @@ pub fn run_scheduled(env: &Env, _login: bool, out: &mut dyn FnMut(&str)) -> i32 
     let de = de_of(env.de.clone(), &memo);
     if cfg.mode != Mode::Auto || !available(&de) {
         // A timer is left over from previous settings: remove it.
-        let units = units_plan(&env.paths, &Config { mode: Mode::Off, ..cfg.clone() }, &de, &[], None, &|p| io.read(p));
+        let units = units_plan(
+            &env.paths,
+            &Config {
+                mode: Mode::Off,
+                ..cfg.clone()
+            },
+            &de,
+            &[],
+            None,
+            &|p| io.read(p),
+        );
         let _ = exec_units(io, &units);
         return 0;
     }
     let place = env.place(&cfg);
     let phase = current_phase(&cfg, env.clock, place);
     let failed = run_plan(io, &env.paths, &de, &plan(&cfg, &de, phase, true));
-    memo = Memo { de: de.clone(), phase: Some(phase), at: env.clock.now };
+    memo = Memo {
+        de: de.clone(),
+        phase: Some(phase),
+        at: env.clock.now,
+    };
     write_json(io, &env.paths.memo(), &memo);
-    let units = units_plan(&env.paths, &cfg, &de, &sun_events_for(&cfg, env.clock, place), env.launch_ref(), &|p| io.read(p));
+    let units = units_plan(
+        &env.paths,
+        &cfg,
+        &de,
+        &sun_events_for(&cfg, env.clock, place),
+        env.launch_ref(),
+        &|p| io.read(p),
+    );
     if let Err(e) = exec_units(io, &units) {
         out(&e);
     }
@@ -1161,15 +1383,15 @@ fn unavailable_text() -> String {
 }
 
 fn lower_dirs(home: &str, rel: &[&str]) -> Vec<String> {
-    rel.iter()
-        .map(|r| r.replace('~', home))
-        .collect()
+    rel.iter().map(|r| r.replace('~', home)).collect()
 }
 
 /// The name from the global theme's `metadata.json`.
 fn lnf_label(text: &str) -> Option<String> {
     let v: Value = serde_json::from_str(text).ok()?;
-    v.pointer("/KPlugin/Name").and_then(Value::as_str).map(str::to_string)
+    v.pointer("/KPlugin/Name")
+        .and_then(Value::as_str)
+        .map(str::to_string)
 }
 
 /// What is installed for a part: (name for applying, label).
@@ -1182,7 +1404,14 @@ pub fn list_items(io: &dyn DayNightIo, home: &str, kind: &str) -> Vec<Choice> {
     };
     match kind {
         "global" => {
-            for dir in lower_dirs(home, &["~/.local/share/plasma/look-and-feel", "/usr/local/share/plasma/look-and-feel", "/usr/share/plasma/look-and-feel"]) {
+            for dir in lower_dirs(
+                home,
+                &[
+                    "~/.local/share/plasma/look-and-feel",
+                    "/usr/local/share/plasma/look-and-feel",
+                    "/usr/share/plasma/look-and-feel",
+                ],
+            ) {
                 for name in io.list_dir(&dir) {
                     if let Some(meta) = io.read(&format!("{dir}/{name}/metadata.json")) {
                         let label = lnf_label(&meta).unwrap_or_else(|| name.clone());
@@ -1192,9 +1421,18 @@ pub fn list_items(io: &dyn DayNightIo, home: &str, kind: &str) -> Vec<Choice> {
             }
         }
         "colors" => {
-            for dir in lower_dirs(home, &["~/.local/share/color-schemes", "/usr/local/share/color-schemes", "/usr/share/color-schemes"]) {
+            for dir in lower_dirs(
+                home,
+                &[
+                    "~/.local/share/color-schemes",
+                    "/usr/local/share/color-schemes",
+                    "/usr/share/color-schemes",
+                ],
+            ) {
                 for name in io.list_dir(&dir) {
-                    let Some(stem) = name.strip_suffix(".colors") else { continue };
+                    let Some(stem) = name.strip_suffix(".colors") else {
+                        continue;
+                    };
                     let label = io
                         .read(&format!("{dir}/{name}"))
                         .and_then(|t| crate::shell_palette::ini_get(&t, "General", "Name"))
@@ -1205,7 +1443,15 @@ pub fn list_items(io: &dyn DayNightIo, home: &str, kind: &str) -> Vec<Choice> {
             }
         }
         "gtk" => {
-            for dir in lower_dirs(home, &["~/.themes", "~/.local/share/themes", "/usr/local/share/themes", "/usr/share/themes"]) {
+            for dir in lower_dirs(
+                home,
+                &[
+                    "~/.themes",
+                    "~/.local/share/themes",
+                    "/usr/local/share/themes",
+                    "/usr/share/themes",
+                ],
+            ) {
                 for name in io.list_dir(&dir) {
                     if !io.list_dir(&format!("{dir}/{name}/gtk-3.0")).is_empty() {
                         push(name.clone(), name);
@@ -1214,18 +1460,30 @@ pub fn list_items(io: &dyn DayNightIo, home: &str, kind: &str) -> Vec<Choice> {
             }
         }
         "icons" => {
-            for dir in lower_dirs(home, &["~/.icons", "~/.local/share/icons", "/usr/local/share/icons", "/usr/share/icons"]) {
+            for dir in lower_dirs(
+                home,
+                &[
+                    "~/.icons",
+                    "~/.local/share/icons",
+                    "/usr/local/share/icons",
+                    "/usr/share/icons",
+                ],
+            ) {
                 for name in io.list_dir(&dir) {
                     if name == "default" || name == "hicolor" || name == "locolor" {
                         continue;
                     }
-                    let Some(index) = io.read(&format!("{dir}/{name}/index.theme")) else { continue };
+                    let Some(index) = io.read(&format!("{dir}/{name}/index.theme")) else {
+                        continue;
+                    };
                     // A cursor theme without icons does not belong here.
-                    let dirs = crate::shell_palette::ini_get(&index, "Icon Theme", "Directories").unwrap_or_default();
+                    let dirs = crate::shell_palette::ini_get(&index, "Icon Theme", "Directories")
+                        .unwrap_or_default();
                     if dirs.trim().is_empty() {
                         continue;
                     }
-                    let label = crate::shell_palette::ini_get(&index, "Icon Theme", "Name").unwrap_or_else(|| name.clone());
+                    let label = crate::shell_palette::ini_get(&index, "Icon Theme", "Name")
+                        .unwrap_or_else(|| name.clone());
                     push(name, label);
                 }
             }
@@ -1237,14 +1495,20 @@ pub fn list_items(io: &dyn DayNightIo, home: &str, kind: &str) -> Vec<Choice> {
 }
 
 fn norm_name(s: &str) -> String {
-    s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect()
+    s.to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect()
 }
 
 /// A pair by names: the dark one has "dark" in its name, the light one is the
 /// same name without it (`Adwaita` / `Adwaita-dark`, `org.kde.breeze.desktop` /
 /// `org.kde.breezedark.desktop`, `BreezeLight` / `BreezeDark`).
 pub fn suggest_pair(items: &[Choice]) -> Option<(String, String)> {
-    for dark in items.iter().filter(|c| c.id.to_lowercase().contains("dark")) {
+    for dark in items
+        .iter()
+        .filter(|c| c.id.to_lowercase().contains("dark"))
+    {
         let base = norm_name(&dark.id.to_lowercase().replacen("dark", "", 1));
         let light = items.iter().find(|c| {
             c.id != dark.id && {
@@ -1276,11 +1540,16 @@ fn status_text(cfg: &Config, clock: Clock, place: Option<(f64, f64)>) -> String 
             _ => None,
         },
         Schedule::Sun => place.and_then(|(lat, lon)| {
-            next_sun_switches(clock.now, lat, lon, 1).first().map(|(t, p)| (local_hhmm(*t, clock.offset), *p))
+            next_sun_switches(clock.now, lat, lon, 1)
+                .first()
+                .map(|(t, p)| (local_hhmm(*t, clock.offset), *p))
         }),
     };
     match next {
-        Some((at, p)) => trf("Now: %1. Next switch: %2 at %3.", &[&name(now), &name(p), &at]),
+        Some((at, p)) => trf(
+            "Now: %1. Next switch: %2 at %3.",
+            &[&name(now), &name(p), &at],
+        ),
         None => trf("Now: %1.", &[&name(now)]),
     }
 }
@@ -1292,9 +1561,18 @@ pub const EXPANDED_KEY: &str = "day_night_expanded";
 fn summary_text(cfg: &Config) -> String {
     match (cfg.mode, cfg.schedule) {
         (Mode::Off, _) => tr("Light and dark: off"),
-        (Mode::Light, _) => trf("Light and dark: manually, %1", &[&trc("light and dark", "light")]),
-        (Mode::Dark, _) => trf("Light and dark: manually, %1", &[&trc("light and dark", "dark")]),
-        (Mode::Auto, Schedule::Times) => trf("Light and dark: on schedule %1–%2", &[&cfg.light_at, &cfg.dark_at]),
+        (Mode::Light, _) => trf(
+            "Light and dark: manually, %1",
+            &[&trc("light and dark", "light")],
+        ),
+        (Mode::Dark, _) => trf(
+            "Light and dark: manually, %1",
+            &[&trc("light and dark", "dark")],
+        ),
+        (Mode::Auto, Schedule::Times) => trf(
+            "Light and dark: on schedule %1–%2",
+            &[&cfg.light_at, &cfg.dark_at],
+        ),
         (Mode::Auto, Schedule::Sun) => tr("Light and dark: sunset to sunrise"),
     }
 }
@@ -1324,7 +1602,11 @@ pub fn state(env: &Env, home: &str) -> State {
     }
     let mut parts = Vec::new();
     let defs: [(&'static str, String, bool); 5] = [
-        ("global", trc("light and dark", "Global theme"), has_global(&de)),
+        (
+            "global",
+            trc("light and dark", "Global theme"),
+            has_global(&de),
+        ),
         ("colors", tr("Color scheme"), true),
         ("gtk", trc("light and dark", "GTK theme"), true),
         ("icons", trc("light and dark", "Icons"), true),
@@ -1341,7 +1623,11 @@ pub fn state(env: &Env, home: &str) -> State {
             "icons" => &cfg.icons,
             _ => &cfg.wallpaper,
         };
-        let items = if id == "wallpaper" { Vec::new() } else { list_items(io, home, id) };
+        let items = if id == "wallpaper" {
+            Vec::new()
+        } else {
+            list_items(io, home, id)
+        };
         let (mut light, mut dark) = (pair.light.clone(), pair.dark.clone());
         if light.is_empty() && dark.is_empty() {
             if let Some((l, d)) = suggest_pair(&items) {
@@ -1349,28 +1635,63 @@ pub fn state(env: &Env, home: &str) -> State {
                 dark = d;
             }
         }
-        parts.push(PartView { id, label, on: pair.on, light, dark, items, file: id == "wallpaper" });
+        parts.push(PartView {
+            id,
+            label,
+            on: pair.on,
+            light,
+            dark,
+            items,
+            file: id == "wallpaper",
+        });
     }
-    let sections = if de == "kde" { SECTIONS_KDE } else { SECTIONS_OTHER };
+    let sections = if de == "kde" {
+        SECTIONS_KDE
+    } else {
+        SECTIONS_OTHER
+    };
     State {
         available: available(&de),
         sections: sections.iter().map(|s| s.to_string()).collect(),
         title: tr("Light and dark"),
-        note: if available(&de) { String::new() } else { unavailable_text() },
+        note: if available(&de) {
+            String::new()
+        } else {
+            unavailable_text()
+        },
         status: status_text(&cfg, env.clock, loc.as_ref().map(|(a, b, _)| (*a, *b))),
         summary: summary_text(&cfg),
         expanded: false,
         native_note: native_note(&cfg, &de),
-        place: loc.map(|(_, _, p)| p).filter(|p| !p.is_empty()).map(|p| trf("By the time zone: %1", &[&p])).unwrap_or_default(),
+        place: loc
+            .map(|(_, _, p)| p)
+            .filter(|p| !p.is_empty())
+            .map(|p| trf("By the time zone: %1", &[&p]))
+            .unwrap_or_default(),
         config: cfg,
         modes: vec![
-            Choice { id: "light".into(), label: trc("light and dark", "Light") },
-            Choice { id: "dark".into(), label: trc("light and dark", "Dark") },
-            Choice { id: "auto".into(), label: tr("Automatically") },
+            Choice {
+                id: "light".into(),
+                label: trc("light and dark", "Light"),
+            },
+            Choice {
+                id: "dark".into(),
+                label: trc("light and dark", "Dark"),
+            },
+            Choice {
+                id: "auto".into(),
+                label: tr("Automatically"),
+            },
         ],
         schedules: vec![
-            Choice { id: "sun".into(), label: tr("Sunset to sunrise") },
-            Choice { id: "times".into(), label: tr("At set times") },
+            Choice {
+                id: "sun".into(),
+                label: tr("Sunset to sunrise"),
+            },
+            Choice {
+                id: "times".into(),
+                label: tr("At set times"),
+            },
         ],
         parts,
         portal_label: tr("Light or dark mode of applications"),
@@ -1400,7 +1721,10 @@ fn live_env(io: &dyn DayNightIo) -> Env<'_> {
     // The section of the "Appearance" tab follows the "Current environment"
     // choice; a run by the timer (a separate process) does not know that choice
     // and takes the session.
-    let de = match crate::animations::LookCtx::from_env().for_chosen(&crate::animations::chosen_desktop()).de {
+    let de = match crate::animations::LookCtx::from_env()
+        .for_chosen(&crate::animations::chosen_desktop())
+        .de
+    {
         chosen if !chosen.is_empty() && de.as_deref() != Some(chosen.as_str()) => Some(chosen),
         _ => de,
     };
@@ -1411,7 +1735,11 @@ fn live_env(io: &dyn DayNightIo) -> Env<'_> {
     };
     let rexon_path = crate::utils::which("rexon", std::env::var("PATH").ok().as_deref());
     let exec_start = crate::app::unit_launch_command(&entry, rexon_path.as_deref(), &[CLI_FLAG]);
-    let exec_desktop = crate::app::launch_command(&entry, rexon_path.as_deref(), &[CLI_FLAG, crate::aeroshell::LOGIN_FLAG]);
+    let exec_desktop = crate::app::launch_command(
+        &entry,
+        rexon_path.as_deref(),
+        &[CLI_FLAG, crate::aeroshell::LOGIN_FLAG],
+    );
     Env {
         io,
         paths: Paths::live(),
@@ -1467,7 +1795,10 @@ mod tests {
         assert_eq!(summary_text(&cfg), "Light and dark: manually, dark");
         cfg.mode = Mode::Auto;
         cfg.schedule = Schedule::Times;
-        assert_eq!(summary_text(&cfg), "Light and dark: on schedule 07:00–19:00");
+        assert_eq!(
+            summary_text(&cfg),
+            "Light and dark: on schedule 07:00–19:00"
+        );
         cfg.schedule = Schedule::Sun;
         assert_eq!(summary_text(&cfg), "Light and dark: sunset to sunrise");
     }
@@ -1481,9 +1812,15 @@ mod tests {
         // Light from 22:00 (a night shift) to 06:00.
         assert_eq!(phase_by_times(23 * 60, 22 * 60, 6 * 60), Phase::Light);
         assert_eq!(phase_by_times(12 * 60, 22 * 60, 6 * 60), Phase::Dark);
-        assert_eq!(next_time_switches(18 * 60, 7 * 60, 19 * 60), vec![(60, Phase::Dark), (13 * 60, Phase::Light)]);
+        assert_eq!(
+            next_time_switches(18 * 60, 7 * 60, 19 * 60),
+            vec![(60, Phase::Dark), (13 * 60, Phase::Light)]
+        );
         // Exactly at the switch moment, the next one is a day away, not 0 minutes.
-        assert_eq!(next_time_switches(19 * 60, 7 * 60, 19 * 60)[1], (1440, Phase::Dark));
+        assert_eq!(
+            next_time_switches(19 * 60, 7 * 60, 19 * 60)[1],
+            (1440, Phase::Dark)
+        );
     }
 
     #[test]
@@ -1497,12 +1834,21 @@ mod tests {
     #[test]
     fn zone_and_coordinates() {
         let tab = "# comment\nDE,DK,NO,SE,SJ\t+5230+01322\tEurope/Berlin\nRU\t+554521+0373704\tEurope/Moscow\tMSK+00\n";
-        assert_eq!(tz_name(None, Some("/usr/share/zoneinfo/Europe/Berlin")).as_deref(), Some("Europe/Berlin"));
-        assert_eq!(tz_name(Some(":Europe/Moscow"), None).as_deref(), Some("Europe/Moscow"));
+        assert_eq!(
+            tz_name(None, Some("/usr/share/zoneinfo/Europe/Berlin")).as_deref(),
+            Some("Europe/Berlin")
+        );
+        assert_eq!(
+            tz_name(Some(":Europe/Moscow"), None).as_deref(),
+            Some("Europe/Moscow")
+        );
         let (lat, lon) = zone_coords(tab, "Europe/Berlin").unwrap();
         assert!((lat - 52.5).abs() < 1e-9 && (lon - (13.0 + 22.0 / 60.0)).abs() < 1e-9);
         let (lat, lon) = zone_coords(tab, "Europe/Moscow").unwrap();
-        assert!((lat - 55.7558).abs() < 1e-3 && (lon - 37.6178).abs() < 1e-3, "{lat} {lon}");
+        assert!(
+            (lat - 55.7558).abs() < 1e-3 && (lon - 37.6178).abs() < 1e-3,
+            "{lat} {lon}"
+        );
         assert_eq!(zone_place("America/New_York"), "New York");
     }
 }

@@ -73,12 +73,19 @@ pub struct Rect {
 
 impl Rect {
     fn centre(&self) -> (i64, i64) {
-        (self.x as i64 * 2 + self.w as i64, self.y as i64 * 2 + self.h as i64)
+        (
+            self.x as i64 * 2 + self.w as i64,
+            self.y as i64 * 2 + self.h as i64,
+        )
     }
     fn overlap(&self, o: &Rect) -> i64 {
         let w = (self.x + self.w).min(o.x + o.w) - self.x.max(o.x);
         let h = (self.y + self.h).min(o.y + o.h) - self.y.max(o.y);
-        if w > 0 && h > 0 { w as i64 * h as i64 } else { 0 }
+        if w > 0 && h > 0 {
+            w as i64 * h as i64
+        } else {
+            0
+        }
     }
 }
 
@@ -104,7 +111,10 @@ pub struct Metrics {
 
 impl Default for Metrics {
     fn default() -> Self {
-        Metrics { scale: 1.0, border: DEFAULT_BORDER }
+        Metrics {
+            scale: 1.0,
+            border: DEFAULT_BORDER,
+        }
     }
 }
 
@@ -194,9 +204,28 @@ fn gap_px(axis: Axis, start: i64, len: i64, size: i64, pos: i64, b: i64) -> i64 
 pub fn rect_of(area: &Rect, p: &Placement, size: (i32, i32), m: &Metrics) -> Rect {
     let (h, v) = axes(&p.alignment);
     let b = m.px(m.border);
-    let x = window_start(h, area.x as i64, area.w as i64, size.0 as i64, m.px(p.gap_x), b);
-    let y = window_start(v, area.y as i64, area.h as i64, size.1 as i64, m.px(p.gap_y), b);
-    Rect { x: x as i32, y: y as i32, w: size.0, h: size.1 }
+    let x = window_start(
+        h,
+        area.x as i64,
+        area.w as i64,
+        size.0 as i64,
+        m.px(p.gap_x),
+        b,
+    );
+    let y = window_start(
+        v,
+        area.y as i64,
+        area.h as i64,
+        size.1 as i64,
+        m.px(p.gap_y),
+        b,
+    );
+    Rect {
+        x: x as i32,
+        y: y as i32,
+        w: size.0,
+        h: size.1,
+    }
 }
 
 /// The third in which the window's middle lies: this is how the corner or
@@ -223,13 +252,20 @@ pub fn placement_of(area: &Rect, r: &Rect, m: &Metrics) -> Placement {
     let b = m.px(m.border);
     let gx = gap_px(h, area.x as i64, area.w as i64, r.w as i64, r.x as i64, b);
     let gy = gap_px(v, area.y as i64, area.h as i64, r.h as i64, r.y as i64, b);
-    Placement { alignment: alignment_name(h, v), gap_x: m.units(gx), gap_y: m.units(gy) }
+    Placement {
+        alignment: alignment_name(h, v),
+        gap_x: m.units(gx),
+        gap_y: m.units(gy),
+    }
 }
 
 /// The monitor window `r` is on: the one with the largest overlap, or without
 /// overlap, the one with the nearest middle. `None` means there are no monitors.
 pub fn area_of(areas: &[Area], r: &Rect) -> Option<usize> {
-    let best = areas.iter().enumerate().max_by_key(|(i, a)| (a.rect.overlap(r), -(*i as i64)))?;
+    let best = areas
+        .iter()
+        .enumerate()
+        .max_by_key(|(i, a)| (a.rect.overlap(r), -(*i as i64)))?;
     if best.1.rect.overlap(r) > 0 {
         return Some(best.0);
     }
@@ -271,7 +307,9 @@ pub fn settle(area: &Rect, r: &Rect, snap: bool) -> Rect {
 
 /// The frame around all monitors (the whole X screen).
 pub fn bounds(areas: &[Area]) -> Rect {
-    let Some(first) = areas.first() else { return Rect::default() };
+    let Some(first) = areas.first() else {
+        return Rect::default();
+    };
     let (mut x0, mut y0) = (first.rect.x, first.rect.y);
     let (mut x1, mut y1) = (first.rect.x + first.rect.w, first.rect.y + first.rect.h);
     for a in areas {
@@ -280,7 +318,12 @@ pub fn bounds(areas: &[Area]) -> Rect {
         x1 = x1.max(a.rect.x + a.rect.w);
         y1 = y1.max(a.rect.y + a.rect.h);
     }
-    Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+    Rect {
+        x: x0,
+        y: y0,
+        w: x1 - x0,
+        h: y1 - y0,
+    }
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -334,24 +377,48 @@ pub fn effective(cfg: &BTreeMap<String, Value>, o: &Overrides) -> (Placement, Op
         (None, Some(v)) => v.as_i64(),
         (None, None) => None,
     };
-    (Placement { alignment, gap_x, gap_y }, head, unknown)
+    (
+        Placement {
+            alignment,
+            gap_x,
+            gap_y,
+        },
+        head,
+        unknown,
+    )
 }
 
 /// The window border from the author's fields (an expression means the conky default).
 pub fn border_of(cfg: &BTreeMap<String, Value>) -> i64 {
-    [("border_inner_margin", 3), ("border_outer_margin", 1), ("border_width", 1)]
-        .iter()
-        .map(|(k, d)| cfg.get(*k).and_then(Value::as_i64).filter(|v| *v >= 0).unwrap_or(*d))
-        .sum()
+    [
+        ("border_inner_margin", 3),
+        ("border_outer_margin", 1),
+        ("border_width", 1),
+    ]
+    .iter()
+    .map(|(k, d)| {
+        cfg.get(*k)
+            .and_then(Value::as_i64)
+            .filter(|v| *v >= 0)
+            .unwrap_or(*d)
+    })
+    .sum()
 }
 
 /// A rough window size from `minimum_width/height` (in points, with the border).
 pub fn guess_size(cfg: &BTreeMap<String, Value>, o: &Overrides, m: &Metrics) -> (i32, i32) {
-    let get = |own: Option<i64>, key: &str| own.or_else(|| cfg.get(key).and_then(Value::as_i64)).unwrap_or(0).max(0);
+    let get = |own: Option<i64>, key: &str| {
+        own.or_else(|| cfg.get(key).and_then(Value::as_i64))
+            .unwrap_or(0)
+            .max(0)
+    };
     let b = 2 * m.px(m.border);
     let w = m.px(get(o.min_width, "minimum_width")) + b;
     let h = m.px(get(o.min_height, "minimum_height")) + b;
-    (w.max(GUESS_SIZE.0 as i64) as i32, h.max(GUESS_SIZE.1 as i64) as i32)
+    (
+        w.max(GUESS_SIZE.0 as i64) as i32,
+        h.max(GUESS_SIZE.1 as i64) as i32,
+    )
 }
 
 /// The window size from a tile snapshot `w×h`: the tile is the window plus the
@@ -373,7 +440,10 @@ pub fn home_area(areas: &[Area], head: Option<i64>, wayland: bool) -> Option<Rec
         return areas.first().map(|a| a.rect);
     }
     let head = head.unwrap_or(0);
-    match areas.iter().find(|a| a.head.is_some_and(|h| h as i64 == head)) {
+    match areas
+        .iter()
+        .find(|a| a.head.is_some_and(|h| h as i64 == head))
+    {
         Some(a) => Some(a.rect),
         None if areas.is_empty() => None,
         None => Some(bounds(areas)),
@@ -397,7 +467,15 @@ pub fn position_value(o: &Overrides) -> serde_json::Value {
 /// `fixed` means the monitor cannot be changed (Wayland): the window stays on
 /// `home`. The monitor number is written only if there is more than one X11
 /// monitor.
-pub fn drop_to(areas: &[Area], home: Option<Rect>, fixed: bool, r: &Rect, snap: bool, m: &Metrics, o: &Overrides) -> Option<(Rect, serde_json::Value)> {
+pub fn drop_to(
+    areas: &[Area],
+    home: Option<Rect>,
+    fixed: bool,
+    r: &Rect,
+    snap: bool,
+    m: &Metrics,
+    o: &Overrides,
+) -> Option<(Rect, serde_json::Value)> {
     let (area, head) = if fixed {
         (home?, None)
     } else {
@@ -496,15 +574,28 @@ pub fn parse_gui_screens(json: &str) -> Vec<Area> {
     let Ok(serde_json::Value::Array(list)) = serde_json::from_str::<serde_json::Value>(json) else {
         return Vec::new();
     };
-    let num = |v: &serde_json::Value, k: &str| v.get(k).and_then(serde_json::Value::as_f64).map(|n| n.round() as i32);
+    let num = |v: &serde_json::Value, k: &str| {
+        v.get(k)
+            .and_then(serde_json::Value::as_f64)
+            .map(|n| n.round() as i32)
+    };
     list.iter()
         .enumerate()
         .filter_map(|(i, s)| {
             let (w, h) = (num(s, "width")?, num(s, "height")?);
             (w >= 100 && h >= 100).then(|| Area {
                 head: None,
-                name: s.get("name").and_then(serde_json::Value::as_str).unwrap_or("").to_string(),
-                rect: Rect { x: num(s, "x").unwrap_or(0), y: num(s, "y").unwrap_or(0), w, h },
+                name: s
+                    .get("name")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+                rect: Rect {
+                    x: num(s, "x").unwrap_or(0),
+                    y: num(s, "y").unwrap_or(0),
+                    w,
+                    h,
+                },
                 primary: i == 0,
             })
         })
@@ -521,7 +612,12 @@ pub fn areas(io: &dyn LookIo, ctx: &Ctx, gui: &[Area]) -> Vec<Area> {
                 .map(|m| Area {
                     head: Some(m.index),
                     name: m.name,
-                    rect: Rect { x: m.x, y: m.y, w: m.width as i32, h: m.height as i32 },
+                    rect: Rect {
+                        x: m.x,
+                        y: m.y,
+                        w: m.width as i32,
+                        h: m.height as i32,
+                    },
                     primary: m.primary,
                 })
                 .collect();
@@ -536,7 +632,9 @@ pub fn scale(io: &dyn LookIo, ctx: &Ctx) -> f64 {
         return 1.0;
     }
     let (ok, out) = io.run(&["xrdb".to_string(), "-query".to_string()]);
-    ok.then(|| crate::conky_preview::parse_xft_dpi(&out)).flatten().map_or(1.0, |d| d as f64 / 96.0)
+    ok.then(|| crate::conky_preview::parse_xft_dpi(&out))
+        .flatten()
+        .map_or(1.0, |d| d as f64 / 96.0)
 }
 
 /// How to find the window size: substitutable (live X11 / a fake in tests).
@@ -560,12 +658,19 @@ pub fn map_widget(
     let (_, cfg) = ov::author_config(&text);
     let cfg = cfg?;
     let o = ov::load(io, &ov::live_paths(ctx, conf));
-    let m = Metrics { scale, border: border_of(&cfg) };
+    let m = Metrics {
+        scale,
+        border: border_of(&cfg),
+    };
     let (p, head, unknown) = effective(&cfg, &o);
-    let (size, size_from) = probe(conf, running).unwrap_or_else(|| (guess_size(&cfg, &o, &m), SizeFrom::Guess));
+    let (size, size_from) =
+        probe(conf, running).unwrap_or_else(|| (guess_size(&cfg, &o, &m), SizeFrom::Guess));
     let area = home_area(areas, head, ctx.wayland)?;
     let rect = rect_of(&area, &p, size, &m);
-    let tooltip = trf("“%1”: %2, %3 × %4 from the edge", &[&title, &align_label(&p.alignment), &p.gap_x, &p.gap_y]);
+    let tooltip = trf(
+        "“%1”: %2, %3 × %4 from the edge",
+        &[&title, &align_label(&p.alignment), &p.gap_x, &p.gap_y],
+    );
     Some(MapWidget {
         item_id: item_id.to_string(),
         title: title.to_string(),
@@ -623,7 +728,9 @@ pub fn map_view(
         }
         let is_running = running.iter().any(|r| r.2 == conf);
         let is_focus = focus_conf.as_deref() == Some(conf.as_str());
-        if let Some(w) = map_widget(io, ctx, &v.areas, scale, &id, &title, &conf, is_running, is_focus, probe) {
+        if let Some(w) = map_widget(
+            io, ctx, &v.areas, scale, &id, &title, &conf, is_running, is_focus, probe,
+        ) {
             v.widgets.push(w);
         }
         seen.push(conf);
@@ -656,7 +763,8 @@ pub fn live_window_size(window: u64) -> Option<(i32, i32)> {
         (lib.XSync)(dpy, 0);
         (lib.XSetErrorHandler)(prev);
         (lib.XCloseDisplay)(dpy);
-        (ok && a.map_state == xlib::IsViewable && a.width > 0 && a.height > 0).then_some((a.width, a.height))
+        (ok && a.map_state == xlib::IsViewable && a.width > 0 && a.height > 0)
+            .then_some((a.width, a.height))
     }
 }
 
@@ -665,7 +773,8 @@ pub fn live_window_size(window: u64) -> Option<(i32, i32)> {
 pub fn live_size(ctx: &Ctx, conf: &str, running: bool) -> Option<((i32, i32), SizeFrom)> {
     if running && !ctx.wayland {
         let log = std::fs::read(crate::conky_log::live_log_path(ctx, conf)).ok();
-        let win = log.and_then(|b| crate::conky_preview::window_of_log(&String::from_utf8_lossy(&b)));
+        let win =
+            log.and_then(|b| crate::conky_preview::window_of_log(&String::from_utf8_lossy(&b)));
         if let Some(size) = win.and_then(live_window_size) {
             return Some((size, SizeFrom::Window));
         }
@@ -682,7 +791,11 @@ fn live_running(io: &dyn LookIo, ctx: &Ctx) -> Vec<(String, String, String)> {
         .into_iter()
         .map(|conf| {
             let name = crate::conky_sets::widget_name_of(ctx, &extra, &conf);
-            (format!("local:conky:{name}"), crate::conky_scan::widget_title(&name), conf)
+            (
+                format!("local:conky:{name}"),
+                crate::conky_scan::widget_title(&name),
+                conf,
+            )
         })
         .collect()
 }
@@ -698,7 +811,11 @@ pub fn live_map(focus_name: &str, focus_conf: &str, gui_screens: &str) -> MapVie
     let s = scale(&io, &ctx);
     let running = live_running(&io, &ctx);
     let focus = (!focus_name.is_empty() && !focus_conf.is_empty()).then(|| {
-        (format!("local:conky:{focus_name}"), crate::conky_scan::widget_title(focus_name), focus_conf.to_string())
+        (
+            format!("local:conky:{focus_name}"),
+            crate::conky_scan::widget_title(focus_name),
+            focus_conf.to_string(),
+        )
     });
     let probe = |conf: &str, running: bool| live_size(&ctx, conf, running);
     map_view(&io, &ctx, areas, s, &running, focus, &probe)
@@ -716,10 +833,16 @@ pub fn live_move(name: &str, conf: &str, r: Rect, snap: bool, gui_screens: &str)
     }
     let areas = areas(&io, &ctx, &parse_gui_screens(gui_screens));
     let Some(cfg) = io.read(conf).and_then(|t| ov::author_config(&t).1) else {
-        return (false, tr("Rexon can't read this widget's settings file, so it can't change them."));
+        return (
+            false,
+            tr("Rexon can't read this widget's settings file, so it can't change them."),
+        );
     };
     let o = ov::load(&io, &ov::live_paths(&ctx, conf));
-    let m = Metrics { scale: scale(&io, &ctx), border: border_of(&cfg) };
+    let m = Metrics {
+        scale: scale(&io, &ctx),
+        border: border_of(&cfg),
+    };
     let (_, head, _) = effective(&cfg, &o);
     let home = home_area(&areas, head, ctx.wayland);
     let Some((_, value)) = drop_to(&areas, home, ctx.wayland, &r, snap, &m, &o) else {
@@ -737,17 +860,34 @@ pub fn live_restore(name: &str, conf: &str, saved: &serde_json::Value) -> (bool,
 mod tests {
     use super::*;
 
-    const SCREEN: Rect = Rect { x: 0, y: 0, w: 1920, h: 1080 };
+    const SCREEN: Rect = Rect {
+        x: 0,
+        y: 0,
+        w: 1920,
+        h: 1080,
+    };
 
     fn p(a: &str, x: i64, y: i64) -> Placement {
-        Placement { alignment: a.to_string(), gap_x: x, gap_y: y }
+        Placement {
+            alignment: a.to_string(),
+            gap_x: x,
+            gap_y: y,
+        }
     }
 
     #[test]
     fn rect_follows_conky_formula() {
         let m = Metrics::default(); // border 5
-        // Top left: window = gap − border.
-        assert_eq!(rect_of(&SCREEN, &p("top_left", 20, 30), (200, 100), &m), Rect { x: 15, y: 25, w: 200, h: 100 });
+                                    // Top left: window = gap − border.
+        assert_eq!(
+            rect_of(&SCREEN, &p("top_left", 20, 30), (200, 100), &m),
+            Rect {
+                x: 15,
+                y: 25,
+                w: 200,
+                h: 100
+            }
+        );
         // Bottom right: the window's right edge = edge − gap + border.
         let r = rect_of(&SCREEN, &p("br", 20, 30), (200, 100), &m);
         assert_eq!((r.x + r.w, r.y + r.h), (1920 - 20 + 5, 1080 - 30 + 5));
@@ -755,16 +895,41 @@ mod tests {
         let r = rect_of(&SCREEN, &p("middle_middle", 10, 0), (200, 100), &m);
         assert_eq!((r.x, r.y), (960 - 100 - 10, 540 - 50));
         // Scale 2: gap and border are doubled.
-        let m2 = Metrics { scale: 2.0, border: 5 };
-        assert_eq!(rect_of(&SCREEN, &p("top_left", 20, 30), (200, 100), &m2), Rect { x: 30, y: 50, w: 200, h: 100 });
+        let m2 = Metrics {
+            scale: 2.0,
+            border: 5,
+        };
+        assert_eq!(
+            rect_of(&SCREEN, &p("top_left", 20, 30), (200, 100), &m2),
+            Rect {
+                x: 30,
+                y: 50,
+                w: 200,
+                h: 100
+            }
+        );
     }
 
     #[test]
     fn placement_round_trips_on_every_alignment() {
-        let mons = [SCREEN, Rect { x: 1920, y: -200, w: 2560, h: 1440 }];
+        let mons = [
+            SCREEN,
+            Rect {
+                x: 1920,
+                y: -200,
+                w: 2560,
+                h: 1440,
+            },
+        ];
         for area in mons {
             for a in ov::ALIGNMENTS {
-                for m in [Metrics::default(), Metrics { scale: 1.0, border: 0 }] {
+                for m in [
+                    Metrics::default(),
+                    Metrics {
+                        scale: 1.0,
+                        border: 0,
+                    },
+                ] {
                     let r = rect_of(&area, &p(a, 40, 70), (300, 180), &m);
                     let back = placement_of(&area, &r, &m);
                     assert_eq!(rect_of(&area, &back, (300, 180), &m), r, "{a}");
@@ -777,68 +942,275 @@ mod tests {
 
     #[test]
     fn placement_picks_nearest_corner_and_rounds_with_scale() {
-        let m = Metrics { scale: 1.5, border: 0 };
+        let m = Metrics {
+            scale: 1.5,
+            border: 0,
+        };
         // Right third, bottom: the bottom right corner, offsets from it.
-        let r = Rect { x: 1600, y: 900, w: 200, h: 100 };
+        let r = Rect {
+            x: 1600,
+            y: 900,
+            w: 200,
+            h: 100,
+        };
         let pl = placement_of(&SCREEN, &r, &m);
         assert_eq!(pl.alignment, "bottom_right");
-        assert_eq!((pl.gap_x, pl.gap_y), ((120.0f64 / 1.5).round() as i64, (80.0f64 / 1.5).round() as i64));
+        assert_eq!(
+            (pl.gap_x, pl.gap_y),
+            (
+                (120.0f64 / 1.5).round() as i64,
+                (80.0f64 / 1.5).round() as i64
+            )
+        );
         // The middle of the screen: center, zero offsets.
-        let r = Rect { x: 860, y: 490, w: 200, h: 100 };
-        assert_eq!(placement_of(&SCREEN, &r, &Metrics { scale: 1.0, border: 0 }), p("middle_middle", 0, 0));
+        let r = Rect {
+            x: 860,
+            y: 490,
+            w: 200,
+            h: 100,
+        };
+        assert_eq!(
+            placement_of(
+                &SCREEN,
+                &r,
+                &Metrics {
+                    scale: 1.0,
+                    border: 0
+                }
+            ),
+            p("middle_middle", 0, 0)
+        );
         // The left third, vertically in the middle.
-        let r = Rect { x: 10, y: 500, w: 100, h: 50 };
+        let r = Rect {
+            x: 10,
+            y: 500,
+            w: 100,
+            h: 50,
+        };
         assert_eq!(placement_of(&SCREEN, &r, &m).alignment, "middle_left");
     }
 
     #[test]
     fn settle_clamps_and_snaps() {
-        let r = Rect { x: -50, y: 2000, w: 200, h: 100 };
-        assert_eq!(settle(&SCREEN, &r, false), Rect { x: 0, y: 980, w: 200, h: 100 });
+        let r = Rect {
+            x: -50,
+            y: 2000,
+            w: 200,
+            h: 100,
+        };
+        assert_eq!(
+            settle(&SCREEN, &r, false),
+            Rect {
+                x: 0,
+                y: 980,
+                w: 200,
+                h: 100
+            }
+        );
         // Close to an edge: snapped; far away: not; close to the middle: to the middle.
-        assert_eq!(settle(&SCREEN, &Rect { x: 15, y: 300, w: 200, h: 100 }, true).x, 0);
-        assert_eq!(settle(&SCREEN, &Rect { x: 1700, y: 300, w: 200, h: 100 }, true).x, 1720);
-        assert_eq!(settle(&SCREEN, &Rect { x: 100, y: 300, w: 200, h: 100 }, true).x, 100);
-        assert_eq!(settle(&SCREEN, &Rect { x: 870, y: 300, w: 200, h: 100 }, true).x, 860);
+        assert_eq!(
+            settle(
+                &SCREEN,
+                &Rect {
+                    x: 15,
+                    y: 300,
+                    w: 200,
+                    h: 100
+                },
+                true
+            )
+            .x,
+            0
+        );
+        assert_eq!(
+            settle(
+                &SCREEN,
+                &Rect {
+                    x: 1700,
+                    y: 300,
+                    w: 200,
+                    h: 100
+                },
+                true
+            )
+            .x,
+            1720
+        );
+        assert_eq!(
+            settle(
+                &SCREEN,
+                &Rect {
+                    x: 100,
+                    y: 300,
+                    w: 200,
+                    h: 100
+                },
+                true
+            )
+            .x,
+            100
+        );
+        assert_eq!(
+            settle(
+                &SCREEN,
+                &Rect {
+                    x: 870,
+                    y: 300,
+                    w: 200,
+                    h: 100
+                },
+                true
+            )
+            .x,
+            860
+        );
         // Without snapping (keyboard): exactly where told.
-        assert_eq!(settle(&SCREEN, &Rect { x: 15, y: 300, w: 200, h: 100 }, false).x, 15);
+        assert_eq!(
+            settle(
+                &SCREEN,
+                &Rect {
+                    x: 15,
+                    y: 300,
+                    w: 200,
+                    h: 100
+                },
+                false
+            )
+            .x,
+            15
+        );
         // A window larger than the screen goes to the start.
-        assert_eq!(settle(&SCREEN, &Rect { x: 100, y: 0, w: 3000, h: 100 }, true).x, 0);
+        assert_eq!(
+            settle(
+                &SCREEN,
+                &Rect {
+                    x: 100,
+                    y: 0,
+                    w: 3000,
+                    h: 100
+                },
+                true
+            )
+            .x,
+            0
+        );
     }
 
     fn two_heads() -> Vec<Area> {
         vec![
-            Area { head: Some(0), name: "eDP-1".into(), rect: SCREEN, primary: true },
-            Area { head: Some(1), name: "HDMI-A-1".into(), rect: Rect { x: 1920, y: -200, w: 2560, h: 1440 }, primary: false },
+            Area {
+                head: Some(0),
+                name: "eDP-1".into(),
+                rect: SCREEN,
+                primary: true,
+            },
+            Area {
+                head: Some(1),
+                name: "HDMI-A-1".into(),
+                rect: Rect {
+                    x: 1920,
+                    y: -200,
+                    w: 2560,
+                    h: 1440,
+                },
+                primary: false,
+            },
         ]
     }
 
     #[test]
     fn areas_overlap_head_and_bounds() {
         let a = two_heads();
-        assert_eq!(area_of(&a, &Rect { x: 1800, y: 0, w: 300, h: 100 }), Some(1), "больше на втором");
-        assert_eq!(area_of(&a, &Rect { x: 5000, y: 0, w: 100, h: 100 }), Some(1), "вне всех — ближайший");
+        assert_eq!(
+            area_of(
+                &a,
+                &Rect {
+                    x: 1800,
+                    y: 0,
+                    w: 300,
+                    h: 100
+                }
+            ),
+            Some(1),
+            "больше на втором"
+        );
+        assert_eq!(
+            area_of(
+                &a,
+                &Rect {
+                    x: 5000,
+                    y: 0,
+                    w: 100,
+                    h: 100
+                }
+            ),
+            Some(1),
+            "вне всех — ближайший"
+        );
         assert_eq!(area_of(&[], &SCREEN), None);
-        assert_eq!(home_area(&a, None, false), Some(SCREEN), "по умолчанию — номер 0");
+        assert_eq!(
+            home_area(&a, None, false),
+            Some(SCREEN),
+            "по умолчанию — номер 0"
+        );
         assert_eq!(home_area(&a, Some(1), false), Some(a[1].rect));
-        assert_eq!(home_area(&a, Some(7), false), Some(Rect { x: 0, y: -200, w: 4480, h: 1440 }), "вне списка — весь экран");
-        assert_eq!(home_area(&a, Some(1), true), Some(SCREEN), "Wayland — первый экран");
+        assert_eq!(
+            home_area(&a, Some(7), false),
+            Some(Rect {
+                x: 0,
+                y: -200,
+                w: 4480,
+                h: 1440
+            }),
+            "вне списка — весь экран"
+        );
+        assert_eq!(
+            home_area(&a, Some(1), true),
+            Some(SCREEN),
+            "Wayland — первый экран"
+        );
     }
 
     #[test]
     fn drop_writes_head_only_with_several_monitors() {
         let a = two_heads();
         let m = Metrics::default();
-        let o = Overrides { bg_none: Some(true), ..Default::default() };
-        let r = Rect { x: 1920 + 2560 - 210, y: -200 + 10, w: 200, h: 100 };
+        let o = Overrides {
+            bg_none: Some(true),
+            ..Default::default()
+        };
+        let r = Rect {
+            x: 1920 + 2560 - 210,
+            y: -200 + 10,
+            w: 200,
+            h: 100,
+        };
         let (placed, v) = drop_to(&a, None, false, &r, true, &m, &o).unwrap();
         assert_eq!(placed.x, 1920 + 2560 - 200, "прилип к правому краю второго");
         assert_eq!(placed.y, -200, "и к верхнему");
         assert_eq!(v["alignment"], "top_right");
         assert_eq!(v["xinerama_head"], 1);
-        assert_eq!((v["gap_x"].as_i64(), v["gap_y"].as_i64()), (Some(5), Some(5)), "край окна = край экрана: gap = рамка");
+        assert_eq!(
+            (v["gap_x"].as_i64(), v["gap_y"].as_i64()),
+            (Some(5), Some(5)),
+            "край окна = край экрана: gap = рамка"
+        );
         // One monitor: no number is written; Wayland: the screen does not change.
-        let (_, v) = drop_to(&a[..1], None, false, &Rect { x: 0, y: 0, w: 10, h: 10 }, false, &m, &o).unwrap();
+        let (_, v) = drop_to(
+            &a[..1],
+            None,
+            false,
+            &Rect {
+                x: 0,
+                y: 0,
+                w: 10,
+                h: 10,
+            },
+            false,
+            &m,
+            &o,
+        )
+        .unwrap();
         assert!(v["xinerama_head"].is_null());
         let (placed, v) = drop_to(&a, Some(SCREEN), true, &r, false, &m, &o).unwrap();
         assert!(placed.x + placed.w <= 1920 && v["xinerama_head"].is_null());
@@ -850,22 +1222,37 @@ mod tests {
         let (pl, head, unknown) = effective(&cfg, &Overrides::default());
         assert_eq!(pl, p("bottom_left", 5, 30));
         assert_eq!((head, unknown), (None, false));
-        let cfg = ov::parse_config("local s=2\nconky.config = { alignment = 'none', gap_x = 10 * s, xinerama_head = 1 }").unwrap();
+        let cfg = ov::parse_config(
+            "local s=2\nconky.config = { alignment = 'none', gap_x = 10 * s, xinerama_head = 1 }",
+        )
+        .unwrap();
         let (_, head, unknown) = effective(&cfg, &Overrides::default());
         assert!(unknown);
         assert_eq!(head, Some(1));
-        let own = Overrides { alignment: Some("top_right".into()), gap_x: Some(1), ..Default::default() };
+        let own = Overrides {
+            alignment: Some("top_right".into()),
+            gap_x: Some(1),
+            ..Default::default()
+        };
         let (pl, _, unknown) = effective(&cfg, &own);
-        assert_eq!((pl.alignment.as_str(), pl.gap_x, unknown), ("top_right", 1, false));
+        assert_eq!(
+            (pl.alignment.as_str(), pl.gap_x, unknown),
+            ("top_right", 1, false)
+        );
     }
 
     #[test]
     fn border_and_sizes() {
-        let cfg = ov::parse_config("conky.config = { border_inner_margin = 10, border_width = x }").unwrap();
+        let cfg = ov::parse_config("conky.config = { border_inner_margin = 10, border_width = x }")
+            .unwrap();
         assert_eq!(border_of(&cfg), 10 + 1 + 1);
-        let cfg = ov::parse_config("conky.config = { minimum_width = 300, minimum_height = 40 }").unwrap();
+        let cfg = ov::parse_config("conky.config = { minimum_width = 300, minimum_height = 40 }")
+            .unwrap();
         let m = Metrics::default();
-        assert_eq!(guess_size(&cfg, &Overrides::default(), &m), (310, GUESS_SIZE.1));
+        assert_eq!(
+            guess_size(&cfg, &Overrides::default(), &m),
+            (310, GUESS_SIZE.1)
+        );
         assert_eq!(size_from_card(232, 132), Some((200, 100)));
         assert_eq!(size_from_card(640, 200), None, "уменьшенная плитка");
         assert_eq!(size_from_card(30, 30), None);
@@ -873,32 +1260,63 @@ mod tests {
 
     #[test]
     fn gui_screens_parse() {
-        let a = parse_gui_screens(r#"[{"name":"DP-1","x":0,"y":0,"width":2560,"height":1440},{"name":"x","x":2560,"y":0,"width":50,"height":50}]"#);
+        let a = parse_gui_screens(
+            r#"[{"name":"DP-1","x":0,"y":0,"width":2560,"height":1440},{"name":"x","x":2560,"y":0,"width":50,"height":50}]"#,
+        );
         assert_eq!(a.len(), 1);
-        assert_eq!(a[0].rect, Rect { x: 0, y: 0, w: 2560, h: 1440 });
+        assert_eq!(
+            a[0].rect,
+            Rect {
+                x: 0,
+                y: 0,
+                w: 2560,
+                h: 1440
+            }
+        );
         assert!(a[0].primary && a[0].head.is_none());
         assert!(parse_gui_screens("nope").is_empty());
     }
 
     #[test]
     fn position_value_round_trips_through_set_value() {
-        let mut o = Overrides { gap_x: Some(3), bg_none: Some(true), ..Default::default() };
-        let v = serde_json::json!({"alignment": "tr", "gap_x": 40, "gap_y": null, "xinerama_head": 1});
+        let mut o = Overrides {
+            gap_x: Some(3),
+            bg_none: Some(true),
+            ..Default::default()
+        };
+        let v =
+            serde_json::json!({"alignment": "tr", "gap_x": 40, "gap_y": null, "xinerama_head": 1});
         ov::set_value(&mut o, "position", &v).unwrap();
         assert_eq!(o.alignment.as_deref(), Some("top_right"));
-        assert_eq!((o.gap_x, o.gap_y, o.xinerama_head, o.bg_none), (Some(40), None, Some(1), Some(true)));
+        assert_eq!(
+            (o.gap_x, o.gap_y, o.xinerama_head, o.bg_none),
+            (Some(40), None, Some(1), Some(true))
+        );
         // "Restore": the previous values; null means as the author made it.
         let before = position_value(&Overrides::default());
         ov::set_value(&mut o, "position", &before).unwrap();
-        assert_eq!((o.alignment.clone(), o.gap_x, o.xinerama_head), (None, None, None));
+        assert_eq!(
+            (o.alignment.clone(), o.gap_x, o.xinerama_head),
+            (None, None, None)
+        );
         assert_eq!(o.bg_none, Some(true), "прочие поля не тронуты");
-        assert!(ov::set_value(&mut o, "position", &serde_json::json!({"alignment": "sideways"})).is_err());
+        assert!(ov::set_value(
+            &mut o,
+            "position",
+            &serde_json::json!({"alignment": "sideways"})
+        )
+        .is_err());
         assert!(ov::set_value(&mut o, "position", &serde_json::json!(5)).is_err());
     }
 
     #[test]
     fn unavailable_on_wayland_without_layers() {
-        let c = |wayland: bool, de: &str| Ctx { home: "/h".into(), xdg_config_home: None, wayland, de: de.into() };
+        let c = |wayland: bool, de: &str| Ctx {
+            home: "/h".into(),
+            xdg_config_home: None,
+            wayland,
+            de: de.into(),
+        };
         assert!(unavailable_reason(&c(true, "gnome")).is_some());
         assert!(unavailable_reason(&c(true, "kde")).is_none());
         assert!(unavailable_reason(&c(false, "gnome")).is_none());

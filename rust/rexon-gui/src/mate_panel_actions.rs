@@ -92,14 +92,21 @@ impl qobject::MatePanelActions {
 
     fn confirm(&self, id: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
         let id = id.to_string();
-        let (title, question) =
-            if id.is_empty() { mate_panel::restore_confirm_texts() } else { mate_panel::confirm_texts(&id) };
+        let (title, question) = if id.is_empty() {
+            mate_panel::restore_confirm_texts()
+        } else {
+            mate_panel::confirm_texts(&id)
+        };
         let json = serde_json::json!({ "title": title, "question": question });
         cxx_qt_lib::QString::from(&json.to_string())
     }
 
     fn apply(&self, id: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
-        cxx_qt_lib::QString::from(&mate_panel::apply(&SystemIo, &PanelCtx::for_look(), &id.to_string()))
+        cxx_qt_lib::QString::from(&mate_panel::apply(
+            &SystemIo,
+            &PanelCtx::for_look(),
+            &id.to_string(),
+        ))
     }
 
     fn parts_question(&self, id: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
@@ -155,7 +162,9 @@ impl qobject::MatePanelActions {
         if !std::path::Path::new(&path).is_file() {
             return false;
         }
-        crate::appearance_actions::qobject::open_url_external(&cxx_qt_lib::QString::from(&format!("file://{path}")))
+        crate::appearance_actions::qobject::open_url_external(&cxx_qt_lib::QString::from(&format!(
+            "file://{path}"
+        )))
     }
 
     fn restore_async(mut self: Pin<&mut Self>) {

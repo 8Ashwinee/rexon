@@ -20,7 +20,10 @@ fn default_theme_item_serialize_byte_identical() {
 #[test]
 fn local_kind_is_not_serialized() {
     let golden = include_str!("golden/theme_item_default.json");
-    let item = ThemeItem { local_kind: Some("downloaded".to_string()), ..Default::default() };
+    let item = ThemeItem {
+        local_kind: Some("downloaded".to_string()),
+        ..Default::default()
+    };
     let value = serde_json::to_value(&item).unwrap();
     assert_eq!(to_json_indent1(&value), golden);
 }
@@ -34,7 +37,10 @@ const RATING_STARS_GOLDEN: &str = "0.0,0.1,0.1,0.1,0.2,0.2,0.3,0.3,0.4,0.5,0.5,0
 fn rating_stars_matches_python_round_all_101() {
     let expected: Vec<&str> = RATING_STARS_GOLDEN.split(',').collect();
     for r in 0..=100i64 {
-        let item = ThemeItem { rating: r, ..Default::default() };
+        let item = ThemeItem {
+            rating: r,
+            ..Default::default()
+        };
         // Format the same way as Python's repr of a float with 1 digit.
         let got = format!("{:.1}", item.rating_stars());
         assert_eq!(got, expected[r as usize], "rating={r}");
@@ -44,7 +50,10 @@ fn rating_stars_matches_python_round_all_101() {
 /// `display_description`: the translation if there is one, otherwise the original.
 #[test]
 fn display_description_prefers_translation() {
-    let only_orig = ThemeItem { description: "orig".into(), ..Default::default() };
+    let only_orig = ThemeItem {
+        description: "orig".into(),
+        ..Default::default()
+    };
     assert_eq!(only_orig.display_description(), "orig");
 
     let translated = ThemeItem {

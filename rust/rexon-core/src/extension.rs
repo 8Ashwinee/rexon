@@ -31,8 +31,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value};
 
 use crate::constants::{
-    self, is_supported_font, type_icon, type_label, wallpaper_format_icon,
-    wallpaper_format_label,
+    self, is_supported_font, type_icon, type_label, wallpaper_format_icon, wallpaper_format_label,
 };
 
 /// A manifest parsing error (the counterpart of `ValueError`/`FileNotFoundError`
@@ -56,18 +55,14 @@ impl std::fmt::Display for ExtensionError {
                 f.write_str(&crate::i18n::trf("manifest.json not found in %1", &[dir]))
             }
             ExtensionError::BadJson(msg) => write!(f, "{msg}"),
-            ExtensionError::MissingField(field) => {
-                f.write_str(&crate::i18n::trf(
-                    "manifest.json: the required field '%1' is missing",
-                    &[field],
-                ))
-            }
-            ExtensionError::UnknownType(t) => {
-                f.write_str(&crate::i18n::trf(
-                    "manifest.json: unknown type '%1'. Allowed: %2",
-                    &[t, &sorted_valid_types_joined()],
-                ))
-            }
+            ExtensionError::MissingField(field) => f.write_str(&crate::i18n::trf(
+                "manifest.json: the required field '%1' is missing",
+                &[field],
+            )),
+            ExtensionError::UnknownType(t) => f.write_str(&crate::i18n::trf(
+                "manifest.json: unknown type '%1'. Allowed: %2",
+                &[t, &sorted_valid_types_joined()],
+            )),
         }
     }
 }
@@ -122,7 +117,10 @@ impl Extension {
             return Err(ExtensionError::UnknownType(ext_type.to_string()));
         }
 
-        let id = manifest.get("id").and_then(Value::as_str).unwrap_or_default();
+        let id = manifest
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         let enabled = enabled_state
             .get(id)
             .and_then(Value::as_bool)
@@ -157,7 +155,10 @@ impl Extension {
 
     /// The extension `id` (`manifest.get("id", "")`).
     pub fn ext_id(&self) -> &str {
-        self.manifest.get("id").and_then(Value::as_str).unwrap_or("")
+        self.manifest
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
     }
 
     /// The extension type (`manifest.get("type", "plugin")`). After loading it is
@@ -213,7 +214,11 @@ impl Extension {
                 return true;
             }
         }
-        is_truthy(self.manifest.get("has_audio").unwrap_or(&Value::Bool(false)))
+        is_truthy(
+            self.manifest
+                .get("has_audio")
+                .unwrap_or(&Value::Bool(false)),
+        )
     }
 
     /// The scene configuration for the `scene` format (otherwise `None`):
@@ -270,7 +275,11 @@ impl Extension {
             return Vec::new();
         }
         let data_dir = self.dir.join("data");
-        let root = if data_dir.is_dir() { data_dir } else { self.dir.clone() };
+        let root = if data_dir.is_dir() {
+            data_dir
+        } else {
+            self.dir.clone()
+        };
         let mut out = Vec::new();
         collect_fonts(&root, &mut out);
         out
@@ -288,14 +297,23 @@ impl Extension {
         info.insert("id".into(), self.get_or("id", str_val("")));
         info.insert(
             "name".into(),
-            self.get_or("name", str_val(&crate::i18n::trc("extension name", "Untitled"))),
+            self.get_or(
+                "name",
+                str_val(&crate::i18n::trc("extension name", "Untitled")),
+            ),
         );
         info.insert("version".into(), self.get_or("version", str_val("0.0.0")));
         info.insert(
             "author".into(),
-            self.get_or("author", str_val(&crate::i18n::trc("extension author", "Unknown"))),
+            self.get_or(
+                "author",
+                str_val(&crate::i18n::trc("extension author", "Unknown")),
+            ),
         );
-        info.insert("description".into(), self.get_or("description", str_val("")));
+        info.insert(
+            "description".into(),
+            self.get_or("description", str_val("")),
+        );
 
         let ext_type = self.ext_type().to_string();
         info.insert("type".into(), str_val(&ext_type));
@@ -308,12 +326,21 @@ impl Extension {
             "type_icon".into(),
             str_val(type_icon(&ext_type).unwrap_or("🧩")),
         );
-        info.insert("de_support".into(), self.get_or("de_support", empty_array()));
+        info.insert(
+            "de_support".into(),
+            self.get_or("de_support", empty_array()),
+        );
         info.insert("tags".into(), self.get_or("tags", empty_array()));
         info.insert("enabled".into(), Value::Bool(self.enabled));
-        info.insert("has_preview".into(), Value::Bool(self.preview_path().is_some()));
+        info.insert(
+            "has_preview".into(),
+            Value::Bool(self.preview_path().is_some()),
+        );
         info.insert("has_icon".into(), Value::Bool(self.icon_path().is_some()));
-        info.insert("has_readme".into(), Value::Bool(self.readme_path().is_some()));
+        info.insert(
+            "has_readme".into(),
+            Value::Bool(self.readme_path().is_some()),
+        );
         info.insert("preview_path".into(), path_val(self.preview_path()));
         info.insert("icon_path".into(), path_val(self.icon_path()));
         info.insert("readme_path".into(), path_val(self.readme_path()));

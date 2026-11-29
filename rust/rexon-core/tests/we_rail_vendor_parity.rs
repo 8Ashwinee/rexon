@@ -21,9 +21,8 @@ use rexon_core::we_window as w;
 mod i18n_pin;
 
 /// The vendor translation: the only source of reference labels.
-const VENDOR_TS: &str = include_str!(
-    "../../../data/qt_wallpaper_engine/qml_ui/waywallen/ui/i18n/waywallen_ru.ts"
-);
+const VENDOR_TS: &str =
+    include_str!("../../../data/qt_wallpaper_engine/qml_ui/waywallen/ui/i18n/waywallen_ru.ts");
 
 /// The English original label for each vendor rail item.
 ///
@@ -120,9 +119,7 @@ fn vendor_rail_labels_are_the_reference() {
             .iter()
             .find(|(s, _)| s == source)
             .map(|(_, t)| t.as_str())
-            .unwrap_or_else(|| {
-                panic!("в контексте Window нет перевода строки {source:?}")
-            });
+            .unwrap_or_else(|| panic!("в контексте Window нет перевода строки {source:?}"));
 
         assert_eq!(
             item.label, expected,
@@ -160,17 +157,34 @@ fn deliberate_rail_labels_stay_deliberate() {
             let _lang = pin();
             specs_label(&w::qml_page_specs(), id)
         };
-        assert!(specs.iter().any(|i| i.id == *id && i.vendor), "item {id} is no longer a vendor one");
+        assert!(
+            specs.iter().any(|i| i.id == *id && i.vendor),
+            "item {id} is no longer a vendor one"
+        );
         assert_eq!(label(i18n_pin::en), *en, "English label of {id}");
         assert_eq!(label(i18n_pin::ru), *ru, "Russian label of {id}");
-        assert_ne!(en, source, "{id}: the deliberate label equals the vendor one — drop it from the list");
-        let vendor_ru = dict.iter().find(|(s, _)| s == source).map(|(_, t)| t.as_str());
-        assert_ne!(Some(*ru), vendor_ru, "{id}: equals the vendor translation — drop it from the list");
+        assert_ne!(
+            en, source,
+            "{id}: the deliberate label equals the vendor one — drop it from the list"
+        );
+        let vendor_ru = dict
+            .iter()
+            .find(|(s, _)| s == source)
+            .map(|(_, t)| t.as_str());
+        assert_ne!(
+            Some(*ru),
+            vendor_ru,
+            "{id}: equals the vendor translation — drop it from the list"
+        );
     }
 }
 
 fn specs_label(specs: &[w::RailItem], id: &str) -> String {
-    specs.iter().find(|i| i.id == id).map(|i| i.label.clone()).unwrap_or_default()
+    specs
+        .iter()
+        .find(|i| i.id == id)
+        .map(|i| i.label.clone())
+        .unwrap_or_default()
 }
 
 #[test]
@@ -241,8 +255,7 @@ fn read_vendor_page(qml: &str) -> (bool, bool, bool) {
         .unwrap_or_else(|e| panic!("нет вендорной страницы {path}: {e}"));
     let is_page = src.lines().any(|l| l.trim_start().starts_with("MD.Page {"));
     let own_header = has_root_property(&src, "showHeader");
-    let has_bar_content =
-        has_root_property(&src, "title") || has_root_property(&src, "actions");
+    let has_bar_content = has_root_property(&src, "title") || has_root_property(&src, "actions");
     (is_page, own_header, has_bar_content)
 }
 

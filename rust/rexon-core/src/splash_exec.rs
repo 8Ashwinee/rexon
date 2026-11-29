@@ -132,7 +132,11 @@ fn which_path(name: &str) -> String {
     }
     if name.contains('/') {
         let p = Path::new(name);
-        return if is_exec(p) { name.to_string() } else { String::new() };
+        return if is_exec(p) {
+            name.to_string()
+        } else {
+            String::new()
+        };
     }
     let path = std::env::var("PATH").unwrap_or_default();
     for dir in path.split(':') {
@@ -179,15 +183,21 @@ fn realpath(path: &str) -> String {
     let mut out = PathBuf::from("/");
     let mut hops = 0u32;
     for comp in Path::new(&start).components() {
-        let Component::Normal(name) = comp else { continue };
+        let Component::Normal(name) = comp else {
+            continue;
+        };
         out.push(name);
         // Resolve this component's link chain (the limit is the same as the OS kernel's).
         while hops < 40 {
-            let Ok(meta) = std::fs::symlink_metadata(&out) else { break };
+            let Ok(meta) = std::fs::symlink_metadata(&out) else {
+                break;
+            };
             if !meta.file_type().is_symlink() {
                 break;
             }
-            let Ok(target) = std::fs::read_link(&out) else { break };
+            let Ok(target) = std::fs::read_link(&out) else {
+                break;
+            };
             hops += 1;
             if target.is_absolute() {
                 out = target;
@@ -284,7 +294,11 @@ fn connect_unix(addr: &str, dgram: bool, timeout: f64) -> Option<UnixSock> {
         sa.sun_path[i] = *b as libc::c_char;
     }
     let len = (std::mem::size_of::<libc::sa_family_t>() + bytes.len()) as libc::socklen_t;
-    let kind = if dgram { libc::SOCK_DGRAM } else { libc::SOCK_STREAM };
+    let kind = if dgram {
+        libc::SOCK_DGRAM
+    } else {
+        libc::SOCK_STREAM
+    };
     let fd = unsafe { libc::socket(libc::AF_UNIX, kind | libc::SOCK_CLOEXEC, 0) };
     if fd < 0 {
         return None;
@@ -305,13 +319,7 @@ fn connect_unix(addr: &str, dgram: bool, timeout: f64) -> Option<UnixSock> {
             );
         }
     }
-    let rc = unsafe {
-        libc::connect(
-            fd,
-            std::ptr::addr_of!(sa).cast::<libc::sockaddr>(),
-            len,
-        )
-    };
+    let rc = unsafe { libc::connect(fd, std::ptr::addr_of!(sa).cast::<libc::sockaddr>(), len) };
     if rc < 0 {
         return None;
     }
@@ -487,9 +495,9 @@ mod x11 {
                     w as c_uint,
                     h as c_uint,
                     0,
-                    xlib::CopyFromParent,      // depth
+                    xlib::CopyFromParent, // depth
                     xlib::InputOutput as c_uint,
-                    std::ptr::null_mut(),      // visual = CopyFromParent
+                    std::ptr::null_mut(), // visual = CopyFromParent
                     xlib::CWBackPixel | xlib::CWOverrideRedirect,
                     &mut attrs,
                 );
@@ -681,11 +689,10 @@ mod x11 {
             let Some(r) = self.raiser.take() else { return };
             r.stop.store(true, Ordering::SeqCst);
             r.pipe.wake();
-            let waited = r
-                .done
-                .lock()
-                .ok()
-                .map(|rx| rx.recv_timeout(Duration::from_secs_f64(core_ss::RAISE_JOIN_WAIT_SEC)));
+            let waited =
+                r.done.lock().ok().map(|rx| {
+                    rx.recv_timeout(Duration::from_secs_f64(core_ss::RAISE_JOIN_WAIT_SEC))
+                });
             if !matches!(waited, Some(Ok(()))) {
                 super::log_line("debug", "raise_loop: поток не завершился в срок");
             }
@@ -694,7 +701,9 @@ mod x11 {
         /// Destroy the layer and close the X connection.
         pub fn close(&mut self) {
             self.raise_stop();
-            let Some(dpy) = self.dpy.take().map(|d| d.0) else { return };
+            let Some(dpy) = self.dpy.take().map(|d| d.0) else {
+                return;
+            };
             unsafe {
                 (self.lib.0.XDestroyWindow)(dpy, self.window);
                 (self.lib.0.XCloseDisplay)(dpy);
@@ -844,7 +853,8 @@ impl LiveSplashIo {
     /// The executor with `name` read as `value` instead of the process
     /// environment (an empty value = not set).
     pub fn with_env(mut self, name: &str, value: &str) -> LiveSplashIo {
-        self.env_overrides.insert(name.to_string(), value.to_string());
+        self.env_overrides
+            .insert(name.to_string(), value.to_string());
         self
     }
 
@@ -868,7 +878,10 @@ impl LiveSplashIo {
         if xr.is_empty() {
             return None;
         }
-        let out = self.run(&core_ss::xrandr_query_argv(&xr), core_ss::XRANDR_TIMEOUT_SEC)?;
+        let out = self.run(
+            &core_ss::xrandr_query_argv(&xr),
+            core_ss::XRANDR_TIMEOUT_SEC,
+        )?;
         core_ss::parse_xrandr_geometry(&out.stdout)
     }
 }
@@ -970,7 +983,9 @@ impl core_ss::SplashIo for LiveSplashIo {
         // happen at session login. Hence the core's shared door: the local
         // «write + rename» pair here had no `fsync`, and the login splash is
         // exactly what most often lives through a machine power-off.
-        crate::utils::atomic_write(path, content).err().map(|e| e.to_string())
+        crate::utils::atomic_write(path, content)
+            .err()
+            .map(|e| e.to_string())
     }
 
     fn replace(&mut self, src: &str, dst: &str) -> Option<String> {
@@ -1143,7 +1158,9 @@ impl core_ss::SplashIo for LiveSplashIo {
 
     fn acquire_lock(&mut self, path: &str) -> bool {
         // One splash per session (unit + autostart, double click…).
-        let Ok(f) = File::create(path) else { return false };
+        let Ok(f) = File::create(path) else {
+            return false;
+        };
         let rc = unsafe {
             libc::flock(
                 std::os::unix::io::AsRawFd::as_raw_fd(&f),
@@ -1185,7 +1202,10 @@ impl core_ss::SplashIo for LiveSplashIo {
     }
 
     fn x11_window_id(&mut self, overlay: i64) -> i64 {
-        self.overlays.get(&overlay).map(|o| o.window as i64).unwrap_or(0)
+        self.overlays
+            .get(&overlay)
+            .map(|o| o.window as i64)
+            .unwrap_or(0)
     }
 
     fn x11_set_poster(&mut self, overlay: i64, png: &str) -> bool {
@@ -1285,7 +1305,12 @@ impl core_ss::SplashIo for LiveSplashIo {
         on_line: &mut dyn FnMut(&str),
         cancelled: &dyn Fn() -> bool,
     ) -> Option<i64> {
-        run_streaming(argv, on_line, cancelled, core_ss::MOVIE_TRANSCODE_TIMEOUT_SEC)
+        run_streaming(
+            argv,
+            on_line,
+            cancelled,
+            core_ss::MOVIE_TRANSCODE_TIMEOUT_SEC,
+        )
     }
 
     fn install_program(&mut self, binary: &str) -> Result<(), String> {
@@ -1293,14 +1318,19 @@ impl core_ss::SplashIo for LiveSplashIo {
         // installing — the shared repository path (pkexec + helper, no AUR).
         let (family, installable) = crate::conky_safety::live_family();
         if !installable {
-            return Err(crate::i18n::tr("Rexon can't install programs on this system by itself."));
+            return Err(crate::i18n::tr(
+                "Rexon can't install programs on this system by itself.",
+            ));
         }
         let pkg = core_utils::tool_package_name(binary, &family);
         // A name with a space is the «(from the AUR)» label: the AUR is not
         // built without a question.
         if pkg.is_empty() || pkg.contains(' ') {
-            // TRANSLATORS: %1 is a program name (ffmpeg) that Rexon can't install from the official repositories.
-            return Err(crate::i18n::trf("Install the package with %1 by hand: it isn't in this system's repositories.", &[&binary]));
+            return Err(crate::i18n::trf(
+                // TRANSLATORS: %1 is a program name (ffmpeg) that Rexon can't install from the official repositories.
+                "Install the package with %1 by hand: it isn't in this system's repositories.",
+                &[&binary],
+            ));
         }
         crate::conky_safety::install_packages_live(&[pkg])
     }
@@ -1358,7 +1388,9 @@ pub fn run_streaming(
         match child.try_wait() {
             Ok(Some(st)) => break Some(st),
             Ok(None) => {
-                let _ = rx.recv_timeout(Duration::from_millis(100)).map(|l| on_line(&l));
+                let _ = rx
+                    .recv_timeout(Duration::from_millis(100))
+                    .map(|l| on_line(&l));
             }
             Err(_) => break None,
         }
@@ -1372,7 +1404,15 @@ pub fn run_streaming(
     let rc = st.code().map(i64::from).unwrap_or(-1);
     if rc != 0 && !stderr.is_empty() {
         let tail = String::from_utf8_lossy(&stderr);
-        let tail: String = tail.lines().rev().take(5).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" | ");
+        let tail: String = tail
+            .lines()
+            .rev()
+            .take(5)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect::<Vec<_>>()
+            .join(" | ");
         log_line("warning", &format!("{bin} exited with {rc}: {tail}"));
     }
     Some(rc)
