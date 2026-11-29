@@ -3892,31 +3892,326 @@ pub fn deps_to_prepare(items: &[DepItem], icons_ok: bool) -> Vec<DepItem> {
         .collect()
 }
 
-/// «Apply» refusal: what comes with the theme didn't install ("all or nothing"
-/// — a theme without its own cursor is not applied). `why` is the failure
-/// reason; the password window was closed
-/// ([`crate::appearance_installer::password_not_confirmed`]) — "changed their
-/// mind": advice to press «Apply» again and enter the password.
-pub fn deps_refusal(theme: &str, missing: &[DepItem], why: &str) -> String {
-    let what: Vec<String> = missing.iter().map(|i| dep_label(i.role, &i.wanted)).collect();
-    if why == crate::appearance_installer::password_not_confirmed() {
-        return crate::i18n::fill(
-            // TRANSLATORS: %1 is the theme name, %2 a list like “the cursor “X””.
-            &crate::i18n::ntr(
-                "The theme “%1” wasn't applied: it comes with %2, which isn't installed. Press “Apply” \
-                 on the theme again and enter the password to install it.",
-                "The theme “%1” wasn't applied: it comes with %2, which aren't installed. Press “Apply” \
-                 on the theme again and enter the password to install them.",
-                what.len() as u64,
-            ),
-            &[&theme, &what.join(", ")],
-        );
+// ── Theme parts from the AUR: one window before «Apply» ─────────────────────
+//
+// Decision of Wehrwolfmann 27.11.2026. «Apply» used to be "all or nothing": a
+// MATE Yaru-MATE-dark asks for the "Yaru" cursor, its package is only in the
+// AUR on Arch, and the whole theme was refused ("couldn't install the cursor
+// … not in the official repositories"). Now:
+// * everything the theme comes with is in the official repositories — it is
+//   installed without a question (the protection is the password window);
+// * some part is only in the AUR — ONE window before applying: what exactly
+//   comes from the AUR, «Install from AUR» / «Apply without …» / «Cancel» and
+//   «Don't ask about the AUR again» (setting [`THEME_DEPS_AUR_KEY`]). The
+//   theme icons question goes into the same window, so there is no chain of
+//   windows;
+// * the AUR build failed or the part exists nowhere — the theme is applied
+//   anyway, without that part, and the result says briefly what is missing
+//   ([`DepSkip`]).
+
+/// Rexon setting: the remembered answer of the AUR window («Don't ask about
+/// the AUR again»): [`AurAnswer::as_str`]. No key — ask.
+pub const THEME_DEPS_AUR_KEY: &str = "theme_deps_aur";
+
+/// What to do with theme parts that are only in the AUR.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AurAnswer {
+    /// Build them from the AUR.
+    Install,
+    /// Apply the theme without them.
+    Skip,
+}
+
+impl AurAnswer {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AurAnswer::Install => "install",
+            AurAnswer::Skip => "skip",
+        }
     }
+
+    /// The remembered answer from the [`THEME_DEPS_AUR_KEY`] setting value.
+    pub fn from_setting(value: Option<&Value>) -> Option<AurAnswer> {
+        match value?.as_str()? {
+            "install" => Some(AurAnswer::Install),
+            "skip" => Some(AurAnswer::Skip),
+            _ => None,
+        }
+    }
+}
+
+/// The requests that can only come from the AUR: what [`deps_to_prepare`]
+/// would install, without a home source, whose package is not in the official
+/// repositories (`in_official`, on Arch `pacman -Si`).
+pub fn aur_only_items(items: &[DepItem], icons_ok: bool, in_official: &dyn Fn(&str) -> bool) -> Vec<DepItem> {
+    deps_to_prepare(items, icons_ok)
+        .into_iter()
+        .filter(|i| dep_home_source(i.role, &i.wanted).is_none())
+        .filter(|i| matches!(&i.state, DepState::Installable(p) if !in_official(p)))
+        .collect()
+}
+
+/// The one window before «Apply» when a part of the theme is only in the AUR.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DepsQuestion {
+    pub title: String,
+    pub text: String,
+    /// What comes from the AUR, a line per part.
+    pub aur: Vec<String>,
+    /// The theme icons question in the same window (`yes`/`no` are the two
+    /// choices); `None` — nothing to ask about the icons.
+    pub icons: Option<IconsQuestion>,
+    /// «Install from AUR».
+    pub install: String,
+    /// «Apply without the cursor».
+    pub skip: String,
+    pub cancel: String,
+    /// «Don't ask about the AUR again».
+    pub remember: String,
+}
+
+/// What to ask before «Apply».
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DepsAsk {
+    /// Nothing: everything is in place or comes without a question.
+    Nothing,
+    /// Only the theme icons question (as before 27.11).
+    Icons(IconsQuestion),
+    /// The AUR window, with the icons question inside if there is one.
+    Aur(DepsQuestion),
+}
+
+/// The facts for [`deps_ask`].
+pub struct DepsFacts<'a> {
+    pub theme: &'a str,
+    /// The [`plan_theme_deps`] plan.
+    pub items: &'a [DepItem],
+    /// The icons in place now.
+    pub current_icons: &'a str,
+    /// [`icons_choice_of`] for the theme.
+    pub remembered_icons: Option<bool>,
+    /// [`AurAnswer::from_setting`].
+    pub remembered_aur: Option<AurAnswer>,
+    /// An AUR package builder (paru, yay…) is installed.
+    pub aur_builder: bool,
+    /// Whether the package is in the official repositories.
+    pub in_official: &'a dyn Fn(&str) -> bool,
+}
+
+/// What to ask before «Apply» of a theme: the AUR window only when a part can
+/// come from the AUR alone, there is a builder, and the answer is not
+/// remembered; otherwise the icons question as before (or nothing).
+pub fn deps_ask(f: &DepsFacts) -> DepsAsk {
+    let icons = icons_question(f.theme, f.items, f.current_icons, f.remembered_icons);
+    // The icons count if they may be turned on: the answer is "yes" or the
+    // question is asked right here.
+    let icons_may = f.remembered_icons == Some(true) || icons.is_some();
+    let aur = aur_only_items(f.items, icons_may, f.in_official);
+    if aur.is_empty() || !f.aur_builder || f.remembered_aur.is_some() {
+        return icons.map_or(DepsAsk::Nothing, DepsAsk::Icons);
+    }
+    let lines: Vec<String> = aur
+        .iter()
+        .map(|i| {
+            let pkg = match &i.state {
+                DepState::Installable(p) => p.as_str(),
+                _ => "",
+            };
+            match i.role {
+                // TRANSLATORS: a line of the AUR window: %1 the icon set, %2 its AUR package.
+                DepRole::Icons => trf("Icons “%1” — AUR package %2", &[&i.wanted, &pkg]),
+                // TRANSLATORS: a line of the AUR window: %1 the cursor, %2 its AUR package.
+                DepRole::Cursor => trf("Cursor “%1” — AUR package %2", &[&i.wanted, &pkg]),
+            }
+        })
+        .collect();
+    let text = crate::i18n::fill(
+        // TRANSLATORS: %1 the theme name. The parts are listed below the text.
+        &crate::i18n::ntr(
+            "The theme “%1” comes with a part that isn't in the official repositories of your \
+             system. Rexon can build it from the AUR — packages made by the community, not checked \
+             by your distribution. The build may take a few minutes and asks for the administrator \
+             password.",
+            "The theme “%1” comes with parts that aren't in the official repositories of your \
+             system. Rexon can build them from the AUR — packages made by the community, not checked \
+             by your distribution. The build may take a few minutes and asks for the administrator \
+             password.",
+            aur.len() as u64,
+        ),
+        &[&f.theme],
+    );
+    let skip = match aur.as_slice() {
+        [one] => match one.role {
+            DepRole::Icons => tr("Apply without the icons"),
+            DepRole::Cursor => tr("Apply without the cursor"),
+        },
+        _ => tr("Apply without them"),
+    };
+    DepsAsk::Aur(DepsQuestion {
+        title: tr("Theme parts from the AUR"),
+        text,
+        aur: lines,
+        icons,
+        install: tr("Install from AUR"),
+        skip,
+        cancel: trc("dialog button", "Cancel"),
+        remember: tr("Don't ask about the AUR again"),
+    })
+}
+
+/// The button pressed in the AUR window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DepsButton {
+    InstallAur,
+    Skip,
+    /// «Cancel», a closed window or a window that didn't come up: nothing is
+    /// applied.
+    Cancel,
+}
+
+/// The answer of the AUR window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DepsAnswer {
+    pub button: DepsButton,
+    /// The icons choice in the window; `None` — the window didn't ask.
+    pub icons: Option<bool>,
+    /// «Don't ask about the AUR again» was ticked.
+    pub remember: bool,
+}
+
+impl DepsAnswer {
+    /// Whether to build the AUR parts (`None` — «Cancel»).
+    pub fn aur(&self) -> Option<bool> {
+        match self.button {
+            DepsButton::InstallAur => Some(true),
+            DepsButton::Skip => Some(false),
+            DepsButton::Cancel => None,
+        }
+    }
+
+    /// What to remember in [`THEME_DEPS_AUR_KEY`]: only a real answer with the
+    /// box ticked («Cancel» is not an answer).
+    pub fn to_remember(&self) -> Option<AurAnswer> {
+        match (self.remember, self.button) {
+            (true, DepsButton::InstallAur) => Some(AurAnswer::Install),
+            (true, DepsButton::Skip) => Some(AurAnswer::Skip),
+            _ => None,
+        }
+    }
+}
+
+/// Whether «Apply» may build the theme parts from the AUR: the answer of the
+/// window if it was shown, otherwise the remembered one; no answer — no
+/// (Rexon does not start an AUR build without a question).
+pub fn aur_consent(asked: Option<bool>, remembered: Option<AurAnswer>) -> bool {
+    asked.unwrap_or(remembered == Some(AurAnswer::Install))
+}
+
+/// Why a part the theme comes with was left out: the theme is applied without
+/// it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DepSkip {
+    /// Only in the AUR, and the person chose to apply without it (package).
+    AurDeclined(String),
+    /// Only in the AUR, and there is no AUR builder (package).
+    NoAurBuilder(String),
+    /// The installation failed (the reason).
+    Failed(String),
+}
+
+impl DepSkip {
+    /// The reason inside a sentence ("pointer — <reason>").
+    pub fn reason(&self) -> String {
+        match self {
+            // TRANSLATORS: why a theme part was left out; %1 an AUR package.
+            DepSkip::AurDeclined(p) => trf("it's only in the AUR (%1), and you chose to apply the theme without it", &[p]),
+            // TRANSLATORS: why a theme part was left out; %1 an AUR package.
+            DepSkip::NoAurBuilder(p) => {
+                trf("it's only in the AUR (%1), and no AUR package builder (paru or yay) is installed", &[p])
+            }
+            // TRANSLATORS: why a theme part was left out; %1 the failure reason.
+            DepSkip::Failed(why) => trf("couldn't install it: %1", &[why]),
+        }
+    }
+}
+
+/// How to install the packages of the requests `items` (those that need a
+/// package, [`deps_to_prepare`]): from the official repositories, from the
+/// AUR (with `consent` and a builder), and what is left out right away.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DepsPackages {
+    pub repo: Vec<String>,
+    pub aur: Vec<String>,
+    pub skipped: Vec<(DepItem, DepSkip)>,
+}
+
+pub fn split_dep_packages(
+    items: &[DepItem],
+    in_official: &dyn Fn(&str) -> bool,
+    consent: bool,
+    aur_builder: bool,
+) -> DepsPackages {
+    let mut out = DepsPackages::default();
+    for i in items {
+        let DepState::Installable(pkg) = &i.state else { continue };
+        if in_official(pkg) {
+            if !out.repo.contains(pkg) {
+                out.repo.push(pkg.clone());
+            }
+        } else if !aur_builder {
+            out.skipped.push((i.clone(), DepSkip::NoAurBuilder(pkg.clone())));
+        } else if !consent {
+            out.skipped.push((i.clone(), DepSkip::AurDeclined(pkg.clone())));
+        } else if !out.aur.contains(pkg) {
+            out.aur.push(pkg.clone());
+        }
+    }
+    out
+}
+
+/// After installing: the requests `wanted` that are still not on disk
+/// (`installed` — looked up again) with the reason. What was left out before
+/// installing ([`DepsPackages::skipped`]) keeps its reason; the rest — the
+/// error of the installation that carried its package (`repo_err`/`aur_err`,
+/// by [`DepsPackages::aur`]), or "the package didn't bring it".
+pub fn deps_left_out(
+    wanted: &[DepItem],
+    installed: &dyn Fn(&DepItem) -> bool,
+    packages: &DepsPackages,
+    repo_err: Option<&str>,
+    aur_err: Option<&str>,
+    home_err: Option<&str>,
+) -> Vec<(DepItem, DepSkip)> {
+    let mut out: Vec<(DepItem, DepSkip)> = Vec::new();
+    for w in wanted {
+        if installed(w) {
+            continue;
+        }
+        if let Some((_, skip)) = packages.skipped.iter().find(|(i, _)| i.role == w.role && i.wanted == w.wanted) {
+            out.push((w.clone(), skip.clone()));
+            continue;
+        }
+        let why = match &w.state {
+            DepState::Installable(p) if packages.aur.contains(p) => aur_err,
+            DepState::Installable(_) => repo_err,
+            _ => home_err,
+        };
+        let why = why.map(str::to_string).unwrap_or_else(|| tr("the package didn't bring it"));
+        out.push((w.clone(), DepSkip::Failed(why)));
+    }
+    out
+}
+
+/// Result line: the theme was applied without a part it comes with.
+pub fn dep_skipped_line(role: DepRole, wanted: &str, skip: &DepSkip) -> String {
+    let what = match role {
+        DepRole::Icons => tr("Your current icons stay."),
+        DepRole::Cursor => tr("Your current cursor stays."),
+    };
     trf(
-        // TRANSLATORS: %1 is the theme name, %2 a list like “the cursor “X””,
-        // %3 the reason.
-        "The theme “%1” wasn't applied: couldn't install %2 that it comes with: %3.",
-        &[&theme, &what.join(", "), &why],
+        // TRANSLATORS: %1 is e.g. “the cursor “Yaru””, %2 the reason, %3 “Your current cursor stays.”
+        "⚠️ The theme was applied without %1: %2. %3",
+        &[&dep_label(role, wanted), &skip.reason(), &what],
     )
 }
 
@@ -4867,11 +5162,10 @@ mod deps_tests {
         assert!(deps_to_prepare(&plan, true).iter().all(|i| dep_home_source(i.role, &i.wanted).is_some()));
     }
 
-    /// «Apply» of a GTK theme: the cursor is installed by itself, without a
-    /// question; the icons — per the «Download and turn on» answer; if something
-    /// didn't install, the theme is not applied.
+    /// «Apply» of a theme: the cursor is installed by itself, without a
+    /// question; the icons — per the «Download and turn on» answer.
     #[test]
-    fn theme_deps_install_without_question_all_or_nothing() {
+    fn theme_deps_install_without_question() {
         let cursor = DepItem { role: DepRole::Cursor, wanted: "DMZ-White".into(), state: DepState::Installable("xcursor-vanilla-dmz".into()) };
         let icons = DepItem { role: DepRole::Icons, wanted: "Mint-Y".into(), state: DepState::Installable("mint-y-icons".into()) };
         let have = DepItem { role: DepRole::Icons, wanted: "Adwaita".into(), state: DepState::Installed("Adwaita".into()) };
@@ -4879,14 +5173,122 @@ mod deps_tests {
         let items = vec![cursor.clone(), icons.clone(), have, nowhere];
         assert_eq!(deps_to_prepare(&items, false), vec![cursor.clone()]);
         assert_eq!(deps_to_prepare(&items, true), vec![cursor.clone(), icons.clone()]);
-        // The password was not confirmed — advice to retry; the reason is not repeated.
-        let pw = crate::appearance_installer::password_not_confirmed();
-        let text = deps_refusal("Luna", &[cursor.clone()], &pw);
-        assert!(text.contains("Luna") && text.contains("DMZ-White") && !text.contains(&pw), "{text}");
-        // The package is not in the official repositories (only the AUR) — the theme
-        // is not applied, and it is said what is missing.
-        let text = deps_refusal("Luna", &[icons], "not in the official repositories: mint-y-icons");
-        assert!(text.contains("Mint-Y") && text.contains("mint-y-icons"), "{text}");
+    }
+
+    fn yaru_cursor() -> DepItem {
+        DepItem { role: DepRole::Cursor, wanted: "Yaru".into(), state: DepState::Installable("yaru-cursor-theme".into()) }
+    }
+
+    fn facts<'a>(items: &'a [DepItem], in_official: &'a dyn Fn(&str) -> bool) -> DepsFacts<'a> {
+        DepsFacts {
+            theme: "Yaru-MATE-dark",
+            items,
+            current_icons: "Yaru-MATE-dark",
+            remembered_icons: None,
+            remembered_aur: None,
+            aur_builder: true,
+            in_official,
+        }
+    }
+
+    /// (a) Everything the theme comes with is in the official repositories:
+    /// no window, the packages go the repository way.
+    #[test]
+    fn all_parts_in_repositories_ask_nothing() {
+        let items = vec![yaru_cursor()];
+        let official = |_: &str| true;
+        assert_eq!(deps_ask(&facts(&items, &official)), DepsAsk::Nothing);
+        let split = split_dep_packages(&items, &official, false, true);
+        assert_eq!(split.repo, vec!["yaru-cursor-theme".to_string()]);
+        assert!(split.aur.is_empty() && split.skipped.is_empty());
+        // Only the icons question — as before, no AUR window.
+        let icons = DepItem { role: DepRole::Icons, wanted: "mate".into(), state: DepState::Installed("mate".into()) };
+        let items = vec![icons];
+        assert!(matches!(deps_ask(&facts(&items, &official)), DepsAsk::Icons(_)));
+    }
+
+    /// (b) The cursor is only in the AUR: one window that names it, with the
+    /// three buttons and the box; the icons question goes into the same window.
+    #[test]
+    fn part_only_in_aur_asks_one_window() {
+        let only_aur = |p: &str| p != "yaru-cursor-theme";
+        let icons = DepItem { role: DepRole::Icons, wanted: "mate".into(), state: DepState::Installed("mate".into()) };
+        let items = vec![icons, yaru_cursor()];
+        let DepsAsk::Aur(q) = deps_ask(&facts(&items, &only_aur)) else { panic!("an AUR window") };
+        assert_eq!(q.aur.len(), 1);
+        assert!(q.aur[0].contains("Yaru") && q.aur[0].contains("yaru-cursor-theme"), "{:?}", q.aur);
+        assert!(q.text.contains("Yaru-MATE-dark") && q.text.contains("AUR"), "{}", q.text);
+        assert_eq!(q.skip, tr("Apply without the cursor"));
+        assert_eq!(q.install, tr("Install from AUR"));
+        let iq = q.icons.expect("the icons question in the same window");
+        assert_eq!(iq.no, tr("Keep mine"));
+        // A remembered answer or no builder — no AUR window (the icons question stays).
+        let mut f = facts(&items, &only_aur);
+        f.remembered_aur = Some(AurAnswer::Skip);
+        assert!(matches!(deps_ask(&f), DepsAsk::Icons(_)));
+        let mut f = facts(&items, &only_aur);
+        f.aur_builder = false;
+        assert!(matches!(deps_ask(&f), DepsAsk::Icons(_)));
+        // Icons only from the AUR, «Keep mine» remembered: nothing from the AUR is needed.
+        let aur_icons = DepItem { role: DepRole::Icons, wanted: "Mint-Y".into(), state: DepState::Installable("mint-y-icons".into()) };
+        let items = vec![aur_icons];
+        let mut f = facts(&items, &only_aur);
+        f.remembered_icons = Some(false);
+        assert_eq!(deps_ask(&f), DepsAsk::Nothing);
+    }
+
+    /// The answers: the box remembers only a real answer, the consent comes
+    /// from the window or from what is remembered, and never by itself.
+    #[test]
+    fn aur_answers_and_memory() {
+        let ans = |button, remember| DepsAnswer { button, icons: None, remember };
+        assert_eq!(ans(DepsButton::InstallAur, true).to_remember(), Some(AurAnswer::Install));
+        assert_eq!(ans(DepsButton::Skip, true).to_remember(), Some(AurAnswer::Skip));
+        assert_eq!(ans(DepsButton::Cancel, true).to_remember(), None);
+        assert_eq!(ans(DepsButton::Skip, false).to_remember(), None);
+        assert_eq!(ans(DepsButton::Cancel, false).aur(), None);
+        assert!(aur_consent(Some(true), Some(AurAnswer::Skip)));
+        assert!(!aur_consent(Some(false), Some(AurAnswer::Install)));
+        assert!(aur_consent(None, Some(AurAnswer::Install)));
+        assert!(!aur_consent(None, None));
+        for a in [AurAnswer::Install, AurAnswer::Skip] {
+            assert_eq!(AurAnswer::from_setting(Some(&Value::from(a.as_str()))), Some(a));
+        }
+        assert_eq!(AurAnswer::from_setting(Some(&Value::Null)), None);
+    }
+
+    /// (c) «Apply without the cursor»: nothing is built, the cursor is left out
+    /// with a reason, and the result line says the theme was applied without it.
+    #[test]
+    fn apply_without_leaves_the_part_out() {
+        let only_aur = |p: &str| p != "yaru-cursor-theme";
+        let wanted = vec![yaru_cursor()];
+        let split = split_dep_packages(&wanted, &only_aur, false, true);
+        assert!(split.repo.is_empty() && split.aur.is_empty());
+        let left = deps_left_out(&wanted, &|_| false, &split, None, None, None);
+        assert_eq!(left, vec![(yaru_cursor(), DepSkip::AurDeclined("yaru-cursor-theme".into()))]);
+        let line = dep_skipped_line(DepRole::Cursor, "Yaru", &left[0].1);
+        assert!(line.contains("Yaru") && line.contains("yaru-cursor-theme"), "{line}");
+        assert!(!line.contains("wasn't applied"), "{line}");
+        // Without a builder — the same, with its own reason.
+        let split = split_dep_packages(&wanted, &only_aur, true, false);
+        assert_eq!(split.skipped[0].1, DepSkip::NoAurBuilder("yaru-cursor-theme".into()));
+    }
+
+    /// (d) «Install from AUR» and the build failed: the cursor is left out with
+    /// the build error; what the repositories brought is not.
+    #[test]
+    fn failed_aur_build_leaves_only_that_part_out() {
+        let only_aur = |p: &str| p != "yaru-cursor-theme";
+        let icons = DepItem { role: DepRole::Icons, wanted: "Papirus".into(), state: DepState::Installable("papirus-icon-theme".into()) };
+        let wanted = vec![icons.clone(), yaru_cursor()];
+        let split = split_dep_packages(&wanted, &only_aur, true, true);
+        assert_eq!(split.repo, vec!["papirus-icon-theme".to_string()]);
+        assert_eq!(split.aur, vec!["yaru-cursor-theme".to_string()]);
+        let installed = |i: &DepItem| i.role == DepRole::Icons;
+        let left = deps_left_out(&wanted, &installed, &split, None, Some("the package manager reported an error"), None);
+        assert_eq!(left, vec![(yaru_cursor(), DepSkip::Failed("the package manager reported an error".into()))]);
+        assert!(left[0].1.reason().contains("the package manager reported an error"));
     }
 
     /// Live case 27.11.2026, MATE: the Yaru-MATE-dark theme asks for the

@@ -8224,6 +8224,16 @@ pub const TEXTS: &[(&str, &str)] = &[
     ),
     ("tray.theme_deps_on", n_("✅ Icons and cursors for the theme will be downloaded automatically")),
     ("tray.theme_deps_off", n_("Rexon will ask before downloading icons and cursors for the theme")),
+    // theme parts only the AUR has (`themes::THEME_DEPS_AUR_KEY`)
+    ("tray.theme_aur", n_("Ask before building theme parts from the AUR")),
+    (
+        "tray.theme_aur_hint",
+        n_("When a theme comes with a cursor or icons that only the AUR has, Rexon asks whether \
+            to build them — community packages your distribution doesn't check. Turned off, Rexon \
+            doesn't ask: it keeps the answer remembered in that window, or leaves such parts out."),
+    ),
+    ("tray.theme_aur_on", n_("✅ Rexon will ask before building theme parts from the AUR")),
+    ("tray.theme_aur_off", n_("Theme parts from the AUR will be left out without asking")),
 ];
 
 /// The source (English) template by catalog key: the `msgid`, untranslated.

@@ -1937,6 +1937,11 @@ const TEXT_ADDITIONS: &[&str] = &[
     "tray.theme_deps_hint",
     "tray.theme_deps_on",
     "tray.theme_deps_off",
+    // Theme parts from the AUR (27.11): one window before «Apply».
+    "tray.theme_aur",
+    "tray.theme_aur_hint",
+    "tray.theme_aur_on",
+    "tray.theme_aur_off",
     // The «Rexon может изменять систему до закрытия окна» bar and «Запретить
     // сейчас» (B13, 29.10): the original had no privilege session.
     "admin.info",
@@ -2013,6 +2018,11 @@ const AFTER_RU_SNAPSHOT_TEXTS: &[&str] = &[
     "tray.theme_deps_hint",
     "tray.theme_deps_on",
     "tray.theme_deps_off",
+    // Theme parts from the AUR (27.11): one window before «Apply».
+    "tray.theme_aur",
+    "tray.theme_aur_hint",
+    "tray.theme_aur_on",
+    "tray.theme_aur_off",
     "admin.info",
     "admin.revoke",
 ];

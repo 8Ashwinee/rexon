@@ -1776,8 +1776,8 @@ msgid "Nothing from the Global Theme was applied: %1."
 msgstr "Vom globalen Design wurde nichts angewendet: %1."
 
 #: rust/rexon-core/src/appearance_installer.rs
-msgid "Global Theme applied, except: %1."
-msgstr "Globales Design angewendet, außer: %1."
+msgid "⚠️ Global Theme applied, except: %1."
+msgstr "⚠️ Globales Design angewendet, außer: %1."
 
 #: rust/rexon-core/src/appearance_installer.rs
 msgid "The theme “%1” is no longer on disk."
@@ -1790,8 +1790,8 @@ msgstr "Design angewendet. %1"
 
 #. TRANSLATORS: %1 the list of skipped parts with reasons.
 #: rust/rexon-core/src/appearance_installer.rs
-msgid "Theme applied, except: %1."
-msgstr "Design angewendet, außer: %1."
+msgid "⚠️ Theme applied, except: %1."
+msgstr "⚠️ Design angewendet, außer: %1."
 
 #: rust/rexon-core/src/appearance_installer.rs
 msgid ""
@@ -1882,12 +1882,24 @@ msgstr ""
 "Administratorpasswort abgefragt)…"
 
 #: rust/rexon-core/src/appearance_installer.rs
-msgid "the package didn't bring it"
-msgstr "das Paket hat es nicht mitgebracht"
+#, fuzzy
+#| msgid ""
+#| "📥 Installing what the theme comes with: %1 (an administrator password "
+#| "may be requested)…"
+msgid ""
+"📥 Building from the AUR what the theme comes with: %1 (this can take a few "
+"minutes)…"
+msgstr ""
+"📥 Installiere, worauf das Design ausgelegt ist: %1 (möglicherweise wird ein "
+"Administratorpasswort abgefragt)…"
 
 #: rust/rexon-core/src/appearance_installer.rs
 msgid "⚠️ Couldn't download %1: %2"
 msgstr "⚠️ %1 konnte nicht heruntergeladen werden: %2"
+
+#: rust/rexon-core/src/appearance_installer.rs rust/rexon-core/src/themes.rs
+msgid "the package didn't bring it"
+msgstr "das Paket hat es nicht mitgebracht"
 
 #: rust/rexon-core/src/appearance_installer.rs
 msgid "Rexon doesn't know where to download it"
@@ -2374,6 +2386,13 @@ msgstr "Suche: „%1“ – gefunden: %2"
 #: rust/rexon-core/src/appearance_page.rs
 msgid "Clear search"
 msgstr "Suche leeren"
+
+#: rust/rexon-core/src/appearance_page.rs rust/rexon-core/src/de_progress.rs
+#: rust/rexon-core/src/qt_app.rs rust/rexon-core/src/qt_compare.rs
+#: rust/rexon-core/src/qt_desktops.rs rust/rexon-core/src/qt_extensions.rs
+#: rust/rexon-core/src/window_buttons.rs rust/rexon-gui/src/axon_actions.rs
+msgid "Close"
+msgstr "Schließen"
 
 #: rust/rexon-core/src/appearance_page.rs
 msgid "⏳ Loading catalog…"
@@ -7653,13 +7672,6 @@ msgstr "Vorbereitung …"
 #: rust/rexon-core/src/de_progress.rs
 msgid "Please wait…"
 msgstr "Bitte warten …"
-
-#: rust/rexon-core/src/de_progress.rs rust/rexon-core/src/qt_app.rs
-#: rust/rexon-core/src/qt_compare.rs rust/rexon-core/src/qt_desktops.rs
-#: rust/rexon-core/src/qt_extensions.rs rust/rexon-core/src/window_buttons.rs
-#: rust/rexon-gui/src/axon_actions.rs
-msgid "Close"
-msgstr "Schließen"
 
 #: rust/rexon-core/src/de_progress.rs
 msgid "Finished ✅"
@@ -18469,6 +18481,31 @@ msgid "Rexon will ask before downloading icons and cursors for the theme"
 msgstr ""
 "Rexon fragt, bevor Symbole und Mauszeiger zum Thema heruntergeladen werden"
 
+#: rust/rexon-core/src/qt_settings.rs
+#, fuzzy
+#| msgid "Linux Mint themes (from the AUR)"
+msgid "Ask before building theme parts from the AUR"
+msgstr "Linux-Mint-Designs (aus dem AUR)"
+
+#: rust/rexon-core/src/qt_settings.rs
+msgid ""
+"When a theme comes with a cursor or icons that only the AUR has, Rexon asks "
+"whether to build them — community packages your distribution doesn't check. "
+"Turned off, Rexon doesn't ask: it keeps the answer remembered in that "
+"window, or leaves such parts out."
+msgstr ""
+
+#: rust/rexon-core/src/qt_settings.rs
+#, fuzzy
+#| msgid "Rexon will ask before downloading icons and cursors for the theme"
+msgid "✅ Rexon will ask before building theme parts from the AUR"
+msgstr ""
+"Rexon fragt, bevor Symbole und Mauszeiger zum Thema heruntergeladen werden"
+
+#: rust/rexon-core/src/qt_settings.rs
+msgid "Theme parts from the AUR will be left out without asking"
+msgstr ""
+
 #. TRANSLATORS: button: restore the default apps of a desktop
 #. environment Rexon couldn't recognize.
 #: rust/rexon-core/src/qt_settings.rs
@@ -26612,30 +26649,96 @@ msgstr "Symbolset „%1“"
 msgid "the cursor “%1”"
 msgstr "Mauszeiger „%1“"
 
+#. TRANSLATORS: a line of the AUR window: %1 the icon set, %2 its AUR package.
 #: rust/rexon-core/src/themes.rs
-msgid ""
-"The theme “%1” wasn't applied: it comes with %2, which isn't installed. "
-"Press “Apply” on the theme again and enter the password to install it."
-msgid_plural ""
-"The theme “%1” wasn't applied: it comes with %2, which aren't installed. "
-"Press “Apply” on the theme again and enter the password to install them."
-msgstr[0] ""
-"Das Design „%1“ wurde nicht angewendet: Es ist auf %2 ausgelegt, das nicht "
-"installiert ist. Klicken Sie beim Design erneut auf „Anwenden“ und geben Sie "
-"das Passwort ein, um es zu installieren."
-msgstr[1] ""
-"Das Design „%1“ wurde nicht angewendet: Es ist auf %2 ausgelegt, die nicht "
-"installiert sind. Klicken Sie beim Design erneut auf „Anwenden“ und geben "
-"Sie das Passwort ein, um sie zu installieren."
+#, fuzzy
+#| msgid "Install the “%1” package"
+msgid "Icons “%1” — AUR package %2"
+msgstr "Installieren Sie das Paket „%1“"
 
-#. TRANSLATORS: %1 is the theme name, %2 a list like “the cursor “X””,
-#. %3 the reason.
+#. TRANSLATORS: a line of the AUR window: %1 the cursor, %2 its AUR package.
+#: rust/rexon-core/src/themes.rs
+#, fuzzy
+#| msgid "Cursors “%1” updated"
+msgid "Cursor “%1” — AUR package %2"
+msgstr "Mauszeiger „%1“ aktualisiert"
+
 #: rust/rexon-core/src/themes.rs
 msgid ""
-"The theme “%1” wasn't applied: couldn't install %2 that it comes with: %3."
+"The theme “%1” comes with a part that isn't in the official repositories of "
+"your system. Rexon can build it from the AUR — packages made by the "
+"community, not checked by your distribution. The build may take a few "
+"minutes and asks for the administrator password."
+msgid_plural ""
+"The theme “%1” comes with parts that aren't in the official repositories of "
+"your system. Rexon can build them from the AUR — packages made by the "
+"community, not checked by your distribution. The build may take a few "
+"minutes and asks for the administrator password."
+msgstr[0] ""
+msgstr[1] ""
+
+#: rust/rexon-core/src/themes.rs
+#, fuzzy
+#| msgid "preparing the icons"
+msgid "Apply without the icons"
+msgstr "Symbole werden vorbereitet"
+
+#: rust/rexon-core/src/themes.rs
+msgid "Apply without the cursor"
 msgstr ""
-"Das Design „%1“ wurde nicht angewendet: Was es mitbringt, konnte nicht "
-"installiert werden – %2: %3."
+
+#: rust/rexon-core/src/themes.rs
+msgid "Apply without them"
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+#, fuzzy
+#| msgid "Theme installed from AUR"
+msgid "Theme parts from the AUR"
+msgstr "Design aus dem AUR installiert"
+
+#: rust/rexon-core/src/themes.rs
+#, fuzzy
+#| msgid "Theme installed from AUR"
+msgid "Install from AUR"
+msgstr "Design aus dem AUR installiert"
+
+#: rust/rexon-core/src/themes.rs
+#, fuzzy
+#| msgid "Don't ask again"
+msgid "Don't ask about the AUR again"
+msgstr "Nicht mehr fragen"
+
+#. TRANSLATORS: why a theme part was left out; %1 an AUR package.
+#: rust/rexon-core/src/themes.rs
+msgid "it's only in the AUR (%1), and you chose to apply the theme without it"
+msgstr ""
+
+#: rust/rexon-core/src/themes.rs
+msgid ""
+"it's only in the AUR (%1), and no AUR package builder (paru or yay) is "
+"installed"
+msgstr ""
+
+#. TRANSLATORS: why a theme part was left out; %1 the failure reason.
+#: rust/rexon-core/src/themes.rs
+#, fuzzy
+#| msgid "Couldn't install %1: %2"
+msgid "couldn't install it: %1"
+msgstr "%1 konnte nicht installiert werden: %2"
+
+#: rust/rexon-core/src/themes.rs
+msgid "Your current icons stay."
+msgstr "Ihre aktuellen Symbole bleiben."
+
+#: rust/rexon-core/src/themes.rs
+msgid "Your current cursor stays."
+msgstr "Ihr aktueller Mauszeiger bleibt."
+
+#. TRANSLATORS: %1 is e.g. “the cursor “Yaru””, %2 the reason, %3 “Your current cursor stays.”
+#: rust/rexon-core/src/themes.rs
+msgid "⚠️ The theme was applied without %1: %2. %3"
+msgstr ""
 
 #. TRANSLATORS: %1 is the theme name, %2 is an icon set name.
 #: rust/rexon-core/src/themes.rs
@@ -26676,14 +26779,6 @@ msgstr "Zusammen mit dem Design angewendet: %1."
 #: rust/rexon-core/src/themes.rs
 msgid "Also applied %1 that the theme comes with (the theme calls it “%2”)."
 msgstr "Zusammen mit dem Design angewendet: %1 (im Design heißt es „%2“)."
-
-#: rust/rexon-core/src/themes.rs
-msgid "Your current icons stay."
-msgstr "Ihre aktuellen Symbole bleiben."
-
-#: rust/rexon-core/src/themes.rs
-msgid "Your current cursor stays."
-msgstr "Ihr aktueller Mauszeiger bleibt."
 
 #. TRANSLATORS: %1 is e.g. “the icon set “X””, %2 is “Your current icons stay.”,
 #. %3 is a section of Rexon's Appearance tab.

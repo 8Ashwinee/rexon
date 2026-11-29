@@ -286,6 +286,13 @@ pub mod qobject {
         #[cxx_name = "setThemeDepsAuto"]
         fn set_theme_deps_auto(self: &SettingsActions, enabled: bool) -> QString;
 
+        /// Whether to ask before building theme parts from the AUR
+        /// (`rexon_core::themes::THEME_DEPS_AUR_KEY`): on — forget the
+        /// remembered answer, off — leave such parts out without asking.
+        #[qinvokable]
+        #[cxx_name = "setThemeDepsAur"]
+        fn set_theme_deps_aur(self: &SettingsActions, ask: bool) -> QString;
+
         // ── File manager ─────────────────────────────────────────────────
 
         /// Remember the file manager choice (without applying it yet).
@@ -1237,6 +1244,8 @@ impl qobject::SettingsActions {
                 "available": crate::tray::available(),
                 // Downloading icons and the cursor for a theme (yes by default).
                 "themeDepsAuto": rexon_core::theme_watch::auto_home_enabled(),
+                // Theme parts only the AUR has: asked about unless an answer is remembered.
+                "themeDepsAurAsk": rexon_core::appearance_installer::live_aur_answer().is_none(),
             }),
             file_manager_state(&de, manager.as_ref()),
             quickfix_state(&de),
@@ -2788,6 +2797,14 @@ impl qobject::SettingsActions {
     fn set_theme_deps_auto(&self, enabled: bool) -> QString {
         match save_setting(rexon_core::theme_watch::AUTO_HOME_KEY, Value::from(enabled)) {
             Ok(()) => QString::from(&t(if enabled { "tray.theme_deps_on" } else { "tray.theme_deps_off" })),
+            Err(text) => QString::from(&text),
+        }
+    }
+
+    fn set_theme_deps_aur(&self, ask: bool) -> QString {
+        let keep = (!ask).then_some(rexon_core::themes::AurAnswer::Skip);
+        match rexon_core::appearance_installer::remember_aur_answer(keep) {
+            Ok(()) => QString::from(&t(if ask { "tray.theme_aur_on" } else { "tray.theme_aur_off" })),
             Err(text) => QString::from(&text),
         }
     }

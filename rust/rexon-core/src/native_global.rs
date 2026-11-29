@@ -309,28 +309,37 @@ pub fn is_active(theme: &NativeTheme, active: &HashMap<String, String>) -> bool 
         && same("cinnamontheme", &theme.shell)
 }
 
-/// The controls and icons of the theme are the ones in use (borders / shell may differ).
+/// The controls theme of the theme is the one in use: what makes the look
+/// (icons, borders, shell may be the person's own).
 fn core_in_use(theme: &NativeTheme, active: &HashMap<String, String>) -> bool {
     active.get("gtk").is_some_and(|g| *g == theme.gtk)
-        && active.get("icons").is_some_and(|i| Some(i) == theme.icons.as_ref())
 }
 
 /// The parts of the theme that differ from what is in use: `(part, name in use)`
-/// for the borders and the shell theme. MATE's own dialog shows such a mix as a
-/// custom theme; Rexon keeps the tile of the theme it comes from and names the difference.
+/// for the icons, the borders and the shell theme. MATE's own dialog shows such
+/// a mix as a custom theme; Rexon keeps the tile of the theme it comes from and
+/// names the difference.
 pub fn differs_from_active(theme: &NativeTheme, active: &HashMap<String, String>) -> Vec<(Part, String)> {
-    [("marco", Part::WindowBorders, &theme.borders), ("cinnamontheme", Part::Shell, &theme.shell)]
-        .into_iter()
-        .filter_map(|(key, part, want)| match (want, active.get(key)) {
-            (Some(w), Some(a)) if w != a => Some((part, a.clone())),
-            _ => None,
-        })
-        .collect()
+    [
+        ("icons", Part::Icons, &theme.icons),
+        ("marco", Part::WindowBorders, &theme.borders),
+        ("cinnamontheme", Part::Shell, &theme.shell),
+    ]
+    .into_iter()
+    .filter_map(|(key, part, want)| match (want, active.get(key)) {
+        (Some(w), Some(a)) if w != a => Some((part, a.clone())),
+        _ => None,
+    })
+    .collect()
 }
 
 /// Which themes count as in use: the exact match; when there is none, the
-/// themes whose controls and icons are in use (the borders were changed by
-/// hand) and that differ in the fewest parts, so the look in use still comes first.
+/// themes whose controls are in use and that differ in the fewest parts, so
+/// the look in use still comes first. The parts may differ because the person
+/// changed them by hand, or because «Apply» left them as they were: «Keep
+/// mine» for the icons (live case 27.11.2026: Blue-Submarine applied with the
+/// own Yaru-MATE-dark icons — no tile was in use, and the theme just applied
+/// still offered «Apply»), a pointer the theme couldn't bring.
 pub fn in_use_flags(themes: &[NativeTheme], active: &HashMap<String, String>) -> Vec<bool> {
     let exact: Vec<bool> = themes.iter().map(|t| is_active(t, active)).collect();
     if exact.iter().any(|&e| e) {
@@ -1163,6 +1172,63 @@ mod tests {
         }
         let none = PressFacts { de: "mate".into(), ..Default::default() };
         assert!(matches!(press_plan_with(&ApplyAction::NativeGlobal, "Gone", &none), PressPlan::Refused(Some(_))));
+    }
+
+    /// Live case 27.11.2026, MATE: Blue-Submarine (icons "mate") applied with
+    /// «Keep mine» — the controls and borders are the theme's, the icons stay
+    /// Yaru-MATE-dark. The theme just applied is the one in use (the tile says
+    /// «Active» and goes first), the previous Yaru-MATE-dark is not, and the
+    /// note names the own icons.
+    #[test]
+    fn applied_with_own_icons_is_in_use_and_first() {
+        let blue = parse_metatheme(
+            "Blue-Submarine",
+            "/usr/share/themes/Blue-Submarine",
+            "[Desktop Entry]\nName=Blue-Submarine\n[X-GNOME-Metatheme]\nGtkTheme=Blue-Submarine\n\
+             MetacityTheme=Blue-Submarine\nIconTheme=mate\nCursorTheme=mate\n",
+            "en",
+        )
+        .unwrap();
+        let yaru = parse_metatheme("Yaru-MATE-dark", "/usr/share/themes/Yaru-MATE-dark", YARU, "en").unwrap();
+        let mut map: HashMap<String, String> = HashMap::new();
+        map.insert("gtk".into(), "Blue-Submarine".into());
+        map.insert("marco".into(), "Blue-Submarine".into());
+        map.insert("icons".into(), "Yaru-MATE-dark".into());
+        let themes = vec![blue.clone(), yaru.clone()];
+        assert_eq!(in_use_flags(&themes, &map), vec![true, false]);
+        let differs = differs_from_active(&blue, &map);
+        assert_eq!(differs, vec![(Part::Icons, "Yaru-MATE-dark".to_string())]);
+        assert!(native_card_note(&blue, "MATE", &differs, None).line.contains("Yaru-MATE-dark"));
+        // The tiles as the section sorts them (`items_live`): the theme in use first.
+        let mut items: Vec<ThemeItem> =
+            themes.iter().zip(in_use_flags(&themes, &map)).map(|(t, on)| to_item(t, on, "/home/u")).collect();
+        items.sort_by(|a, b| b.applied.cmp(&a.applied).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        assert_eq!(items[0].name, "Blue-Submarine");
+        assert!(items[0].applied && !items[1].applied);
+        // Another theme with the same icons but other controls is not in use.
+        map.insert("gtk".into(), "Menta".into());
+        assert_eq!(in_use_flags(&themes, &map), vec![false, false]);
+    }
+
+    /// A part «Apply» couldn't bring (only in the AUR, the build failed) does
+    /// not stop the theme: it is applied, and the outcome names the part and
+    /// the reason.
+    #[test]
+    fn left_out_pointer_does_not_stop_the_theme() {
+        use crate::themes::DepSkip;
+        let t = parse_metatheme("Yaru-MATE-dark", "/x", YARU, "en").unwrap();
+        let gtk = vec![Step::from(ApplyStep::Primary(Cmd { argv: vec!["gsettings".into()], timeout: None }))];
+        for skip in [
+            DepSkip::AurDeclined("yaru-cursor-theme".into()),
+            DepSkip::NoAurBuilder("yaru-cursor-theme".into()),
+            DepSkip::Failed("the package manager reported an error".into()),
+        ] {
+            let parts = vec![(Part::Controls, Ok(gtk.clone())), (Part::Pointer, Err(skip.reason()))];
+            let (steps, skipped) = press_steps(&NativePress { theme: t.clone(), parts, dark: None }).unwrap();
+            assert_eq!(steps.len(), 1, "the theme is applied");
+            assert_eq!(skipped, vec![format!("pointer — {}", skip.reason())]);
+        }
+        assert!(DepSkip::AurDeclined("yaru-cursor-theme".into()).reason().contains("yaru-cursor-theme"));
     }
 
     #[test]

@@ -955,3 +955,27 @@ fn english_messages() {
     let item = ThemeItem { id: "42".into(), download_name: "a.png".into(), ..Default::default() };
     assert_eq!(ai::plan_single_file(&item, &cat, "/dl/a").message, "Installed: a.png");
 }
+
+/// The «Install» button of the session guard notification (`theme_watch`) goes
+/// through `apply_dep_items` too: an AUR build there needs the same consent as
+/// «Apply» — the AUR window's answer or its remembered one — otherwise
+/// «Don't ask about the AUR again» + «Apply without …» would not hold. Without
+/// consent only the official repositories.
+#[test]
+fn apply_dep_items_builds_from_the_aur_only_with_consent() {
+    const SRC: &str = include_str!("../src/appearance_installer.rs");
+    let start = SRC.find("pub fn apply_dep_items(").expect("apply_dep_items exists");
+    let body = &SRC[start..];
+    let body = &body[..body.find("\n    }\n").expect("end of apply_dep_items")];
+    assert!(
+        body.contains("crate::themes::aur_consent(self.aur_choice, live_aur_answer())"),
+        "apply_dep_items must ask the remembered AUR answer"
+    );
+    let aur_calls = body.matches("live_install_dep_packages(").count();
+    let guarded = body.matches("if allow_aur {\n                live_install_dep_packages(").count();
+    assert_eq!(aur_calls, guarded, "every AUR-capable install in apply_dep_items must be behind allow_aur");
+    assert!(
+        body.contains("live_install_repo_packages(&packages, PkgSource::ThemeSets)"),
+        "without consent: official repositories only"
+    );
+}

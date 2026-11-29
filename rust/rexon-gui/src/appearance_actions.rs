@@ -2429,13 +2429,36 @@ impl qobject::AppearanceActions {
         };
         // The theme is designed for its own icons: ask once whether to enable them
         // (decision 3a; the answer is remembered for the theme). "Keep mine" — the
-        // theme is applied entirely except for the icons.
+        // theme is applied entirely except for the icons. A part only the AUR has
+        // (decision 27.11.2026): ONE window — what comes from the AUR, «Install
+        // from AUR» / «Apply without …» / «Cancel», with the icons question inside.
         let probe = LiveInstaller::new("", Box::new(|_: &str| {}));
-        let icons_choice = probe.theme_icons_question(&item, &name).map(|q| {
-            let yes = crate::extensions_actions::ask_confirm_labeled(&q.title, &q.text, &q.yes, &q.no);
-            rexon_core::theme_watch::remember_icons_choice(&name, yes);
-            yes
-        });
+        let (icons_choice, aur_choice) = match probe.theme_deps_ask(&item, &name) {
+            rexon_core::themes::DepsAsk::Nothing => (None, None),
+            rexon_core::themes::DepsAsk::Icons(q) => {
+                let yes = crate::extensions_actions::ask_confirm_labeled(&q.title, &q.text, &q.yes, &q.no);
+                rexon_core::theme_watch::remember_icons_choice(&name, yes);
+                (Some(yes), None)
+            }
+            rexon_core::themes::DepsAsk::Aur(q) => {
+                let answer = crate::extensions_actions::ask_theme_deps(&q);
+                let Some(aur) = answer.aur() else {
+                    rexon_core::log_info!("theme", "\"{name}\": the AUR parts window — cancelled");
+                    self.as_mut().action_done(QString::default(), false);
+                    return;
+                };
+                if let Some(yes) = answer.icons {
+                    rexon_core::theme_watch::remember_icons_choice(&name, yes);
+                }
+                if let Some(keep) = answer.to_remember() {
+                    if let Err(e) = rexon_core::appearance_installer::remember_aur_answer(Some(keep)) {
+                        rexon_core::log_warn!("theme", "the AUR answer wasn't saved: {e}");
+                    }
+                }
+                rexon_core::log_info!("theme", "\"{name}\": the AUR parts window — {:?}", answer);
+                (answer.icons, Some(aur))
+            }
+        };
         // A Conky widget without the program itself: it is installed without a
         // question (the protection is the password window). If it did not install,
         // the widget does not start, and it is said why.
@@ -2481,16 +2504,15 @@ impl qobject::AppearanceActions {
             if icons_choice.is_some() {
                 installer.set_icons_choice(icons_choice);
             }
+            installer.set_aur_choice(aur_choice);
             installer.set_global_choice(global);
-            // A GTK theme comes with its own cursor (and icons, if it was chosen to
-            // enable them), but they are missing: they are installed without a
-            // question (the protection is the password window). If they did not
-            // install, the theme is not applied, and it is said why.
-            if let Err(why) = installer.prepare_theme_deps(&item, &name) {
-                rexon_core::log_warn!("theme", "theme sets of \"{name}\" not installed: {why}");
-                finish_action(&state, &handle, why, false);
-                return;
-            }
+            // A theme comes with its own cursor (and icons, if it was chosen to
+            // enable them), but they are missing: from the official repositories
+            // they are installed without a question (the protection is the password
+            // window), from the AUR — by the answer of the window above. What did
+            // not install is left out: the theme is applied without it, and the
+            // outcome says what is missing.
+            installer.prepare_theme_deps(&item, &name);
             rexon_core::log_info!("theme", "applying \"{name}\" (id {}, kind {:?})", item.id, item.local_kind);
             let (ok, mut msg) = installer.apply(&item, &name);
             finish_splash_slot(keep_video, &note, ok, &mut msg);
