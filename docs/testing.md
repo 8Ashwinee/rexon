@@ -8,7 +8,8 @@ The first thing to know before any UI measurement.
 
 `rust/Cargo.toml` sets `default-members = ["rexon-core"]` — on purpose,
 so that a bare `cargo test` of the core does not pull in Qt6 (rexon-gui, rexon-qt-filter on
-cxx-qt). The flip side: **a bare `cargo build --release` builds the core alone**, reports "Finished" within
+cxx-qt) and the Python interpreter (rexon-py). The flip side: **a bare
+`cargo build --release` builds the core alone**, reports "Finished" within
 seconds and leaves the `rexon-main-window` window with its QML tabs stale.
 You end up measuring the day before yesterday while being sure you built today's code. This bit us on 2026-08-29: the build "succeeded",
 and the .so was two days old.
@@ -24,9 +25,9 @@ cd rust
 cargo build-app          # core + rexon-main-window + librexon_qt_filter.so — THIS is "build the project"
 cargo build-app-debug    # the same in debug (the release build stays stale!)
 cargo build-splash       # the login splash binary, as a separate command (why — see below)
-cargo test-core          # core tests: no Qt
+cargo test-core          # core tests: no Qt and no Python
+cd rexon-py && maturin build --release   # the Python bridge: maturin builds it, not cargo
 ```
-
 Check with your own eyes, not by the word "Finished":
 
 ```bash
