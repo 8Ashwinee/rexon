@@ -165,9 +165,12 @@ impl qobject::Action {
 
     pub fn has_plasma_wallpaper_plugin(&self) -> bool {
         let env = |k: &str| std::env::var(k).unwrap_or_default();
-        wkp::plugin_installed(&env("HOME"), &env("XDG_DATA_HOME"), &env("XDG_DATA_DIRS"), &|p| {
-            std::path::Path::new(p).is_file()
-        })
+        wkp::plugin_installed(
+            &env("HOME"),
+            &env("XDG_DATA_HOME"),
+            &env("XDG_DATA_DIRS"),
+            &|p| std::path::Path::new(p).is_file(),
+        )
     }
 
     pub fn use_plasma_wallpaper_plugin(mut self: Pin<&mut Self>) {

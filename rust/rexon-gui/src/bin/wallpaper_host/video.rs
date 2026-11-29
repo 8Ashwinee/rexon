@@ -55,7 +55,10 @@ pub fn plan(argv: &[String]) -> Result<QmlPlan, String> {
         rexon_core::log_info!(
             "wallpaper-host",
             "{TAG}-START файл={target} способ={} окно={} звук={:?} громкость={:?}",
-            env.placement, cli.windowed, cli.audio, cli.volume
+            env.placement,
+            cli.windowed,
+            cli.audio,
+            cli.volume
         );
     }
 
@@ -165,10 +168,9 @@ fn from_wallpaper_dir(
             }
         );
     }
-    if let Some(reason) = rexon_core::wallpaper::video_host_reject_reason(
-        &wp_type,
-        &project_json.to_string_lossy(),
-    ) {
+    if let Some(reason) =
+        rexon_core::wallpaper::video_host_reject_reason(&wp_type, &project_json.to_string_lossy())
+    {
         return Err(reason);
     }
 

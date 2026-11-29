@@ -65,7 +65,10 @@ fn shim_finds_window_among_windows_not_only_widgets() {
     let src = shim_source();
     assert!(
         src.contains("QGuiApplication::topLevelWindows()")
-            && has_live_line(&src, "const auto windows = QGuiApplication::topLevelWindows();"),
+            && has_live_line(
+                &src,
+                "const auto windows = QGuiApplication::topLevelWindows();"
+            ),
         "шим больше не ищет главное окно среди QWindow — у процесса с окном \
          на QML виджетов нет ни одного, и значок снова останется без окна"
     );

@@ -43,7 +43,13 @@ fn open_fresh(path: &PathBuf, mode: u32) -> io::Result<File> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
         Err(e) => return Err(e),
     }
-    OpenOptions::new().read(true).write(true).create(true).truncate(true).mode(mode).open(path)
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(mode)
+        .open(path)
 }
 
 fn write_all_at(file: &File, mut buf: &[u8], mut offset: u64) -> io::Result<()> {
@@ -76,7 +82,10 @@ fn flock(file: &File, op: libc::c_int) -> io::Result<()> {
 impl MmapWriter {
     pub fn create(spec: &MmapSpec) -> io::Result<Self> {
         if spec.width == 0 || spec.height == 0 {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "zero frame size"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "zero frame size",
+            ));
         }
         let frame = open_fresh(&spec.frame_path, spec.file_mode)?;
         let generation_file = match &spec.generation_path {
@@ -87,7 +96,14 @@ impl MmapWriter {
             }
             None => None,
         };
-        Ok(Self { frame, generation_file, width: spec.width, height: spec.height, generation: 0, frames: 0 })
+        Ok(Self {
+            frame,
+            generation_file,
+            width: spec.width,
+            height: spec.height,
+            generation: 0,
+            frames: 0,
+        })
     }
 
     pub fn frame_len(&self) -> usize {
@@ -121,7 +137,11 @@ impl MmapWriter {
         if rgba.len() != self.frame_len() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                format!("frame is {} bytes, expected {}", rgba.len(), self.frame_len()),
+                format!(
+                    "frame is {} bytes, expected {}",
+                    rgba.len(),
+                    self.frame_len()
+                ),
             ));
         }
         flock(&self.frame, libc::LOCK_EX)?;
@@ -130,7 +150,11 @@ impl MmapWriter {
             write_all_at(&self.frame, rgba, 0)
         })();
         // Even — even after a write error: otherwise readers would skip frames forever.
-        let closed = if self.generation % 2 == 1 { self.bump_generation() } else { Ok(()) };
+        let closed = if self.generation % 2 == 1 {
+            self.bump_generation()
+        } else {
+            Ok(())
+        };
         let _ = flock(&self.frame, libc::LOCK_UN);
         result?;
         closed?;

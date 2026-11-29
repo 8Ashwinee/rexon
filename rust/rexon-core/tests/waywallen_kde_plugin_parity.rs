@@ -60,20 +60,35 @@ fn pick_runtime_so_rel_logic() {
     // Nothing found — no answer.
     assert_eq!(w::pick_runtime_so_rel(&[], Some(&new)), None);
     // The only find is the answer, regardless of the preference.
-    assert_eq!(w::pick_runtime_so_rel(&[old.clone()], Some(&new)).as_ref(), Some(&old));
+    assert_eq!(
+        w::pick_runtime_so_rel(&[old.clone()], Some(&new)).as_ref(),
+        Some(&old)
+    );
     // Both layouts side by side (an upgrade over an old install did not clean up
     // the former directory) — take the one in our bundle.
     let both = vec![old.clone(), new.clone()];
-    assert_eq!(w::pick_runtime_so_rel(&both, Some(&new)).as_ref(), Some(&new));
-    assert_eq!(w::pick_runtime_so_rel(&both, Some(&old)).as_ref(), Some(&old));
+    assert_eq!(
+        w::pick_runtime_so_rel(&both, Some(&new)).as_ref(),
+        Some(&new)
+    );
+    assert_eq!(
+        w::pick_runtime_so_rel(&both, Some(&old)).as_ref(),
+        Some(&old)
+    );
     // No preference (or it was not found) — the shallowest path.
     assert_eq!(w::pick_runtime_so_rel(&both, None).as_ref(), Some(&old));
-    assert_eq!(w::pick_runtime_so_rel(&both, Some("contents/x.so")).as_ref(), Some(&old));
+    assert_eq!(
+        w::pick_runtime_so_rel(&both, Some("contents/x.so")).as_ref(),
+        Some(&old)
+    );
     // Equal depth — lexicographic order, so the choice does not depend on the
     // directory traversal order.
     let a = "contents/ui/A/libwaywallen-display-qml.so".to_string();
     let b = "contents/ui/B/libwaywallen-display-qml.so".to_string();
-    assert_eq!(w::pick_runtime_so_rel(&[b.clone(), a.clone()], None).as_ref(), Some(&a));
+    assert_eq!(
+        w::pick_runtime_so_rel(&[b.clone(), a.clone()], None).as_ref(),
+        Some(&a)
+    );
 }
 
 #[test]
@@ -81,9 +96,18 @@ fn paths_match_python() {
     let p = &golden()["path_inputs"];
     let module_dir = p["module_dir"].as_str().unwrap();
     let home = p["home"].as_str().unwrap();
-    assert_eq!(w::bundle_dir(module_dir), p["bundle_dir_expected"].as_str().unwrap());
-    assert_eq!(w::install_dir(home), p["install_dir_expected"].as_str().unwrap());
-    assert_eq!(w::version_marker(home), p["version_marker_expected"].as_str().unwrap());
+    assert_eq!(
+        w::bundle_dir(module_dir),
+        p["bundle_dir_expected"].as_str().unwrap()
+    );
+    assert_eq!(
+        w::install_dir(home),
+        p["install_dir_expected"].as_str().unwrap()
+    );
+    assert_eq!(
+        w::version_marker(home),
+        p["version_marker_expected"].as_str().unwrap()
+    );
 }
 
 // ── file_sha (runtime .so version) ────────────────────────────────────────
@@ -108,10 +132,19 @@ fn file_sha_known_vectors() {
 #[test]
 fn resolve_installed_version_logic() {
     // marker non-empty → its text (after strip).
-    assert_eq!(w::resolve_installed_version(Some("  abc  "), Some("zzz")).as_deref(), Some("abc"));
+    assert_eq!(
+        w::resolve_installed_version(Some("  abc  "), Some("zzz")).as_deref(),
+        Some("abc")
+    );
     // marker empty/None → hash of the installed .so.
-    assert_eq!(w::resolve_installed_version(Some("   "), Some("zzz")).as_deref(), Some("zzz"));
-    assert_eq!(w::resolve_installed_version(None, Some("zzz")).as_deref(), Some("zzz"));
+    assert_eq!(
+        w::resolve_installed_version(Some("   "), Some("zzz")).as_deref(),
+        Some("zzz")
+    );
+    assert_eq!(
+        w::resolve_installed_version(None, Some("zzz")).as_deref(),
+        Some("zzz")
+    );
     // neither marker nor .so → None.
     assert_eq!(w::resolve_installed_version(None, None), None);
 }
@@ -121,7 +154,10 @@ fn resolve_installed_version_logic() {
 #[test]
 fn select_plugin_dbus_argv_matches_python() {
     let g = &golden()["select_plugin_call"];
-    assert_eq!(w::evaluate_script_argv(&w::select_plugin_js()), strvec(&g["argv"]));
+    assert_eq!(
+        w::evaluate_script_argv(&w::select_plugin_js()),
+        strvec(&g["argv"])
+    );
     // dbus-send timeout = 15 (for us — an executor contract, we compare with the reference).
     assert_eq!(g["timeout"].as_u64().unwrap(), 15);
 }
@@ -144,8 +180,14 @@ fn parse_current_plugins_matches_python() {
 
 #[test]
 fn all_selected_logic() {
-    assert!(w::all_selected(&[w::PLUGIN_ID.to_string(), w::PLUGIN_ID.to_string()]));
-    assert!(!w::all_selected(&[w::PLUGIN_ID.to_string(), "org.kde.image".to_string()]));
+    assert!(w::all_selected(&[
+        w::PLUGIN_ID.to_string(),
+        w::PLUGIN_ID.to_string()
+    ]));
+    assert!(!w::all_selected(&[
+        w::PLUGIN_ID.to_string(),
+        "org.kde.image".to_string()
+    ]));
     assert!(!w::all_selected(&[]));
 }
 
@@ -178,20 +220,62 @@ struct Case {
 fn install_cases() -> Vec<Case> {
     let bv = "0123456789abcdef";
     vec![
-        Case { name: "fresh_install", tool: Some("kpackagetool6"), installed: false,
-               installed_ver: None, bundle_ver: Some(bv), rcs: vec![0] },
-        Case { name: "up_to_date", tool: Some("kpackagetool6"), installed: true,
-               installed_ver: Some(bv), bundle_ver: Some(bv), rcs: vec![] },
-        Case { name: "upgrade_ok", tool: Some("kpackagetool6"), installed: true,
-               installed_ver: Some("old"), bundle_ver: Some(bv), rcs: vec![0] },
-        Case { name: "upgrade_fallback", tool: Some("kpackagetool6"), installed: true,
-               installed_ver: Some("old"), bundle_ver: Some(bv), rcs: vec![1, 0, 0] },
-        Case { name: "upgrade_fallback_fail", tool: Some("kpackagetool6"), installed: true,
-               installed_ver: Some("old"), bundle_ver: Some(bv), rcs: vec![1, 0, 1] },
-        Case { name: "fresh_fail", tool: Some("kpackagetool6"), installed: false,
-               installed_ver: None, bundle_ver: Some(bv), rcs: vec![1] },
-        Case { name: "fresh_no_bundle_v", tool: Some("kpackagetool6"), installed: false,
-               installed_ver: None, bundle_ver: None, rcs: vec![0] },
+        Case {
+            name: "fresh_install",
+            tool: Some("kpackagetool6"),
+            installed: false,
+            installed_ver: None,
+            bundle_ver: Some(bv),
+            rcs: vec![0],
+        },
+        Case {
+            name: "up_to_date",
+            tool: Some("kpackagetool6"),
+            installed: true,
+            installed_ver: Some(bv),
+            bundle_ver: Some(bv),
+            rcs: vec![],
+        },
+        Case {
+            name: "upgrade_ok",
+            tool: Some("kpackagetool6"),
+            installed: true,
+            installed_ver: Some("old"),
+            bundle_ver: Some(bv),
+            rcs: vec![0],
+        },
+        Case {
+            name: "upgrade_fallback",
+            tool: Some("kpackagetool6"),
+            installed: true,
+            installed_ver: Some("old"),
+            bundle_ver: Some(bv),
+            rcs: vec![1, 0, 0],
+        },
+        Case {
+            name: "upgrade_fallback_fail",
+            tool: Some("kpackagetool6"),
+            installed: true,
+            installed_ver: Some("old"),
+            bundle_ver: Some(bv),
+            rcs: vec![1, 0, 1],
+        },
+        Case {
+            name: "fresh_fail",
+            tool: Some("kpackagetool6"),
+            installed: false,
+            installed_ver: None,
+            bundle_ver: Some(bv),
+            rcs: vec![1],
+        },
+        Case {
+            name: "fresh_no_bundle_v",
+            tool: Some("kpackagetool6"),
+            installed: false,
+            installed_ver: None,
+            bundle_ver: None,
+            rcs: vec![0],
+        },
     ]
 }
 
@@ -205,29 +289,56 @@ fn install_or_upgrade_matches_python() {
         let mut queue = case.rcs.iter().copied();
         let mut run = |_argv: &[String]| {
             let rc = queue.next().unwrap_or(0);
-            w::RunOutput { rc, stderr: "boom".to_string(), stdout: String::new() }
+            w::RunOutput {
+                rc,
+                stderr: "boom".to_string(),
+                stdout: String::new(),
+            }
         };
         let out = w::install_or_upgrade(
-            case.tool, BUNDLE, true, case.installed,
-            case.installed_ver, case.bundle_ver, &mut run,
+            case.tool,
+            BUNDLE,
+            true,
+            case.installed,
+            case.installed_ver,
+            case.bundle_ver,
+            &mut run,
         );
 
         // argv + timeouts of executed calls.
-        let want_argv: Vec<Vec<String>> = exp["argv"]
-            .as_array().unwrap().iter().map(strvec).collect();
+        let want_argv: Vec<Vec<String>> =
+            exp["argv"].as_array().unwrap().iter().map(strvec).collect();
         let got_argv: Vec<Vec<String>> = out.calls.iter().map(|c| c.argv.clone()).collect();
         assert_eq!(got_argv, want_argv, "argv [{}]", case.name);
-        let want_to: Vec<u64> = exp["timeouts"].as_array().unwrap()
-            .iter().map(|v| v.as_u64().unwrap()).collect();
+        let want_to: Vec<u64> = exp["timeouts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_u64().unwrap())
+            .collect();
         let got_to: Vec<u64> = out.calls.iter().map(|c| c.timeout_secs).collect();
         assert_eq!(got_to, want_to, "timeouts [{}]", case.name);
 
         assert_eq!(out.ok, exp["ok"].as_bool().unwrap(), "ok [{}]", case.name);
-        assert_eq!(out.message, exp["msg"].as_str().unwrap(), "msg [{}]", case.name);
-        assert_eq!(out.installed_now, exp["installed_now"].as_bool().unwrap(),
-                   "installed_now [{}]", case.name);
+        assert_eq!(
+            out.message,
+            exp["msg"].as_str().unwrap(),
+            "msg [{}]",
+            case.name
+        );
+        assert_eq!(
+            out.installed_now,
+            exp["installed_now"].as_bool().unwrap(),
+            "installed_now [{}]",
+            case.name
+        );
         let want_marker = exp["marker_written"].as_str();
-        assert_eq!(out.marker_to_write.as_deref(), want_marker, "marker [{}]", case.name);
+        assert_eq!(
+            out.marker_to_write.as_deref(),
+            want_marker,
+            "marker [{}]",
+            case.name
+        );
     }
 }
 
@@ -236,7 +347,9 @@ fn install_no_tool_matches_python() {
     let g = golden();
     let exp = g["install_no_tool"]["result"].as_array().unwrap();
     let mut run = |_argv: &[String]| w::RunOutput {
-        rc: 0, stderr: String::new(), stdout: String::new(),
+        rc: 0,
+        stderr: String::new(),
+        stdout: String::new(),
     };
     let out = w::install_or_upgrade(None, BUNDLE, false, false, None, None, &mut run);
     assert_eq!(out.ok, exp[0].as_bool().unwrap());
@@ -249,12 +362,24 @@ fn install_no_tool_matches_python() {
 fn install_bundle_invalid_message() {
     // Not covered by golden (the real bundle exists), but the Python logic is explicit.
     let mut run = |_argv: &[String]| w::RunOutput {
-        rc: 0, stderr: String::new(), stdout: String::new(),
+        rc: 0,
+        stderr: String::new(),
+        stdout: String::new(),
     };
-    let out = w::install_or_upgrade(Some("kpackagetool6"), "/x/pkg", false,
-                                    false, None, None, &mut run);
+    let out = w::install_or_upgrade(
+        Some("kpackagetool6"),
+        "/x/pkg",
+        false,
+        false,
+        None,
+        None,
+        &mut run,
+    );
     assert!(!out.ok);
-    assert_eq!(out.message, "the bundled plugin package was not found: /x/pkg");
+    assert_eq!(
+        out.message,
+        "the bundled plugin package was not found: /x/pkg"
+    );
     assert!(out.calls.is_empty());
 }
 
@@ -262,27 +387,39 @@ fn install_bundle_invalid_message() {
 
 #[test]
 fn should_reselect_logic() {
-    assert!(w::should_reselect(true, true));   // fresh install → always
+    assert!(w::should_reselect(true, true)); // fresh install → always
     assert!(w::should_reselect(false, false)); // not selected everywhere → yes
     assert!(!w::should_reselect(false, true)); // already selected, not installed → no
 }
 
 #[test]
 fn ensure_message_logic() {
-    assert_eq!(w::ensure_message("плагин установлен", false, false), "плагин установлен");
-    assert_eq!(w::ensure_message("плагин установлен", true, false),
-               "плагин установлен; выбран на десктопах");
-    assert_eq!(w::ensure_message("плагин обновлён", true, true),
-               "плагин обновлён; выбран на десктопах; plasmashell перезапущен");
-    assert_eq!(w::ensure_message("плагин уже установлен (актуальная версия)", false, true),
-               "плагин уже установлен (актуальная версия); plasmashell перезапущен");
+    assert_eq!(
+        w::ensure_message("плагин установлен", false, false),
+        "плагин установлен"
+    );
+    assert_eq!(
+        w::ensure_message("плагин установлен", true, false),
+        "плагин установлен; выбран на десктопах"
+    );
+    assert_eq!(
+        w::ensure_message("плагин обновлён", true, true),
+        "плагин обновлён; выбран на десктопах; plasmashell перезапущен"
+    );
+    assert_eq!(
+        w::ensure_message("плагин уже установлен (актуальная версия)", false, true),
+        "плагин уже установлен (актуальная версия); plasmashell перезапущен"
+    );
 }
 
 // ── assigning the plugin only on apply (defect of 30.10.2026) ─────────
 
 #[test]
 fn only_apply_selects_plugin() {
-    assert!(!w::EnsurePurpose::Prepare.selects(), "открытие вкладки обоев стола не меняет");
+    assert!(
+        !w::EnsurePurpose::Prepare.selects(),
+        "открытие вкладки обоев стола не меняет"
+    );
     assert!(w::EnsurePurpose::Apply.selects());
 }
 
@@ -292,7 +429,13 @@ fn requests_that_show_wallpaper() {
         assert!(w::request_shows_wallpaper(f), "{f}");
     }
     // The portal sets a picture bypassing the waywallen display; the rest does not show wallpapers.
-    for f in ["wallpaper_apply_via_portal", "wallpaper_list", "display_list", "playlist_list", "health"] {
+    for f in [
+        "wallpaper_apply_via_portal",
+        "wallpaper_list",
+        "display_list",
+        "playlist_list",
+        "health",
+    ] {
         assert!(!w::request_shows_wallpaper(f), "{f}");
     }
 }
@@ -300,9 +443,18 @@ fn requests_that_show_wallpaper() {
 #[test]
 fn restart_only_after_upgrading_plugin_in_use() {
     assert!(w::restart_after_install(true, true, true));
-    assert!(!w::restart_after_install(true, false, false), "свежая установка — без перезапуска");
-    assert!(!w::restart_after_install(true, true, false), "обновили невыбранный — без перезапуска");
-    assert!(!w::restart_after_install(false, true, true), "ничего не ставили — без перезапуска");
+    assert!(
+        !w::restart_after_install(true, false, false),
+        "свежая установка — без перезапуска"
+    );
+    assert!(
+        !w::restart_after_install(true, true, false),
+        "обновили невыбранный — без перезапуска"
+    );
+    assert!(
+        !w::restart_after_install(false, true, true),
+        "ничего не ставили — без перезапуска"
+    );
 }
 
 // ── quiet refresh of the installed plugin (defect of 12.11.2026) ───────────
@@ -336,14 +488,21 @@ fn refresh_upgrades_installed_outdated_plugin() {
     // The daemon is not known yet (Rexon start) — the guard does not prevent the update.
     let mut c = refresh_check(true, "aaaaaaaaaaaaaaaa");
     c.daemon_version = None;
-    assert_eq!(w::refresh_decision(&c, true, true), w::RefreshDecision::Upgrade);
+    assert_eq!(
+        w::refresh_decision(&c, true, true),
+        w::RefreshDecision::Upgrade
+    );
 }
 
 #[test]
 fn refresh_never_installs_missing_plugin() {
     for (tool, bundle) in [(true, true), (false, true), (true, false), (false, false)] {
         let d = w::refresh_decision(&refresh_check(false, ""), tool, bundle);
-        assert_eq!(d, w::RefreshDecision::NotInstalled, "инструмент {tool}, бандл {bundle}");
+        assert_eq!(
+            d,
+            w::RefreshDecision::NotInstalled,
+            "инструмент {tool}, бандл {bundle}"
+        );
         assert!(!d.upgrades());
     }
 }
@@ -353,15 +512,25 @@ fn refresh_keeps_matching_plugin() {
     // The same runtime — nothing, even without the tool and the bundle (the cheap path).
     for (tool, bundle) in [(true, true), (false, false)] {
         let d = w::refresh_decision(&refresh_check(true, "bbbbbbbbbbbbbbbb"), tool, bundle);
-        assert_eq!(d, w::RefreshDecision::UpToDate, "инструмент {tool}, бандл {bundle}");
+        assert_eq!(
+            d,
+            w::RefreshDecision::UpToDate,
+            "инструмент {tool}, бандл {bundle}"
+        );
     }
 }
 
 #[test]
 fn refresh_skips_without_kpackagetool_or_bundle() {
     let c = refresh_check(true, "aaaaaaaaaaaaaaaa");
-    assert_eq!(w::refresh_decision(&c, false, true), w::RefreshDecision::NoTool);
-    assert_eq!(w::refresh_decision(&c, true, false), w::RefreshDecision::NoBundle);
+    assert_eq!(
+        w::refresh_decision(&c, false, true),
+        w::RefreshDecision::NoTool
+    );
+    assert_eq!(
+        w::refresh_decision(&c, true, false),
+        w::RefreshDecision::NoBundle
+    );
 }
 
 #[test]
@@ -369,23 +538,41 @@ fn refresh_respects_version_guard() {
     // The installed one is newer than the bundle — leave it alone.
     let mut c = refresh_check(true, "aaaaaaaaaaaaaaaa");
     c.installed.vendor_version = Some("0.4.9".into());
-    assert_eq!(w::refresh_decision(&c, true, true), w::RefreshDecision::Skip(w::PluginAction::KeepNewer));
+    assert_eq!(
+        w::refresh_decision(&c, true, true),
+        w::RefreshDecision::Skip(w::PluginAction::KeepNewer)
+    );
     // A foreign one of unknown version — not changed silently (the tab asks).
     let mut c = refresh_check(true, "aaaaaaaaaaaaaaaa");
     c.installed.vendor_version = None;
     c.installed.marker = false;
-    assert_eq!(w::refresh_decision(&c, true, true), w::RefreshDecision::Skip(w::PluginAction::AskForeign));
+    assert_eq!(
+        w::refresh_decision(&c, true, true),
+        w::RefreshDecision::Skip(w::PluginAction::AskForeign)
+    );
     // Consent from a past check does not extend to a silent refresh.
     c.consent = true;
-    assert_eq!(w::refresh_decision(&c, true, true), w::RefreshDecision::Skip(w::PluginAction::AskForeign));
+    assert_eq!(
+        w::refresh_decision(&c, true, true),
+        w::RefreshDecision::Skip(w::PluginAction::AskForeign)
+    );
 }
 
 #[test]
 fn refresh_restarts_plasmashell_only_on_kde_when_in_use() {
     assert!(w::refresh_restarts(true, true, true));
-    assert!(!w::refresh_restarts(false, true, true), "не KDE — оболочку не трогаем");
-    assert!(!w::refresh_restarts(true, true, false), "обновили невыбранный — без перезапуска");
-    assert!(!w::refresh_restarts(true, false, true), "ничего не ставили — без перезапуска");
+    assert!(
+        !w::refresh_restarts(false, true, true),
+        "не KDE — оболочку не трогаем"
+    );
+    assert!(
+        !w::refresh_restarts(true, true, false),
+        "обновили невыбранный — без перезапуска"
+    );
+    assert!(
+        !w::refresh_restarts(true, false, true),
+        "ничего не ставили — без перезапуска"
+    );
 }
 
 #[test]
@@ -401,9 +588,17 @@ fn apply_gate_holds_only_on_kde_without_displays() {
     use w::ApplyGate::{HoldAndSelect, Send};
     assert_eq!(w::apply_gate(true, "wallpaper_apply", 0), HoldAndSelect);
     assert_eq!(w::apply_gate(true, "playlist_activate", 0), HoldAndSelect);
-    assert_eq!(w::apply_gate(true, "wallpaper_apply", 1), Send, "дисплей есть — плагин уже выбран");
+    assert_eq!(
+        w::apply_gate(true, "wallpaper_apply", 1),
+        Send,
+        "дисплей есть — плагин уже выбран"
+    );
     assert_eq!(w::apply_gate(false, "wallpaper_apply", 0), Send, "не KDE");
-    assert_eq!(w::apply_gate(true, "wallpaper_list", 0), Send, "чтение библиотеки обоев не трогает");
+    assert_eq!(
+        w::apply_gate(true, "wallpaper_list", 0),
+        Send,
+        "чтение библиотеки обоев не трогает"
+    );
 }
 
 #[test]
@@ -419,7 +614,10 @@ fn apply_enabled_without_displays_only_when_frame_is_held() {
     );
     // Not KDE — no holding, the button is not enabled: the daemon would refuse anyway.
     assert!(!w::apply_without_displays(false));
-    assert_eq!(w::apply_gate(false, "wallpaper_apply", 0), w::ApplyGate::Send);
+    assert_eq!(
+        w::apply_gate(false, "wallpaper_apply", 0),
+        w::ApplyGate::Send
+    );
 }
 
 #[test]
@@ -429,30 +627,57 @@ fn no_displays_hint_follows_apply_without_displays() {
     // must not decide the outcome (in a Russian environment the test went red).
     let _lang = i18n_pin::en();
     let hint = w::no_displays_hint(DisplaySetup::KdePlugin);
-    assert!(!hint.is_empty(), "на KDE вместо «ставьте руками» — наша подсказка");
-    assert!(!hint.contains("GitHub") && !hint.contains("KDE Store"), "никаких ручных установок: {hint}");
-    assert!(w::no_displays_hint(DisplaySetup::None).is_empty(), "дисплей поднимает не Rexon — страница показывает своё");
+    assert!(
+        !hint.is_empty(),
+        "на KDE вместо «ставьте руками» — наша подсказка"
+    );
+    assert!(
+        !hint.contains("GitHub") && !hint.contains("KDE Store"),
+        "никаких ручных установок: {hint}"
+    );
+    assert!(
+        w::no_displays_hint(DisplaySetup::None).is_empty(),
+        "дисплей поднимает не Rexon — страница показывает своё"
+    );
     // X11 (MATE, XFCE, Cinnamon X11 — defect of 30.10.2026): instead of a bare
     // «No monitors registered» — what to press; not a word about Plasma.
     let x11 = w::no_displays_hint(DisplaySetup::RexonHost);
-    assert!(x11.contains("“Apply”") && x11.contains("“Play playlist”"), "{x11}");
+    assert!(
+        x11.contains("“Apply”") && x11.contains("“Play playlist”"),
+        "{x11}"
+    );
     assert!(!x11.contains("Plasma"), "на MATE Plasma не при чём: {x11}");
     assert_ne!(x11, hint);
     // Both paths without displays (512c9536): wallpaper «Apply» and starting a
     // playlist — labels as on the vendor buttons (qsTr "Apply", the tooltip of
     // the «Play playlist» button in PlaylistListSheet.qml).
-    assert!(w::play_without_displays(true), "плейлист тоже запускается без дисплеев");
+    assert!(
+        w::play_without_displays(true),
+        "плейлист тоже запускается без дисплеев"
+    );
     assert!(hint.contains("“Apply”"), "кнопка обоев названа: {hint}");
-    assert!(hint.contains("playlist") && hint.contains("“Play playlist”"), "плейлист назван: {hint}");
+    assert!(
+        hint.contains("playlist") && hint.contains("“Play playlist”"),
+        "плейлист назван: {hint}"
+    );
 }
 
 #[test]
 fn release_held_frames() {
     assert!(!w::release_held(false, false, 0, 0), "ждём назначения");
-    assert!(!w::release_held(true, true, 0, 1_000), "назначили — ждём дисплея");
+    assert!(
+        !w::release_held(true, true, 0, 1_000),
+        "назначили — ждём дисплея"
+    );
     assert!(w::release_held(true, true, 1, 1_000), "дисплей появился");
-    assert!(w::release_held(true, false, 0, 10), "назначить не вышло — ждать нечего");
-    assert!(w::release_held(false, false, 0, w::HOLD_TIMEOUT_MS), "срок вышел");
+    assert!(
+        w::release_held(true, false, 0, 10),
+        "назначить не вышло — ждать нечего"
+    );
+    assert!(
+        w::release_held(false, false, 0, w::HOLD_TIMEOUT_MS),
+        "срок вышел"
+    );
 }
 
 #[test]
@@ -460,14 +685,45 @@ fn track_displays_follows_daemon_events() {
     use rexon_core::proto::control as pb;
     use std::collections::BTreeSet;
     let ev = |p: pb::event::Payload| pb::Event { payload: Some(p) };
-    let info = |id: u64| pb::DisplayInfo { display_id: id, ..Default::default() };
+    let info = |id: u64| pb::DisplayInfo {
+        display_id: id,
+        ..Default::default()
+    };
     let mut ids = BTreeSet::new();
-    assert!(!w::track_displays(&mut ids, &ev(pb::event::Payload::DisplaySnapshot(pb::DisplaySnapshot { displays: vec![] }))));
-    assert!(w::track_displays(&mut ids, &ev(pb::event::Payload::DisplayChanged(pb::DisplayChanged { display: Some(info(3)) }))));
-    assert!(!w::track_displays(&mut ids, &ev(pb::event::Payload::DisplayChanged(pb::DisplayChanged { display: Some(info(3)) }))), "правка полей — не новый дисплей");
-    assert!(w::track_displays(&mut ids, &ev(pb::event::Payload::DisplaySnapshot(pb::DisplaySnapshot { displays: vec![info(3), info(5)] }))));
+    assert!(!w::track_displays(
+        &mut ids,
+        &ev(pb::event::Payload::DisplaySnapshot(pb::DisplaySnapshot {
+            displays: vec![]
+        }))
+    ));
+    assert!(w::track_displays(
+        &mut ids,
+        &ev(pb::event::Payload::DisplayChanged(pb::DisplayChanged {
+            display: Some(info(3))
+        }))
+    ));
+    assert!(
+        !w::track_displays(
+            &mut ids,
+            &ev(pb::event::Payload::DisplayChanged(pb::DisplayChanged {
+                display: Some(info(3))
+            }))
+        ),
+        "правка полей — не новый дисплей"
+    );
+    assert!(w::track_displays(
+        &mut ids,
+        &ev(pb::event::Payload::DisplaySnapshot(pb::DisplaySnapshot {
+            displays: vec![info(3), info(5)]
+        }))
+    ));
     assert_eq!(ids.len(), 2);
-    assert!(w::track_displays(&mut ids, &ev(pb::event::Payload::DisplayRemoved(pb::DisplayRemoved { display_id: 3 }))));
+    assert!(w::track_displays(
+        &mut ids,
+        &ev(pb::event::Payload::DisplayRemoved(pb::DisplayRemoved {
+            display_id: 3
+        }))
+    ));
     assert_eq!(ids.into_iter().collect::<Vec<_>>(), vec![5]);
 }
 
@@ -475,12 +731,21 @@ fn track_displays_follows_daemon_events() {
 
 #[test]
 fn select_state_for_log_does_not_claim_false_while_pending() {
-    assert_eq!(w::select_state_for_log(false, false), "подъём вывода ещё не отчитался");
-    assert_eq!(w::select_state_for_log(true, true), "вывод поднят только что");
+    assert_eq!(
+        w::select_state_for_log(false, false),
+        "подъём вывода ещё не отчитался"
+    );
+    assert_eq!(
+        w::select_state_for_log(true, true),
+        "вывод поднят только что"
+    );
     assert!(w::select_state_for_log(true, false).contains("не поднимался"));
     // Words shared by KDE and X11: the log does not lie about the Plasma plugin on MATE.
     for (done, ok) in [(false, false), (true, true), (true, false)] {
-        assert!(!w::select_state_for_log(done, ok).contains("назнач"), "{done} {ok}");
+        assert!(
+            !w::select_state_for_log(done, ok).contains("назнач"),
+            "{done} {ok}"
+        );
     }
 }
 
@@ -488,13 +753,22 @@ fn select_state_for_log_does_not_claim_false_while_pending() {
 fn plugins_by_desktop_roundtrip() {
     let js = w::plugins_by_desktop_js();
     assert!(js.contains("ds[i].id") && js.contains("wallpaperPlugin"));
-    assert!(!js.contains("wallpaperPlugin ="), "чтение ничего не назначает");
+    assert!(
+        !js.contains("wallpaperPlugin ="),
+        "чтение ничего не назначает"
+    );
     let got = w::parse_plugins_by_desktop(" 1=org.kde.image;7=org.waywallen.kde;bad;=x;3= \n");
     assert_eq!(
         got,
         vec![
-            w::DesktopPlugin { desktop_id: 1, plugin: "org.kde.image".into() },
-            w::DesktopPlugin { desktop_id: 7, plugin: "org.waywallen.kde".into() },
+            w::DesktopPlugin {
+                desktop_id: 1,
+                plugin: "org.kde.image".into()
+            },
+            w::DesktopPlugin {
+                desktop_id: 7,
+                plugin: "org.waywallen.kde".into()
+            },
         ]
     );
     assert!(w::parse_plugins_by_desktop("").is_empty());
@@ -503,44 +777,106 @@ fn plugins_by_desktop_roundtrip() {
 #[test]
 fn revert_only_what_we_selected() {
     let prev = |xs: &[(i64, &str)]| {
-        xs.iter().map(|(id, p)| w::DesktopPlugin { desktop_id: *id, plugin: p.to_string() }).collect::<Vec<_>>()
+        xs.iter()
+            .map(|(id, p)| w::DesktopPlugin {
+                desktop_id: *id,
+                plugin: p.to_string(),
+            })
+            .collect::<Vec<_>>()
     };
-    let before = prev(&[(1, "org.kde.image"), (2, "org.waywallen.kde"), (3, "org.kde.color")]);
+    let before = prev(&[
+        (1, "org.kde.image"),
+        (2, "org.waywallen.kde"),
+        (3, "org.kde.color"),
+    ]);
     let js = w::revert_plugins_js(true, Some(&before)).expect("назначили мы — откатываем");
-    assert!(js.contains("'1': 'org.kde.image'") && js.contains("'3': 'org.kde.color'"), "{js}");
-    assert!(!js.contains("'2'"), "стол, где плагин стоял и до того, не трогается: {js}");
-    assert!(js.contains("wallpaperPlugin == 'org.waywallen.kde'"), "только столы с нашим плагином: {js}");
+    assert!(
+        js.contains("'1': 'org.kde.image'") && js.contains("'3': 'org.kde.color'"),
+        "{js}"
+    );
+    assert!(
+        !js.contains("'2'"),
+        "стол, где плагин стоял и до того, не трогается: {js}"
+    );
+    assert!(
+        js.contains("wallpaperPlugin == 'org.waywallen.kde'"),
+        "только столы с нашим плагином: {js}"
+    );
     // The plugin was there before «Apply» — nothing is rolled back.
     assert_eq!(w::revert_plugins_js(false, Some(&before)), None);
-    assert_eq!(w::revert_plugins_js(true, Some(&prev(&[(1, "org.waywallen.kde")]))), None);
-    assert_eq!(w::revert_plugins_js(true, None), None, "снимка нет — не гадаем");
+    assert_eq!(
+        w::revert_plugins_js(true, Some(&prev(&[(1, "org.waywallen.kde")]))),
+        None
+    );
+    assert_eq!(
+        w::revert_plugins_js(true, None),
+        None,
+        "снимка нет — не гадаем"
+    );
     // A strange plugin name does not get into JS.
-    assert_eq!(w::revert_plugins_js(true, Some(&prev(&[(1, "x'; evil()")]))), None);
+    assert_eq!(
+        w::revert_plugins_js(true, Some(&prev(&[(1, "x'; evil()")]))),
+        None
+    );
 }
 
 #[test]
 fn apply_watch_reverts_on_daemon_error() {
     let mut watch = w::ApplyWatch::new(42);
-    assert_eq!(watch.on_response(41, false, ""), w::WatchVerdict::Keep, "чужой ответ");
-    assert_eq!(watch.on_response(42, false, ""), w::WatchVerdict::Revert, "рендерер не стартовал");
+    assert_eq!(
+        watch.on_response(41, false, ""),
+        w::WatchVerdict::Keep,
+        "чужой ответ"
+    );
+    assert_eq!(
+        watch.on_response(42, false, ""),
+        w::WatchVerdict::Revert,
+        "рендерер не стартовал"
+    );
 }
 
 #[test]
 fn apply_watch_reverts_when_renderer_dies_early() {
     let mut watch = w::ApplyWatch::new(42);
     assert_eq!(watch.on_response(42, true, "r-7"), w::WatchVerdict::Keep);
-    assert_eq!(watch.on_renderer_removed("r-8"), w::WatchVerdict::Keep, "чужой рендерер");
-    assert_eq!(watch.on_renderer_removed("r-7"), w::WatchVerdict::Revert, "упал на первом кадре");
-    assert_eq!(watch.on_tick(w::FIRST_FRAME_WATCH_MS - 1), w::WatchVerdict::Keep);
-    assert_eq!(watch.on_tick(w::FIRST_FRAME_WATCH_MS), w::WatchVerdict::Done, "пережил окно — обои показаны");
+    assert_eq!(
+        watch.on_renderer_removed("r-8"),
+        w::WatchVerdict::Keep,
+        "чужой рендерер"
+    );
+    assert_eq!(
+        watch.on_renderer_removed("r-7"),
+        w::WatchVerdict::Revert,
+        "упал на первом кадре"
+    );
+    assert_eq!(
+        watch.on_tick(w::FIRST_FRAME_WATCH_MS - 1),
+        w::WatchVerdict::Keep
+    );
+    assert_eq!(
+        watch.on_tick(w::FIRST_FRAME_WATCH_MS),
+        w::WatchVerdict::Done,
+        "пережил окно — обои показаны"
+    );
 }
 
 #[test]
 fn apply_watch_stops_on_new_apply_or_timeout() {
     let watch = w::ApplyWatch::new(42);
-    assert_eq!(watch.on_new_apply(), w::WatchVerdict::Done, "человек применил другое");
-    assert_eq!(watch.on_tick(w::FIRST_FRAME_WATCH_MS), w::WatchVerdict::Keep, "ответа ещё нет — ждём");
-    assert_eq!(watch.on_tick(w::HOLD_TIMEOUT_MS + w::FIRST_FRAME_WATCH_MS), w::WatchVerdict::Done);
+    assert_eq!(
+        watch.on_new_apply(),
+        w::WatchVerdict::Done,
+        "человек применил другое"
+    );
+    assert_eq!(
+        watch.on_tick(w::FIRST_FRAME_WATCH_MS),
+        w::WatchVerdict::Keep,
+        "ответа ещё нет — ждём"
+    );
+    assert_eq!(
+        watch.on_tick(w::HOLD_TIMEOUT_MS + w::FIRST_FRAME_WATCH_MS),
+        w::WatchVerdict::Done
+    );
 }
 
 // ── playlist guard: the renderer is not named in the response ───────────────────────
@@ -557,10 +893,18 @@ mod playlist_watch {
     fn display(id: u64, renderers: &[&str]) -> pb::Event {
         let links = renderers
             .iter()
-            .map(|r| pb::DisplayLinkInfo { renderer_id: r.to_string(), z_order: 0, active: true })
+            .map(|r| pb::DisplayLinkInfo {
+                renderer_id: r.to_string(),
+                z_order: 0,
+                active: true,
+            })
             .collect();
         ev(pb::event::Payload::DisplayChanged(pb::DisplayChanged {
-            display: Some(pb::DisplayInfo { display_id: id, links, ..Default::default() }),
+            display: Some(pb::DisplayInfo {
+                display_id: id,
+                links,
+                ..Default::default()
+            }),
         }))
     }
 
@@ -571,21 +915,32 @@ mod playlist_watch {
                 display_id: *id,
                 links: rs
                     .iter()
-                    .map(|r| pb::DisplayLinkInfo { renderer_id: r.to_string(), z_order: 0, active: true })
+                    .map(|r| pb::DisplayLinkInfo {
+                        renderer_id: r.to_string(),
+                        z_order: 0,
+                        active: true,
+                    })
                     .collect(),
                 ..Default::default()
             })
             .collect();
-        ev(pb::event::Payload::DisplaySnapshot(pb::DisplaySnapshot { displays }))
+        ev(pb::event::Payload::DisplaySnapshot(pb::DisplaySnapshot {
+            displays,
+        }))
     }
 
     fn removed(id: &str) -> pb::Event {
-        ev(pb::event::Payload::RendererRemoved(pb::RendererRemoved { renderer_id: id.to_string() }))
+        ev(pb::event::Payload::RendererRemoved(pb::RendererRemoved {
+            renderer_id: id.to_string(),
+        }))
     }
 
     fn announced(id: &str) -> pb::Event {
         ev(pb::event::Payload::RendererChanged(pb::RendererChanged {
-            renderer: Some(pb::RendererInstance { renderer_id: id.to_string(), ..Default::default() }),
+            renderer: Some(pb::RendererInstance {
+                renderer_id: id.to_string(),
+                ..Default::default()
+            }),
         }))
     }
 
@@ -597,8 +952,16 @@ mod playlist_watch {
         let mut watch = w::ApplyWatch::new(7);
         assert_eq!(watch.on_event(&announced("r-1")), w::WatchVerdict::Keep);
         assert_eq!(watch.on_event(&display(3, &["r-1"])), w::WatchVerdict::Keep);
-        assert_eq!(watch.on_response(7, true, ""), w::WatchVerdict::Keep, "плейлист: следим по дисплеям");
-        assert_eq!(watch.on_event(&removed("r-1")), w::WatchVerdict::Revert, "рендерер упал — стол чёрный");
+        assert_eq!(
+            watch.on_response(7, true, ""),
+            w::WatchVerdict::Keep,
+            "плейлист: следим по дисплеям"
+        );
+        assert_eq!(
+            watch.on_event(&removed("r-1")),
+            w::WatchVerdict::Revert,
+            "рендерер упал — стол чёрный"
+        );
     }
 
     /// The same failure, but the display list without the link arrived before the removal.
@@ -607,7 +970,10 @@ mod playlist_watch {
         let mut watch = w::ApplyWatch::new(7);
         watch.on_event(&display(3, &["r-1"]));
         watch.on_response(7, true, "");
-        assert_eq!(watch.on_event(&snapshot(&[(3, &[])])), w::WatchVerdict::Keep);
+        assert_eq!(
+            watch.on_event(&snapshot(&[(3, &[])])),
+            w::WatchVerdict::Keep
+        );
         assert_eq!(watch.on_event(&removed("r-1")), w::WatchVerdict::Revert);
     }
 
@@ -616,7 +982,11 @@ mod playlist_watch {
     fn renderer_dies_before_ok_reverts_on_response() {
         let mut watch = w::ApplyWatch::new(7);
         watch.on_event(&display(3, &["r-1"]));
-        assert_eq!(watch.on_event(&removed("r-1")), w::WatchVerdict::Keep, "ответа ещё нет");
+        assert_eq!(
+            watch.on_event(&removed("r-1")),
+            w::WatchVerdict::Keep,
+            "ответа ещё нет"
+        );
         assert_eq!(watch.on_response(7, true, ""), w::WatchVerdict::Revert);
     }
 
@@ -628,7 +998,11 @@ mod playlist_watch {
         watch.on_response(7, true, "");
         watch.on_event(&announced("r-2"));
         assert_eq!(watch.on_event(&removed("r-1")), w::WatchVerdict::Keep);
-        assert_eq!(watch.on_tick(w::FIRST_FRAME_WATCH_MS), w::WatchVerdict::Done, "окно прошло — показано");
+        assert_eq!(
+            watch.on_tick(w::FIRST_FRAME_WATCH_MS),
+            w::WatchVerdict::Done,
+            "окно прошло — показано"
+        );
     }
 
     /// Two desktops: one renderer crashed, the other lives — there is a wallpaper on the desktop.
@@ -638,7 +1012,11 @@ mod playlist_watch {
         watch.on_event(&snapshot(&[(3, &["r-1"]), (4, &["r-2"])]));
         watch.on_response(7, true, "");
         assert_eq!(watch.on_event(&removed("r-1")), w::WatchVerdict::Keep);
-        assert_eq!(watch.on_event(&removed("r-2")), w::WatchVerdict::Revert, "не осталось ни одного");
+        assert_eq!(
+            watch.on_event(&removed("r-2")),
+            w::WatchVerdict::Revert,
+            "не осталось ни одного"
+        );
     }
 
     /// Removal of a renderer not shown on the displays after sending is foreign
@@ -649,7 +1027,10 @@ mod playlist_watch {
         watch.on_response(7, true, "");
         assert_eq!(watch.on_event(&removed("old")), w::WatchVerdict::Keep);
         // The playlist is waiting for suitable wallpapers — there is no renderer at all, nothing to roll back.
-        assert_eq!(watch.on_tick(w::FIRST_FRAME_WATCH_MS), w::WatchVerdict::Done);
+        assert_eq!(
+            watch.on_tick(w::FIRST_FRAME_WATCH_MS),
+            w::WatchVerdict::Done
+        );
     }
 
     /// The renderer is named in the response (`wallpaper_apply`) — we watch exactly
@@ -724,20 +1105,43 @@ fn check_from(input: &Value) -> w::PluginCheck {
 
 fn assert_plan_matches(section: &str, min_cases: usize) {
     let g = golden();
-    let cases = g[section].as_object().unwrap_or_else(|| panic!("section {section}"));
-    assert!(cases.len() >= min_cases, "{section}: suspiciously few cases: {}", cases.len());
+    let cases = g[section]
+        .as_object()
+        .unwrap_or_else(|| panic!("section {section}"));
+    assert!(
+        cases.len() >= min_cases,
+        "{section}: suspiciously few cases: {}",
+        cases.len()
+    );
     for (name, case) in cases {
         let exp = &case["expected"];
         let plan = w::plan_plugin(&check_from(&case["input"]));
-        assert_eq!(plan.action.as_str(), exp["action"].as_str().unwrap(), "action [{name}]: {}", plan.reason);
-        assert_eq!(plan.installed_version, opt_str(&exp["installed_version"]), "installed version [{name}]");
-        assert_eq!(plan.notice.as_ref().map(|n| n.kind()), exp["notice"].as_str(), "notice [{name}]");
+        assert_eq!(
+            plan.action.as_str(),
+            exp["action"].as_str().unwrap(),
+            "action [{name}]: {}",
+            plan.reason
+        );
+        assert_eq!(
+            plan.installed_version,
+            opt_str(&exp["installed_version"]),
+            "installed version [{name}]"
+        );
+        assert_eq!(
+            plan.notice.as_ref().map(|n| n.kind()),
+            exp["notice"].as_str(),
+            "notice [{name}]"
+        );
         assert_eq!(
             plan.notice.as_ref().is_some_and(|n| n.offers_install()),
             exp["offers_install"].as_bool().unwrap(),
             "banner button [{name}]"
         );
-        assert_eq!(plan.select, exp["select"].as_bool().unwrap(), "selection on desktops [{name}]");
+        assert_eq!(
+            plan.select,
+            exp["select"].as_bool().unwrap(),
+            "selection on desktops [{name}]"
+        );
     }
 }
 
@@ -753,8 +1157,18 @@ fn system_package_cases_match_golden() {
 fn packaged_plugin_never_gets_overwritten() {
     let copies = [
         w::InstalledPlugin::default(),
-        w::InstalledPlugin { present: true, vendor_version: Some("0.4.5".into()), marker: true, runtime_sha: None },
-        w::InstalledPlugin { present: true, vendor_version: None, marker: false, runtime_sha: Some("ffff".into()) },
+        w::InstalledPlugin {
+            present: true,
+            vendor_version: Some("0.4.5".into()),
+            marker: true,
+            runtime_sha: None,
+        },
+        w::InstalledPlugin {
+            present: true,
+            vendor_version: None,
+            marker: false,
+            runtime_sha: Some("ffff".into()),
+        },
     ];
     for installed in copies {
         for consent in [false, true] {
@@ -766,7 +1180,11 @@ fn packaged_plugin_never_gets_overwritten() {
                         installed: installed.clone(),
                         daemon_version: daemon.map(str::to_string),
                         consent,
-                        system: w::SystemPlugin { present: true, version: Some("0.4.6".into()), ..Default::default() },
+                        system: w::SystemPlugin {
+                            present: true,
+                            version: Some("0.4.6".into()),
+                            ..Default::default()
+                        },
                         bundle_missing,
                         package_failed: false,
                     };
@@ -776,7 +1194,10 @@ fn packaged_plugin_never_gets_overwritten() {
                         "{:?} over the packaged plugin: {c:?}",
                         plan.action
                     );
-                    assert!(!w::refresh_decision(&c, true, !bundle_missing).upgrades(), "refresh over the package: {c:?}");
+                    assert!(
+                        !w::refresh_decision(&c, true, !bundle_missing).upgrades(),
+                        "refresh over the package: {c:?}"
+                    );
                 }
             }
         }
@@ -788,20 +1209,40 @@ fn refresh_moves_our_copy_away_from_package() {
     let mut c = refresh_check(true, "aaaa");
     c.installed.vendor_version = Some("0.4.5".into());
     c.system.present = true;
-    assert_eq!(w::refresh_decision(&c, true, true), w::RefreshDecision::RemoveUserCopy);
-    assert_eq!(w::refresh_decision(&c, false, false), w::RefreshDecision::RemoveUserCopy, "no kpackagetool6 needed");
+    assert_eq!(
+        w::refresh_decision(&c, true, true),
+        w::RefreshDecision::RemoveUserCopy
+    );
+    assert_eq!(
+        w::refresh_decision(&c, false, false),
+        w::RefreshDecision::RemoveUserCopy,
+        "no kpackagetool6 needed"
+    );
     c.installed.vendor_version = None;
     c.installed.marker = false;
-    assert_eq!(w::refresh_decision(&c, true, true), w::RefreshDecision::UpToDate, "a foreign copy only by consent");
+    assert_eq!(
+        w::refresh_decision(&c, true, true),
+        w::RefreshDecision::UpToDate,
+        "a foreign copy only by consent"
+    );
     c.installed.present = false;
-    assert_eq!(w::refresh_decision(&c, true, true), w::RefreshDecision::NotInstalled);
+    assert_eq!(
+        w::refresh_decision(&c, true, true),
+        w::RefreshDecision::NotInstalled
+    );
 }
 
 #[test]
 fn user_copy_backup_lies_outside_plasma_wallpapers() {
     let dir = w::user_copy_backup_dir("/home/u/", "20261125-210000");
-    assert_eq!(dir, "/home/u/.local/share/waywallen/plasmoid-org.waywallen.kde.bak-20261125-210000");
-    assert!(!dir.contains("plasma/wallpapers"), "Plasma would still load a copy from there");
+    assert_eq!(
+        dir,
+        "/home/u/.local/share/waywallen/plasmoid-org.waywallen.kde.bak-20261125-210000"
+    );
+    assert!(
+        !dir.contains("plasma/wallpapers"),
+        "Plasma would still load a copy from there"
+    );
 }
 
 /// Texts of the packaged-plugin notices name the package and the versions; the
@@ -815,29 +1256,90 @@ fn package_notice_texts_and_buttons() {
         plugin_older: true,
     }
     .text();
-    assert!(t.contains("plasma-wallpaper-waywallen") && t.contains("0.3.3") && t.contains("0.6.1"), "{t}");
-    assert!(t.ends_with("Update the plasma-wallpaper-waywallen package."), "{t}");
+    assert!(
+        t.contains("plasma-wallpaper-waywallen") && t.contains("0.3.3") && t.contains("0.6.1"),
+        "{t}"
+    );
+    assert!(
+        t.ends_with("Update the plasma-wallpaper-waywallen package."),
+        "{t}"
+    );
     let pkg = || w::PACKAGE_NAME.to_string();
-    let t = w::PluginNotice::PackageInstalling { package: pkg(), stage: "Building".into() }.text();
-    assert!(t.contains("plasma-wallpaper-waywallen") && t.ends_with("Stage: Building"), "{t}");
-    assert!(!w::PluginNotice::PackageInstalling { package: pkg(), stage: String::new() }.text().contains("Stage"));
-    let t = w::PluginNotice::PackageMissing { package: pkg(), reason: "no AUR helper".into() }.text();
-    assert!(t.contains("plasma-wallpaper-waywallen") && t.ends_with("no AUR helper"), "{t}");
-    assert!(!w::PluginNotice::PackageMissing { package: pkg(), reason: String::new() }.text().is_empty());
-    let x11 = w::PluginNotice::PackageMissing { package: w::DISPLAY_MODULE_PACKAGE.into(), reason: "x".into() };
+    let t = w::PluginNotice::PackageInstalling {
+        package: pkg(),
+        stage: "Building".into(),
+    }
+    .text();
+    assert!(
+        t.contains("plasma-wallpaper-waywallen") && t.ends_with("Stage: Building"),
+        "{t}"
+    );
+    assert!(!w::PluginNotice::PackageInstalling {
+        package: pkg(),
+        stage: String::new()
+    }
+    .text()
+    .contains("Stage"));
+    let t = w::PluginNotice::PackageMissing {
+        package: pkg(),
+        reason: "no AUR helper".into(),
+    }
+    .text();
+    assert!(
+        t.contains("plasma-wallpaper-waywallen") && t.ends_with("no AUR helper"),
+        "{t}"
+    );
+    assert!(!w::PluginNotice::PackageMissing {
+        package: pkg(),
+        reason: String::new()
+    }
+    .text()
+    .is_empty());
+    let x11 = w::PluginNotice::PackageMissing {
+        package: w::DISPLAY_MODULE_PACKAGE.into(),
+        reason: "x".into(),
+    };
     assert!(x11.text().contains("waywallen-display"));
-    assert_eq!(x11.button_label(), None, "the banner button retries only the Plasma plugin package");
-    assert!(w::PluginNotice::ShadowsSystem.text().contains("plasma-wallpaper-waywallen"));
-    assert_eq!(w::PluginNotice::ShadowsSystem.button_label().as_deref(), Some("Use the Packaged Version"));
     assert_eq!(
-        w::PluginNotice::PackageMissing { package: pkg(), reason: String::new() }.button_label().as_deref(),
+        x11.button_label(),
+        None,
+        "the banner button retries only the Plasma plugin package"
+    );
+    assert!(w::PluginNotice::ShadowsSystem
+        .text()
+        .contains("plasma-wallpaper-waywallen"));
+    assert_eq!(
+        w::PluginNotice::ShadowsSystem.button_label().as_deref(),
+        Some("Use the Packaged Version")
+    );
+    assert_eq!(
+        w::PluginNotice::PackageMissing {
+            package: pkg(),
+            reason: String::new()
+        }
+        .button_label()
+        .as_deref(),
         Some("Install the Plugin Package")
     );
-    assert_eq!(w::PluginNotice::ForeignUnknown.button_label(), Some(w::install_rexon_version_label()));
-    assert_eq!(w::PluginNotice::PackageInstalling { package: pkg(), stage: String::new() }.button_label(), None);
     assert_eq!(
-        w::PluginNotice::SystemIncompatible { plugin_version: String::new(), daemon_version: String::new(), plugin_older: false }
-            .button_label(),
+        w::PluginNotice::ForeignUnknown.button_label(),
+        Some(w::install_rexon_version_label())
+    );
+    assert_eq!(
+        w::PluginNotice::PackageInstalling {
+            package: pkg(),
+            stage: String::new()
+        }
+        .button_label(),
+        None
+    );
+    assert_eq!(
+        w::PluginNotice::SystemIncompatible {
+            plugin_version: String::new(),
+            daemon_version: String::new(),
+            plugin_older: false
+        }
+        .button_label(),
         None,
         "nothing Rexon could install over a package"
     );
@@ -846,20 +1348,43 @@ fn package_notice_texts_and_buttons() {
 #[test]
 fn version_guard_cases_match_golden() {
     let g = golden();
-    let cases = g["version_guard_cases"].as_object().expect("раздел version_guard_cases");
-    assert!(cases.len() >= 15, "случаев сторожа подозрительно мало: {}", cases.len());
+    let cases = g["version_guard_cases"]
+        .as_object()
+        .expect("раздел version_guard_cases");
+    assert!(
+        cases.len() >= 15,
+        "случаев сторожа подозрительно мало: {}",
+        cases.len()
+    );
     for (name, case) in cases {
         let exp = &case["expected"];
         let plan = w::plan_plugin(&check_from(&case["input"]));
-        assert_eq!(plan.action.as_str(), exp["action"].as_str().unwrap(), "действие [{name}]: {}", plan.reason);
-        assert_eq!(plan.installed_version, opt_str(&exp["installed_version"]), "версия установленного [{name}]");
-        assert_eq!(plan.notice.as_ref().map(|n| n.kind()), exp["notice"].as_str(), "сообщение [{name}]");
+        assert_eq!(
+            plan.action.as_str(),
+            exp["action"].as_str().unwrap(),
+            "действие [{name}]: {}",
+            plan.reason
+        );
+        assert_eq!(
+            plan.installed_version,
+            opt_str(&exp["installed_version"]),
+            "версия установленного [{name}]"
+        );
+        assert_eq!(
+            plan.notice.as_ref().map(|n| n.kind()),
+            exp["notice"].as_str(),
+            "сообщение [{name}]"
+        );
         assert_eq!(
             plan.notice.as_ref().is_some_and(|n| n.offers_install()),
             exp["offers_install"].as_bool().unwrap(),
             "кнопка «Поставить версию Rexon» [{name}]"
         );
-        assert_eq!(plan.select, exp["select"].as_bool().unwrap(), "выбор на десктопах [{name}]");
+        assert_eq!(
+            plan.select,
+            exp["select"].as_bool().unwrap(),
+            "выбор на десктопах [{name}]"
+        );
         if let Some(older) = exp["bundle_older"].as_bool() {
             match &plan.notice {
                 Some(w::PluginNotice::BundleIncompatible { bundle_older, .. }) => {
@@ -891,7 +1416,10 @@ fn never_installs_older_over_newer() {
                 ..Default::default()
             };
             let plan = w::plan_plugin(&c);
-            assert!(!plan.action.installs(), "старое поверх нового: демон {daemon:?}, маркер {marker}");
+            assert!(
+                !plan.action.installs(),
+                "старое поверх нового: демон {daemon:?}, маркер {marker}"
+            );
         }
     }
 }
@@ -906,10 +1434,22 @@ fn protocol_tables_follow_upstream_tags() {
     assert_eq!(w::plugin_protocol("0.4.3"), Some(9));
     assert_eq!(w::plugin_protocol("0.4.4"), Some(9));
     assert_eq!(w::plugin_protocol("0.4.5"), Some(9));
-    assert_eq!(w::plugin_protocol("0.4.6"), Some(9), "v0.4.6 checked by the tag header");
+    assert_eq!(
+        w::plugin_protocol("0.4.6"),
+        Some(9),
+        "v0.4.6 checked by the tag header"
+    );
     assert_eq!(w::plugin_protocol("0.4.7"), Some(9));
-    assert_eq!(w::plugin_protocol("0.4.8"), Some(9), "v0.4.8 checked by the tag header");
-    assert_eq!(w::plugin_protocol("0.4.9"), None, "outside the checked table: no guessing");
+    assert_eq!(
+        w::plugin_protocol("0.4.8"),
+        Some(9),
+        "v0.4.8 checked by the tag header"
+    );
+    assert_eq!(
+        w::plugin_protocol("0.4.9"),
+        None,
+        "outside the checked table: no guessing"
+    );
     assert_eq!(w::daemon_protocols("0.4.3"), Some((9, 9)));
     assert_eq!(w::daemon_protocols("0.3.9"), Some((8, 8)));
     assert_eq!(w::daemon_protocols("0.4.4"), Some((9, 9)));
@@ -921,15 +1461,39 @@ fn protocol_tables_follow_upstream_tags() {
     assert_eq!(w::daemon_protocols("0.6.2"), Some((9, 9)));
     assert_eq!(w::daemon_protocols("0.6.3"), Some((9, 9)));
     assert_eq!(w::daemon_protocols("0.6.4"), None);
-    assert_eq!(w::compatible_with_daemon(Some("0.4.8"), Some("0.6.3")), Some(true));
-    assert_eq!(w::compatible_with_daemon(Some("0.4.5"), Some("0.6.1")), Some(true));
-    assert_eq!(w::compatible_with_daemon(Some("0.4.3"), Some("0.5.0")), Some(true));
-    assert_eq!(w::compatible_with_daemon(Some("0.4.5"), Some("0.6.0")), Some(true));
+    assert_eq!(
+        w::compatible_with_daemon(Some("0.4.8"), Some("0.6.3")),
+        Some(true)
+    );
+    assert_eq!(
+        w::compatible_with_daemon(Some("0.4.5"), Some("0.6.1")),
+        Some(true)
+    );
+    assert_eq!(
+        w::compatible_with_daemon(Some("0.4.3"), Some("0.5.0")),
+        Some(true)
+    );
+    assert_eq!(
+        w::compatible_with_daemon(Some("0.4.5"), Some("0.6.0")),
+        Some(true)
+    );
     assert_eq!(w::daemon_protocols("0.2.6"), None);
-    assert_eq!(w::compatible_with_daemon(Some("0.3.3"), Some("0.4.3")), Some(false));
-    assert_eq!(w::compatible_with_daemon(Some("0.4.0"), Some("0.4.3")), Some(true));
-    assert_eq!(w::compare_versions("0.4", "0.4.0"), Some(std::cmp::Ordering::Equal));
-    assert_eq!(w::compare_versions("0.10.0", "0.9.9"), Some(std::cmp::Ordering::Greater));
+    assert_eq!(
+        w::compatible_with_daemon(Some("0.3.3"), Some("0.4.3")),
+        Some(false)
+    );
+    assert_eq!(
+        w::compatible_with_daemon(Some("0.4.0"), Some("0.4.3")),
+        Some(true)
+    );
+    assert_eq!(
+        w::compare_versions("0.4", "0.4.0"),
+        Some(std::cmp::Ordering::Equal)
+    );
+    assert_eq!(
+        w::compare_versions("0.10.0", "0.9.9"),
+        Some(std::cmp::Ordering::Greater)
+    );
     assert_eq!(w::compare_versions("", "0.1"), None);
 }
 
@@ -954,7 +1518,10 @@ fn bundled_plugin_version_is_in_protocol_table() {
         "/../../data/kpackage/org.waywallen.kde/contents/ui/Plugin/WaywallenDisplayEmbed/libwaywallen-display-qml.so"
     );
     match std::fs::read(so_path) {
-        Ok(so) => assert_eq!(w::version_from_runtime_sha(&w::file_sha(&so)), Some(v.as_str())),
+        Ok(so) => assert_eq!(
+            w::version_from_runtime_sha(&w::file_sha(&so)),
+            Some(v.as_str())
+        ),
         Err(_) => eprintln!(
             "НЕ ПРОВЕРЕНО: плазмоид не распакован в дереве — \
              `cargo run -p rexon-core --bin vendor-check -- --выкачать`"
@@ -964,9 +1531,15 @@ fn bundled_plugin_version_is_in_protocol_table() {
 
 #[test]
 fn parse_vendor_version_cases() {
-    assert_eq!(w::parse_vendor_version("name = \"x\"\nversion     = \"0.4.0\"\n").as_deref(), Some("0.4.0"));
+    assert_eq!(
+        w::parse_vendor_version("name = \"x\"\nversion     = \"0.4.0\"\n").as_deref(),
+        Some("0.4.0")
+    );
     assert_eq!(w::parse_vendor_version("version = \"\"\n"), None);
-    assert_eq!(w::parse_vendor_version("note = \"\"\"\nversion = \"9\"\n\"\"\"\n"), None);
+    assert_eq!(
+        w::parse_vendor_version("note = \"\"\"\nversion = \"9\"\n\"\"\"\n"),
+        None
+    );
     assert_eq!(w::parse_vendor_version("не toml ["), None);
 }
 
@@ -980,7 +1553,10 @@ fn notice_texts_name_versions() {
         bundle_older: true,
     }
     .text();
-    assert!(t.contains("0.4.3") && t.contains("0.3.3") && t.contains("Update Rexon"), "{t}");
+    assert!(
+        t.contains("0.4.3") && t.contains("0.3.3") && t.contains("Update Rexon"),
+        "{t}"
+    );
     let t = w::PluginNotice::InstalledIncompatible {
         plugin_version: "0.4.0".into(),
         daemon_version: "0.3.9".into(),
@@ -988,14 +1564,20 @@ fn notice_texts_name_versions() {
         plugin_older: false,
     }
     .text();
-    assert!(t.contains("0.4.0") && t.contains("0.3.9") && t.ends_with("Update waywallen."), "{t}");
+    assert!(
+        t.contains("0.4.0") && t.contains("0.3.9") && t.ends_with("Update waywallen."),
+        "{t}"
+    );
     assert!(!w::PluginNotice::ForeignUnknown.text().is_empty());
     assert_eq!(w::install_rexon_version_label(), "Install Rexon's Version");
 }
 
 /// Every new guard string is translated into Russian and German.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po настоящим msgfmt"
+)]
 fn notice_texts_translated_ru_de() {
     rexon_core::i18n::set_language(Some(rexon_core::i18n::SOURCE_LANGUAGE));
     let msgids = [
@@ -1034,7 +1616,8 @@ fn notice_texts_translated_ru_de() {
         w::package_unsupported_reason(),
     ];
     for lang in rexon_core::i18n::parse_linguas(rexon_core::i18n::LINGUAS) {
-        let po = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../po/{lang}.po"));
+        let po =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../po/{lang}.po"));
         let out = std::env::temp_dir().join(format!("rexon-wkp-{lang}-{}.mo", std::process::id()));
         let status = std::process::Command::new("msgfmt")
             .arg("--check")
@@ -1048,7 +1631,10 @@ fn notice_texts_translated_ru_de() {
         let _ = std::fs::remove_file(&out);
         for msgid in &msgids {
             let got = catalog.get(None, msgid);
-            assert!(got.is_some_and(|s| !s.is_empty()), "{lang}: нет перевода «{msgid}»");
+            assert!(
+                got.is_some_and(|s| !s.is_empty()),
+                "{lang}: нет перевода «{msgid}»"
+            );
         }
     }
 }
@@ -1060,7 +1646,9 @@ fn display_item_found_next_to_runtime() {
     let so = "/usr/lib/rexon/rexon/kpackage/org.waywallen.kde/contents/ui/Plugin/WaywallenDisplayEmbed/libwaywallen-display-qml.so";
     assert_eq!(
         w::display_item_qml_of(so).as_deref(),
-        Some("/usr/lib/rexon/rexon/kpackage/org.waywallen.kde/contents/ui/Plugin/PluginDisplay.qml")
+        Some(
+            "/usr/lib/rexon/rexon/kpackage/org.waywallen.kde/contents/ui/Plugin/PluginDisplay.qml"
+        )
     );
     assert_eq!(
         w::display_package_candidates(Some("/usr/lib/rexon/rexon"), "/home/u"),
@@ -1089,7 +1677,10 @@ fn no_displays_hint_explains_missing_output() {
     rexon_core::i18n::set_language(Some(rexon_core::i18n::SOURCE_LANGUAGE));
     assert!(!w::no_displays_hint_in(DisplaySetup::None, B::ShellExtension).is_empty());
     assert!(!w::no_displays_hint_in(DisplaySetup::None, B::Unsupported).is_empty());
-    assert!(w::no_displays_hint_in(DisplaySetup::None, B::DaemonLayerShell).is_empty(), "дисплей даёт движок");
+    assert!(
+        w::no_displays_hint_in(DisplaySetup::None, B::DaemonLayerShell).is_empty(),
+        "дисплей даёт движок"
+    );
     assert_eq!(
         w::no_displays_hint_in(DisplaySetup::RexonHost, B::ShellExtension),
         w::no_displays_hint(DisplaySetup::RexonHost),
@@ -1109,7 +1700,10 @@ fn display_item_prefers_packaged_module_with_fallback() {
     assert_eq!(dirs.iter().filter(|d| *d == "/usr/lib/qt6/qml").count(), 1);
 
     let wrapper = w::system_display_wrapper_path("/run/user/1000", "/home/u");
-    assert_eq!(wrapper.as_deref(), Some("/run/user/1000/rexon-waywallen-display.qml"));
+    assert_eq!(
+        wrapper.as_deref(),
+        Some("/run/user/1000/rexon-waywallen-display.qml")
+    );
     assert_eq!(
         w::system_display_wrapper_path("", "/home/u").as_deref(),
         Some("/home/u/.cache/rexon/rexon-waywallen-display.qml")
@@ -1117,18 +1711,24 @@ fn display_item_prefers_packaged_module_with_fallback() {
     assert_eq!(w::system_display_wrapper_path("", ""), None);
     assert!(w::SYSTEM_DISPLAY_WRAPPER_QML.contains("import Waywallen.Display as WW"));
 
-    let bundled = "/usr/lib/rexon/rexon/kpackage/org.waywallen.kde/contents/ui/Plugin/PluginDisplay.qml".to_string();
+    let bundled =
+        "/usr/lib/rexon/rexon/kpackage/org.waywallen.kde/contents/ui/Plugin/PluginDisplay.qml"
+            .to_string();
     let plasmoids = vec![bundled.clone()];
     let module_qmldir = "/usr/lib/qt6/qml/Waywallen/Display/qmldir";
     let with_module = |p: &str| p == module_qmldir || p == bundled;
     let without_module = |p: &str| p == bundled;
     assert_eq!(
         w::pick_display_item(&dirs, wrapper.as_deref(), &plasmoids, &with_module),
-        Some(w::DisplayItemSource::SystemModule { wrapper: wrapper.clone().unwrap() })
+        Some(w::DisplayItemSource::SystemModule {
+            wrapper: wrapper.clone().unwrap()
+        })
     );
     assert_eq!(
         w::pick_display_item(&dirs, wrapper.as_deref(), &plasmoids, &without_module),
-        Some(w::DisplayItemSource::Plasmoid { qml: bundled.clone() }),
+        Some(w::DisplayItemSource::Plasmoid {
+            qml: bundled.clone()
+        }),
         "no packaged module: the bundled plasmoid"
     );
     assert_eq!(
@@ -1136,7 +1736,10 @@ fn display_item_prefers_packaged_module_with_fallback() {
         Some(bundled.clone()),
         "nowhere to write the wrapper: the plasmoid"
     );
-    assert_eq!(w::pick_display_item(&dirs, wrapper.as_deref(), &[], &|_| false), None);
+    assert_eq!(
+        w::pick_display_item(&dirs, wrapper.as_deref(), &[], &|_| false),
+        None
+    );
 }
 
 /// Packaged plugin: where it is looked for and how pacman's answer is read.
@@ -1151,7 +1754,10 @@ fn system_install_dirs_follow_xdg_data_dirs() {
         "empty XDG_DATA_DIRS: the specification's default"
     );
     assert_eq!(
-        w::system_install_dirs("/home/u/.local/share:/opt/kde/share/:relative:/opt/kde/share", "/home/u"),
+        w::system_install_dirs(
+            "/home/u/.local/share:/opt/kde/share/:relative:/opt/kde/share",
+            "/home/u"
+        ),
         vec!["/opt/kde/share/plasma/wallpapers/org.waywallen.kde".to_string()],
         "the user's own copy is not the package; relative and repeated entries are skipped"
     );
@@ -1160,19 +1766,39 @@ fn system_install_dirs_follow_xdg_data_dirs() {
 #[test]
 fn pacman_owner_is_parsed() {
     let file = "/usr/share/plasma/wallpapers/org.waywallen.kde/metadata.json";
-    assert_eq!(w::pacman_owner_argv("/usr/bin/pacman", file), vec!["/usr/bin/pacman", "-Qo", file]);
     assert_eq!(
-        w::parse_pacman_owner(&format!("{file} is owned by plasma-wallpaper-waywallen 0.4.6-1\n")),
-        Some(("plasma-wallpaper-waywallen".to_string(), "0.4.6".to_string()))
+        w::pacman_owner_argv("/usr/bin/pacman", file),
+        vec!["/usr/bin/pacman", "-Qo", file]
     );
     assert_eq!(
-        w::parse_pacman_owner(&format!("{file} is owned by plasma-wallpaper-waywallen-git 1:0.4.6.r3.g1234abc-2")),
-        Some(("plasma-wallpaper-waywallen-git".to_string(), "0.4.6.r3.g1234abc".to_string())),
+        w::parse_pacman_owner(&format!(
+            "{file} is owned by plasma-wallpaper-waywallen 0.4.6-1\n"
+        )),
+        Some((
+            "plasma-wallpaper-waywallen".to_string(),
+            "0.4.6".to_string()
+        ))
+    );
+    assert_eq!(
+        w::parse_pacman_owner(&format!(
+            "{file} is owned by plasma-wallpaper-waywallen-git 1:0.4.6.r3.g1234abc-2"
+        )),
+        Some((
+            "plasma-wallpaper-waywallen-git".to_string(),
+            "0.4.6.r3.g1234abc".to_string()
+        )),
         "epoch and pkgrel are stripped"
     );
-    assert_eq!(w::parse_pacman_owner(&format!("error: No package owns {file}")), None);
+    assert_eq!(
+        w::parse_pacman_owner(&format!("error: No package owns {file}")),
+        None
+    );
     assert_eq!(w::parse_pacman_owner(""), None);
-    assert_eq!(w::parse_pacman_owner(&format!("{file} is owned by lonely")), None, "no version");
+    assert_eq!(
+        w::parse_pacman_owner(&format!("{file} is owned by lonely")),
+        None,
+        "no version"
+    );
     assert_eq!(w::upstream_version("0.4.6"), Some("0.4.6".to_string()));
     assert_eq!(w::upstream_version(" "), None);
 }

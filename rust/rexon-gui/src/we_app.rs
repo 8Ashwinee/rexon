@@ -161,6 +161,23 @@ pub mod qobject {
         /// (X11) — patch 0010; empty means not our case.
         #[qproperty(QString, no_displays_hint, cxx_name = "noDisplaysHint",
                     READ = no_displays_hint, CONSTANT)]
+        /// The original has no such members: the tab says that it is waywallen
+        /// built into Rexon — the line under the logo in the rail
+        /// (`qml_ui/PageHost.qml`) and the frame around the vendor «About» page
+        /// (`qml_ui/AboutWaywallenPage.qml`): the note, the «Report a Rexon bug»
+        /// button and its address (empty — no tracker, no button). Translated
+        /// by the Rexon catalogue (`rexon_core::we_util`).
+        // They follow the tab's own language switch (`setUiLanguage`), which
+        // changes the vendored pages at once while Rexon's catalog stays until
+        // a restart — hence NOTIFY on the language signal, not CONSTANT.
+        #[qproperty(QString, host_badge, cxx_name = "hostBadge", READ = host_badge,
+                    NOTIFY = ui_language_changed)]
+        #[qproperty(QString, host_about_note, cxx_name = "hostAboutNote",
+                    READ = host_about_note, NOTIFY = ui_language_changed)]
+        #[qproperty(QString, rexon_issues_label, cxx_name = "rexonIssuesLabel",
+                    READ = rexon_issues_label, NOTIFY = ui_language_changed)]
+        #[qproperty(QString, rexon_issues_url, cxx_name = "rexonIssuesUrl",
+                    READ = rexon_issues_url, CONSTANT)]
         type App = super::AppRust;
     }
 
@@ -219,6 +236,14 @@ pub mod qobject {
         fn play_without_displays(self: &App) -> bool;
         #[cxx_name = "noDisplaysHint"]
         fn no_displays_hint(self: &App) -> QString;
+        #[cxx_name = "hostBadge"]
+        fn host_badge(self: &App) -> QString;
+        #[cxx_name = "hostAboutNote"]
+        fn host_about_note(self: &App) -> QString;
+        #[cxx_name = "rexonIssuesLabel"]
+        fn rexon_issues_label(self: &App) -> QString;
+        #[cxx_name = "rexonIssuesUrl"]
+        fn rexon_issues_url(self: &App) -> QString;
         #[cxx_name = "availableUiLanguages"]
         fn available_ui_languages(self: &App) -> QList_QVariant;
 
@@ -568,10 +593,7 @@ fn apply_ui_language(codes: &[String], module_dir: &str, rexon_language: &str) -
 /// `languages[i].code` and `languages[i].label`.
 fn language_entry(code: &str, label: &QString) -> QVariant {
     let mut map = QMap::<QMapPair_QString_QVariant>::default();
-    map.insert(
-        QString::from("code"),
-        QVariant::from(&QString::from(code)),
-    );
+    map.insert(QString::from("code"), QVariant::from(&QString::from(code)));
     map.insert(QString::from("label"), QVariant::from(label));
     QVariant::from(&map)
 }
@@ -687,7 +709,11 @@ impl qobject::App {
         rexon_core::log_info!(
             "wallpaper-tab",
             "видеокарты от демона: {count}, список {}",
-            if changed { "новый" } else { "прежний" }
+            if changed {
+                "новый"
+            } else {
+                "прежний"
+            }
         );
         if changed {
             // The previous card objects are removed — the icons on live pages must
@@ -703,7 +729,10 @@ impl qobject::App {
     fn open_external_link(&self, link: &QString) -> bool {
         let link = link.to_string();
         if !rexon_core::we_util::external_link_allowed(&link) {
-            rexon_core::log_warn!("we-app", "ignoring external link with unsupported scheme: {link}");
+            rexon_core::log_warn!(
+                "we-app",
+                "ignoring external link with unsupported scheme: {link}"
+            );
             return false;
         }
         crate::appearance_actions::qobject::open_url_external(&QString::from(link.trim()))
@@ -712,13 +741,17 @@ impl qobject::App {
     /// The decision is the core's; the session does not change while running
     /// (`CONSTANT`).
     fn apply_without_displays(&self) -> bool {
-        rexon_core::waywallen_kde_plugin::apply_without_displays(we_socket::display_setup().rexon_brings_display())
+        rexon_core::waywallen_kde_plugin::apply_without_displays(
+            we_socket::display_setup().rexon_brings_display(),
+        )
     }
 
     /// The decision is the core's, the same `apply_gate` as the transport's
     /// (`CONSTANT`).
     fn play_without_displays(&self) -> bool {
-        rexon_core::waywallen_kde_plugin::play_without_displays(we_socket::display_setup().rexon_brings_display())
+        rexon_core::waywallen_kde_plugin::play_without_displays(
+            we_socket::display_setup().rexon_brings_display(),
+        )
     }
 
     fn no_displays_hint(&self) -> QString {
@@ -726,6 +759,25 @@ impl qobject::App {
             we_socket::display_setup(),
             we_socket::session_backend(),
         ))
+    }
+
+    fn host_badge(&self) -> QString {
+        let [badge, _, _] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        QString::from(&badge)
+    }
+
+    fn host_about_note(&self) -> QString {
+        let [_, note, _] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        QString::from(&note)
+    }
+
+    fn rexon_issues_label(&self) -> QString {
+        let [_, _, label] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        QString::from(&label)
+    }
+
+    fn rexon_issues_url(&self) -> QString {
+        QString::from(&rexon_core::we_util::rexon_issues_url())
     }
 
     fn ui_language(&self) -> QString {
@@ -765,10 +817,16 @@ impl qobject::App {
             return false;
         }
         let saved = rexon_core::settings::SettingsManager::new().and_then(|mut m| {
-            m.set(rexon_core::i18n::SETTINGS_KEY, serde_json::Value::from(wanted.as_str()))
+            m.set(
+                rexon_core::i18n::SETTINGS_KEY,
+                serde_json::Value::from(wanted.as_str()),
+            )
         });
         if let Err(e) = saved {
-            rexon_core::log_warn!("lang", "язык из вкладки обоев не сохранён в настройки Rexon: {e}");
+            rexon_core::log_warn!(
+                "lang",
+                "язык из вкладки обоев не сохранён в настройки Rexon: {e}"
+            );
             return false;
         }
         self.as_mut().rust_mut().ui_language = wanted;
@@ -852,7 +910,9 @@ impl qobject::App {
             return;
         };
         if let Some(pb::event::Payload::WallpaperPresentationSnapshot(snapshot)) = event.payload {
-            let ids = manager.as_mut().replace_snapshot(snapshot.presentations, displays_ref);
+            let ids = manager
+                .as_mut()
+                .replace_snapshot(snapshot.presentations, displays_ref);
             self.request_presentation_wallpapers(ids);
         } else if manager.has_presentations() {
             manager.rebuild_rows(displays_ref);

@@ -66,9 +66,9 @@
 //!    PID alone — clean exit, SIGTERM to the whole cgroup — `status=7/BUS`
 //!    (reproduced 2026-08-22).
 
-use std::collections::HashMap;
-use serde::Serialize;
 use prost::Message;
+use serde::Serialize;
+use std::collections::HashMap;
 
 use crate::proto::control as pb;
 use crate::waywallen_client::{DbusValue, WaywallenIo};
@@ -151,12 +151,18 @@ pub const PLUGIN_FLAG: &str = "--plugin";
 
 /// Engine AppImage from the package bundle.
 pub fn engine_appimage_path(engine_dir: &str) -> String {
-    format!("{}/{ENGINE_APPIMAGE_NAME}", engine_dir.trim_end_matches('/'))
+    format!(
+        "{}/{ENGINE_APPIMAGE_NAME}",
+        engine_dir.trim_end_matches('/')
+    )
 }
 
 /// Bundle plugins directory (`<engine dir>/plugins`).
 pub fn engine_plugins_path(engine_dir: &str) -> String {
-    format!("{}/{ENGINE_PLUGINS_SUBDIR}", engine_dir.trim_end_matches('/'))
+    format!(
+        "{}/{ENGINE_PLUGINS_SUBDIR}",
+        engine_dir.trim_end_matches('/')
+    )
 }
 
 // ── Engine from distribution packages (since 30.10.2026) ────────────────────
@@ -273,7 +279,12 @@ pub fn layout_of<'a>(layouts: &'a [EngineLayout], binary: &str) -> Option<&'a En
 pub fn daemon_own_engine_dir(resolved: &str) -> Option<String> {
     let p = std::path::Path::new(resolved);
     let prefix = p.parent()?.parent()?;
-    Some(prefix.join("share/waywallen").to_string_lossy().into_owned())
+    Some(
+        prefix
+            .join("share/waywallen")
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 /// Which directory to pass to the daemon with the `--plugin` flag.
@@ -413,7 +424,11 @@ pub fn active_plugins_from_frame(frame_bytes: &[u8]) -> Option<Vec<PluginCopy>> 
     Some(
         list.plugins
             .into_iter()
-            .map(|p| PluginCopy { id: p.id, name: p.name, version: p.version })
+            .map(|p| PluginCopy {
+                id: p.id,
+                name: p.name,
+                version: p.version,
+            })
             .collect(),
     )
 }
@@ -449,7 +464,11 @@ pub fn stale_bundled_plugins(bundled: &[PluginCopy], active: &[PluginCopy]) -> V
                 || active_plugin_source(&b.version, &active_version) == PluginSource::Bundled;
             behind.then(|| StalePlugin {
                 id: b.id.clone(),
-                name: if b.name.is_empty() { b.id.clone() } else { b.name.clone() },
+                name: if b.name.is_empty() {
+                    b.id.clone()
+                } else {
+                    b.name.clone()
+                },
                 bundled_version: b.version.clone(),
                 active_version,
             })
@@ -468,7 +487,11 @@ pub fn stale_plugins_key(stale: &[StalePlugin]) -> String {
     stale
         .iter()
         .map(|s| {
-            let active = if s.active_version.is_empty() { "нет" } else { s.active_version.as_str() };
+            let active = if s.active_version.is_empty() {
+                "нет"
+            } else {
+                s.active_version.as_str()
+            };
             format!("{}={active}→{}", s.id, s.bundled_version)
         })
         .collect::<Vec<_>>()
@@ -481,7 +504,10 @@ pub enum PluginRefresh {
     /// The daemon holds what it should.
     Fine,
     /// Restart the daemon; remember `key` ([`stale_plugins_key`]).
-    Restart { key: String, stale: Vec<StalePlugin> },
+    Restart {
+        key: String,
+        stale: Vec<StalePlugin>,
+    },
     /// A restart for exactly this was already done — it did not help. We do not
     /// touch it a second time: restarting in a loop would kill the wallpaper
     /// every few seconds.
@@ -533,7 +559,12 @@ pub fn engine_refresh_key(live: &str, on_disk: &str) -> String {
 /// a build suffix on one of the sources (`0.5.0-x86_64`) is no reason. If the
 /// version cannot be learned on either side — do not touch: a blind restart
 /// would kill the wallpaper for nothing.
-pub fn engine_refresh_decision(runs_bundled: bool, live: &str, on_disk: &str, tried_key: Option<&str>) -> EngineRefresh {
+pub fn engine_refresh_decision(
+    runs_bundled: bool,
+    live: &str,
+    on_disk: &str,
+    tried_key: Option<&str>,
+) -> EngineRefresh {
     let live = crate::engine_update::parse_binary_version(live);
     let on_disk = crate::engine_update::parse_binary_version(on_disk);
     if !runs_bundled || live.is_empty() || on_disk.is_empty() || live == on_disk {
@@ -626,7 +657,10 @@ pub fn plugin_refresh_body_for(kind: EngineKind, stale: &[StalePlugin]) -> Strin
         lines.push(if s.active_version.is_empty() {
             crate::i18n::trf("%1 %2 (was not loaded)", &[&s.name, &s.bundled_version])
         } else {
-            crate::i18n::trf("%1 %2 instead of %3", &[&s.name, &s.bundled_version, &s.active_version])
+            crate::i18n::trf(
+                "%1 %2 instead of %3",
+                &[&s.name, &s.bundled_version, &s.active_version],
+            )
         });
     }
     lines.join("\n")
@@ -674,31 +708,49 @@ pub const ENGINE_WATCH_QUERY_MS: i32 = 5000;
 /// A daemon outside the engine directory (distribution packages:
 /// `/usr/bin/waywallen`) is a separate target: its directory, only the
 /// daemon's name.
-pub fn engine_watch_targets(layout: &EngineLayout, plugin_dirs: &[String]) -> Vec<crate::fs_watch::WatchTarget> {
+pub fn engine_watch_targets(
+    layout: &EngineLayout,
+    plugin_dirs: &[String],
+) -> Vec<crate::fs_watch::WatchTarget> {
     use crate::fs_watch::WatchTarget;
     let engine = layout.dir.trim_end_matches('/');
     let plugins = engine_plugins_path(engine);
     let mut out = Vec::new();
     if let Some((parent, name)) = engine.rsplit_once('/') {
         if !parent.is_empty() && !name.is_empty() {
-            out.push(WatchTarget { dir: parent.to_string(), names: vec![name.to_string()] });
+            out.push(WatchTarget {
+                dir: parent.to_string(),
+                names: vec![name.to_string()],
+            });
         }
     }
     let mut names = vec![ENGINE_PLUGINS_SUBDIR.to_string()];
     match layout.daemon.rsplit_once('/') {
         Some((dir, name)) if dir == engine => names.push(name.to_string()),
         Some((dir, name)) if !dir.is_empty() && !name.is_empty() => {
-            out.push(WatchTarget { dir: dir.to_string(), names: vec![name.to_string()] });
+            out.push(WatchTarget {
+                dir: dir.to_string(),
+                names: vec![name.to_string()],
+            });
         }
         _ => {}
     }
-    out.push(WatchTarget { dir: engine.to_string(), names });
-    out.push(WatchTarget { dir: plugins.clone(), names: Vec::new() });
+    out.push(WatchTarget {
+        dir: engine.to_string(),
+        names,
+    });
+    out.push(WatchTarget {
+        dir: plugins.clone(),
+        names: Vec::new(),
+    });
     for d in plugin_dirs {
         if d.is_empty() || d.contains('/') {
             continue;
         }
-        out.push(WatchTarget { dir: format!("{plugins}/{d}"), names: vec!["plugin.toml".to_string()] });
+        out.push(WatchTarget {
+            dir: format!("{plugins}/{d}"),
+            names: vec!["plugin.toml".to_string()],
+        });
     }
     out
 }
@@ -753,10 +805,7 @@ pub fn expanduser(path: &str, home: &str) -> String {
 ///   6. known fallback paths ([`DAEMON_FALLBACKS`]).
 ///
 /// ⚠️ The order between 2–3 and 4 is not final: see [`find_daemon_binary_in`].
-pub fn daemon_binary_candidates(
-    rexon_pkg_dir: &str,
-    home: &str,
-) -> Vec<DaemonCandidate> {
+pub fn daemon_binary_candidates(rexon_pkg_dir: &str, home: &str) -> Vec<DaemonCandidate> {
     daemon_binary_candidates_in(rexon_pkg_dir, home, ENGINE_DIR)
 }
 
@@ -793,7 +842,11 @@ pub fn daemon_binary_candidates_for(
         .iter()
         .map(|name| DaemonCandidate::File(format!("{pkg}/vendor/{name}")))
         .collect();
-    out.extend(layouts.iter().map(|l| DaemonCandidate::File(l.daemon.clone())));
+    out.extend(
+        layouts
+            .iter()
+            .map(|l| DaemonCandidate::File(l.daemon.clone())),
+    );
     out.push(DaemonCandidate::File(managed_appimage_path(home)));
     out.push(DaemonCandidate::PathLookup("waywallen".to_string()));
     out.extend(
@@ -1031,10 +1084,7 @@ pub fn autostart_unit_path(xdg_config_home: Option<&str>, home: &str) -> String 
 }
 
 /// Path of the XDG autostart `.desktop`.
-pub fn autostart_desktop_path(
-    xdg_config_home: Option<&str>,
-    home: &str,
-) -> String {
+pub fn autostart_desktop_path(xdg_config_home: Option<&str>, home: &str) -> String {
     let cfg = config_home(xdg_config_home, home);
     format!("{cfg}/autostart/{AUTOSTART_DESKTOP}")
 }
@@ -1048,10 +1098,7 @@ pub fn systemd_runtime_dir(uid: u32) -> String {
 /// Whether a live systemd user manager exists (otherwise — the XDG fallback).
 /// Observations: `shutil.which("systemctl") is not None` and the presence of
 /// [`systemd_runtime_dir`].
-pub fn systemd_user_available(
-    systemctl_present: bool,
-    runtime_dir_exists: bool,
-) -> bool {
+pub fn systemd_user_available(systemctl_present: bool, runtime_dir_exists: bool) -> bool {
     systemctl_present && runtime_dir_exists
 }
 
@@ -1111,10 +1158,7 @@ pub fn autostart_disable_argv() -> Vec<String> {
 /// stdout) or `None` if systemd is unavailable or the call failed (in Python —
 /// a caught `OSError`/`SubprocessError`). `desktop_exists` — whether the XDG
 /// autostart `.desktop` exists.
-pub fn autostart_enabled(
-    is_enabled: Option<(i32, &str)>,
-    desktop_exists: bool,
-) -> bool {
+pub fn autostart_enabled(is_enabled: Option<(i32, &str)>, desktop_exists: bool) -> bool {
     if let Some((code, stdout)) = is_enabled {
         if code == 0 && stdout.trim() == "enabled" {
             return true;
@@ -1180,7 +1224,11 @@ pub enum EnablePlan {
         message: String,
     },
     /// Fallback for systems without systemd.
-    Xdg { desktop_path: String, desktop_content: String, message: String },
+    Xdg {
+        desktop_path: String,
+        desktop_content: String,
+        message: String,
+    },
 }
 
 /// Build an [`EnablePlan`]. `binary` — result of [`find_daemon_binary`]
@@ -1204,7 +1252,9 @@ pub fn enable_plan_with(
 ) -> EnablePlan {
     let Some(binary) = binary else {
         return EnablePlan::NoBinary {
-            message: crate::i18n::tr("The waywallen engine was not found — autostart is not set up."),
+            message: crate::i18n::tr(
+                "The waywallen engine was not found — autostart is not set up.",
+            ),
         };
     };
     if systemd_available {
@@ -1415,15 +1465,17 @@ pub fn probe<IO: WaywallenIo>(io: &mut IO) -> DaemonStatus {
         running: true,
         ws_port: ws_port.py_int().unwrap_or(0),
         version: str_or_empty(io.get_property("Version")),
-        current_wallpaper_id: str_or_empty(
-            io.get_property("CurrentWallpaperId"),
-        ),
+        current_wallpaper_id: str_or_empty(io.get_property("CurrentWallpaperId")),
     }
 }
 
 /// Port of `str(value or "")`.
 fn str_or_empty(v: DbusValue) -> String {
-    if v.is_truthy() { v.py_str() } else { String::new() }
+    if v.is_truthy() {
+        v.py_str()
+    } else {
+        String::new()
+    }
 }
 
 /// argv of the detached daemon launch: `(program, args)`. The daemon must
@@ -1538,10 +1590,7 @@ impl EnsureAction {
 ///
 /// The daemon counts as alive when `running && ws_port != 0` — like
 /// `st.running and st.ws_port` in Python.
-pub fn ensure_running_decision(
-    status: &DaemonStatus,
-    binary: Option<&str>,
-) -> EnsureAction {
+pub fn ensure_running_decision(status: &DaemonStatus, binary: Option<&str>) -> EnsureAction {
     ensure_running_decision_with(status, binary, None)
 }
 
@@ -1552,10 +1601,14 @@ pub fn ensure_running_decision_with(
     plugin_root: Option<&str>,
 ) -> EnsureAction {
     if status.running && status.ws_port != 0 {
-        return EnsureAction::Ready { status: status.clone() };
+        return EnsureAction::Ready {
+            status: status.clone(),
+        };
     }
     match binary {
-        None => EnsureAction::NoBinary { message: daemon_not_found_message() },
+        None => EnsureAction::NoBinary {
+            message: daemon_not_found_message(),
+        },
         Some(bin) => {
             let (program, args) = daemon_launch_argv_with(bin, plugin_root);
             EnsureAction::Launch {
@@ -1589,10 +1642,19 @@ pub fn ensure_running_decision_service(
         // Session variables go to the manager before the start (like the
         // compositors' autostart line): without `WAYLAND_DISPLAY` the service's
         // daemon has nothing to connect to, if the session did not pass them itself.
-        EnsureAction::Launch { polls_left, poll_interval_ms, .. } if service => {
+        EnsureAction::Launch {
+            polls_left,
+            poll_interval_ms,
+            ..
+        } if service => {
             let mut argv = autostart_unit_start_argv();
             let program = argv.remove(0);
-            EnsureAction::Launch { program, args: argv, polls_left, poll_interval_ms }
+            EnsureAction::Launch {
+                program,
+                args: argv,
+                polls_left,
+                poll_interval_ms,
+            }
         }
         other => other,
     }
@@ -1613,11 +1675,15 @@ pub enum PollAction {
 /// Port of `DaemonControl._poll_once`.
 pub fn poll_decision(status: &DaemonStatus, polls_left: i64) -> PollAction {
     if status.running && status.ws_port != 0 {
-        return PollAction::Ready { status: status.clone() };
+        return PollAction::Ready {
+            status: status.clone(),
+        };
     }
     let left = polls_left - 1;
     if left <= 0 {
-        return PollAction::Timeout { message: daemon_poll_timeout_message() };
+        return PollAction::Timeout {
+            message: daemon_poll_timeout_message(),
+        };
     }
     PollAction::Continue { polls_left: left }
 }
@@ -1704,7 +1770,10 @@ impl StartWatch {
     /// away, and until the unit has moved to «activating», «dead» does not mean
     /// «died».
     pub fn new(started: bool) -> Self {
-        Self { seen_alive: started, ..Self::default() }
+        Self {
+            seen_alive: started,
+            ..Self::default()
+        }
     }
 
     /// How long we have been waiting already, ms.
@@ -1714,9 +1783,16 @@ impl StartWatch {
 
     /// Next tick: `status` — the bus, `life` — the process's signs of life
     /// (`None` — could not be learned), `step_ms` — the step since the last tick.
-    pub fn tick(&mut self, status: &DaemonStatus, life: Option<EngineLife>, step_ms: u64) -> StartStep {
+    pub fn tick(
+        &mut self,
+        status: &DaemonStatus,
+        life: Option<EngineLife>,
+        step_ms: u64,
+    ) -> StartStep {
         if status.running && status.ws_port != 0 {
-            return StartStep::Ready { status: status.clone() };
+            return StartStep::Ready {
+                status: status.clone(),
+            };
         }
         self.elapsed_ms = self.elapsed_ms.saturating_add(step_ms);
         match life {
@@ -1733,7 +1809,9 @@ impl StartWatch {
                     }
                 } else {
                     if self.seen_alive || restarted || self.elapsed_ms >= START_QUIET_MS {
-                        return StartStep::Failed { message: daemon_exited_message() };
+                        return StartStep::Failed {
+                            message: daemon_exited_message(),
+                        };
                     }
                     self.idle_ms = self.idle_ms.saturating_add(step_ms);
                 }
@@ -1742,12 +1820,18 @@ impl StartWatch {
         }
         let secs = self.elapsed_ms / 1000;
         if self.elapsed_ms >= START_HARD_LIMIT_MS {
-            return StartStep::Failed { message: daemon_start_timeout_message(secs, false) };
+            return StartStep::Failed {
+                message: daemon_start_timeout_message(secs, false),
+            };
         }
         if self.elapsed_ms >= START_QUIET_MS && self.idle_ms >= START_STALL_MS {
-            return StartStep::Failed { message: daemon_start_timeout_message(secs, true) };
+            return StartStep::Failed {
+                message: daemon_start_timeout_message(secs, true),
+            };
         }
-        StartStep::Wait { slow: self.elapsed_ms >= START_QUIET_MS }
+        StartStep::Wait {
+            slow: self.elapsed_ms >= START_QUIET_MS,
+        }
     }
 }
 
@@ -1806,7 +1890,11 @@ pub fn daemon_output_log_path(log_dir: &str) -> String {
 
 /// The last `max` non-empty lines of text (without trailing whitespace).
 pub fn text_tail(text: &str, max: usize) -> Vec<String> {
-    let lines: Vec<&str> = text.lines().map(str::trim_end).filter(|l| !l.is_empty()).collect();
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim_end)
+        .filter(|l| !l.is_empty())
+        .collect();
     let from = lines.len().saturating_sub(max);
     lines[from..].iter().map(|l| l.to_string()).collect()
 }
@@ -1877,14 +1965,23 @@ pub fn daemon_exit_report(
     match owner {
         None => out.push("имя шины демона: узнать не удалось".to_string()),
         Some(BusNameOwner::Free) => out.push("имя шины демона свободно".to_string()),
-        Some(BusNameOwner::Process { pid: owner_pid, cmdline }) => {
-            let who = if cmdline.is_empty() { "?" } else { cmdline.as_str() };
+        Some(BusNameOwner::Process {
+            pid: owner_pid,
+            cmdline,
+        }) => {
+            let who = if cmdline.is_empty() {
+                "?"
+            } else {
+                cmdline.as_str()
+            };
             let note = if *owner_pid != pid && exit == EngineExit::Code(0) {
                 " — похоже, движок уже поднимал другой процесс, а наш уступил ему имя"
             } else {
                 ""
             };
-            out.push(format!("имя шины демона держит pid {owner_pid} ({who}){note}"));
+            out.push(format!(
+                "имя шины демона держит pid {owner_pid} ({who}){note}"
+            ));
         }
     }
     if tail.is_empty() {
@@ -1959,12 +2056,18 @@ pub fn tree_life(root: u32, entries: &[ProcEntry]) -> EngineLife {
         }
         i += 1;
     }
-    EngineLife { alive, activity, restarts: 0 }
+    EngineLife {
+        alive,
+        activity,
+        restarts: 0,
+    }
 }
 
 /// Collect the user's processes from `/proc` (one's own `io` is readable without privileges).
 pub fn read_proc_entries() -> Vec<ProcEntry> {
-    let Ok(dir) = std::fs::read_dir("/proc") else { return Vec::new() };
+    let Ok(dir) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
     dir.flatten()
         .filter_map(|entry| {
             let name = entry.file_name();
@@ -1974,7 +2077,12 @@ pub fn read_proc_entries() -> Vec<ProcEntry> {
             let io = std::fs::read_to_string(format!("/proc/{pid}/io"))
                 .map(|t| parse_proc_io(&t))
                 .unwrap_or(0);
-            Some(ProcEntry { pid, ppid, state, activity: cpu.saturating_add(io) })
+            Some(ProcEntry {
+                pid,
+                ppid,
+                state,
+                activity: cpu.saturating_add(io),
+            })
         })
         .collect()
 }
@@ -2006,7 +2114,9 @@ pub fn parse_engine_unit_show(stdout: &str) -> Option<(bool, u32, u32)> {
     let mut pid = 0;
     let mut restarts = 0;
     for line in stdout.lines() {
-        let Some((key, value)) = line.split_once('=') else { continue };
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
         let value = value.trim();
         match key.trim() {
             "ActiveState" => state = Some(value.to_string()),
@@ -2024,8 +2134,16 @@ pub fn parse_engine_unit_show(stdout: &str) -> Option<(bool, u32, u32)> {
 /// of its main process tree. `unit_show` — output of [`engine_unit_show_argv`].
 pub fn service_life(unit_show: &str, entries: &[ProcEntry]) -> Option<EngineLife> {
     let (alive, pid, restarts) = parse_engine_unit_show(unit_show)?;
-    let activity = if pid != 0 { tree_life(pid, entries).activity } else { 0 };
-    Some(EngineLife { alive, activity, restarts })
+    let activity = if pid != 0 {
+        tree_life(pid, entries).activity
+    } else {
+        0
+    };
+    Some(EngineLife {
+        alive,
+        activity,
+        restarts,
+    })
 }
 
 /// Port of `dbus_quick`: `str(args[0]) if args else ""`.
@@ -2093,18 +2211,22 @@ pub fn parse_busctl_tasks(stdout: &str) -> Vec<DaemonTask> {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(stdout) else {
         return Vec::new();
     };
-    let Some(rows) = v.get("data").and_then(|d| d.get(0)).and_then(|d| d.as_array())
+    let Some(rows) = v
+        .get("data")
+        .and_then(|d| d.get(0))
+        .and_then(|d| d.as_array())
     else {
         return Vec::new();
     };
     let mut out = Vec::with_capacity(rows.len());
     for r in rows {
-        let Some(r) = r.as_array() else { return Vec::new() };
+        let Some(r) = r.as_array() else {
+            return Vec::new();
+        };
         if r.len() < 5 {
             return Vec::new();
         }
-        let (Some(id), Some(started)) = (json_int(&r[0]), json_int(&r[3]))
-        else {
+        let (Some(id), Some(started)) = (json_int(&r[0]), json_int(&r[3])) else {
             return Vec::new();
         };
         out.push(DaemonTask {
@@ -2121,13 +2243,9 @@ pub fn parse_busctl_tasks(stdout: &str) -> Vec<DaemonTask> {
 /// `int(x)` over a JSON value: a number or a numeric string.
 fn json_int(v: &serde_json::Value) -> Option<i64> {
     match v {
-        serde_json::Value::Number(n) => n
-            .as_i64()
-            .or_else(|| n.as_f64().map(|f| f.trunc() as i64)),
+        serde_json::Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f.trunc() as i64)),
         serde_json::Value::Bool(b) => Some(i64::from(*b)),
-        serde_json::Value::String(s) => {
-            DbusValue::Str(s.clone()).py_int()
-        }
+        serde_json::Value::String(s) => DbusValue::Str(s.clone()).py_int(),
         _ => None,
     }
 }
@@ -2160,10 +2278,7 @@ pub const STOP_TIMEOUT_MS: u64 = 4000;
 /// Port of the early branches of `stop_active_wallpapers`: whether work is
 /// possible at all. `None` — yes, go to the WS part; `Some((code, 0))` — this
 /// result right away.
-pub fn stop_active_gate(
-    status: &DaemonStatus,
-    qt_available: bool,
-) -> Option<(&'static str, i64)> {
+pub fn stop_active_gate(status: &DaemonStatus, qt_available: bool) -> Option<(&'static str, i64)> {
     if !status.running || status.ws_port == 0 {
         return Some((STOP_NOT_RUNNING, 0));
     }
@@ -2175,7 +2290,11 @@ pub fn stop_active_gate(
 
 /// Port of the final branch of `stop_active_wallpapers`.
 pub fn stop_active_result(ok: bool, killed: i64) -> (&'static str, i64) {
-    if ok { (STOP_STOPPED, killed) } else { (STOP_ERROR, 0) }
+    if ok {
+        (STOP_STOPPED, killed)
+    } else {
+        (STOP_ERROR, 0)
+    }
 }
 
 // ============================================================================
@@ -2240,11 +2359,7 @@ pub fn request_payload_field_number(field: &str) -> Option<u32> {
 /// at 0 as the proto3 default), then a length-delimited payload with the
 /// field number from [`REQUEST_PAYLOAD_FIELDS`]. Ascending order — the same as
 /// `google.protobuf`.
-pub fn request_bytes(
-    request_id: u64,
-    field: &str,
-    payload: &[u8],
-) -> Result<Vec<u8>, String> {
+pub fn request_bytes(request_id: u64, field: &str, payload: &[u8]) -> Result<Vec<u8>, String> {
     let num = request_payload_field_number(field)
         .ok_or_else(|| format!("неизвестное поле Request: {field}"))?;
     let mut out = Vec::with_capacity(payload.len() + 16);
@@ -2273,14 +2388,21 @@ fn put_varint(out: &mut Vec<u8>, mut v: u64) {
 
 /// Assemble a `Request` from a ready payload of a prost type.
 fn encode(request_id: u64, payload: pb::request::Payload) -> Vec<u8> {
-    pb::Request { request_id, payload: Some(payload) }.encode_to_vec()
+    pb::Request {
+        request_id,
+        payload: Some(payload),
+    }
+    .encode_to_vec()
 }
 
 // ── wrappers used by the tab's pages ────────────────────────────────────────
 
 /// `health`.
 pub fn health(request_id: u64) -> Vec<u8> {
-    encode(request_id, pb::request::Payload::Health(pb::HealthRequest {}))
+    encode(
+        request_id,
+        pb::request::Payload::Health(pb::HealthRequest {}),
+    )
 }
 
 /// `wallpaper_list` parameters — quick filters of the Filters dialog.
@@ -2325,7 +2447,10 @@ pub fn wallpaper_list(request_id: u64, p: &WallpaperListParams) -> Vec<u8> {
         skip_types: p.skip_types.clone(),
         filter_tags: p.filter_tags.clone(),
         skip_content_ratings: p.skip_content_ratings.clone(),
-        sorts: vec![pb::WallpaperSortRule { key: p.sort_key, direction }],
+        sorts: vec![pb::WallpaperSortRule {
+            key: p.sort_key,
+            direction,
+        }],
         ..Default::default()
     };
     encode(request_id, pb::request::Payload::WallpaperList(req))
@@ -2421,17 +2546,13 @@ pub fn wallpaper_property_set(
 ) -> Vec<u8> {
     encode(
         request_id,
-        pb::request::Payload::WallpaperPropertySet(
-            pb::WallpaperPropertySetRequest {
-                wallpaper_id: wallpaper_id.to_string(),
-                key: key.to_string(),
-                operation: Some(
-                    pb::wallpaper_property_set_request::Operation::Value(
-                        value.to_string(),
-                    ),
-                ),
-            },
-        ),
+        pb::request::Payload::WallpaperPropertySet(pb::WallpaperPropertySetRequest {
+            wallpaper_id: wallpaper_id.to_string(),
+            key: key.to_string(),
+            operation: Some(pb::wallpaper_property_set_request::Operation::Value(
+                value.to_string(),
+            )),
+        }),
     )
 }
 
@@ -2487,9 +2608,7 @@ pub fn playlist_create(
 pub fn playlist_delete(request_id: u64, playlist_id: i64) -> Vec<u8> {
     encode(
         request_id,
-        pb::request::Payload::PlaylistDelete(pb::PlaylistDeleteRequest {
-            id: playlist_id,
-        }),
+        pb::request::Payload::PlaylistDelete(pb::PlaylistDeleteRequest { id: playlist_id }),
     )
 }
 
@@ -2505,11 +2624,7 @@ pub fn playlist_rename(request_id: u64, playlist_id: i64, name: &str) -> Vec<u8>
 }
 
 /// `playlist_set_items`.
-pub fn playlist_set_items(
-    request_id: u64,
-    playlist_id: i64,
-    entry_ids: &[String],
-) -> Vec<u8> {
+pub fn playlist_set_items(request_id: u64, playlist_id: i64, entry_ids: &[String]) -> Vec<u8> {
     encode(
         request_id,
         pb::request::Payload::PlaylistSetItems(pb::PlaylistSetItemsRequest {
@@ -2535,16 +2650,13 @@ pub fn playlist_set_mode(request_id: u64, playlist_id: i64, mode: i32) -> Vec<u8
 }
 
 /// `playlist_set_interval`.
-pub fn playlist_set_interval(
-    request_id: u64,
-    playlist_id: i64,
-    interval_secs: u32,
-) -> Vec<u8> {
+pub fn playlist_set_interval(request_id: u64, playlist_id: i64, interval_secs: u32) -> Vec<u8> {
     encode(
         request_id,
-        pb::request::Payload::PlaylistSetInterval(
-            pb::PlaylistSetIntervalRequest { id: playlist_id, interval_secs },
-        ),
+        pb::request::Payload::PlaylistSetInterval(pb::PlaylistSetIntervalRequest {
+            id: playlist_id,
+            interval_secs,
+        }),
     )
 }
 
@@ -2573,21 +2685,15 @@ pub fn playlist_deactivate(
 ) -> Vec<u8> {
     encode(
         request_id,
-        pb::request::Payload::PlaylistDeactivate(
-            pb::PlaylistDeactivateRequest {
-                targets: targets.to_vec(),
-                clear_auto_attach,
-            },
-        ),
+        pb::request::Payload::PlaylistDeactivate(pb::PlaylistDeactivateRequest {
+            targets: targets.to_vec(),
+            clear_auto_attach,
+        }),
     )
 }
 
 /// `playlist_jump_to`.
-pub fn playlist_jump_to(
-    request_id: u64,
-    playlist_id: i64,
-    entry_id: &str,
-) -> Vec<u8> {
+pub fn playlist_jump_to(request_id: u64, playlist_id: i64, entry_id: &str) -> Vec<u8> {
     encode(
         request_id,
         pb::request::Payload::PlaylistJumpTo(pb::PlaylistJumpToRequest {
@@ -2651,10 +2757,8 @@ pub struct DisplayLayoutParams {
 /// if at least one of `fillmode`/`align`/`rotation`/`location` is set (in
 /// Python it is created by the very access `req.override.*`).
 pub fn display_layout_set(request_id: u64, p: &DisplayLayoutParams) -> Vec<u8> {
-    let touched = p.fillmode.is_some()
-        || p.align.is_some()
-        || p.rotation.is_some()
-        || p.location.is_some();
+    let touched =
+        p.fillmode.is_some() || p.align.is_some() || p.rotation.is_some() || p.location.is_some();
     let over = touched.then(|| {
         let mut o = pb::LayoutOverride::default();
         if let Some(v) = p.fillmode {
@@ -2708,9 +2812,7 @@ pub fn renderer_list(request_id: u64) -> Vec<u8> {
 pub fn renderer_plugin_list(request_id: u64) -> Vec<u8> {
     encode(
         request_id,
-        pb::request::Payload::RendererPluginList(
-            pb::RendererPluginListRequest {},
-        ),
+        pb::request::Payload::RendererPluginList(pb::RendererPluginListRequest {}),
     )
 }
 
@@ -2726,7 +2828,10 @@ pub fn renderer_kill(request_id: u64, renderer_id: &str) -> Vec<u8> {
 
 /// `gpu_list`.
 pub fn gpu_list(request_id: u64) -> Vec<u8> {
-    encode(request_id, pb::request::Payload::GpuList(pb::GpuListRequest {}))
+    encode(
+        request_id,
+        pb::request::Payload::GpuList(pb::GpuListRequest {}),
+    )
 }
 
 /// `wallpaper_lookup` — wallpapers by known identifiers (the «Current
@@ -2745,7 +2850,10 @@ pub fn wallpaper_lookup(request_id: u64, wallpaper_ids: &[String]) -> Vec<u8> {
 
 /// `tag_list`.
 pub fn tag_list(request_id: u64) -> Vec<u8> {
-    encode(request_id, pb::request::Payload::TagList(pb::TagListRequest {}))
+    encode(
+        request_id,
+        pb::request::Payload::TagList(pb::TagListRequest {}),
+    )
 }
 
 /// `content_rating_list`.
@@ -2801,9 +2909,7 @@ pub fn library_settings(value: &serde_json::Value) -> HashMap<String, String> {
                 Value::Number(n) => match (n.as_i64(), n.as_u64(), n.as_f64()) {
                     (Some(i), _, _) => i.to_string(),
                     (_, Some(u), _) => u.to_string(),
-                    (_, _, Some(f)) if f.fract() == 0.0 && f.abs() < 1e15 => {
-                        (f as i64).to_string()
-                    }
+                    (_, _, Some(f)) if f.fract() == 0.0 && f.abs() < 1e15 => (f as i64).to_string(),
                     (_, _, Some(f)) => f.to_string(),
                     _ => String::new(),
                 },
@@ -2890,9 +2996,7 @@ pub fn library_edit(
 pub fn library_remove(request_id: u64, library_id: i64) -> Vec<u8> {
     encode(
         request_id,
-        pb::request::Payload::LibraryRemove(pb::LibraryRemoveRequest {
-            id: library_id,
-        }),
+        pb::request::Payload::LibraryRemove(pb::LibraryRemoveRequest { id: library_id }),
     )
 }
 
@@ -2935,9 +3039,8 @@ pub fn settings_set(
         .map_err(|e| format!("settings_set: global не разобран: {e}"))?;
     let mut map = std::collections::HashMap::with_capacity(plugins.len());
     for (name, raw) in plugins {
-        let ps = pb::PluginSettings::decode(&raw[..]).map_err(|e| {
-            format!("settings_set: плагин {name} не разобран: {e}")
-        })?;
+        let ps = pb::PluginSettings::decode(&raw[..])
+            .map_err(|e| format!("settings_set: плагин {name} не разобран: {e}"))?;
         map.insert(name.clone(), ps);
     }
     Ok(encode(
@@ -3047,11 +3150,7 @@ pub fn remote_download(request_id: u64, item_id: &str, source_id: &str) -> Vec<u
 }
 
 /// `remote_uninstall`.
-pub fn remote_uninstall(
-    request_id: u64,
-    item_id: &str,
-    source_id: &str,
-) -> Vec<u8> {
+pub fn remote_uninstall(request_id: u64, item_id: &str, source_id: &str) -> Vec<u8> {
     encode(
         request_id,
         pb::request::Payload::RemoteUninstall(pb::RemoteUninstallRequest {
@@ -3139,7 +3238,9 @@ pub struct ReplyFields {
 }
 
 /// Response payload fields that the Python callbacks read.
-fn payload_fields(payload: Option<pb::response::Payload>) -> (String, Vec<(String, String)>, Vec<(String, bool)>) {
+fn payload_fields(
+    payload: Option<pb::response::Payload>,
+) -> (String, Vec<(String, String)>, Vec<(String, bool)>) {
     match payload {
         None => (String::new(), Vec::new(), Vec::new()),
         // Tab window: whether the engine is healthy after the socket connects.
@@ -3197,16 +3298,25 @@ mod start_watch_tests {
 
     #[test]
     fn exit_report_tells_causes_apart() {
-        assert_eq!(daemon_output_log_path("/s/rexon/"), "/s/rexon/waywallen-daemon.log");
+        assert_eq!(
+            daemon_output_log_path("/s/rexon/"),
+            "/s/rexon/waywallen-daemon.log"
+        );
         assert_eq!(text_tail("a\n\nb  \nc\n", 2), ["b", "c"]);
         assert_eq!(text_tail("", 5), Vec::<String>::new());
         assert_eq!(parse_name_owner_pid("u 4242\n"), Some(4242));
         assert_eq!(parse_name_owner_pid("u 0"), None);
         assert_eq!(parse_name_owner_pid("Call failed: name has no owner"), None);
-        assert_eq!(daemon_name_owner_pid_argv().last().map(String::as_str), Some(crate::waywallen_client::BUS_NAME));
+        assert_eq!(
+            daemon_name_owner_pid_argv().last().map(String::as_str),
+            Some(crate::waywallen_client::BUS_NAME)
+        );
 
         // Second instance: code 0, another process holds the name.
-        let owner = BusNameOwner::Process { pid: 77, cmdline: "/usr/bin/waywallen --no-ui".into() };
+        let owner = BusNameOwner::Process {
+            pid: 77,
+            cmdline: "/usr/bin/waywallen --no-ui".into(),
+        };
         let tail = vec!["waywallen: already running, no UI to launch".to_string()];
         let r = daemon_exit_report(55, EngineExit::Code(0), Some(&owner), "/s/w.log", &tail);
         assert_eq!(r[0], "движок pid 55: код выхода 0");
@@ -3214,12 +3324,28 @@ mod start_watch_tests {
         assert_eq!(r[3], "  | waywallen: already running, no UI to launch");
 
         // Own failure: code 1, the name is free, the error is in the tail.
-        let r = daemon_exit_report(55, EngineExit::Code(1), Some(&BusNameOwner::Free), "/s/w.log", &[]);
-        assert_eq!(r, ["движок pid 55: код выхода 1", "имя шины демона свободно", "вывод демона пуст (/s/w.log)"]);
+        let r = daemon_exit_report(
+            55,
+            EngineExit::Code(1),
+            Some(&BusNameOwner::Free),
+            "/s/w.log",
+            &[],
+        );
+        assert_eq!(
+            r,
+            [
+                "движок pid 55: код выхода 1",
+                "имя шины демона свободно",
+                "вывод демона пуст (/s/w.log)"
+            ]
+        );
         let r = daemon_exit_report(55, EngineExit::Signal(9), None, "/s/w.log", &[]);
         assert!(r[0].ends_with("убит сигналом 9") && r[1].contains("не удалось"));
         // Own name on a deadline failure — no guess about a second instance.
-        let me = BusNameOwner::Process { pid: 55, cmdline: String::new() };
+        let me = BusNameOwner::Process {
+            pid: 55,
+            cmdline: String::new(),
+        };
         let r = daemon_exit_report(55, EngineExit::Unknown, Some(&me), "/s/w.log", &[]);
         assert_eq!(r[1], "имя шины демона держит pid 55 (?)");
     }
@@ -3229,7 +3355,11 @@ mod start_watch_tests {
     }
 
     fn life(alive: bool, activity: u64) -> Option<EngineLife> {
-        Some(EngineLife { alive, activity, restarts: 0 })
+        Some(EngineLife {
+            alive,
+            activity,
+            restarts: 0,
+        })
     }
 
     /// Defect 30.10 (r1895): a live, working process after 12 s is not a failure
@@ -3242,17 +3372,30 @@ mod start_watch_tests {
         for _ in 0..(60_000 / POLL_MS) {
             activity += 7;
             last = w.tick(&dead_bus(), life(true, activity), POLL_MS);
-            assert!(!matches!(last, StartStep::Failed { .. }), "живой процесс сдан: {last:?}");
+            assert!(
+                !matches!(last, StartStep::Failed { .. }),
+                "живой процесс сдан: {last:?}"
+            );
         }
         assert_eq!(last, StartStep::Wait { slow: true });
-        let live = DaemonStatus { running: true, ws_port: 5, ..Default::default() };
-        assert_eq!(w.tick(&live, life(true, activity), POLL_MS), StartStep::Ready { status: live });
+        let live = DaemonStatus {
+            running: true,
+            ws_port: 5,
+            ..Default::default()
+        };
+        assert_eq!(
+            w.tick(&live, life(true, activity), POLL_MS),
+            StartStep::Ready { status: live }
+        );
     }
 
     #[test]
     fn first_ticks_are_quiet_not_slow() {
         let mut w = StartWatch::new(true);
-        assert_eq!(w.tick(&dead_bus(), life(true, 1), POLL_MS), StartStep::Wait { slow: false });
+        assert_eq!(
+            w.tick(&dead_bus(), life(true, 1), POLL_MS),
+            StartStep::Wait { slow: false }
+        );
     }
 
     /// Died — fail right away, there is nothing to wait 12 s for.
@@ -3261,7 +3404,9 @@ mod start_watch_tests {
         let mut w = StartWatch::new(true);
         assert_eq!(
             w.tick(&dead_bus(), life(false, 0), POLL_MS),
-            StartStep::Failed { message: daemon_exited_message() }
+            StartStep::Failed {
+                message: daemon_exited_message()
+            }
         );
     }
 
@@ -3288,11 +3433,22 @@ mod start_watch_tests {
     #[test]
     fn service_restart_means_crash() {
         let mut w = StartWatch::new(false);
-        let at = |r| Some(EngineLife { alive: true, activity: r as u64, restarts: r });
-        assert!(matches!(w.tick(&dead_bus(), at(0), POLL_MS), StartStep::Wait { .. }));
+        let at = |r| {
+            Some(EngineLife {
+                alive: true,
+                activity: r as u64,
+                restarts: r,
+            })
+        };
+        assert!(matches!(
+            w.tick(&dead_bus(), at(0), POLL_MS),
+            StartStep::Wait { .. }
+        ));
         assert_eq!(
             w.tick(&dead_bus(), at(1), POLL_MS),
-            StartStep::Failed { message: daemon_exited_message() }
+            StartStep::Failed {
+                message: daemon_exited_message()
+            }
         );
     }
 
@@ -3308,7 +3464,10 @@ mod start_watch_tests {
                 break message;
             }
         };
-        assert!(t >= START_QUIET_MS && t >= START_STALL_MS, "сдался на {t} мс");
+        assert!(
+            t >= START_QUIET_MS && t >= START_STALL_MS,
+            "сдался на {t} мс"
+        );
         assert!(t < START_QUIET_MS + START_STALL_MS);
         assert!(message.starts_with(START_TIMEOUT_HEAD), "{message}");
     }
@@ -3332,7 +3491,9 @@ mod start_watch_tests {
         let message = loop {
             activity += 1;
             t += POLL_MS;
-            if let StartStep::Failed { message } = w.tick(&dead_bus(), life(true, activity), POLL_MS) {
+            if let StartStep::Failed { message } =
+                w.tick(&dead_bus(), life(true, activity), POLL_MS)
+            {
                 break message;
             }
         };
@@ -3342,7 +3503,8 @@ mod start_watch_tests {
 
     #[test]
     fn proc_stat_parsing_survives_odd_names() {
-        let line = "1234 (way wal) (len)) S 77 1 1 0 -1 4194560 100 0 0 0 150 25 0 0 20 0 4 0 999 1 2";
+        let line =
+            "1234 (way wal) (len)) S 77 1 1 0 -1 4194560 100 0 0 0 150 25 0 0 20 0 4 0 999 1 2";
         assert_eq!(parse_proc_stat(line), Some((1234, 77, 'S', 175)));
         assert_eq!(parse_proc_stat("garbage"), None);
     }
@@ -3356,9 +3518,26 @@ mod start_watch_tests {
 
     #[test]
     fn tree_life_counts_descendants_and_ignores_zombies() {
-        let e = |pid, ppid, state, activity| ProcEntry { pid, ppid, state, activity };
-        let entries = [e(10, 1, 'S', 5), e(11, 10, 'R', 7), e(12, 11, 'S', 1), e(20, 1, 'R', 100)];
-        assert_eq!(tree_life(10, &entries), EngineLife { alive: true, activity: 13, restarts: 0 });
+        let e = |pid, ppid, state, activity| ProcEntry {
+            pid,
+            ppid,
+            state,
+            activity,
+        };
+        let entries = [
+            e(10, 1, 'S', 5),
+            e(11, 10, 'R', 7),
+            e(12, 11, 'S', 1),
+            e(20, 1, 'R', 100),
+        ];
+        assert_eq!(
+            tree_life(10, &entries),
+            EngineLife {
+                alive: true,
+                activity: 13,
+                restarts: 0
+            }
+        );
         assert!(!tree_life(30, &entries).alive);
         assert!(!tree_life(10, &[e(10, 1, 'Z', 5)]).alive);
     }
@@ -3367,13 +3546,28 @@ mod start_watch_tests {
     fn unit_show_parsing() {
         let out = "ActiveState=activating\nMainPID=4321\nNRestarts=2\n";
         assert_eq!(parse_engine_unit_show(out), Some((true, 4321, 2)));
-        assert_eq!(parse_engine_unit_show("ActiveState=failed\nMainPID=0\nNRestarts=5"), Some((false, 0, 5)));
+        assert_eq!(
+            parse_engine_unit_show("ActiveState=failed\nMainPID=0\nNRestarts=5"),
+            Some((false, 0, 5))
+        );
         assert_eq!(parse_engine_unit_show(""), None);
-        let entries = [ProcEntry { pid: 4321, ppid: 1, state: 'S', activity: 9 }];
+        let entries = [ProcEntry {
+            pid: 4321,
+            ppid: 1,
+            state: 'S',
+            activity: 9,
+        }];
         assert_eq!(
             service_life(out, &entries),
-            Some(EngineLife { alive: true, activity: 9, restarts: 2 })
+            Some(EngineLife {
+                alive: true,
+                activity: 9,
+                restarts: 2
+            })
         );
-        assert_eq!(engine_unit_show_argv().last().map(String::as_str), Some(AUTOSTART_UNIT));
+        assert_eq!(
+            engine_unit_show_argv().last().map(String::as_str),
+            Some(AUTOSTART_UNIT)
+        );
     }
 }

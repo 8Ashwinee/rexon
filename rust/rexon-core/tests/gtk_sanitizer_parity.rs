@@ -72,7 +72,11 @@ fn default_tables_match_python() {
     let g_ = golden();
     let c = &g_["const"];
     for (t, want) in c["SAFE_DEFAULTS"].as_object().unwrap() {
-        assert_eq!(g::safe_default(t), want.as_str().unwrap(), "SAFE_DEFAULTS[{t}]");
+        assert_eq!(
+            g::safe_default(t),
+            want.as_str().unwrap(),
+            "SAFE_DEFAULTS[{t}]"
+        );
     }
     for (t, want) in c["DEFAULT_FALLBACKS"].as_object().unwrap() {
         let want: Vec<&str> = want
@@ -81,7 +85,11 @@ fn default_tables_match_python() {
             .iter()
             .map(|s| s.as_str().unwrap())
             .collect();
-        assert_eq!(g::default_fallbacks(t), want.as_slice(), "DEFAULT_FALLBACKS[{t}]");
+        assert_eq!(
+            g::default_fallbacks(t),
+            want.as_slice(),
+            "DEFAULT_FALLBACKS[{t}]"
+        );
     }
     let mut unsafe_themes = g::UNSAFE_CURSOR_THEMES.to_vec();
     unsafe_themes.sort_unstable();
@@ -99,8 +107,14 @@ fn default_tables_match_python() {
         .map(|s| s.as_str().unwrap())
         .collect();
     assert_eq!(g::GTK_VERSIONS, versions.as_slice());
-    assert_eq!(g::KWRITECONFIG_TIMEOUT, c["KWRITECONFIG_TIMEOUT"].as_u64().unwrap());
-    assert_eq!(g::COLORSCHEME_DEFAULT, c["COLORSCHEME_DEFAULT"].as_str().unwrap());
+    assert_eq!(
+        g::KWRITECONFIG_TIMEOUT,
+        c["KWRITECONFIG_TIMEOUT"].as_u64().unwrap()
+    );
+    assert_eq!(
+        g::COLORSCHEME_DEFAULT,
+        c["COLORSCHEME_DEFAULT"].as_str().unwrap()
+    );
     let keys: Vec<(String, String)> = c["INI_KEYS"]
         .as_array()
         .unwrap()
@@ -229,7 +243,10 @@ fn verbose_report_byte_for_byte() {
 #[test]
 fn english_verbose_report_has_no_russian() {
     let _lang = i18n_pin::en();
-    assert_eq!(g::verbose_report(&[]), "✅ All GTK/KDE configs are OK, nothing was fixed\n");
+    assert_eq!(
+        g::verbose_report(&[]),
+        "✅ All GTK/KDE configs are OK, nothing was fixed\n"
+    );
     assert_eq!(
         g::verbose_report(&["gtk-3.0: icon theme".to_string()]),
         "✅ Fixed broken links:\n  • gtk-3.0: icon theme\n"
@@ -343,7 +360,10 @@ fn cursor_chain_agrees_with_themes() {
             .filter(|k| k.ends_with("/cursors"))
             .map(|k| k.trim_end_matches("/cursors").to_string())
             .collect();
-        assert!(!dirs.is_empty(), "{name}: в снимке нет ни одной курсорной темы");
+        assert!(
+            !dirs.is_empty(),
+            "{name}: в снимке нет ни одной курсорной темы"
+        );
         for dir in dirs {
             let snap = snapshot(case);
             let parent_has_cursors = |parent: &str| {
@@ -351,11 +371,8 @@ fn cursor_chain_agrees_with_themes() {
                     .iter()
                     .any(|b| snap.is_dir(&format!("{b}/{parent}/cursors")))
             };
-            let via_themes = rexon_core::themes::is_cursor_theme_chain_safe(
-                &snap,
-                &dir,
-                parent_has_cursors,
-            );
+            let via_themes =
+                rexon_core::themes::is_cursor_theme_chain_safe(&snap, &dir, parent_has_cursors);
             let mut fs = snapshot(case);
             let mine = g::is_cursor_theme_chain_safe(&mut fs, &dir, DATA);
             assert_eq!(mine, via_themes, "{name}: цепочка {dir}");

@@ -46,8 +46,7 @@ pub struct mpv_render_param {
 
 #[repr(C)]
 pub struct mpv_opengl_init_params {
-    pub get_proc_address:
-        Option<extern "C" fn(*mut c_void, *const c_char) -> *mut c_void>,
+    pub get_proc_address: Option<extern "C" fn(*mut c_void, *const c_char) -> *mut c_void>,
     pub get_proc_address_ctx: *mut c_void,
 }
 

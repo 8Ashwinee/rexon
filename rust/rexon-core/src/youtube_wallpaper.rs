@@ -356,7 +356,9 @@ pub fn msg_updated_via_pip(pip_bin: &str) -> String {
 
 /// Complete installation failure: what the person should do next.
 pub fn msg_install_failed() -> String {
-    crate::i18n::tr("Could not install yt-dlp automatically. Install it manually: pip install yt-dlp")
+    crate::i18n::tr(
+        "Could not install yt-dlp automatically. Install it manually: pip install yt-dlp",
+    )
 }
 
 /// No yt-dlp — nothing to update.
@@ -369,7 +371,10 @@ pub fn msg_not_installed() -> String {
 /// The downloaded clip file among the names of the cache directory — port of `_find_cached`.
 /// The order of names is sorted: in Python it was the file system order.
 pub fn cached_file_name(names: &[String], vid_hash: &str) -> Option<String> {
-    let mut hits: Vec<&String> = names.iter().filter(|n| is_cached_file(n, vid_hash)).collect();
+    let mut hits: Vec<&String> = names
+        .iter()
+        .filter(|n| is_cached_file(n, vid_hash))
+        .collect();
     hits.sort();
     hits.first().map(|n| (*n).clone())
 }
@@ -455,7 +460,9 @@ pub fn download_live(url: &str, quality: &str) -> Option<String> {
     let url = url.trim();
     let vid_hash = video_id_hash(url);
     let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-    let xdg = std::env::var("XDG_CACHE_HOME").ok().filter(|v| !v.is_empty());
+    let xdg = std::env::var("XDG_CACHE_HOME")
+        .ok()
+        .filter(|v| !v.is_empty());
     let cache = cache_dir(xdg.as_deref(), &home);
     std::fs::create_dir_all(&cache).ok()?;
 
@@ -464,11 +471,11 @@ pub fn download_live(url: &str, quality: &str) -> Option<String> {
         return Some(path);
     }
     if let Some(info) = video_info_live(url, &cache, &vid_hash) {
-        let duration = info
-            .get("duration")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(0.0);
-        let live = info.get("is_live").and_then(Value::as_bool).unwrap_or(false);
+        let duration = info.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let live = info
+            .get("is_live")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         if let Some(reason) = download_block_reason(duration as i64, live) {
             crate::log_info!("yt-dlp", "ролик не скачивается: {reason}");
             return None;
@@ -477,8 +484,7 @@ pub fn download_live(url: &str, quality: &str) -> Option<String> {
     // Free up space in the cache.
     let files = cache_files_live(&cache);
     let sizes: Vec<u64> = files.iter().map(|f| f.3).collect();
-    let triples: Vec<(String, f64, u64)> =
-        files.iter().map(|f| (f.0.clone(), f.2, f.3)).collect();
+    let triples: Vec<(String, f64, u64)> = files.iter().map(|f| (f.0.clone(), f.2, f.3)).collect();
     for path in select_evictions(dir_size_mb(&sizes), &triples) {
         let _ = std::fs::remove_file(path);
     }
@@ -487,7 +493,11 @@ pub fn download_live(url: &str, quality: &str) -> Option<String> {
     let argv = download_argv(url, fmt, &output_template(&cache, &vid_hash));
     let (rc, _, stderr) = run_live(&argv, Some(MAX_DOWNLOAD_TIMEOUT))?;
     if rc != 0 {
-        crate::log_warn!("yt-dlp", "загрузка не удалась (код {rc}): {}", stderr.trim());
+        crate::log_warn!(
+            "yt-dlp",
+            "загрузка не удалась (код {rc}): {}",
+            stderr.trim()
+        );
         return None;
     }
     find_cached_live(&cache, &vid_hash)
@@ -513,7 +523,11 @@ pub type RunResult = Option<(i32, String, String)>;
 ///
 /// The flag is not added up front: it is needed only where the environment is marked by
 /// PEP 668 (Arch, Debian/Ubuntu); we decide by the actual refusal.
-pub fn pip_run_with(run: &mut dyn FnMut(&[String]) -> RunResult, pip_bin: &str, upgrade: bool) -> bool {
+pub fn pip_run_with(
+    run: &mut dyn FnMut(&[String]) -> RunResult,
+    pip_bin: &str,
+    upgrade: bool,
+) -> bool {
     for break_system in [false, true] {
         let argv = pip_argv(pip_bin, upgrade, break_system);
         let Some((rc, stdout, stderr)) = run(&argv) else {
@@ -883,7 +897,10 @@ pub fn build_video_info(data: &Value, url: &str, vid_hash: &str, fetched_at: f64
         get_or(data, "title", Value::from("Без названия")),
     );
     m.insert("duration".into(), get_or(data, "duration", Value::from(0)));
-    m.insert("thumbnail".into(), get_or(data, "thumbnail", Value::from("")));
+    m.insert(
+        "thumbnail".into(),
+        get_or(data, "thumbnail", Value::from("")),
+    );
     m.insert("uploader".into(), get_or(data, "uploader", Value::from("")));
     m.insert(
         "view_count".into(),
@@ -893,7 +910,10 @@ pub fn build_video_info(data: &Value, url: &str, vid_hash: &str, fetched_at: f64
         "webpage_url".into(),
         get_or(data, "webpage_url", Value::from(url)),
     );
-    m.insert("is_live".into(), get_or(data, "is_live", Value::from(false)));
+    m.insert(
+        "is_live".into(),
+        get_or(data, "is_live", Value::from(false)),
+    );
     m.insert("description".into(), Value::from(description));
     m.insert("formats".into(), Value::from(extract_format_list(data)));
     m.insert("_hash".into(), Value::from(vid_hash));

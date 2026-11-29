@@ -57,7 +57,11 @@ impl qobject::LaunchFeedbackActions {
     }
 
     fn set_cursor(&self, style: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
-        cxx_qt_lib::QString::from(&lf::apply_cursor(&SystemIo, &LookCtx::for_look(), &style.to_string()))
+        cxx_qt_lib::QString::from(&lf::apply_cursor(
+            &SystemIo,
+            &LookCtx::for_look(),
+            &style.to_string(),
+        ))
     }
 
     fn set_taskbar(&self, on: bool) -> cxx_qt_lib::QString {
@@ -65,7 +69,11 @@ impl qobject::LaunchFeedbackActions {
     }
 
     fn set_timeout(&self, seconds: i32) -> cxx_qt_lib::QString {
-        cxx_qt_lib::QString::from(&lf::apply_timeout(&SystemIo, &LookCtx::for_look(), seconds.max(0) as u32))
+        cxx_qt_lib::QString::from(&lf::apply_timeout(
+            &SystemIo,
+            &LookCtx::for_look(),
+            seconds.max(0) as u32,
+        ))
     }
 
     fn defaults(&self) -> cxx_qt_lib::QString {

@@ -71,6 +71,16 @@ Item {
                       : (hover.hovered ? card.sty.card.hover
                                        : card.sty.card.border)
 
+        // One card is one list item named by its title: a screen reader
+        // announces it, and its badge, star and magnifier belong to it.
+        Accessible.role: Accessible.ListItem
+        Accessible.name: card.title
+        // The source badge ("Steam", "Rexon"): two cards may share a title.
+        Accessible.description: card.badge
+        Accessible.selectable: true
+        Accessible.selected: card.selected
+        Accessible.onPressAction: card.chosen()
+
         HoverHandler {
             id: hover
             onHoveredChanged: card.hoverMoved(hover.hovered)
@@ -147,6 +157,9 @@ Item {
                 RexonText {
                     visible: card.deleteGlyph !== ""
                     text: card.deleteGlyph
+                    Accessible.role: Accessible.Button
+                    Accessible.name: card.deleteTooltip
+                    Accessible.onPressAction: card.deleteRequested()
                     font.pixelSize: 13
                     ToolTip.text: card.deleteTooltip
                     ToolTip.visible: deleteHover.hovered && card.deleteTooltip !== ""
@@ -158,6 +171,9 @@ Item {
                 RexonText {
                     visible: card.starGlyph !== ""
                     text: card.starGlyph
+                    Accessible.role: Accessible.Button
+                    Accessible.name: card.starTooltip
+                    Accessible.onPressAction: card.starToggled()
                     color: card.starColor
                     font.pixelSize: 15
                     ToolTip.text: card.starTooltip

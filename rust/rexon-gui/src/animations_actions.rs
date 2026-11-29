@@ -75,7 +75,11 @@ use rexon_core::animations::{self as anim, AnimChange, LookCtx, SystemIo};
 pub struct AnimationsActionsRust;
 
 fn apply(change: AnimChange) -> cxx_qt_lib::QString {
-    cxx_qt_lib::QString::from(&anim::apply_change(&SystemIo, &LookCtx::for_look(), &change))
+    cxx_qt_lib::QString::from(&anim::apply_change(
+        &SystemIo,
+        &LookCtx::for_look(),
+        &change,
+    ))
 }
 
 impl qobject::AnimationsActions {
@@ -89,14 +93,24 @@ impl qobject::AnimationsActions {
     }
 
     fn set_speed_index(&self, index: i32) -> cxx_qt_lib::QString {
-        match usize::try_from(index).ok().and_then(|i| anim::SPEED_STEPS.get(i)) {
+        match usize::try_from(index)
+            .ok()
+            .and_then(|i| anim::SPEED_STEPS.get(i))
+        {
             Some(f) => apply(AnimChange::Speed(*f)),
             None => cxx_qt_lib::QString::default(),
         }
     }
 
-    fn set_row(&self, id: &cxx_qt_lib::QString, value: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
-        apply(AnimChange::Row { id: id.to_string(), value: value.to_string() })
+    fn set_row(
+        &self,
+        id: &cxx_qt_lib::QString,
+        value: &cxx_qt_lib::QString,
+    ) -> cxx_qt_lib::QString {
+        apply(AnimChange::Row {
+            id: id.to_string(),
+            value: value.to_string(),
+        })
     }
 
     fn defaults(&self) -> cxx_qt_lib::QString {
@@ -109,14 +123,26 @@ impl qobject::AnimationsActions {
     }
 
     fn set_effect(&self, id: &cxx_qt_lib::QString, on: bool) -> cxx_qt_lib::QString {
-        cxx_qt_lib::QString::from(&anim::set_desktop_effect(&SystemIo, &LookCtx::for_look(), &id.to_string(), on))
+        cxx_qt_lib::QString::from(&anim::set_desktop_effect(
+            &SystemIo,
+            &LookCtx::for_look(),
+            &id.to_string(),
+            on,
+        ))
     }
 
     fn effects_defaults(&self) -> cxx_qt_lib::QString {
-        cxx_qt_lib::QString::from(&anim::desktop_effects_defaults(&SystemIo, &LookCtx::for_look()))
+        cxx_qt_lib::QString::from(&anim::desktop_effects_defaults(
+            &SystemIo,
+            &LookCtx::for_look(),
+        ))
     }
 
     fn configure(&self, id: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
-        cxx_qt_lib::QString::from(&anim::configure_effect(&SystemIo, &LookCtx::for_look(), &id.to_string()))
+        cxx_qt_lib::QString::from(&anim::configure_effect(
+            &SystemIo,
+            &LookCtx::for_look(),
+            &id.to_string(),
+        ))
     }
 }

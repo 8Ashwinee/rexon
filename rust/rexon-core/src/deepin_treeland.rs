@@ -77,7 +77,11 @@ use crate::system_plan::{self, Cmd, InstallPreview, PreviewAnswer};
 
 /// A command with output under LANG=C (it is parsed).
 fn cmd(argv: Vec<String>, timeout_secs: Option<u64>) -> Cmd {
-    Cmd { argv, timeout_secs, lang_c: true }
+    Cmd {
+        argv,
+        timeout_secs,
+        lang_c: true,
+    }
 }
 
 /// The desktop in the core database that the variant belongs to.
@@ -180,7 +184,11 @@ pub fn recipe_edit() -> RecipeEdit {
 pub fn migration_edit(x11_wm_installed: bool) -> RecipeEdit {
     RecipeEdit {
         replace_conflicts: true,
-        remove_after: if x11_wm_installed { vec![X11_WM_PACKAGE.to_string()] } else { Vec::new() },
+        remove_after: if x11_wm_installed {
+            vec![X11_WM_PACKAGE.to_string()]
+        } else {
+            Vec::new()
+        },
         ..recipe_edit()
     }
 }
@@ -205,7 +213,11 @@ pub fn variant_targets(group_members: &[String]) -> Vec<String> {
 /// is in [`InstallPreview::blocked`], and the installation refuses before the
 /// password).
 pub fn forbid_x11_wm(p: &mut InstallPreview) {
-    let pulled = p.new_packages.iter().chain(&p.targets).any(|n| n == X11_WM_PACKAGE);
+    let pulled = p
+        .new_packages
+        .iter()
+        .chain(&p.targets)
+        .any(|n| n == X11_WM_PACKAGE);
     if pulled && !p.blocked.iter().any(|n| n == X11_WM_PACKAGE) {
         p.blocked.push(X11_WM_PACKAGE.to_string());
     }
@@ -225,12 +237,18 @@ fn group_members(family: PkgFamily, run: &dyn Fn(&Cmd) -> PreviewAnswer) -> Opti
 /// The `Version` field of the first block of `pacman -Si`/`-Qi`, i.e. of the
 /// repository pacman would install the package from.
 fn first_version(stdout: &str) -> Option<String> {
-    repo_rebuild::si_field(stdout, "Version").into_iter().next().filter(|v| !v.is_empty())
+    repo_rebuild::si_field(stdout, "Version")
+        .into_iter()
+        .next()
+        .filter(|v| !v.is_empty())
 }
 
 /// The version of `deepin-session` in the repositories.
 pub fn repo_session_version(run: &dyn Fn(&Cmd) -> PreviewAnswer) -> Option<String> {
-    let cmd = cmd(vec!["pacman".into(), "-Si".into(), SESSION_PACKAGE.into()], Some(60));
+    let cmd = cmd(
+        vec!["pacman".into(), "-Si".into(), SESSION_PACKAGE.into()],
+        Some(60),
+    );
     match run(&cmd)? {
         (0, stdout, _) => first_version(&stdout),
         _ => None,
@@ -245,7 +263,9 @@ fn installed_version(name: &str, run: &dyn Fn(&Cmd) -> PreviewAnswer) -> Option<
     match run(&cmd)? {
         (0, stdout, _) => {
             let mut parts = stdout.split_whitespace();
-            (parts.next() == Some(name)).then(|| parts.next().map(str::to_string)).flatten()
+            (parts.next() == Some(name))
+                .then(|| parts.next().map(str::to_string))
+                .flatten()
         }
         _ => None,
     }
@@ -284,7 +304,11 @@ fn assume_session(cmd: &Cmd, version: &str) -> Cmd {
         argv.insert(2, format!("{SESSION_PACKAGE}={version}"));
         argv.insert(2, "--assume-installed".to_string());
     }
-    Cmd { argv, timeout_secs: cmd.timeout_secs, lang_c: cmd.lang_c }
+    Cmd {
+        argv,
+        timeout_secs: cmd.timeout_secs,
+        lang_c: cmd.lang_c,
+    }
 }
 
 /// The variant's set and a dry run of its installation (with the same
@@ -343,7 +367,10 @@ pub fn card_state(
         return CardState::default();
     }
     if ordinary_installed(run) {
-        return CardState { preview: None, offer: Some(Offer::Install) };
+        return CardState {
+            preview: None,
+            offer: Some(Offer::Install),
+        };
     }
     if let Some(local) = local_version(run) {
         let preview = variant_preview(family, None, run).map(|(_, p)| p);
@@ -361,14 +388,20 @@ pub fn card_state(
                 p
             })
         });
-    CardState { preview, offer: None }
+    CardState {
+        preview,
+        offer: None,
+    }
 }
 
 /// The set for installing Deepin when our own build is already installed:
 /// group members without `deepin-session`, otherwise pacman would pull it in
 /// along with `deepin-kwin`. Without our own build it is a refusal: Rexon does
 /// not install the group as a whole.
-pub fn install_set(family: PkgFamily, run: &dyn Fn(&Cmd) -> PreviewAnswer) -> Result<Vec<String>, String> {
+pub fn install_set(
+    family: PkgFamily,
+    run: &dyn Fn(&Cmd) -> PreviewAnswer,
+) -> Result<Vec<String>, String> {
     if family != PkgFamily::Arch || local_version(run).is_none() {
         return Err(format!("{}\n\n{}", only_treeland_title(), not_built_text()));
     }
@@ -382,7 +415,10 @@ pub fn install_set(family: PkgFamily, run: &dyn Fn(&Cmd) -> PreviewAnswer) -> Re
 /// reinstalls its set); `Some((false, …))` means the regular Deepin is
 /// installed, a refusal before the password; `Some((true, …))` means the
 /// "experimental" warning in the same question.
-pub fn install_verdict(family: PkgFamily, run: &dyn Fn(&Cmd) -> PreviewAnswer) -> Option<(bool, String, String)> {
+pub fn install_verdict(
+    family: PkgFamily,
+    run: &dyn Fn(&Cmd) -> PreviewAnswer,
+) -> Option<(bool, String, String)> {
     if family != PkgFamily::Arch {
         return None;
     }
@@ -408,7 +444,11 @@ fn live_run(cmd: &Cmd) -> PreviewAnswer {
 }
 
 /// [`card_state`] on the live machine (not on an immutable system).
-pub fn card_state_live(de_id: &str, family: PkgFamily, normal: Option<&InstallPreview>) -> CardState {
+pub fn card_state_live(
+    de_id: &str,
+    family: PkgFamily,
+    normal: Option<&InstallPreview>,
+) -> CardState {
     if de_id != DE_ID || repo_rebuild::rebuild_ctx_live().is_err() {
         return CardState::default();
     }
@@ -420,17 +460,29 @@ pub fn card_state_live(de_id: &str, family: PkgFamily, normal: Option<&InstallPr
 /// the variant's set ([`install_set`]) — with the same checks, conflict dry
 /// run and login screen protection. `migrate` is the consent to replace the
 /// regular Deepin; without it, an installed regular Deepin means a refusal.
-fn install_variant(sink: Arc<dyn DeOpSink>, cancel: CancelToken, current_de: &str, migrate: bool) -> DeOpOutcome {
+fn install_variant(
+    sink: Arc<dyn DeOpSink>,
+    cancel: CancelToken,
+    current_de: &str,
+    migrate: bool,
+) -> DeOpOutcome {
     let ctx = match repo_rebuild::rebuild_ctx_live() {
         Ok(ctx) => ctx,
         Err(message) => return repo_rebuild::refuse(&sink, message),
     };
     let ordinary = ordinary_installed(&live_run);
     if ordinary && !migrate {
-        return repo_rebuild::refuse(&sink, format!("{}\n\n{}", only_treeland_title(), ordinary_installed_text()));
+        return repo_rebuild::refuse(
+            &sink,
+            format!("{}\n\n{}", only_treeland_title(), ordinary_installed_text()),
+        );
     }
     if ordinary || local_version(&live_run).is_none() {
-        let edit = if ordinary { migration_edit(x11_wm_installed(&live_run)) } else { recipe_edit() };
+        let edit = if ordinary {
+            migration_edit(x11_wm_installed(&live_run))
+        } else {
+            recipe_edit()
+        };
         let built = repo_rebuild::rebuild_edited_with(
             &repo_rebuild::LiveRebuildIo::new(),
             sink.clone(),
@@ -445,16 +497,23 @@ fn install_variant(sink: Arc<dyn DeOpSink>, cancel: CancelToken, current_de: &st
         }
         sink.progress("rebuild", &built.message, None);
     }
-    let mut outcome = crate::system_de_exec::install_de_packages_live(sink, cancel, DE_ID, current_de);
+    let mut outcome =
+        crate::system_de_exec::install_de_packages_live(sink, cancel, DE_ID, current_de);
     if outcome.ok {
-        outcome.message = format!("{}\n\n{}", outcome.message, install_result_text()).trim().to_string();
+        outcome.message = format!("{}\n\n{}", outcome.message, install_result_text())
+            .trim()
+            .to_string();
     }
     outcome
 }
 
 /// Installing and "Repair" of Deepin from the card: the
 /// [`crate::system_de_exec::install_de_live`] path for Deepin.
-pub fn install_from_card_live(sink: Arc<dyn DeOpSink>, cancel: CancelToken, current_de: &str) -> DeOpOutcome {
+pub fn install_from_card_live(
+    sink: Arc<dyn DeOpSink>,
+    cancel: CancelToken,
+    current_de: &str,
+) -> DeOpOutcome {
     install_variant(sink, cancel, current_de, false)
 }
 
@@ -571,9 +630,11 @@ pub fn install_confirm_text() -> String {
 /// (treeland#1656) — say so honestly instead of leaving the person in front of
 /// a bare background.
 pub fn install_result_text() -> String {
-    // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
-    tr("Deepin starts only from its own login screen, DDM. To try it, make DDM the default in \
-        Appearance → Login Screen → Login manager, restart and choose Treeland there.")
+    tr(
+        // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
+        "Deepin starts only from its own login screen, DDM. To try it, make DDM the default in \
+        Appearance → Login Screen → Login manager, restart and choose Treeland there.",
+    )
 }
 
 /// The card button when our own build has fallen behind the repository.
@@ -606,8 +667,10 @@ pub fn update_confirm_text(local: &str, repo: &str) -> String {
 }
 
 fn build_done_message() -> String {
-    tr("deepin-session was built without deepin-kwin and installed as deepin-session-treeland. \
-        Now the rest of Deepin is installed.")
+    tr(
+        "deepin-session was built without deepin-kwin and installed as deepin-session-treeland. \
+        Now the rest of Deepin is installed.",
+    )
 }
 
 fn update_done_message() -> String {
@@ -651,14 +714,31 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
         variant_pulls_kwin: bool,
     }
 
-    const FRESH: Machine = Machine { plasma: false, local: None, ordinary: false, variant_pulls_kwin: false };
+    const FRESH: Machine = Machine {
+        plasma: false,
+        local: None,
+        ordinary: false,
+        variant_pulls_kwin: false,
+    };
 
     /// pacman answers for machine `m`; every `-Sp` dry run is recorded in `seen`.
-    fn machine(m: Machine, seen: &RefCell<Vec<Vec<String>>>) -> impl Fn(&Cmd) -> PreviewAnswer + '_ {
+    fn machine(
+        m: Machine,
+        seen: &RefCell<Vec<Vec<String>>>,
+    ) -> impl Fn(&Cmd) -> PreviewAnswer + '_ {
         move |cmd: &Cmd| {
             let a: Vec<&str> = cmd.argv.iter().map(String::as_str).collect();
-            assert!(cmd.lang_c, "вывод pacman разбирается только под LANG=C: {a:?}");
-            let missing = |n: &str| Some((1, String::new(), format!("error: package '{n}' was not found\n")));
+            assert!(
+                cmd.lang_c,
+                "вывод pacman разбирается только под LANG=C: {a:?}"
+            );
+            let missing = |n: &str| {
+                Some((
+                    1,
+                    String::new(),
+                    format!("error: package '{n}' was not found\n"),
+                ))
+            };
             match a.as_slice() {
                 ["pacman", "-Q", LOCAL_PACKAGE] => match m.local {
                     Some(v) => Some((0, format!("{LOCAL_PACKAGE} {v}\n"), String::new())),
@@ -678,10 +758,16 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
                 ["pacman", "-Si", SESSION_PACKAGE] => Some((0, SI_SESSION.into(), String::new())),
                 ["pacman", "-Sg", GROUP] => Some((0, SG_DEEPIN.into(), String::new())),
                 // The variant's set consists of packages, not groups.
-                ["pacman", "-Sg", ..] => Some((1, String::new(), "error: target not found\n".into())),
+                ["pacman", "-Sg", ..] => {
+                    Some((1, String::new(), "error: target not found\n".into()))
+                }
                 ["pacman", "-Sp", rest @ ..] => {
-                    seen.borrow_mut().push(rest.iter().map(|s| s.to_string()).collect());
-                    assert!(!rest.contains(&SESSION_PACKAGE) && !rest.contains(&GROUP), "{a:?}");
+                    seen.borrow_mut()
+                        .push(rest.iter().map(|s| s.to_string()).collect());
+                    assert!(
+                        !rest.contains(&SESSION_PACKAGE) && !rest.contains(&GROUP),
+                        "{a:?}"
+                    );
                     assert!(!rest.contains(&X11_WM_PACKAGE), "{a:?}");
                     let mut plan = "ddm\ndeepin-daemon\ndeepin-session-shell\ndeepin-shell\ntreeland\nlightdm\n".to_string();
                     if m.variant_pulls_kwin {
@@ -696,9 +782,28 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
                     }
                     Some((0, out, String::new()))
                 }
-                ["pacman", "-Si", ..] => Some((0, "Name            : ddm\nConflicts With  : None\n".into(), String::new())),
-                ["pacman", "-Qi"] => Some((0, "Name            : kwin\nConflicts With  : None\n".into(), String::new())),
-                ["vercmp", x, y] => Some((0, if x > y { "1\n" } else if x == y { "0\n" } else { "-1\n" }.into(), String::new())),
+                ["pacman", "-Si", ..] => Some((
+                    0,
+                    "Name            : ddm\nConflicts With  : None\n".into(),
+                    String::new(),
+                )),
+                ["pacman", "-Qi"] => Some((
+                    0,
+                    "Name            : kwin\nConflicts With  : None\n".into(),
+                    String::new(),
+                )),
+                ["vercmp", x, y] => Some((
+                    0,
+                    if x > y {
+                        "1\n"
+                    } else if x == y {
+                        "0\n"
+                    } else {
+                        "-1\n"
+                    }
+                    .into(),
+                    String::new(),
+                )),
                 other => panic!("неожиданная команда {other:?}"),
             }
         }
@@ -707,7 +812,11 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
     /// A dry run of the regular set on a machine with Plasma: it ran into `deepin-kwin`.
     fn kwin_blocked() -> InstallPreview {
         InstallPreview {
-            conflicts: vec![PkgConflict { new_package: "deepin-kwin".into(), installed: "kwin".into(), ..Default::default() }],
+            conflicts: vec![PkgConflict {
+                new_package: "deepin-kwin".into(),
+                installed: "kwin".into(),
+                ..Default::default()
+            }],
             new_packages: names(&["deepin-kwin", "deepin-session"]),
             ..Default::default()
         }
@@ -716,13 +825,26 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
     /// A dry run of the regular set on a machine without Plasma: no conflict, but
     /// `deepin-kwin` is in the plan.
     fn plain_group() -> InstallPreview {
-        InstallPreview { new_packages: names(&["deepin-kwin", "deepin-session"]), ..Default::default() }
+        InstallPreview {
+            new_packages: names(&["deepin-kwin", "deepin-session"]),
+            ..Default::default()
+        }
     }
 
     #[test]
     fn variant_set_is_the_group_without_session_and_kwin() {
-        let members = names(&["ddm", "deepin-daemon", "deepin-session", "deepin-kwin", "treeland", "ddm"]);
-        assert_eq!(variant_targets(&members), names(&["ddm", "deepin-daemon", "treeland"]));
+        let members = names(&[
+            "ddm",
+            "deepin-daemon",
+            "deepin-session",
+            "deepin-kwin",
+            "treeland",
+            "ddm",
+        ]);
+        assert_eq!(
+            variant_targets(&members),
+            names(&["ddm", "deepin-daemon", "treeland"])
+        );
     }
 
     #[test]
@@ -753,7 +875,14 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
         let e = migration_edit(true);
         assert!(e.replace_conflicts);
         assert_eq!(e.remove_after, names(&[X11_WM_PACKAGE]));
-        assert_eq!(RecipeEdit { replace_conflicts: false, remove_after: Vec::new(), ..e }, recipe_edit());
+        assert_eq!(
+            RecipeEdit {
+                replace_conflicts: false,
+                remove_after: Vec::new(),
+                ..e
+            },
+            recipe_edit()
+        );
         assert!(migration_edit(false).remove_after.is_empty());
     }
 
@@ -767,7 +896,14 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
         let sp = cmd(names(&["pacman", "-Sp", "--needed", "treeland"]), None);
         assert_eq!(
             assume_session(&sp, "2.0.33-1.1").argv,
-            names(&["pacman", "-Sp", "--assume-installed", "deepin-session=2.0.33-1.1", "--needed", "treeland"])
+            names(&[
+                "pacman",
+                "-Sp",
+                "--assume-installed",
+                "deepin-session=2.0.33-1.1",
+                "--needed",
+                "treeland"
+            ])
         );
         let si = cmd(names(&["pacman", "-Si", "treeland"]), None);
         assert_eq!(assume_session(&si, "1").argv, si.argv);
@@ -781,7 +917,10 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
         forbid_x11_wm(&mut p);
         assert!(!p.installable());
         assert_eq!(p.blocked, names(&[X11_WM_PACKAGE]));
-        let mut clean = InstallPreview { new_packages: names(&["treeland"]), ..Default::default() };
+        let mut clean = InstallPreview {
+            new_packages: names(&["treeland"]),
+            ..Default::default()
+        };
         forbid_x11_wm(&mut clean);
         assert!(clean.installable());
     }
@@ -800,10 +939,17 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
             assert_eq!(state.offer, None);
             let p = state.preview.expect("проба набора варианта");
             assert!(p.installable(), "{p:?}");
-            assert!(!p.new_packages.iter().any(|n| n == X11_WM_PACKAGE || n == SESSION_PACKAGE), "{p:?}");
+            assert!(
+                !p.new_packages
+                    .iter()
+                    .any(|n| n == X11_WM_PACKAGE || n == SESSION_PACKAGE),
+                "{p:?}"
+            );
             assert!(p.new_packages.iter().any(|n| n == "treeland"));
             let seen = seen.into_inner();
-            assert!(seen.iter().all(|argv| argv.windows(2).any(|w| w == ["--assume-installed", "deepin-session=2.0.33-1.1"])));
+            assert!(seen.iter().all(|argv| argv
+                .windows(2)
+                .any(|w| w == ["--assume-installed", "deepin-session=2.0.33-1.1"])));
             previews.push(p);
             probes.push(seen);
         }
@@ -814,8 +960,18 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
     #[test]
     fn variant_that_pulls_kwin_is_not_offered_as_installable() {
         let seen = RefCell::new(Vec::new());
-        let m = Machine { variant_pulls_kwin: true, ..FRESH };
-        let p = card_state(DE_ID, PkgFamily::Arch, Some(&plain_group()), &machine(m, &seen)).preview.unwrap();
+        let m = Machine {
+            variant_pulls_kwin: true,
+            ..FRESH
+        };
+        let p = card_state(
+            DE_ID,
+            PkgFamily::Arch,
+            Some(&plain_group()),
+            &machine(m, &seen),
+        )
+        .preview
+        .unwrap();
         assert!(!p.installable());
         assert!(p.blocked.iter().any(|n| n == X11_WM_PACKAGE));
     }
@@ -824,8 +980,14 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
     fn other_desktops_and_families_get_nothing() {
         let seen = RefCell::new(Vec::new());
         let run = machine(FRESH, &seen);
-        assert_eq!(card_state("pantheon", PkgFamily::Arch, Some(&kwin_blocked()), &run), CardState::default());
-        assert_eq!(card_state(DE_ID, PkgFamily::Fedora, Some(&kwin_blocked()), &run), CardState::default());
+        assert_eq!(
+            card_state("pantheon", PkgFamily::Arch, Some(&kwin_blocked()), &run),
+            CardState::default()
+        );
+        assert_eq!(
+            card_state(DE_ID, PkgFamily::Fedora, Some(&kwin_blocked()), &run),
+            CardState::default()
+        );
         assert_eq!(install_verdict(PkgFamily::Fedora, &run), None);
         assert!(install_set(PkgFamily::Fedora, &run).is_err());
     }
@@ -833,31 +995,66 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
     #[test]
     fn installed_build_replaces_the_preview_and_is_quiet_while_current() {
         let seen = RefCell::new(Vec::new());
-        let m = Machine { plasma: true, local: Some("2.0.33-1.1"), ..FRESH };
-        let state = card_state(DE_ID, PkgFamily::Arch, Some(&kwin_blocked()), &machine(m, &seen));
+        let m = Machine {
+            plasma: true,
+            local: Some("2.0.33-1.1"),
+            ..FRESH
+        };
+        let state = card_state(
+            DE_ID,
+            PkgFamily::Arch,
+            Some(&kwin_blocked()),
+            &machine(m, &seen),
+        );
         let preview = state.preview.expect("проба набора варианта");
         assert!(preview.installable(), "{preview:?}");
         assert!(!preview.targets.iter().any(|t| t == SESSION_PACKAGE));
         assert_eq!(state.offer, None);
         // Our own build is installed: `--assume-installed` is not needed.
-        assert!(seen.borrow().iter().all(|argv| !argv.iter().any(|a| a == "--assume-installed")));
+        assert!(seen
+            .borrow()
+            .iter()
+            .all(|argv| !argv.iter().any(|a| a == "--assume-installed")));
     }
 
     #[test]
     fn outdated_build_is_offered_an_update() {
         let seen = RefCell::new(Vec::new());
-        let m = Machine { local: Some("2.0.32-1"), ..FRESH };
+        let m = Machine {
+            local: Some("2.0.32-1"),
+            ..FRESH
+        };
         let state = card_state(DE_ID, PkgFamily::Arch, None, &machine(m, &seen));
-        assert_eq!(state.offer, Some(Offer::Update { local: "2.0.32-1".into(), repo: "2.0.33-1.1".into() }));
+        assert_eq!(
+            state.offer,
+            Some(Offer::Update {
+                local: "2.0.32-1".into(),
+                repo: "2.0.33-1.1".into()
+            })
+        );
     }
 
     /// The regular Deepin is installed: Rexon does not touch it, the card offers to switch.
     #[test]
     fn ordinary_deepin_is_offered_the_switch() {
         let seen = RefCell::new(Vec::new());
-        let m = Machine { ordinary: true, ..FRESH };
-        let state = card_state(DE_ID, PkgFamily::Arch, Some(&InstallPreview::default()), &machine(m, &seen));
-        assert_eq!(state, CardState { preview: None, offer: Some(Offer::Install) });
+        let m = Machine {
+            ordinary: true,
+            ..FRESH
+        };
+        let state = card_state(
+            DE_ID,
+            PkgFamily::Arch,
+            Some(&InstallPreview::default()),
+            &machine(m, &seen),
+        );
+        assert_eq!(
+            state,
+            CardState {
+                preview: None,
+                offer: Some(Offer::Install)
+            }
+        );
         assert!(x11_wm_installed(&machine(m, &seen)));
     }
 
@@ -868,31 +1065,67 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
     fn verdict_warns_refuses_or_stays_quiet() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let seen = RefCell::new(Vec::new());
-        let (allowed, title, text) = install_verdict(PkgFamily::Arch, &machine(FRESH, &seen)).unwrap();
+        let (allowed, title, text) =
+            install_verdict(PkgFamily::Arch, &machine(FRESH, &seen)).unwrap();
         assert!(allowed);
         assert!(title.contains("experimental"), "{title}");
-        assert!(text.contains("no X11 session") && text.contains("Treeland User"), "{text}");
+        assert!(
+            text.contains("no X11 session") && text.contains("Treeland User"),
+            "{text}"
+        );
         // Treeland 0.11 does not bring up a session without DDM (treeland#1656): the
         // texts do not promise login "from any login screen", they lead to DDM.
-        assert!(text.contains("starts only from DDM") && text.contains("Login manager"), "{text}");
-        for t in [install_confirm_text(), install_hint(), install_result_text()] {
-            assert!(t.contains("DDM") && !t.contains("choose “Treeland User”"), "{t}");
+        assert!(
+            text.contains("starts only from DDM") && text.contains("Login manager"),
+            "{text}"
+        );
+        for t in [
+            install_confirm_text(),
+            install_hint(),
+            install_result_text(),
+        ] {
+            assert!(
+                t.contains("DDM") && !t.contains("choose “Treeland User”"),
+                "{t}"
+            );
         }
-        let ordinary = Machine { ordinary: true, ..FRESH };
-        let (allowed, title, _) = install_verdict(PkgFamily::Arch, &machine(ordinary, &seen)).unwrap();
+        let ordinary = Machine {
+            ordinary: true,
+            ..FRESH
+        };
+        let (allowed, title, _) =
+            install_verdict(PkgFamily::Arch, &machine(ordinary, &seen)).unwrap();
         assert!(!allowed);
         assert_eq!(title, "Rexon supports Deepin only on Treeland");
-        let built = Machine { local: Some("2.0.33-1.1"), ..FRESH };
-        assert_eq!(install_verdict(PkgFamily::Arch, &machine(built, &seen)), None);
+        let built = Machine {
+            local: Some("2.0.33-1.1"),
+            ..FRESH
+        };
+        assert_eq!(
+            install_verdict(PkgFamily::Arch, &machine(built, &seen)),
+            None
+        );
     }
 
     /// The installation set exists only with our own build; otherwise a refusal, not the group.
     #[test]
     fn install_set_needs_the_own_build() {
         let seen = RefCell::new(Vec::new());
-        let built = Machine { local: Some("2.0.33-1.1"), ..FRESH };
+        let built = Machine {
+            local: Some("2.0.33-1.1"),
+            ..FRESH
+        };
         let t = install_set(PkgFamily::Arch, &machine(built, &seen)).unwrap();
-        assert_eq!(t, names(&["ddm", "deepin-daemon", "deepin-session-shell", "deepin-shell", "treeland"]));
+        assert_eq!(
+            t,
+            names(&[
+                "ddm",
+                "deepin-daemon",
+                "deepin-session-shell",
+                "deepin-shell",
+                "treeland"
+            ])
+        );
         let err = install_set(PkgFamily::Arch, &machine(FRESH, &seen)).unwrap_err();
         assert!(err.starts_with(&only_treeland_title()), "{err}");
     }
@@ -912,7 +1145,10 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
             }
             fn cancellable(&self, _: bool) {}
         }
-        assert!(std::path::Path::new("/run/.containerenv").exists(), "только в контейнере podman");
+        assert!(
+            std::path::Path::new("/run/.containerenv").exists(),
+            "только в контейнере podman"
+        );
         let family = PkgFamily::Arch;
         let step = std::env::var("REXON_DTL_STEP").unwrap_or_default();
         let sink: Arc<dyn DeOpSink> = Arc::new(Print);
@@ -932,7 +1168,10 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
                 }
                 eprintln!("предложение: {:?}", state.offer);
             }
-            "install" => eprintln!("ИТОГ: {:?}", install_from_card_live(sink, CancelToken::new(), "kde")),
+            "install" => eprintln!(
+                "ИТОГ: {:?}",
+                install_from_card_live(sink, CancelToken::new(), "kde")
+            ),
             "switch" => eprintln!("ИТОГ: {:?}", install_live(sink, CancelToken::new(), "kde")),
             "update" => eprintln!("ИТОГ: {:?}", update_live(sink, CancelToken::new())),
             "remove" => eprintln!(
@@ -946,9 +1185,18 @@ Repository      : extra\nName            : deepin-session\nVersion         : 2.0
     #[test]
     fn versions_are_read_from_recorded_answers() {
         let seen = RefCell::new(Vec::new());
-        let built = Machine { local: Some("2.0.33-1.1"), ..FRESH };
-        assert_eq!(repo_session_version(&machine(built, &seen)).as_deref(), Some("2.0.33-1.1"));
-        assert_eq!(local_version(&machine(built, &seen)).as_deref(), Some("2.0.33-1.1"));
+        let built = Machine {
+            local: Some("2.0.33-1.1"),
+            ..FRESH
+        };
+        assert_eq!(
+            repo_session_version(&machine(built, &seen)).as_deref(),
+            Some("2.0.33-1.1")
+        );
+        assert_eq!(
+            local_version(&machine(built, &seen)).as_deref(),
+            Some("2.0.33-1.1")
+        );
         // Our own build `provides` deepin-session, but does not count as the regular Deepin.
         assert!(!ordinary_installed(&machine(built, &seen)));
         assert_eq!(local_version(&machine(FRESH, &seen)), None);

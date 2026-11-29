@@ -217,7 +217,10 @@ pub fn route(args: &[String]) -> Route {
             login: has(crate::aeroshell::LOGIN_FLAG),
         };
     }
-    if args.iter().any(|a| a == crate::conky_sets::CLI_FLAG || a.starts_with(&format!("{}=", crate::conky_sets::CLI_FLAG))) {
+    if args.iter().any(|a| {
+        a == crate::conky_sets::CLI_FLAG
+            || a.starts_with(&format!("{}=", crate::conky_sets::CLI_FLAG))
+    }) {
         return Route::ConkySet;
     }
     if has(crate::day_night::CLI_FLAG) {
@@ -608,7 +611,12 @@ pub fn kde_font_reset_argv(kwriteconfig: &str) -> Vec<Vec<String>> {
 /// there.
 pub fn document_font_reset_argv(gsettings: &str) -> Vec<String> {
     let (schema, key) = crate::qt_settings::DOCUMENT_FONT_GNOME;
-    vec![gsettings.to_string(), "reset".into(), schema.to_string(), key.to_string()]
+    vec![
+        gsettings.to_string(),
+        "reset".into(),
+        schema.to_string(),
+        key.to_string(),
+    ]
 }
 
 /// argv that removes the KWin effects of fork themes (one call per effect).
@@ -879,12 +887,17 @@ pub fn not_plasma_lines(xdg_current_desktop: &str) -> Vec<String> {
         tr("⚠️  Emergency appearance recovery only supports KDE Plasma for now."),
         format!(
             "    {}",
-            trf("Current desktop: %1. Nothing was changed.", &[&xdg_current_desktop])
+            trf(
+                "Current desktop: %1. Nothing was changed.",
+                &[&xdg_current_desktop]
+            )
         ),
         format!(
             "    {}",
-            tr("On this desktop, roll the appearance back with the desktop's own tools \
-                or on the Appearance tab in Rexon.")
+            tr(
+                "On this desktop, roll the appearance back with the desktop's own tools \
+                or on the Appearance tab in Rexon."
+            )
         ),
     ]
 }
@@ -963,12 +976,17 @@ pub fn fork_warning_lines(forks: &[String], preview_ok: bool, preview: &str) -> 
         out.push(format!("      • {f}"));
     }
     if preview_ok {
-        out.push(format!("    {}", tr("To bring back standard Plasma COMPLETELY, remove them:")));
+        out.push(format!(
+            "    {}",
+            tr("To bring back standard Plasma COMPLETELY, remove them:")
+        ));
         out.push(format!("      {preview}"));
         out.push(format!(
             "    {}",
-            tr("(then log out and log back in). The theme reset below only changes the \
-                look — the replaced parts of Plasma stay.")
+            tr(
+                "(then log out and log back in). The theme reset below only changes the \
+                look — the replaced parts of Plasma stay."
+            )
         ));
     } else {
         for line in preview.lines() {
@@ -1007,8 +1025,9 @@ pub fn apply_failed_line(stderr: &str) -> String {
 pub const FONTS_RESET_LINE: &TrLine = &TrLine::new(n_("🔤 KDE fonts reset to the defaults."));
 
 /// Result of removing the KWin effects.
-pub const KWIN_EFFECTS_RESET_LINE: &TrLine =
-    &TrLine::new(n_("🪟 KWin effects left by the Plasma replacements removed."));
+pub const KWIN_EFFECTS_RESET_LINE: &TrLine = &TrLine::new(n_(
+    "🪟 KWin effects left by the Plasma replacements removed.",
+));
 
 /// To the log when the running KWin did not reread its config: the edit
 /// landed in the file, but nothing changes on screen until the next login,
@@ -1039,7 +1058,10 @@ pub const PLYMOUTH_TARGET_UNKNOWN_LINE: &TrLine = &TrLine::new(n_(
 
 /// The boot splash is already stock: nothing to do.
 pub fn plymouth_already_stock_line(target: &str) -> String {
-    trf("🐧 The boot splash is already the default one (%1).", &[&target])
+    trf(
+        "🐧 The boot splash is already the default one (%1).",
+        &[&target],
+    )
 }
 
 /// The boot splash is being changed (the initramfs is rebuilt).
@@ -1185,7 +1207,11 @@ pub fn default_wallpaper_dir(
 /// image, but the image itself was not found, and lying about "reset to
 /// such and such" is not allowed.
 pub fn wallpaper_reset_line(desktops: usize, wallpaper_dir: &str) -> String {
-    let name = wallpaper_dir.trim_end_matches('/').rsplit('/').next().unwrap_or("");
+    let name = wallpaper_dir
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or("");
     let n = desktops as u64;
     if wallpaper_dir.is_empty() || name.is_empty() {
         ntr(

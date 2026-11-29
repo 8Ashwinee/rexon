@@ -229,7 +229,11 @@ pub fn run_with_bite(bite: &str) -> i32 {
     }
     println!(
         "REXON-LS-VERDICT {} problems={} след={}",
-        if verdict.problems.is_empty() { "OK" } else { "FAIL" },
+        if verdict.problems.is_empty() {
+            "OK"
+        } else {
+            "FAIL"
+        },
         verdict.problems.len(),
         trace_path.display()
     );
@@ -245,7 +249,10 @@ pub fn run_with_bite(bite: &str) -> i32 {
 
 fn trace_file_path() -> PathBuf {
     let mut path = std::env::temp_dir();
-    path.push(format!("rexon-layer-shell-trace-{}.log", std::process::id()));
+    path.push(format!(
+        "rexon-layer-shell-trace-{}.log",
+        std::process::id()
+    ));
     path
 }
 
@@ -289,8 +296,9 @@ pub fn judge(child_code: Option<i32>, trace: &str) -> Verdict {
     }
 
     if trace.trim().is_empty() {
-        v.problems
-            .push("протокольный след пуст — WAYLAND_DEBUG не сработал, проверять нечего".to_string());
+        v.problems.push(
+            "протокольный след пуст — WAYLAND_DEBUG не сработал, проверять нечего".to_string(),
+        );
         return v;
     }
 
@@ -645,7 +653,8 @@ mod tests {
             // A protocol error breaks the connection.
             (
                 "ошибка протокола",
-                good_trace() + "[1.020] wl_display@1.error(zwlr_layer_surface_v1@23, 0, \"плохо\")\n",
+                good_trace()
+                    + "[1.020] wl_display@1.error(zwlr_layer_surface_v1@23, 0, \"плохо\")\n",
             ),
         ];
         for (name, trace) in cases {
@@ -804,12 +813,16 @@ pub mod overlay {
             if !line.contains("get_layer_surface(") || !outgoing(line) {
                 continue;
             }
-            let Some(body) = paren_body(line) else { continue };
+            let Some(body) = paren_body(line) else {
+                continue;
+            };
             let args = split_args(body);
             if args.len() < 5 || args[4].trim_matches('"') != SCOPE {
                 continue;
             }
-            let Some(object) = args[0].rsplit(' ').next() else { continue };
+            let Some(object) = args[0].rsplit(' ').next() else {
+                continue;
+            };
             out.push(ProbeSurface {
                 object: object.to_string(),
                 wl_surface: args[1].clone(),
@@ -827,16 +840,17 @@ pub mod overlay {
         let mut v = OverlayVerdict::default();
         match child_code {
             Some(0) => {}
-            Some(code) => v
-                .problems
-                .push(format!("подопытное окно заставки вышло кодом {code} (0 — единственный успешный)")),
+            Some(code) => v.problems.push(format!(
+                "подопытное окно заставки вышло кодом {code} (0 — единственный успешный)"
+            )),
             None => v
                 .problems
                 .push("подопытное окно заставки не завершилось за отведённое время".to_string()),
         }
         if trace.trim().is_empty() {
-            v.problems
-                .push("протокольный след пуст — WAYLAND_DEBUG не сработал, проверять нечего".to_string());
+            v.problems.push(
+                "протокольный след пуст — WAYLAND_DEBUG не сработал, проверять нечего".to_string(),
+            );
             return v;
         }
 
@@ -849,12 +863,20 @@ pub mod overlay {
                 v.require(v.outputs > 0, "Qt не увидел ни одного экрана");
                 v.require(
                     windows == v.outputs,
-                    format!("окон заставки {windows}, экранов {} — не на каждом мониторе", v.outputs),
+                    format!(
+                        "окон заставки {windows}, экранов {} — не на каждом мониторе",
+                        v.outputs
+                    ),
                 );
             }
-            None => v.problems.push("окно не отчиталось строкой REXON-OV-READY".to_string()),
+            None => v
+                .problems
+                .push("окно не отчиталось строкой REXON-OV-READY".to_string()),
         }
-        let reports: Vec<&str> = trace.lines().filter(|l| l.contains("REXON-OV-WINDOW")).collect();
+        let reports: Vec<&str> = trace
+            .lines()
+            .filter(|l| l.contains("REXON-OV-WINDOW"))
+            .collect();
         v.require(
             reports.len() == windows && windows > 0,
             format!("отчётов окон {} при {windows} окнах", reports.len()),
@@ -862,13 +884,34 @@ pub mod overlay {
         for line in &reports {
             let screen = field(line, "screen").unwrap_or("?");
             let expect = |key: &str, want: &str| field(line, key) == Some(want);
-            v.require(expect("applied", "true"), format!("{screen}: LayerShellQt отказался (applied != true)"));
-            v.require(expect("available", "true"), format!("{screen}: платформа Qt не Wayland"));
-            v.require(expect("pinned", "true"), format!("{screen}: поверхность не прицелена на свой экран"));
-            v.require(expect("layer", "3"), format!("{screen}: обратное чтение: слой не Overlay"));
-            v.require(expect("anchors", "15"), format!("{screen}: обратное чтение: якоря не на все стороны"));
-            v.require(expect("exclusionZone", "-1"), format!("{screen}: обратное чтение: зона не -1"));
-            v.require(expect("keyboard", "1"), format!("{screen}: обратное чтение: клавиатура не exclusive"));
+            v.require(
+                expect("applied", "true"),
+                format!("{screen}: LayerShellQt отказался (applied != true)"),
+            );
+            v.require(
+                expect("available", "true"),
+                format!("{screen}: платформа Qt не Wayland"),
+            );
+            v.require(
+                expect("pinned", "true"),
+                format!("{screen}: поверхность не прицелена на свой экран"),
+            );
+            v.require(
+                expect("layer", "3"),
+                format!("{screen}: обратное чтение: слой не Overlay"),
+            );
+            v.require(
+                expect("anchors", "15"),
+                format!("{screen}: обратное чтение: якоря не на все стороны"),
+            );
+            v.require(
+                expect("exclusionZone", "-1"),
+                format!("{screen}: обратное чтение: зона не -1"),
+            );
+            v.require(
+                expect("keyboard", "1"),
+                format!("{screen}: обратное чтение: клавиатура не exclusive"),
+            );
             let (ww, wh) = (num(field(line, "windowW")), num(field(line, "windowH")));
             let (sw, sh) = (num(field(line, "screenW")), num(field(line, "screenH")));
             v.require(
@@ -896,13 +939,19 @@ pub mod overlay {
         let surfaces = probe_surfaces(trace);
         v.surfaces = surfaces.len();
         if surfaces.is_empty() {
-            v.problems
-                .push("в следе нет get_layer_surface пробы — окно поверхностью слоя не становилось".to_string());
+            v.problems.push(
+                "в следе нет get_layer_surface пробы — окно поверхностью слоя не становилось"
+                    .to_string(),
+            );
             return v;
         }
         v.require(
             surfaces.len() == v.outputs,
-            format!("поверхностей слоя {} при {} экранах", surfaces.len(), v.outputs),
+            format!(
+                "поверхностей слоя {} при {} экранах",
+                surfaces.len(),
+                v.outputs
+            ),
         );
         let mut outputs: Vec<&str> = surfaces.iter().map(|s| s.output.as_str()).collect();
         outputs.sort_unstable();
@@ -915,7 +964,10 @@ pub mod overlay {
         for s in &surfaces {
             let prefix = format!("{}.", s.object);
             let name = &s.object;
-            v.require(s.layer == 3, format!("{name}: слой {} вместо overlay(3)", s.layer));
+            v.require(
+                s.layer == 3,
+                format!("{name}: слой {} вместо overlay(3)", s.layer),
+            );
             v.require(
                 s.output != "nil",
                 format!("{name}: вывод не назван (nil) — композитор кладёт куда хочет"),
@@ -989,7 +1041,9 @@ pub mod overlay {
         );
 
         // ── Leaving on input ──────────────────────────────────────────────
-        v.exit_reason = find_line(trace, "REXON-OV-EXIT").and_then(|l| field(l, "reason")).map(str::to_string);
+        v.exit_reason = find_line(trace, "REXON-OV-EXIT")
+            .and_then(|l| field(l, "reason"))
+            .map(str::to_string);
         if let Some(input) = injected {
             v.require(
                 v.exit_reason.as_deref() == Some(input.name()),
@@ -1009,7 +1063,8 @@ pub mod overlay {
     /// compositor offers no virtual device the bench can drive (the reason
     /// goes to the report as "untested").
     pub fn inject(input: Input) -> Result<&'static str, String> {
-        let globals = inject_impl::globals().map_err(|e| format!("нет подключения к композитору: {e}"))?;
+        let globals =
+            inject_impl::globals().map_err(|e| format!("нет подключения к композитору: {e}"))?;
         let has = |name: &str| globals.iter().any(|(_, iface, _)| iface == name);
         match input {
             Input::Motion if has("zwlr_virtual_pointer_manager_v1") => {
@@ -1087,7 +1142,8 @@ pub mod overlay {
         /// `(name, interface, version)` of every global.
         pub fn globals() -> Result<Vec<(u32, String, u32)>, String> {
             let conn = Connection::connect_to_env().map_err(|e| e.to_string())?;
-            let (globals, _queue) = registry_queue_init::<State>(&conn).map_err(|e| e.to_string())?;
+            let (globals, _queue) =
+                registry_queue_init::<State>(&conn).map_err(|e| e.to_string())?;
             Ok(globals
                 .contents()
                 .clone_list()
@@ -1103,7 +1159,8 @@ pub mod overlay {
 
         pub fn wlr_motion() -> Result<(), String> {
             let conn = Connection::connect_to_env().map_err(|e| e.to_string())?;
-            let (globals, mut queue) = registry_queue_init::<State>(&conn).map_err(|e| e.to_string())?;
+            let (globals, mut queue) =
+                registry_queue_init::<State>(&conn).map_err(|e| e.to_string())?;
             let qh = queue.handle();
             let manager: zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1 =
                 globals.bind(&qh, 1..=2, ()).map_err(|e| e.to_string())?;
@@ -1132,22 +1189,64 @@ pub mod overlay {
             since: u32,
             is_destructor: bool,
         ) -> MessageDesc {
-            MessageDesc { name, signature, since, is_destructor, child_interface: None, arg_interfaces: &[] }
+            MessageDesc {
+                name,
+                signature,
+                since,
+                is_destructor,
+                child_interface: None,
+                arg_interfaces: &[],
+            }
         }
         static FAKE_INPUT_REQUESTS: [MessageDesc; 13] = [
             req("authenticate", &[STR, STR], 1, false),
-            req("pointer_motion", &[ArgumentType::Fixed, ArgumentType::Fixed], 1, false),
-            req("button", &[ArgumentType::Uint, ArgumentType::Uint], 1, false),
+            req(
+                "pointer_motion",
+                &[ArgumentType::Fixed, ArgumentType::Fixed],
+                1,
+                false,
+            ),
+            req(
+                "button",
+                &[ArgumentType::Uint, ArgumentType::Uint],
+                1,
+                false,
+            ),
             req("axis", &[ArgumentType::Uint, ArgumentType::Fixed], 1, false),
-            req("touch_down", &[ArgumentType::Uint, ArgumentType::Fixed, ArgumentType::Fixed], 2, false),
-            req("touch_motion", &[ArgumentType::Uint, ArgumentType::Fixed, ArgumentType::Fixed], 2, false),
+            req(
+                "touch_down",
+                &[ArgumentType::Uint, ArgumentType::Fixed, ArgumentType::Fixed],
+                2,
+                false,
+            ),
+            req(
+                "touch_motion",
+                &[ArgumentType::Uint, ArgumentType::Fixed, ArgumentType::Fixed],
+                2,
+                false,
+            ),
             req("touch_up", &[ArgumentType::Uint], 2, false),
             req("touch_cancel", &[], 2, false),
             req("touch_frame", &[], 2, false),
-            req("pointer_motion_absolute", &[ArgumentType::Fixed, ArgumentType::Fixed], 3, false),
-            req("keyboard_key", &[ArgumentType::Uint, ArgumentType::Uint], 4, false),
+            req(
+                "pointer_motion_absolute",
+                &[ArgumentType::Fixed, ArgumentType::Fixed],
+                3,
+                false,
+            ),
+            req(
+                "keyboard_key",
+                &[ArgumentType::Uint, ArgumentType::Uint],
+                4,
+                false,
+            ),
             req("destroy", &[], 5, true),
-            req("keyboard_keysym", &[ArgumentType::Uint, ArgumentType::Uint], 6, false),
+            req(
+                "keyboard_keysym",
+                &[ArgumentType::Uint, ArgumentType::Uint],
+                6,
+                false,
+            ),
         ];
         static FAKE_INPUT: Interface = Interface {
             name: "org_kde_kwin_fake_input",
@@ -1165,7 +1264,11 @@ pub mod overlay {
 
         struct Ignore;
         impl ObjectData for Ignore {
-            fn event(self: Arc<Self>, _: &Backend, _: Message<ObjectId, OwnedFd>) -> Option<Arc<dyn ObjectData>> {
+            fn event(
+                self: Arc<Self>,
+                _: &Backend,
+                _: Message<ObjectId, OwnedFd>,
+            ) -> Option<Arc<dyn ObjectData>> {
                 None
             }
             fn destroyed(&self, _: ObjectId) {}
@@ -1182,10 +1285,13 @@ pub mod overlay {
         pub fn kwin_fake_input(name: u32, advertised: u32, input: Input) -> Result<(), String> {
             let version = advertised.min(FAKE_INPUT.version);
             if input == Input::Key && version < 4 {
-                return Err(format!("org_kde_kwin_fake_input версии {version}: keyboard_key нет"));
+                return Err(format!(
+                    "org_kde_kwin_fake_input версии {version}: keyboard_key нет"
+                ));
             }
             let conn = Connection::connect_to_env().map_err(|e| e.to_string())?;
-            let (globals, mut queue) = registry_queue_init::<State>(&conn).map_err(|e| e.to_string())?;
+            let (globals, mut queue) =
+                registry_queue_init::<State>(&conn).map_err(|e| e.to_string())?;
             let backend = conn.backend();
             let bind = Message {
                 sender_id: globals.registry().id(),
@@ -1202,11 +1308,22 @@ pub mod overlay {
                 .map_err(|_| "bind org_kde_kwin_fake_input не прошёл".to_string())?;
             let send = |opcode: u16, args| {
                 backend
-                    .send_request(Message { sender_id: fake.clone(), opcode, args }, None, None)
+                    .send_request(
+                        Message {
+                            sender_id: fake.clone(),
+                            opcode,
+                            args,
+                        },
+                        None,
+                        None,
+                    )
                     .map(|_| ())
                     .map_err(|_| format!("запрос {opcode} fake_input не ушёл"))
             };
-            send(OP_AUTHENTICATE, smallvec![cstr("Rexon"), cstr("overlay self-test")])?;
+            send(
+                OP_AUTHENTICATE,
+                smallvec![cstr("Rexon"), cstr("overlay self-test")],
+            )?;
             queue.roundtrip(&mut State).map_err(|e| e.to_string())?;
             // Same reason as the wtype pause: give the probe time to bind the
             // keyboard/pointer the fake device may have just added to the seat.
@@ -1224,7 +1341,10 @@ pub mod overlay {
                 }
                 Input::Key => {
                     for state in [1u32, 0] {
-                        send(OP_KEYBOARD_KEY, smallvec![Argument::Uint(KEY_SPACE), Argument::Uint(state)])?;
+                        send(
+                            OP_KEYBOARD_KEY,
+                            smallvec![Argument::Uint(KEY_SPACE), Argument::Uint(state)],
+                        )?;
                         queue.roundtrip(&mut State).map_err(|e| e.to_string())?;
                         std::thread::sleep(Duration::from_millis(40));
                     }
@@ -1240,7 +1360,9 @@ pub mod overlay {
 
     fn which(program: &str) -> Option<PathBuf> {
         let path = std::env::var_os("PATH")?;
-        std::env::split_paths(&path).map(|d| d.join(program)).find(|p| p.is_file())
+        std::env::split_paths(&path)
+            .map(|d| d.join(program))
+            .find(|p| p.is_file())
     }
 
     // ── The parent half ──────────────────────────────────────────────────
@@ -1271,7 +1393,10 @@ pub mod overlay {
         allow_live: bool,
     ) -> Option<String> {
         if wayland_display.is_none_or(str::is_empty) {
-            return Some("нужен Wayland (WAYLAND_DISPLAY не задан); под X11/offscreen проверять нечего".to_string());
+            return Some(
+                "нужен Wayland (WAYLAND_DISPLAY не задан); под X11/offscreen проверять нечего"
+                    .to_string(),
+            );
         }
         let own = format!("/run/user/{uid}");
         let runtime = runtime_dir.unwrap_or("");
@@ -1293,11 +1418,16 @@ pub mod overlay {
     }
 
     fn run_once(bite: &str, input: Option<Input>) -> Result<RunOutcome, String> {
-        let exe = std::env::current_exe().map_err(|e| format!("не найден собственный бинарь: {e}"))?;
+        let exe =
+            std::env::current_exe().map_err(|e| format!("не найден собственный бинарь: {e}"))?;
         let trace_path = std::env::temp_dir().join(format!(
             "rexon-overlay-trace-{}-{}.log",
             std::process::id(),
-            if bite.is_empty() { input.map_or("none", Input::name) } else { bite }
+            if bite.is_empty() {
+                input.map_or("none", Input::name)
+            } else {
+                bite
+            }
         ));
         let trace_file = std::fs::File::create(&trace_path)
             .map_err(|e| format!("файл следа {}: {e}", trace_path.display()))?;
@@ -1316,7 +1446,10 @@ pub mod overlay {
         if !bite.is_empty() {
             cmd.env(BITE_ENV, bite);
         }
-        let mut guard = ChildGuard(Some(cmd.spawn().map_err(|e| format!("проба не запустилась: {e}"))?));
+        let mut guard = ChildGuard(Some(
+            cmd.spawn()
+                .map_err(|e| format!("проба не запустилась: {e}"))?,
+        ));
 
         let started = Instant::now();
         let mut code = None;
@@ -1354,7 +1487,11 @@ pub mod overlay {
             _ => None,
         };
         let verdict = judge(code, &trace, delivered);
-        Ok(RunOutcome { verdict, injection, trace_path })
+        Ok(RunOutcome {
+            verdict,
+            injection,
+            trace_path,
+        })
     }
 
     fn compositor_name() -> String {
@@ -1424,7 +1561,9 @@ pub mod overlay {
                         results.push((*kind, "untested"));
                     }
                     None => {
-                        problems.push(format!("[{tag}] проба так и не дошла до READY — ввод не подан"));
+                        problems.push(format!(
+                            "[{tag}] проба так и не дошла до READY — ввод не подан"
+                        ));
                         results.push((*kind, "fail"));
                     }
                 }
@@ -1436,7 +1575,12 @@ pub mod overlay {
             }
             last = out.verdict;
         }
-        let state = |k: Input| results.iter().find(|(i, _)| *i == k).map_or("untested", |(_, s)| *s);
+        let state = |k: Input| {
+            results
+                .iter()
+                .find(|(i, _)| *i == k)
+                .map_or("untested", |(_, s)| *s)
+        };
         for p in &problems {
             println!("REXON-OV-FAIL {p}");
         }
@@ -1477,7 +1621,11 @@ pub mod overlay {
             println!("REXON-OV-BITE-VERDICT FAIL reason=refused {why}");
             return 2;
         }
-        let kinds: Vec<&str> = if kind.is_empty() { BITE_KINDS.to_vec() } else { vec![kind] };
+        let kinds: Vec<&str> = if kind.is_empty() {
+            BITE_KINDS.to_vec()
+        } else {
+            vec![kind]
+        };
         let mut failed = 0;
         let mut skipped = 0;
         for k in &kinds {
@@ -1505,7 +1653,10 @@ pub mod overlay {
                 println!("REXON-OV-BITE FAIL укус «{k}» остался НЕЗАМЕЧЕННЫМ — стенд врёт");
                 failed += 1;
             } else {
-                println!("REXON-OV-BITE OK укус «{k}» пойман: {}", out.verdict.problems[0]);
+                println!(
+                    "REXON-OV-BITE OK укус «{k}» пойман: {}",
+                    out.verdict.problems[0]
+                );
             }
             let _ = std::fs::remove_file(&out.trace_path);
         }
@@ -1547,12 +1698,20 @@ pub mod overlay {
     /// How to bring a compositor up headless with two outputs and no input
     /// devices of the machine. `config_dir` — the stand's own empty config.
     pub fn stand_command(name: &str, config_dir: &Path) -> Option<StandCommand> {
-        const WLR: [(&str, &str); 3] =
-            [("WLR_BACKENDS", "headless"), ("WLR_HEADLESS_OUTPUTS", "2"), ("WLR_LIBINPUT_NO_DEVICES", "1")];
+        const WLR: [(&str, &str); 3] = [
+            ("WLR_BACKENDS", "headless"),
+            ("WLR_HEADLESS_OUTPUTS", "2"),
+            ("WLR_LIBINPUT_NO_DEVICES", "1"),
+        ];
         let cfg = config_dir.display().to_string();
         let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         Some(match name {
-            "labwc" => StandCommand { program: "labwc", args: s(&["-C", &cfg]), env: WLR.to_vec(), socket: None },
+            "labwc" => StandCommand {
+                program: "labwc",
+                args: s(&["-C", &cfg]),
+                env: WLR.to_vec(),
+                socket: None,
+            },
             // An empty config: no bar, no key bindings, nothing of the person's.
             "sway" => StandCommand {
                 program: "sway",
@@ -1586,7 +1745,10 @@ pub mod overlay {
     /// `--overlay-stand=<name> [bench args]`.
     pub fn run_stand(name: &str, bench_args: &[String]) -> i32 {
         let Some(probe_cmd) = stand_command(name, Path::new("/")) else {
-            println!("REXON-OV-VERDICT FAIL reason=usage неизвестный стенд «{name}» ({})", STANDS.join("|"));
+            println!(
+                "REXON-OV-VERDICT FAIL reason=usage неизвестный стенд «{name}» ({})",
+                STANDS.join("|")
+            );
             return 2;
         };
         if which(probe_cmd.program).is_none() {
@@ -1624,8 +1786,10 @@ pub mod overlay {
         // The environment is built from scratch: nothing of the live session
         // (DISPLAY, WAYLAND_DISPLAY, the session bus, XDG_* dirs) leaks in.
         let keep = ["HOME", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "TERM"];
-        let mut env: Vec<(String, String)> =
-            keep.iter().filter_map(|k| std::env::var(k).ok().map(|v| (k.to_string(), v))).collect();
+        let mut env: Vec<(String, String)> = keep
+            .iter()
+            .filter_map(|k| std::env::var(k).ok().map(|v| (k.to_string(), v)))
+            .collect();
         let p = |d: &str| root.join(d).display().to_string();
         env.push(("XDG_RUNTIME_DIR".into(), p("run")));
         env.push(("XDG_CONFIG_HOME".into(), p("config")));
@@ -1633,13 +1797,14 @@ pub mod overlay {
         env.push(("XDG_CACHE_HOME".into(), p("cache")));
 
         let log_path = root.join("compositor.log");
-        let (log_out, log_err) = match std::fs::File::create(&log_path).and_then(|f| Ok((f.try_clone()?, f))) {
-            Ok(pair) => pair,
-            Err(e) => {
-                println!("REXON-OV-VERDICT FAIL reason=not-run журнал композитора: {e}");
-                return 2;
-            }
-        };
+        let (log_out, log_err) =
+            match std::fs::File::create(&log_path).and_then(|f| Ok((f.try_clone()?, f))) {
+                Ok(pair) => pair,
+                Err(e) => {
+                    println!("REXON-OV-VERDICT FAIL reason=not-run журнал композитора: {e}");
+                    return 2;
+                }
+            };
         let mut cmd = Command::new("dbus-run-session");
         cmd.arg("--")
             .arg(stand.program)
@@ -1656,12 +1821,18 @@ pub mod overlay {
         let mut comp = match cmd.spawn() {
             Ok(c) => c,
             Err(e) => {
-                println!("REXON-OV-VERDICT FAIL reason=not-run {} не запустился: {e}", stand.program);
+                println!(
+                    "REXON-OV-VERDICT FAIL reason=not-run {} не запустился: {e}",
+                    stand.program
+                );
                 return 2;
             }
         };
         let pgid = comp.id() as i32;
-        println!("REXON-OV-STAND {name} pgid={pgid} runtime={}", run_dir.display());
+        println!(
+            "REXON-OV-STAND {name} pgid={pgid} runtime={}",
+            run_dir.display()
+        );
 
         let code = (|| {
             // Wait for the compositor's socket.
@@ -1687,7 +1858,10 @@ pub mod overlay {
                     break d;
                 }
                 if started.elapsed() > Duration::from_secs(20) {
-                    println!("REXON-OV-VERDICT FAIL reason=not-run сокет {} не появился за 20 с", stand.program);
+                    println!(
+                        "REXON-OV-VERDICT FAIL reason=not-run сокет {} не появился за 20 с",
+                        stand.program
+                    );
                     return 2;
                 }
                 std::thread::sleep(Duration::from_millis(100));
@@ -1702,8 +1876,11 @@ pub mod overlay {
                     return 2;
                 }
             };
-            let args: Vec<String> =
-                if bench_args.is_empty() { vec![SELFTEST_ARG.to_string()] } else { bench_args.to_vec() };
+            let args: Vec<String> = if bench_args.is_empty() {
+                vec![SELFTEST_ARG.to_string()]
+            } else {
+                bench_args.to_vec()
+            };
             let mut bench = match Command::new(exe)
                 .args(&args)
                 .env_clear()
@@ -1714,7 +1891,9 @@ pub mod overlay {
             {
                 Ok(b) => ChildGuard(Some(b)),
                 Err(e) => {
-                    println!("REXON-OV-VERDICT FAIL reason=not-run стенд не запустил проверку: {e}");
+                    println!(
+                        "REXON-OV-VERDICT FAIL reason=not-run стенд не запустил проверку: {e}"
+                    );
                     return 2;
                 }
             };
@@ -1726,7 +1905,9 @@ pub mod overlay {
                     return status.code().unwrap_or(2);
                 }
                 if started.elapsed() > Duration::from_secs(300) {
-                    println!("REXON-OV-VERDICT FAIL reason=not-run проверка не закончилась за 300 с");
+                    println!(
+                        "REXON-OV-VERDICT FAIL reason=not-run проверка не закончилась за 300 с"
+                    );
                     return 2;
                 }
                 std::thread::sleep(Duration::from_millis(100));
@@ -1787,7 +1968,11 @@ pub mod overlay {
             let hashed = good_trace().replace('@', "#");
             let v = judge(Some(0), &hashed, Some(Input::Key));
             assert!(v.problems.is_empty(), "{:?}", v.problems);
-            assert!(!judge(Some(0), &hashed.replace("wl_output#8, 3,", "nil, 3,"), None).problems.is_empty());
+            assert!(
+                !judge(Some(0), &hashed.replace("wl_output#8, 3,", "nil, 3,"), None)
+                    .problems
+                    .is_empty()
+            );
         }
 
         /// Each mutation is a real way to break the screensaver; every one must
@@ -1796,37 +1981,90 @@ pub mod overlay {
         fn each_mutation_fails_splash_bench() {
             let g = good_trace();
             let cases: Vec<(&str, String, Option<Input>)> = vec![
-                ("слой top", g.replace("wl_output@7, 3,", "wl_output@7, 2,"), Some(Input::Key)),
-                ("вывод nil", g.replace("wl_output@8, 3,", "nil, 3,"), Some(Input::Key)),
-                ("один вывод на двоих", g.replace("wl_output@8, 3,", "wl_output@7, 3,"), Some(Input::Key)),
+                (
+                    "слой top",
+                    g.replace("wl_output@7, 3,", "wl_output@7, 2,"),
+                    Some(Input::Key),
+                ),
+                (
+                    "вывод nil",
+                    g.replace("wl_output@8, 3,", "nil, 3,"),
+                    Some(Input::Key),
+                ),
+                (
+                    "один вывод на двоих",
+                    g.replace("wl_output@8, 3,", "wl_output@7, 3,"),
+                    Some(Input::Key),
+                ),
                 (
                     "нет exclusive",
-                    g.replace("@25.set_keyboard_interactivity(1)", "@25.set_keyboard_interactivity(0)"),
+                    g.replace(
+                        "@25.set_keyboard_interactivity(1)",
+                        "@25.set_keyboard_interactivity(0)",
+                    ),
                     Some(Input::Key),
                 ),
                 (
                     "нет запроса клавиатуры",
-                    g.replace(" -> zwlr_layer_surface_v1@23.set_keyboard_interactivity(1)", ""),
+                    g.replace(
+                        " -> zwlr_layer_surface_v1@23.set_keyboard_interactivity(1)",
+                        "",
+                    ),
                     Some(Input::Key),
                 ),
                 (
                     "нет фокуса",
-                    g.replace("wl_keyboard@15.enter(9, wl_surface@22", "wl_keyboard@15.enter(9, wl_surface@99"),
+                    g.replace(
+                        "wl_keyboard@15.enter(9, wl_surface@22",
+                        "wl_keyboard@15.enter(9, wl_surface@99",
+                    ),
                     None,
                 ),
-                ("нет configure", g.replace("@25.configure(8, 1280, 720)", ""), None),
-                ("нулевой configure", g.replace("configure(8, 1280, 720)", "configure(8, 0, 0)"), None),
-                ("нет кадра", g.replace(" -> wl_surface@24.attach(wl_buffer@41, 0, 0)", ""), None),
-                ("одно окно на два экрана", g.replace("windows=2 screens=2", "windows=1 screens=2"), None),
+                (
+                    "нет configure",
+                    g.replace("@25.configure(8, 1280, 720)", ""),
+                    None,
+                ),
+                (
+                    "нулевой configure",
+                    g.replace("configure(8, 1280, 720)", "configure(8, 0, 0)"),
+                    None,
+                ),
+                (
+                    "нет кадра",
+                    g.replace(" -> wl_surface@24.attach(wl_buffer@41, 0, 0)", ""),
+                    None,
+                ),
+                (
+                    "одно окно на два экрана",
+                    g.replace("windows=2 screens=2", "windows=1 screens=2"),
+                    None,
+                ),
                 (
                     "обычное окно",
                     g.clone() + "[1.040]  -> xdg_surface@50.get_toplevel(new id xdg_toplevel@51)\n",
                     None,
                 ),
-                ("closed", g.clone() + "[1.040] zwlr_layer_surface_v1@25.closed()\n", None),
-                ("ошибка протокола", g.clone() + "[1.040] wl_display@1.error(wl_surface@22, 2, \"x\")\n", None),
-                ("не прицелена", g.replace("pinned=true target=HEADLESS-2", "pinned=false target="), None),
-                ("ушла по таймеру", g.replace("reason=key", "reason=timeout"), Some(Input::Key)),
+                (
+                    "closed",
+                    g.clone() + "[1.040] zwlr_layer_surface_v1@25.closed()\n",
+                    None,
+                ),
+                (
+                    "ошибка протокола",
+                    g.clone() + "[1.040] wl_display@1.error(wl_surface@22, 2, \"x\")\n",
+                    None,
+                ),
+                (
+                    "не прицелена",
+                    g.replace("pinned=true target=HEADLESS-2", "pinned=false target="),
+                    None,
+                ),
+                (
+                    "ушла по таймеру",
+                    g.replace("reason=key", "reason=timeout"),
+                    Some(Input::Key),
+                ),
                 ("ушла не от того", g.clone(), Some(Input::Motion)),
             ];
             for (name, trace, input) in cases {
@@ -1868,7 +2106,11 @@ pub mod overlay {
             assert!(labwc.env.contains(&("WLR_LIBINPUT_NO_DEVICES", "1")));
             // Never `--replace`: the stand must not take over a running compositor.
             for s in STANDS {
-                assert!(!stand_command(s, Path::new("/x")).unwrap().args.iter().any(|a| a == "--replace"));
+                assert!(!stand_command(s, Path::new("/x"))
+                    .unwrap()
+                    .args
+                    .iter()
+                    .any(|a| a == "--replace"));
             }
         }
     }

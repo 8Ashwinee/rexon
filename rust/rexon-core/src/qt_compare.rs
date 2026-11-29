@@ -108,11 +108,13 @@ pub fn legend_title() -> String {
     tr("<b>How to read the table</b>")
 }
 pub fn legend_body() -> String {
-    // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
-    tr("<b>Memory</b> — how much it takes right after login (depends on the computer)<br>\
+    tr(
+        // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
+        "<b>Memory</b> — how much it takes right after login (depends on the computer)<br>\
 <b>Customization ⭐</b> — from 1 (minimal) to 5 (most flexible)<br>\
 <b>Gaming 🎮</b> — how well it suits games<br>\
-<b>Expand a row</b> → what it is built on, what draws the windows, panel, terminal")
+<b>Expand a row</b> → what it is built on, what draws the windows, panel, terminal",
+    )
 }
 
 pub fn table_header() -> String {
@@ -307,7 +309,11 @@ const RAM_TRACK_QSS_LIGHT: &str = "rgba(0,0,0,0.1)";
 /// data. Agreement of the wrappers is guarded by
 /// `qt_compare_parity::widget_qss_and_qml_colors_agree`.
 pub fn ram_track_color(dark: bool) -> &'static str {
-    if dark { "#1affffff" } else { "#1a000000" }
+    if dark {
+        "#1affffff"
+    } else {
+        "#1a000000"
+    }
 }
 
 /// The whole memory bar.
@@ -535,7 +541,11 @@ pub fn card_action(de_id: &str, installed: bool) -> CardAction {
 pub fn card_body(de_id: &str, installed: bool, dark: bool) -> Option<CardBody> {
     let m = meta(de_id)?;
     Some(CardBody {
-        ram_label: format!("<b>{}:</b>  {}", trc("desktop spec", "Memory"), megabytes(m.ram_mb)),
+        ram_label: format!(
+            "<b>{}:</b>  {}",
+            trc("desktop spec", "Memory"),
+            megabytes(m.ram_mb)
+        ),
         ram_bar: ram_bar(m.ram_mb, dark),
         stars_labels: vec![
             trf("<b>Customization:</b>  %1", &[&stars(m.customizable, "⭐")]),
@@ -637,8 +647,16 @@ fn pair_table(a: &DeMeta, b: &DeMeta) -> String {
     // Short words of the table rows — with context: "Session" or "Panel" may mean
     // something else elsewhere in the product.
     let rows: [(String, String, String); 10] = [
-        (trc("desktop spec", "Memory"), megabytes(a.ram_mb), megabytes(b.ram_mb)),
-        (trc("desktop spec", "CPU load"), a.cpu_usage.label(), b.cpu_usage.label()),
+        (
+            trc("desktop spec", "Memory"),
+            megabytes(a.ram_mb),
+            megabytes(b.ram_mb),
+        ),
+        (
+            trc("desktop spec", "CPU load"),
+            a.cpu_usage.label(),
+            b.cpu_usage.label(),
+        ),
         // Ratings use the same icons as in the legend above the table and in the
         // cards (`card_body`). The former bar of "█" and "░" was drawn in a fallback
         // font: cells with gaps, the empty part hatched, and it did not match the
@@ -653,13 +671,21 @@ fn pair_table(a: &DeMeta, b: &DeMeta) -> String {
             stars(a.gaming_friendly, "🎮"),
             stars(b.gaming_friendly, "🎮"),
         ),
-        (trc("desktop spec", "Toolkit"), a.toolkit.to_string(), b.toolkit.to_string()),
+        (
+            trc("desktop spec", "Toolkit"),
+            a.toolkit.to_string(),
+            b.toolkit.to_string(),
+        ),
         (
             trc("desktop spec", "Session"),
             a.session_text(),
             b.session_text(),
         ),
-        (trc("desktop spec", "Compositor"), a.compositor_text(), b.compositor_text()),
+        (
+            trc("desktop spec", "Compositor"),
+            a.compositor_text(),
+            b.compositor_text(),
+        ),
         (
             trc("desktop spec", "Panel"),
             a.panel_type.to_string(),
@@ -670,7 +696,11 @@ fn pair_table(a: &DeMeta, b: &DeMeta) -> String {
             a.file_manager.to_string(),
             b.file_manager.to_string(),
         ),
-        (trc("desktop spec", "Terminal"), a.terminal.to_string(), b.terminal.to_string()),
+        (
+            trc("desktop spec", "Terminal"),
+            a.terminal.to_string(),
+            b.terminal.to_string(),
+        ),
     ];
     let mut html = String::from("<table cellpadding=\"6\" cellspacing=\"0\" border=\"0\">");
     html.push_str(&format!(
@@ -699,12 +729,7 @@ fn pair_table(a: &DeMeta, b: &DeMeta) -> String {
 ///
 /// Fix: the install buttons of both desktops now look the same — in the original
 /// only the first was highlighted.
-pub fn pair_view(
-    a_id: &str,
-    b_id: &str,
-    a_installed: bool,
-    b_installed: bool,
-) -> Option<PairView> {
+pub fn pair_view(a_id: &str, b_id: &str, a_installed: bool, b_installed: bool) -> Option<PairView> {
     let a = meta(a_id)?;
     let b = meta(b_id)?;
     let mut buttons = Vec::new();
@@ -719,10 +744,7 @@ pub fn pair_view(
     }
     Some(PairView {
         window_title: format!("⚔️ {} ↔ {}", a.display_name, b.display_name),
-        heading: format!(
-            "<b>⚔️ {}  ↔  {}</b>",
-            a.display_name, b.display_name
-        ),
+        heading: format!("<b>⚔️ {}  ↔  {}</b>", a.display_name, b.display_name),
         html: pair_table(a, b),
         buttons,
         close_text: pair_close_text(),

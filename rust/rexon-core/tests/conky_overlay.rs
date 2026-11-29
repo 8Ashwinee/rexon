@@ -20,8 +20,14 @@ struct Fake {
 impl LookIo for Fake {
     fn run(&self, argv: &[String]) -> (bool, String) {
         self.ran.borrow_mut().push(argv.to_vec());
-        match (argv.first().map(String::as_str), argv.get(1).map(String::as_str), self.version) {
-            (Some("conky"), Some("-v"), Some(v)) => (true, format!("conky {v} compiled for Linux x86_64\n")),
+        match (
+            argv.first().map(String::as_str),
+            argv.get(1).map(String::as_str),
+            self.version,
+        ) {
+            (Some("conky"), Some("-v"), Some(v)) => {
+                (true, format!("conky {v} compiled for Linux x86_64\n"))
+            }
             _ => (false, String::new()),
         }
     }
@@ -32,7 +38,9 @@ impl LookIo for Fake {
         self.files.borrow().get(path).cloned()
     }
     fn write(&self, path: &str, text: &str) -> bool {
-        self.files.borrow_mut().insert(path.to_string(), text.to_string());
+        self.files
+            .borrow_mut()
+            .insert(path.to_string(), text.to_string());
         true
     }
     fn list_dir(&self, path: &str) -> Vec<String> {
@@ -41,7 +49,10 @@ impl LookIo for Fake {
             .files
             .borrow()
             .keys()
-            .filter_map(|k| k.strip_prefix(&prefix).map(|r| r.split('/').next().unwrap_or(r).to_string()))
+            .filter_map(|k| {
+                k.strip_prefix(&prefix)
+                    .map(|r| r.split('/').next().unwrap_or(r).to_string())
+            })
             .collect();
         out.sort();
         out.dedup();
@@ -50,7 +61,12 @@ impl LookIo for Fake {
 }
 
 fn ctx() -> Ctx {
-    Ctx { home: "/h".into(), xdg_config_home: None, wayland: false, de: "mate".into() }
+    Ctx {
+        home: "/h".into(),
+        xdg_config_home: None,
+        wayland: false,
+        de: "mate".into(),
+    }
 }
 
 const AUTHOR: &str = "\
@@ -86,7 +102,10 @@ fn golden_overlay_modern_conky() {
         xinerama_head: Some(1),
         ..Default::default()
     };
-    let env = Env { version: Some((1, 25)), de: "mate".into() };
+    let env = Env {
+        version: Some((1, 25)),
+        de: "mate".into(),
+    };
     let got = ov::render("/h/.config/conky/W/conky.conf", &cfg, &o, &env);
     assert_eq!(
         got,
@@ -116,18 +135,28 @@ c.xinerama_head = 1
 #[test]
 fn golden_overlay_old_conky_background() {
     let cfg = ov::parse_config(AUTHOR).unwrap();
-    let o = Overrides { bg_none: Some(true), bg_colour: Some("FF0000".into()), ..Default::default() };
-    let env = Env { version: Some((1, 19)), de: "xfce".into() };
+    let o = Overrides {
+        bg_none: Some(true),
+        bg_colour: Some("FF0000".into()),
+        ..Default::default()
+    };
+    let env = Env {
+        version: Some((1, 19)),
+        de: "xfce".into(),
+    };
     let got = ov::render("/w/a b.conf", &cfg, &o, &env);
     assert!(got.contains("dofile(\"/w/a b.conf\")\n"), "{got}");
-    assert!(got.ends_with(
-        "c.own_window = true\n\
+    assert!(
+        got.ends_with(
+            "c.own_window = true\n\
          c.own_window_transparent = true\n\
          c.own_window_argb_visual = true\n\
          c.own_window_argb_value = 0\n\
          c.own_window_color = nil\n\
          c.own_window_colour = \"FF0000\"\n"
-    ), "{got}");
+        ),
+        "{got}"
+    );
 }
 
 #[test]
@@ -136,52 +165,88 @@ fn current_values_author_then_own() {
     let cur = ov::current(&cfg, &Overrides::default());
     assert_eq!(cur.alignment.value, "top_right");
     assert!(!cur.alignment.changed);
-    assert_eq!((cur.gap_x.value, cur.gap_y.value, cur.min_width.value), (15, 40, 200));
+    assert_eq!(
+        (cur.gap_x.value, cur.gap_y.value, cur.min_width.value),
+        (15, 40, 200)
+    );
     assert_eq!(cur.bg_opacity.value, 50);
     assert!(!cur.bg_none.value);
     assert_eq!(cur.bg_colour.value, "1D1F21");
     assert_eq!(cur.update_interval.value, 2.0);
     assert_eq!(cur.xinerama_head.value, -1);
 
-    let o = Overrides { gap_x: Some(99), bg_none: Some(true), ..Default::default() };
+    let o = Overrides {
+        gap_x: Some(99),
+        bg_none: Some(true),
+        ..Default::default()
+    };
     let cur = ov::current(&cfg, &o);
     assert!(cur.gap_x.changed && cur.gap_x.value == 99);
     assert!(cur.bg_none.value && cur.bg_none.changed);
 
     // An expression from the author — the field is locked until the person sets their own.
-    let expr = ov::parse_config("conky.config = { gap_x = 10 * 2, own_window_argb_value = a }").unwrap();
+    let expr =
+        ov::parse_config("conky.config = { gap_x = 10 * 2, own_window_argb_value = a }").unwrap();
     assert_eq!(expr["gap_x"], Value::Expr);
     let cur = ov::current(&expr, &Overrides::default());
     assert!(cur.gap_x.locked && cur.bg_opacity.locked);
-    assert!(!ov::current(&expr, &Overrides { gap_x: Some(3), ..Default::default() }).gap_x.locked);
+    assert!(
+        !ov::current(
+            &expr,
+            &Overrides {
+                gap_x: Some(3),
+                ..Default::default()
+            }
+        )
+        .gap_x
+        .locked
+    );
 
     // Alpha in the color itself (conky ≥ 1.23).
     let modern = ov::parse_config("conky.config = { own_window_color = '#33000000' }").unwrap();
-    assert_eq!(ov::current(&modern, &Overrides::default()).bg_opacity.value, 20);
+    assert_eq!(
+        ov::current(&modern, &Overrides::default()).bg_opacity.value,
+        20
+    );
 }
 
 #[test]
 fn launch_goes_through_overlay_only_when_changed() {
-    let io = Fake { version: Some("1.25.2"), ..Default::default() };
+    let io = Fake {
+        version: Some("1.25.2"),
+        ..Default::default()
+    };
     let conf = "/h/.config/conky/W/conky.conf";
     io.write(conf, AUTHOR);
     let p = ov::paths(&ctx(), None, conf);
     assert_eq!(ov::launch_conf(&io, &ctx(), &p, conf), conf);
     assert!(io.read(&p.overlay).is_none());
 
-    let o = Overrides { gap_x: Some(1), ..Default::default() };
+    let o = Overrides {
+        gap_x: Some(1),
+        ..Default::default()
+    };
     ov::save(&io, &p, conf, &o, &Env::default()).unwrap();
     assert_eq!(ov::load(&io, &p), o);
     // Launching writes the overlay anew (the author's file may have been updated).
     io.write(&p.overlay, "stale");
     assert_eq!(ov::launch_conf(&io, &ctx(), &p, conf), p.overlay);
     let text = io.read(&p.overlay).unwrap();
-    assert!(text.contains(&format!("dofile(\"{conf}\")")) && text.contains("c.gap_x = 1\n"), "{text}");
+    assert!(
+        text.contains(&format!("dofile(\"{conf}\")")) && text.contains("c.gap_x = 1\n"),
+        "{text}"
+    );
 
     // A process with the overlay is the same widget.
     let cmd = format!("conky\0-d\0-c\0{}\0", p.overlay);
-    assert_eq!(rexon_core::de_apply::conky_conf_of_cmdline(&cmd).as_deref(), Some(conf));
-    assert_eq!(rexon_core::de_apply::conky_launch_of_cmdline(&cmd).as_deref(), Some(p.overlay.as_str()));
+    assert_eq!(
+        rexon_core::de_apply::conky_conf_of_cmdline(&cmd).as_deref(),
+        Some(conf)
+    );
+    assert_eq!(
+        rexon_core::de_apply::conky_launch_of_cmdline(&cmd).as_deref(),
+        Some(p.overlay.as_str())
+    );
 }
 
 #[test]
@@ -190,40 +255,73 @@ fn processes_tell_overlay_from_author_file() {
     let conf = "/h/.config/conky/W/conky.conf";
     let p = ov::paths(&ctx(), None, conf);
     io.write("/proc/10/cmdline", &format!("conky\0-c\0{conf}\0"));
-    io.write("/proc/11/cmdline", &format!("/usr/bin/conky\0-d\0-c\0{}\0", p.overlay));
+    io.write(
+        "/proc/11/cmdline",
+        &format!("/usr/bin/conky\0-d\0-c\0{}\0", p.overlay),
+    );
     io.write("/proc/12/cmdline", "conky\0-c\0/h/other.conf\0");
     let got = ov::processes_of(&io, conf);
-    assert_eq!(got, vec![("10".to_string(), false), ("11".to_string(), true)]);
+    assert_eq!(
+        got,
+        vec![("10".to_string(), false), ("11".to_string(), true)]
+    );
 }
 
 #[test]
 fn autostart_follows_overlay() {
     let conf = "/h/.config/conky/My W/conky.conf";
     let plain = rexon_core::ext_manager::conky_desktop_entry("My W", conf);
-    let via = rexon_core::ext_manager::conky_desktop_entry_via("My W", conf, Some("/s/o.rexon.conf"));
+    let via =
+        rexon_core::ext_manager::conky_desktop_entry_via("My W", conf, Some("/s/o.rexon.conf"));
     assert!(via.contains(&format!(
         "\nExec=sh -c \"x=; case \\\\\":\\\\$XDG_CURRENT_DESKTOP:\\\\\" in *:GNOME:*|*:X-Cinnamon:*|*:Cinnamon:*|*:Pantheon:*) x=1;; esac; case \\\\\"\\\\$(conky -v 2>/dev/null)\\\\\" in *\\\\\"conky 1.25.\\\\\"[012][!0-9]*) x=1;; esac; [ -n \\\\\"\\\\$x\\\\\" ] && [ -n \\\\\"\\\\$WAYLAND_DISPLAY\\\\\" ] && [ -n \\\\\"\\\\$DISPLAY\\\\\" ] && {{ unset WAYLAND_DISPLAY; export XDG_SESSION_TYPE=x11; }}; cd \\\\\"\\\\$(dirname \\\\\"\\\\$1\\\\\")\\\\\" && exec conky -c \\\\\"\\\\${{rexon_xw:-\\\\$0}}\\\\\"\" /s/o.rexon.conf \"{conf}\"\n"
     )), "{via}");
     assert!(via.contains("\nPath=/h/.config/conky/My W\n"), "{via}");
 
     // An enabled autostart is rewritten on edit and on reset.
-    let io = Fake { version: Some("1.25.2"), ..Default::default() };
+    let io = Fake {
+        version: Some("1.25.2"),
+        ..Default::default()
+    };
     io.write(conf, AUTHOR);
     let entry = "/h/.config/autostart/rexon-conky-My W.desktop";
     io.write(entry, &plain);
-    io.write("/h/.config/autostart/rexon-conky-other.desktop", "[Desktop Entry]\nExec=sh -c x /h/o.conf\n");
+    io.write(
+        "/h/.config/autostart/rexon-conky-other.desktop",
+        "[Desktop Entry]\nExec=sh -c x /h/o.conf\n",
+    );
     let p = ov::paths(&ctx(), None, conf);
-    let (ok, _) = ov::apply(&io, &ctx(), &p, "My W", conf, &Overrides { gap_y: Some(5), ..Default::default() });
+    let (ok, _) = ov::apply(
+        &io,
+        &ctx(),
+        &p,
+        "My W",
+        conf,
+        &Overrides {
+            gap_y: Some(5),
+            ..Default::default()
+        },
+    );
     assert!(ok);
     assert!(io.read(entry).unwrap().contains(&p.overlay));
-    assert_eq!(io.read("/h/.config/autostart/rexon-conky-other.desktop").unwrap(), "[Desktop Entry]\nExec=sh -c x /h/o.conf\n");
+    assert_eq!(
+        io.read("/h/.config/autostart/rexon-conky-other.desktop")
+            .unwrap(),
+        "[Desktop Entry]\nExec=sh -c x /h/o.conf\n"
+    );
     let (ok, _) = ov::reset(&io, &ctx(), &p, "My W", conf);
     assert!(ok);
     // After reset — the entry is as the author's, but with the launch file through XWayland.
     let xw = ov::xwayland_path(&p);
-    assert_eq!(io.read(entry).unwrap(), rexon_core::ext_manager::conky_desktop_entry_with("My W", conf, None, Some(&xw), 0, &[]));
+    assert_eq!(
+        io.read(entry).unwrap(),
+        rexon_core::ext_manager::conky_desktop_entry_with("My W", conf, None, Some(&xw), 0, &[])
+    );
     assert!(plain.contains(ov::XWAYLAND_LAUNCH_VAR) && !plain.contains(&xw));
-    assert!(io.read(&xw).is_some_and(|t| !t.contains("gap_y")), "файл XWayland — вслед за сбросом");
+    assert!(
+        io.read(&xw).is_some_and(|t| !t.contains("gap_y")),
+        "файл XWayland — вслед за сбросом"
+    );
 }
 
 const OVERRIDE_AUTHOR: &str = "\
@@ -243,18 +341,33 @@ conky.text = [[x]]
 #[test]
 fn xwayland_file_keeps_widget_under_windows() {
     let conf = "/h/.config/conky/skyrim/conky.conf";
-    let io = Fake { version: Some("1.25.2"), ..Default::default() };
+    let io = Fake {
+        version: Some("1.25.2"),
+        ..Default::default()
+    };
     io.write(conf, OVERRIDE_AUTHOR);
     let p = ov::paths(&ctx(), None, conf);
     let xw = ov::xwayland_path(&p);
-    assert_eq!(xw, "/h/.local/state/rexon/conky/overlay/h+s.config+sconky+sskyrim+sconky.conf+x.rexon.conf");
+    assert_eq!(
+        xw,
+        "/h/.local/state/rexon/conky/overlay/h+s.config+sconky+sskyrim+sconky.conf+x.rexon.conf"
+    );
     assert_eq!(ov::original_of_launch(&xw).as_deref(), Some(conf));
     assert_eq!(ov::original_of_launch(&p.overlay).as_deref(), Some(conf));
     let cmd = format!("conky\0-d\0-c\0{xw}\0");
-    assert_eq!(rexon_core::de_apply::conky_conf_of_cmdline(&cmd).as_deref(), Some(conf));
+    assert_eq!(
+        rexon_core::de_apply::conky_conf_of_cmdline(&cmd).as_deref(),
+        Some(conf)
+    );
 
-    let env = Env { version: Some((1, 25)), de: "cinnamon".into() };
-    assert_eq!(ov::write_xwayland(&io, &p, conf, &env).as_deref(), Some(xw.as_str()));
+    let env = Env {
+        version: Some((1, 25)),
+        de: "cinnamon".into(),
+    };
+    assert_eq!(
+        ov::write_xwayland(&io, &p, conf, &env).as_deref(),
+        Some(xw.as_str())
+    );
     let text = io.read(&xw).unwrap();
     let x11 = text.split_once("else\n").unwrap().1;
     assert!(
@@ -267,10 +380,23 @@ fn xwayland_file_keeps_widget_under_windows() {
     assert!(io.read(&p.overlay).is_none() && io.read(&p.settings).is_none());
 
     // The person's choice is in the XWayland file too: it is rewritten together with the overlay.
-    let (ok, _) = ov::apply(&io, &ctx(), &p, "skyrim", conf, &Overrides { gap_y: Some(5), ..Default::default() });
+    let (ok, _) = ov::apply(
+        &io,
+        &ctx(),
+        &p,
+        "skyrim",
+        conf,
+        &Overrides {
+            gap_y: Some(5),
+            ..Default::default()
+        },
+    );
     assert!(ok);
     assert!(io.read(&xw).unwrap().contains("c.gap_y = 5"));
-    assert!(!io.read(&p.overlay).unwrap().contains("own_window_type"), "накладка без «окна» не трогает окно автора");
+    assert!(
+        !io.read(&p.overlay).unwrap().contains("own_window_type"),
+        "накладка без «окна» не трогает окно автора"
+    );
 }
 
 /// The XWayland file through real Lua: without `WAYLAND_DISPLAY` (that is how conky goes through
@@ -278,7 +404,10 @@ fn xwayland_file_keeps_widget_under_windows() {
 /// Wayland session the Cinnamon branch does not touch the author's window. No `lua` — skipped.
 #[test]
 fn xwayland_file_really_runs() {
-    let Some(lua) = ["lua5.4", "lua"].into_iter().find(|l| std::process::Command::new(l).arg("-v").output().is_ok()) else {
+    let Some(lua) = ["lua5.4", "lua"]
+        .into_iter()
+        .find(|l| std::process::Command::new(l).arg("-v").output().is_ok())
+    else {
         return;
     };
     let dir = std::env::temp_dir().join(format!("rexon-conky-xwlua-{}", std::process::id()));
@@ -287,7 +416,10 @@ fn xwayland_file_really_runs() {
     let author = dir.join("conky.conf");
     std::fs::write(&author, OVERRIDE_AUTHOR).unwrap();
     let cfg = ov::parse_config(OVERRIDE_AUTHOR).unwrap();
-    let env = Env { version: Some((1, 25)), de: "cinnamon".into() };
+    let env = Env {
+        version: Some((1, 25)),
+        de: "cinnamon".into(),
+    };
     let text = ov::render_xwayland(&author.to_string_lossy(), &cfg, &Overrides::default(), &env);
     let file = dir.join("x.rexon.conf");
     std::fs::write(&file, text).unwrap();
@@ -301,12 +433,20 @@ fn xwayland_file_really_runs() {
             Some(w) => cmd.env("WAYLAND_DISPLAY", w),
             None => cmd.env_remove("WAYLAND_DISPLAY"),
         };
-        String::from_utf8_lossy(&cmd.output().unwrap().stdout).trim().to_string()
+        String::from_utf8_lossy(&cmd.output().unwrap().stdout)
+            .trim()
+            .to_string()
     };
     let (xwayland, wayland) = (run(None), run(Some("wayland-0")));
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(xwayland, "normal|undecorated,below,sticky,skip_taskbar,skip_pager");
-    assert_eq!(wayland, "override|undecorated,below,sticky,skip_taskbar,skip_pager");
+    assert_eq!(
+        xwayland,
+        "normal|undecorated,below,sticky,skip_taskbar,skip_pager"
+    );
+    assert_eq!(
+        wayland,
+        "override|undecorated,below,sticky,skip_taskbar,skip_pager"
+    );
 }
 
 #[test]
@@ -322,7 +462,9 @@ fn alignment_names() {
 /// is parsed, the position — as literals. No samples — the check is skipped.
 #[test]
 fn real_store_widgets_parse() {
-    let Some(home) = std::env::var_os("HOME") else { return };
+    let Some(home) = std::env::var_os("HOME") else {
+        return;
+    };
     let base = std::path::Path::new(&home).join("research/conky-samples");
     let samples = [
         "1384943/x/conkyrc_grey",
@@ -335,9 +477,12 @@ fn real_store_widgets_parse() {
     ];
     let mut seen = 0;
     for s in samples {
-        let Ok(text) = std::fs::read_to_string(base.join(s)) else { continue };
+        let Ok(text) = std::fs::read_to_string(base.join(s)) else {
+            continue;
+        };
         seen += 1;
-        let cfg: BTreeMap<String, Value> = ov::parse_config(&text).unwrap_or_else(|| panic!("{s}: нет conky.config"));
+        let cfg: BTreeMap<String, Value> =
+            ov::parse_config(&text).unwrap_or_else(|| panic!("{s}: нет conky.config"));
         assert!(cfg.len() >= 5, "{s}: {cfg:?}");
         let cur = ov::current(&cfg, &Overrides::default());
         assert!(!cur.gap_x.locked && !cur.alignment.locked, "{s}: {cfg:?}");
@@ -359,8 +504,14 @@ fn running_widget_switches_to_overlay_and_back() {
     let _ = std::fs::remove_dir_all(&dir);
     let real = dir.join("real");
     std::fs::create_dir_all(&real).unwrap();
-    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/de_matrix_stand/fake_conky.c");
-    let built = std::process::Command::new("cc").arg("-O2").arg("-o").arg(real.join("conky")).arg(&src).status();
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/de_matrix_stand/fake_conky.c");
+    let built = std::process::Command::new("cc")
+        .arg("-O2")
+        .arg("-o")
+        .arg(real.join("conky"))
+        .arg(&src)
+        .status();
     if !built.is_ok_and(|s| s.success()) {
         eprintln!("НЕ ПРОВЕРЕНО: нет компилятора C для подставного conky");
         return;
@@ -374,14 +525,29 @@ fn running_widget_switches_to_overlay_and_back() {
     std::fs::write(bin.join("conky"), script).unwrap();
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(bin.join("conky"), std::fs::Permissions::from_mode(0o755)).unwrap();
-    std::env::set_var("PATH", format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default()));
+    std::env::set_var(
+        "PATH",
+        format!(
+            "{}:{}",
+            bin.display(),
+            std::env::var("PATH").unwrap_or_default()
+        ),
+    );
     std::env::set_var("XDG_STATE_HOME", dir.join("state"));
 
     let home = dir.join("home");
-    let conf = home.join(".config/conky/W/conky.conf").to_string_lossy().into_owned();
+    let conf = home
+        .join(".config/conky/W/conky.conf")
+        .to_string_lossy()
+        .into_owned();
     std::fs::create_dir_all(home.join(".config/conky/W")).unwrap();
     std::fs::write(&conf, AUTHOR).unwrap();
-    let ctx = Ctx { home: home.to_string_lossy().into_owned(), xdg_config_home: None, wayland: false, de: "mate".into() };
+    let ctx = Ctx {
+        home: home.to_string_lossy().into_owned(),
+        xdg_config_home: None,
+        wayland: false,
+        de: "mate".into(),
+    };
     let io = SystemIo;
     rexon_core::i18n::set_language(Some("en"));
 
@@ -392,7 +558,17 @@ fn running_widget_switches_to_overlay_and_back() {
     assert!(!first[0].1, "без правок — с файлом автора");
 
     let p = ov::live_paths(&ctx, &conf);
-    let (ok, msg) = ov::apply(&io, &ctx, &p, "W", &conf, &Overrides { gap_x: Some(77), ..Default::default() });
+    let (ok, msg) = ov::apply(
+        &io,
+        &ctx,
+        &p,
+        "W",
+        &conf,
+        &Overrides {
+            gap_x: Some(77),
+            ..Default::default()
+        },
+    );
     let now = ov::processes_of(&io, &conf);
     let cleanup = |procs: &[(String, bool)]| {
         for (pid, _) in procs {
@@ -404,7 +580,9 @@ fn running_widget_switches_to_overlay_and_back() {
         cleanup(&first);
         panic!("после правки — один процесс с накладкой: {ok} {msg} {now:?}");
     }
-    assert!(std::fs::read_to_string(&p.overlay).unwrap().contains("c.gap_x = 77\n"));
+    assert!(std::fs::read_to_string(&p.overlay)
+        .unwrap()
+        .contains("c.gap_x = 77\n"));
     let cwd = std::fs::read_link(format!("/proc/{}/cwd", now[0].0)).unwrap();
     assert_eq!(cwd, home.join(".config/conky/W"));
     // The "is the widget running" match sees it by the author's file.
@@ -468,7 +646,11 @@ fn converts_19_files() {
         let got = ov::convert_19(old);
         assert_eq!(&got, new, "случай {}", i + 1);
         assert_eq!(ov::syntax(&got), ov::Syntax::V110);
-        assert!(ov::parse_config(&got).is_some(), "случай {}: перевод разбирается", i + 1);
+        assert!(
+            ov::parse_config(&got).is_some(),
+            "случай {}: перевод разбирается",
+            i + 1
+        );
     }
     assert_eq!(ov::syntax(AUTHOR), ov::Syntax::V110);
 }
@@ -477,21 +659,53 @@ fn converts_19_files() {
 /// (`dofile` of the old syntax fails), and sees its fields.
 #[test]
 fn overlay_over_19_runs_the_translated_copy() {
-    let io = Fake { version: Some("1.25.2"), ..Default::default() };
+    let io = Fake {
+        version: Some("1.25.2"),
+        ..Default::default()
+    };
     let conf = "/h/.conky/Old/conkyrc";
-    io.write(conf, "alignment tl\ngap_x 7\nminimum_size 100 50\nTEXT\nhi\n");
+    io.write(
+        conf,
+        "alignment tl\ngap_x 7\nminimum_size 100 50\nTEXT\nhi\n",
+    );
     let p = ov::paths(&ctx(), None, conf);
     let (syn, cfg) = ov::author_config(&io.read(conf).unwrap());
     assert_eq!(syn, ov::Syntax::V19);
     let cur = ov::current(&cfg.unwrap(), &Overrides::default());
-    assert_eq!((cur.alignment.value.as_str(), cur.gap_x.value, cur.min_height.value), ("top_left", 7, 50));
+    assert_eq!(
+        (
+            cur.alignment.value.as_str(),
+            cur.gap_x.value,
+            cur.min_height.value
+        ),
+        ("top_left", 7, 50)
+    );
 
-    ov::save(&io, &p, conf, &Overrides { gap_x: Some(8), ..Default::default() }, &Env::default()).unwrap();
+    ov::save(
+        &io,
+        &p,
+        conf,
+        &Overrides {
+            gap_x: Some(8),
+            ..Default::default()
+        },
+        &Env::default(),
+    )
+    .unwrap();
     let overlay = io.read(&p.overlay).unwrap();
-    assert!(overlay.contains(&format!("dofile(\"{}\")", p.converted)), "{overlay}");
-    assert!(io.read(&p.converted).unwrap().contains("conky.text = [[\nhi]]"));
+    assert!(
+        overlay.contains(&format!("dofile(\"{}\")", p.converted)),
+        "{overlay}"
+    );
+    assert!(io
+        .read(&p.converted)
+        .unwrap()
+        .contains("conky.text = [[\nhi]]"));
     // The author's file is untouched.
-    assert_eq!(io.read(conf).unwrap(), "alignment tl\ngap_x 7\nminimum_size 100 50\nTEXT\nhi\n");
+    assert_eq!(
+        io.read(conf).unwrap(),
+        "alignment tl\ngap_x 7\nminimum_size 100 50\nTEXT\nhi\n"
+    );
 }
 
 /// «Окно — как советует Rexon»: Wayland and X11 branches in the overlay, the session
@@ -499,10 +713,24 @@ fn overlay_over_19_runs_the_translated_copy() {
 #[test]
 fn golden_overlay_window_preset() {
     let cfg = ov::parse_config(AUTHOR).unwrap();
-    let o = Overrides { window_preset: Some(true), ..Default::default() };
+    let o = Overrides {
+        window_preset: Some(true),
+        ..Default::default()
+    };
     let tail = |de: &str, v: (u32, u32)| {
-        let got = ov::render("/a.conf", &cfg, &o, &Env { version: Some(v), de: de.into() });
-        got.split_once("local c = conky.config\n").unwrap().1.to_string()
+        let got = ov::render(
+            "/a.conf",
+            &cfg,
+            &o,
+            &Env {
+                version: Some(v),
+                de: de.into(),
+            },
+        );
+        got.split_once("local c = conky.config\n")
+            .unwrap()
+            .1
+            .to_string()
     };
     assert_eq!(
         tail("kde", (1, 25)),
@@ -527,7 +755,10 @@ fn monitors_only_on_x11() {
     impl LookIo for X {
         fn run(&self, argv: &[String]) -> (bool, String) {
             assert_eq!(argv, ["xrandr", "--listmonitors"]);
-            (true, "Monitors: 1\n 0: +*eDP 1920/355x1080/199+0+0  eDP\n".into())
+            (
+                true,
+                "Monitors: 1\n 0: +*eDP 1920/355x1080/199+0+0  eDP\n".into(),
+            )
         }
         fn have(&self, t: &str) -> bool {
             t == "xrandr"
@@ -544,7 +775,10 @@ fn monitors_only_on_x11() {
     }
     let m = ov::monitors(&X, false);
     assert_eq!(m.len(), 1);
-    assert_eq!((m[0].name.as_str(), m[0].width, m[0].primary), ("eDP", 1920, true));
+    assert_eq!(
+        (m[0].name.as_str(), m[0].width, m[0].primary),
+        ("eDP", 1920, true)
+    );
     assert!(ov::monitors(&X, true).is_empty());
     assert!(ov::monitor_note(true).is_some() && ov::monitor_note(false).is_none());
 }
@@ -564,13 +798,26 @@ fn clock_and_network_found_in_text() {
 
     let io = Fake::default();
     io.write("/sys/class/net/lo/uevent", "INTERFACE=lo\n");
-    io.write("/sys/class/net/wlan0/uevent", "DEVTYPE=wlan\nINTERFACE=wlan0\n");
+    io.write(
+        "/sys/class/net/wlan0/uevent",
+        "DEVTYPE=wlan\nINTERFACE=wlan0\n",
+    );
     io.write("/sys/class/net/wlan0/device/uevent", "DRIVER=rtw89\n");
     io.write("/sys/class/net/eno1/uevent", "INTERFACE=eno1\n");
     io.write("/sys/class/net/eno1/device/uevent", "DRIVER=r8169\n");
     io.write("/sys/class/net/docker0/uevent", "DEVTYPE=bridge\n");
-    let got: Vec<(String, &str)> = ov::interfaces(&io).into_iter().map(|i| (i.name, i.kind)).collect();
-    assert_eq!(got, [("wlan0".to_string(), "wifi"), ("eno1".into(), "ethernet"), ("docker0".into(), "virtual")]);
+    let got: Vec<(String, &str)> = ov::interfaces(&io)
+        .into_iter()
+        .map(|i| (i.name, i.kind))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("wlan0".to_string(), "wifi"),
+            ("eno1".into(), "ethernet"),
+            ("docker0".into(), "virtual")
+        ]
+    );
 }
 
 /// Text replacements work in real Lua (if it is present): each name gets
@@ -579,7 +826,10 @@ fn clock_and_network_found_in_text() {
 #[test]
 fn text_rewrites_run_in_real_lua() {
     let Some(lua) = ["lua5.4", "lua", "lua5.3"].iter().find(|l| {
-        std::process::Command::new(l).arg("-v").output().is_ok_and(|o| o.status.success())
+        std::process::Command::new(l)
+            .arg("-v")
+            .output()
+            .is_ok_and(|o| o.status.success())
     }) else {
         eprintln!("НЕ ПРОВЕРЕНО: нет интерпретатора Lua");
         return;
@@ -593,15 +843,27 @@ fn text_rewrites_run_in_real_lua() {
         let cfg = ov::parse_config(NET_TEXT).unwrap();
         let text = ov::render(&author.to_string_lossy(), &cfg, o, &Env::default());
         let file = dir.join("o.lua");
-        std::fs::write(&file, format!("conky = {{}}\n{text}\nio.write(conky.text)\n")).unwrap();
+        std::fs::write(
+            &file,
+            format!("conky = {{}}\n{text}\nio.write(conky.text)\n"),
+        )
+        .unwrap();
         let out = std::process::Command::new(lua).arg(&file).output().unwrap();
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         String::from_utf8(out.stdout).unwrap()
     };
     let mut nets = BTreeMap::new();
     nets.insert("eth0".to_string(), "wlan0".to_string());
     nets.insert("wlan0".to_string(), "eth0".to_string());
-    let got = run(&Overrides { net_ifaces: nets, clock_24h: Some(false), ..Default::default() });
+    let got = run(&Overrides {
+        net_ifaces: nets,
+        clock_24h: Some(false),
+        ..Default::default()
+    });
     assert_eq!(
         got,
         "${time %I:%M %p} ${tztime Europe/Berlin %l:%M %p}\n\
@@ -609,11 +871,20 @@ fn text_rewrites_run_in_real_lua() {
          ${if_up eth0}WiFi ${wireless_essid eth0} ${upspeedf eth0}${endif}\n\
          ${color #eth0}eth0 stays in text ${exec echo eth0}\n"
     );
-    let back = run(&Overrides { clock_24h: Some(true), ..Default::default() });
-    assert!(back.starts_with("${time %H:%M} ${tztime Europe/Berlin %k:%M}\n"), "{back}");
+    let back = run(&Overrides {
+        clock_24h: Some(true),
+        ..Default::default()
+    });
+    assert!(
+        back.starts_with("${time %H:%M} ${tztime Europe/Berlin %k:%M}\n"),
+        "{back}"
+    );
     let twelve = "conky.text = [[${time %I:%M %p}|${time %r}]]";
     std::fs::write(&author, twelve).unwrap();
-    let to24 = run(&Overrides { clock_24h: Some(true), ..Default::default() });
+    let to24 = run(&Overrides {
+        clock_24h: Some(true),
+        ..Default::default()
+    });
     assert_eq!(to24, "${time %H:%M}|${time %H:%M:%S}");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -623,13 +894,24 @@ fn text_rewrites_run_in_real_lua() {
 #[test]
 fn settings_view_and_changes() {
     rexon_core::i18n::set_language(Some("en"));
-    let io = Fake { version: Some("1.25.2"), ..Default::default() };
+    let io = Fake {
+        version: Some("1.25.2"),
+        ..Default::default()
+    };
     let conf = "/h/.config/conky/W/conky.conf";
-    io.write(conf, &(AUTHOR.replace("${time %H:%M}", "${time %H:%M} ${downspeed eth0}")));
+    io.write(
+        conf,
+        &(AUTHOR.replace("${time %H:%M}", "${time %H:%M} ${downspeed eth0}")),
+    );
     let p = ov::paths(&ctx(), None, conf);
     let m = ov::Machine {
-        monitors: ov::parse_monitors(" 0: +*eDP 1920/355x1080/199+0+0  eDP\n 1: +HDMI 2560/1x1440/1+1920+0  HDMI\n"),
-        interfaces: vec![ov::Iface { name: "wlan0".into(), kind: "wifi" }],
+        monitors: ov::parse_monitors(
+            " 0: +*eDP 1920/355x1080/199+0+0  eDP\n 1: +HDMI 2560/1x1440/1+1920+0  HDMI\n",
+        ),
+        interfaces: vec![ov::Iface {
+            name: "wlan0".into(),
+            kind: "wifi",
+        }],
         compositor: Some(false),
     };
     let v = ov::settings_view(&io, &ctx(), &p, conf, &m);
@@ -655,7 +937,11 @@ fn settings_view_and_changes() {
     ov::set_value(&mut o, "net:eth0", &serde_json::json!("wlan0")).unwrap();
     assert_eq!(o.alignment.as_deref(), Some("bottom_left"));
     assert_eq!((o.gap_x, o.min_width), (Some(12), Some(0)));
-    assert_eq!(o.bg_none, Some(false), "ползунок прозрачности возвращает фон");
+    assert_eq!(
+        o.bg_none,
+        Some(false),
+        "ползунок прозрачности возвращает фон"
+    );
     assert_eq!(o.bg_colour.as_deref(), Some("A0B0C0"));
     assert_eq!(o.xinerama_head, Some(1));
     assert_eq!(o.net_ifaces.get("eth0").map(String::as_str), Some("wlan0"));

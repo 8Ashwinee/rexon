@@ -422,7 +422,11 @@ pub fn begin_progress(st: &mut QueryState, ps: &mut ProgressState) -> Vec<QueryS
 }
 
 /// `failProgressQuery(message)`.
-pub fn fail_progress(st: &mut QueryState, ps: &mut ProgressState, message: &str) -> Vec<QuerySignal> {
+pub fn fail_progress(
+    st: &mut QueryState,
+    ps: &mut ProgressState,
+    message: &str,
+) -> Vec<QuerySignal> {
     let mut out = Vec::new();
     set_progressing_value(ps, false, &mut out);
     ps.last_message = message.to_string();
@@ -1006,12 +1010,7 @@ pub fn apply_library_auto_detect(
         return Ok(out);
     };
     if let Some(pb::response::Payload::LibraryAutoDetect(r)) = rsp.payload {
-        we_query::assign(
-            added_count,
-            r.added.len() as i32,
-            "addedCount",
-            &mut out,
-        );
+        we_query::assign(added_count, r.added.len() as i32, "addedCount", &mut out);
     }
     Ok(finish(st, out))
 }
@@ -1438,11 +1437,12 @@ pub fn canvas_members_from_json(values: &Value) -> Vec<pb::CanvasMemberInput> {
 /// A number from QML: it arrives both as an integer and as a fraction (JS does not distinguish).
 fn json_i32(value: Option<&Value>) -> i32 {
     match value {
-        Some(Value::Number(n)) => n
-            .as_i64()
-            .or_else(|| n.as_f64().map(|f| f as i64))
-            .unwrap_or(0)
-            .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
+        Some(Value::Number(n)) => {
+            n.as_i64()
+                .or_else(|| n.as_f64().map(|f| f as i64))
+                .unwrap_or(0)
+                .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+        }
         Some(Value::String(s)) => s.parse::<i32>().unwrap_or(0),
         _ => 0,
     }
@@ -1546,7 +1546,11 @@ mod tests {
         let mut st = QueryState::default();
         let mut data = SourceListData::default();
         apply_source_list(&mut st, &mut data, &frame(payload)).expect("кадр разобран");
-        let names: Vec<&str> = data.sources.iter().map(|s| s["name"].as_str().unwrap()).collect();
+        let names: Vec<&str> = data
+            .sources
+            .iter()
+            .map(|s| s["name"].as_str().unwrap())
+            .collect();
         assert_eq!(names, ["image", "mixed", "untyped"]);
         assert_eq!(data.sources[1]["types"], serde_json::json!(["video"]));
     }
@@ -1558,8 +1562,8 @@ mod tests {
         });
         let mut st = QueryState::default();
         let mut added = 0;
-        let signals = apply_library_auto_detect(&mut st, &mut added, &frame(payload))
-            .expect("кадр разобран");
+        let signals =
+            apply_library_auto_detect(&mut st, &mut added, &frame(payload)).expect("кадр разобран");
         assert_eq!(added, 3);
         assert!(signals.contains(&QuerySignal::Property("addedCount")));
     }
@@ -1674,8 +1678,7 @@ mod tests {
             },
         ));
         let mut st = QueryState::default();
-        let (_, outcome) =
-            apply_canvas_mutation(&mut st, "", &created).expect("кадр разбирается");
+        let (_, outcome) = apply_canvas_mutation(&mut st, "", &created).expect("кадр разбирается");
         assert_eq!(outcome, CanvasMutation::Created("c1".into()));
 
         let updated = frame(pb::response::Payload::CanvasUpdate(
@@ -1688,8 +1691,7 @@ mod tests {
             },
         ));
         let mut st = QueryState::default();
-        let (_, outcome) =
-            apply_canvas_mutation(&mut st, "", &updated).expect("кадр разбирается");
+        let (_, outcome) = apply_canvas_mutation(&mut st, "", &updated).expect("кадр разбирается");
         assert_eq!(outcome, CanvasMutation::Updated("c2".into(), 9));
 
         // The daemon does not repeat the deleted canvas id — the request remembers it.
@@ -1713,8 +1715,7 @@ mod tests {
         }
         .encode_to_vec();
         let mut st = QueryState::default();
-        let (_, outcome) =
-            apply_canvas_mutation(&mut st, "c3", &bytes).expect("кадр разбирается");
+        let (_, outcome) = apply_canvas_mutation(&mut st, "c3", &bytes).expect("кадр разбирается");
         assert_eq!(outcome, CanvasMutation::None);
         assert_eq!(st.status, we_query::STATUS_ERROR);
     }
@@ -1729,7 +1730,10 @@ mod tests {
         assert_eq!(got.len(), 2);
         assert_eq!(got[0].settings_key, "DP-1");
         let rect = got[0].rect.as_ref().expect("прямоугольник обязателен");
-        assert_eq!((rect.x, rect.y, rect.width, rect.height), (-100, 0, 1920, 1080));
+        assert_eq!(
+            (rect.x, rect.y, rect.width, rect.height),
+            (-100, 0, 1920, 1080)
+        );
         // Missing keys are zeros, not a parse failure.
         let rect = got[1].rect.as_ref().expect("прямоугольник обязателен");
         assert_eq!((rect.x, rect.y, rect.width, rect.height), (0, 0, 0, 0));
@@ -1770,9 +1774,11 @@ mod tests {
             source_kind: "curated".into(),
             entry_ids: vec!["5".into()],
             source: Some(pb::PlaylistSource {
-                kind: Some(pb::playlist_source::Kind::Curated(pb::CuratedPlaylistSource {
-                    entry_ids: vec!["5".into()],
-                })),
+                kind: Some(pb::playlist_source::Kind::Curated(
+                    pb::CuratedPlaylistSource {
+                        entry_ids: vec!["5".into()],
+                    },
+                )),
             }),
             ..Default::default()
         };
@@ -1794,11 +1800,22 @@ mod tests {
                 kind: Some(pb::playlist_source::Kind::Smart(selection.clone())),
             })
         );
-        assert_eq!((req.name.as_str(), req.mode, req.interval_secs), ("Море 2", 3, 600));
+        assert_eq!(
+            (req.name.as_str(), req.mode, req.interval_secs),
+            ("Море 2", 3, 600)
+        );
         assert_eq!(req.expected_revision, 99);
 
         // Curated — as before: contents in `entry_ids`, `source` is not sent.
-        let req = playlist_update_request(7002, "Избранное", 1, 0, false, vec!["5".into(), "6".into()], 0);
+        let req = playlist_update_request(
+            7002,
+            "Избранное",
+            1,
+            0,
+            false,
+            vec!["5".into(), "6".into()],
+            0,
+        );
         assert_eq!(req.entry_ids, vec!["5".to_string(), "6".to_string()]);
         assert!(req.source.is_none());
 
@@ -1813,7 +1830,11 @@ mod tests {
             wallpapers: vec![],
         });
         apply_playlist_get(&mut st, &mut detail, &frame(get)).expect("кадр разобран");
-        assert!(playlist_update_request(7001, "Море", 1, 0, false, vec![], 0).source.is_none());
+        assert!(
+            playlist_update_request(7001, "Море", 1, 0, false, vec![], 0)
+                .source
+                .is_none()
+        );
 
         // The playlist vanished from the full list — forgotten.
         let list = pb::response::Payload::PlaylistList(pb::PlaylistListResponse {
@@ -1877,7 +1898,9 @@ mod tests {
             .expect("выборка разобрана");
         assert_eq!(save.field(), "playlist_update");
         assert!(!save.captures_create());
-        let SmartPlaylistSave::Update(r) = &save else { panic!("ждали PlaylistUpdate") };
+        let SmartPlaylistSave::Update(r) = &save else {
+            panic!("ждали PlaylistUpdate")
+        };
         assert_eq!(
             r,
             &pb::PlaylistUpdateRequest {
@@ -1948,10 +1971,16 @@ mod tests {
         };
         let view = playlist_view(&smart);
         assert_eq!(view.map, playlist_summary_map(&smart));
-        assert!(view.map.get(SMART_SELECTION_KEY).is_none(), "байты кладёт мост");
+        assert!(
+            view.map.get(SMART_SELECTION_KEY).is_none(),
+            "байты кладёт мост"
+        );
         let bytes = view.smart_selection.clone().expect("у умного выборка есть");
         assert_eq!(bytes, crate::we_wallpaper::encode_selection(&raw));
-        assert_eq!(crate::we_wallpaper::decode_selection(&bytes), Some(raw.clone()));
+        assert_eq!(
+            crate::we_wallpaper::decode_selection(&bytes),
+            Some(raw.clone())
+        );
 
         // `restoreSelection(smartSelection)` of the preview gives the same selection —
         // `matchesSelection(baseline)` right after restoring is true.
@@ -1962,9 +1991,11 @@ mod tests {
         // Curated and a playlist without a source (daemon before 0.5.0) — without the key.
         for source in [
             Some(pb::PlaylistSource {
-                kind: Some(pb::playlist_source::Kind::Curated(pb::CuratedPlaylistSource {
-                    entry_ids: vec!["1".into()],
-                })),
+                kind: Some(pb::playlist_source::Kind::Curated(
+                    pb::CuratedPlaylistSource {
+                        entry_ids: vec!["1".into()],
+                    },
+                )),
             }),
             None,
         ] {

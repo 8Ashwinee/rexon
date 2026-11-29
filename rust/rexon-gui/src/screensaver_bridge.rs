@@ -52,7 +52,12 @@ unsafe extern "C" {
         count: i32,
         introspection_xml: *const c_char,
     ) -> i32;
-    fn rexon_ssb_reply(token: u64, signature: *const c_char, values: *const *const c_char, count: i32);
+    fn rexon_ssb_reply(
+        token: u64,
+        signature: *const c_char,
+        values: *const *const c_char,
+        count: i32,
+    );
     fn rexon_ssb_reply_error(token: u64, error_name: *const c_char, text: *const c_char);
     #[allow(clippy::too_many_arguments)]
     fn rexon_ssb_call(
@@ -86,7 +91,9 @@ fn text(ptr: *const c_char) -> String {
     if ptr.is_null() {
         return String::new();
     }
-    unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned()
+    unsafe { CStr::from_ptr(ptr) }
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Array of C strings for the duration of a shim call.
@@ -99,7 +106,10 @@ impl CArgs {
     fn new(values: &[String]) -> Self {
         let owned: Vec<CString> = values.iter().map(|v| cstr(v)).collect();
         let ptrs = owned.iter().map(|c| c.as_ptr()).collect();
-        Self { _owned: owned, ptrs }
+        Self {
+            _owned: owned,
+            ptrs,
+        }
     }
     fn ptr(&self) -> *const *const c_char {
         self.ptrs.as_ptr()
@@ -122,7 +132,11 @@ fn has_owner(name: &str) -> Option<bool> {
 fn run(actions: Vec<Action>) {
     for action in actions {
         match action {
-            Action::Reply { token, signature, values } => {
+            Action::Reply {
+                token,
+                signature,
+                values,
+            } => {
                 let sig = cstr(signature);
                 let args = CArgs::new(&values);
                 unsafe { rexon_ssb_reply(token, sig.as_ptr(), args.ptr(), args.len()) };
@@ -132,7 +146,14 @@ fn run(actions: Vec<Action>) {
                 let t = cstr(&text);
                 unsafe { rexon_ssb_reply_error(token, n.as_ptr(), t.as_ptr()) };
             }
-            Action::Call { ctx, target, method, signature, values, timeout_ms } => {
+            Action::Call {
+                ctx,
+                target,
+                method,
+                signature,
+                values,
+                timeout_ms,
+            } => {
                 let service = cstr(target.service);
                 let path = cstr(target.path);
                 let iface = cstr(target.iface);
@@ -200,7 +221,8 @@ extern "C" fn on_message(
     let args: Vec<String> = (0..count.max(0) as usize)
         .map(|i| text(unsafe { *values.add(i) }))
         .collect();
-    let (sender, iface, member, signature) = (text(sender), text(iface), text(member), text(signature));
+    let (sender, iface, member, signature) =
+        (text(sender), text(iface), text(member), text(signature));
     let mut answered = false;
     with_book(|b| {
         answered = true;
@@ -241,7 +263,11 @@ extern "C" fn on_lost() {
     // new calls — the objects are removed from the bus.
     let service = cstr(core_ssb::SERVICE);
     unsafe { rexon_ssb_stop(service.as_ptr()) };
-    log_info!(AREA, "{} was taken by another owner — bridge stepped down", core_ssb::SERVICE);
+    log_info!(
+        AREA,
+        "{} was taken by another owner — bridge stepped down",
+        core_ssb::SERVICE
+    );
 }
 
 /// Output of `mate-screensaver-command --version`; `None` means there is no
@@ -286,18 +312,27 @@ fn start_after_delay() {
     let mate_version = core_ssb::wants_mate_screensaver_version(de.as_deref())
         .then(mate_screensaver_version)
         .flatten();
-    let plan = match core_ssb::decide(de.as_deref(), mate_version.as_deref(), has_owner, wayland_idle::probe) {
+    let plan = match core_ssb::decide(
+        de.as_deref(),
+        mate_version.as_deref(),
+        has_owner,
+        wayland_idle::probe,
+    ) {
         Decision::Start(plan) => plan,
         Decision::Skip(why) => {
             log_info!(AREA, "bridge {} not needed: {why}", core_ssb::SERVICE);
             return;
         }
     };
-    *book().lock().unwrap_or_else(|e| e.into_inner()) = Some(Book::starting_at(plan, core_ssb::live_first_cookie()));
+    *book().lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(Book::starting_at(plan, core_ssb::live_first_cookie()));
     unsafe { rexon_ssb_set_hooks(on_message, on_call_done, on_vanished, on_lost) };
 
     let service = cstr(core_ssb::SERVICE);
-    let paths: Vec<String> = core_ssb::OBJECT_PATHS.iter().map(|p| p.to_string()).collect();
+    let paths: Vec<String> = core_ssb::OBJECT_PATHS
+        .iter()
+        .map(|p| p.to_string())
+        .collect();
     let paths = CArgs::new(&paths);
     let xml = cstr(core_ssb::INTROSPECTION_XML);
     let code = unsafe { rexon_ssb_start(service.as_ptr(), paths.ptr(), paths.len(), xml.as_ptr()) };
@@ -313,7 +348,11 @@ fn start_after_delay() {
         );
     } else {
         *book().lock().unwrap_or_else(|e| e.into_inner()) = None;
-        log_warn!(AREA, "bridge {} failed to start (code {code})", core_ssb::SERVICE);
+        log_warn!(
+            AREA,
+            "bridge {} failed to start (code {code})",
+            core_ssb::SERVICE
+        );
     }
 }
 
@@ -352,7 +391,9 @@ pub mod wayland_idle {
     use wayland_protocols::wp::idle_inhibit::zv1::client::{
         zwp_idle_inhibit_manager_v1, zwp_idle_inhibitor_v1,
     };
-    use wayland_protocols_wlr::layer_shell::v1::client::{zwlr_layer_shell_v1, zwlr_layer_surface_v1};
+    use wayland_protocols_wlr::layer_shell::v1::client::{
+        zwlr_layer_shell_v1, zwlr_layer_surface_v1,
+    };
 
     use super::AREA;
 
@@ -415,7 +456,11 @@ pub mod wayland_idle {
     fn peer_comm(conn: &Connection) -> Option<String> {
         let backend = conn.backend();
         let fd = backend.poll_fd();
-        let mut cred = libc::ucred { pid: 0, uid: 0, gid: 0 };
+        let mut cred = libc::ucred {
+            pid: 0,
+            uid: 0,
+            gid: 0,
+        };
         let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
         let rc = unsafe {
             libc::getsockopt(
@@ -439,8 +484,16 @@ pub mod wayland_idle {
         std::env::var_os("WAYLAND_DISPLAY")?;
         let conn = Connection::connect_to_env().ok()?;
         let (globals, _queue) = registry_queue_init::<State>(&conn).ok()?;
-        let names = globals.contents().clone_list().into_iter().map(|g| g.interface).collect();
-        Some(WaylandFacts { compositor: peer_comm(&conn).unwrap_or_default(), globals: names })
+        let names = globals
+            .contents()
+            .clone_list()
+            .into_iter()
+            .map(|g| g.interface)
+            .collect();
+        Some(WaylandFacts {
+            compositor: peer_comm(&conn).unwrap_or_default(),
+            globals: names,
+        })
     }
 
     struct Hold {
@@ -462,17 +515,21 @@ pub mod wayland_idle {
             }
             let raw = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
             if raw < 0 {
-                log_warn!(AREA, "Wayland idle inhibitor not set: eventfd {}", std::io::Error::last_os_error());
+                log_warn!(
+                    AREA,
+                    "Wayland idle inhibitor not set: eventfd {}",
+                    std::io::Error::last_os_error()
+                );
                 return;
             }
             let stop = Arc::new(unsafe { OwnedFd::from_raw_fd(raw) });
             let thread_stop = Arc::clone(&stop);
-            let spawned = std::thread::Builder::new().name("idle-inhibit".into()).spawn(move || {
-                match run(&thread_stop) {
+            let spawned = std::thread::Builder::new()
+                .name("idle-inhibit".into())
+                .spawn(move || match run(&thread_stop) {
                     Ok(()) => log_info!(AREA, "Wayland idle inhibitor released"),
                     Err(e) => log_warn!(AREA, "Wayland idle inhibitor broke off: {e}"),
-                }
-            });
+                });
             match spawned {
                 Ok(thread) => *guard = Some(Hold { stop, thread }),
                 Err(e) => log_warn!(AREA, "Wayland idle inhibitor not set: {e}"),
@@ -492,17 +549,23 @@ pub mod wayland_idle {
             registry_queue_init::<State>(&conn).map_err(|e| format!("registry: {e}"))?;
         let qh = queue.handle();
         let bind_err = |what: &str, e: wayland_client::globals::BindError| format!("{what}: {e}");
-        let compositor: wl_compositor::WlCompositor =
-            globals.bind(&qh, 1..=4, ()).map_err(|e| bind_err("wl_compositor", e))?;
-        let shm: wl_shm::WlShm = globals.bind(&qh, 1..=1, ()).map_err(|e| bind_err("wl_shm", e))?;
-        let layer_shell: zwlr_layer_shell_v1::ZwlrLayerShellV1 =
-            globals.bind(&qh, 1..=4, ()).map_err(|e| bind_err("zwlr_layer_shell_v1", e))?;
-        let manager: zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1 =
-            globals.bind(&qh, 1..=1, ()).map_err(|e| bind_err("zwp_idle_inhibit_manager_v1", e))?;
+        let compositor: wl_compositor::WlCompositor = globals
+            .bind(&qh, 1..=4, ())
+            .map_err(|e| bind_err("wl_compositor", e))?;
+        let shm: wl_shm::WlShm = globals
+            .bind(&qh, 1..=1, ())
+            .map_err(|e| bind_err("wl_shm", e))?;
+        let layer_shell: zwlr_layer_shell_v1::ZwlrLayerShellV1 = globals
+            .bind(&qh, 1..=4, ())
+            .map_err(|e| bind_err("zwlr_layer_shell_v1", e))?;
+        let manager: zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1 = globals
+            .bind(&qh, 1..=1, ())
+            .map_err(|e| bind_err("zwp_idle_inhibit_manager_v1", e))?;
 
         // One transparent pixel: a surface without a buffer is not "mapped", and
         // sway does not count such an inhibition.
-        let memfd = unsafe { libc::memfd_create(c"rexon-idle-inhibit".as_ptr(), libc::MFD_CLOEXEC) };
+        let memfd =
+            unsafe { libc::memfd_create(c"rexon-idle-inhibit".as_ptr(), libc::MFD_CLOEXEC) };
         if memfd < 0 {
             return Err(format!("memfd: {}", std::io::Error::last_os_error()));
         }
@@ -528,7 +591,9 @@ pub mod wayland_idle {
                 (),
             );
             layer.set_size(1, 1);
-            layer.set_anchor(zwlr_layer_surface_v1::Anchor::Top | zwlr_layer_surface_v1::Anchor::Left);
+            layer.set_anchor(
+                zwlr_layer_surface_v1::Anchor::Top | zwlr_layer_surface_v1::Anchor::Left,
+            );
             surface.commit();
             let mut state = State::default();
             let mut inhibitor = None;
@@ -557,7 +622,10 @@ pub mod wayland_idle {
                 return Ok(());
             }
             // The output the surface was on has disappeared — set it up again.
-            log_info!(AREA, "inhibitor layer surface closed by the compositor — setting it up again");
+            log_info!(
+                AREA,
+                "inhibitor layer surface closed by the compositor — setting it up again"
+            );
         }
     }
 
@@ -571,7 +639,9 @@ pub mod wayland_idle {
         mut after_dispatch: impl FnMut(&mut State),
     ) -> Result<bool, String> {
         loop {
-            queue.dispatch_pending(state).map_err(|e| format!("queue: {e}"))?;
+            queue
+                .dispatch_pending(state)
+                .map_err(|e| format!("queue: {e}"))?;
             after_dispatch(state);
             if state.closed {
                 return Ok(false);
@@ -581,8 +651,16 @@ pub mod wayland_idle {
                 continue;
             };
             let mut fds = [
-                libc::pollfd { fd: guard.connection_fd().as_raw_fd(), events: libc::POLLIN, revents: 0 },
-                libc::pollfd { fd: stop.as_raw_fd(), events: libc::POLLIN, revents: 0 },
+                libc::pollfd {
+                    fd: guard.connection_fd().as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
+                libc::pollfd {
+                    fd: stop.as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
             ];
             let rc = unsafe { libc::poll(fds.as_mut_ptr(), 2, -1) };
             if rc < 0 {

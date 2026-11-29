@@ -215,32 +215,150 @@ pub struct DePackages {
 /// `ALT_DE_PACKAGES`: DE package names for ALT Linux (its own database).
 /// The order matters for the message `', '.join(ALT_DE_PACKAGES.keys())`.
 pub const ALT_DE_PACKAGES: &[(&str, DePackages)] = &[
-    ("kde", DePackages { packages: &["kde5", "plasma5-workspace", "konsole", "dolphin", "sddm"], dm: "sddm" }),
-    ("gnome", DePackages { packages: &["gnome-shell", "gnome-control-center", "gnome-tweaks", "nautilus", "gdm"], dm: "gdm" }),
-    ("xfce", DePackages { packages: &["xfce4", "xfce4-goodies", "lightdm", "lightdm-gtk-greeter"], dm: "lightdm" }),
-    ("mate", DePackages { packages: &["mate", "mate-terminal", "plank", "lightdm", "lightdm-gtk-greeter"], dm: "lightdm" }),
-    ("cinnamon-mint", DePackages { packages: &["cinnamon", "nemo", "gnome-terminal", "lightdm", "lightdm-gtk-greeter"], dm: "lightdm" }),
-    ("budgie", DePackages { packages: &["budgie-desktop", "nautilus", "lightdm", "lightdm-gtk-greeter"], dm: "lightdm" }),
+    (
+        "kde",
+        DePackages {
+            packages: &["kde5", "plasma5-workspace", "konsole", "dolphin", "sddm"],
+            dm: "sddm",
+        },
+    ),
+    (
+        "gnome",
+        DePackages {
+            packages: &[
+                "gnome-shell",
+                "gnome-control-center",
+                "gnome-tweaks",
+                "nautilus",
+                "gdm",
+            ],
+            dm: "gdm",
+        },
+    ),
+    (
+        "xfce",
+        DePackages {
+            packages: &["xfce4", "xfce4-goodies", "lightdm", "lightdm-gtk-greeter"],
+            dm: "lightdm",
+        },
+    ),
+    (
+        "mate",
+        DePackages {
+            packages: &[
+                "mate",
+                "mate-terminal",
+                "plank",
+                "lightdm",
+                "lightdm-gtk-greeter",
+            ],
+            dm: "lightdm",
+        },
+    ),
+    (
+        "cinnamon-mint",
+        DePackages {
+            packages: &[
+                "cinnamon",
+                "nemo",
+                "gnome-terminal",
+                "lightdm",
+                "lightdm-gtk-greeter",
+            ],
+            dm: "lightdm",
+        },
+    ),
+    (
+        "budgie",
+        DePackages {
+            packages: &[
+                "budgie-desktop",
+                "nautilus",
+                "lightdm",
+                "lightdm-gtk-greeter",
+            ],
+            dm: "lightdm",
+        },
+    ),
     // A tiling WM: we do not bundle a DM: the login screen is system-wide and
     // is installed by install_de -> ensure_display_manager (Python). `dm` is a
     // reference fallback.
-    ("hyprland", DePackages { packages: &["hyprland", "waybar", "wofi", "kitty", "grim", "slurp", "wl-clipboard"], dm: "sddm" }),
-    ("lxqt", DePackages { packages: &["lxqt-session", "lxqt-panel", "lxqt-config", "lxqt-policykit", "lxqt-runner", "lxqt-notificationd", "pcmanfm-qt", "qterminal", "openbox", "sddm"], dm: "sddm" }),
+    (
+        "hyprland",
+        DePackages {
+            packages: &[
+                "hyprland",
+                "waybar",
+                "wofi",
+                "kitty",
+                "grim",
+                "slurp",
+                "wl-clipboard",
+            ],
+            dm: "sddm",
+        },
+    ),
+    (
+        "lxqt",
+        DePackages {
+            packages: &[
+                "lxqt-session",
+                "lxqt-panel",
+                "lxqt-config",
+                "lxqt-policykit",
+                "lxqt-runner",
+                "lxqt-notificationd",
+                "pcmanfm-qt",
+                "qterminal",
+                "openbox",
+                "sddm",
+            ],
+            dm: "sddm",
+        },
+    ),
 ];
 
 /// `ROSA_DE_PACKAGES`: ROSA Linux's own task-* metapackages.
 pub const ROSA_DE_PACKAGES: &[(&str, DePackages)] = &[
-    ("kde", DePackages { packages: &["task-kde5", "sddm"], dm: "sddm" }),
-    ("gnome", DePackages { packages: &["task-gnome", "gdm"], dm: "gdm" }),
-    ("xfce", DePackages { packages: &["task-xfce", "lightdm", "lightdm-gtk-greeter"], dm: "lightdm" }),
-    ("mate", DePackages { packages: &["task-mate", "lightdm", "lightdm-gtk-greeter"], dm: "lightdm" }),
-    ("lxqt", DePackages { packages: &["task-lxqt", "sddm"], dm: "sddm" }),
+    (
+        "kde",
+        DePackages {
+            packages: &["task-kde5", "sddm"],
+            dm: "sddm",
+        },
+    ),
+    (
+        "gnome",
+        DePackages {
+            packages: &["task-gnome", "gdm"],
+            dm: "gdm",
+        },
+    ),
+    (
+        "xfce",
+        DePackages {
+            packages: &["task-xfce", "lightdm", "lightdm-gtk-greeter"],
+            dm: "lightdm",
+        },
+    ),
+    (
+        "mate",
+        DePackages {
+            packages: &["task-mate", "lightdm", "lightdm-gtk-greeter"],
+            dm: "lightdm",
+        },
+    ),
+    (
+        "lxqt",
+        DePackages {
+            packages: &["task-lxqt", "sddm"],
+            dm: "sddm",
+        },
+    ),
 ];
 
 /// `ROSA_BRANDING_PACKAGES`: optional ROSA branded applets on top of a DE.
-pub const ROSA_BRANDING_PACKAGES: &[(&str, &[&str])] = &[
-    ("kde", &["simplewelcome", "klook"]),
-];
+pub const ROSA_BRANDING_PACKAGES: &[(&str, &[&str])] = &[("kde", &["simplewelcome", "klook"])];
 
 /// Find an entry in an ordered table by key (the analogue of `dict.get`).
 fn lookup<'a, V>(table: &'a [(&str, V)], key: &str) -> Option<&'a V> {
@@ -267,7 +385,8 @@ pub struct Detector {
 /// ubuntukylin-default-settings package rewrites NAME and PRETTY_NAME).
 pub fn info_key(detector: &Detector) -> &str {
     let named = |needle: &str| {
-        detector.name.to_lowercase().contains(needle) || detector.pretty_name.to_lowercase().contains(needle)
+        detector.name.to_lowercase().contains(needle)
+            || detector.pretty_name.to_lowercase().contains(needle)
     };
     if detector.distro_id == "ubuntu" && named("kylin") {
         return "ubuntukylin";
@@ -403,7 +522,11 @@ impl DistroCompat {
         let name = i.name;
         // The family is not set by the table (Kylin OS: one ID for the Debian and
         // RPM editions): take what the detector found on the machine.
-        let family = if i.family == PkgFamily::Unknown { self.detector.family } else { i.family };
+        let family = if i.family == PkgFamily::Unknown {
+            self.detector.family
+        } else {
+            i.family
+        };
         let family = family.as_str();
         if !i.has_de_repos {
             // TRANSLATORS: compatibility badge; %1 is the distribution name.
@@ -428,7 +551,9 @@ impl DistroCompat {
                 return InstallReason::AstraZps;
             }
             if !self.has_de_repos() {
-                return InstallReason::AstraNoRepos { de_id: de_id.to_string() };
+                return InstallReason::AstraNoRepos {
+                    de_id: de_id.to_string(),
+                };
             }
         }
 
@@ -439,14 +564,21 @@ impl DistroCompat {
 
         // ALT: check that the packages exist.
         if self.detector.family == PkgFamily::Alt && lookup(ALT_DE_PACKAGES, de_id).is_none() {
-            return InstallReason::AltUnsupportedDe { de_id: de_id.to_string() };
+            return InstallReason::AltUnsupportedDe {
+                de_id: de_id.to_string(),
+            };
         }
 
         // COSMIC: a limited list of families.
         if de_id == "cosmic"
             && !matches!(
                 self.detector.family,
-                PkgFamily::Arch | PkgFamily::Fedora | PkgFamily::Suse | PkgFamily::Gentoo | PkgFamily::Void | PkgFamily::Alpine
+                PkgFamily::Arch
+                    | PkgFamily::Fedora
+                    | PkgFamily::Suse
+                    | PkgFamily::Gentoo
+                    | PkgFamily::Void
+                    | PkgFamily::Alpine
             )
         {
             return InstallReason::CosmicUnavailable;
@@ -454,7 +586,9 @@ impl DistroCompat {
 
         // ROSA: only 4 DEs have their own task-*.
         if self.detector.distro_id == "rosa" && lookup(ROSA_DE_PACKAGES, de_id).is_none() {
-            return InstallReason::RosaNoTaskPackage { de_id: de_id.to_string() };
+            return InstallReason::RosaNoTaskPackage {
+                de_id: de_id.to_string(),
+            };
         }
 
         // SteamOS (Steam Deck and Steam Machine): never install as packages: a
@@ -465,12 +599,11 @@ impl DistroCompat {
         // itself); the others get an honest refusal with a reason.
         if self.is_steamos() {
             return match crate::steamos_sysext::support(de_id) {
-                crate::steamos_sysext::Support::Supported(_) | crate::steamos_sysext::Support::Builtin => {
-                    InstallReason::Ok
-                }
-                crate::steamos_sysext::Support::NotYet(_) => {
-                    InstallReason::SteamOsNotYet { de_id: de_id.to_string() }
-                }
+                crate::steamos_sysext::Support::Supported(_)
+                | crate::steamos_sysext::Support::Builtin => InstallReason::Ok,
+                crate::steamos_sysext::Support::NotYet(_) => InstallReason::SteamOsNotYet {
+                    de_id: de_id.to_string(),
+                },
             };
         }
 
@@ -675,11 +808,19 @@ impl InstallReason {
         match self {
             InstallReason::Ok => String::new(),
             InstallReason::AstraZps => tr("Astra Linux SE security blocks the installation"),
-            InstallReason::AstraNoRepos { .. } => tr("This desktop is not in the Astra Linux repositories"),
+            InstallReason::AstraNoRepos { .. } => {
+                tr("This desktop is not in the Astra Linux repositories")
+            }
             InstallReason::OsnovaClosed => tr("OSnova repositories are not public"),
-            InstallReason::AltUnsupportedDe { .. } => tr("ALT Linux: this desktop is not supported yet"),
-            InstallReason::CosmicUnavailable => tr("COSMIC is not packaged for this distribution yet"),
-            InstallReason::RosaNoTaskPackage { .. } => tr("ROSA Linux: installation is possible, but not guaranteed"),
+            InstallReason::AltUnsupportedDe { .. } => {
+                tr("ALT Linux: this desktop is not supported yet")
+            }
+            InstallReason::CosmicUnavailable => {
+                tr("COSMIC is not packaged for this distribution yet")
+            }
+            InstallReason::RosaNoTaskPackage { .. } => {
+                tr("ROSA Linux: installation is possible, but not guaranteed")
+            }
             InstallReason::SteamOsNotYet { .. } => tr(STEAMOS_DESKTOPS_TITLE),
         }
     }
@@ -842,9 +983,10 @@ pub fn get_supported_regional_distros(countries: Option<&[&str]>) -> Vec<Regiona
 // lives here, in ONE place, and the tabs only ask (rule #12).
 
 /// Summary for the customer, first half: what works.
-pub const STEAMOS_SUMMARY_WORKS: &str =
+pub const STEAMOS_SUMMARY_WORKS: &str = n_(
     // TRANSLATORS: SteamOS runs on Steam Deck and Steam Machine. "Startup movie" is the short video Rexon plays right after you log in.
-    n_("Themes, live wallpapers and the startup movie work on SteamOS and survive system updates.");
+    "Themes, live wallpapers and the startup movie work on SteamOS and survive system updates.",
+);
 /// Summary for the customer, second half: which desktops can be installed
 /// (the list is `steamos_sysext::DESKTOPS`, checked by
 /// `steamos_summary_names_the_built_desktops`).
@@ -858,7 +1000,11 @@ pub const STEAMOS_DESKTOPS_TITLE: &str =
 
 /// The whole summary, for the log, the short form and the Steam page.
 pub fn steamos_summary() -> String {
-    format!("{} {}", tr(STEAMOS_SUMMARY_WORKS), tr(STEAMOS_SUMMARY_DESKTOPS))
+    format!(
+        "{} {}",
+        tr(STEAMOS_SUMMARY_WORKS),
+        tr(STEAMOS_SUMMARY_DESKTOPS)
+    )
 }
 
 /// Whether this is SteamOS by the `ID` from os-release. One check for the
@@ -1019,12 +1165,20 @@ mod tests {
     fn all_reasons() -> Vec<InstallReason> {
         vec![
             InstallReason::AstraZps,
-            InstallReason::AstraNoRepos { de_id: "kde".into() },
+            InstallReason::AstraNoRepos {
+                de_id: "kde".into(),
+            },
             InstallReason::OsnovaClosed,
-            InstallReason::AltUnsupportedDe { de_id: "cosmic".into() },
+            InstallReason::AltUnsupportedDe {
+                de_id: "cosmic".into(),
+            },
             InstallReason::CosmicUnavailable,
-            InstallReason::RosaNoTaskPackage { de_id: "budgie".into() },
-            InstallReason::SteamOsNotYet { de_id: "gnome".into() },
+            InstallReason::RosaNoTaskPackage {
+                de_id: "budgie".into(),
+            },
+            InstallReason::SteamOsNotYet {
+                de_id: "gnome".into(),
+            },
         ]
     }
 
@@ -1095,12 +1249,32 @@ mod tests {
     fn every_reason_explains_itself() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         for reason in all_reasons() {
-            assert!(!reason.title(Lang::En).is_empty(), "{}: заголовок", reason.code());
-            assert!(!reason.problem(Lang::En).is_empty(), "{}: что мешает", reason.code());
-            assert!(!reason.advice(Lang::En).is_empty(), "{}: что делать", reason.code());
+            assert!(
+                !reason.title(Lang::En).is_empty(),
+                "{}: заголовок",
+                reason.code()
+            );
+            assert!(
+                !reason.problem(Lang::En).is_empty(),
+                "{}: что мешает",
+                reason.code()
+            );
+            assert!(
+                !reason.advice(Lang::En).is_empty(),
+                "{}: что делать",
+                reason.code()
+            );
             let explanation = reason.explanation(Lang::En);
-            assert!(explanation.contains(&reason.problem(Lang::En)), "{}", reason.code());
-            assert!(explanation.contains(&reason.advice(Lang::En)), "{}", reason.code());
+            assert!(
+                explanation.contains(&reason.problem(Lang::En)),
+                "{}",
+                reason.code()
+            );
+            assert!(
+                explanation.contains(&reason.advice(Lang::En)),
+                "{}",
+                reason.code()
+            );
         }
         // "All is fine" explains nothing: the window has nothing to show.
         assert!(InstallReason::Ok.explanation(Lang::En).is_empty());
@@ -1172,14 +1346,29 @@ mod tests {
             }
             for de in ["gnome", "cosmic", "mate"] {
                 let reason = compat.install_reason(de, false);
-                assert_eq!(reason, InstallReason::SteamOsNotYet { de_id: de.into() }, "{de}");
-                assert_eq!(reason.outcome(), InstallOutcome::Blocked, "{de}: запрет, а не предупреждение");
+                assert_eq!(
+                    reason,
+                    InstallReason::SteamOsNotYet { de_id: de.into() },
+                    "{de}"
+                );
+                assert_eq!(
+                    reason.outcome(),
+                    InstallOutcome::Blocked,
+                    "{de}: запрет, а не предупреждение"
+                );
                 let (ok, _) = compat.check_install_possible(de, false);
                 assert!(!ok, "{de}: короткая форма тоже запрещает");
             }
         }
-        for other in ["ID=holoiso\nID_LIKE=arch steamos\n", "ID=bazzite\nID_LIKE=fedora\n", "ID=cachyos\n"] {
-            assert!(!compat_from_os_release(other).is_steamos(), "ложное срабатывание: {other}");
+        for other in [
+            "ID=holoiso\nID_LIKE=arch steamos\n",
+            "ID=bazzite\nID_LIKE=fedora\n",
+            "ID=cachyos\n",
+        ] {
+            assert!(
+                !compat_from_os_release(other).is_steamos(),
+                "ложное срабатывание: {other}"
+            );
         }
     }
 
@@ -1189,27 +1378,44 @@ mod tests {
     #[test]
     fn steamos_texts_are_honest() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let reason = InstallReason::SteamOsNotYet { de_id: "gnome".into() };
+        let reason = InstallReason::SteamOsNotYet {
+            de_id: "gnome".into(),
+        };
         let all = format!(
             "{} {} {} {}",
             reason.short_message(),
             reason.title(Lang::En),
             reason.explanation(Lang::En),
-            compat_from_os_release(DECK_OS_RELEASE).get_warnings(false).join(" ")
+            compat_from_os_release(DECK_OS_RELEASE)
+                .get_warnings(false)
+                .join(" ")
         );
-        for banned in ["steamos-readonly", "pacman", "--asexplicit", "unlock", "soon", "will be supported"] {
+        for banned in [
+            "steamos-readonly",
+            "pacman",
+            "--asexplicit",
+            "unlock",
+            "soon",
+            "will be supported",
+        ] {
             assert!(!all.contains(banned), "в тексте осталось «{banned}»: {all}");
         }
         assert!(all.contains("live wallpapers"));
         assert!(all.contains("system extensions"));
         let warnings = compat_from_os_release(MACHINE_OS_RELEASE).get_warnings(false);
-        assert_eq!(warnings, vec![tr(STEAMOS_SUMMARY_WORKS), tr(STEAMOS_SUMMARY_DESKTOPS)]);
+        assert_eq!(
+            warnings,
+            vec![tr(STEAMOS_SUMMARY_WORKS), tr(STEAMOS_SUMMARY_DESKTOPS)]
+        );
     }
 
     /// The summary names exactly the desktops that are built as images.
     #[test]
     fn steamos_summary_names_the_built_desktops() {
-        let names: Vec<&str> = crate::steamos_sysext::DESKTOPS.iter().map(|d| d.name).collect();
+        let names: Vec<&str> = crate::steamos_sysext::DESKTOPS
+            .iter()
+            .map(|d| d.name)
+            .collect();
         assert_eq!(names, ["Xfce", "LXQt", "Hyprland"]);
         assert!(STEAMOS_SUMMARY_DESKTOPS.starts_with("Xfce, LXQt and Hyprland can be installed"));
     }
@@ -1219,7 +1425,10 @@ mod tests {
     #[test]
     fn steamos_card_blocks() {
         assert_eq!(steamos_desktop_card_block("xfce", true), None);
-        assert_eq!(steamos_desktop_card_block("kde", true), Some(SteamOsBlock::Desktops.reason()));
+        assert_eq!(
+            steamos_desktop_card_block("kde", true),
+            Some(SteamOsBlock::Desktops.reason())
+        );
         assert!(steamos_desktop_card_block("gnome", true).is_some());
         assert_eq!(steamos_desktop_card_block("gnome", false), None);
     }
@@ -1241,7 +1450,11 @@ mod tests {
             assert_eq!(what.on(false), None, "{what:?}: вне SteamOS запрета нет");
             let reason = what.on(true).expect("на SteamOS — запрет с причиной");
             assert!(reason.starts_with("On SteamOS"), "{what:?}: {reason}");
-            assert_eq!(reason.matches(". ").count(), 0, "{what:?}: одна фраза: {reason}");
+            assert_eq!(
+                reason.matches(". ").count(),
+                0,
+                "{what:?}: одна фраза: {reason}"
+            );
             assert!(!seen.contains(&reason), "{what:?}: причина повторяет чужую");
             seen.push(reason);
         }

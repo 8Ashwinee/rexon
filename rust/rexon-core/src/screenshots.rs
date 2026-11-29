@@ -60,7 +60,10 @@ pub fn screenshot_dir(home: &str) -> String {
 /// card still showed the drawn placeholder. Built through a single point,
 /// [`crate::utils::rexon_config_dir_at`] — like all Rexon stores.
 pub fn screenshot_dir_xdg(xdg_config_home: Option<&str>, home: &str) -> String {
-    format!("{}/screenshots", crate::utils::rexon_config_dir_at(xdg_config_home, home))
+    format!(
+        "{}/screenshots",
+        crate::utils::rexon_config_dir_at(xdg_config_home, home)
+    )
 }
 
 /// Default gradient colors for an unknown DE (the `DE_COLORS.get` fallback).
@@ -177,14 +180,26 @@ fn unknown_de_form(word: &str) -> Option<String> {
 fn russian_unknown_de_form(word: &str) -> Option<&'static str> {
     match word {
         // genitive
-        "для" | "у" | "из" | "от" | "без" | "до" | "около" | "после" | "кроме" | "среди"
-        | "окружения" | "приложения" => Some("вашего рабочего стола"),
+        "для"
+        | "у"
+        | "из"
+        | "от"
+        | "без"
+        | "до"
+        | "около"
+        | "после"
+        | "кроме"
+        | "среди"
+        | "окружения"
+        | "приложения" => Some("вашего рабочего стола"),
         // prepositional
         "на" | "в" | "во" | "о" | "об" | "при" => Some("вашем рабочем столе"),
         // dative
         "к" | "ко" | "по" => Some("вашему рабочему столу"),
         // instrumental
-        "с" | "со" | "под" | "над" | "перед" | "за" | "между" => Some("вашим рабочим столом"),
+        "с" | "со" | "под" | "над" | "перед" | "за" | "между" => {
+            Some("вашим рабочим столом")
+        }
         _ => None,
     }
 }
@@ -385,7 +400,9 @@ pub fn placeholder_name_for(de: &str, state: PlaceholderState) -> String {
 /// Whether the desktop has somewhere to download screenshots from — the [`SCREENSHOT_URLS`] list
 /// used by auto-download.
 pub fn has_download_source(de: &str) -> bool {
-    SCREENSHOT_URLS.iter().any(|(d, urls)| *d == de && !urls.is_empty())
+    SCREENSHOT_URLS
+        .iter()
+        .any(|(d, urls)| *d == de && !urls.is_empty())
 }
 
 /// Placeholder state: `pending` — whether the desktop is waiting for its download batch.
@@ -454,8 +471,13 @@ pub fn screenshot_tools(dir: &str, de: &str) -> Vec<Vec<String>> {
         // grim is the only working option, while the X11 tools there are either
         // missing or capture a black frame through XWayland.
         vec!["grim".into(), out.clone()],
-        vec!["spectacle".into(), "--nonotify".into(), "-b".into(),
-             "-o".into(), out.clone()],
+        vec![
+            "spectacle".into(),
+            "--nonotify".into(),
+            "-b".into(),
+            "-o".into(),
+            out.clone(),
+        ],
         vec!["gnome-screenshot".into(), "-f".into(), out.clone()],
         vec!["scrot".into(), "-z".into(), out.clone()],
         vec!["maim".into(), out.clone()],
@@ -514,17 +536,17 @@ pub fn filename_for_de(de: &str) -> Option<&'static str> {
         ),
         ("cinnamon-mint", "LinuxMint22-Wilma-English.png"),
         ("budgie", "Ubuntu_Budgie_22.04_Desktop.png"),
-        ("pantheon", "Elementary_OS_8.0_default_desktop_-_English.png"),
+        (
+            "pantheon",
+            "Elementary_OS_8.0_default_desktop_-_English.png",
+        ),
         ("deepin", "Deepin_Linux_23.1_default_desktop_-_English.png"),
         (
             "cosmic",
             "Pop!_OS_24.04_Alpha_7_default_desktop_-_English.png",
         ),
         ("hyprland", "Omarchy_Tokyo_Night_theme.png"),
-        (
-            "lxqt",
-            "Lubuntu_24.04_LTS_default_desktop_-_English.jpg",
-        ),
+        ("lxqt", "Lubuntu_24.04_LTS_default_desktop_-_English.jpg"),
         ("sway", "Sway_1.4_Window_Manager.png"),
     ];
     m.iter().find(|(k, _)| *k == de).map(|(_, v)| *v)
@@ -765,7 +787,10 @@ pub fn validate_image_response(content_type: Option<&str>, body_len: usize) -> R
 /// the constant [`crate::net::RATE_LIMIT_DELAY_MS`]. The function is kept for
 /// comparison with the original — one rule, no more copies.
 pub fn retry_wait_secs(attempt: u32) -> u64 {
-    let rate_limited = NetError::Status { code: 429, reason: String::new() };
+    let rate_limited = NetError::Status {
+        code: 429,
+        reason: String::new(),
+    };
     net::retry_delay_ms(attempt + 1, &rate_limited) / 1000
 }
 
@@ -867,9 +892,12 @@ pub fn download_screenshot<IO: NetIo + ?Sized>(
         return Err(trf("Couldn't download the screenshot: %1", &[&direct]));
     };
     let api = wikimedia_api_url(filename);
-    let cdn = net::with_retry(io, net::Retry::IDEMPOTENT, &format!("Commons API {api}"), |io| {
-        io.get(&api, WIKIMEDIA_USER_AGENT, API_TIMEOUT_SECS)
-    })
+    let cdn = net::with_retry(
+        io,
+        net::Retry::IDEMPOTENT,
+        &format!("Commons API {api}"),
+        |io| io.get(&api, WIKIMEDIA_USER_AGENT, API_TIMEOUT_SECS),
+    )
     .ok()
     .and_then(|raw| serde_json::from_slice::<Value>(&raw).ok())
     .as_ref()
@@ -915,7 +943,10 @@ pub fn auto_download_tag(de: &str, idx: usize) -> String {
 /// Path candidates for an auto-download tag — `{dir}/{tag}{.png,.jpg,.webp}`.
 /// The executor checks their existence and size (`> MIN_SIZE`).
 pub fn tag_candidates(dir: &str, tag: &str) -> Vec<String> {
-    PATH_EXTS.iter().map(|ext| format!("{dir}/{tag}{ext}")).collect()
+    PATH_EXTS
+        .iter()
+        .map(|ext| format!("{dir}/{tag}{ext}"))
+        .collect()
 }
 
 /// Auto-download plan — port of building `tasks` in `auto_download_all`.
@@ -1054,13 +1085,19 @@ pub fn parse_sources(text: &str) -> Vec<(String, String)> {
 
 /// Inventory text from `(tag, address)` pairs.
 pub fn render_sources(entries: &[(String, String)]) -> String {
-    entries.iter().map(|(tag, url)| format!("{tag}\t{url}\n")).collect()
+    entries
+        .iter()
+        .map(|(tag, url)| format!("{tag}\t{url}\n"))
+        .collect()
 }
 
 /// Which tags are outdated — a decision without the FS. `have_file(tag)` — whether a fit
 /// file lies under the tag; `recorded` — the inventory. Returns the outdated tags and the inventory
 /// supplemented with accepted files that had no record.
-pub fn retired_tags<H>(recorded: &[(String, String)], have_file: H) -> (Vec<String>, Vec<(String, String)>)
+pub fn retired_tags<H>(
+    recorded: &[(String, String)],
+    have_file: H,
+) -> (Vec<String>, Vec<(String, String)>)
 where
     H: Fn(&str) -> bool,
 {
@@ -1092,8 +1129,9 @@ pub fn drop_retired_on_disk(dir: &str) -> Vec<String> {
     let path = format!("{dir}/{SOURCES_FILE}");
     let text = std::fs::read_to_string(&path).unwrap_or_default();
     let recorded = parse_sources(&text);
-    let (retired, sources) =
-        retired_tags(&recorded, |tag| tag_candidates(dir, tag).iter().any(|p| usable_file(p)));
+    let (retired, sources) = retired_tags(&recorded, |tag| {
+        tag_candidates(dir, tag).iter().any(|p| usable_file(p))
+    });
     for tag in &retired {
         for p in tag_candidates(dir, tag) {
             let _ = std::fs::remove_file(p);
@@ -1156,7 +1194,12 @@ pub struct AutoDownloadOutcome {
 /// showed a broken picture. Here the bytes go through the shared door
 /// [`crate::utils::atomic_write_bytes`]: into a temporary file next to it and into place in one
 /// step.
-pub fn save_screenshot(dir: &str, tag: &str, data: &[u8], content_type: &str) -> Result<String, String> {
+pub fn save_screenshot(
+    dir: &str,
+    tag: &str,
+    data: &[u8],
+    content_type: &str,
+) -> Result<String, String> {
     std::fs::create_dir_all(dir).map_err(|e| trf("Write error: %1", &[&e]))?;
     let dest = save_dest(dir, tag, Some(content_type));
     crate::utils::atomic_write_bytes(&dest, data).map_err(|e| trf("Write error: %1", &[&e]))?;
@@ -1181,7 +1224,12 @@ where
 }
 
 /// Execute an already built plan — the body of [`run_auto_download`].
-fn run_plan<IO, F, R>(dir: &str, plan: AutoDownloadPlan, make_io: F, mut on_task: R) -> Vec<(String, bool)>
+fn run_plan<IO, F, R>(
+    dir: &str,
+    plan: AutoDownloadPlan,
+    make_io: F,
+    mut on_task: R,
+) -> Vec<(String, bool)>
 where
     IO: NetIo,
     F: Fn() -> IO + Sync,
@@ -1209,8 +1257,9 @@ where
                     loop {
                         let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         let Some(task) = tasks.get(i) else { break };
-                        let result = download_screenshot(&mut io, &task.tag, &task.url)
-                            .and_then(|(body, ctype)| save_screenshot(dir, &task.tag, &body, &ctype));
+                        let result = download_screenshot(&mut io, &task.tag, &task.url).and_then(
+                            |(body, ctype)| save_screenshot(dir, &task.tag, &body, &ctype),
+                        );
                         let outcome = AutoDownloadOutcome {
                             de: task.de.clone(),
                             tag: task.tag.clone(),
@@ -1426,7 +1475,9 @@ mod live_download_tests {
     }
 
     fn offline() -> NetError {
-        NetError::Transport { detail: "сети нет".into() }
+        NetError::Transport {
+            detail: "сети нет".into(),
+        }
     }
 
     impl NetIo for FakeNet {
@@ -1440,7 +1491,12 @@ mod live_download_tests {
                 return Err(offline());
             }
             self.body = vec![0x89; 2048];
-            self.ctype = if url.ends_with(".png") { "image/png" } else { "image/jpeg" }.into();
+            self.ctype = if url.ends_with(".png") {
+                "image/png"
+            } else {
+                "image/jpeg"
+            }
+            .into();
             Ok(self.body.len() as i64)
         }
         fn read(&mut self, _: usize) -> Result<Vec<u8>, NetError> {
@@ -1486,9 +1542,13 @@ mod live_download_tests {
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
         files.sort();
-        assert_eq!(files, [SOURCES_FILE, "xfce.png", "xfce_1.png", "xfce_2.png"]);
+        assert_eq!(
+            files,
+            [SOURCES_FILE, "xfce.png", "xfce_1.png", "xfce_2.png"]
+        );
         // The inventory remembers where every file came from.
-        let recorded = parse_sources(&std::fs::read_to_string(format!("{dir}/{SOURCES_FILE}")).unwrap());
+        let recorded =
+            parse_sources(&std::fs::read_to_string(format!("{dir}/{SOURCES_FILE}")).unwrap());
         assert_eq!(recorded.len(), 3);
         for (idx, url) in online_urls("xfce").iter().enumerate() {
             assert!(recorded.contains(&(auto_download_tag("xfce", idx), (*url).to_string())));
@@ -1507,9 +1567,15 @@ mod live_download_tests {
             assert_eq!(mine.len(), urls.len(), "{de}");
             assert_eq!(mine.iter().filter(|o| o.de_finished).count(), 1, "{de}");
         }
-        let xfce_last = outcomes.iter().find(|o| o.de == "xfce" && o.de_finished).unwrap();
+        let xfce_last = outcomes
+            .iter()
+            .find(|o| o.de == "xfce" && o.de_finished)
+            .unwrap();
         assert_eq!(xfce_last.de_downloaded, 3);
-        let kde_last = outcomes.iter().find(|o| o.de == "kde" && o.de_finished).unwrap();
+        let kde_last = outcomes
+            .iter()
+            .find(|o| o.de == "kde" && o.de_finished)
+            .unwrap();
         assert_eq!(kde_last.de_downloaded, 0);
 
         // Warm cache: xfce is not downloaded again.
@@ -1529,7 +1595,11 @@ mod live_download_tests {
         std::fs::write(format!("{dir}/kde.png"), &big).unwrap();
         // A screenshot whose address in the inventory does not match the table.
         std::fs::write(format!("{dir}/gnome.png"), &big).unwrap();
-        std::fs::write(format!("{dir}/{SOURCES_FILE}"), "gnome\thttps://example.org/old.png\n").unwrap();
+        std::fs::write(
+            format!("{dir}/{SOURCES_FILE}"),
+            "gnome\thttps://example.org/old.png\n",
+        )
+        .unwrap();
 
         let plan = auto_download_plan_on_disk(&dir);
         assert!(!std::path::Path::new(&format!("{dir}/hyprland.png")).exists());
@@ -1541,8 +1611,12 @@ mod live_download_tests {
 
         // The accepted file is recorded in the inventory with the current address — a repeated
         // pass does not touch it.
-        let recorded = parse_sources(&std::fs::read_to_string(format!("{dir}/{SOURCES_FILE}")).unwrap());
-        assert_eq!(recorded, [("kde".to_string(), online_urls("kde")[0].to_string())]);
+        let recorded =
+            parse_sources(&std::fs::read_to_string(format!("{dir}/{SOURCES_FILE}")).unwrap());
+        assert_eq!(
+            recorded,
+            [("kde".to_string(), online_urls("kde")[0].to_string())]
+        );
         assert!(drop_retired_on_disk(&dir).is_empty());
         assert!(std::path::Path::new(&format!("{dir}/kde.png")).exists());
         let _ = std::fs::remove_dir_all(&dir);
@@ -1555,7 +1629,10 @@ mod live_download_tests {
         let loading = generate_svg_for("kde", PlaceholderState::Loading);
         assert_eq!(loading, generate_svg("kde"));
         let offline = generate_svg_for("kde", PlaceholderState::NoInternet);
-        assert_eq!(offline, loading.replace(CAPTION_LOADING, CAPTION_NO_INTERNET));
+        assert_eq!(
+            offline,
+            loading.replace(CAPTION_LOADING, CAPTION_NO_INTERNET)
+        );
         assert!(placeholder_state("нет-такого", true) == PlaceholderState::NoScreenshot);
 
         let dir = scratch("live");
@@ -1573,7 +1650,9 @@ mod live_download_tests {
         let handle = start_auto_download(dir.clone(), make_io, move |o| {
             if o.de_finished {
                 // The desktop is already off waiting when the window gets the news.
-                seen.lock().unwrap().push((o.de.clone(), live_placeholder_state(&o.de)));
+                seen.lock()
+                    .unwrap()
+                    .push((o.de.clone(), live_placeholder_state(&o.de)));
             }
         })
         .expect("первая закачка стартует");
@@ -1581,7 +1660,9 @@ mod live_download_tests {
         assert_eq!(live_placeholder_state("kde"), PlaceholderState::Loading);
         let path = placeholder_on_disk(&dir, "kde").unwrap();
         assert!(path.ends_with("/kde_placeholder.svg"));
-        assert!(std::fs::read_to_string(&path).unwrap().contains(CAPTION_LOADING));
+        assert!(std::fs::read_to_string(&path)
+            .unwrap()
+            .contains(CAPTION_LOADING));
         assert!(
             start_auto_download(dir.clone(), FakeNet::default, |_| {}).is_none(),
             "вторая закачка во время первой не стартует"
@@ -1593,7 +1674,9 @@ mod live_download_tests {
         assert_eq!(live_placeholder_state("kde"), PlaceholderState::NoInternet);
         let path = placeholder_on_disk(&dir, "kde").unwrap();
         assert!(path.ends_with("/kde_placeholder_offline.svg"));
-        assert!(std::fs::read_to_string(&path).unwrap().contains(CAPTION_NO_INTERNET));
+        assert!(std::fs::read_to_string(&path)
+            .unwrap()
+            .contains(CAPTION_NO_INTERNET));
         assert!(finished
             .lock()
             .unwrap()
@@ -1605,7 +1688,9 @@ mod live_download_tests {
         let state = placeholder_state("нет-такого", false);
         let path = placeholder_on_disk_for(&dir, "нет-такого", state).unwrap();
         assert!(path.ends_with("/нет-такого_placeholder_none.svg"));
-        assert!(std::fs::read_to_string(&path).unwrap().contains(CAPTION_NO_SCREENSHOT));
+        assert!(std::fs::read_to_string(&path)
+            .unwrap()
+            .contains(CAPTION_NO_SCREENSHOT));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1656,7 +1741,10 @@ mod live_download_tests {
         assert!(river.len() >= 3, "поставляемых снимков River: {river:?}");
         for path in &river {
             let size = std::fs::metadata(path).unwrap().len();
-            assert!(size <= 500 * 1024, "{path}: {size} байт — слишком крупно для пакета");
+            assert!(
+                size <= 500 * 1024,
+                "{path}: {size} байт — слишком крупно для пакета"
+            );
         }
         assert!(online_urls("wayfire").len() >= 3);
     }

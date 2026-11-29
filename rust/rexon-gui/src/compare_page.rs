@@ -179,12 +179,7 @@ pub mod qobject {
     // danger).
     unsafe extern "RustQt" {
         #[inherit]
-        fn index(
-            self: &CompareModel,
-            row: i32,
-            column: i32,
-            parent: &QModelIndex,
-        ) -> QModelIndex;
+        fn index(self: &CompareModel, row: i32, column: i32, parent: &QModelIndex) -> QModelIndex;
     }
 
     // ── QAbstractListModel overrides ──────────────────────────────────────
@@ -505,7 +500,9 @@ impl qobject::CompareModel {
         if !rexon_core::distro_compat::running_on_steamos() {
             return QString::default();
         }
-        QString::from(&rexon_core::i18n::tr(rexon_core::distro_compat::STEAMOS_SUMMARY_DESKTOPS))
+        QString::from(&rexon_core::i18n::tr(
+            rexon_core::distro_compat::STEAMOS_SUMMARY_DESKTOPS,
+        ))
     }
 
     /// SteamOS: verified desktops can be installed — empty; for the others the
@@ -576,10 +573,7 @@ impl qobject::CompareModel {
         }
         // Colours the tab itself sets through the core: the "installed" mark in the
         // recommendations and the memory bar thresholds live in qt_compare.
-        out.insert(
-            QString::from("rec_badge"),
-            qstr(qc::REC_BADGE_COLOR),
-        );
+        out.insert(QString::from("rec_badge"), qstr(qc::REC_BADGE_COLOR));
         // The amber "why disabled" line — the same colour as "unavailable" on the
         // "Desktops" tab.
         out.insert(

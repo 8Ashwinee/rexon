@@ -49,7 +49,9 @@ impl ExtractError {
 impl fmt::Display for ExtractError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ExtractError::Config(m) | ExtractError::Format(m) | ExtractError::Write(m) => f.write_str(m),
+            ExtractError::Config(m) | ExtractError::Format(m) | ExtractError::Write(m) => {
+                f.write_str(m)
+            }
         }
     }
 }
@@ -65,10 +67,12 @@ pub fn derive_password_with_key(key: &[u8], config: &[u8]) -> String {
 
 fn to_hex(bytes: &[u8]) -> String {
     use fmt::Write as _;
-    bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
-        let _ = write!(s, "{b:02x}");
-        s
-    })
+    bytes
+        .iter()
+        .fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
+            let _ = write!(s, "{b:02x}");
+            s
+        })
 }
 
 pub fn derive_password(config: &[u8]) -> String {
@@ -99,9 +103,14 @@ pub fn parse_config(raw: &[u8]) -> Result<ResourceInfo, ExtractError> {
         .ok_or_else(|| ExtractError::Config(format!("{CONFIG_NAME}: no Source")))?;
 
     let mut rel = PathBuf::new();
-    for part in source.split(['\\', '/']).filter(|p| !p.is_empty() && *p != ".") {
+    for part in source
+        .split(['\\', '/'])
+        .filter(|p| !p.is_empty() && *p != ".")
+    {
         if part == ".." || part.contains(':') {
-            return Err(ExtractError::Config(format!("{CONFIG_NAME}: unsafe Source {source:?}")));
+            return Err(ExtractError::Config(format!(
+                "{CONFIG_NAME}: unsafe Source {source:?}"
+            )));
         }
         rel.push(part);
     }
@@ -121,7 +130,9 @@ pub fn parse_config(raw: &[u8]) -> Result<ResourceInfo, ExtractError> {
         source: rel,
         file_name,
         zip_encrypted,
-        scheme: scheme.filter(|s| !s.eq_ignore_ascii_case("ZIP")).map(str::to_owned),
+        scheme: scheme
+            .filter(|s| !s.eq_ignore_ascii_case("ZIP"))
+            .map(str::to_owned),
     })
 }
 
@@ -130,7 +141,11 @@ pub fn extract(resource_dir: &Path, out_dir: &Path) -> Result<PathBuf, ExtractEr
     extract_with_key(RAZER_HMAC_KEY, resource_dir, out_dir)
 }
 
-pub fn extract_with_key(key: &[u8], resource_dir: &Path, out_dir: &Path) -> Result<PathBuf, ExtractError> {
+pub fn extract_with_key(
+    key: &[u8],
+    resource_dir: &Path,
+    out_dir: &Path,
+) -> Result<PathBuf, ExtractError> {
     let config_path = resource_dir.join(CONFIG_NAME);
     let raw = fs::read(&config_path)
         .map_err(|e| ExtractError::Config(format!("cannot read {}: {e}", config_path.display())))?;
@@ -138,8 +153,9 @@ pub fn extract_with_key(key: &[u8], resource_dir: &Path, out_dir: &Path) -> Resu
     let config_sum = to_hex(&Sha256::digest(&raw));
 
     let archive_path = resource_dir.join(&info.source);
-    let mut src = File::open(&archive_path)
-        .map_err(|e| ExtractError::Format(format!("cannot open {}: {e}", archive_path.display())))?;
+    let mut src = File::open(&archive_path).map_err(|e| {
+        ExtractError::Format(format!("cannot open {}: {e}", archive_path.display()))
+    })?;
 
     fs::create_dir_all(out_dir)
         .map_err(|e| ExtractError::Write(format!("cannot create {}: {e}", out_dir.display())))?;
@@ -215,10 +231,12 @@ fn decrypt_zip(
     let mut archive = zip::ZipArchive::new(src)
         .map_err(|e| ExtractError::Format(format!("not a valid ZIP: {e}")))?;
     let index = pick_entry(&mut archive, file_name)?;
-    let mut entry = archive.by_index_decrypt(index, password.as_bytes()).map_err(|e| match e {
-        zip::result::ZipError::InvalidPassword => ExtractError::Format("wrong password".into()),
-        e => ExtractError::Format(format!("cannot open ZIP entry: {e}")),
-    })?;
+    let mut entry = archive
+        .by_index_decrypt(index, password.as_bytes())
+        .map_err(|e| match e {
+            zip::result::ZipError::InvalidPassword => ExtractError::Format("wrong password".into()),
+            e => ExtractError::Format(format!("cannot open ZIP entry: {e}")),
+        })?;
     write_atomically(&mut entry, target)
 }
 
@@ -270,10 +288,16 @@ fn pick_entry<R: Read + io::Seek>(
 }
 
 fn is_cached(target: &Path, stamp: &Path, config_sum: &str) -> bool {
-    let Ok(body) = fs::read_to_string(stamp) else { return false };
+    let Ok(body) = fs::read_to_string(stamp) else {
+        return false;
+    };
     let mut lines = body.lines();
-    let (Some(sum), Some(size)) = (lines.next(), lines.next()) else { return false };
-    let Ok(size) = size.parse::<u64>() else { return false };
+    let (Some(sum), Some(size)) = (lines.next(), lines.next()) else {
+        return false;
+    };
+    let Ok(size) = size.parse::<u64>() else {
+        return false;
+    };
     sum == config_sum && fs::metadata(target).is_ok_and(|m| m.is_file() && m.len() == size)
 }
 
@@ -296,7 +320,11 @@ fn write_atomically(src: &mut impl Read, target: &Path) -> Result<u64, ExtractEr
                 Ok(0) => break,
                 Ok(n) => n,
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(e) => return Err(ExtractError::Format(format!("cannot decrypt/read resource: {e}"))),
+                Err(e) => {
+                    return Err(ExtractError::Format(format!(
+                        "cannot decrypt/read resource: {e}"
+                    )))
+                }
             };
             w.write_all(&buf[..n]).map_err(werr)?;
             total += n as u64;
@@ -372,7 +400,9 @@ mod tests {
     }
 
     fn payload() -> Vec<u8> {
-        (0..300_000u32).flat_map(|i| (i.wrapping_mul(2654435761)).to_le_bytes()).collect()
+        (0..300_000u32)
+            .flat_map(|i| (i.wrapping_mul(2654435761)).to_le_bytes())
+            .collect()
     }
 
     #[test]
@@ -448,11 +478,26 @@ mod tests {
     fn missing_or_bad_config_is_code_2() {
         let t = tempdir();
         let out = t.path().join("out");
-        assert_eq!(extract_with_key(TEST_KEY, t.path(), &out).unwrap_err().exit_code(), 2);
+        assert_eq!(
+            extract_with_key(TEST_KEY, t.path(), &out)
+                .unwrap_err()
+                .exit_code(),
+            2
+        );
         fs::write(t.path().join(CONFIG_NAME), "{not json").unwrap();
-        assert_eq!(extract_with_key(TEST_KEY, t.path(), &out).unwrap_err().exit_code(), 2);
+        assert_eq!(
+            extract_with_key(TEST_KEY, t.path(), &out)
+                .unwrap_err()
+                .exit_code(),
+            2
+        );
         fs::write(t.path().join(CONFIG_NAME), "{\"Source\":\"..\\\\x.mp4\"}").unwrap();
-        assert_eq!(extract_with_key(TEST_KEY, t.path(), &out).unwrap_err().exit_code(), 2);
+        assert_eq!(
+            extract_with_key(TEST_KEY, t.path(), &out)
+                .unwrap_err()
+                .exit_code(),
+            2
+        );
     }
 
     #[test]
@@ -492,7 +537,12 @@ mod tests {
         )
         .unwrap();
         fs::write(wp.join("Resource/a.mp4"), b"x").unwrap();
-        assert_eq!(extract_with_key(TEST_KEY, wp, &wp.join("out")).unwrap_err().exit_code(), 3);
+        assert_eq!(
+            extract_with_key(TEST_KEY, wp, &wp.join("out"))
+                .unwrap_err()
+                .exit_code(),
+            3
+        );
     }
 
     #[test]

@@ -55,19 +55,29 @@ fn strip_is_identity_without_fork() {
 fn strip_keeps_stock_applets() {
     let g = fx();
     let (out, removed) = app::strip_fork_applets(s(&g["strip_full"]["in"]));
-    assert_eq!(removed.len(), 2, "должно уйти два форк-апплета: {removed:?}");
+    assert_eq!(
+        removed.len(),
+        2,
+        "должно уйти два форк-апплета: {removed:?}"
+    );
     assert!(!out.contains("SevenStart"), "остался форк-апплет");
     assert!(!out.contains("aeroshell"), "остался форк-апплет");
     assert!(
         !out.contains("favoritesPortedToKAstats"),
         "осиротевшая подсекция форк-апплета не удалена"
     );
-    assert!(out.contains("org.kde.plasma.systemtray"), "снесён systemtray");
+    assert!(
+        out.contains("org.kde.plasma.systemtray"),
+        "снесён systemtray"
+    );
     assert!(
         out.contains("org.kde.plasma.battery"),
         "снесены extraItems системного лотка"
     );
-    assert!(out.contains("org.kde.plasma.kickoff"), "снесён стоковый kickoff");
+    assert!(
+        out.contains("org.kde.plasma.kickoff"),
+        "снесён стоковый kickoff"
+    );
 }
 
 #[test]
@@ -133,7 +143,12 @@ fn reset_tables() {
     );
     assert_eq!(
         app::kwin_reconfigure_argv("qdbus6"),
-        vec!["qdbus6", "org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure"]
+        vec![
+            "qdbus6",
+            "org.kde.KWin",
+            "/KWin",
+            "org.kde.KWin.reconfigure"
+        ]
     );
     assert_eq!(
         app::widget_style_breeze_argv("kwriteconfig6"),
@@ -167,19 +182,25 @@ fn single_tab_table_matches_original() {
 #[test]
 fn cli_routing() {
     use app::Route;
-    let args = |xs: &[&str]| -> Vec<String> {
-        xs.iter().map(|s| (*s).to_string()).collect()
-    };
+    let args = |xs: &[&str]| -> Vec<String> { xs.iter().map(|s| (*s).to_string()).collect() };
 
     assert_eq!(app::route(&args(&[])), Route::MainWindow);
     assert_eq!(app::route(&args(&["--qt"])), Route::MainWindow);
-    assert_eq!(app::route(&args(&["--apply-defaults"])), Route::ApplyDefaults);
+    assert_eq!(
+        app::route(&args(&["--apply-defaults"])),
+        Route::ApplyDefaults
+    );
     assert_eq!(app::route(&args(&["--sanitize-gtk"])), Route::SanitizeGtk);
-    assert_eq!(app::route(&args(&["--session-splash"])), Route::SessionSplash);
+    assert_eq!(
+        app::route(&args(&["--session-splash"])),
+        Route::SessionSplash
+    );
     assert_eq!(app::route(&args(&["--recover-kde"])), Route::RecoverKde);
     assert_eq!(
         app::route(&args(&["--settings-qt"])),
-        Route::SingleTab { module: "rexon.qt_settings.app" }
+        Route::SingleTab {
+            module: "rexon.qt_settings.app"
+        }
     );
 
     // Priority as in the original: service hooks before UI, tabs before
@@ -190,12 +211,16 @@ fn cli_routing() {
     );
     assert_eq!(
         app::route(&args(&["--recover-kde", "--compare-qt"])),
-        Route::SingleTab { module: "rexon.qt_compare.app" }
+        Route::SingleTab {
+            module: "rexon.qt_compare.app"
+        }
     );
     // Several tabs at once — the first in the table wins.
     assert_eq!(
         app::route(&args(&["--desktops-qt", "--appearance-qt"])),
-        Route::SingleTab { module: "rexon.appearance_page" }
+        Route::SingleTab {
+            module: "rexon.appearance_page"
+        }
     );
     // An unknown flag does not change the route.
     assert_eq!(app::route(&args(&["--чего-то-нет"])), Route::MainWindow);
@@ -282,7 +307,10 @@ fn groups(text: &str) -> Vec<(String, Vec<(String, String)>)> {
         if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
             out.push((name.to_string(), Vec::new()));
         } else if let Some((k, v)) = line.split_once('=') {
-            out.last_mut().expect("ключ до первой группы").1.push((k.into(), v.into()));
+            out.last_mut()
+                .expect("ключ до первой группы")
+                .1
+                .push((k.into(), v.into()));
         }
     }
     out
@@ -306,7 +334,10 @@ fn launcher_main_entry_is_rust_window() {
     // X- keys are in the main group, not in the group of the last action.
     assert_eq!(key(&g[0].1, "X-GNOME-UsesNotifications"), Some("true"));
     for (name, keys) in &g[1..] {
-        assert!(key(keys, "X-GNOME-UsesNotifications").is_none(), "X-ключ в [{name}]");
+        assert!(
+            key(keys, "X-GNOME-UsesNotifications").is_none(),
+            "X-ключ в [{name}]"
+        );
     }
 }
 
@@ -328,7 +359,10 @@ fn quick_actions_go_to_rust_window_and_are_understood() {
         let rest = args[1..].to_vec();
         let understood = rexon_core::cli::start_section(&rest).is_some()
             || app::route(&rest) == app::Route::RecoverKde;
-        assert!(understood, "Rust-окно не понимает {rest:?} из действия {id}");
+        assert!(
+            understood,
+            "Rust-окно не понимает {rest:?} из действия {id}"
+        );
     }
     assert!(
         text.contains(&format!("\nExec={RUST_BIN} {}\n", app::RECOVER_KDE_FLAG)),
@@ -349,7 +383,10 @@ fn launcher_has_no_classic_window_entry() {
         let actions = key(&g[0].1, "Actions").unwrap();
         assert_eq!(actions, "InstallDE;Backup;Compare;Recover;", "{entry:?}");
         assert!(!actions.split(';').any(|a| a == "Classic"), "{entry:?}");
-        assert!(g.iter().all(|(n, _)| n != "Desktop Action Classic"), "{entry:?}");
+        assert!(
+            g.iter().all(|(n, _)| n != "Desktop Action Classic"),
+            "{entry:?}"
+        );
         assert!(!text.contains(inst::CLASSIC_WINDOW_ENTRY), "{entry:?}");
         assert!(
             !text.contains(rexon_core::single_instance::CLASSIC_FLAG),
@@ -370,7 +407,11 @@ fn variable_fallback_leads_to_python() {
         );
     }
     for v in [None, Some(""), Some("rust"), Some("pythonic")] {
-        assert_eq!(inst::choose_launch_entry(v, &cands, all), rust_entry(), "{v:?}");
+        assert_eq!(
+            inst::choose_launch_entry(v, &cands, all),
+            rust_entry(),
+            "{v:?}"
+        );
     }
     assert_eq!(inst::ENTRY_ENV, "REXON_ENTRY");
 }
@@ -390,7 +431,10 @@ fn without_binary_launcher_written_for_python_not_broken() {
     assert_eq!(e, rust_entry());
     // A path with a control character cannot be written to `.desktop` — it is skipped.
     let bad = vec!["/x\ny/rexon-main-window".to_string()];
-    assert_eq!(inst::choose_launch_entry(None, &bad, |_| true), inst::LaunchEntry::Python);
+    assert_eq!(
+        inst::choose_launch_entry(None, &bad, |_| true),
+        inst::LaunchEntry::Python
+    );
 }
 
 #[test]
@@ -415,7 +459,10 @@ fn window_binary_candidates_in_order() {
     // A system install puts the window according to the package layout.
     assert_eq!(
         inst::main_window_candidates(None, "", &[]),
-        vec![inst::PACKAGE_MAIN_WINDOW, "/usr/local/lib/rexon/rexon-main-window"]
+        vec![
+            inst::PACKAGE_MAIN_WINDOW,
+            "/usr/local/lib/rexon/rexon-main-window"
+        ]
     );
 }
 
@@ -432,7 +479,9 @@ fn autostart_follows_launcher_rule() {
         let auto = argv(&auto);
         assert_eq!(auto.last().map(String::as_str), Some("--tray"));
         // The tray is the owner — there is no one to take the lock from.
-        assert!(!auto.iter().any(|a| a == rexon_core::single_instance::CLASSIC_FLAG));
+        assert!(!auto
+            .iter()
+            .any(|a| a == rexon_core::single_instance::CLASSIC_FLAG));
         // One owner: the autostart program is the same as the shortcut's (for
         // the Python entry the shortcut calls `rexon` from PATH, the tray — the found path).
         match &entry {
@@ -482,16 +531,17 @@ fn login_hooks_without_python_for_rust_entry() {
             ),
             (
                 "лоток",
-                tray::autostart_desktop_content(
-                    &tray::autostart_exec(&entry, launcher).unwrap(),
-                ),
+                tray::autostart_desktop_content(&tray::autostart_exec(&entry, launcher).unwrap()),
                 tray::START_HIDDEN_FLAG,
             ),
         ];
         for (name, text, flag) in hooks {
             let cmd = text
                 .lines()
-                .find_map(|l| l.strip_prefix("Exec=").or_else(|| l.strip_prefix("ExecStart=")))
+                .find_map(|l| {
+                    l.strip_prefix("Exec=")
+                        .or_else(|| l.strip_prefix("ExecStart="))
+                })
                 .unwrap_or_else(|| panic!("{name}: нет строки запуска\n{text}"));
             let args = argv(cmd);
             assert_eq!(args.last().map(String::as_str), Some(flag), "{name}: {cmd}");
@@ -499,7 +549,10 @@ fn login_hooks_without_python_for_rust_entry() {
                 inst::LaunchEntry::MainWindow(p) => {
                     assert_eq!(args[0], *p, "{name}");
                     for m in PY_MARKS {
-                        assert!(!text.contains(m), "{name} при Rust-входе несёт «{m}»:\n{text}");
+                        assert!(
+                            !text.contains(m),
+                            "{name} при Rust-входе несёт «{m}»:\n{text}"
+                        );
                     }
                     if flag != tray::START_HIDDEN_FLAG {
                         assert_ne!(
@@ -513,8 +566,14 @@ fn login_hooks_without_python_for_rust_entry() {
             }
         }
     }
-    assert_eq!(app::route(&["--apply-defaults".to_string()]), app::Route::ApplyDefaults);
-    assert_eq!(app::route(&[ss::SESSION_SPLASH_FLAG.to_string()]), app::Route::SessionSplash);
+    assert_eq!(
+        app::route(&["--apply-defaults".to_string()]),
+        app::Route::ApplyDefaults
+    );
+    assert_eq!(
+        app::route(&[ss::SESSION_SPLASH_FLAG.to_string()]),
+        app::Route::SessionSplash
+    );
 
     // ⛔A fallback without a launcher is NOT a line through an interpreter but empty: there is
     // nothing to write. Previously this produced `python3 -m rexon.app --session-splash`
@@ -528,7 +587,10 @@ fn login_hooks_without_python_for_rust_entry() {
         ss::launcher_exec(None, py),
         ss::launcher_exec(Some("  "), py),
     ] {
-        assert_eq!(got, "", "откат без лаунчера обязан молчать, а не звать python");
+        assert_eq!(
+            got, "",
+            "откат без лаунчера обязан молчать, а не звать python"
+        );
     }
     assert_eq!(tray::autostart_exec(&python, None), None);
     // The defaults have their own last link — the running Rexon binary ITSELF:
@@ -593,7 +655,9 @@ fn path_with_space_is_quoted() {
 /// out loud instead of quietly turning green.
 #[test]
 fn launchers_pass_desktop_file_validate() {
-    let Ok(out) = std::process::Command::new("desktop-file-validate").arg("--help").output()
+    let Ok(out) = std::process::Command::new("desktop-file-validate")
+        .arg("--help")
+        .output()
     else {
         eprintln!("НЕ ПРОВЕРЕНО: desktop-file-validate не установлен");
         return;
@@ -614,10 +678,16 @@ fn launchers_pass_desktop_file_validate() {
         ] {
             let path = dir.join(format!("{kind}-{i}.desktop"));
             std::fs::write(&path, &text).unwrap();
-            let r = std::process::Command::new("desktop-file-validate").arg(&path).output().unwrap();
+            let r = std::process::Command::new("desktop-file-validate")
+                .arg(&path)
+                .output()
+                .unwrap();
             let said = String::from_utf8_lossy(&r.stdout).to_string()
                 + &String::from_utf8_lossy(&r.stderr);
-            assert!(r.status.success() && said.trim().is_empty(), "{kind} {entry:?}: {said}");
+            assert!(
+                r.status.success() && said.trim().is_empty(),
+                "{kind} {entry:?}: {said}"
+            );
         }
     }
     std::fs::remove_dir_all(&dir).unwrap();
@@ -638,13 +708,23 @@ fn package_launchers_printed_by_core_generator() {
             .args(args)
             .output()
             .unwrap();
-        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         String::from_utf8(out.stdout).unwrap()
     };
     let package = inst::LaunchEntry::MainWindow(inst::PACKAGE_MAIN_WINDOW.to_string());
     assert_eq!(run(&["--package"]), inst::desktop_content_for(&package));
-    assert_eq!(run(&["--package", "--recover"]), inst::recover_desktop_content_for(&package));
-    assert_eq!(run(&["--python"]), inst::desktop_content_for(&inst::LaunchEntry::Python));
+    assert_eq!(
+        run(&["--package", "--recover"]),
+        inst::recover_desktop_content_for(&package)
+    );
+    assert_eq!(
+        run(&["--python"]),
+        inst::desktop_content_for(&inst::LaunchEntry::Python)
+    );
     let odd = "/home/u/Загрузки/Rexon v5/rexon-main-window";
     assert_eq!(
         run(&["--main-window", odd]),
@@ -692,9 +772,15 @@ fn package_launchers_printed_by_core_generator() {
     let aur = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packaging/aur");
     let pkgbuild = packaging_recipe();
     for name in ["rexon.desktop", "rexon-recover.desktop"] {
-        assert!(!aur.join(name).exists(), "статичная копия {name} вернулась в пакет");
+        assert!(
+            !aur.join(name).exists(),
+            "статичная копия {name} вернулась в пакет"
+        );
     }
-    assert!(pkgbuild.contains("desktop-entry --package"), "PKGBUILD не печатает ярлык ядром");
+    assert!(
+        pkgbuild.contains("desktop-entry --package"),
+        "PKGBUILD не печатает ярлык ядром"
+    );
     assert!(
         pkgbuild.contains(&format!("\"$pkgdir{}\"", inst::PACKAGE_MAIN_WINDOW)),
         "PKGBUILD ставит окно не туда, куда ведёт ярлык ({})",
@@ -757,7 +843,14 @@ fn pkgbuild_arrays(
     file: &str,
     startdir: &str,
 ) -> std::collections::HashMap<&'static str, Vec<String>> {
-    const NAMES: [&str; 6] = ["depends", "makedepends", "license", "source", "sha256sums", "noextract"];
+    const NAMES: [&str; 6] = [
+        "depends",
+        "makedepends",
+        "license",
+        "source",
+        "sha256sums",
+        "noextract",
+    ];
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut cmd = std::process::Command::new("bash");
     // makepkg sets `CARCH` itself (for us — x86_64): the names of the
@@ -777,7 +870,11 @@ done"#,
         .arg("pkgbuild")
         .arg(root.join(file));
     let out = cmd.output().expect("bash для чтения PKGBUILD");
-    assert!(out.status.success(), "bash не прочёл {file}: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "bash не прочёл {file}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let mut m: std::collections::HashMap<&'static str, Vec<String>> = Default::default();
     for line in String::from_utf8(out.stdout).unwrap().lines() {
         let (k, v) = line.split_once('\t').unwrap();
@@ -790,8 +887,13 @@ done"#,
 /// The tag the protocol and the vendor interface were taken from (without `v`).
 fn upstream_tag() -> String {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let tag = std::fs::read_to_string(root.join("data/qt_wallpaper_engine/proto/UPSTREAM_TAG")).unwrap();
-    tag.split_whitespace().next().unwrap().trim_start_matches('v').to_string()
+    let tag =
+        std::fs::read_to_string(root.join("data/qt_wallpaper_engine/proto/UPSTREAM_TAG")).unwrap();
+    tag.split_whitespace()
+        .next()
+        .unwrap()
+        .trim_start_matches('v')
+        .to_string()
 }
 
 /// The default wallpaper engine is separate distro packages (since 30.10.2026),
@@ -811,12 +913,20 @@ fn packaged_engine_comes_from_system_packages() {
     let release = std::fs::read_to_string(root.join("packaging/rexon/PKGBUILD")).unwrap();
     let tag = upstream_tag();
     assert!(
-        pkgbuild.contains(&format!("\n_ww_min={tag}\n")) && release.contains(&format!("\n_ww_min={tag}\n")),
+        pkgbuild.contains(&format!("\n_ww_min={tag}\n"))
+            && release.contains(&format!("\n_ww_min={tag}\n")),
         "_ww_min в PKGBUILD разошёлся с proto/UPSTREAM_TAG ({tag})"
     );
-    assert!(pkgbuild.contains("\n_owe_min="), "нет нижней границы плагина");
+    assert!(
+        pkgbuild.contains("\n_owe_min="),
+        "нет нижней границы плагина"
+    );
     // Variables come before depends: bash expands the array at assignment time.
-    let at = |needle: &str| pkgbuild.find(needle).unwrap_or_else(|| panic!("нет {needle}"));
+    let at = |needle: &str| {
+        pkgbuild
+            .find(needle)
+            .unwrap_or_else(|| panic!("нет {needle}"))
+    };
     assert!(at("\n_ww_min=") < at("depends=(") && at("\n_owe_min=") < at("depends=("));
     // The distribution recipe has no switch to the bundled engine: that is a separate file.
     for text in [&pkgbuild, &release] {
@@ -829,18 +939,32 @@ fn packaged_engine_comes_from_system_packages() {
         assert_eq!(unset[k], rel[k], "{k} разошлись у rexon и rexon-git");
     }
     let deps = &unset["depends"];
-    let owe_min = pkgbuild.split("\n_owe_min=").nth(1).unwrap().lines().next().unwrap();
-    assert!(deps.contains(&format!("waywallen>={tag}")), "нет зависимости на пакет демона: {deps:?}");
+    let owe_min = pkgbuild
+        .split("\n_owe_min=")
+        .nth(1)
+        .unwrap()
+        .lines()
+        .next()
+        .unwrap();
+    assert!(
+        deps.contains(&format!("waywallen>={tag}")),
+        "нет зависимости на пакет демона: {deps:?}"
+    );
     assert!(
         deps.contains(&format!("open-wallpaper-engine>={owe_min}")),
         "нет зависимости на пакет Open Wallpaper Engine: {deps:?}"
     );
     for gone in ["fuse3", "at-spi2-core"] {
-        assert!(!deps.iter().any(|d| d == gone), "в варианте по умолчанию лишняя зависимость {gone}");
+        assert!(
+            !deps.iter().any(|d| d == gone),
+            "в варианте по умолчанию лишняя зависимость {gone}"
+        );
     }
     assert!(!unset["license"].iter().any(|l| l == "GPL-2.0-only"));
     assert!(
-        !unset["source"].iter().any(|s| s.contains("AppImage") || s.contains("open-wallpaper-engine")),
+        !unset["source"]
+            .iter()
+            .any(|s| s.contains("AppImage") || s.contains("open-wallpaper-engine")),
         "в источники по умолчанию просочился вшитый движок: {:?}",
         unset["source"]
     );
@@ -851,21 +975,45 @@ fn packaged_engine_comes_from_system_packages() {
     let field = |name: &str| -> Vec<String> {
         srcinfo
             .lines()
-            .filter_map(|l| l.trim().strip_prefix(&format!("{name} = ")).map(str::to_string))
+            .filter_map(|l| {
+                l.trim()
+                    .strip_prefix(&format!("{name} = "))
+                    .map(str::to_string)
+            })
             .collect()
     };
-    assert_eq!(field("depends"), *deps, ".SRCINFO отстал от depends по умолчанию (makepkg --printsrcinfo)");
-    assert_eq!(field("source"), unset["source"], ".SRCINFO отстал от source по умолчанию");
+    assert_eq!(
+        field("depends"),
+        *deps,
+        ".SRCINFO отстал от depends по умолчанию (makepkg --printsrcinfo)"
+    );
+    assert_eq!(
+        field("source"),
+        unset["source"],
+        ".SRCINFO отстал от source по умолчанию"
+    );
     assert_eq!(field("license"), unset["license"]);
     let srcinfo = std::fs::read_to_string(root.join("packaging/rexon/.SRCINFO")).unwrap();
     let field = |name: &str| -> Vec<String> {
         srcinfo
             .lines()
-            .filter_map(|l| l.trim().strip_prefix(&format!("{name} = ")).map(str::to_string))
+            .filter_map(|l| {
+                l.trim()
+                    .strip_prefix(&format!("{name} = "))
+                    .map(str::to_string)
+            })
             .collect()
     };
-    assert_eq!(field("source"), rel["source"], "packaging/rexon/.SRCINFO отстал от source");
-    assert_eq!(field("depends"), rel["depends"], "packaging/rexon/.SRCINFO отстал от depends");
+    assert_eq!(
+        field("source"),
+        rel["source"],
+        "packaging/rexon/.SRCINFO отстал от source"
+    );
+    assert_eq!(
+        field("depends"),
+        rel["depends"],
+        "packaging/rexon/.SRCINFO отстал от depends"
+    );
 
     // The core looks for the engine where the Arch packages put it.
     assert_eq!(wc::SYSTEM_DAEMON, "/usr/bin/waywallen");
@@ -896,35 +1044,64 @@ fn bundled_engine_variant_ships_where_core_looks() {
     let b = pkgbuild_arrays("packaging/PKGBUILD.bundled-engine", "packaging/aur");
     let deps = &b["depends"];
     for need in ["fuse3", "at-spi2-core"] {
-        assert!(deps.iter().any(|d| d == need), "во вшитом варианте нет зависимости {need}");
+        assert!(
+            deps.iter().any(|d| d == need),
+            "во вшитом варианте нет зависимости {need}"
+        );
     }
     assert!(
-        !deps.iter().any(|d| d.starts_with("waywallen") || d.starts_with("open-wallpaper-engine")),
+        !deps
+            .iter()
+            .any(|d| d.starts_with("waywallen") || d.starts_with("open-wallpaper-engine")),
         "вшитый вариант требует пакеты движка: {deps:?}"
     );
-    assert!(b["license"].iter().any(|l| l == "GPL-2.0-only"), "license=() молчит про GPL-2.0-only плагина");
+    assert!(
+        b["license"].iter().any(|l| l == "GPL-2.0-only"),
+        "license=() молчит про GPL-2.0-only плагина"
+    );
 
     // Checksums for every source, file names are not repeated.
-    assert_eq!(b["source"].len(), b["sha256sums"].len(), "source и sha256sums разной длины");
-    let names: Vec<&str> = b["source"].iter().map(|s| s.split("::").next().unwrap()).collect();
+    assert_eq!(
+        b["source"].len(),
+        b["sha256sums"].len(),
+        "source и sha256sums разной длины"
+    );
+    let names: Vec<&str> = b["source"]
+        .iter()
+        .map(|s| s.split("::").next().unwrap())
+        .collect();
     let uniq: std::collections::HashSet<&&str> = names.iter().collect();
     assert_eq!(uniq.len(), names.len(), "источник назван дважды: {names:?}");
     // The default variant is a prefix of the bundled one: checksums and order are not shifted.
     let d = pkgbuild_arrays("packaging/aur/PKGBUILD", "packaging/aur");
     assert_eq!(b["source"][..d["source"].len()], d["source"][..]);
-    assert_eq!(b["sha256sums"][..d["sha256sums"].len()], d["sha256sums"][..]);
+    assert_eq!(
+        b["sha256sums"][..d["sha256sums"].len()],
+        d["sha256sums"][..]
+    );
     // The AppImage is exactly the protocol tag (prepare() checks the same at build time).
     let appimage = format!("waywallen-{tag}-x86_64.AppImage");
     assert!(
-        b["source"].iter().any(|s| s.starts_with(&format!("{appimage}::"))),
+        b["source"]
+            .iter()
+            .any(|s| s.starts_with(&format!("{appimage}::"))),
         "вшитый AppImage не тег протокола {tag}: {:?}",
         b["source"]
     );
     // The OWE archive is named as the core's updater expects it (it was renamed
     // in OWE v0.4.0).
-    let owe = rexon_core::engine_update::targets("/home/u").into_iter().find(|t| t.key == "owe").unwrap();
+    let owe = rexon_core::engine_update::targets("/home/u")
+        .into_iter()
+        .find(|t| t.key == "owe")
+        .unwrap();
     assert!(
-        b["noextract"].iter().any(|s| rexon_core::engine_update::asset_matches(s, &owe.asset_prefix, &owe.asset_suffix)),
+        b["noextract"]
+            .iter()
+            .any(|s| rexon_core::engine_update::asset_matches(
+                s,
+                &owe.asset_prefix,
+                &owe.asset_suffix
+            )),
         "no OWE release archive the core recognises: {:?}",
         b["noextract"]
     );
@@ -944,14 +1121,22 @@ fn bundled_engine_variant_ships_where_core_looks() {
         "плагин OWE лежит не в <движок>/plugins — демон его не увидит"
     );
     assert!(pkgbuild.contains("\n_owe_id=org.waywallen.open-wallpaper-engine\n"));
-    assert!(pkgbuild.contains("'!strip'"), "без !strip makepkg уничтожит AppImage");
+    assert!(
+        pkgbuild.contains("'!strip'"),
+        "без !strip makepkg уничтожит AppImage"
+    );
     assert!(
         pkgbuild.contains(&format!("-path \"$pkgdir{}\"", wc::ENGINE_DIR)),
         "_strip_own_binaries не обходит каталог движка — strip отрежет squashfs AppImage"
     );
-    assert!(pkgbuild.contains("\"$pkgdir/usr/share/rexon/sources/open-wallpaper-engine-${_owe_ver}-src.tar.xz\""));
+    assert!(pkgbuild.contains(
+        "\"$pkgdir/usr/share/rexon/sources/open-wallpaper-engine-${_owe_ver}-src.tar.xz\""
+    ));
     // The bundled AppImage is checked against the protocol tag at build time too.
-    assert!(pkgbuild.contains("\"$tag\" != \"v$_ww_ver\""), "нет сторожа вшитого _ww_ver");
+    assert!(
+        pkgbuild.contains("\"$tag\" != \"v$_ww_ver\""),
+        "нет сторожа вшитого _ww_ver"
+    );
 
     // The core keeps the bundled layout as a fallback, after the system one.
     let layouts = wc::engine_layouts();
@@ -959,9 +1144,15 @@ fn bundled_engine_variant_ships_where_core_looks() {
         .iter()
         .position(|l| l.kind == wc::EngineKind::Bundled && l.dir == wc::ENGINE_DIR)
         .expect("ядро не знает вшитой раскладки");
-    let system = layouts.iter().position(|l| l.kind == wc::EngineKind::System).unwrap();
+    let system = layouts
+        .iter()
+        .position(|l| l.kind == wc::EngineKind::System)
+        .unwrap();
     assert!(system < bundled, "системный движок обязан идти первым");
-    assert_eq!(layouts[bundled].daemon, wc::engine_appimage_path(wc::ENGINE_DIR));
+    assert_eq!(
+        layouts[bundled].daemon,
+        wc::engine_appimage_path(wc::ENGINE_DIR)
+    );
 }
 
 /// The Plasma wallpaper plugin (owner's decision of 25.11.2026): the default
@@ -973,30 +1164,57 @@ fn plasmoid_ships_only_with_bundled_engine() {
     use rexon_core::waywallen_kde_plugin as wkp;
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let plasmoid = |s: &String| s.contains("waywallen-kde-");
-    for (file, dir) in [("packaging/aur/PKGBUILD", "packaging/aur"), ("packaging/rexon/PKGBUILD", "packaging/rexon")] {
+    for (file, dir) in [
+        ("packaging/aur/PKGBUILD", "packaging/aur"),
+        ("packaging/rexon/PKGBUILD", "packaging/rexon"),
+    ] {
         let text = std::fs::read_to_string(root.join(file)).unwrap();
         let d = pkgbuild_arrays(file, dir);
-        assert!(!d["source"].iter().any(plasmoid), "{file} downloads the plasmoid: {:?}", d["source"]);
+        assert!(
+            !d["source"].iter().any(plasmoid),
+            "{file} downloads the plasmoid: {:?}",
+            d["source"]
+        );
         assert!(
             !d["license"].iter().any(|l| l == "GPL-2.0-or-later"),
             "GPL-2.0-or-later came only from the plasmoid metadata: {:?}",
             d["license"]
         );
-        assert!(text.contains(&format!("\n  '{}: ", wkp::PACKAGE_NAME)), "{file}: no optdepends on {}", wkp::PACKAGE_NAME);
+        assert!(
+            text.contains(&format!("\n  '{}: ", wkp::PACKAGE_NAME)),
+            "{file}: no optdepends on {}",
+            wkp::PACKAGE_NAME
+        );
         assert!(text.contains(&format!("\n  '{}: ", wkp::DISPLAY_MODULE_PACKAGE)));
         for gone in ["libplasma", "kirigami", "plasma-workspace"] {
-            assert!(!text.contains(&format!("\n  '{gone}: ")), "the plugin package brings {gone} itself");
+            assert!(
+                !text.contains(&format!("\n  '{gone}: ")),
+                "the plugin package brings {gone} itself"
+            );
         }
     }
     let script = std::fs::read_to_string(root.join("scripts/package-build")).unwrap();
-    assert!(!script.contains("kpackage") && !script.contains("waywallen-kde"), "the shared install step ships the plasmoid");
+    assert!(
+        !script.contains("kpackage") && !script.contains("waywallen-kde"),
+        "the shared install step ships the plasmoid"
+    );
     let bundled = std::fs::read_to_string(root.join("packaging/PKGBUILD.bundled-engine")).unwrap();
     let b = pkgbuild_arrays("packaging/PKGBUILD.bundled-engine", "packaging/aur");
-    assert!(b["source"].iter().any(plasmoid), "the bundled variant lost the plasmoid");
+    assert!(
+        b["source"].iter().any(plasmoid),
+        "the bundled variant lost the plasmoid"
+    );
     assert!(b["noextract"].iter().any(plasmoid));
     assert!(b["license"].iter().any(|l| l == "GPL-2.0-or-later"));
-    for needle in ["bsdtar --no-same-owner -xf \"$srcdir/$_wwd_zip\"", "LICENSE.waywallen-kde-MIT", "LICENSE.waywallen-kde-GPL-2.0"] {
-        assert!(bundled.contains(needle), "the bundled variant does not install {needle}");
+    for needle in [
+        "bsdtar --no-same-owner -xf \"$srcdir/$_wwd_zip\"",
+        "LICENSE.waywallen-kde-MIT",
+        "LICENSE.waywallen-kde-GPL-2.0",
+    ] {
+        assert!(
+            bundled.contains(needle),
+            "the bundled variant does not install {needle}"
+        );
     }
 }
 
@@ -1071,7 +1289,10 @@ fn wallpaper_reset_argv() {
         .map(strs)
         .collect();
     assert_eq!(app::plasmashell_restart_argv(), restart);
-    assert_eq!(app::DEFAULT_WALLPAPER_DIRS, strs(&g["default_wallpaper_dirs"]));
+    assert_eq!(
+        app::DEFAULT_WALLPAPER_DIRS,
+        strs(&g["default_wallpaper_dirs"])
+    );
     assert_eq!(app::FALLBACK_CONTAINMENT, s(&g["fallback_containment"]));
     assert_eq!(app::PYSIDE6_INSTALL_HINT, strs(&g["pyside6_hint"]));
 }
@@ -1106,15 +1327,28 @@ fn refusal_on_foreign_desktop_in_same_words() {
         lines[0],
         "⚠️  Аварийное восстановление оформления пока умеет только KDE Plasma."
     );
-    assert_eq!(lines[1], "    Текущий рабочий стол: GNOME. Ничего не изменено.");
+    assert_eq!(
+        lines[1],
+        "    Текущий рабочий стол: GNOME. Ничего не изменено."
+    );
 }
 
 #[test]
 fn theme_from_backup_otherwise_default() {
-    assert_eq!(app::recover_theme_target(Some(" org.kde.oxygen.desktop \n")), "org.kde.oxygen.desktop");
-    assert_eq!(app::recover_theme_target(Some("   ")), app::RECOVER_DEFAULT_TARGET);
+    assert_eq!(
+        app::recover_theme_target(Some(" org.kde.oxygen.desktop \n")),
+        "org.kde.oxygen.desktop"
+    );
+    assert_eq!(
+        app::recover_theme_target(Some("   ")),
+        app::RECOVER_DEFAULT_TARGET
+    );
     assert_eq!(app::recover_theme_target(None), app::RECOVER_DEFAULT_TARGET);
-    assert_eq!(app::RECOVER_DEFAULT_TARGET, "org.kde.breezedark.desktop", "тема по умолчанию");
+    assert_eq!(
+        app::RECOVER_DEFAULT_TARGET,
+        "org.kde.breezedark.desktop",
+        "тема по умолчанию"
+    );
     assert_eq!(app::RECOVER_COLORSCHEME, "BreezeDark", "цветовая схема");
     assert_eq!(
         app::lookandfeel_apply_argv("X"),
@@ -1146,10 +1380,22 @@ fn fork_warning_matches_original() {
     // The words of the title and caveats are rewritten (see JARGON_GONE), the structure is the same:
     // title, packages one by one, a call to action, the command, a caveat.
     assert_eq!(with_cmd.len(), 5, "{with_cmd:?}");
-    assert!(with_cmd[0].starts_with("⚠️  ") && with_cmd[0].ends_with(':'), "{}", with_cmd[0]);
-    assert!(with_cmd[2].starts_with("    ") && with_cmd[2].ends_with("удалите их:"), "{}", with_cmd[2]);
+    assert!(
+        with_cmd[0].starts_with("⚠️  ") && with_cmd[0].ends_with(':'),
+        "{}",
+        with_cmd[0]
+    );
+    assert!(
+        with_cmd[2].starts_with("    ") && with_cmd[2].ends_with("удалите их:"),
+        "{}",
+        with_cmd[2]
+    );
     assert_eq!(with_cmd[3], "      sudo pacman -Rns X");
-    assert!(with_cmd[4].contains("выйдите из сеанса и войдите снова"), "{}", with_cmd[4]);
+    assert!(
+        with_cmd[4].contains("выйдите из сеанса и войдите снова"),
+        "{}",
+        with_cmd[4]
+    );
 }
 
 #[test]
@@ -1168,7 +1414,8 @@ fn assembled_strings_read_like_original() {
         "🖥️ Экран входа (SDDM): убираю сторонние настройки [a.conf, b.conf] → вернётся тема «breeze»."
     );
     assert!(
-        app::sddm_removing_line(&["a.conf".into()], None).ends_with("вернётся вид по умолчанию дистрибутива."),
+        app::sddm_removing_line(&["a.conf".into()], None)
+            .ends_with("вернётся вид по умолчанию дистрибутива."),
         "без имени темы — вид по умолчанию дистрибутива"
     );
     assert_eq!(
@@ -1191,19 +1438,43 @@ fn assembled_strings_read_like_original() {
 /// text is held by `собранные_строки_…` and `russian_fallback_as_before`, the structure by
 /// `предупреждение_о_форках_…`.
 const JARGON_GONE: &[(&str, &str)] = &[
-    ("Обнаружены ПАКЕТЫ-ФОРКИ Plasma (подменяют ядро", "заголовок про пакеты-замены"),
-    ("Чтобы вернуться на сток ПОЛНОСТЬЮ, удалите их:", "призыв к полному откату"),
-    ("(затем logout/login). Сброс темы ниже", "оговорка про выход из сеанса"),
+    (
+        "Обнаружены ПАКЕТЫ-ФОРКИ Plasma (подменяют ядро",
+        "заголовок про пакеты-замены",
+    ),
+    (
+        "Чтобы вернуться на сток ПОЛНОСТЬЮ, удалите их:",
+        "призыв к полному откату",
+    ),
+    (
+        "(затем logout/login). Сброс темы ниже",
+        "оговорка про выход из сеанса",
+    ),
     ("Эффекты KWin от форк-тем сняты.", "снятие эффектов KWin"),
-    ("Не удалось определить родной дефолт Plymouth", "стандартная заставка не определена"),
+    (
+        "Не удалось определить родной дефолт Plymouth",
+        "стандартная заставка не определена",
+    ),
     ("применится после reboot", "смена загрузочной заставки"),
     ("уже на стоковом конфиге", "SDDM уже стандартный"),
     ("удаляю оверрайды [", "план сброса SDDM"),
     ("дистро-дефолту", "цель сброса SDDM без имени темы"),
-    ("Найдены форки Plasma или их следы", "переход к чистке панели"),
-    ("Из панели удалено битых апплетов форк-темы: ", "итог чистки панели"),
-    ("lookandfeeltool не найден — раскладка панели не сброшена.", "нет lookandfeeltool"),
-    ("Раскладка панели сброшена на стандартную (Kickoff).", "сброс панели"),
+    (
+        "Найдены форки Plasma или их следы",
+        "переход к чистке панели",
+    ),
+    (
+        "Из панели удалено битых апплетов форк-темы: ",
+        "итог чистки панели",
+    ),
+    (
+        "lookandfeeltool не найден — раскладка панели не сброшена.",
+        "нет lookandfeeltool",
+    ),
+    (
+        "Раскладка панели сброшена на стандартную (Kickoff).",
+        "сброс панели",
+    ),
 ];
 
 #[test]
@@ -1217,9 +1488,21 @@ fn original_jargon_replaced_deliberately() {
             "{what}: в русском тексте отката снова жаргон оригинала «{old}»"
         );
     }
-    for jargon in ["сток", "оверрайд", "дефолт", "logout", "reboot", "форк", "апплет", "Бэкап"] {
+    for jargon in [
+        "сток",
+        "оверрайд",
+        "дефолт",
+        "logout",
+        "reboot",
+        "форк",
+        "апплет",
+        "Бэкап",
+    ] {
         for l in &lines {
-            assert!(!l.contains(jargon), "жаргон «{jargon}» в строке отката: {l}");
+            assert!(
+                !l.contains(jargon),
+                "жаргон «{jargon}» в строке отката: {l}"
+            );
         }
     }
 }
@@ -1233,7 +1516,10 @@ fn default_wallpapers_chosen_in_order() {
         &["Zebra".to_string()],
         &|_| true,
     );
-    assert_eq!(got, "/usr/share/wallpapers/Next/", "слэш на конце обязателен");
+    assert_eq!(
+        got, "/usr/share/wallpapers/Next/",
+        "слэш на конце обязателен"
+    );
 
     // Not a single candidate — we take ANY installed wallpaper package, but
     // only a real one (with a picture directory inside).
@@ -1263,14 +1549,23 @@ fn default_wallpapers_chosen_in_order() {
 // word, those below — the English and the fallback without a catalog.
 
 fn cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// All rollback strings the person may see — in one list.
 fn every_recover_line() -> Vec<String> {
     let mut all = app::not_plasma_lines("GNOME");
-    all.extend(app::fork_warning_lines(&["aeroshell-plasma".into()], true, "sudo pacman -Rns x"));
-    all.extend(app::fork_warning_lines(&["aeroshell-plasma".into()], false, "why"));
+    all.extend(app::fork_warning_lines(
+        &["aeroshell-plasma".into()],
+        true,
+        "sudo pacman -Rns x",
+    ));
+    all.extend(app::fork_warning_lines(
+        &["aeroshell-plasma".into()],
+        false,
+        "why",
+    ));
     all.extend([
         app::recovering_line("org.kde.breeze.desktop"),
         app::restored_line("org.kde.breeze.desktop"),
@@ -1305,7 +1600,10 @@ fn every_recover_line() -> Vec<String> {
 fn english_recover_lines_have_no_russian() {
     let _lang = i18n_pin::en();
     for line in every_recover_line() {
-        assert!(!cyrillic(&line), "русская буква в английском тексте: {line}");
+        assert!(
+            !cyrillic(&line),
+            "русская буква в английском тексте: {line}"
+        );
     }
     assert_eq!(
         app::not_plasma_lines("GNOME"),
@@ -1318,7 +1616,10 @@ fn english_recover_lines_have_no_russian() {
     );
     assert_eq!(app::recovering_line("X"), "🛟 Restoring the KDE theme: X");
     assert_eq!(app::restored_line("X"), "✅ Restored: X");
-    assert_eq!(&**app::FONTS_RESET_LINE, "🔤 KDE fonts reset to the defaults.");
+    assert_eq!(
+        &**app::FONTS_RESET_LINE,
+        "🔤 KDE fonts reset to the defaults."
+    );
     assert_eq!(
         app::sddm_removing_line(&["a.conf".into(), "b.conf".into()], None),
         "🖥️ Login screen (SDDM): removing third-party settings [a.conf, b.conf] → it goes back \
@@ -1328,7 +1629,10 @@ fn english_recover_lines_have_no_russian() {
         app::plymouth_switch_line("aero", "bgrt"),
         "🐧 Boot splash: “aero” → “bgrt” (rebuilding the initramfs; takes effect after a reboot)."
     );
-    assert_eq!(app::wallpaper_reset_line(1, ""), "🖼️  Wallpaper reset to the default one (1 desktop)");
+    assert_eq!(
+        app::wallpaper_reset_line(1, ""),
+        "🖼️  Wallpaper reset to the default one (1 desktop)"
+    );
     assert_eq!(
         app::wallpaper_reset_line(3, "/usr/share/wallpapers/Next/"),
         "🖼️  Wallpaper reset to the default one (3 desktops): Next"
@@ -1344,7 +1648,11 @@ fn english_recover_lines_have_no_russian() {
 #[test]
 fn recover_lines_fall_back_to_english_without_catalog() {
     let _lang = i18n_pin::en();
-    assert_eq!(i18n::set_language(Some("xx")), i18n::SOURCE_LANGUAGE, "каталога xx нет");
+    assert_eq!(
+        i18n::set_language(Some("xx")),
+        i18n::SOURCE_LANGUAGE,
+        "каталога xx нет"
+    );
     let lines = every_recover_line();
     assert!(lines.iter().all(|l| !cyrillic(l)), "{lines:?}");
     assert_eq!(app::FONTS_RESET_LINE.msgid(), &**app::FONTS_RESET_LINE);

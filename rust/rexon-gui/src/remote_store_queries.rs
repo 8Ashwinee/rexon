@@ -138,8 +138,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut QrLoginCancelQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut QrLoginCancelQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut QrLoginCancelQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -163,8 +167,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut BrowserLoginCancelQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut BrowserLoginCancelQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut BrowserLoginCancelQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -188,8 +196,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut RemoteSettingsPatchQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut RemoteSettingsPatchQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut RemoteSettingsPatchQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -213,8 +225,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut RemoteSubscriptionQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut RemoteSubscriptionQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut RemoteSubscriptionQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -238,8 +254,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut WallpaperUnsubscribeQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut WallpaperUnsubscribeQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut WallpaperUnsubscribeQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "sessionIdChanged"]
@@ -250,17 +270,33 @@ pub mod qobject {
         fn session_id_changed(self: Pin<&mut BrowserLoginCancelQuery>);
 
         #[qsignal]
-        fn completed(self: Pin<&mut RemoteSettingsPatchQuery>, source_id: QString,
-                     values: QVariant, accepted: bool, error: QString);
+        fn completed(
+            self: Pin<&mut RemoteSettingsPatchQuery>,
+            source_id: QString,
+            values: QVariant,
+            accepted: bool,
+            error: QString,
+        );
 
         #[qsignal]
         #[cxx_name = "stateLoaded"]
-        fn state_loaded(self: Pin<&mut RemoteSubscriptionQuery>, source_id: QString,
-                        id: QString, state: i32, error: QString);
+        fn state_loaded(
+            self: Pin<&mut RemoteSubscriptionQuery>,
+            source_id: QString,
+            id: QString,
+            state: i32,
+            error: QString,
+        );
         #[qsignal]
         #[cxx_name = "setFinished"]
-        fn set_finished(self: Pin<&mut RemoteSubscriptionQuery>, source_id: QString,
-                        id: QString, subscribed: bool, accepted: bool, error: QString);
+        fn set_finished(
+            self: Pin<&mut RemoteSubscriptionQuery>,
+            source_id: QString,
+            id: QString,
+            subscribed: bool,
+            accepted: bool,
+            error: QString,
+        );
 
         #[qsignal]
         #[cxx_name = "wallpaperIdChanged"]
@@ -334,26 +370,30 @@ pub mod qobject {
         fn reload(self: Pin<&mut QrLoginCancelQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut QrLoginCancelQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut QrLoginCancelQuery>, token: i64, frame: &QByteArray);
 
         #[qinvokable]
         fn reload(self: Pin<&mut BrowserLoginCancelQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut BrowserLoginCancelQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(
+            self: Pin<&mut BrowserLoginCancelQuery>,
+            token: i64,
+            frame: &QByteArray,
+        );
 
         /// Empty in the original: started only by an explicit `patch()`.
         #[qinvokable]
         fn reload(self: Pin<&mut RemoteSettingsPatchQuery>);
         #[qinvokable]
-        fn patch(self: Pin<&mut RemoteSettingsPatchQuery>, source_id: QString,
-                 values: QVariant);
+        fn patch(self: Pin<&mut RemoteSettingsPatchQuery>, source_id: QString, values: QVariant);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut RemoteSettingsPatchQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(
+            self: Pin<&mut RemoteSettingsPatchQuery>,
+            token: i64,
+            frame: &QByteArray,
+        );
 
         /// Empty in the original: started by `refresh()`/`setSubscribed()`.
         #[qinvokable]
@@ -362,19 +402,29 @@ pub mod qobject {
         fn refresh(self: Pin<&mut RemoteSubscriptionQuery>, source_id: QString, id: QString);
         #[qinvokable]
         #[cxx_name = "setSubscribed"]
-        fn set_subscribed(self: Pin<&mut RemoteSubscriptionQuery>, source_id: QString,
-                          id: QString, subscribed: bool);
+        fn set_subscribed(
+            self: Pin<&mut RemoteSubscriptionQuery>,
+            source_id: QString,
+            id: QString,
+            subscribed: bool,
+        );
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut RemoteSubscriptionQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(
+            self: Pin<&mut RemoteSubscriptionQuery>,
+            token: i64,
+            frame: &QByteArray,
+        );
 
         #[qinvokable]
         fn reload(self: Pin<&mut WallpaperUnsubscribeQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut WallpaperUnsubscribeQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(
+            self: Pin<&mut WallpaperUnsubscribeQuery>,
+            token: i64,
+            frame: &QByteArray,
+        );
     }
 
     impl cxx_qt::Threading for RemoteStoreItem {}
@@ -493,7 +543,10 @@ impl qobject::RemoteStoreItem {
             Some(have) => have != value,
             // The previous row has no transfer progress key — an empty progress is no
             // news.
-            None => *key == "acquisitionState" || value != &Value::Bool(false) && value != &Value::from(0),
+            None => {
+                *key == "acquisitionState"
+                    || value != &Value::Bool(false) && value != &Value::from(0)
+            }
         });
         if !changed {
             return;
@@ -857,13 +910,8 @@ impl qobject::RemoteSubscriptionQuery {
                 match parsed {
                     Ok((mut signals, result)) => {
                         acquisition::set(&source, &item, result.state);
-                        self.as_mut().rust_mut().set_finished = (
-                            source,
-                            item,
-                            subscribed,
-                            result.accepted,
-                            result.error,
-                        );
+                        self.as_mut().rust_mut().set_finished =
+                            (source, item, subscribed, result.accepted, result.error);
                         signals.push(QuerySignal::Property("setFinished"));
                         self.dispatch(signals);
                     }

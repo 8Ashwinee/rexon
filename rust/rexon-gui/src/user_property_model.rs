@@ -454,7 +454,9 @@ impl UserProperties {
 
     /// Model row of a key, if shown.
     pub fn row_of_key(&self, key: &str) -> Option<usize> {
-        self.visible.iter().position(|&i| self.entries[i].key == key)
+        self.visible
+            .iter()
+            .position(|&i| self.entries[i].key == key)
     }
 
     /// Whether a group header is unfolded.
@@ -485,7 +487,11 @@ impl UserProperties {
         if expanded == !self.collapsed.contains(key) {
             return false;
         }
-        if !self.entries.iter().any(|e| e.key == key && e.kind_of_editor == "group") {
+        if !self
+            .entries
+            .iter()
+            .any(|e| e.key == key && e.kind_of_editor == "group")
+        {
             return false;
         }
         if expanded {
@@ -500,7 +506,10 @@ impl UserProperties {
     /// `conditionValueFor_`.
     fn condition_value(&self, e: &Entry) -> CondValue {
         let Some(wire) = self.overrides.get(&e.key) else {
-            return e.default_value.as_ref().map_or(CondValue::Undefined, CondValue::from_json);
+            return e
+                .default_value
+                .as_ref()
+                .map_or(CondValue::Undefined, CondValue::from_json);
         };
         if e.kind_of_editor == "combo" {
             for option in &e.options {
@@ -530,9 +539,16 @@ impl UserProperties {
     /// fails is hidden; a group is shown only if it passes and has a shown child;
     /// children of a hidden or folded group are hidden.
     pub fn compute_visible(&self) -> Vec<usize> {
-        let values: HashMap<String, CondValue> =
-            self.entries.iter().map(|e| (e.key.clone(), self.condition_value(e))).collect();
-        let included: Vec<bool> = self.entries.iter().map(|e| e.condition.matches(&values)).collect();
+        let values: HashMap<String, CondValue> = self
+            .entries
+            .iter()
+            .map(|e| (e.key.clone(), self.condition_value(e)))
+            .collect();
+        let included: Vec<bool> = self
+            .entries
+            .iter()
+            .map(|e| e.condition.matches(&values))
+            .collect();
         let mut shown_groups = std::collections::HashSet::new();
         for (i, e) in self.entries.iter().enumerate() {
             if e.kind_of_editor != "group" || !included[i] {
@@ -642,7 +658,9 @@ impl UserProperties {
     /// section headers' reset buttons are disabled by this.
     pub fn has_overrides_kind(&self, kind: &str) -> bool {
         self.entries.iter().any(|e| {
-            is_value_property(&e.kind_of_editor) && e.kind == kind && self.overrides.contains_key(&e.key)
+            is_value_property(&e.kind_of_editor)
+                && e.kind == kind
+                && self.overrides.contains_key(&e.key)
         })
     }
 
@@ -650,7 +668,11 @@ impl UserProperties {
     /// 0.6.2 the write is then dropped, without signals: a group header or a
     /// text label has nothing to write).
     pub fn set_value(&mut self, key: &str, value: &str) -> bool {
-        if !self.entries.iter().any(|e| e.key == key && is_value_property(&e.kind_of_editor)) {
+        if !self
+            .entries
+            .iter()
+            .any(|e| e.key == key && is_value_property(&e.kind_of_editor))
+        {
             return false;
         }
         self.overrides.insert(key.to_string(), value.to_string());
@@ -690,7 +712,10 @@ pub fn row_ops(current: &[usize], next: &[usize]) -> Vec<RowOp> {
         while first > 0 && !keep.contains(&rows[first as usize - 1]) {
             first -= 1;
         }
-        ops.push(RowOp::Remove { first: first as usize, last: last as usize });
+        ops.push(RowOp::Remove {
+            first: first as usize,
+            last: last as usize,
+        });
         rows.drain(first as usize..=last as usize);
         last = first - 1;
     }
@@ -951,10 +976,7 @@ pub fn build_entries(schema_json: &str) -> Vec<Entry> {
             supported,
             min_val: number_or(fields.get("min"), 0.0),
             max_val,
-            default_wire: coerce_default_wire(
-                fields.get("value").unwrap_or(&Value::Null),
-                &editor,
-            ),
+            default_wire: coerce_default_wire(fields.get("value").unwrap_or(&Value::Null), &editor),
             option_labels,
             option_values,
             localized_label: localized_of(&fields, "localized_text"),
@@ -997,12 +1019,20 @@ fn slider_presentation(fields: &Map<String, Value>, maximum: f64) -> (f64, i32) 
     let fraction_true = matches!(fraction, Some(Value::Bool(true)));
     let integer = matches!(fraction, Some(Value::Bool(false)));
     let mut step = fields.get("step").and_then(Value::as_f64).unwrap_or(0.0);
-    let mut precision = if fraction_true || maximum <= 10.0 { 3 } else { 0 };
+    let mut precision = if fraction_true || maximum <= 10.0 {
+        3
+    } else {
+        0
+    };
     if integer {
         precision = 0;
     } else if let Some(p) = fields.get("precision").and_then(Value::as_f64) {
         // `QJsonValue::toInt()`: a non-integral number gives 0.
-        let p = if p.fract() == 0.0 && p.abs() < i32::MAX as f64 { p as i32 } else { 0 };
+        let p = if p.fract() == 0.0 && p.abs() < i32::MAX as f64 {
+            p as i32
+        } else {
+            0
+        };
         precision = p.clamp(0, 15);
     } else if step > 0.0 {
         let decimal = format!("{step:.15}");
@@ -1016,7 +1046,11 @@ fn slider_presentation(fields: &Map<String, Value>, maximum: f64) -> (f64, i32) 
         }
     }
     if step <= 0.0 {
-        step = if integer || (precision == 0 && !fraction_true) { 1.0 } else { 0.0 };
+        step = if integer || (precision == 0 && !fraction_true) {
+            1.0
+        } else {
+            0.0
+        };
     }
     (step, precision)
 }
@@ -1029,61 +1063,56 @@ fn slider_presentation(fields: &Map<String, Value>, maximum: f64) -> (f64, i32) 
 /// `suffix: "%"`, and without them the slider would go from 0 to 1 without
 /// percent.
 fn predefined_entries(schema: &Map<String, Value>) -> Vec<Entry> {
-    let make = |key: &str,
-                fields: &Map<String, Value>,
-                label: &str,
-                editor: &str,
-                default_wire: &str| {
-        let mut kind_of_editor = type_name(fields);
-        if kind_of_editor.is_empty() {
-            kind_of_editor = editor.to_string();
-        }
-        let mut wire = coerce_default_wire(
-            fields.get("value").unwrap_or(&Value::Null),
-            &kind_of_editor,
-        );
-        if wire.is_empty() {
-            wire = default_wire.to_string();
-        }
-        let max_val = number_or(fields.get("max"), 1.0);
-        let (step_val, precision) = if kind_of_editor == "slider" {
-            slider_presentation(fields, max_val)
-        } else {
-            (step_of(fields), 0)
+    let make =
+        |key: &str, fields: &Map<String, Value>, label: &str, editor: &str, default_wire: &str| {
+            let mut kind_of_editor = type_name(fields);
+            if kind_of_editor.is_empty() {
+                kind_of_editor = editor.to_string();
+            }
+            let mut wire =
+                coerce_default_wire(fields.get("value").unwrap_or(&Value::Null), &kind_of_editor);
+            if wire.is_empty() {
+                wire = default_wire.to_string();
+            }
+            let max_val = number_or(fields.get("max"), 1.0);
+            let (step_val, precision) = if kind_of_editor == "slider" {
+                slider_presentation(fields, max_val)
+            } else {
+                (step_of(fields), 0)
+            };
+            // The condition default: the schema value, else the one the row shows.
+            let default_value = fields.get("value").cloned().or_else(|| {
+                Some(match kind_of_editor.as_str() {
+                    "bool" => Value::Bool(wire == "true"),
+                    "slider" => serde_json::Number::from_f64(wire.trim().parse().unwrap_or(0.0))
+                        .map_or(Value::Null, Value::Number),
+                    _ => Value::String(wire.clone()),
+                })
+            });
+            Entry {
+                key: key.to_string(),
+                label: label_or_key_default(fields, label),
+                supported: SUPPORTED_TYPES.contains(&kind_of_editor.as_str()),
+                kind_of_editor,
+                section: SECTION_PREDEFINED,
+                kind: KIND_PREDEFINED,
+                min_val: number_or(fields.get("min"), 0.0),
+                max_val,
+                step_val,
+                precision,
+                value_suffix: text_of(fields, "suffix"),
+                default_wire: wire,
+                option_labels: Vec::new(),
+                option_values: Vec::new(),
+                localized_label: localized_of(fields, "localized_text"),
+                localized_option_labels: Vec::new(),
+                order: 0.0,
+                group_key: String::new(),
+                condition: Condition::default(),
+                default_value,
+                options: Vec::new(),
+            }
         };
-        // The condition default: the schema value, else the one the row shows.
-        let default_value = fields.get("value").cloned().or_else(|| {
-            Some(match kind_of_editor.as_str() {
-                "bool" => Value::Bool(wire == "true"),
-                "slider" => serde_json::Number::from_f64(wire.trim().parse().unwrap_or(0.0))
-                    .map_or(Value::Null, Value::Number),
-                _ => Value::String(wire.clone()),
-            })
-        });
-        Entry {
-            key: key.to_string(),
-            label: label_or_key_default(fields, label),
-            supported: SUPPORTED_TYPES.contains(&kind_of_editor.as_str()),
-            kind_of_editor,
-            section: SECTION_PREDEFINED,
-            kind: KIND_PREDEFINED,
-            min_val: number_or(fields.get("min"), 0.0),
-            max_val,
-            step_val,
-            precision,
-            value_suffix: text_of(fields, "suffix"),
-            default_wire: wire,
-            option_labels: Vec::new(),
-            option_values: Vec::new(),
-            localized_label: localized_of(fields, "localized_text"),
-            localized_option_labels: Vec::new(),
-            order: 0.0,
-            group_key: String::new(),
-            condition: Condition::default(),
-            default_value,
-            options: Vec::new(),
-        }
-    };
 
     let scheme = fields_of(schema.get(SCHEME_COLOR_KEY).unwrap_or(&Value::Null));
     let mut entries = vec![make(
@@ -1098,7 +1127,13 @@ fn predefined_entries(schema: &Map<String, Value>) -> Vec<Entry> {
     // without sound must not show a switch with nothing to switch off.
     if schema.contains_key(ENABLE_AUDIO_KEY) {
         let audio = fields_of(schema.get(ENABLE_AUDIO_KEY).unwrap_or(&Value::Null));
-        entries.push(make(ENABLE_AUDIO_KEY, &audio, "Enable audio", "bool", "true"));
+        entries.push(make(
+            ENABLE_AUDIO_KEY,
+            &audio,
+            "Enable audio",
+            "bool",
+            "true",
+        ));
     }
 
     // Playback speed — in the same order and under the same conditions.
@@ -1117,7 +1152,13 @@ fn predefined_entries(schema: &Map<String, Value>) -> Vec<Entry> {
     // on by default, in the same order after the speed.
     if schema.contains_key(MOUSE_PARALLAX_KEY) {
         let parallax = fields_of(schema.get(MOUSE_PARALLAX_KEY).unwrap_or(&Value::Null));
-        entries.push(make(MOUSE_PARALLAX_KEY, &parallax, "Mouse parallax", "bool", "true"));
+        entries.push(make(
+            MOUSE_PARALLAX_KEY,
+            &parallax,
+            "Mouse parallax",
+            "bool",
+            "true",
+        ));
     }
     entries
 }
@@ -1235,7 +1276,10 @@ pub struct Condition {
 
 impl Default for Condition {
     fn default() -> Self {
-        Condition { program: Vec::new(), valid: true }
+        Condition {
+            program: Vec::new(),
+            valid: true,
+        }
     }
 }
 
@@ -1265,7 +1309,9 @@ fn cond_precedence(op: CondOp) -> i32 {
 
 /// `\b` after a keyword: the next character is not a word character.
 fn word_end(chars: &[char], at: usize) -> bool {
-    chars.get(at).is_none_or(|c| !(c.is_alphanumeric() || *c == '_'))
+    chars
+        .get(at)
+        .is_none_or(|c| !(c.is_alphanumeric() || *c == '_'))
 }
 
 /// One operand at `at`: `(instruction, end)`; `None` — no operand there. The
@@ -1273,13 +1319,23 @@ fn word_end(chars: &[char], at: usize) -> bool {
 /// number, a quoted string.
 fn cond_atom(chars: &[char], at: usize) -> Option<Result<(CondInstruction, usize), ()>> {
     let value = |v: CondValue, end: usize| {
-        Some(Ok((CondInstruction { op: CondOp::Value, value: v, key: String::new() }, end)))
+        Some(Ok((
+            CondInstruction {
+                op: CondOp::Value,
+                value: v,
+                key: String::new(),
+            },
+            end,
+        )))
     };
     let first = *chars.get(at)?;
     // <name> . value
     if first.is_alphabetic() || first == '_' || first == '$' {
         let mut end = at + 1;
-        while chars.get(end).is_some_and(|c| c.is_alphanumeric() || *c == '_' || *c == '$') {
+        while chars
+            .get(end)
+            .is_some_and(|c| c.is_alphanumeric() || *c == '_' || *c == '$')
+        {
             end += 1;
         }
         let name: String = chars[at..end].iter().collect();
@@ -1294,12 +1350,20 @@ fn cond_atom(chars: &[char], at: usize) -> Option<Result<(CondInstruction, usize
             }
             let word: String = chars.iter().skip(i).take(5).collect();
             if word == "value" && word_end(chars, i + 5) {
-                let ins = CondInstruction { op: CondOp::Value, value: CondValue::Undefined, key: name };
+                let ins = CondInstruction {
+                    op: CondOp::Value,
+                    value: CondValue::Undefined,
+                    key: name,
+                };
                 return Some(Ok((ins, i + 5)));
             }
         }
     }
-    for (word, v) in [("true", CondValue::Bool(true)), ("false", CondValue::Bool(false)), ("null", CondValue::Null)] {
+    for (word, v) in [
+        ("true", CondValue::Bool(true)),
+        ("false", CondValue::Bool(false)),
+        ("null", CondValue::Null),
+    ] {
         let n = word.chars().count();
         if chars.iter().skip(at).take(n).copied().eq(word.chars()) && word_end(chars, at + n) {
             return value(v, at + n);
@@ -1319,7 +1383,11 @@ fn cond_atom(chars: &[char], at: usize) -> Option<Result<(CondInstruction, usize
     };
     let int_end = digits(i);
     let mut end = if int_end > i {
-        if chars.get(int_end) == Some(&'.') { digits(int_end + 1) } else { int_end }
+        if chars.get(int_end) == Some(&'.') {
+            digits(int_end + 1)
+        } else {
+            int_end
+        }
     } else if chars.get(i) == Some(&'.') && digits(i + 1) > i + 1 {
         digits(i + 1)
     } else {
@@ -1450,7 +1518,10 @@ fn cond_binary(op: CondOp, left: &CondValue, right: &CondValue) -> CondValue {
     if op == CondOp::AssignmentResult {
         return right.clone();
     }
-    if matches!(op, CondOp::Equal | CondOp::NotEqual | CondOp::StrictEqual | CondOp::StrictNotEqual) {
+    if matches!(
+        op,
+        CondOp::Equal | CondOp::NotEqual | CondOp::StrictEqual | CondOp::StrictNotEqual
+    ) {
         let mut equal = left == right;
         if !left.same_type(right)
             && matches!(op, CondOp::Equal | CondOp::NotEqual)
@@ -1541,7 +1612,11 @@ impl Condition {
             } else if c == ')' {
                 while pending.last().is_some_and(|op| *op != CondOp::Open) {
                     let op = pending.pop().expect("checked");
-                    self.program.push(CondInstruction { op, value: CondValue::Undefined, key: String::new() });
+                    self.program.push(CondInstruction {
+                        op,
+                        value: CondValue::Undefined,
+                        key: String::new(),
+                    });
                 }
                 if pending.pop().is_none() {
                     return false;
@@ -1561,12 +1636,20 @@ impl Condition {
                     operand = true;
                     continue;
                 }
-                let Some((text, op)) = COND_OPERATORS.iter().find(|(t, _)| rest.starts_with(t)) else {
+                let Some((text, op)) = COND_OPERATORS.iter().find(|(t, _)| rest.starts_with(t))
+                else {
                     return false;
                 };
-                while pending.last().is_some_and(|p| cond_precedence(*p) >= cond_precedence(*op)) {
+                while pending
+                    .last()
+                    .is_some_and(|p| cond_precedence(*p) >= cond_precedence(*op))
+                {
                     let p = pending.pop().expect("checked");
-                    self.program.push(CondInstruction { op: p, value: CondValue::Undefined, key: String::new() });
+                    self.program.push(CondInstruction {
+                        op: p,
+                        value: CondValue::Undefined,
+                        key: String::new(),
+                    });
                 }
                 pending.push(*op);
                 offset += text.chars().count();
@@ -1580,7 +1663,11 @@ impl Condition {
             if op == CondOp::Open {
                 return false;
             }
-            self.program.push(CondInstruction { op, value: CondValue::Undefined, key: String::new() });
+            self.program.push(CondInstruction {
+                op,
+                value: CondValue::Undefined,
+                key: String::new(),
+            });
         }
         self.program.len() <= 512
     }
@@ -1596,13 +1683,17 @@ impl Condition {
                 CondOp::Value => stack.push(if ins.key.is_empty() {
                     ins.value.clone()
                 } else {
-                    values.get(&ins.key).cloned().unwrap_or(CondValue::Undefined)
+                    values
+                        .get(&ins.key)
+                        .cloned()
+                        .unwrap_or(CondValue::Undefined)
                 }),
                 CondOp::Not => {
                     let Some(v) = stack.pop() else {
                         return true;
                     };
-                    stack.push(cond_truth(&v).map_or(CondValue::Undefined, |b| CondValue::Bool(!b)));
+                    stack
+                        .push(cond_truth(&v).map_or(CondValue::Undefined, |b| CondValue::Bool(!b)));
                 }
                 op => {
                     if stack.len() < 2 {
@@ -1828,13 +1919,15 @@ impl qobject::UserPropertyListModel {
         for op in self.props.visible_ops() {
             match &op {
                 RowOp::Remove { first, last } => unsafe {
-                    self.as_mut().begin_remove_rows(&root, *first as i32, *last as i32);
+                    self.as_mut()
+                        .begin_remove_rows(&root, *first as i32, *last as i32);
                     self.as_mut().rust_mut().props.apply_row_op(&op);
                     self.as_mut().end_remove_rows();
                 },
                 RowOp::Insert { first, entries } => unsafe {
                     let last = first + entries.len() - 1;
-                    self.as_mut().begin_insert_rows(&root, *first as i32, last as i32);
+                    self.as_mut()
+                        .begin_insert_rows(&root, *first as i32, last as i32);
                     self.as_mut().rust_mut().props.apply_row_op(&op);
                     self.as_mut().end_insert_rows();
                 },
@@ -1847,7 +1940,12 @@ impl qobject::UserPropertyListModel {
 
     fn set_group_expanded(mut self: Pin<&mut Self>, key: &QString, expanded: bool) {
         let key = key.to_string();
-        if !self.as_mut().rust_mut().props.set_group_expanded(&key, expanded) {
+        if !self
+            .as_mut()
+            .rust_mut()
+            .props
+            .set_group_expanded(&key, expanded)
+        {
             return;
         }
         self.as_mut().update_visible_rows();
@@ -1921,9 +2019,7 @@ impl qobject::UserPropertyListModel {
             Some("maxVal") => QVariant::from(&entry.max_val),
             Some("stepVal") => QVariant::from(&entry.step_val),
             Some("valueSuffix") => QVariant::from(&QString::from(&entry.value_suffix)),
-            Some("currentValue") => {
-                QVariant::from(&QString::from(self.props.current_value(row)))
-            }
+            Some("currentValue") => QVariant::from(&QString::from(self.props.current_value(row))),
             Some("hasAlpha") => QVariant::from(&self.props.has_alpha(row)),
             Some("optionLabels") => {
                 let mut labels = entry.option_labels.clone();
@@ -2198,7 +2294,9 @@ mod tests {
                         other => panic!("неизвестное действие голдена: {other}"),
                     };
                     for key in props.reset_kind(kind) {
-                        let Some(row) = props.row_of_key(&key) else { continue };
+                        let Some(row) = props.row_of_key(&key) else {
+                            continue;
+                        };
                         out.data_changed.push((
                             row,
                             row,
@@ -2318,15 +2416,24 @@ mod tests {
     #[test]
     fn conditions_follow_the_original() {
         let vals = |pairs: &[(&str, CondValue)]| -> HashMap<String, CondValue> {
-            pairs.iter().map(|(k, v)| (k.to_string(), v.clone())).collect()
+            pairs
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.clone()))
+                .collect()
         };
-        let v = vals(&[("clock", CondValue::Bool(true)), ("style", CondValue::Num(2.0)),
-                       ("name", CondValue::Str("b".into()))]);
+        let v = vals(&[
+            ("clock", CondValue::Bool(true)),
+            ("style", CondValue::Num(2.0)),
+            ("name", CondValue::Str("b".into())),
+        ]);
         for (expr, want) in [
             ("clock.value", true),
             ("!clock.value", false),
             ("clock.value == true && style.value != 2", false),
-            ("clock.value && (style.value == 1 || style.value == 2)", true),
+            (
+                "clock.value && (style.value == 1 || style.value == 2)",
+                true,
+            ),
             ("style.value == '2'", true),
             ("style.value === '2'", false),
             ("name.value > \"a\"", true),
@@ -2339,10 +2446,19 @@ mod tests {
             assert!(c.is_valid(), "{expr}");
             assert_eq!(c.matches(&v), want, "{expr}");
         }
-        for broken in ["clock.value ==", "(clock.value", "clock", "clock.value = style.value", "1 +"] {
+        for broken in [
+            "clock.value ==",
+            "(clock.value",
+            "clock",
+            "clock.value = style.value",
+            "1 +",
+        ] {
             let c = Condition::compile(broken);
             assert!(!c.is_valid(), "{broken}");
-            assert!(c.matches(&v), "an invalid condition shows the row: {broken}");
+            assert!(
+                c.matches(&v),
+                "an invalid condition shows the row: {broken}"
+            );
         }
         assert!(Condition::compile("").matches(&v));
     }
@@ -2350,16 +2466,21 @@ mod tests {
     #[test]
     fn groups_fold_and_conditions_hide_rows() {
         let mut props = UserProperties::default();
-        props.set_schema(r#"{
+        props.set_schema(
+            r#"{
             "look": {"type": "group", "text": "Look", "order": 1},
             "clock": {"type": "bool", "value": false, "order": 2},
             "format": {"type": "combo", "value": 1, "order": 3, "condition": "clock.value == true",
                        "options": [{"label": "24h", "value": 1}, {"label": "12h", "value": 2}]},
             "other": {"type": "group", "order": 4},
             "hidden": {"type": "bool", "value": true, "order": 5, "condition": "clock.value"}
-        }"#);
+        }"#,
+        );
         let keys = |p: &UserProperties| -> Vec<String> {
-            p.visible().iter().map(|&i| p.entries()[i].key.clone()).collect()
+            p.visible()
+                .iter()
+                .map(|&i| p.entries()[i].key.clone())
+                .collect()
         };
         // "other" has no shown child, so the header is hidden too.
         assert_eq!(keys(&props), [SCHEME_COLOR_KEY, "look", "clock"]);
@@ -2367,7 +2488,17 @@ mod tests {
         for op in props.visible_ops() {
             props.apply_row_op(&op);
         }
-        assert_eq!(keys(&props), [SCHEME_COLOR_KEY, "look", "clock", "format", "other", "hidden"]);
+        assert_eq!(
+            keys(&props),
+            [
+                SCHEME_COLOR_KEY,
+                "look",
+                "clock",
+                "format",
+                "other",
+                "hidden"
+            ]
+        );
         assert!(props.set_group_expanded("look", false));
         for op in props.visible_ops() {
             props.apply_row_op(&op);
@@ -2387,7 +2518,10 @@ mod tests {
             (vec![], vec![1, 2]),
             (vec![4, 5], vec![]),
         ] {
-            let mut p = UserProperties { visible: current.clone(), ..Default::default() };
+            let mut p = UserProperties {
+                visible: current.clone(),
+                ..Default::default()
+            };
             for op in row_ops(&current, &next) {
                 p.apply_row_op(&op);
             }
@@ -2398,7 +2532,9 @@ mod tests {
     #[test]
     fn slider_presentation_matches_the_original() {
         let f = |json: &str, max: f64| {
-            let Value::Object(m) = serde_json::from_str::<Value>(json).unwrap() else { unreachable!() };
+            let Value::Object(m) = serde_json::from_str::<Value>(json).unwrap() else {
+                unreachable!()
+            };
             slider_presentation(&m, max)
         };
         assert_eq!(f(r#"{}"#, 100.0), (1.0, 0));

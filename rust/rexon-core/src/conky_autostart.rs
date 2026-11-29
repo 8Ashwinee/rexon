@@ -67,13 +67,25 @@ pub fn options_of(text: &str) -> Options {
         .or_else(|| {
             let exec = value("Exec=")?;
             let at = exec.find("sleep ")? + 6;
-            exec[at..].split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()
+            exec[at..]
+                .split(|c: char| !c.is_ascii_digit())
+                .next()?
+                .parse()
+                .ok()
         })
         .unwrap_or(0);
     let only_in = value("OnlyShowIn=")
-        .map(|v| v.split(';').filter(|s| !s.is_empty()).map(str::to_string).collect())
+        .map(|v| {
+            v.split(';')
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default();
-    Options { delay: delay.min(MAX_DELAY), only_in }
+    Options {
+        delay: delay.min(MAX_DELAY),
+        only_in,
+    }
 }
 
 /// The block tag in compositor configs, derived from part of the autostart
@@ -81,7 +93,11 @@ pub fn options_of(text: &str) -> Options {
 /// into a Wayfire key, so characters outside `[A-Za-z0-9_-]` are replaced by
 /// a fingerprint.
 pub fn compositor_id(key: &str) -> String {
-    if !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+    if !key.is_empty()
+        && key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
         return format!("conky-{key}");
     }
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -104,8 +120,16 @@ pub fn compositor_argv(conf: &str, launch: Option<&str>, delay: u32) -> Option<V
     if bad(dir) || bad(file) {
         return None;
     }
-    let sleep = if delay > 0 { format!("sleep {delay} && ") } else { String::new() };
-    Some(vec!["sh".into(), "-c".into(), format!("{sleep}cd \"{dir}\" && exec conky -c \"{file}\"")])
+    let sleep = if delay > 0 {
+        format!("sleep {delay} && ")
+    } else {
+        String::new()
+    };
+    Some(vec![
+        "sh".into(),
+        "-c".into(),
+        format!("{sleep}cd \"{dir}\" && exec conky -c \"{file}\""),
+    ])
 }
 
 /// Environment names for "only here": `XDG_CURRENT_DESKTOP`, or for a
@@ -124,11 +148,17 @@ pub fn current_names(env: &SessionEnv) -> Vec<String> {
 /// home directory: a foreign tree (comparison runs) has no compositors, and
 /// configs are not touched.
 pub fn session_env(ctx: &Ctx) -> SessionEnv {
-    let own = std::env::var("HOME").ok().is_some_and(|h| h.trim_end_matches('/') == ctx.home.trim_end_matches('/'));
+    let own = std::env::var("HOME")
+        .ok()
+        .is_some_and(|h| h.trim_end_matches('/') == ctx.home.trim_end_matches('/'));
     if own {
         return SessionEnv::live();
     }
-    SessionEnv { home: ctx.home.clone(), config_home: ctx.config(""), ..Default::default() }
+    SessionEnv {
+        home: ctx.home.clone(),
+        config_home: ctx.config(""),
+        ..Default::default()
+    }
 }
 
 /// The result of building the entry.
@@ -155,8 +185,21 @@ pub fn build(
     xwayland: Option<&str>,
     opts: &Options,
 ) -> Built {
-    let entry = crate::ext_manager::conky_desktop_entry_with(title, conf, launch, xwayland, opts.delay, &opts.only_in);
-    build_entry(env, key, entry, compositor_argv(conf, launch, opts.delay), opts)
+    let entry = crate::ext_manager::conky_desktop_entry_with(
+        title,
+        conf,
+        launch,
+        xwayland,
+        opts.delay,
+        &opts.only_in,
+    );
+    build_entry(
+        env,
+        key,
+        entry,
+        compositor_argv(conf, launch, opts.delay),
+        opts,
+    )
 }
 
 /// [`build`] for a theme that starts with its own `start.sh`
@@ -172,8 +215,13 @@ pub fn build_script(
     opts: &Options,
 ) -> Built {
     use crate::installer::desktop_exec_arg;
-    let session = crate::conky_overlay::xwayland_shell(main_conf.is_some_and(crate::conky_overlay::widget_needs_x11), None);
-    let args = [&plan.script, &plan.dir, &plan.argv[0]].map(|a| desktop_exec_arg(a)).to_vec();
+    let session = crate::conky_overlay::xwayland_shell(
+        main_conf.is_some_and(crate::conky_overlay::widget_needs_x11),
+        None,
+    );
+    let args = [&plan.script, &plan.dir, &plan.argv[0]]
+        .map(|a| desktop_exec_arg(a))
+        .to_vec();
     let entry = crate::ext_manager::conky_desktop_entry_exec(
         title,
         &plan.dir,
@@ -182,19 +230,36 @@ pub fn build_script(
         opts.delay,
         &opts.only_in,
     );
-    build_entry(env, key, entry, crate::conky_theme::compositor_argv(plan, opts.delay), opts)
+    build_entry(
+        env,
+        key,
+        entry,
+        crate::conky_theme::compositor_argv(plan, opts.delay),
+        opts,
+    )
 }
 
 /// The part shared by [`build`] and [`build_script`]: compositor lines for the
 /// finished entry `entry` and the line `argv` (`None` means the path could not
 /// be put into it).
-fn build_entry(env: &SessionEnv, key: &str, entry: String, argv: Option<Vec<String>>, opts: &Options) -> Built {
+fn build_entry(
+    env: &SessionEnv,
+    key: &str,
+    entry: String,
+    argv: Option<Vec<String>>,
+    opts: &Options,
+) -> Built {
     let id = compositor_id(key);
     // The line is placed only in the config of the CURRENT session's compositor
     // ([`ca::Scope::Current`]); in the configs of the others, only a line already
     // there from earlier enabling is refreshed, so that it does not call the old one.
     // "Only here": the line has no place in compositors outside the list.
-    let wanted = |c: Compositor| opts.only_in.is_empty() || c.desktop_names().iter().any(|n| opts.only_in.iter().any(|o| o == n));
+    let wanted = |c: Compositor| {
+        opts.only_in.is_empty()
+            || c.desktop_names()
+                .iter()
+                .any(|n| opts.only_in.iter().any(|o| o == n))
+    };
     for c in ca::compositors_with_block(env, &id) {
         if !wanted(c) {
             ca::remove_from(env, c, &id);
@@ -214,14 +279,31 @@ fn build_entry(env: &SessionEnv, key: &str, entry: String, argv: Option<Vec<Stri
                 &[&c.display_name()],
             )
         });
-        return Built { desktop: entry, refusal, configs: Vec::new() };
+        return Built {
+            desktop: entry,
+            refusal,
+            configs: Vec::new(),
+        };
     };
     // The current session does not need the line — do not add a new one.
-    let scope = if current.is_some_and(|c| !wanted(c)) { ca::Scope::Present } else { ca::Scope::Current };
+    let scope = if current.is_some_and(|c| !wanted(c)) {
+        ca::Scope::Present
+    } else {
+        ca::Scope::Current
+    };
     let report = ca::sync_command_in(env, &id, Some(&argv), scope);
     let names = report.not_show_in();
-    let configs = report.outcomes.iter().filter(|o| o.result.is_ok()).map(|o| o.path.clone()).collect();
-    Built { desktop: ca::with_not_show_in(&entry, &names), refusal: report.current_refusal(env), configs }
+    let configs = report
+        .outcomes
+        .iter()
+        .filter(|o| o.result.is_ok())
+        .map(|o| o.path.clone())
+        .collect();
+    Built {
+        desktop: ca::with_not_show_in(&entry, &names),
+        refusal: report.current_refusal(env),
+        configs,
+    }
 }
 
 /// Removes the compositor lines of entry `key`.
@@ -231,7 +313,10 @@ pub fn remove(env: &SessionEnv, key: &str) {
 
 /// Part of the file name from the entry path (`…/rexon-conky-<key>.desktop`).
 pub fn key_of_path(path: &str) -> Option<&str> {
-    path.rsplit('/').next()?.strip_prefix("rexon-conky-")?.strip_suffix(".desktop")
+    path.rsplit('/')
+        .next()?
+        .strip_prefix("rexon-conky-")?
+        .strip_suffix(".desktop")
 }
 
 /// Labels of the autostart settings for the card.
@@ -268,7 +353,10 @@ pub struct View {
 
 pub fn view(text: Option<&str>, env: &SessionEnv) -> View {
     let names = current_names(env);
-    let opts = text.map(options_of).unwrap_or(Options { delay: DEFAULT_DELAY, only_in: Vec::new() });
+    let opts = text.map(options_of).unwrap_or(Options {
+        delay: DEFAULT_DELAY,
+        only_in: Vec::new(),
+    });
     View {
         on: text.is_some(),
         delay: opts.delay,
@@ -287,10 +375,23 @@ pub fn widget_view(io: &dyn crate::animations::LookIo, ctx: &Ctx, id: &str) -> V
 
 /// Changes the delay and "only here" of an enabled autostart.
 /// Returns `(succeeded, message)`.
-pub fn set_widget(io: &dyn crate::animations::LookIo, ctx: &Ctx, id: &str, delay: u32, only_here: bool) -> (bool, String) {
+pub fn set_widget(
+    io: &dyn crate::animations::LookIo,
+    ctx: &Ctx,
+    id: &str,
+    delay: u32,
+    only_here: bool,
+) -> (bool, String) {
     let env = session_env(ctx);
-    let only_in = if only_here { current_names(&env) } else { Vec::new() };
-    let opts = Options { delay: delay.min(MAX_DELAY), only_in };
+    let only_in = if only_here {
+        current_names(&env)
+    } else {
+        Vec::new()
+    };
+    let opts = Options {
+        delay: delay.min(MAX_DELAY),
+        only_in,
+    };
     crate::de_apply::set_conky_autostart_options(io, ctx, id, &opts)
 }
 
@@ -300,8 +401,21 @@ mod tests {
 
     #[test]
     fn options_survive_in_the_entry() {
-        let e = crate::ext_manager::conky_desktop_entry_with("w", "/h/w/c.conf", None, None, 25, &["MATE".into()]);
-        assert_eq!(options_of(&e), Options { delay: 25, only_in: vec!["MATE".into()] });
+        let e = crate::ext_manager::conky_desktop_entry_with(
+            "w",
+            "/h/w/c.conf",
+            None,
+            None,
+            25,
+            &["MATE".into()],
+        );
+        assert_eq!(
+            options_of(&e),
+            Options {
+                delay: 25,
+                only_in: vec!["MATE".into()]
+            }
+        );
         let plain = crate::ext_manager::conky_desktop_entry("w", "/h/w/c.conf");
         assert_eq!(options_of(&plain), Options::default());
         // An entry without the key: the delay comes from the launch line.
@@ -312,14 +426,23 @@ mod tests {
     fn compositor_ids_are_safe() {
         assert_eq!(compositor_id("Jhalak"), "conky-Jhalak");
         let odd = compositor_id("Мой виджет");
-        assert!(odd.starts_with("conky-") && odd[6..].chars().all(|c| c.is_ascii_hexdigit()), "{odd}");
-        assert_eq!(key_of_path("/h/.config/autostart/rexon-conky-a b.desktop"), Some("a b"));
+        assert!(
+            odd.starts_with("conky-") && odd[6..].chars().all(|c| c.is_ascii_hexdigit()),
+            "{odd}"
+        );
+        assert_eq!(
+            key_of_path("/h/.config/autostart/rexon-conky-a b.desktop"),
+            Some("a b")
+        );
     }
 
     #[test]
     fn compositor_line_has_no_dollar() {
         let a = compositor_argv("/h/w x/c.conf", Some("/s/o.rexon.conf"), 10).unwrap();
-        assert_eq!(a[2], "sleep 10 && cd \"/h/w x\" && exec conky -c \"/s/o.rexon.conf\"");
+        assert_eq!(
+            a[2],
+            "sleep 10 && cd \"/h/w x\" && exec conky -c \"/s/o.rexon.conf\""
+        );
         assert!(compositor_argv("/h/$w/c.conf", None, 0).is_none());
     }
 }

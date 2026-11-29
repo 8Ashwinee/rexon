@@ -24,8 +24,8 @@
 use std::ffi::{c_char, CStr, CString};
 use std::sync::Mutex;
 
-use rexon_core::tray as core_tray;
 use rexon_core::privilege::revoke::Reason;
+use rexon_core::tray as core_tray;
 use rexon_core::wallpaper_playlist::Command as PlaylistCommand;
 
 // ── shim ───────────────────────────────────────────────────────────────────
@@ -128,9 +128,8 @@ fn runtime() -> &'static Mutex<Option<Runtime>> {
 fn daemon_prop(name: &str) -> Option<String> {
     let key = cstr(name);
     let mut buf = [0i8; 256];
-    let written = unsafe {
-        rexon_tray_daemon_prop(key.as_ptr(), buf.as_mut_ptr().cast::<c_char>(), 256)
-    };
+    let written =
+        unsafe { rexon_tray_daemon_prop(key.as_ptr(), buf.as_mut_ptr().cast::<c_char>(), 256) };
     if written < 0 {
         return None;
     }
@@ -380,8 +379,18 @@ extern "C" fn on_click(id: i32) {
         core_tray::ID_AUTOSTART => {
             let want = !autostart_enabled();
             match set_autostart(want) {
-                Ok(()) => rexon_core::log_info!("autostart", "автозапуск при входе: {}", if want { "включён" } else { "выключен" }),
-                Err(e) => rexon_core::log_warn!("autostart", "автозапуск при входе не изменён: {e}"),
+                Ok(()) => rexon_core::log_info!(
+                    "autostart",
+                    "автозапуск при входе: {}",
+                    if want {
+                        "включён"
+                    } else {
+                        "выключен"
+                    }
+                ),
+                Err(e) => {
+                    rexon_core::log_warn!("autostart", "автозапуск при входе не изменён: {e}")
+                }
             }
         }
         core_tray::ID_REVOKE => {
@@ -392,7 +401,10 @@ extern "C" fn on_click(id: i32) {
                 let (title, body) = rexon_core::privilege::run::permission_ended_notice(reason);
                 notify(&title, &body);
             }
-            rexon_core::log_info!("privilege", "«Запретить сейчас» в меню значка: сеанс прав закрыт");
+            rexon_core::log_info!(
+                "privilege",
+                "«Запретить сейчас» в меню значка: сеанс прав закрыт"
+            );
         }
         core_tray::ID_QUIT => {
             note_quit_reason("«Выход» в меню значка");
@@ -431,19 +443,30 @@ fn spawn_playlist_runner() {
         }
         if watch.is_none() {
             let env = |k: &str| std::env::var(k).unwrap_or_default();
-            let session = rexon_core::wallpaper_engine::detect_session_type(&env("XDG_SESSION_TYPE"), &env("WAYLAND_DISPLAY"), &env("DISPLAY"));
+            let session = rexon_core::wallpaper_engine::detect_session_type(
+                &env("XDG_SESSION_TYPE"),
+                &env("WAYLAND_DISPLAY"),
+                &env("DISPLAY"),
+            );
             let outputs = rexon_core::wallpaper_exec::live_screen_outputs(&session);
             let (w, h) = rexon_core::wallpaper_exec::smallest_output(&outputs)
                 .and_then(|o| o.size())
                 .unwrap_or((0, 0));
             let flag = Arc::new(AtomicBool::new(false));
             let sink = flag.clone();
-            match crate::wallpaper_audio::watch(w as i64, h as i64, move |d, _| sink.store(d.paused, Ordering::SeqCst)) {
+            match crate::wallpaper_audio::watch(w as i64, h as i64, move |d, _| {
+                sink.store(d.paused, Ordering::SeqCst)
+            }) {
                 Ok(handle) => watch = Some((handle, flag)),
-                Err(e) => rexon_core::log_warn!("wallpaper", "плейлист: наблюдатель автопаузы не запущен: {e}"),
+                Err(e) => rexon_core::log_warn!(
+                    "wallpaper",
+                    "плейлист: наблюдатель автопаузы не запущен: {e}"
+                ),
             }
         }
-        watch.as_ref().is_some_and(|(_, f)| f.load(Ordering::SeqCst))
+        watch
+            .as_ref()
+            .is_some_and(|(_, f)| f.load(Ordering::SeqCst))
     }));
     rexon_core::wallpaper_playlist::spawn_runner();
 }
@@ -458,7 +481,11 @@ fn spawn_playlist_runner() {
 extern "C" fn on_window_close() -> bool {
     let ended = rexon_core::privilege::run::end_session(Reason::WindowToTray);
     if let Some(reason) = ended {
-        rexon_core::log_info!("privilege", "окно ушло в лоток: сеанс прав закрыт ({})", reason.code());
+        rexon_core::log_info!(
+            "privilege",
+            "окно ушло в лоток: сеанс прав закрыт ({})",
+            reason.code()
+        );
     }
     // The label language is the interface language (`rexon_core::i18n`), chosen
     // by the application entry point before the first window; the icon has no
@@ -484,13 +511,17 @@ fn show_close_notice(ended: Option<Reason>) {
             .and_then(|v| v.as_bool())
             .unwrap_or(false)
     });
-    let Some((title, body)) = rexon_core::privilege::run::tray_close_notice(first_time, ended) else {
+    let Some((title, body)) = rexon_core::privilege::run::tray_close_notice(first_time, ended)
+    else {
         return;
     };
     notify(&title, &body);
     if first_time {
         if let Some(m) = manager.as_mut() {
-            let _ = m.set(core_tray::SEEN_HIDDEN_NOTICE_KEY, serde_json::Value::Bool(true));
+            let _ = m.set(
+                core_tray::SEEN_HIDDEN_NOTICE_KEY,
+                serde_json::Value::Bool(true),
+            );
         }
     }
 }
@@ -604,7 +635,9 @@ fn icon_file(repo_root: &str) -> String {
 /// `false` means neither the theme nor the file gave a picture (to the log,
 /// not to the user).
 pub fn set_app_window_icon() -> bool {
-    let exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let exe = std::env::current_exe()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let file = cstr(&icon_file(&core_tray::repo_root_from_exe(&exe)));
     let theme = cstr(core_tray::ICON_THEME_NAME);
     unsafe { rexon_set_app_window_icon(file.as_ptr(), theme.as_ptr()) }
@@ -677,7 +710,11 @@ pub fn first_show_main_window(show: bool) {
         rexon_core::log_info!(
             "start",
             "окно показано{}",
-            if painted { format!(", фон X11 #{rgb:06x}") } else { String::new() }
+            if painted {
+                format!(", фон X11 #{rgb:06x}")
+            } else {
+                String::new()
+            }
         );
     }
     unsafe { rexon_tray_raise_window() };
@@ -714,14 +751,22 @@ fn self_update_watch_loop() {
         // A push — the privilege session met the helper of the new build: the
         // update is already confirmed, we say so at once
         // (`SelfUpdateNotice::confirm`).
-        let nudged = si::wait_self_update_poll(std::time::Duration::from_secs(si::SELF_UPDATE_POLL_SECS));
+        let nudged =
+            si::wait_self_update_poll(std::time::Duration::from_secs(si::SELF_UPDATE_POLL_SECS));
         let change = si::exe_change_at(link, si::FileStamp::of(link));
-        let show = if nudged { notice.confirm(&change) } else { notice.step(&change) };
+        let show = if nudged {
+            notice.confirm(&change)
+        } else {
+            notice.step(&change)
+        };
         if !show {
             continue;
         }
         if let si::ExeChange::Replaced { path, .. } = &change {
-            rexon_core::log_info!("update", "исполняемый файл заменён обновлением ({path}) — предлагаю перезапуск");
+            rexon_core::log_info!(
+                "update",
+                "исполняемый файл заменён обновлением ({path}) — предлагаю перезапуск"
+            );
         }
         // Waits for a press in this thread: polling stops for that time, and a
         // second notification will not appear over the first.
@@ -733,7 +778,10 @@ fn self_update_watch_loop() {
             si::SELF_UPDATE_NOTICE_WAIT_SECS,
         );
         if answer.as_deref() != Some(si::SELF_UPDATE_RESTART_ACTION) {
-            rexon_core::log_info!("update", "уведомление «Rexon обновлён» закрыто без перезапуска");
+            rexon_core::log_info!(
+                "update",
+                "уведомление «Rexon обновлён» закрыто без перезапуска"
+            );
             continue;
         }
         match crate::settings_actions::restart_for_update() {
@@ -854,13 +902,23 @@ mod tests {
     #[test]
     fn daemon_methods_named_as_in_core() {
         for method in [
-            "Next", "Previous", "Pause", "Resume", "Mute", "Unmute", "Rescan",
-            "SetShuffle", "SetRotationInterval",
+            "Next",
+            "Previous",
+            "Pause",
+            "Resume",
+            "Mute",
+            "Unmute",
+            "Rescan",
+            "SetShuffle",
+            "SetRotationInterval",
         ] {
             assert!(!method.is_empty());
             assert!(cstr(method).as_bytes() == method.as_bytes());
         }
-        assert_eq!(rexon_core::waywallen_client::IFACE, "org.waywallen.waywallen.Daemon1");
+        assert_eq!(
+            rexon_core::waywallen_client::IFACE,
+            "org.waywallen.waywallen.Daemon1"
+        );
     }
 
     #[test]

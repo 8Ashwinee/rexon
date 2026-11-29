@@ -146,7 +146,10 @@ impl ShellHome {
 
 /// Name of the backup next to the shell's file.
 pub fn backup_path(file: &Path) -> PathBuf {
-    let mut name = file.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+    let mut name = file
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
     name.push(".rexon-backup");
     file.with_file_name(name)
 }
@@ -202,7 +205,9 @@ pub fn dms_draws_wallpaper(settings: Option<&str>) -> Option<bool> {
         return Some(true);
     };
     let value: Value = serde_json::from_str(text).ok()?;
-    let prefs = value.get("screenPreferences").and_then(|p| p.get("wallpaper"));
+    let prefs = value
+        .get("screenPreferences")
+        .and_then(|p| p.get("wallpaper"));
     Some(!matches!(prefs, Some(Value::Array(a)) if a.is_empty()))
 }
 
@@ -278,7 +283,11 @@ fn push_layer(
         .and_then(|t| t.get("include"))
         .and_then(|i| i.get("files"))
         .and_then(|f| f.as_array())
-        .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default();
     let base = path.parent().unwrap_or(Path::new("/")).to_path_buf();
     for inc in includes {
@@ -292,7 +301,11 @@ fn push_layer(
         } else {
             base.join(&inc)
         };
-        let files = if p.is_dir() { toml_files_in(&p) } else { vec![p] };
+        let files = if p.is_dir() {
+            toml_files_in(&p)
+        } else {
+            vec![p]
+        };
         for f in files {
             if let Ok(t) = std::fs::read_to_string(&f) {
                 let tb = toml::from_str::<toml::Table>(&t).ok();
@@ -472,9 +485,13 @@ fn noctalia_spot(lines: &[&str]) -> NoctaliaSpot {
         }
         let lead = line.len() - line.trim_start().len();
         let body = &line[lead..];
-        let Some(after) = body.strip_prefix("enabled") else { continue };
+        let Some(after) = body.strip_prefix("enabled") else {
+            continue;
+        };
         let ws = after.len() - after.trim_start().len();
-        let Some(after_eq) = after[ws..].strip_prefix('=') else { continue };
+        let Some(after_eq) = after[ws..].strip_prefix('=') else {
+            continue;
+        };
         let vs = lead + "enabled".len() + ws + 1 + (after_eq.len() - after_eq.trim_start().len());
         let ve = line[vs..]
             .find(|c: char| c.is_whitespace() || c == '#')
@@ -487,7 +504,11 @@ fn noctalia_spot(lines: &[&str]) -> NoctaliaSpot {
 
 /// The parsed table with `[wallpaper] enabled` replaced: `Some(v)` sets
 /// it, `None` removes the key (and the empty table, if `drop_empty`).
-fn noctalia_expect(base: &toml::Table, value: Option<toml::Value>, drop_empty: bool) -> toml::Table {
+fn noctalia_expect(
+    base: &toml::Table,
+    value: Option<toml::Value>,
+    drop_empty: bool,
+) -> toml::Table {
     let mut t = base.clone();
     match value {
         Some(v) => {
@@ -559,7 +580,13 @@ pub fn noctalia_disable(text: Option<&str>) -> Result<(String, Previous), EditEr
                     out.push_str("enabled = false\n");
                 }
             }
-            (out, Previous::KeyAbsent { parent_created: false, prefix: prefix.to_string() })
+            (
+                out,
+                Previous::KeyAbsent {
+                    parent_created: false,
+                    prefix: prefix.to_string(),
+                },
+            )
         }
         (None, None) => {
             let prefix = if text.is_empty() {
@@ -570,7 +597,13 @@ pub fn noctalia_disable(text: Option<&str>) -> Result<(String, Previous), EditEr
                 "\n\n"
             };
             let out = format!("{text}{prefix}[wallpaper]\nenabled = false\n");
-            (out, Previous::KeyAbsent { parent_created: true, prefix: prefix.to_string() })
+            (
+                out,
+                Previous::KeyAbsent {
+                    parent_created: true,
+                    prefix: prefix.to_string(),
+                },
+            )
         }
     };
     let after = parse_toml(&new).map_err(|_| EditError::UnsafeForm)?;
@@ -627,13 +660,20 @@ pub fn noctalia_restore(text: Option<&str>, prev: &Previous) -> Result<Restored,
                     out
                 }
                 (None, None) => {
-                    let sep = if text.is_empty() || text.ends_with('\n') { "" } else { "\n" };
+                    let sep = if text.is_empty() || text.ends_with('\n') {
+                        ""
+                    } else {
+                        "\n"
+                    };
                     format!("{text}{sep}[wallpaper]\nenabled = {raw}\n")
                 }
             };
             (new, noctalia_expect(&before, Some(raw_value), false))
         }
-        Previous::KeyAbsent { parent_created, prefix } => {
+        Previous::KeyAbsent {
+            parent_created,
+            prefix,
+        } => {
             let new = noctalia_remove_key(&lines, &spot, *parent_created, prefix);
             (new, noctalia_expect(&before, None, *parent_created))
         }
@@ -656,7 +696,12 @@ pub fn noctalia_restore(text: Option<&str>, prev: &Previous) -> Result<Restored,
 /// Remove the `enabled` line from `[wallpaper]`; if Rexon created the table
 /// and it became empty, remove the header too; if the edit was at the very
 /// end, also remove the `prefix` appended back then.
-fn noctalia_remove_key(lines: &[&str], spot: &NoctaliaSpot, drop_empty: bool, prefix: &str) -> String {
+fn noctalia_remove_key(
+    lines: &[&str],
+    spot: &NoctaliaSpot,
+    drop_empty: bool,
+    prefix: &str,
+) -> String {
     let Some((ki, _, _)) = spot.key else {
         return lines.concat();
     };
@@ -751,7 +796,8 @@ fn value_end(b: &[u8], i: usize) -> Option<usize> {
         }
         _ => {
             let mut j = i;
-            while j < b.len() && !matches!(b[j], b',' | b'}' | b']' | b' ' | b'\t' | b'\n' | b'\r') {
+            while j < b.len() && !matches!(b[j], b',' | b'}' | b']' | b' ' | b'\t' | b'\n' | b'\r')
+            {
                 j += 1;
             }
             Some(j)
@@ -779,7 +825,12 @@ fn object_members(text: &str, open: usize) -> Option<Vec<Member>> {
         }
         j = skip_ws(b, j + 1);
         let ve = value_end(b, j)?;
-        out.push(Member { key, key_start: i, value_start: j, value_end: ve });
+        out.push(Member {
+            key,
+            key_start: i,
+            value_start: j,
+            value_end: ve,
+        });
         let k = skip_ws(b, ve);
         match b.get(k) {
             Some(b',') => i = skip_ws(b, k + 1),
@@ -854,7 +905,13 @@ fn dms_spot(text: &str) -> Result<DmsSpot, EditError> {
         prefs_members = object_members(text, at).ok_or(EditError::UnsafeForm)?;
         wallpaper = prefs_members.iter().position(|m| m.key == "wallpaper");
     }
-    Ok(DmsSpot { root_open, root, prefs, prefs_members, wallpaper })
+    Ok(DmsSpot {
+        root_open,
+        root,
+        prefs,
+        prefs_members,
+        wallpaper,
+    })
 }
 
 fn parse_json(text: &str) -> Result<Value, EditError> {
@@ -868,7 +925,9 @@ fn parse_json(text: &str) -> Result<Value, EditError> {
 /// The parsed settings with `screenPreferences.wallpaper` replaced.
 fn dms_expect(base: &Value, value: Option<Value>, drop_empty: bool) -> Value {
     let mut v = base.clone();
-    let root = v.as_object_mut().expect("корень — объект (проверено разбором)");
+    let root = v
+        .as_object_mut()
+        .expect("корень — объект (проверено разбором)");
     match value {
         Some(x) => {
             let p = root
@@ -880,7 +939,10 @@ fn dms_expect(base: &Value, value: Option<Value>, drop_empty: bool) -> Value {
         }
         None => {
             let mut empty = false;
-            if let Some(p) = root.get_mut("screenPreferences").and_then(|p| p.as_object_mut()) {
+            if let Some(p) = root
+                .get_mut("screenPreferences")
+                .and_then(|p| p.as_object_mut())
+            {
                 p.remove("wallpaper");
                 empty = p.is_empty();
             }
@@ -898,7 +960,10 @@ const DMS_EMPTY: &str = "[]";
 /// means no file).
 pub fn dms_disable(text: Option<&str>) -> Result<(String, Previous), EditError> {
     let Some(text) = text else {
-        return Ok(("{\"screenPreferences\": {\"wallpaper\": []}}\n".to_string(), Previous::FileAbsent));
+        return Ok((
+            "{\"screenPreferences\": {\"wallpaper\": []}}\n".to_string(),
+            Previous::FileAbsent,
+        ));
     };
     let before = parse_json(text)?;
     let spot = dms_spot(text)?;
@@ -906,13 +971,23 @@ pub fn dms_disable(text: Option<&str>) -> Result<(String, Previous), EditError> 
         (Some(_), Some(w)) => {
             let m = &spot.prefs_members[w];
             let raw = text[m.value_start..m.value_end].to_string();
-            let new = format!("{}{DMS_EMPTY}{}", &text[..m.value_start], &text[m.value_end..]);
+            let new = format!(
+                "{}{DMS_EMPTY}{}",
+                &text[..m.value_start],
+                &text[m.value_end..]
+            );
             (new, Previous::Value { raw })
         }
         (Some(p), None) => {
             let open = spot.root[p].value_start;
             let new = insert_member(text, open, &spot.prefs_members, "\"wallpaper\": []");
-            (new, Previous::KeyAbsent { parent_created: false, prefix: String::new() })
+            (
+                new,
+                Previous::KeyAbsent {
+                    parent_created: false,
+                    prefix: String::new(),
+                },
+            )
         }
         (None, _) => {
             let new = insert_member(
@@ -921,7 +996,13 @@ pub fn dms_disable(text: Option<&str>) -> Result<(String, Previous), EditError> 
                 &spot.root,
                 "\"screenPreferences\": {\"wallpaper\": []}",
             );
-            (new, Previous::KeyAbsent { parent_created: true, prefix: String::new() })
+            (
+                new,
+                Previous::KeyAbsent {
+                    parent_created: true,
+                    prefix: String::new(),
+                },
+            )
         }
     };
     let after = parse_json(&new).map_err(|_| EditError::UnsafeForm)?;
@@ -935,9 +1016,9 @@ pub fn dms_disable(text: Option<&str>) -> Result<(String, Previous), EditError> 
 pub fn dms_restore(text: Option<&str>, prev: &Previous) -> Result<Restored, EditError> {
     let Some(text) = text else {
         return Ok(match prev {
-            Previous::Value { raw } => {
-                Restored::Write(format!("{{\"screenPreferences\": {{\"wallpaper\": {raw}}}}}\n"))
-            }
+            Previous::Value { raw } => Restored::Write(format!(
+                "{{\"screenPreferences\": {{\"wallpaper\": {raw}}}}}\n"
+            )),
             _ => Restored::Delete,
         });
     };
@@ -969,7 +1050,11 @@ pub fn dms_restore(text: Option<&str>, prev: &Previous) -> Result<Restored, Edit
         Previous::KeyAbsent { .. } | Previous::FileAbsent => {
             let drop_parent = matches!(
                 prev,
-                Previous::FileAbsent | Previous::KeyAbsent { parent_created: true, .. }
+                Previous::FileAbsent
+                    | Previous::KeyAbsent {
+                        parent_created: true,
+                        ..
+                    }
             );
             let mut new = text.to_string();
             if let (Some(p), Some(w)) = (spot.prefs, spot.wallpaper) {
@@ -1015,7 +1100,10 @@ pub struct Handover {
 
 impl Handover {
     pub fn desktop_shell(&self) -> Option<DesktopShell> {
-        DesktopShell::all().iter().copied().find(|s| s.as_str() == self.shell)
+        DesktopShell::all()
+            .iter()
+            .copied()
+            .find(|s| s.as_str() == self.shell)
     }
 }
 
@@ -1032,7 +1120,9 @@ pub fn read_handovers(home: &ShellHome) -> Vec<Handover> {
 
 /// The note about this shell, if Rexon keeps its wallpaper turned off.
 pub fn read_handover(home: &ShellHome, shell: DesktopShell) -> Option<Handover> {
-    read_handovers(home).into_iter().find(|h| h.desktop_shell() == Some(shell))
+    read_handovers(home)
+        .into_iter()
+        .find(|h| h.desktop_shell() == Some(shell))
 }
 
 /// Write the notes; empty means there is no notes file at all.
@@ -1051,12 +1141,16 @@ fn write_text(path: &Path, text: &str) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
-    crate::utils::atomic_write(&path.to_string_lossy(), text).map_err(|e| format!("{}: {e}", path.display()))
+    crate::utils::atomic_write(&path.to_string_lossy(), text)
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 fn shell_edit_error(shell: DesktopShell, reason: &str) -> String {
-    // TRANSLATORS: %1 is the shell name (Noctalia, DankMaterialShell), %2 the reason.
-    trf("Could not change the settings of %1: %2. Nothing was changed.", &[&shell.label(), &reason])
+    trf(
+        // TRANSLATORS: %1 is the shell name (Noctalia, DankMaterialShell), %2 the reason.
+        "Could not change the settings of %1: %2. Nothing was changed.",
+        &[&shell.label(), &reason],
+    )
 }
 
 /// Whether writing is allowed: an existing read-only file means refusal
@@ -1087,15 +1181,21 @@ pub fn hand_over(shell: DesktopShell, home: &ShellHome) -> Result<String, String
     let current = read_optional(&file)
         .map_err(|_| shell_edit_error(shell, &tr("the settings file could not be read")))?;
     if current.is_some() && !writable(&file) {
-        return Err(shell_edit_error(shell, &tr("the settings file is read-only")));
+        return Err(shell_edit_error(
+            shell,
+            &tr("the settings file is read-only"),
+        ));
     }
     let edited = match shell {
         DesktopShell::Noctalia => noctalia_disable(current.as_deref()),
         DesktopShell::DankMaterialShell => dms_disable(current.as_deref()),
     };
     let (new_text, previous) = edited.map_err(|e| shell_edit_error(shell, &e.message()))?;
-    let mut after: Vec<Handover> =
-        before.iter().filter(|h| h.desktop_shell() != Some(shell)).cloned().collect();
+    let mut after: Vec<Handover> = before
+        .iter()
+        .filter(|h| h.desktop_shell() != Some(shell))
+        .cloned()
+        .collect();
     after.push(Handover {
         shell: shell.as_str().to_string(),
         file: file.to_string_lossy().into_owned(),
@@ -1117,8 +1217,8 @@ pub fn hand_over(shell: DesktopShell, home: &ShellHome) -> Result<String, String
 }
 
 fn hand_over_done(shell: DesktopShell) -> String {
-    // TRANSLATORS: %1 is the shell name (Noctalia, DankMaterialShell).
     trf(
+        // TRANSLATORS: %1 is the shell name (Noctalia, DankMaterialShell).
         "The wallpaper of %1 is turned off — the background now belongs to Rexon. \
          If the desktop is empty, apply a Rexon wallpaper.",
         &[&shell.label()],
@@ -1129,14 +1229,23 @@ fn hand_over_done(shell: DesktopShell) -> String {
 /// there before Rexon. Only a successful restore removes the note.
 pub fn give_back(shell: DesktopShell, home: &ShellHome) -> Result<String, String> {
     let all = read_handovers(home);
-    let Some(record) = all.iter().find(|h| h.desktop_shell() == Some(shell)).cloned() else {
-        return Err(tr("There is nothing to return: Rexon did not turn off the shell's wallpaper."));
+    let Some(record) = all
+        .iter()
+        .find(|h| h.desktop_shell() == Some(shell))
+        .cloned()
+    else {
+        return Err(tr(
+            "There is nothing to return: Rexon did not turn off the shell's wallpaper.",
+        ));
     };
     let file = PathBuf::from(&record.file);
     let current = read_optional(&file)
         .map_err(|_| shell_edit_error(shell, &tr("the settings file could not be read")))?;
     if current.is_some() && !writable(&file) {
-        return Err(shell_edit_error(shell, &tr("the settings file is read-only")));
+        return Err(shell_edit_error(
+            shell,
+            &tr("the settings file is read-only"),
+        ));
     }
     let restored = match shell {
         DesktopShell::Noctalia => noctalia_restore(current.as_deref(), &record.previous),
@@ -1159,10 +1268,16 @@ pub fn give_back(shell: DesktopShell, home: &ShellHome) -> Result<String, String
             }
         }
     }
-    let rest: Vec<Handover> = all.into_iter().filter(|h| h.desktop_shell() != Some(shell)).collect();
+    let rest: Vec<Handover> = all
+        .into_iter()
+        .filter(|h| h.desktop_shell() != Some(shell))
+        .collect();
     let _ = write_handovers(home, &rest);
-    // TRANSLATORS: %1 is the shell name (Noctalia, DankMaterialShell).
-    Ok(trf("The wallpaper of %1 is back on, with the setting it had before.", &[&shell.label()]))
+    Ok(trf(
+        // TRANSLATORS: %1 is the shell name (Noctalia, DankMaterialShell).
+        "The wallpaper of %1 is back on, with the setting it had before.",
+        &[&shell.label()],
+    ))
 }
 
 // ============================================================================
@@ -1254,7 +1369,11 @@ impl LiveFacts {
 
     /// The core's answer for these observations.
     pub fn detect(&self) -> Option<ShellDetection> {
-        let env: Vec<(&str, &str)> = self.env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        let env: Vec<(&str, &str)> = self
+            .env
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
         detect_shell(&ShellFacts {
             wayland_display: &self.wayland_display,
             runtime_files: &self.runtime_files,
@@ -1270,7 +1389,9 @@ impl LiveFacts {
 fn own_processes() -> Vec<(u32, String)> {
     use std::os::unix::fs::MetadataExt;
     let my_uid = std::fs::metadata("/proc/self").map(|m| m.uid()).ok();
-    let Ok(rd) = std::fs::read_dir("/proc") else { return Vec::new() };
+    let Ok(rd) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
     rd.filter_map(|e| e.ok())
         .filter_map(|e| {
             let pid: u32 = e.file_name().to_str()?.parse().ok()?;
@@ -1382,18 +1503,29 @@ pub fn shell_wallpaper_state(
     let owner = wallpaper_layer_owner(de, session_type, shell, draws);
     let handed_over = shell.filter(|s| read_handover(home, *s).is_some());
     let banner = shell_banner(shell, owner, handed_over);
-    ShellWallpaperState { detection, owner, handed_over, banner }
+    ShellWallpaperState {
+        detection,
+        owner,
+        handed_over,
+        banner,
+    }
 }
 
 /// The same for the live machine: the environment and the session are
 /// recognised the same way the wallpaper engine recognises them.
 pub fn live_shell_wallpaper_state() -> ShellWallpaperState {
     let env = |k: &str| std::env::var(k).unwrap_or_default();
-    let de = crate::wallpaper_engine::detect_de(&env("XDG_CURRENT_DESKTOP"), &env("DESKTOP_SESSION"));
+    let de =
+        crate::wallpaper_engine::detect_de(&env("XDG_CURRENT_DESKTOP"), &env("DESKTOP_SESSION"));
     let session = crate::wallpaper_engine::detect_session_type(
         &env("XDG_SESSION_TYPE"),
         &env("WAYLAND_DISPLAY"),
         &env("DISPLAY"),
     );
-    shell_wallpaper_state(&de, &session, LiveFacts::collect().detect(), &ShellHome::live())
+    shell_wallpaper_state(
+        &de,
+        &session,
+        LiveFacts::collect().detect(),
+        &ShellHome::live(),
+    )
 }

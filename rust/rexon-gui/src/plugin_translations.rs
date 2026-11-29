@@ -82,8 +82,7 @@ pub mod qobject {
 
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut PluginTranslations>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut PluginTranslations>, token: i64, frame: &QByteArray);
     }
 
     impl cxx_qt::Threading for PluginTranslations {}
@@ -151,9 +150,8 @@ fn env_locale() -> String {
 /// A bare string is a `msgid` without a plugin: it has no catalogue, and
 /// the label goes straight through our layer. `null`/empty behave the same.
 fn message_parts(value: &Value) -> (String, String, String, Vec<String>) {
-    let text = |v: Option<&Value>| -> String {
-        v.and_then(Value::as_str).unwrap_or_default().to_string()
-    };
+    let text =
+        |v: Option<&Value>| -> String { v.and_then(Value::as_str).unwrap_or_default().to_string() };
     match value {
         Value::String(s) => (String::new(), s.clone(), String::new(), Vec::new()),
         Value::Object(map) => {
@@ -223,8 +221,7 @@ impl qobject::PluginTranslations {
         // atomic read, and the request goes out once per connection.
         self.as_mut().ensure_requested();
 
-        let (plugin_id, msgid, fallback, arguments) =
-            message_parts(&variant_to_json(value));
+        let (plugin_id, msgid, fallback, arguments) = message_parts(&variant_to_json(value));
         let rust = self.rust();
         QString::from(&plugin_l10n::resolve_with_arguments(
             &rust.catalogs,
@@ -320,8 +317,7 @@ impl qobject::PluginTranslations {
         const FIELD: &str = "plugin_translation_list";
         let token = crate::discover_queries::next_token();
         let payload = pb::PluginTranslationListRequest {}.encode_to_vec();
-        let Ok(bytes) = rexon_core::we_client::request_bytes(token as u64, FIELD, &payload)
-        else {
+        let Ok(bytes) = rexon_core::we_client::request_bytes(token as u64, FIELD, &payload) else {
             debug_assert!(false, "поле {FIELD} неизвестно протоколу");
             return;
         };
@@ -467,7 +463,12 @@ mod tests {
     fn bare_string_goes_as_msgid_without_plugin() {
         assert_eq!(
             message_parts(&json!("Not signed in")),
-            (String::new(), "Not signed in".to_string(), String::new(), Vec::new())
+            (
+                String::new(),
+                "Not signed in".to_string(),
+                String::new(),
+                Vec::new()
+            )
         );
     }
 

@@ -72,7 +72,11 @@ fn emoji_from_author() {
 fn scheme_colors_parse_real_installed() {
     let g = fx();
     let cases = g["parse_colors_real"].as_array().unwrap();
-    assert!(cases.len() >= 30, "мало реальных схем в эталоне: {}", cases.len());
+    assert!(
+        cases.len() >= 30,
+        "мало реальных схем в эталоне: {}",
+        cases.len()
+    );
     let mut six = 0;
     for case in cases {
         let file = s(&case["file"]);
@@ -125,7 +129,14 @@ fn small_theme_thumbnails_are_composed_not_stretched() {
     lp::drop_small_thumbnails(&mut items);
     assert!(items[0].preview_local.is_empty());
     let path = root.to_string_lossy().into_owned();
-    let pic = lp::card_picture(&lp::SampleInput { kind: "gtk", install_path: &path, icon_themes: &[] }, "🎨");
+    let pic = lp::card_picture(
+        &lp::SampleInput {
+            kind: "gtk",
+            install_path: &path,
+            icon_themes: &[],
+        },
+        "🎨",
+    );
     assert_eq!(pic.source, lp::PreviewSource::Sample);
     let images: Vec<_> = pic
         .ops
@@ -139,7 +150,10 @@ fn small_theme_thumbnails_are_composed_not_stretched() {
     assert_eq!(images[0].1, frame, "рамка окна сверху");
     for ((x, y, w, h), _, cover) in &images {
         assert!(!cover, "вписать, а не обрезать");
-        assert!(*w <= 240.0 + 0.5 && *h <= 70.0 + 0.5, "не крупнее двух размеров: {w}×{h}");
+        assert!(
+            *w <= 240.0 + 0.5 && *h <= 70.0 + 0.5,
+            "не крупнее двух размеров: {w}×{h}"
+        );
         assert!(*x >= 0.0 && *y >= 0.0 && x + w <= 300.0 && y + h <= 170.0);
     }
     let _ = std::fs::remove_dir_all(&root);

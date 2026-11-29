@@ -84,7 +84,10 @@ impl Snapshot {
     }
 
     fn put(&mut self, key: &str, value: Option<String>) {
-        if let Some(v) = value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+        if let Some(v) = value
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+        {
             self.values.insert(key.to_string(), v);
         }
     }
@@ -175,7 +178,11 @@ fn kread_path(env: &SaveEnv, path: &str) -> Option<String> {
 
 /// Snapshot of the desktop's current appearance from `env.ctx.de`.
 pub fn snapshot(env: &SaveEnv) -> Snapshot {
-    let mut s = if env.ctx.de == "kde" { snapshot_plasma(env) } else { snapshot_outside(env) };
+    let mut s = if env.ctx.de == "kde" {
+        snapshot_plasma(env)
+    } else {
+        snapshot_outside(env)
+    };
     common_parts(env, &mut s);
     s
 }
@@ -183,7 +190,9 @@ pub fn snapshot(env: &SaveEnv) -> Snapshot {
 /// Plasma: its files; where a key is missing — what Plasma shows by default.
 fn snapshot_plasma(env: &SaveEnv) -> Snapshot {
     let mut s = Snapshot::default();
-    let or = |path: &str, default: &str| Some(kread_path(env, path).unwrap_or_else(|| default.to_string()));
+    let or = |path: &str, default: &str| {
+        Some(kread_path(env, path).unwrap_or_else(|| default.to_string()))
+    };
     s.put(WIDGET_STYLE, or(WIDGET_STYLE, "Breeze"));
     // ⭐ Fix: by default Plasma 6 has "Breeze Light" (`BreezeLight`); it has no
     // `Breeze` scheme, and a theme with that name would not change the colors.
@@ -191,7 +200,10 @@ fn snapshot_plasma(env: &SaveEnv) -> Snapshot {
     s.put(ICONS, or(ICONS, "breeze"));
     s.put(PLASMA_THEME, or(PLASMA_THEME, "default"));
     s.put(CURSORS, or(CURSORS, "breeze_cursors"));
-    s.put(SWITCHER, or("kwinrc/TabBox/LayoutName", "org.kde.breeze.desktop"));
+    s.put(
+        SWITCHER,
+        or("kwinrc/TabBox/LayoutName", "org.kde.breeze.desktop"),
+    );
     s.put(DECO_LIBRARY, or(DECO_LIBRARY, "org.kde.breeze"));
     s.put(DECO_THEME, kread_path(env, DECO_THEME));
     s.put(BORDER_SIZE, kread_path(env, BORDER_SIZE));
@@ -204,10 +216,15 @@ fn snapshot_plasma(env: &SaveEnv) -> Snapshot {
     // Panel layout — Plasma's own script.
     let tool = ["qdbus6", "qdbus"].into_iter().find(|t| env.io.have(t));
     if let Some(tool) = tool {
-        let argv: Vec<String> = [tool, "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.dumpCurrentLayoutJS"]
-            .iter()
-            .map(|a| a.to_string())
-            .collect();
+        let argv: Vec<String> = [
+            tool,
+            "org.kde.plasmashell",
+            "/PlasmaShell",
+            "org.kde.PlasmaShell.dumpCurrentLayoutJS",
+        ]
+        .iter()
+        .map(|a| a.to_string())
+        .collect();
         let (ok, out) = env.io.run(&argv);
         if ok && !out.trim().is_empty() {
             s.layout_js = Some(out);
@@ -218,7 +235,9 @@ fn snapshot_plasma(env: &SaveEnv) -> Snapshot {
     // shows a custom splash only from the theme package itself).
     let engine = env.kread("ksplashrc", "KSplash", "Engine");
     if engine.as_deref() != Some("none") {
-        let theme = env.kread("ksplashrc", "KSplash", "Theme").unwrap_or_else(|| crate::themes::LNF_FALLBACK_PACKAGE.into());
+        let theme = env
+            .kread("ksplashrc", "KSplash", "Theme")
+            .unwrap_or_else(|| crate::themes::LNF_FALLBACK_PACKAGE.into());
         if let Some(dir) = crate::themes::lnf_package_dir(env.io, &env.ctx.home, &theme) {
             let splash = format!("{dir}/contents/splash");
             if env.io.list_dir(&splash).iter().any(|n| n == "Splash.qml") {
@@ -247,9 +266,18 @@ fn snapshot_outside(env: &SaveEnv) -> Snapshot {
     if !deepin {
         let style = Some((env.env)("QT_STYLE_OVERRIDE"))
             .filter(|v| !v.trim().is_empty())
-            .or_else(|| env_file_value(&env.conf("environment.d/rexon-qt-style.conf"), "QT_STYLE_OVERRIDE"))
             .or_else(|| {
-                let bound = format!("{}/{}", crate::themes::DESKTOP_BOUND_ENV_DIR, crate::themes::QT_STYLE_ENV_FILE);
+                env_file_value(
+                    &env.conf("environment.d/rexon-qt-style.conf"),
+                    "QT_STYLE_OVERRIDE",
+                )
+            })
+            .or_else(|| {
+                let bound = format!(
+                    "{}/{}",
+                    crate::themes::DESKTOP_BOUND_ENV_DIR,
+                    crate::themes::QT_STYLE_ENV_FILE
+                );
                 env_file_value(&env.conf(&bound), "QT_STYLE_OVERRIDE")
             })
             .or_else(|| kread_path(env, WIDGET_STYLE))
@@ -283,7 +311,10 @@ fn snapshot_outside(env: &SaveEnv) -> Snapshot {
             env.ctx.wayland,
             &|p| env.io.read(p),
         );
-        let kde_tool = ["kreadconfig6", "kreadconfig5"].into_iter().find(|t| env.io.have(t)).unwrap_or("");
+        let kde_tool = ["kreadconfig6", "kreadconfig5"]
+            .into_iter()
+            .find(|t| env.io.have(t))
+            .unwrap_or("");
         let targets = [
             ("system", FONT_GENERAL),
             ("mono", FONT_FIXED),
@@ -297,11 +328,13 @@ fn snapshot_outside(env: &SaveEnv) -> Snapshot {
                 continue;
             }
             let raw = match crate::qt_settings::font_plan_wm(de, target, wm).primary {
-                crate::qt_settings::FontStore::Cmd(backend) => crate::qt_settings::sound_read_argv(&backend, kde_tool)
-                    .map(|argv| env.io.run(&argv))
-                    .filter(|(ok, _)| *ok)
-                    .map(|(_, out)| out)
-                    .unwrap_or_default(),
+                crate::qt_settings::FontStore::Cmd(backend) => {
+                    crate::qt_settings::sound_read_argv(&backend, kde_tool)
+                        .map(|argv| env.io.run(&argv))
+                        .filter(|(ok, _)| *ok)
+                        .map(|(_, out)| out)
+                        .unwrap_or_default()
+                }
                 // sway: the effective title font — our block, the `font` line of the config or
                 // sway's default, with the style.
                 crate::qt_settings::FontStore::File(crate::qt_settings::FontFile::SwayConf) => {
@@ -309,7 +342,9 @@ fn snapshot_outside(env: &SaveEnv) -> Snapshot {
                 }
                 // Openbox/labwc rc.xml: the user's own, without it the system one that the
                 // manager uses; `<weight>`/`<slant>` go into the style.
-                crate::qt_settings::FontStore::File(file @ crate::qt_settings::FontFile::RcXml { wm }) => {
+                crate::qt_settings::FontStore::File(
+                    file @ crate::qt_settings::FontFile::RcXml { wm },
+                ) => {
                     let (_, text, _) = crate::qt_settings::rc_xml_source(
                         wm,
                         &env.ctx.config_home,
@@ -318,9 +353,11 @@ fn snapshot_outside(env: &SaveEnv) -> Snapshot {
                     );
                     text.map(|t| file.read_spec(&t)).unwrap_or_default()
                 }
-                crate::qt_settings::FontStore::File(file) => {
-                    env.io.read(&env.ctx.cfg(&file.rel_path())).map(|t| file.read_spec(&t)).unwrap_or_default()
-                }
+                crate::qt_settings::FontStore::File(file) => env
+                    .io
+                    .read(&env.ctx.cfg(&file.rel_path()))
+                    .map(|t| file.read_spec(&t))
+                    .unwrap_or_default(),
             };
             s.put(key, kde_font_from_raw(&raw));
         }
@@ -352,7 +389,10 @@ fn common_parts(env: &SaveEnv, s: &mut Snapshot) {
     s.colors_text = if has_color_groups(&kdeglobals) {
         Some(kdeglobals)
     } else {
-        s.scheme_file.as_deref().and_then(|p| env.io.read(p)).filter(|t| has_color_groups(t))
+        s.scheme_file
+            .as_deref()
+            .and_then(|p| env.io.read(p))
+            .filter(|t| has_color_groups(t))
     };
 }
 
@@ -365,7 +405,11 @@ fn env_file_value(text: &str, name: &str) -> Option<String> {
     text.lines()
         .map(str::trim)
         .filter(|l| !l.starts_with('#'))
-        .find_map(|l| l.strip_prefix(name)?.strip_prefix('=').map(|v| v.trim().trim_matches('"').to_string()))
+        .find_map(|l| {
+            l.strip_prefix(name)?
+                .strip_prefix('=')
+                .map(|v| v.trim().trim_matches('"').to_string())
+        })
         .filter(|v| !v.is_empty())
 }
 
@@ -444,14 +488,23 @@ fn part_value(s: &Snapshot, part: LnfPart) -> String {
         LnfPart::WindowDecoration => {
             let theme = s.get(DECO_THEME).unwrap_or("");
             let theme = theme.strip_prefix("__aurorae__svg__").unwrap_or(theme);
-            if theme.is_empty() { s.get(DECO_LIBRARY).unwrap_or("").to_string() } else { theme.to_string() }
+            if theme.is_empty() {
+                s.get(DECO_LIBRARY).unwrap_or("").to_string()
+            } else {
+                theme.to_string()
+            }
         }
         LnfPart::SplashScreen => s.splash_name.clone().unwrap_or_default(),
         LnfPart::TitlebarLayout => s
             .buttons
             .as_ref()
             .map(|(l, r)| {
-                let side = |v: &str| v.chars().filter_map(|c| button_name(c)).collect::<Vec<_>>().join(", ");
+                let side = |v: &str| {
+                    v.chars()
+                        .filter_map(|c| button_name(c))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
                 let (l, r) = (side(l), side(r));
                 match (l.is_empty(), r.is_empty()) {
                     (true, _) => trf("right: %1", &[&r]),
@@ -461,9 +514,17 @@ fn part_value(s: &Snapshot, part: LnfPart) -> String {
             })
             .unwrap_or_default(),
         LnfPart::DesktopLayout => {
-            if s.layout_js.is_some() { tr("panels, widgets and window placement") } else { String::new() }
+            if s.layout_js.is_some() {
+                tr("panels, widgets and window placement")
+            } else {
+                String::new()
+            }
         }
-        _ => part_keys(part).first().and_then(|k| s.get(k)).unwrap_or("").to_string(),
+        _ => part_keys(part)
+            .first()
+            .and_then(|k| s.get(k))
+            .unwrap_or("")
+            .to_string(),
     }
 }
 
@@ -493,10 +554,18 @@ pub fn dialog(de: &str, s: &Snapshot, author: &str) -> SaveDialog {
             SavePartRow {
                 id: part,
                 text: part.label(),
-                value: if enabled { part_value(s, part) } else { String::new() },
+                value: if enabled {
+                    part_value(s, part)
+                } else {
+                    String::new()
+                },
                 enabled,
                 checked: enabled,
-                reason: if enabled { String::new() } else { missing_reason(de, part) },
+                reason: if enabled {
+                    String::new()
+                } else {
+                    missing_reason(de, part)
+                },
             }
         })
         .collect();
@@ -536,7 +605,12 @@ fn trc_cancel() -> String {
 
 /// Why a part has nothing to save.
 fn missing_reason(de: &str, part: LnfPart) -> String {
-    if de == "deepin" && matches!(part, LnfPart::Colors | LnfPart::WidgetStyle | LnfPart::Fonts) {
+    if de == "deepin"
+        && matches!(
+            part,
+            LnfPart::Colors | LnfPart::WidgetStyle | LnfPart::Fonts
+        )
+    {
         return tr("in Deepin this is set by Deepin itself, and Rexon does not carry it over");
     }
     match part {
@@ -580,9 +654,19 @@ pub fn name_problem(io: &dyn LookIo, home: &str, name: &str) -> Option<String> {
             let meta = io
                 .read(&format!("{root}/{dir}/metadata.json"))
                 .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
-            let field = |key: &str| meta.as_ref().and_then(|v| v.pointer(key)).and_then(|n| n.as_str()).map(str::to_string);
-            let (id, their_name) = (field("/KPlugin/Id").unwrap_or_else(|| dir.clone()), field("/KPlugin/Name"));
-            let taken = [dir.as_str(), id.as_str()].iter().any(|i| *i == name || *i == new_id)
+            let field = |key: &str| {
+                meta.as_ref()
+                    .and_then(|v| v.pointer(key))
+                    .and_then(|n| n.as_str())
+                    .map(str::to_string)
+            };
+            let (id, their_name) = (
+                field("/KPlugin/Id").unwrap_or_else(|| dir.clone()),
+                field("/KPlugin/Name"),
+            );
+            let taken = [dir.as_str(), id.as_str()]
+                .iter()
+                .any(|i| *i == name || *i == new_id)
                 || their_name.as_deref() == Some(name);
             if taken {
                 return Some(tr("A global theme with this name or id already exists."));
@@ -646,7 +730,9 @@ fn kconfig_escape(v: &str) -> String {
 fn kconfig_text(entries: &[(&str, &str)]) -> String {
     let mut groups: Vec<(String, Vec<(String, String)>)> = Vec::new();
     for (path, value) in entries {
-        let Some((group, key)) = path.rsplit_once('/') else { continue };
+        let Some((group, key)) = path.rsplit_once('/') else {
+            continue;
+        };
         let header = format!("[{}]", group.replace('/', "]["));
         match groups.iter_mut().find(|(h, _)| *h == header) {
             Some((_, keys)) => keys.push((key.to_string(), value.to_string())),
@@ -698,7 +784,10 @@ pub fn package_files(m: &Manifest, s: &Snapshot, parts: &[LnfPart]) -> Vec<(Stri
         layout_defaults.push(("kwinrc/Windows/BorderlessMaximizedWindows", b));
     }
     if !layout_defaults.is_empty() {
-        files.push(("contents/layouts/defaults".to_string(), kconfig_text(&layout_defaults)));
+        files.push((
+            "contents/layouts/defaults".to_string(),
+            kconfig_text(&layout_defaults),
+        ));
     }
     if let (true, Some(js)) = (on(LnfPart::DesktopLayout), &s.layout_js) {
         files.push((format!("contents/layouts/{LAYOUT_SCRIPT}"), js.clone()));
@@ -711,14 +800,26 @@ pub fn package_files(m: &Manifest, s: &Snapshot, parts: &[LnfPart]) -> Vec<(Stri
 /// Preview tile — a window in the theme's colors (the same drawing as the scheme
 /// tile in "Colors"), `scale` times larger than the preview frame.
 pub fn tile_image(colors_text: &str, scale: u32) -> image::RgbaImage {
-    use crate::local_preview::{scheme_look, scheme_window_sample, DrawOp, PREVIEW_HEIGHT, PREVIEW_WIDTH};
+    use crate::local_preview::{
+        scheme_look, scheme_window_sample, DrawOp, PREVIEW_HEIGHT, PREVIEW_WIDTH,
+    };
     let (w, h) = (PREVIEW_WIDTH as u32 * scale, PREVIEW_HEIGHT as u32 * scale);
     let mut img = image::RgbaImage::new(w, h);
     let k = scale as f64;
     for op in scheme_window_sample(&scheme_look(colors_text)) {
-        if let DrawOp::Fill { rect: (x, y, rw, rh), color } = op {
-            let (x0, y0) = ((x * k).round().max(0.0) as u32, (y * k).round().max(0.0) as u32);
-            let (x1, y1) = (((x + rw) * k).round().min(w as f64) as u32, ((y + rh) * k).round().min(h as f64) as u32);
+        if let DrawOp::Fill {
+            rect: (x, y, rw, rh),
+            color,
+        } = op
+        {
+            let (x0, y0) = (
+                (x * k).round().max(0.0) as u32,
+                (y * k).round().max(0.0) as u32,
+            );
+            let (x1, y1) = (
+                ((x + rw) * k).round().min(w as f64) as u32,
+                ((y + rh) * k).round().min(h as f64) as u32,
+            );
             for py in y0..y1 {
                 for px in x0..x1 {
                     img.put_pixel(px, py, image::Rgba([color.0, color.1, color.2, color.3]));
@@ -739,16 +840,28 @@ pub fn write_previews(dir: &str, source: Option<&str>, colors_text: &str) -> Res
     match source.filter(|s| !s.is_empty()) {
         Some(src) => {
             let img = image::open(src).map_err(|e| trf("Could not read the image: %1", &[&e]))?;
-            img.to_rgb8().save(format!("{previews}/fullscreenpreview.jpg")).map_err(|e| e.to_string())?;
+            img.to_rgb8()
+                .save(format!("{previews}/fullscreenpreview.jpg"))
+                .map_err(|e| e.to_string())?;
             let small = if img.width() > PREVIEW_SMALL_WIDTH {
-                let h = (img.height() as u64 * PREVIEW_SMALL_WIDTH as u64 / img.width().max(1) as u64).max(1) as u32;
-                img.resize_exact(PREVIEW_SMALL_WIDTH, h, image::imageops::FilterType::Lanczos3)
+                let h = (img.height() as u64 * PREVIEW_SMALL_WIDTH as u64
+                    / img.width().max(1) as u64)
+                    .max(1) as u32;
+                img.resize_exact(
+                    PREVIEW_SMALL_WIDTH,
+                    h,
+                    image::imageops::FilterType::Lanczos3,
+                )
             } else {
                 img
             };
-            small.save(format!("{previews}/preview.png")).map_err(|e| e.to_string())
+            small
+                .save(format!("{previews}/preview.png"))
+                .map_err(|e| e.to_string())
         }
-        None => tile_image(colors_text, 2).save(format!("{previews}/preview.png")).map_err(|e| e.to_string()),
+        None => tile_image(colors_text, 2)
+            .save(format!("{previews}/preview.png"))
+            .map_err(|e| e.to_string()),
     }
 }
 
@@ -793,7 +906,12 @@ pub struct SaveResult {
 
 /// A part by its name from the window — the same name as [`SavePartRow::id`].
 pub fn part_by_id(id: &str) -> Option<LnfPart> {
-    LnfPart::ALL.into_iter().find(|p| serde_json::to_value(p).ok().and_then(|v| v.as_str().map(|s| s == id)) == Some(true))
+    LnfPart::ALL.into_iter().find(|p| {
+        serde_json::to_value(p)
+            .ok()
+            .and_then(|v| v.as_str().map(|s| s == id))
+            == Some(true)
+    })
 }
 
 /// The person's name for the "Author" field: the account's full name
@@ -817,7 +935,11 @@ fn live_env_get(name: &str) -> String {
 /// The window for this machine and desktop.
 pub fn live_dialog() -> SaveDialog {
     let io = crate::animations::SystemIo;
-    let env = SaveEnv { io: &io, ctx: LookCtx::from_env(), env: &live_env_get };
+    let env = SaveEnv {
+        io: &io,
+        ctx: LookCtx::from_env(),
+        env: &live_env_get,
+    };
     let s = snapshot(&env);
     let user = live_env_get("USER");
     let author = author_from_passwd(&io.read("/etc/passwd").unwrap_or_default(), &user);
@@ -832,12 +954,21 @@ pub fn live_name_problem(name: &str) -> String {
 /// Tile for the window (before a screenshot is chosen): a PNG in the cache, its path.
 pub fn live_tile() -> Result<String, String> {
     let io = crate::animations::SystemIo;
-    let env = SaveEnv { io: &io, ctx: LookCtx::from_env(), env: &live_env_get };
+    let env = SaveEnv {
+        io: &io,
+        ctx: LookCtx::from_env(),
+        env: &live_env_get,
+    };
     let s = snapshot(&env);
-    let cache = crate::utils::cache_home(std::env::var("XDG_CACHE_HOME").ok().as_deref(), &env.ctx.home);
+    let cache = crate::utils::cache_home(
+        std::env::var("XDG_CACHE_HOME").ok().as_deref(),
+        &env.ctx.home,
+    );
     let path = format!("{cache}/rexon/global-save-tile.png");
     std::fs::create_dir_all(format!("{cache}/rexon")).map_err(|e| e.to_string())?;
-    tile_image(s.colors_text.as_deref().unwrap_or(""), 2).save(&path).map_err(|e| e.to_string())?;
+    tile_image(s.colors_text.as_deref().unwrap_or(""), 2)
+        .save(&path)
+        .map_err(|e| e.to_string())?;
     Ok(path)
 }
 
@@ -845,17 +976,34 @@ pub fn live_tile() -> Result<String, String> {
 pub fn live_save(json: &str) -> SaveResult {
     let req: SaveRequest = match serde_json::from_str(json) {
         Ok(r) => r,
-        Err(e) => return SaveResult { message: e.to_string(), ..Default::default() },
+        Err(e) => {
+            return SaveResult {
+                message: e.to_string(),
+                ..Default::default()
+            }
+        }
     };
     let io = crate::animations::SystemIo;
-    let env = SaveEnv { io: &io, ctx: LookCtx::from_env(), env: &live_env_get };
-    let fail = |message: String| SaveResult { message, ..Default::default() };
+    let env = SaveEnv {
+        io: &io,
+        ctx: LookCtx::from_env(),
+        env: &live_env_get,
+    };
+    let fail = |message: String| SaveResult {
+        message,
+        ..Default::default()
+    };
     let name = req.name.trim().to_string();
     if let Some(why) = name_problem(&io, &env.ctx.home, &name) {
         return fail(why);
     }
     let s = snapshot(&env);
-    let parts: Vec<LnfPart> = req.parts.iter().filter_map(|id| part_by_id(id)).filter(|p| parts_for(&env.ctx.de).contains(p) && s.has(*p)).collect();
+    let parts: Vec<LnfPart> = req
+        .parts
+        .iter()
+        .filter_map(|id| part_by_id(id))
+        .filter(|p| parts_for(&env.ctx.de).contains(p) && s.has(*p))
+        .collect();
     if parts.is_empty() {
         return fail(tr("Nothing to save: no part of the appearance is checked."));
     }
@@ -864,7 +1012,10 @@ pub fn live_save(json: &str) -> SaveResult {
         id: id.clone(),
         name: name.clone(),
         author: req.author.trim().to_string(),
-        description: trf("Saved from the current look of %1", &[&crate::screenshots::display_name(&env.ctx.de)]),
+        description: trf(
+            "Saved from the current look of %1",
+            &[&crate::screenshots::display_name(&env.ctx.de)],
+        ),
     };
     let dir = package_dir(&env.ctx.home, &id);
     let result = (|| -> Result<(), String> {
@@ -879,15 +1030,30 @@ pub fn live_save(json: &str) -> SaveResult {
             }
         }
         if let (true, Some(splash)) = (parts.contains(&LnfPart::SplashScreen), &s.splash_dir) {
-            copy_dir(std::path::Path::new(splash), std::path::Path::new(&format!("{dir}/contents/splash")))
-                .map_err(|e| e.to_string())?;
+            copy_dir(
+                std::path::Path::new(splash),
+                std::path::Path::new(&format!("{dir}/contents/splash")),
+            )
+            .map_err(|e| e.to_string())?;
         }
-        write_previews(&dir, Some(req.preview.as_str()).filter(|p| !p.is_empty()), s.colors_text.as_deref().unwrap_or(""))
+        write_previews(
+            &dir,
+            Some(req.preview.as_str()).filter(|p| !p.is_empty()),
+            s.colors_text.as_deref().unwrap_or(""),
+        )
     })();
     match result {
         Ok(()) => {
-            crate::log_info!("theme", "глобальная тема сохранена из текущего оформления: {dir}");
-            SaveResult { ok: true, message: trf("Global theme “%1” saved.", &[&name]), id, path: dir }
+            crate::log_info!(
+                "theme",
+                "глобальная тема сохранена из текущего оформления: {dir}"
+            );
+            SaveResult {
+                ok: true,
+                message: trf("Global theme “%1” saved.", &[&name]),
+                id,
+                path: dir,
+            }
         }
         Err(e) => {
             // A half-written package is not needed in the grid.
@@ -932,7 +1098,10 @@ fn portal_screenshot() -> Result<String, String> {
     let token = format!(
         "rexon{}_{}",
         std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0)
     );
     let path = format!("/org/freedesktop/portal/desktop/request/{sender}/{token}");
     let rule = zbus::MatchRule::builder()
@@ -942,7 +1111,8 @@ fn portal_screenshot() -> Result<String, String> {
         .and_then(|b| b.path(path.as_str()))
         .map_err(|e| e.to_string())?
         .build();
-    let responses = zbus::blocking::MessageIterator::for_match_rule(rule, &conn, Some(4)).map_err(|e| e.to_string())?;
+    let responses = zbus::blocking::MessageIterator::for_match_rule(rule, &conn, Some(4))
+        .map_err(|e| e.to_string())?;
     let mut opts: HashMap<&str, Value> = HashMap::new();
     opts.insert("handle_token", Value::from(token.as_str()));
     opts.insert("interactive", Value::from(true));
@@ -956,7 +1126,8 @@ fn portal_screenshot() -> Result<String, String> {
     .map_err(|e| e.to_string())?;
     for msg in responses {
         let msg = msg.map_err(|e| e.to_string())?;
-        let (code, results): (u32, HashMap<String, OwnedValue>) = msg.body().deserialize().map_err(|e| e.to_string())?;
+        let (code, results): (u32, HashMap<String, OwnedValue>) =
+            msg.body().deserialize().map_err(|e| e.to_string())?;
         if code != 0 {
             return Err(String::new());
         }
@@ -986,13 +1157,19 @@ pub fn live_screenshot() -> Result<String, String> {
     match portal_screenshot() {
         Ok(p) => return Ok(p),
         Err(e) if e.is_empty() => return Err(e),
-        Err(e) => crate::log_info!("theme", "снимок через портал не вышел ({e}), берём программу снимков"),
+        Err(e) => crate::log_info!(
+            "theme",
+            "снимок через портал не вышел ({e}), берём программу снимков"
+        ),
     }
     // Without the portal no choice dialog will appear: we give time to minimize
     // Rexon, otherwise it would be in the screenshot itself.
     std::thread::sleep(std::time::Duration::from_secs(SHOT_DELAY_SECS));
     let home = live_env_get("HOME");
-    let dir = format!("{}/rexon", crate::utils::cache_home(std::env::var("XDG_CACHE_HOME").ok().as_deref(), &home));
+    let dir = format!(
+        "{}/rexon",
+        crate::utils::cache_home(std::env::var("XDG_CACHE_HOME").ok().as_deref(), &home)
+    );
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = format!("{dir}/global-save_auto.png");
     let _ = std::fs::remove_file(&path);
@@ -1005,7 +1182,11 @@ pub fn live_screenshot() -> Result<String, String> {
     if ok && std::path::Path::new(&path).is_file() {
         Ok(path)
     } else {
-        Err(if out.trim().is_empty() { tr("The screenshot was not saved.") } else { out.trim().to_string() })
+        Err(if out.trim().is_empty() {
+            tr("The screenshot was not saved.")
+        } else {
+            out.trim().to_string()
+        })
     }
 }
 
@@ -1036,7 +1217,9 @@ mod tests {
             self.files.borrow().get(path).cloned()
         }
         fn write(&self, path: &str, text: &str) -> bool {
-            self.files.borrow_mut().insert(path.to_string(), text.to_string());
+            self.files
+                .borrow_mut()
+                .insert(path.to_string(), text.to_string());
             true
         }
         fn list_dir(&self, path: &str) -> Vec<String> {
@@ -1045,7 +1228,10 @@ mod tests {
                 .files
                 .borrow()
                 .keys()
-                .filter_map(|k| k.strip_prefix(&prefix).map(|r| r.split('/').next().unwrap_or("").to_string()))
+                .filter_map(|k| {
+                    k.strip_prefix(&prefix)
+                        .map(|r| r.split('/').next().unwrap_or("").to_string())
+                })
                 .collect();
             out.sort();
             out.dedup();
@@ -1065,9 +1251,13 @@ mod tests {
 
     #[test]
     fn plasma_snapshot_with_fonts_decoration_and_layout() {
-        let mut io = Fake { tools: vec!["qdbus6"], ..Default::default() };
+        let mut io = Fake {
+            tools: vec!["qdbus6"],
+            ..Default::default()
+        };
         io.answers.insert(
-            "qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.dumpCurrentLayoutJS".into(),
+            "qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.dumpCurrentLayoutJS"
+                .into(),
             "var panel = new Panel\n".into(),
         );
         let f = &io.files;
@@ -1079,27 +1269,56 @@ mod tests {
             "/h/.config/kwinrc".into(),
             "[org.kde.kdecoration2]\nlibrary=org.kde.kwin.aurorae\ntheme=__aurorae__svg__Sweet\nButtonsOnLeft=M\nButtonsOnRight=IAX\n".into(),
         );
-        f.borrow_mut().insert("/usr/share/color-schemes/BreezeDark.colors".into(), "[Colors:Window]\n".into());
-        let env = SaveEnv { io: &io, ctx: ctx("kde"), env: &no_env };
+        f.borrow_mut().insert(
+            "/usr/share/color-schemes/BreezeDark.colors".into(),
+            "[Colors:Window]\n".into(),
+        );
+        let env = SaveEnv {
+            io: &io,
+            ctx: ctx("kde"),
+            env: &no_env,
+        };
         let s = snapshot(&env);
         assert_eq!(s.get(COLORS), Some("BreezeDark"));
         // What is missing from the files — what Plasma shows by default.
         assert_eq!(s.get(WIDGET_STYLE), Some("Breeze"));
         assert_eq!(s.get(CURSORS), Some("breeze_cursors"));
-        assert_eq!(s.get(FONT_TITLE).map(|f| f.starts_with("Noto Sans,12")), Some(true));
+        assert_eq!(
+            s.get(FONT_TITLE).map(|f| f.starts_with("Noto Sans,12")),
+            Some(true)
+        );
         assert_eq!(s.buttons, Some(("M".into(), "IAX".into())));
-        assert_eq!(s.scheme_file.as_deref(), Some("/usr/share/color-schemes/BreezeDark.colors"));
+        assert_eq!(
+            s.scheme_file.as_deref(),
+            Some("/usr/share/color-schemes/BreezeDark.colors")
+        );
         assert!(s.layout_js.is_some());
 
-        let m = Manifest { id: "Моя".into(), name: "Моя".into(), author: "Wehrwolfmann".into(), description: String::new() };
-        let files: HashMap<String, String> = package_files(&m, &s, parts_for("kde")).into_iter().collect();
+        let m = Manifest {
+            id: "Моя".into(),
+            name: "Моя".into(),
+            author: "Wehrwolfmann".into(),
+            description: String::new(),
+        };
+        let files: HashMap<String, String> = package_files(&m, &s, parts_for("kde"))
+            .into_iter()
+            .collect();
         let d = &files["contents/defaults"];
         // Fonts in [General], the title in [WM].
-        assert!(d.contains("[kdeglobals][General]\nColorScheme=BreezeDark\nfont=Noto Sans,11"), "{d}");
-        assert!(d.contains("[kdeglobals][WM]\nactiveFont=Noto Sans,12"), "{d}");
+        assert!(
+            d.contains("[kdeglobals][General]\nColorScheme=BreezeDark\nfont=Noto Sans,11"),
+            "{d}"
+        );
+        assert!(
+            d.contains("[kdeglobals][WM]\nactiveFont=Noto Sans,12"),
+            "{d}"
+        );
         assert!(d.contains("[kwinrc][org.kde.kdecoration2]\nlibrary=org.kde.kwin.aurorae\ntheme=__aurorae__svg__Sweet"));
         assert!(d.contains("[kwinrc][WindowSwitcher]\nLayoutName=org.kde.breeze.desktop"));
-        assert_eq!(files["contents/layouts/defaults"], "[kwinrc][org.kde.kdecoration2]\nButtonsOnLeft=M\nButtonsOnRight=IAX\n");
+        assert_eq!(
+            files["contents/layouts/defaults"],
+            "[kwinrc][org.kde.kdecoration2]\nButtonsOnLeft=M\nButtonsOnRight=IAX\n"
+        );
         assert!(files.contains_key(&format!("contents/layouts/{LAYOUT_SCRIPT}")));
         let meta: serde_json::Value = serde_json::from_str(&files["metadata.json"]).unwrap();
         assert_eq!(meta["KPlugin"]["Id"], "Моя");
@@ -1119,43 +1338,86 @@ mod tests {
         s.put(FONT_GENERAL, kde_font_from_raw("'Cantarell 11'"));
         s.put(FONT_TITLE, kde_font_from_raw("Cantarell Bold 11"));
         s.buttons = Some(("X".into(), "IA".into()));
-        let m = Manifest { id: "t".into(), name: "t".into(), ..Default::default() };
+        let m = Manifest {
+            id: "t".into(),
+            name: "t".into(),
+            ..Default::default()
+        };
         for (rel, text) in package_files(&m, &s, parts_for("mate")) {
             io.write(&format!("/p/t/{rel}"), &text);
         }
         let c = crate::themes::lnf_contents(&io, "/p/t");
-        for part in [LnfPart::Colors, LnfPart::WidgetStyle, LnfPart::Icons, LnfPart::Cursors, LnfPart::Fonts, LnfPart::TitlebarLayout] {
+        for part in [
+            LnfPart::Colors,
+            LnfPart::WidgetStyle,
+            LnfPart::Icons,
+            LnfPart::Cursors,
+            LnfPart::Fonts,
+            LnfPart::TitlebarLayout,
+        ] {
             assert!(c.has(part), "{part:?}: {:?}", c.parts);
         }
         assert_eq!(c.values.get(COLORS).map(String::as_str), Some("Nordic"));
-        assert_eq!(c.values.get(FONT_GENERAL).map(String::as_str), Some("Cantarell,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"));
+        assert_eq!(
+            c.values.get(FONT_GENERAL).map(String::as_str),
+            Some("Cantarell,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1")
+        );
         assert_eq!(c.layout.buttons, Some(("X".into(), "IA".into())));
         // Title bar buttons are not the panel layout: the tile has no mark.
         assert!(!c.layout.desktop);
         // Outside Plasma all saved parts are carried over.
         for part in &c.parts {
             if !part.is_layout() || *part == LnfPart::TitlebarLayout {
-                assert_eq!(crate::themes::lnf_part_outside(*part, &c, "xfce"), None, "{part:?}");
+                assert_eq!(
+                    crate::themes::lnf_part_outside(*part, &c, "xfce"),
+                    None,
+                    "{part:?}"
+                );
             }
         }
     }
 
     #[test]
     fn outside_plasma_fonts_and_style_from_native_places() {
-        let mut io = Fake { tools: vec!["gsettings"], ..Default::default() };
-        io.answers.insert("gsettings get org.mate.interface font-name".into(), "'Ubuntu 11'\n".into());
-        io.answers.insert("gsettings get org.mate.interface monospace-font-name".into(), "'Ubuntu Mono 13'\n".into());
-        io.files.borrow_mut().insert("/h/.config/qt6ct/qt6ct.conf".into(), "[Appearance]\nstyle=Fusion\n".into());
-        let env = SaveEnv { io: &io, ctx: ctx("mate"), env: &no_env };
+        let mut io = Fake {
+            tools: vec!["gsettings"],
+            ..Default::default()
+        };
+        io.answers.insert(
+            "gsettings get org.mate.interface font-name".into(),
+            "'Ubuntu 11'\n".into(),
+        );
+        io.answers.insert(
+            "gsettings get org.mate.interface monospace-font-name".into(),
+            "'Ubuntu Mono 13'\n".into(),
+        );
+        io.files.borrow_mut().insert(
+            "/h/.config/qt6ct/qt6ct.conf".into(),
+            "[Appearance]\nstyle=Fusion\n".into(),
+        );
+        let env = SaveEnv {
+            io: &io,
+            ctx: ctx("mate"),
+            env: &no_env,
+        };
         let s = snapshot(&env);
         assert_eq!(s.get(WIDGET_STYLE), Some("Fusion"));
-        assert_eq!(s.get(FONT_GENERAL), Some("Ubuntu,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"));
-        assert_eq!(s.get(FONT_FIXED), Some("Ubuntu Mono,13,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"));
+        assert_eq!(
+            s.get(FONT_GENERAL),
+            Some("Ubuntu,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1")
+        );
+        assert_eq!(
+            s.get(FONT_FIXED),
+            Some("Ubuntu Mono,13,-1,5,400,0,0,0,0,0,0,0,0,0,0,1")
+        );
         // No scheme — colors are not saved, the window says why.
         let d = dialog("mate", &s, "Wehrwolfmann");
         let colors = d.parts.iter().find(|p| p.id == LnfPart::Colors).unwrap();
         assert!(!colors.enabled && !colors.reason.is_empty());
-        assert!(d.parts.iter().all(|p| !matches!(p.id, LnfPart::PlasmaTheme | LnfPart::DesktopLayout)));
+        assert!(d
+            .parts
+            .iter()
+            .all(|p| !matches!(p.id, LnfPart::PlasmaTheme | LnfPart::DesktopLayout)));
     }
 
     /// MATE: the menu, toolbar and small fonts — from our block in gtk.css, with the
@@ -1165,33 +1427,108 @@ mod tests {
     #[test]
     fn outside_plasma_menu_panel_and_small_fonts_with_style() {
         use crate::qt_settings::{FontFace, FontFile};
-        let mut io = Fake { tools: vec!["gsettings"], ..Default::default() };
-        io.answers.insert("gsettings get org.mate.interface font-name".into(), "'DejaVu Sans Bold 10'\n".into());
-        let menu = FontFile::GtkCss { version: "3.0".into(), target: "menu".into() };
-        let toolbar = FontFile::GtkCss { version: "3.0".into(), target: "toolbar".into() };
-        let css = menu.try_new_text_face(None, "Noto Sans", 9, FontFace { weight: 700, italic: true }).unwrap();
-        let css = toolbar.try_new_text_face(Some(&css), "Inter", 10, FontFace { weight: 400, italic: false }).unwrap();
+        let mut io = Fake {
+            tools: vec!["gsettings"],
+            ..Default::default()
+        };
+        io.answers.insert(
+            "gsettings get org.mate.interface font-name".into(),
+            "'DejaVu Sans Bold 10'\n".into(),
+        );
+        let menu = FontFile::GtkCss {
+            version: "3.0".into(),
+            target: "menu".into(),
+        };
+        let toolbar = FontFile::GtkCss {
+            version: "3.0".into(),
+            target: "toolbar".into(),
+        };
+        let css = menu
+            .try_new_text_face(
+                None,
+                "Noto Sans",
+                9,
+                FontFace {
+                    weight: 700,
+                    italic: true,
+                },
+            )
+            .unwrap();
+        let css = toolbar
+            .try_new_text_face(
+                Some(&css),
+                "Inter",
+                10,
+                FontFace {
+                    weight: 400,
+                    italic: false,
+                },
+            )
+            .unwrap();
         // A marker from an earlier version: without the style field.
-        let css = css.replace("/* <<< Rexon: fonts */", "/* rexon:font small 8 Cantarell */\n/* <<< Rexon: fonts */");
-        io.files.borrow_mut().insert("/h/.config/gtk-3.0/gtk.css".into(), css);
-        let env = SaveEnv { io: &io, ctx: ctx("mate"), env: &no_env };
+        let css = css.replace(
+            "/* <<< Rexon: fonts */",
+            "/* rexon:font small 8 Cantarell */\n/* <<< Rexon: fonts */",
+        );
+        io.files
+            .borrow_mut()
+            .insert("/h/.config/gtk-3.0/gtk.css".into(), css);
+        let env = SaveEnv {
+            io: &io,
+            ctx: ctx("mate"),
+            env: &no_env,
+        };
         let s = snapshot(&env);
-        assert_eq!(s.get(FONT_KEYS[4]), Some("Noto Sans,9,-1,5,700,1,0,0,0,0,0,0,0,0,0,1"));
-        assert_eq!(s.get(FONT_KEYS[3]), Some("Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"));
-        assert_eq!(s.get(FONT_KEYS[2]), Some("Cantarell,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"));
+        assert_eq!(
+            s.get(FONT_KEYS[4]),
+            Some("Noto Sans,9,-1,5,700,1,0,0,0,0,0,0,0,0,0,1")
+        );
+        assert_eq!(
+            s.get(FONT_KEYS[3]),
+            Some("Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1")
+        );
+        assert_eq!(
+            s.get(FONT_KEYS[2]),
+            Some("Cantarell,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1")
+        );
         let d = dialog("mate", &s, "Wehrwolfmann");
         let fonts = d.parts.iter().find(|p| p.id == LnfPart::Fonts).unwrap();
         assert_eq!(fonts.value, "DejaVu Sans Bold 10");
-        let m = Manifest { id: "t".into(), name: "t".into(), ..Default::default() };
-        let files: HashMap<String, String> = package_files(&m, &s, parts_for("mate")).into_iter().collect();
+        let m = Manifest {
+            id: "t".into(),
+            name: "t".into(),
+            ..Default::default()
+        };
+        let files: HashMap<String, String> = package_files(&m, &s, parts_for("mate"))
+            .into_iter()
+            .collect();
         let defaults = &files["contents/defaults"];
-        assert!(defaults.contains("menuFont=Noto Sans,9,-1,5,700,1,0,0,0,0,0,0,0,0,0,1"), "{defaults}");
-        assert!(defaults.contains("toolBarFont=Inter,10,-1,5,400,0,"), "{defaults}");
-        assert!(defaults.contains("smallestReadableFont=Cantarell,8,-1,5,400,0,"), "{defaults}");
+        assert!(
+            defaults.contains("menuFont=Noto Sans,9,-1,5,700,1,0,0,0,0,0,0,0,0,0,1"),
+            "{defaults}"
+        );
+        assert!(
+            defaults.contains("toolBarFont=Inter,10,-1,5,400,0,"),
+            "{defaults}"
+        );
+        assert!(
+            defaults.contains("smallestReadableFont=Cantarell,8,-1,5,400,0,"),
+            "{defaults}"
+        );
         // Not set — they do not get into the package.
-        let mut bare = Fake { tools: vec!["gsettings"], ..Default::default() };
-        bare.answers.insert("gsettings get org.mate.interface font-name".into(), "'Ubuntu 11'\n".into());
-        let s = snapshot(&SaveEnv { io: &bare, ctx: ctx("mate"), env: &no_env });
+        let mut bare = Fake {
+            tools: vec!["gsettings"],
+            ..Default::default()
+        };
+        bare.answers.insert(
+            "gsettings get org.mate.interface font-name".into(),
+            "'Ubuntu 11'\n".into(),
+        );
+        let s = snapshot(&SaveEnv {
+            io: &bare,
+            ctx: ctx("mate"),
+            env: &no_env,
+        });
         assert!(FONT_KEYS[2..5].iter().all(|k| s.get(k).is_none()));
     }
 
@@ -1201,7 +1538,9 @@ mod tests {
         plan.steps
             .iter()
             .filter_map(|st| match st {
-                A::Primary(c) | A::BestEffort(c) | A::IfOk(c) | A::IfNotOk(c) => Some(c.argv.join(" ")),
+                A::Primary(c) | A::BestEffort(c) | A::IfOk(c) | A::IfNotOk(c) => {
+                    Some(c.argv.join(" "))
+                }
                 _ => None,
             })
             .collect()
@@ -1210,18 +1549,47 @@ mod tests {
     /// A MATE snapshot with a bold title, an italic interface and a semi-bold
     /// monospace → theme package → theme contents.
     fn mate_faces_theme() -> crate::themes::LnfContents {
-        let mut io = Fake { tools: vec!["gsettings"], ..Default::default() };
-        io.answers.insert("gsettings get org.mate.interface font-name".into(), "'Sans Italic 10'\n".into());
-        io.answers.insert("gsettings get org.mate.interface monospace-font-name".into(), "'Mono Semi-Bold 11'\n".into());
-        io.answers.insert("gsettings get org.mate.Marco.general titlebar-font".into(), "'Sans Bold 10'\n".into());
-        let env = SaveEnv { io: &io, ctx: ctx("mate"), env: &no_env };
+        let mut io = Fake {
+            tools: vec!["gsettings"],
+            ..Default::default()
+        };
+        io.answers.insert(
+            "gsettings get org.mate.interface font-name".into(),
+            "'Sans Italic 10'\n".into(),
+        );
+        io.answers.insert(
+            "gsettings get org.mate.interface monospace-font-name".into(),
+            "'Mono Semi-Bold 11'\n".into(),
+        );
+        io.answers.insert(
+            "gsettings get org.mate.Marco.general titlebar-font".into(),
+            "'Sans Bold 10'\n".into(),
+        );
+        let env = SaveEnv {
+            io: &io,
+            ctx: ctx("mate"),
+            env: &no_env,
+        };
         let s = snapshot(&env);
         // The style is in the QFont fields (weight, slant), the family is clean.
-        assert_eq!(s.get(FONT_TITLE), Some("Sans,10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1"));
-        assert_eq!(s.get(FONT_GENERAL), Some("Sans,10,-1,5,400,1,0,0,0,0,0,0,0,0,0,1"));
-        assert_eq!(s.get(FONT_FIXED), Some("Mono,11,-1,5,600,0,0,0,0,0,0,0,0,0,0,1"));
+        assert_eq!(
+            s.get(FONT_TITLE),
+            Some("Sans,10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1")
+        );
+        assert_eq!(
+            s.get(FONT_GENERAL),
+            Some("Sans,10,-1,5,400,1,0,0,0,0,0,0,0,0,0,1")
+        );
+        assert_eq!(
+            s.get(FONT_FIXED),
+            Some("Mono,11,-1,5,600,0,0,0,0,0,0,0,0,0,0,1")
+        );
         let out = Fake::default();
-        let m = Manifest { id: "t".into(), name: "t".into(), ..Default::default() };
+        let m = Manifest {
+            id: "t".into(),
+            name: "t".into(),
+            ..Default::default()
+        };
         for (rel, text) in package_files(&m, &s, parts_for("mate")) {
             out.write(&format!("/p/t/{rel}"), &text);
         }
@@ -1230,7 +1598,11 @@ mod tests {
 
     fn fonts_press(contents: crate::themes::LnfContents) -> crate::themes::GlobalPress {
         crate::themes::GlobalPress {
-            choice: crate::themes::GlobalChoice { appearance: true, layout: false, parts: Some(LnfPart::Fonts.bit()) },
+            choice: crate::themes::GlobalChoice {
+                appearance: true,
+                layout: false,
+                parts: Some(LnfPart::Fonts.bit()),
+            },
             contents,
             ..Default::default()
         }
@@ -1240,7 +1612,9 @@ mod tests {
     /// accidentally riding inside the family name.
     #[test]
     fn fonts_with_style_mate_theme_mate() {
-        let g = crate::themes::apply_global_choice_plan("t", &fonts_press(mate_faces_theme()), "mate").unwrap();
+        let g =
+            crate::themes::apply_global_choice_plan("t", &fonts_press(mate_faces_theme()), "mate")
+                .unwrap();
         let argvs = plan_argvs(&g.plan);
         for want in [
             "gsettings set org.mate.Marco.general titlebar-font Sans Bold 10",
@@ -1264,11 +1638,23 @@ mod tests {
         let g = crate::themes::apply_global_choice_plan("t", &fonts_press(c), "kde").unwrap();
         let argvs = plan_argvs(&g.plan);
         for (key, value) in [
-            ("--group WM --key activeFont ", "Sans,10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1"),
-            ("--group General --key font ", "Sans,10,-1,5,400,1,0,0,0,0,0,0,0,0,0,1"),
-            ("--group General --key fixed ", "Mono,11,-1,5,600,0,0,0,0,0,0,0,0,0,0,1"),
+            (
+                "--group WM --key activeFont ",
+                "Sans,10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1",
+            ),
+            (
+                "--group General --key font ",
+                "Sans,10,-1,5,400,1,0,0,0,0,0,0,0,0,0,1",
+            ),
+            (
+                "--group General --key fixed ",
+                "Mono,11,-1,5,600,0,0,0,0,0,0,0,0,0,0,1",
+            ),
         ] {
-            assert!(argvs.iter().any(|a| a.contains(key) && a.ends_with(value)), "{key}{value}: {argvs:#?}");
+            assert!(
+                argvs.iter().any(|a| a.contains(key) && a.ends_with(value)),
+                "{key}{value}: {argvs:#?}"
+            );
         }
     }
 
@@ -1281,35 +1667,71 @@ mod tests {
             "/etc/xdg/labwc/rc.xml",
             "<labwc_config>\n  <theme>\n    <font place=\"ActiveWindow\">\n      <name>Inter</name>\n      <size>9</size>\n      <weight>semibold</weight>\n      <slant>italic</slant>\n    </font>\n  </theme>\n</labwc_config>\n",
         );
-        let s = snapshot(&SaveEnv { io: &io, ctx: ctx("labwc"), env: &no_env });
-        assert_eq!(s.get(FONT_TITLE), Some("Inter,9,-1,5,600,1,0,0,0,0,0,0,0,0,0,1"));
+        let s = snapshot(&SaveEnv {
+            io: &io,
+            ctx: ctx("labwc"),
+            env: &no_env,
+        });
+        assert_eq!(
+            s.get(FONT_TITLE),
+            Some("Inter,9,-1,5,600,1,0,0,0,0,0,0,0,0,0,1")
+        );
 
         let io = Fake::default();
         io.write("/h/.config/sway/config", "font pango:Noto Sans Bold 11\n");
-        let s = snapshot(&SaveEnv { io: &io, ctx: ctx("sway"), env: &no_env });
-        assert_eq!(s.get(FONT_TITLE), Some("Noto Sans,11,-1,5,700,0,0,0,0,0,0,0,0,0,0,1"));
+        let s = snapshot(&SaveEnv {
+            io: &io,
+            ctx: ctx("sway"),
+            env: &no_env,
+        });
+        assert_eq!(
+            s.get(FONT_TITLE),
+            Some("Noto Sans,11,-1,5,700,0,0,0,0,0,0,0,0,0,0,1")
+        );
     }
 
     /// A Plasma theme with a style (Qt 6 and the old Qt 5 entry) → XFCE.
     #[test]
     fn fonts_with_style_plasma_theme_xfce() {
         let mut c = crate::themes::LnfContents::default();
-        c.values.insert(FONT_TITLE.into(), "Noto Sans,11,-1,5,600,1,0,0,0,0,0,0,0,0,0,1".into());
-        c.values.insert(FONT_GENERAL.into(), "Noto Sans,10,-1,5,75,0,0,0,0,0".into());
+        c.values.insert(
+            FONT_TITLE.into(),
+            "Noto Sans,11,-1,5,600,1,0,0,0,0,0,0,0,0,0,1".into(),
+        );
+        c.values
+            .insert(FONT_GENERAL.into(), "Noto Sans,10,-1,5,75,0,0,0,0,0".into());
         c.parts.push(LnfPart::Fonts);
         let g = crate::themes::apply_global_choice_plan("t", &fonts_press(c), "xfce").unwrap();
         let argvs = plan_argvs(&g.plan);
-        assert!(argvs.iter().any(|a| a.ends_with("/general/title_font -n -t string -s Noto Sans Semi-Bold Italic 11")), "{argvs:#?}");
-        assert!(argvs.iter().any(|a| a.ends_with("/Gtk/FontName -n -t string -s Noto Sans Bold 10")), "{argvs:#?}");
+        assert!(
+            argvs.iter().any(|a| a
+                .ends_with("/general/title_font -n -t string -s Noto Sans Semi-Bold Italic 11")),
+            "{argvs:#?}"
+        );
+        assert!(
+            argvs
+                .iter()
+                .any(|a| a.ends_with("/Gtk/FontName -n -t string -s Noto Sans Bold 10")),
+            "{argvs:#?}"
+        );
     }
 
     #[test]
     fn name_like_plasma() {
         let io = Fake::default();
-        io.write("/h/.local/share/plasma/look-and-feel/org.x/metadata.json", r#"{"KPlugin":{"Name":"Тёмная"}}"#);
+        io.write(
+            "/h/.local/share/plasma/look-and-feel/org.x/metadata.json",
+            r#"{"KPlugin":{"Name":"Тёмная"}}"#,
+        );
         assert!(name_problem(&io, "/h", "").is_some());
-        assert!(name_problem(&io, "/h", "org.x").is_some(), "имя = id существующей");
-        assert!(name_problem(&io, "/h", "Тёмная").is_some(), "имя = имя существующей");
+        assert!(
+            name_problem(&io, "/h", "org.x").is_some(),
+            "имя = id существующей"
+        );
+        assert!(
+            name_problem(&io, "/h", "Тёмная").is_some(),
+            "имя = имя существующей"
+        );
         assert_eq!(name_problem(&io, "/h", "Моя тема"), None);
         // The directory and id of the saved theme come from the name, and the name is
         // as entered: "Stend proba" gives the same id as "Stend Proba".
@@ -1317,9 +1739,16 @@ mod tests {
             "/h/.local/share/plasma/look-and-feel/local.stend-proba/metadata.json",
             r#"{"KPlugin":{"Id":"local.stend-proba","Name":"Stend Proba"}}"#,
         );
-        assert!(name_problem(&io, "/h", "Stend proba").is_some(), "тот же id");
+        assert!(
+            name_problem(&io, "/h", "Stend proba").is_some(),
+            "тот же id"
+        );
         assert!(name_problem(&io, "/h", "Stend Proba").is_some());
-        assert_eq!(name_problem(&io, "/h", "a/b"), None, "косая черта в имени каталогу не мешает");
+        assert_eq!(
+            name_problem(&io, "/h", "a/b"),
+            None,
+            "косая черта в имени каталогу не мешает"
+        );
     }
 
     #[test]
@@ -1329,7 +1758,11 @@ mod tests {
         assert_eq!(theme_id("../.x"), "local.x");
         let id = theme_id("我的主题");
         assert!(id.starts_with("local.theme-"), "{id}");
-        assert!(id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-'), "{id}");
+        assert!(
+            id.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '-'),
+            "{id}"
+        );
     }
 
     #[test]
@@ -1340,8 +1773,14 @@ mod tests {
         assert_eq!(part_by_id("widgetStyle"), Some(LnfPart::WidgetStyle));
         assert_eq!(part_by_id("nope"), None);
         assert_eq!(kconfig_escape(" a\\b\n"), "\\sa\\\\b\\n");
-        assert_eq!(path_from_uri("file:///tmp/%D0%AF%20x.png").as_deref(), Some("/tmp/Я x.png"));
-        assert_eq!(kde_font_from_raw("Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1").as_deref(), Some("Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"));
+        assert_eq!(
+            path_from_uri("file:///tmp/%D0%AF%20x.png").as_deref(),
+            Some("/tmp/Я x.png")
+        );
+        assert_eq!(
+            kde_font_from_raw("Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1").as_deref(),
+            Some("Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1")
+        );
     }
 
     #[test]
@@ -1353,9 +1792,13 @@ mod tests {
         assert!(root.join("contents/previews/preview.png").is_file());
         // A 1600×900 screenshot — a full JPEG and a small PNG of width 512.
         let shot = root.join("shot.png");
-        image::RgbaImage::from_pixel(1600, 900, image::Rgba([1, 2, 3, 255])).save(&shot).unwrap();
+        image::RgbaImage::from_pixel(1600, 900, image::Rgba([1, 2, 3, 255]))
+            .save(&shot)
+            .unwrap();
         write_previews(&dir, Some(&shot.to_string_lossy()), "").unwrap();
-        assert!(root.join("contents/previews/fullscreenpreview.jpg").is_file());
+        assert!(root
+            .join("contents/previews/fullscreenpreview.jpg")
+            .is_file());
         let small = image::open(root.join("contents/previews/preview.png")).unwrap();
         assert_eq!((small.width(), small.height()), (512, 288));
         let _ = std::fs::remove_dir_all(&root);

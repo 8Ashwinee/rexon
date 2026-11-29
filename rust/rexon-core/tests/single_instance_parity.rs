@@ -91,7 +91,11 @@ fn sandbox(_name: &str) -> Sandbox {
     }
     let dir = root.join(&leaf);
     let sock = si::preferred_socket_path(dir.to_str().expect("путь стенда в UTF-8"));
-    assert_eq!(sock, si::socket_path(dir.to_str().unwrap()), "стенд: адрес обязан быть основным");
+    assert_eq!(
+        sock,
+        si::socket_path(dir.to_str().unwrap()),
+        "стенд: адрес обязан быть основным"
+    );
     assert!(
         sock.len() <= SUN_PATH_MAX,
         "стенд: адрес {sock} — {} байт, в sun_path влезает {SUN_PATH_MAX}",
@@ -165,7 +169,10 @@ fn address_moves_to_a_short_fallback_only_past_the_limit() {
     let uid = 1000;
     // 107 bytes still fit: the address next to the lock, as always.
     let d107 = dir_for_address_len(107);
-    assert_eq!(si::socket_path_for(&d107, uid), si::preferred_socket_path(&d107));
+    assert_eq!(
+        si::socket_path_for(&d107, uid),
+        si::preferred_socket_path(&d107)
+    );
     assert_eq!(si::socket_address_note(&d107), None);
 
     // 108 and 200 no longer do: the fallback address in the user's private directory.
@@ -176,7 +183,10 @@ fn address_moves_to_a_short_fallback_only_past_the_limit() {
             sock.starts_with("/tmp/rexon-1000/activate-") && sock.ends_with(".sock"),
             "{total} байт: {sock}"
         );
-        assert!(sock.len() <= SUN_PATH_MAX, "запасной адрес сам обязан помещаться: {sock}");
+        assert!(
+            sock.len() <= SUN_PATH_MAX,
+            "запасной адрес сам обязан помещаться: {sock}"
+        );
         // One function, one answer: the listener and the knock arrive at one address.
         assert_eq!(sock, si::socket_path_for(&dir, uid));
         assert_eq!(sock, si::fallback_socket_path(&dir, uid));
@@ -191,13 +201,19 @@ fn address_moves_to_a_short_fallback_only_past_the_limit() {
     let a = dir_for_address_len(150);
     let b = format!("{}x", &a[..a.len() - 1]);
     assert_ne!(si::socket_path_for(&a, uid), si::socket_path_for(&b, uid));
-    assert_eq!(si::socket_path_for(&a, uid), si::fallback_socket_path(&format!("{a}/"), uid));
+    assert_eq!(
+        si::socket_path_for(&a, uid),
+        si::fallback_socket_path(&format!("{a}/"), uid)
+    );
     // Different users get different directories.
     assert_ne!(si::socket_path_for(&a, 1000), si::socket_path_for(&a, 1001));
     // The hash is pinned: the knock and the listener may be different binaries.
     assert_eq!(
         si::fallback_socket_path("/x", 7),
-        format!("/tmp/rexon-7/activate-{:016x}.sock", 0x07d6_4e07_b49c_aeb2_u64)
+        format!(
+            "/tmp/rexon-7/activate-{:016x}.sock",
+            0x07d6_4e07_b49c_aeb2_u64
+        )
     );
 }
 
@@ -253,9 +269,15 @@ fn process_knows_it_holds_the_lock() {
     // A second entry in the same process must recognize its own lock rather than
     // run into it as a second instance.
     assert!(si::holds_lock(&lock), "взятый замок обязан числиться нашим");
-    assert!(!si::acquire_lock(&lock), "повторный flock блокирует сам себя");
+    assert!(
+        !si::acquire_lock(&lock),
+        "повторный flock блокирует сам себя"
+    );
     assert!(si::holds_lock(&lock), "неудачный повтор замок не отнимает");
-    assert!(!si::holds_lock(&format!("{lock}.other")), "чужой путь — не наш");
+    assert!(
+        !si::holds_lock(&format!("{lock}.other")),
+        "чужой путь — не наш"
+    );
 }
 
 #[test]
@@ -326,7 +348,9 @@ fn show_word_carries_a_section() {
         let word = si::show_request(target);
         assert!(word.len() < 128, "слово обязано влезть в буфер слушателя");
         assert_eq!(
-            si::parse_show_request(&word).expect("своё слово — просьба").section,
+            si::parse_show_request(&word)
+                .expect("своё слово — просьба")
+                .section,
             target.map(|(s, p)| (s.to_string(), p.to_string()))
         );
     }
@@ -340,8 +364,14 @@ fn knock_target_follows_the_start_section() {
     let t = |s: &str, p: &str| Some((s.to_string(), p.to_string()));
     assert_eq!(si::knock_target(&a(&["--page=backups"])), t("settings", ""));
     assert_eq!(si::knock_target(&a(&["--page=install"])), t("desktops", ""));
-    assert_eq!(si::knock_target(&a(&["--page=compare"])), t("desktops", "compare"));
-    assert_eq!(si::knock_target(&a(&["--section=appearance"])), t("appearance", ""));
+    assert_eq!(
+        si::knock_target(&a(&["--page=compare"])),
+        t("desktops", "compare")
+    );
+    assert_eq!(
+        si::knock_target(&a(&["--section=appearance"])),
+        t("appearance", "")
+    );
     assert_eq!(si::knock_target(&a(&["--section=zzz"])), None);
     assert_eq!(si::knock_target(&a(&["--page=zzz"])), None);
     assert_eq!(si::knock_target(&a(&[])), None);
@@ -359,12 +389,15 @@ fn knock_brings_the_section_to_the_listener() {
     .expect("слушатель");
 
     let probe = sock.clone();
-    let ok = under_watchdog("стук с разделом", Duration::from_secs(10), move || {
-        si::activate_running_instance_to(&probe, Some(("desktops", "compare")))
-    });
+    let ok = under_watchdog(
+        "стук с разделом",
+        Duration::from_secs(10),
+        move || si::activate_running_instance_to(&probe, Some(("desktops", "compare"))),
+    );
     assert!(ok);
     assert_eq!(
-        got.recv_timeout(Duration::from_secs(5)).expect("слушатель спросил"),
+        got.recv_timeout(Duration::from_secs(5))
+            .expect("слушатель спросил"),
         Some(("desktops".to_string(), "compare".to_string()))
     );
 
@@ -374,7 +407,10 @@ fn knock_brings_the_section_to_the_listener() {
         si::activate_running_instance(&probe)
     });
     assert!(ok);
-    assert_eq!(got.recv_timeout(Duration::from_secs(5)).expect("спросил"), None);
+    assert_eq!(
+        got.recv_timeout(Duration::from_secs(5)).expect("спросил"),
+        None
+    );
 }
 
 #[test]
@@ -383,9 +419,11 @@ fn listener_without_sections_still_raises_on_a_sectioned_knock() {
     // Rust entry stands for now) must raise the window on the new word with a section too.
     let dir = sandbox("oldsect");
     let (sock, asked) = listener_saying(&dir, true);
-    let ok = under_watchdog("стук с разделом в старого", Duration::from_secs(10), move || {
-        si::activate_running_instance_to(&sock, Some(("settings", "")))
-    });
+    let ok = under_watchdog(
+        "стук с разделом в старого",
+        Duration::from_secs(10),
+        move || si::activate_running_instance_to(&sock, Some(("settings", ""))),
+    );
     assert!(ok);
     assert!(asked.recv_timeout(Duration::from_secs(5)).is_ok());
 }
@@ -402,12 +440,18 @@ fn classic_start_asks_for_handover() {
         si::on_busy_lock(&a(&["--tray", "--classic"])),
         si::OnBusyLock::ExitQuietly
     );
-    assert_eq!(si::on_busy_lock(&a(&["--classical"])), si::OnBusyLock::Knock);
+    assert_eq!(
+        si::on_busy_lock(&a(&["--classical"])),
+        si::OnBusyLock::Knock
+    );
 }
 
 #[test]
 fn handover_word_and_who_answers_it() {
-    assert_eq!(si::parse_request(b"handover\n"), Some(si::Request::Handover));
+    assert_eq!(
+        si::parse_request(b"handover\n"),
+        Some(si::Request::Handover)
+    );
     assert_eq!(si::parse_request(b"handover now\n"), None);
     assert_eq!(
         si::parse_request(b"show\n"),
@@ -439,11 +483,16 @@ fn listener_without_handover_refuses_it() {
     let dir = sandbox("nohand");
     let lock = si::lock_path(dir.to_str().unwrap());
     let (sock, asked) = listener_saying(&dir, true);
-    let out = under_watchdog("handover старому слушателю", Duration::from_secs(10), move || {
-        si::request_handover(&sock, &lock, Duration::from_millis(300))
-    });
+    let out = under_watchdog(
+        "handover старому слушателю",
+        Duration::from_secs(10),
+        move || si::request_handover(&sock, &lock, Duration::from_millis(300)),
+    );
     assert_eq!(out, si::HandoverOutcome::Failed);
-    assert!(asked.recv_timeout(Duration::from_millis(300)).is_err(), "окно трогать не смели");
+    assert!(
+        asked.recv_timeout(Duration::from_millis(300)).is_err(),
+        "окно трогать не смели"
+    );
 }
 
 #[test]
@@ -457,9 +506,11 @@ fn python_holder_raises_instead_of_handing_over() {
         true
     })
     .expect("слушатель");
-    let out = under_watchdog("handover классическому держателю", Duration::from_secs(10), move || {
-        si::request_handover(&sock, &lock, Duration::from_millis(300))
-    });
+    let out = under_watchdog(
+        "handover классическому держателю",
+        Duration::from_secs(10),
+        move || si::request_handover(&sock, &lock, Duration::from_millis(300)),
+    );
     assert_eq!(out, si::HandoverOutcome::Raised);
     assert_eq!(
         asked.recv_timeout(Duration::from_secs(5)).expect("спросил"),
@@ -505,18 +556,31 @@ fn rust_holder_hands_over_the_lock() {
         .expect("дочерний держатель");
 
     let probe = sock.clone();
-    under_watchdog("держатель встал", Duration::from_secs(10), move || {
-        while !si::socket_alive(&probe) {
-            std::thread::sleep(Duration::from_millis(50));
-        }
-    });
-    assert!(!si::acquire_lock(&lock), "замок обязан держать дочерний процесс");
+    under_watchdog(
+        "держатель встал",
+        Duration::from_secs(10),
+        move || {
+            while !si::socket_alive(&probe) {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        },
+    );
+    assert!(
+        !si::acquire_lock(&lock),
+        "замок обязан держать дочерний процесс"
+    );
 
     let (s, l) = (sock.clone(), lock.clone());
-    let out = under_watchdog("передача хозяина", Duration::from_secs(15), move || {
-        si::request_handover(&s, &l, si::HANDOVER_WAIT)
-    });
-    assert_eq!(out, si::HandoverOutcome::Acquired, "замок обязан перейти к нам");
+    let out = under_watchdog(
+        "передача хозяина",
+        Duration::from_secs(15),
+        move || si::request_handover(&s, &l, si::HANDOVER_WAIT),
+    );
+    assert_eq!(
+        out,
+        si::HandoverOutcome::Acquired,
+        "замок обязан перейти к нам"
+    );
     assert!(si::holds_lock(&lock), "взятый замок обязан числиться нашим");
     let status = child.wait().expect("держатель завершился");
     assert!(status.success(), "держатель обязан уйти штатно: {status:?}");
@@ -541,7 +605,10 @@ fn hidden_start_never_knocks_on_a_busy_lock() {
         si::on_busy_lock(&args(&["--page=backups"])),
         si::OnBusyLock::Knock
     );
-    assert_eq!(si::on_busy_lock(&args(&["--traylike"])), si::OnBusyLock::Knock);
+    assert_eq!(
+        si::on_busy_lock(&args(&["--traylike"])),
+        si::OnBusyLock::Knock
+    );
 }
 
 // ============================================================================
@@ -583,7 +650,10 @@ fn listener_saying(dir: &PathBuf, raised: bool) -> (String, mpsc::Receiver<bool>
         raised
     })
     .unwrap_or_else(|e| {
-        panic!("слушатель обязан встать в подставном каталоге: {sock} ({} байт): {e}", sock.len())
+        panic!(
+            "слушатель обязан встать в подставном каталоге: {sock} ({} байт): {e}",
+            sock.len()
+        )
     });
     (sock, rx)
 }
@@ -594,9 +664,11 @@ fn knock_raises_the_running_window() {
     let (sock, asked) = listener_saying(&dir, true);
     let probe = sock.clone();
 
-    let ok = under_watchdog("стук в живого слушателя", Duration::from_secs(10), move || {
-        si::activate_running_instance(&probe)
-    });
+    let ok = under_watchdog(
+        "стук в живого слушателя",
+        Duration::from_secs(10),
+        move || si::activate_running_instance(&probe),
+    );
 
     assert!(ok, "живой слушатель поднял окно — стук обязан вернуть true");
     assert!(
@@ -614,9 +686,11 @@ fn knock_tells_the_truth_when_window_did_not_rise() {
     let dir = sandbox("refused");
     let (sock, _asked) = listener_saying(&dir, false);
 
-    let ok = under_watchdog("стук в отказавшего", Duration::from_secs(10), move || {
-        si::activate_running_instance(&sock)
-    });
+    let ok = under_watchdog(
+        "стук в отказавшего",
+        Duration::from_secs(10),
+        move || si::activate_running_instance(&sock),
+    );
     assert!(!ok, "«не поднял» обязан дойти до второго запуска как false");
 }
 
@@ -627,16 +701,20 @@ fn knock_without_listener_is_false_not_a_hang() {
     let probe = sock.clone();
     // A Rexon older than this fix: it holds the lock, there is no listener. The knock must
     // return false right away instead of waiting.
-    let ok = under_watchdog("стук в пустоту", Duration::from_secs(5), move || {
-        si::activate_running_instance(&probe)
-    });
+    let ok = under_watchdog(
+        "стук в пустоту",
+        Duration::from_secs(5),
+        move || si::activate_running_instance(&probe),
+    );
     assert!(!ok);
 
     // A dead socket file from the last session is also a refusal, not a hang.
     std::fs::write(&sock, b"").expect("подделка мёртвого файла");
-    let ok = under_watchdog("стук в мёртвый файл", Duration::from_secs(5), move || {
-        si::activate_running_instance(&sock)
-    });
+    let ok = under_watchdog(
+        "стук в мёртвый файл",
+        Duration::from_secs(5),
+        move || si::activate_running_instance(&sock),
+    );
     assert!(!ok);
 }
 
@@ -652,14 +730,18 @@ fn stray_word_does_not_touch_the_window() {
     })
     .expect("слушатель");
 
-    let reply = under_watchdog("чужое слово", Duration::from_secs(10), move || {
-        let mut conn = UnixStream::connect(&sock).expect("соединение");
-        conn.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
-        conn.write_all(b"hide\n").unwrap();
-        let mut buf = [0u8; 16];
-        let n = conn.read(&mut buf).unwrap_or(0);
-        buf[..n].to_vec()
-    });
+    let reply = under_watchdog(
+        "чужое слово",
+        Duration::from_secs(10),
+        move || {
+            let mut conn = UnixStream::connect(&sock).expect("соединение");
+            conn.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            conn.write_all(b"hide\n").unwrap();
+            let mut buf = [0u8; 16];
+            let n = conn.read(&mut buf).unwrap_or(0);
+            buf[..n].to_vec()
+        },
+    );
 
     assert_eq!(reply, si::REPLY_FAILED, "на чужое слово — отказ");
     assert!(
@@ -688,9 +770,11 @@ fn bind_never_steals_a_live_socket() {
 
     // And most importantly: the first one is still in place and answers.
     let probe = sock.clone();
-    let ok = under_watchdog("первый жив после отказа", Duration::from_secs(10), move || {
-        si::activate_running_instance(&probe)
-    });
+    let ok = under_watchdog(
+        "первый жив после отказа",
+        Duration::from_secs(10),
+        move || si::activate_running_instance(&probe),
+    );
     assert!(ok, "живой слушатель обязан был уцелеть");
 }
 
@@ -729,7 +813,10 @@ fn clearing_the_address_spares_a_live_socket() {
     // (instead of the unconditional `QLocalServer::removeServer`).
     let dir = sandbox("clear");
     let sock = si::socket_path(dir.to_str().unwrap());
-    assert!(si::clear_stale_socket(&sock).is_ok(), "пустой адрес свободен");
+    assert!(
+        si::clear_stale_socket(&sock).is_ok(),
+        "пустой адрес свободен"
+    );
 
     let (sock, _asked) = listener_saying(&dir, true);
     assert!(
@@ -737,9 +824,11 @@ fn clearing_the_address_spares_a_live_socket() {
         "живой сокет сносить нельзя"
     );
     let probe = sock.clone();
-    let ok = under_watchdog("живой после отказа", Duration::from_secs(10), move || {
-        si::activate_running_instance(&probe)
-    });
+    let ok = under_watchdog(
+        "живой после отказа",
+        Duration::from_secs(10),
+        move || si::activate_running_instance(&probe),
+    );
     assert!(ok, "живой слушатель обязан уцелеть и отвечать");
 
     // A dead socket (process killed, file left) may be deleted.
@@ -748,8 +837,14 @@ fn clearing_the_address_spares_a_live_socket() {
     leave_dead_socket(&dead);
     assert!(std::path::Path::new(&dead).exists());
     let cleared = si::clear_stale_socket(&dead);
-    assert!(cleared.is_ok(), "мёртвый сокет — не помеха, а вернулось {cleared:?}");
-    assert!(!std::path::Path::new(&dead).exists(), "мёртвый сокет обязан уйти");
+    assert!(
+        cleared.is_ok(),
+        "мёртвый сокет — не помеха, а вернулось {cleared:?}"
+    );
+    assert!(
+        !std::path::Path::new(&dead).exists(),
+        "мёртвый сокет обязан уйти"
+    );
 
     // Not a socket — do not touch.
     let dir3 = sandbox("clear-file");
@@ -814,7 +909,10 @@ fn knock_reaches_the_listener_on_a_long_runtime_dir() {
     let knock_at = si::socket_path(&runtime);
     assert_eq!(listen_at, knock_at);
     let fallback_dir = si::fallback_socket_dir(si::current_uid());
-    assert!(listen_at.starts_with(&format!("{fallback_dir}/")), "{listen_at}");
+    assert!(
+        listen_at.starts_with(&format!("{fallback_dir}/")),
+        "{listen_at}"
+    );
 
     // The listener serves ONE knock and leaves: the fallback directory is shared by
     // the user and does not belong to the stand, and a listener kept up forever
@@ -829,9 +927,11 @@ fn knock_reaches_the_listener_on_a_long_runtime_dir() {
         })
     });
 
-    let out = under_watchdog("стук на длинном каталоге", Duration::from_secs(10), move || {
-        si::knock(&knock_at, Some(("settings", "")))
-    });
+    let out = under_watchdog(
+        "стук на длинном каталоге",
+        Duration::from_secs(10),
+        move || si::knock(&knock_at, Some(("settings", ""))),
+    );
     assert_eq!(out, si::KnockOutcome::Raised);
     assert_eq!(
         asked.recv_timeout(Duration::from_secs(5)).expect("спросил"),
@@ -852,7 +952,10 @@ fn knock_reaches_the_listener_on_a_long_runtime_dir() {
     // The lock is not afraid of length (flock does not put the path into sun_path) and stays in
     // the session's runtime directory. We do not take the lock itself here: there is one per process,
     // and a grab outside `LOCK_TESTS` would take it away from a neighboring check.
-    assert_eq!(std::path::Path::new(&lock).parent(), Some(std::path::Path::new(&runtime)));
+    assert_eq!(
+        std::path::Path::new(&lock).parent(),
+        Some(std::path::Path::new(&runtime))
+    );
 }
 
 #[test]
@@ -875,17 +978,22 @@ fn stranger_knock_is_refused_without_touching_the_window() {
 
     let (s1, s2) = (sock.clone(), sock.clone());
     let lock = si::lock_path(dir.to_str().unwrap());
-    let (show, handover) = under_watchdog("чужой стук", Duration::from_secs(10), move || {
-        (
-            si::knock(&s1, None),
-            si::request_handover(&s2, &lock, Duration::from_millis(200)),
-        )
-    });
+    let (show, handover) =
+        under_watchdog("чужой стук", Duration::from_secs(10), move || {
+            (
+                si::knock(&s1, None),
+                si::request_handover(&s2, &lock, Duration::from_millis(200)),
+            )
+        });
     // A "no" refusal or a dropped connection — the listener answers without reading
     // the word and closes; which of the two arrives depends on the thread order.
     // Only one thing matters: not "raised".
     assert_ne!(show, si::KnockOutcome::Raised, "чужому — отказ");
-    assert_eq!(handover, si::HandoverOutcome::Failed, "чужой не вправе забрать место");
+    assert_eq!(
+        handover,
+        si::HandoverOutcome::Failed,
+        "чужой не вправе забрать место"
+    );
     assert!(
         asked.recv_timeout(Duration::from_millis(300)).is_err(),
         "окно на чужой стук трогать не смели"
@@ -897,16 +1005,21 @@ fn knock_goes_only_to_a_listener_of_the_same_user() {
     let dir = sandbox("owner");
     let (sock, asked) = listener_saying(&dir, true);
     let stranger = si::current_uid().wrapping_add(1);
-    let out = under_watchdog("стук чужому слушателю", Duration::from_secs(10), move || {
-        si::knock_expecting_owner(&sock, None, stranger)
-    });
+    let out = under_watchdog(
+        "стук чужому слушателю",
+        Duration::from_secs(10),
+        move || si::knock_expecting_owner(&sock, None, stranger),
+    );
     match out {
         si::KnockOutcome::NoAnswer(reason) => {
             assert!(reason.contains("не наш процесс"), "причина: {reason}")
         }
         other => panic!("слово чужому слушателю уходить не должно: {other:?}"),
     }
-    assert!(asked.recv_timeout(Duration::from_millis(300)).is_err(), "слово не ушло");
+    assert!(
+        asked.recv_timeout(Duration::from_millis(300)).is_err(),
+        "слово не ушло"
+    );
 }
 
 #[test]
@@ -952,7 +1065,10 @@ fn too_long_address_names_path_length_and_limit() {
         }
         other => panic!("длинный адрес обязан быть назван, а вернулось {other:?}"),
     }
-    assert!(matches!(si::ActivationListener::bind(&path), Err(si::BindError::TooLong(_))));
+    assert!(matches!(
+        si::ActivationListener::bind(&path),
+        Err(si::BindError::TooLong(_))
+    ));
     match si::knock(&path, None) {
         si::KnockOutcome::NoAnswer(reason) => assert!(reason.contains("200 байт"), "{reason}"),
         other => panic!("{other:?}"),
@@ -966,18 +1082,36 @@ fn busy_lock_texts_are_honest_and_plain() {
     let said = |k: Option<&si::KnockOutcome>| si::said_on_busy_lock(lock, k).join("\n");
 
     assert_eq!(said(Some(&si::KnockOutcome::Raised)), si::said_raised());
-    let silent = said(Some(&si::KnockOutcome::NoAnswer("техническая причина".into())));
+    let silent = said(Some(&si::KnockOutcome::NoAnswer(
+        "техническая причина".into(),
+    )));
     assert_eq!(silent, si::said_not_responding());
-    assert!(!silent.contains("техническая"), "причина — в журнал, не человеку");
+    assert!(
+        !silent.contains("техническая"),
+        "причина — в журнал, не человеку"
+    );
     assert!(silent.contains("не отвечает") && silent.contains("перезапустите"));
     assert!(said(Some(&si::KnockOutcome::Refused)).contains(&si::said_look_in_tray()));
-    assert!(!said(None).contains(&si::said_look_in_tray()), "скрытый запуск окна не просил");
+    assert!(
+        !said(None).contains(&si::said_look_in_tray()),
+        "скрытый запуск окна не просил"
+    );
 
     // Rule #13: what a person reads when the door is broken contains not
     // a single technical word.
     for jargon in [
-        "сокет", "socket", "sun_path", "sun_len", "xdg", "/tmp", "/run", "flock", "uid", "байт",
-        "замок", "трее",
+        "сокет",
+        "socket",
+        "sun_path",
+        "sun_len",
+        "xdg",
+        "/tmp",
+        "/run",
+        "flock",
+        "uid",
+        "байт",
+        "замок",
+        "трее",
     ] {
         assert!(
             !silent.to_lowercase().contains(jargon),
@@ -1027,7 +1161,9 @@ fn english_busy_lock_texts_have_no_russian() {
     }
     for line in &all {
         assert!(
-            !line.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
+            !line
+                .chars()
+                .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
             "русская буква в английском тексте: {line}"
         );
     }
@@ -1046,8 +1182,13 @@ fn english_busy_lock_texts_have_no_russian() {
         "⚠️  Rexon is already open but doesn't respond to the request to show its window. \
          Open it from the icon in the system tray or restart Rexon."
     );
-    for jargon in ["socket", "sun_path", "xdg", "/tmp", "/run", "flock", "uid", "bytes", "lock"] {
-        assert!(!silent.to_lowercase().contains(jargon), "жаргон «{jargon}» в тексте: {silent}");
+    for jargon in [
+        "socket", "sun_path", "xdg", "/tmp", "/run", "flock", "uid", "bytes", "lock",
+    ] {
+        assert!(
+            !silent.to_lowercase().contains(jargon),
+            "жаргон «{jargon}» в тексте: {silent}"
+        );
     }
 }
 
@@ -1065,9 +1206,13 @@ fn english_busy_lock_texts_have_no_russian() {
 fn watchdog_bites() {
     if std::env::var("REXON_SINGLE_INSTANCE_WATCHDOG_VICTIM").is_ok() {
         // The victim's role: hang inside the watchdog clearly longer than allowed.
-        under_watchdog("заведомо зависшая работа", Duration::from_millis(300), || {
-            std::thread::sleep(Duration::from_secs(30));
-        });
+        under_watchdog(
+            "заведомо зависшая работа",
+            Duration::from_millis(300),
+            || {
+                std::thread::sleep(Duration::from_secs(30));
+            },
+        );
         eprintln!("сторож не сработал — жертва дожила до конца");
         std::process::exit(0);
     }
@@ -1101,16 +1246,20 @@ fn hold_lock_for(lock: &str, secs: &str) -> std::process::Child {
         .spawn()
         .expect("flock(1) есть в util-linux");
     let probe = lock.to_string();
-    under_watchdog("держатель взял замок", Duration::from_secs(10), move || {
-        while std::process::Command::new("/usr/bin/flock")
-            .args(["-n", &probe, "true"])
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false)
-        {
-            std::thread::sleep(Duration::from_millis(20));
-        }
-    });
+    under_watchdog(
+        "держатель взял замок",
+        Duration::from_secs(10),
+        move || {
+            while std::process::Command::new("/usr/bin/flock")
+                .args(["-n", &probe, "true"])
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+            {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        },
+    );
     child
 }
 
@@ -1121,13 +1270,22 @@ fn restart_waits_for_previous_and_takes_the_lock() {
     let lock = si::lock_path(dir.to_str().unwrap());
     let mut old = hold_lock_for(&lock, "1");
     let pid = old.id();
-    assert_eq!(si::lock_holder_pid(&lock).is_some(), true, "держатель виден в /proc/locks");
+    assert_eq!(
+        si::lock_holder_pid(&lock).is_some(),
+        true,
+        "держатель виден в /proc/locks"
+    );
     assert!(si::process_alive(pid));
     let (l, p) = (lock.clone(), pid);
-    let out = under_watchdog("ожидание прежнего", Duration::from_secs(15), move || {
-        si::wait_for_previous(&l, p, Duration::from_secs(10))
-    });
-    assert!(matches!(out, si::PreviousWait::Acquired(d) if d >= Duration::from_millis(500)), "{out:?}");
+    let out = under_watchdog(
+        "ожидание прежнего",
+        Duration::from_secs(15),
+        move || si::wait_for_previous(&l, p, Duration::from_secs(10)),
+    );
+    assert!(
+        matches!(out, si::PreviousWait::Acquired(d) if d >= Duration::from_millis(500)),
+        "{out:?}"
+    );
     let _ = old.wait();
 }
 
@@ -1138,9 +1296,11 @@ fn restart_gives_up_when_previous_hangs() {
     let lock = si::lock_path(dir.to_str().unwrap());
     let mut old = hold_lock_for(&lock, "5");
     let (l, p) = (lock.clone(), old.id());
-    let out = under_watchdog("сдача по сроку", Duration::from_secs(10), move || {
-        si::wait_for_previous(&l, p, Duration::from_millis(600))
-    });
+    let out = under_watchdog(
+        "сдача по сроку",
+        Duration::from_secs(10),
+        move || si::wait_for_previous(&l, p, Duration::from_millis(600)),
+    );
     assert_eq!(out, si::PreviousWait::PreviousStillRunning);
     let _ = old.kill();
     let _ = old.wait();
@@ -1158,10 +1318,15 @@ fn restart_notices_another_holder_after_previous_left() {
     assert!(!si::process_alive(gone_pid));
     let mut other = hold_lock_for(&lock, "5");
     let (l, p) = (lock.clone(), gone_pid);
-    let out = under_watchdog("посторонний держатель", Duration::from_secs(10), move || {
-        si::wait_for_previous(&l, p, Duration::from_secs(5))
-    });
-    assert!(matches!(out, si::PreviousWait::OtherHolder(Some(_))), "{out:?}");
+    let out = under_watchdog(
+        "посторонний держатель",
+        Duration::from_secs(10),
+        move || si::wait_for_previous(&l, p, Duration::from_secs(5)),
+    );
+    assert!(
+        matches!(out, si::PreviousWait::OtherHolder(Some(_))),
+        "{out:?}"
+    );
     let _ = other.kill();
     let _ = other.wait();
 }
@@ -1180,7 +1345,12 @@ fn proc_locks_line_is_parsed() {
 // ============================================================================
 
 fn stamp(ino: u64, mtime: i64) -> si::FileStamp {
-    si::FileStamp { dev: 1, ino, mtime_sec: mtime, mtime_nsec: 0 }
+    si::FileStamp {
+        dev: 1,
+        ino,
+        mtime_sec: mtime,
+        mtime_nsec: 0,
+    }
 }
 
 /// The decision from observations: a « (deleted)» suffix, a changed inode or modification
@@ -1192,21 +1362,34 @@ fn exe_change_reads_deleted_suffix_and_stamps() {
     assert_eq!(si::exe_change(exe, Some(a), Some(a)), si::ExeChange::Same);
     assert_eq!(
         si::exe_change(exe, Some(a), Some(stamp(11, 100))),
-        si::ExeChange::Replaced { path: exe.into(), stamp: stamp(11, 100) }
+        si::ExeChange::Replaced {
+            path: exe.into(),
+            stamp: stamp(11, 100)
+        }
     );
     assert_eq!(
         si::exe_change(exe, Some(a), Some(stamp(10, 101))),
-        si::ExeChange::Replaced { path: exe.into(), stamp: stamp(10, 101) },
+        si::ExeChange::Replaced {
+            path: exe.into(),
+            stamp: stamp(10, 101)
+        },
         "переписан на месте — тоже замена"
     );
     let deleted = format!("{exe}{}", si::DELETED_EXE_SUFFIX);
     assert_eq!(
         si::exe_change(&deleted, None, Some(a)),
-        si::ExeChange::Replaced { path: exe.into(), stamp: a },
+        si::ExeChange::Replaced {
+            path: exe.into(),
+            stamp: a
+        },
         "снят с диска, по пути новый файл — путь без хвоста"
     );
     assert_eq!(si::exe_change(&deleted, Some(a), None), si::ExeChange::Gone);
-    assert_eq!(si::exe_change(exe, Some(a), None), si::ExeChange::Same, "нечего сравнивать — молчим");
+    assert_eq!(
+        si::exe_change(exe, Some(a), None),
+        si::ExeChange::Same,
+        "нечего сравнивать — молчим"
+    );
     assert_eq!(si::exe_change(exe, None, Some(a)), si::ExeChange::Same);
 }
 
@@ -1230,18 +1413,27 @@ fn exe_change_at_on_substitute_link() {
     assert_ne!(running, Some(new_stamp));
     assert_eq!(
         si::exe_change_at(&link, running),
-        si::ExeChange::Replaced { path: exe.to_string_lossy().into_owned(), stamp: new_stamp }
+        si::ExeChange::Replaced {
+            path: exe.to_string_lossy().into_owned(),
+            stamp: new_stamp
+        }
     );
 
     // How the kernel shows a removed file: a link with a « (deleted)» suffix.
     let deleted = dir.join("deleted-exe");
     let target = format!("{}{}", exe.to_string_lossy(), si::DELETED_EXE_SUFFIX);
     std::os::unix::fs::symlink(&target, &deleted).unwrap();
-    assert!(matches!(si::exe_change_at(&deleted, None), si::ExeChange::Replaced { .. }));
+    assert!(matches!(
+        si::exe_change_at(&deleted, None),
+        si::ExeChange::Replaced { .. }
+    ));
     std::fs::remove_file(&exe).unwrap();
     assert_eq!(si::exe_change_at(&deleted, None), si::ExeChange::Gone);
     // No link at all — stay silent.
-    assert_eq!(si::exe_change_at(&dir.join("nope"), None), si::ExeChange::Same);
+    assert_eq!(
+        si::exe_change_at(&dir.join("nope"), None),
+        si::ExeChange::Same
+    );
 }
 
 /// A notification once per update and only after confirmation by
@@ -1249,7 +1441,10 @@ fn exe_change_at_on_substitute_link() {
 #[test]
 fn self_update_notice_once_per_update() {
     let mut n = si::SelfUpdateNotice::default();
-    let r = |s| si::ExeChange::Replaced { path: "/x".into(), stamp: s };
+    let r = |s| si::ExeChange::Replaced {
+        path: "/x".into(),
+        stamp: s,
+    };
     let (v2, v3) = (stamp(2, 2), stamp(3, 3));
     assert!(!n.step(&si::ExeChange::Same));
     assert!(!n.step(&r(v2)), "первый опрос — ещё не устоялось");
@@ -1268,10 +1463,24 @@ fn self_update_notice_once_per_update() {
 
 #[test]
 fn update_restart_opens_window() {
-    let args: Vec<String> =
-        ["--tray", "--selftest", "--section=settings", "--page=backups", "--classic"].iter().map(|s| s.to_string()).collect();
-    assert_eq!(si::update_restart_args(&args), vec!["--classic".to_string()]);
-    assert_eq!(si::self_update_actions()[0].0, si::SELF_UPDATE_RESTART_ACTION);
+    let args: Vec<String> = [
+        "--tray",
+        "--selftest",
+        "--section=settings",
+        "--page=backups",
+        "--classic",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    assert_eq!(
+        si::update_restart_args(&args),
+        vec!["--classic".to_string()]
+    );
+    assert_eq!(
+        si::self_update_actions()[0].0,
+        si::SELF_UPDATE_RESTART_ACTION
+    );
     assert!(!si::self_update_title().is_empty() && !si::self_update_body().is_empty());
     assert!(!si::self_update_no_buttons().is_empty());
 }
@@ -1288,8 +1497,14 @@ fn startup_notification_remove_message() {
         si::startup_id_from(Some("mate-panel-1-host-rexon-1_TIME42")).as_deref(),
         Some("mate-panel-1-host-rexon-1_TIME42")
     );
-    assert_eq!(si::startup_remove_message("test_TIME0"), "remove: ID=test_TIME0");
-    assert_eq!(si::startup_remove_message("a b\"c\\"), "remove: ID=\"a b\\\"c\\\\\"");
+    assert_eq!(
+        si::startup_remove_message("test_TIME0"),
+        "remove: ID=test_TIME0"
+    );
+    assert_eq!(
+        si::startup_remove_message("a b\"c\\"),
+        "remove: ID=\"a b\\\"c\\\\\""
+    );
 
     let msg = si::startup_remove_message("mate-panel-3371040-host-rexon-1_TIME123456");
     let chunks = si::startup_message_chunks(&msg);

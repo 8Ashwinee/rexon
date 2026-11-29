@@ -105,8 +105,10 @@ pub fn chip_label() -> String {
 
 /// Tooltip of the chip.
 pub fn chip_tooltip() -> String {
-    tr("The official GNOME extensions site. GNOME itself installs the extension you pick \
-        and asks you to confirm.")
+    tr(
+        "The official GNOME extensions site. GNOME itself installs the extension you pick \
+        and asks you to confirm.",
+    )
 }
 
 /// Placeholder of the search line.
@@ -131,7 +133,11 @@ pub const SORTS: &[(&str, &str)] = &[
 /// The sort key that is in effect: one unknown to EGO ("Best", "Alphabetical"
 /// in the KDE Store) becomes "Popular", like the site's own storefront.
 pub fn effective_sort(sort: &str) -> &'static str {
-    SORTS.iter().map(|(_, k)| *k).find(|k| *k == sort).unwrap_or("popular")
+    SORTS
+        .iter()
+        .map(|(_, k)| *k)
+        .find(|k| *k == sort)
+        .unwrap_or("popular")
 }
 
 /// The `ordering` parameter for a Rexon key.
@@ -174,11 +180,17 @@ pub fn parse_shell_version(raw: &str) -> Option<ShellVersion> {
     let rest: Vec<&str> = parts.collect();
     let pre_of = |p: &str| {
         let low = p.to_ascii_lowercase();
-        ["alpha", "beta", "rc"].contains(&low.as_str()).then_some(low)
+        ["alpha", "beta", "rc"]
+            .contains(&low.as_str())
+            .then_some(low)
     };
     if major == 3 {
         let minor: i64 = rest.first()?.parse().ok()?;
-        return Some(ShellVersion { major, minor: Some(minor), pre: None });
+        return Some(ShellVersion {
+            major,
+            minor: Some(minor),
+            pre: None,
+        });
     }
     if major < 40 {
         return None;
@@ -189,7 +201,11 @@ pub fn parse_shell_version(raw: &str) -> Option<ShellVersion> {
             p.parse::<i64>().ok()?;
         }
     }
-    Some(ShellVersion { major, minor: None, pre })
+    Some(ShellVersion {
+        major,
+        minor: None,
+        pre,
+    })
 }
 
 /// Value of the `shell_version` parameter for the site: `51`, `51.beta`, `3.38`.
@@ -219,7 +235,9 @@ fn quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
             _ => out.push_str(&format!("%{b:02X}")),
         }
     }
@@ -234,7 +252,9 @@ pub fn valid_uuid(uuid: &str) -> bool {
         && uuid.len() <= 200
         && !uuid.starts_with('.')
         && !uuid.contains("..")
-        && uuid.bytes().all(|b| b.is_ascii_alphanumeric() || b"._@+-".contains(&b))
+        && uuid
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._@+-".contains(&b))
 }
 
 /// Address of a storefront page. `page` — from zero (as in the tab), `shell` —
@@ -268,11 +288,18 @@ pub fn listing_url(query: &str, sort: &str, page: i64, size: i64, shell: Option<
 /// those from the batch that fit. Invalid uuids and duplicates drop out.
 pub fn compat_batch_urls(uuids: &[&str], shell: &str) -> Vec<String> {
     let mut seen = HashSet::new();
-    let clean: Vec<&str> = uuids.iter().copied().filter(|u| valid_uuid(u) && seen.insert(*u)).collect();
+    let clean: Vec<&str> = uuids
+        .iter()
+        .copied()
+        .filter(|u| valid_uuid(u) && seen.insert(*u))
+        .collect();
     clean
         .chunks(UUID_BATCH)
         .map(|chunk| {
-            let mut url = format!("{API_BASE}/extensions/?page_size={UUID_BATCH}&shell_version={}", quote(shell));
+            let mut url = format!(
+                "{API_BASE}/extensions/?page_size={UUID_BATCH}&shell_version={}",
+                quote(shell)
+            );
             for u in chunk {
                 url.push_str("&uuid=");
                 url.push_str(&quote(u));
@@ -300,8 +327,12 @@ pub fn versions_url(uuid: &str, page: i64) -> Option<String> {
 
 /// Address of a release archive — only for the fallback path without a shell.
 pub fn release_zip_url(uuid: &str, version: i64) -> Option<String> {
-    (valid_uuid(uuid) && version > 0)
-        .then(|| format!("{API_BASE}/extensions/{}/versions/{version}/?format=zip", quote(uuid)))
+    (valid_uuid(uuid) && version > 0).then(|| {
+        format!(
+            "{API_BASE}/extensions/{}/versions/{version}/?format=zip",
+            quote(uuid)
+        )
+    })
 }
 
 /// Card id.
@@ -317,7 +348,9 @@ pub fn parse_item_id(id: &str) -> Option<&str> {
 /// An address only from the site itself over https — otherwise empty.
 pub fn ego_https(url: &str) -> String {
     let url = url.trim();
-    if url.starts_with("https://extensions.gnome.org/") && !url.contains("..") && !url.contains(char::is_whitespace)
+    if url.starts_with("https://extensions.gnome.org/")
+        && !url.contains("..")
+        && !url.contains(char::is_whitespace)
     {
         url.to_string()
     } else {
@@ -328,7 +361,9 @@ pub fn ego_https(url: &str) -> String {
 /// An external link (home page, donations): only http(s).
 fn web_link(url: &str) -> String {
     let url = url.trim();
-    if (url.starts_with("https://") || url.starts_with("http://")) && !url.contains(char::is_whitespace) {
+    if (url.starts_with("https://") || url.starts_with("http://"))
+        && !url.contains(char::is_whitespace)
+    {
         url.to_string()
     } else {
         String::new()
@@ -341,7 +376,9 @@ pub fn page_url(e: &Extension) -> String {
     let link = e.link.trim();
     let safe = link.starts_with("/extension/")
         && !link.contains("..")
-        && link.bytes().all(|b| b.is_ascii_alphanumeric() || b"/-_.".contains(&b));
+        && link
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"/-_.".contains(&b));
     if safe {
         format!("{HOME_URL}{link}")
     } else if e.id > 0 {
@@ -368,7 +405,10 @@ where
 /// string; anything else — 0.
 fn lenient_i64<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
     Ok(match Value::deserialize(d)? {
-        Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)).unwrap_or(0),
+        Value::Number(n) => n
+            .as_i64()
+            .or_else(|| n.as_f64().map(|f| f as i64))
+            .unwrap_or(0),
         Value::String(s) => s.trim().parse().unwrap_or(0),
         _ => 0,
     })
@@ -386,7 +426,10 @@ fn lenient_f64<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> 
 /// A list of strings; `null`, non-strings inside and a non-list are tolerated.
 fn lenient_strings<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
     Ok(match Value::deserialize(d)? {
-        Value::Array(a) => a.into_iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+        Value::Array(a) => a
+            .into_iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect(),
         _ => Vec::new(),
     })
 }
@@ -547,7 +590,11 @@ pub fn parse_listing(body: &[u8]) -> Result<ExtPage, String> {
         .filter_map(|v| serde_json::from_value::<Extension>(v).ok())
         .filter(|e| valid_uuid(&e.uuid))
         .collect();
-    Ok(ExtPage { items, total: p.count, has_more: p.next.is_some_and(|n| !n.is_empty()) })
+    Ok(ExtPage {
+        items,
+        total: p.count,
+        has_more: p.next.is_some_and(|n| !n.is_empty()),
+    })
 }
 
 /// Parse a card.
@@ -568,7 +615,11 @@ pub fn parse_versions(body: &[u8]) -> Result<ReleasePage, String> {
         .filter_map(|v| serde_json::from_value::<Release>(v).ok())
         .filter(|r| r.version > 0)
         .collect();
-    Ok(ReleasePage { items, total: p.count, has_more: p.next.is_some_and(|n| !n.is_empty()) })
+    Ok(ReleasePage {
+        items,
+        total: p.count,
+        has_more: p.next.is_some_and(|n| !n.is_empty()),
+    })
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -607,8 +658,15 @@ fn shell_text(s: &ReleaseShell) -> String {
 /// The list of GNOME versions declared by active releases (if there are no
 /// active ones — by all), compressed into ranges: "3.36–41, 45, 47–50".
 pub fn supported_summary(releases: &[Release]) -> String {
-    let active: Vec<&Release> = releases.iter().filter(|r| r.status == STATUS_ACTIVE).collect();
-    let pool: Vec<&Release> = if active.is_empty() { releases.iter().collect() } else { active };
+    let active: Vec<&Release> = releases
+        .iter()
+        .filter(|r| r.status == STATUS_ACTIVE)
+        .collect();
+    let pool: Vec<&Release> = if active.is_empty() {
+        releases.iter().collect()
+    } else {
+        active
+    };
     // (order, position in the sequence, text): 3.x before 40+.
     let mut set: BTreeSet<(i64, i64, Option<i64>, String)> = BTreeSet::new();
     for r in pool {
@@ -648,9 +706,16 @@ pub fn supported_summary(releases: &[Release]) -> String {
 /// Rows of the "Supported GNOME versions" dialog: newest to oldest, each with
 /// the release label, its GNOME versions and the "for you" and "installed"
 /// marks (`installed` — the site number from the shell's information).
-pub fn release_rows(releases: &[Release], v: Option<&ShellVersion>, installed: Option<i64>) -> Vec<Value> {
+pub fn release_rows(
+    releases: &[Release],
+    v: Option<&ShellVersion>,
+    installed: Option<i64>,
+) -> Vec<Value> {
     let chosen = v.and_then(|v| release_for(releases, v)).map(|r| r.version);
-    let mut rows: Vec<&Release> = releases.iter().filter(|r| r.status == STATUS_ACTIVE).collect();
+    let mut rows: Vec<&Release> = releases
+        .iter()
+        .filter(|r| r.status == STATUS_ACTIVE)
+        .collect();
     rows.sort_by_key(|r| std::cmp::Reverse(r.version));
     rows.into_iter()
         .map(|r| {
@@ -667,7 +732,11 @@ pub fn release_rows(releases: &[Release], v: Option<&ShellVersion>, installed: O
 
 /// Which of the shown uuids do NOT fit: those absent from the check answers.
 pub fn unsupported_uuids(shown: &[&str], compatible: &HashSet<String>) -> HashSet<String> {
-    shown.iter().filter(|u| !compatible.contains(**u)).map(|u| u.to_string()).collect()
+    shown
+        .iter()
+        .filter(|u| !compatible.contains(**u))
+        .map(|u| u.to_string())
+        .collect()
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -761,17 +830,29 @@ pub fn theme_item(e: &Extension) -> ThemeItem {
     let shot = ego_https(&e.screenshot);
     let preview = card_picture(e);
     let created = iso(&e.created);
-    let updated = if e.updated.trim().is_empty() { created.clone() } else { iso(&e.updated) };
+    let updated = if e.updated.trim().is_empty() {
+        created.clone()
+    } else {
+        iso(&e.updated)
+    };
     ThemeItem {
         id: item_id(&e.uuid),
-        name: if e.name.trim().is_empty() { e.uuid.clone() } else { e.name.trim().to_string() },
+        name: if e.name.trim().is_empty() {
+            e.uuid.clone()
+        } else {
+            e.name.trim().to_string()
+        },
         description: e.description.trim().to_string(),
         author: author_name(e),
         license: license_label(),
         rating: rating_percent(e.rating),
         downloads: e.downloads.max(0),
         preview_url: preview,
-        preview_urls: if shot.is_empty() { Vec::new() } else { vec![shot] },
+        preview_urls: if shot.is_empty() {
+            Vec::new()
+        } else {
+            vec![shot]
+        },
         category_id: CATEGORY_ID,
         created,
         updated,
@@ -862,10 +943,22 @@ pub fn catalog_row(item: &ThemeItem, e: &Extension, unsupported: Option<&str>) -
     let mut v = serde_json::to_value(item).unwrap_or(Value::Null);
     if let Some(m) = v.as_object_mut() {
         let page = page_url(e);
-        let donations: Vec<Value> =
-            e.donation_urls.iter().map(|u| web_link(u)).filter(|u| !u.is_empty()).map(Value::from).collect();
+        let donations: Vec<Value> = e
+            .donation_urls
+            .iter()
+            .map(|u| web_link(u))
+            .filter(|u| !u.is_empty())
+            .map(Value::from)
+            .collect();
         m.insert("egoUuid".into(), Value::from(e.uuid.clone()));
-        m.insert("egoRating".into(), Value::from(if e.rating.is_finite() { e.rating.clamp(0.0, 5.0) } else { 0.0 }));
+        m.insert(
+            "egoRating".into(),
+            Value::from(if e.rating.is_finite() {
+                e.rating.clamp(0.0, 5.0)
+            } else {
+                0.0
+            }),
+        );
         m.insert("egoRated".into(), Value::from(e.rated.max(0)));
         m.insert("egoDownloads".into(), Value::from(e.downloads.max(0)));
         m.insert("egoUnsupported".into(), Value::from(unsupported.is_some()));
@@ -894,21 +987,44 @@ pub fn with_release(row: &mut Value, releases: &[Release], v: Option<&ShellVersi
     let Some(m) = row.as_object_mut() else { return };
     let chosen = v.and_then(|v| release_for(releases, v));
     let summary = supported_summary(releases);
-    m.insert("egoSupports".into(), Value::from(if summary.is_empty() { String::new() } else { supports_label(&summary) }));
-    m.insert("egoReleaseForYou".into(), Value::from(chosen.map(|r| r.version).unwrap_or(0)));
+    m.insert(
+        "egoSupports".into(),
+        Value::from(if summary.is_empty() {
+            String::new()
+        } else {
+            supports_label(&summary)
+        }),
+    );
+    m.insert(
+        "egoReleaseForYou".into(),
+        Value::from(chosen.map(|r| r.version).unwrap_or(0)),
+    );
     m.insert(
         "egoReleaseForYouText".into(),
-        Value::from(chosen.map(|r| release_for_you_label(&r.label())).unwrap_or_default()),
+        Value::from(
+            chosen
+                .map(|r| release_for_you_label(&r.label()))
+                .unwrap_or_default(),
+        ),
     );
     let modes: Vec<String> = chosen.map(|r| r.session_modes.clone()).unwrap_or_default();
-    m.insert("egoSessionModesText".into(), Value::from(session_modes_label(&modes)));
-    m.insert("egoSessionModes".into(), Value::Array(modes.into_iter().map(Value::from).collect()));
+    m.insert(
+        "egoSessionModesText".into(),
+        Value::from(session_modes_label(&modes)),
+    );
+    m.insert(
+        "egoSessionModes".into(),
+        Value::Array(modes.into_iter().map(Value::from).collect()),
+    );
     if let Some(r) = chosen {
         m.insert("version".into(), Value::from(r.label()));
     }
     if let (Some(v), None) = (v, chosen) {
         m.insert("egoUnsupported".into(), Value::from(true));
-        m.insert("egoUnsupportedText".into(), Value::from(unsupported_label(&shell_label(v))));
+        m.insert(
+            "egoUnsupportedText".into(),
+            Value::from(unsupported_label(&shell_label(v))),
+        );
     }
 }
 
@@ -939,8 +1055,12 @@ impl FetchError {
         match self {
             FetchError::BackingOff { .. } => site_down_message(),
             FetchError::Net(NetError::Status { code, .. }) if *code >= 500 => site_down_message(),
-            FetchError::Net(e) => crate::ui_base::humanize_network_error(&e.to_string(), "extensions.gnome.org"),
-            FetchError::Parse(_) => tr("The GNOME extensions site sent an answer Rexon can't read. Try again later."),
+            FetchError::Net(e) => {
+                crate::ui_base::humanize_network_error(&e.to_string(), "extensions.gnome.org")
+            }
+            FetchError::Parse(_) => {
+                tr("The GNOME extensions site sent an answer Rexon can't read. Try again later.")
+            }
         }
     }
 }
@@ -992,7 +1112,11 @@ impl Gate {
     /// Remember an answer.
     pub fn store(&mut self, url: &str, body: Vec<u8>, now_ms: u64) {
         let ttl = ttl_secs(url) * 1000;
-        if self.cache.insert(url.to_string(), (now_ms, ttl, body)).is_none() {
+        if self
+            .cache
+            .insert(url.to_string(), (now_ms, ttl, body))
+            .is_none()
+        {
             self.order.push_back(url.to_string());
         }
         while self.order.len() > CACHE_MAX_ENTRIES {
@@ -1020,19 +1144,24 @@ pub fn fetch_with(
         if let Some(body) = g.cached(url, now_ms()) {
             return Ok(body);
         }
-        g.admit(now_ms()).map_err(|wait_secs| FetchError::BackingOff { wait_secs })?;
+        g.admit(now_ms())
+            .map_err(|wait_secs| FetchError::BackingOff { wait_secs })?;
     }
     match get(url) {
         Ok(body) => {
             if body.len() > MAX_RESPONSE_BYTES {
                 return Err(FetchError::Parse("EGO: answer too large".to_string()));
             }
-            gate.lock().unwrap_or_else(|e| e.into_inner()).store(url, body.clone(), now_ms());
+            gate.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .store(url, body.clone(), now_ms());
             Ok(body)
         }
         Err(e) => {
             if matches!(e, NetError::Status { code, .. } if code >= 500) {
-                gate.lock().unwrap_or_else(|e| e.into_inner()).failed(now_ms());
+                gate.lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .failed(now_ms());
             }
             Err(FetchError::Net(e))
         }
@@ -1048,7 +1177,8 @@ pub fn collect_releases(
 ) -> Result<Vec<Release>, FetchError> {
     let mut all = Vec::new();
     for n in 1..=VERSIONS_MAX_PAGES as i64 {
-        let url = versions_url(uuid, n).ok_or_else(|| FetchError::Parse("EGO: bad uuid".to_string()))?;
+        let url =
+            versions_url(uuid, n).ok_or_else(|| FetchError::Parse("EGO: bad uuid".to_string()))?;
         let page = match fetch(&url).and_then(|b| parse_versions(&b).map_err(FetchError::Parse)) {
             Ok(p) => p,
             Err(e) if n == 1 => return Err(e),
@@ -1107,7 +1237,13 @@ pub fn live_compatible(
     let mut ok = HashSet::new();
     for url in compat_batch_urls(uuids, shell) {
         let body = fetch_with(live_gate(), &url, false, &now_ms, &mut get)?;
-        ok.extend(parse_listing(&body).map_err(FetchError::Parse)?.items.into_iter().map(|e| e.uuid));
+        ok.extend(
+            parse_listing(&body)
+                .map_err(FetchError::Parse)?
+                .items
+                .into_iter()
+                .map(|e| e.uuid),
+        );
     }
     Ok(ok)
 }
@@ -1137,14 +1273,26 @@ pub fn parse_info_uuid(body: &[u8]) -> Option<String> {
 
 /// Extension uuid by the number from a site page.
 pub fn live_uuid_by_pk(pk: u64, token: &crate::net::CancelToken) -> Result<String, FetchError> {
-    let body = fetch_with(live_gate(), &info_by_pk_url(pk), false, &now_ms, &mut live_get(token))?;
-    parse_info_uuid(&body).ok_or_else(|| FetchError::Parse("EGO: нет uuid в extension-info".to_string()))
+    let body = fetch_with(
+        live_gate(),
+        &info_by_pk_url(pk),
+        false,
+        &now_ms,
+        &mut live_get(token),
+    )?;
+    parse_info_uuid(&body)
+        .ok_or_else(|| FetchError::Parse("EGO: нет uuid в extension-info".to_string()))
 }
 
 /// Releases from the live API.
-pub fn live_releases(uuid: &str, token: &crate::net::CancelToken) -> Result<Vec<Release>, FetchError> {
+pub fn live_releases(
+    uuid: &str,
+    token: &crate::net::CancelToken,
+) -> Result<Vec<Release>, FetchError> {
     let mut get = live_get(token);
-    collect_releases(uuid, |url| fetch_with(live_gate(), url, false, &now_ms, &mut get))
+    collect_releases(uuid, |url| {
+        fetch_with(live_gate(), url, false, &now_ms, &mut get)
+    })
 }
 
 #[cfg(test)]
@@ -1153,10 +1301,16 @@ mod tests {
 
     #[test]
     fn uuid_by_site_number() {
-        assert_eq!(info_by_pk_url(615), "https://extensions.gnome.org/extension-info/?pk=615");
+        assert_eq!(
+            info_by_pk_url(615),
+            "https://extensions.gnome.org/extension-info/?pk=615"
+        );
         // A site answer (measured 16.11.2026), shortened.
         let body = br#"{"uuid": "appindicatorsupport@rgcjonas.gmail.com", "name": "AppIndicator", "pk": 615}"#;
-        assert_eq!(parse_info_uuid(body).as_deref(), Some("appindicatorsupport@rgcjonas.gmail.com"));
+        assert_eq!(
+            parse_info_uuid(body).as_deref(),
+            Some("appindicatorsupport@rgcjonas.gmail.com")
+        );
         assert_eq!(parse_info_uuid(br#"{"uuid": "../x"}"#), None);
         assert_eq!(parse_info_uuid(b"<html>"), None);
     }
@@ -1169,7 +1323,14 @@ mod tests {
         Release {
             version,
             status,
-            shell_versions: shells.iter().map(|&(major, minor)| ReleaseShell { major, minor, point: -1 }).collect(),
+            shell_versions: shells
+                .iter()
+                .map(|&(major, minor)| ReleaseShell {
+                    major,
+                    minor,
+                    point: -1,
+                })
+                .collect(),
             ..Release::default()
         }
     }
@@ -1201,8 +1362,10 @@ mod tests {
             "https://extensions.gnome.org/api/v1/extensions/search/dash%20to%20dock%20%26%20co/?ordering=-downloads&page=3&page_size=20"
         );
         assert!(!u.contains("status="), "у поиска нет параметра status");
-        assert!(listing_url("", "updated", 0, 500, None).contains("ordering=-updated&page=1&page_size=100"));
-        assert!(listing_url("", "new", -3, 0, Some("51.beta")).contains("ordering=-created&page=1&page_size=1&shell_version=51.beta"));
+        assert!(listing_url("", "updated", 0, 500, None)
+            .contains("ordering=-updated&page=1&page_size=100"));
+        assert!(listing_url("", "new", -3, 0, Some("51.beta"))
+            .contains("ordering=-created&page=1&page_size=1&shell_version=51.beta"));
         // Foreign sort keys become "Popular".
         assert_eq!(api_ordering("alpha"), "-popularity");
         assert_eq!(api_ordering("high"), "-popularity");
@@ -1229,7 +1392,10 @@ mod tests {
             Some("https://extensions.gnome.org/api/v1/extensions/demo%40rexon.example/versions/7/?format=zip")
         );
         assert_eq!(release_zip_url("demo@rexon.example", 0), None);
-        assert_eq!(parse_item_id(&item_id("demo@rexon.example")), Some("demo@rexon.example"));
+        assert_eq!(
+            parse_item_id(&item_id("demo@rexon.example")),
+            Some("demo@rexon.example")
+        );
         assert_eq!(parse_item_id("ego:../x"), None);
         assert_eq!(parse_item_id("wallhaven:abc"), None);
         assert!(has_section("gnomeext") && !has_section("wallpapers"));
@@ -1249,7 +1415,10 @@ mod tests {
         assert!(!urls.iter().any(|u| u.contains("bad")));
         assert!(compat_batch_urls(&[], "51").is_empty());
         let ok: HashSet<String> = ["a@x".to_string()].into();
-        assert_eq!(unsupported_uuids(&["a@x", "b@x"], &ok), ["b@x".to_string()].into());
+        assert_eq!(
+            unsupported_uuids(&["a@x", "b@x"], &ok),
+            ["b@x".to_string()].into()
+        );
     }
 
     #[test]
@@ -1257,13 +1426,16 @@ mod tests {
         let rs = vec![
             rel(1, STATUS_ACTIVE, &[(45, -1), (46, -1)]),
             rel(2, STATUS_ACTIVE, &[(50, -1), (51, -1)]),
-            rel(3, 1, &[(51, -1)]),                    // rejected
+            rel(3, 1, &[(51, -1)]), // rejected
             rel(4, STATUS_ACTIVE, &[(52, -1)]),
         ];
         assert_eq!(release_for(&rs, &v("51.1")).map(|r| r.version), Some(2));
         assert_eq!(release_for(&rs, &v("46")).map(|r| r.version), Some(1));
         assert_eq!(release_for(&rs, &v("47")), None);
-        let old = vec![rel(9, STATUS_ACTIVE, &[(3, 36), (3, 38)]), rel(10, STATUS_ACTIVE, &[(3, -1)])];
+        let old = vec![
+            rel(9, STATUS_ACTIVE, &[(3, 36), (3, 38)]),
+            rel(10, STATUS_ACTIVE, &[(3, -1)]),
+        ];
         assert_eq!(release_for(&old, &v("3.38.1")).map(|r| r.version), Some(10));
         assert_eq!(release_for(&old[..1], &v("3.34")), None);
     }
@@ -1277,15 +1449,25 @@ mod tests {
             rel(4, 1, &[(51, -1)]), // a rejected one does not go into the summary
         ];
         assert_eq!(supported_summary(&rs), "3.36–41, 45, 47–50");
-        assert_eq!(supported_summary(&[rel(1, STATUS_ACTIVE, &[(3, 3), (3, 4), (51, -1)])]), "3.3, 3.4, 51");
+        assert_eq!(
+            supported_summary(&[rel(1, STATUS_ACTIVE, &[(3, 3), (3, 4), (51, -1)])]),
+            "3.3, 3.4, 51"
+        );
         // Not a single active one — by all.
-        assert_eq!(supported_summary(&[rel(1, 0, &[(50, -1), (51, -1)])]), "50–51");
+        assert_eq!(
+            supported_summary(&[rel(1, 0, &[(50, -1), (51, -1)])]),
+            "50–51"
+        );
         assert_eq!(supported_summary(&[]), "");
     }
 
     #[test]
     fn release_rows_mark_chosen_and_installed() {
-        let rs = vec![rel(1, STATUS_ACTIVE, &[(50, -1)]), rel(2, STATUS_ACTIVE, &[(51, -1)]), rel(3, 2, &[(51, -1)])];
+        let rs = vec![
+            rel(1, STATUS_ACTIVE, &[(50, -1)]),
+            rel(2, STATUS_ACTIVE, &[(51, -1)]),
+            rel(3, 2, &[(51, -1)]),
+        ];
         let rows = release_rows(&rs, Some(&v("51")), Some(1));
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0]["version"], 2);
@@ -1313,14 +1495,19 @@ mod tests {
         assert_eq!(it.name, "a@rexon.example");
         assert_eq!(it.author, "extensions.gnome.org");
         assert!(it.preview_url.is_empty() && it.preview_urls.is_empty());
-        assert_eq!(p.items[1].donation_urls, vec!["https://x.example/d".to_string()]);
+        assert_eq!(
+            p.items[1].donation_urls,
+            vec!["https://x.example/d".to_string()]
+        );
         assert_eq!(p.items[1].rating, 4.5);
         assert!(parse_listing(b"<html>").is_err());
         assert!(parse_listing(br#"{"detail":"No Extension matches the given query."}"#).is_err());
         assert!(parse_detail(br#"{"detail":"No Extension matches the given query."}"#).is_err());
-        let vs = parse_versions(br#"{"count":2,"next":"https://x","results":[
+        let vs = parse_versions(
+            br#"{"count":2,"next":"https://x","results":[
             {"version":3,"version_name":null,"status":3,"shell_versions":null,"session_modes":null},
-            {"version":null}]}"#)
+            {"version":null}]}"#,
+        )
         .unwrap();
         assert_eq!((vs.items.len(), vs.has_more), (1, true));
         assert_eq!(vs.items[0].label(), "3");
@@ -1328,7 +1515,10 @@ mod tests {
 
     #[test]
     fn image_hosts_and_links() {
-        assert_eq!(ego_https("https://extensions.gnome.org/extension-data/s.webp"), "https://extensions.gnome.org/extension-data/s.webp");
+        assert_eq!(
+            ego_https("https://extensions.gnome.org/extension-data/s.webp"),
+            "https://extensions.gnome.org/extension-data/s.webp"
+        );
         for bad in [
             "http://extensions.gnome.org/x.png",
             "https://extensions.gnome.org.evil.example/x.png",
@@ -1338,8 +1528,15 @@ mod tests {
         ] {
             assert_eq!(ego_https(bad), "", "{bad}");
         }
-        let mut e = Extension { id: 42, link: "/extension/42/demo/".into(), ..Extension::default() };
-        assert_eq!(page_url(&e), "https://extensions.gnome.org/extension/42/demo/");
+        let mut e = Extension {
+            id: 42,
+            link: "/extension/42/demo/".into(),
+            ..Extension::default()
+        };
+        assert_eq!(
+            page_url(&e),
+            "https://extensions.gnome.org/extension/42/demo/"
+        );
         e.link = "https://evil.example/".into();
         assert_eq!(page_url(&e), "https://extensions.gnome.org/extension/42/");
         assert_eq!(web_link("javascript:alert(1)"), "");
@@ -1351,7 +1548,11 @@ mod tests {
             id: 7,
             uuid: "demo@rexon.example".into(),
             name: "Demo".into(),
-            creator: Creator { id: 1, username: "demo_user".into(), display_name: " ".into() },
+            creator: Creator {
+                id: 1,
+                username: "demo_user".into(),
+                display_name: " ".into(),
+            },
             description: "Line one\nLine two".into(),
             created: "2026-01-02T03:04:05.123456".into(),
             downloads: 149_933,
@@ -1370,7 +1571,10 @@ mod tests {
         assert_eq!(it.author, "demo_user");
         assert_eq!(it.rating, 69);
         assert_eq!(it.created, "2026-01-02T03:04:05");
-        assert_eq!(it.updated, it.created, "updated = null — берётся дата создания");
+        assert_eq!(
+            it.updated, it.created,
+            "updated = null — берётся дата создания"
+        );
         assert!(it.download_links.is_empty(), "ставит оболочка");
         assert_eq!(it.preview_urls, vec![e.screenshot.clone()]);
         let mut row = catalog_row(&it, &e, Some("51"));
@@ -1378,10 +1582,20 @@ mod tests {
         assert_eq!(row["egoDownloads"], 149_933);
         assert_eq!(row["egoUnsupported"], true);
         assert_eq!(row["egoUnsupportedText"], "Doesn't support GNOME 51");
-        assert_eq!(row["egoPage"], "https://extensions.gnome.org/extension/7/demo/");
-        assert_eq!(row["egoDonations"], serde_json::json!(["https://example.org/give"]));
+        assert_eq!(
+            row["egoPage"],
+            "https://extensions.gnome.org/extension/7/demo/"
+        );
+        assert_eq!(
+            row["egoDonations"],
+            serde_json::json!(["https://example.org/give"])
+        );
         // The decimal separator follows the language (`format_decimal`).
-        let expect = format!("★ {} (17) · ⬇ {}", crate::i18n::format_decimal(3.47, 1), crate::appearance_page::human_count(149_933));
+        let expect = format!(
+            "★ {} (17) · ⬇ {}",
+            crate::i18n::format_decimal(3.47, 1),
+            crate::appearance_page::human_count(149_933)
+        );
         assert_eq!(row["siteStats"], expect.as_str());
         assert_eq!(catalog_row(&it, &e, None)["egoUnsupported"], false);
 
@@ -1414,17 +1628,34 @@ mod tests {
             icon: "https://extensions.gnome.org/extension-data/icons/a.png".into(),
             ..Extension::default()
         };
-        let icon_only = Extension { uuid: "b@x".into(), icon: "https://extensions.gnome.org/extension-data/icons/b.png".into(), ..Extension::default() };
-        let bare = Extension { uuid: "c@x".into(), ..Extension::default() };
-        let nameless = Extension { screenshot: "https://extensions.gnome.org/s.png".into(), ..Extension::default() };
+        let icon_only = Extension {
+            uuid: "b@x".into(),
+            icon: "https://extensions.gnome.org/extension-data/icons/b.png".into(),
+            ..Extension::default()
+        };
+        let bare = Extension {
+            uuid: "c@x".into(),
+            ..Extension::default()
+        };
+        let nameless = Extension {
+            screenshot: "https://extensions.gnome.org/s.png".into(),
+            ..Extension::default()
+        };
         let mut p = Pictures::default();
         p.remember(&[shot.clone(), icon_only.clone(), bare, nameless]);
         assert_eq!(p.get("a@x"), Some(theme_item(&shot).preview_url.as_str()));
         assert!(p.get("a@x").unwrap().contains("screenshots"));
-        assert_eq!(p.get("b@x"), Some(theme_item(&icon_only).preview_url.as_str()));
+        assert_eq!(
+            p.get("b@x"),
+            Some(theme_item(&icon_only).preview_url.as_str())
+        );
         assert_eq!(p.get("c@x"), None);
         // A foreign site does not become a picture (as for the storefront tile).
-        p.remember(&[Extension { uuid: "d@x".into(), screenshot: "https://evil.example/x.png".into(), ..Extension::default() }]);
+        p.remember(&[Extension {
+            uuid: "d@x".into(),
+            screenshot: "https://evil.example/x.png".into(),
+            ..Extension::default()
+        }]);
         assert_eq!(p.get("d@x"), None);
         assert_eq!(p.by_uuid.len(), 2);
     }
@@ -1442,9 +1673,15 @@ mod tests {
         let list = listing_url("", "popular", 0, 20, None);
         let card = detail_url("demo@rexon.example").unwrap();
         assert_eq!(ttl_secs(&list), LIST_TTL_SECS);
-        assert_eq!(ttl_secs(&listing_url("dock", "popular", 0, 20, None)), LIST_TTL_SECS);
+        assert_eq!(
+            ttl_secs(&listing_url("dock", "popular", 0, 20, None)),
+            LIST_TTL_SECS
+        );
         assert_eq!(ttl_secs(&card), DETAIL_TTL_SECS);
-        assert_eq!(ttl_secs(&versions_url("demo@rexon.example", 1).unwrap()), DETAIL_TTL_SECS);
+        assert_eq!(
+            ttl_secs(&versions_url("demo@rexon.example", 1).unwrap()),
+            DETAIL_TTL_SECS
+        );
         fetch_with(&gate, &list, false, &now, &mut ok).unwrap();
         fetch_with(&gate, &card, false, &now, &mut ok).unwrap();
         fetch_with(&gate, &list, false, &now, &mut ok).unwrap();
@@ -1456,13 +1693,22 @@ mod tests {
         fetch_with(&gate, &card, true, &now, &mut ok).unwrap();
         assert_eq!(calls.get(), 4, "«Обновить» идёт в сеть");
 
-        let mut down = |_: &str| Err(NetError::Status { code: 503, reason: "Service Unavailable".into() });
+        let mut down = |_: &str| {
+            Err(NetError::Status {
+                code: 503,
+                reason: "Service Unavailable".into(),
+            })
+        };
         let e = fetch_with(&gate, "u1", false, &now, &mut down).unwrap_err();
         assert_eq!(e.message(), site_down_message());
-        let mut never = |_: &str| -> Result<Vec<u8>, NetError> { panic!("сеть во время отступа") };
+        let mut never = |_: &str| -> Result<Vec<u8>, NetError> {
+            panic!("сеть во время отступа")
+        };
         assert_eq!(
             fetch_with(&gate, "u2", false, &now, &mut never).unwrap_err(),
-            FetchError::BackingOff { wait_secs: FAIL_BACKOFF_SECS }
+            FetchError::BackingOff {
+                wait_secs: FAIL_BACKOFF_SECS
+            }
         );
         // Memory works during the back-off.
         assert!(fetch_with(&gate, &card, false, &now, &mut never).is_ok());
@@ -1471,10 +1717,18 @@ mod tests {
         // A successful answer removes the back-off.
         assert!(fetch_with(&gate, "u4", false, &now, &mut ok).is_ok());
 
-        let mut missing = |_: &str| Err(NetError::Status { code: 404, reason: "Not Found".into() });
+        let mut missing = |_: &str| {
+            Err(NetError::Status {
+                code: 404,
+                reason: "Not Found".into(),
+            })
+        };
         let e = fetch_with(&gate, "u5", false, &now, &mut missing).unwrap_err();
         assert!(e.is_not_found());
-        assert!(fetch_with(&gate, "u6", false, &now, &mut ok).is_ok(), "404 отступа не включает");
+        assert!(
+            fetch_with(&gate, "u6", false, &now, &mut ok).is_ok(),
+            "404 отступа не включает"
+        );
     }
 
     #[test]
@@ -1484,12 +1738,16 @@ mod tests {
             asked.push(url.to_string());
             let n = if url.contains("page=1&") { 1 } else { 2 };
             let next = if n == 1 { "\"https://next\"" } else { "null" };
-            Ok(format!(r#"{{"count":2,"next":{next},"results":[{{"version":{n},"status":3}}]}}"#).into_bytes())
+            Ok(
+                format!(r#"{{"count":2,"next":{next},"results":[{{"version":{n},"status":3}}]}}"#)
+                    .into_bytes(),
+            )
         })
         .unwrap();
         assert_eq!(asked.len(), 2);
         assert_eq!(rs.iter().map(|r| r.version).collect::<Vec<_>>(), vec![1, 2]);
-        let e = collect_releases("demo@rexon.example", |_| Err(FetchError::Parse("x".into()))).unwrap_err();
+        let e = collect_releases("demo@rexon.example", |_| Err(FetchError::Parse("x".into())))
+            .unwrap_err();
         assert_eq!(e, FetchError::Parse("x".into()));
         assert!(collect_releases("../x", |_| unreachable!()).is_err());
     }

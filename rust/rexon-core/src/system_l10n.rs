@@ -379,7 +379,9 @@ pub fn is_valid_code(code: &str) -> bool {
     !code.is_empty()
         && code.len() <= 16
         && code.chars().next().is_some_and(|c| c.is_ascii_lowercase())
-        && code.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '@'))
+        && code
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '@'))
 }
 
 /// Helper languages: codes from the embedded `po/LINGUAS` that pass the check.
@@ -449,7 +451,9 @@ pub fn po_lookup(po: &str, msgid: &str) -> Option<String> {
 fn po_index(po: &str) -> HashMap<String, String> {
     let mut index = HashMap::new();
     po_scan(po, |id, msg| {
-        index.entry(id.to_string()).or_insert_with(|| msg.to_string());
+        index
+            .entry(id.to_string())
+            .or_insert_with(|| msg.to_string());
         false
     });
     index
@@ -459,7 +463,12 @@ fn po_index(po: &str) -> HashMap<String, String> {
 fn embedded_index(code: &str) -> Option<&'static HashMap<String, String>> {
     static INDEX: OnceLock<Vec<(&'static str, HashMap<String, String>)>> = OnceLock::new();
     INDEX
-        .get_or_init(|| embedded::HELPER_CATALOGS.iter().map(|(c, po)| (*c, po_index(po))).collect())
+        .get_or_init(|| {
+            embedded::HELPER_CATALOGS
+                .iter()
+                .map(|(c, po)| (*c, po_index(po)))
+                .collect()
+        })
         .iter()
         .find(|(c, _)| *c == code)
         .map(|(_, index)| index)
@@ -485,14 +494,22 @@ fn po_scan(po: &str, mut found: impl FnMut(&str, &str) -> bool) {
         msg: String,
         broken: bool,
     }
-    let fresh = || Entry { fuzzy: false, ctx: false, plural: false, id: String::new(), msg: String::new(), broken: false };
+    let fresh = || Entry {
+        fuzzy: false,
+        ctx: false,
+        plural: false,
+        id: String::new(),
+        msg: String::new(),
+        broken: false,
+    };
     let mut e = fresh();
     let mut field = F::None;
     let mut seen_str = false;
     let good = |e: &Entry| !e.fuzzy && !e.ctx && !e.plural && !e.broken && !e.msg.is_empty();
     for line in po.lines() {
         let t = line.trim();
-        let starts_entry = t.starts_with("#,") || t.starts_with("msgctxt") || t.starts_with("msgid ");
+        let starts_entry =
+            t.starts_with("#,") || t.starts_with("msgctxt") || t.starts_with("msgid ");
         if starts_entry && seen_str {
             if good(&e) && found(&e.id, &e.msg) {
                 return;
@@ -578,7 +595,10 @@ pub fn translated(code: &str, msgid: &str) -> Option<String> {
 }
 
 fn translated_from(index: &HashMap<String, String>, msgid: &str) -> Option<String> {
-    index.get(msgid).filter(|m| translation_ok(msgid, m)).cloned()
+    index
+        .get(msgid)
+        .filter(|m| translation_ok(msgid, m))
+        .cloned()
 }
 
 // ============================================================================
@@ -630,10 +650,16 @@ pub fn bash_block(name: &str, script: &str) -> String {
 #[cfg(test)]
 fn bash_block_in(catalogs: &[(&str, &str)], name: &str, script: &str) -> String {
     let langs = languages_in(catalogs);
-    let local: Vec<(&str, HashMap<String, String>)> =
-        catalogs.iter().filter(|(c, _)| langs.contains(c)).map(|(c, po)| (*c, po_index(po))).collect();
+    let local: Vec<(&str, HashMap<String, String>)> = catalogs
+        .iter()
+        .filter(|(c, _)| langs.contains(c))
+        .map(|(c, po)| (*c, po_index(po)))
+        .collect();
     let lookup = |code: &str, en: &str| {
-        local.iter().find(|(c, _)| *c == code).and_then(|(_, index)| translated_from(index, en))
+        local
+            .iter()
+            .find(|(c, _)| *c == code)
+            .and_then(|(_, index)| translated_from(index, en))
     };
     bash_block_with(&langs, &lookup, name, script)
 }
@@ -682,7 +708,10 @@ fn bash_block_with(
         let en = message(key).unwrap_or_else(|| panic!("нет текста сообщения помощника {key}"));
         for code in langs {
             if let Some(tr) = lookup(code, en) {
-                out.push_str(&format!("        {code}:{key}) rx_t={} ;;\n", bash_quote(&tr)));
+                out.push_str(&format!(
+                    "        {code}:{key}) rx_t={} ;;\n",
+                    bash_quote(&tr)
+                ));
             }
         }
         out.push_str(&format!("        *:{key}) rx_t={} ;;\n", bash_quote(en)));
@@ -709,7 +738,11 @@ fn bash_block_with(
 
 /// Put the language block into the helper template (the `__L10N__` mark).
 pub fn localize_script(name: &str, script: &str) -> String {
-    assert_eq!(script.matches("__L10N__").count(), 1, "в шаблоне {name} нет места для блока языка");
+    assert_eq!(
+        script.matches("__L10N__").count(),
+        1,
+        "в шаблоне {name} нет места для блока языка"
+    );
     script.replace("__L10N__", &bash_block(name, script))
 }
 
@@ -795,7 +828,10 @@ pub fn xml_escape(s: &str) -> String {
 pub fn polkit_elem(indent: &str, tag: &str, msgid: &str) -> String {
     let mut out = format!("{indent}<{tag}>{}</{tag}>\n", xml_escape(msgid));
     for (code, text) in translations(msgid) {
-        out.push_str(&format!("{indent}<{tag} xml:lang=\"{code}\">{}</{tag}>\n", xml_escape(&text)));
+        out.push_str(&format!(
+            "{indent}<{tag} xml:lang=\"{code}\">{}</{tag}>\n",
+            xml_escape(&text)
+        ));
     }
     out
 }
@@ -814,9 +850,17 @@ mod tests {
         let mut texts: Vec<&str> = MESSAGES.iter().map(|(_, m)| *m).collect();
         texts.sort_unstable();
         texts.dedup();
-        assert_eq!(n, texts.len(), "msgid повторяется — у двух ключей был бы один перевод");
+        assert_eq!(
+            n,
+            texts.len(),
+            "msgid повторяется — у двух ключей был бы один перевод"
+        );
         for (k, m) in MESSAGES {
-            assert!(k.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'), "{k}");
+            assert!(
+                k.chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
+                "{k}"
+            );
             assert!(translation_ok(m, m), "{k}: {m}");
         }
     }
@@ -826,7 +870,9 @@ mod tests {
         for ok in ["ru", "pt_BR", "sr@latin", "de"] {
             assert!(is_valid_code(ok), "{ok}");
         }
-        for bad in ["", "RU", "ru;id", "ru ru", "$(id)", "`id`", "ru'", "../x", "-x", "ru\n"] {
+        for bad in [
+            "", "RU", "ru;id", "ru ru", "$(id)", "`id`", "ru'", "../x", "-x", "ru\n",
+        ] {
             assert!(!is_valid_code(bad), "{bad:?}");
         }
     }
@@ -847,10 +893,17 @@ mod tests {
                 );
             }
         }
-        let ru = embedded::HELPER_CATALOGS.iter().find(|(c, _)| *c == "ru").map(|(_, po)| *po);
+        let ru = embedded::HELPER_CATALOGS
+            .iter()
+            .find(|(c, _)| *c == "ru")
+            .map(|(_, po)| *po);
         if let Some(po) = ru {
             let en = message("de_args").unwrap();
-            assert!(po_lookup(po, en).is_some(), "в вшитом ru.po нет «{en}»: {} байт", po.len());
+            assert!(
+                po_lookup(po, en).is_some(),
+                "в вшитом ru.po нет «{en}»: {} байт",
+                po.len()
+            );
         }
     }
 
@@ -897,7 +950,8 @@ mod tests {
 
     /// A helper from the language block and a call line, run by the system bash.
     fn run_block(catalogs: &[(&str, &str)], call: &str, args: &[&str]) -> (String, String) {
-        let script = format!("#!/bin/bash\nset -euo pipefail\nexport LC_ALL=C LANG=C\n__L10N__\n{call}\n");
+        let script =
+            format!("#!/bin/bash\nset -euo pipefail\nexport LC_ALL=C LANG=C\n__L10N__\n{call}\n");
         let block = bash_block_in(catalogs, "rexon-test-helper", &script);
         let text = script.replace("__L10N__", &block);
         let out = std::process::Command::new("bash")
@@ -931,7 +985,10 @@ mod tests {
         let _ = std::fs::remove_file("/tmp/rexon-pwned");
         let call = "rx_say bad_de_id \"$1\"; rx_say bad_family_arg z; rx_say bad_name n";
         let (out, err) = run_block(cats, call, &["--lang=ru", "$(id)%2"]);
-        assert!(!std::path::Path::new("/tmp/rexon-pwned").exists(), "перевод исполнился");
+        assert!(
+            !std::path::Path::new("/tmp/rexon-pwned").exists(),
+            "перевод исполнился"
+        );
         let lines: Vec<&str> = out.lines().collect();
         assert_eq!(
             lines,
@@ -951,11 +1008,21 @@ mod tests {
     #[test]
     #[cfg_attr(feature = "isolated-checks", ignore = "needs the system bash")]
     fn unknown_language_falls_back_to_english() {
-        let cats: &[(&str, &str)] = &[("ru", "msgid \"bad de_id: %1\"\nmsgstr \"плохой de_id: %1\"\n")];
+        let cats: &[(&str, &str)] = &[(
+            "ru",
+            "msgid \"bad de_id: %1\"\nmsgstr \"плохой de_id: %1\"\n",
+        )];
         let call = "rx_say bad_de_id \"$1\"";
         let (out, _) = run_block(cats, call, &["--lang=ru", "x"]);
         assert_eq!(out, "rexon-test-helper: плохой de_id: x\n");
-        for lang in ["--lang=", "--lang=xx", "--lang=ru;id", "--lang=$(id)", "--lang=RU", "--lang=ru "] {
+        for lang in [
+            "--lang=",
+            "--lang=xx",
+            "--lang=ru;id",
+            "--lang=$(id)",
+            "--lang=RU",
+            "--lang=ru ",
+        ] {
             let (out, err) = run_block(cats, call, &[lang, "x"]);
             assert_eq!(out, "rexon-test-helper: bad de_id: x\n", "{lang}: {err}");
         }
@@ -981,7 +1048,10 @@ mod tests {
         vec![
             ("rexon-de-helper", crate::system_plan::de_helper_script()),
             ("rexon-pkg-helper", crate::system_plan::pkg_helper_script()),
-            ("rexon-stage-helper", crate::system_plan::stage_helper_script()),
+            (
+                "rexon-stage-helper",
+                crate::system_plan::stage_helper_script(),
+            ),
             ("rexon-helper", crate::installer::system_helper_script()),
         ]
     }
@@ -994,12 +1064,29 @@ mod tests {
     fn all_helpers_speak_the_requested_language() {
         let ru = languages().contains(&"ru");
         for (name, text) in helpers() {
-            assert_eq!(text.lines().filter(|l| *l == LANG_MARKER).count(), 1, "{name}: отметка");
+            assert_eq!(
+                text.lines().filter(|l| *l == LANG_MARKER).count(),
+                1,
+                "{name}: отметка"
+            );
             assert!(!text.contains("__L10N__"), "{name}");
-            let syntax = std::process::Command::new("bash").arg("-n").arg("-c").arg(&text).output().unwrap();
-            assert!(syntax.status.success(), "{name}: bash -n: {}", String::from_utf8_lossy(&syntax.stderr));
+            let syntax = std::process::Command::new("bash")
+                .arg("-n")
+                .arg("-c")
+                .arg(&text)
+                .output()
+                .unwrap();
+            assert!(
+                syntax.status.success(),
+                "{name}: bash -n: {}",
+                String::from_utf8_lossy(&syntax.stderr)
+            );
             // Not a single bare echo with human-facing text: everything goes through the table.
-            for line in text.lines().map(str::trim_start).filter(|l| !l.starts_with('#')) {
+            for line in text
+                .lines()
+                .map(str::trim_start)
+                .filter(|l| !l.starts_with('#'))
+            {
                 assert!(!line.contains(&format!("echo \"{name}:")), "{name}: {line}");
             }
             let run = |args: &[&str]| {
@@ -1015,12 +1102,18 @@ mod tests {
                 String::from_utf8_lossy(&out.stderr).into_owned()
             };
             let en = run(&["--lang=en", "x"]);
-            assert!(en.starts_with(&format!("{name}: expected ")), "{name}: {en}");
+            assert!(
+                en.starts_with(&format!("{name}: expected ")),
+                "{name}: {en}"
+            );
             assert_eq!(run(&["--lang=zz", "x"]), en);
             assert_eq!(run(&["x"]), en);
             let got = run(&["--lang=ru", "x"]);
             if ru {
-                assert!(got.starts_with(&format!("{name}: ожидается ")), "{name}: {got}");
+                assert!(
+                    got.starts_with(&format!("{name}: ожидается ")),
+                    "{name}: {got}"
+                );
             } else {
                 assert_eq!(got, en);
             }
@@ -1030,12 +1123,18 @@ mod tests {
     #[test]
     fn desktop_and_polkit_escaping() {
         assert_eq!(desktop_value("a\\b"), "a\\\\b");
-        assert_eq!(xml_escape("<a href=\"x\">&'"), "&lt;a href=&quot;x&quot;&gt;&amp;&apos;");
+        assert_eq!(
+            xml_escape("<a href=\"x\">&'"),
+            "&lt;a href=&quot;x&quot;&gt;&amp;&apos;"
+        );
         // English always first and without a language key.
         let d = desktop_key("Comment", "Some text that has no translation 42");
         assert_eq!(d, "Comment=Some text that has no translation 42\n");
         let p = polkit_elem("    ", "message", "Some text that has no translation 42");
-        assert_eq!(p, "    <message>Some text that has no translation 42</message>\n");
+        assert_eq!(
+            p,
+            "    <message>Some text that has no translation 42</message>\n"
+        );
     }
 
     #[test]

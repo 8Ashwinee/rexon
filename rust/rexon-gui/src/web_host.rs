@@ -81,7 +81,9 @@ fn dl_error() -> String {
         // TRANSLATORS: stands in for the system loader's error text when it gives none.
         tr("no reason given")
     } else {
-        unsafe { CStr::from_ptr(raw) }.to_string_lossy().into_owned()
+        unsafe { CStr::from_ptr(raw) }
+            .to_string_lossy()
+            .into_owned()
     }
 }
 
@@ -166,8 +168,11 @@ pub fn parse_args(argv: &[String]) -> Result<Cli, String> {
             "--audio" | "--no-audio" | "--volume" => {
                 // The sound of web wallpapers is driven by the page itself; silently
                 // swallowing the option would pretend it turned something on.
-                // TRANSLATORS: a command line error; %1 — the option, "video" is a mode name.
-                return Err(fill_plain(&tr("the %1 option is only available in video mode"), &[arg]));
+                return Err(fill_plain(
+                    // TRANSLATORS: a command line error; %1 — the option, "video" is a mode name.
+                    &tr("the %1 option is only available in video mode"),
+                    &[arg],
+                ));
             }
             "--selftest" => cli.selftest_ms = DEFAULT_SELFTEST_MS,
             other if other.starts_with("--selftest=") => {
@@ -205,7 +210,11 @@ mod tests {
     /// Goes red if Qt changes the library name or the function's name mangling.
     #[test]
     fn qtwebengine_initialize_found_without_linking() {
-        assert!(resolve_initialize().is_ok(), "{:?}", resolve_initialize().err());
+        assert!(
+            resolve_initialize().is_ok(),
+            "{:?}",
+            resolve_initialize().err()
+        );
     }
 
     #[test]

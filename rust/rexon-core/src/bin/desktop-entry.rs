@@ -69,7 +69,9 @@ fn main() {
             fail("вход указывается один раз");
         }
     }
-    let Some(entry) = entry else { fail("не указан вход") };
+    let Some(entry) = entry else {
+        fail("не указан вход")
+    };
     if recover && autostart {
         fail("--recover и --autostart взаимоисключают друг друга");
     }

@@ -67,8 +67,14 @@ use crate::system::PkgFamily;
 
 /// `ComplianceCheck.MATE_EXPECTED_LAYOUTS` — the 8 Ubuntu MATE layouts.
 pub const MATE_EXPECTED_LAYOUTS: &[&str] = &[
-    "familiar", "redmond", "cupertino", "mutiny",
-    "pantheon", "contemporary", "netbook", "traditional",
+    "familiar",
+    "redmond",
+    "cupertino",
+    "mutiny",
+    "pantheon",
+    "contemporary",
+    "netbook",
+    "traditional",
 ];
 
 /// `ComplianceCheck.AYATANA_PACKAGES` — the Ayatana stack.
@@ -105,7 +111,10 @@ pub const MATE_MENU_PACKAGE: &str = "mate-menu";
 /// `install_pkg` without a record here will be rejected by the helper — guarded by
 /// a `debug_assert` in `install_pkg` itself.
 pub const FIX_PACKAGES: &[&str] = &[
-    "ttf-ubuntu-font-family", "cosmic-wallpapers", "cosmic-icon-theme", "budgie-extras",
+    "ttf-ubuntu-font-family",
+    "cosmic-wallpapers",
+    "cosmic-icon-theme",
+    "budgie-extras",
 ];
 
 /// `ComplianceCheck._ICON_FALLBACKS` — in descending order of preference per DE.
@@ -129,14 +138,29 @@ const ICON_FALLBACKS_DEFAULT: &[&str] = &["Adwaita", "Papirus-Dark"];
 pub const MATE_LAYOUT_SNAP_MAP: &[(&str, &str)] = &[
     ("firefox_firefox.desktop", "firefox.desktop"),
     ("thunderbird_thunderbird.desktop", "thunderbird.desktop"),
-    ("snap-store_snap-store.desktop", "org.gnome.Software.desktop"),
-    ("snap-store_ubuntu-mate-welcome.desktop", "org.gnome.Software.desktop"),
-    ("software-properties-drivers.desktop", "cachyos-hello.desktop"),
+    (
+        "snap-store_snap-store.desktop",
+        "org.gnome.Software.desktop",
+    ),
+    (
+        "snap-store_ubuntu-mate-welcome.desktop",
+        "org.gnome.Software.desktop",
+    ),
+    (
+        "software-properties-drivers.desktop",
+        "cachyos-hello.desktop",
+    ),
 ];
 
 /// `_check_hyprland` — component packages. Order as in the Python dict.
 const HYPRLAND_COMPONENTS: &[&str] = &[
-    "hyprland", "waybar", "wofi", "kitty", "grim", "slurp", "wl-clipboard",
+    "hyprland",
+    "waybar",
+    "wofi",
+    "kitty",
+    "grim",
+    "slurp",
+    "wl-clipboard",
 ];
 
 /// The Hyprland component label for the check log. A context is used because
@@ -161,8 +185,10 @@ pub const SKIPPED: &str = "skipped";
 /// The single log line about skipping package steps on non-Arch —
 /// without jargon, one for the whole check run.
 pub fn pkg_unsupported_note() -> String {
-    l2(tr("ℹ️ Checking and installing system packages is only available on \
-Arch/CachyOS for now — all other settings were checked"))
+    l2(tr(
+        "ℹ️ Checking and installing system packages is only available on \
+Arch/CachyOS for now — all other settings were checked",
+    ))
 }
 
 /// The status of a step that needs installing: not an error and not "the distribution is not
@@ -412,21 +438,6 @@ pub fn apply_snap_map(text: &str) -> String {
     txt
 }
 
-/// `shlex.quote` — minimal POSIX escaping (as in CPython).
-fn shlex_quote(s: &str) -> String {
-    if s.is_empty() {
-        return "''".to_string();
-    }
-    let safe = s
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '@' | '%' | '_' | '-' | '+' | '=' | ':' | ',' | '.' | '/'));
-    if safe {
-        s.to_string()
-    } else {
-        format!("'{}'", s.replace('\'', "'\"'\"'"))
-    }
-}
-
 /// The fallback script for copying layouts (the raw pkexec path) —
 /// `_download_mate_layouts`. `staged_files` — `os.listdir(staged)`.
 pub fn mate_layouts_bash_script(
@@ -434,19 +445,10 @@ pub fn mate_layouts_bash_script(
     staged_files: &[String],
     layouts_dst: &str,
 ) -> String {
-    let qdst = shlex_quote(layouts_dst);
-    let mut slines: Vec<String> = vec![
-        "#!/bin/bash".to_string(),
-        "set -e".to_string(),
-        format!("install -d {qdst}"),
-    ];
-    for f in staged_files {
-        let src = shlex_quote(&join(staged, f));
-        let dst = shlex_quote(&format!("{layouts_dst}/"));
-        slines.push(format!("cp -f {src} {dst}"));
-    }
-    slines.push(format!("chmod -R a+rX {qdst}"));
-    format!("{}\n", slines.join("\n"))
+    // One script for both MATE layout paths: see
+    // `system_plan::mate_layouts_stage_script` (why root copies to its own place first).
+    let full: Vec<String> = staged_files.iter().map(|f| join(staged, f)).collect();
+    crate::system_plan::mate_layouts_stage_script(layouts_dst, &full)
 }
 
 /// `os.path.join` (two-argument POSIX).
@@ -519,8 +521,7 @@ impl FixOutcome {
 pub fn has_checks(de_id: &str) -> bool {
     matches!(
         de_id,
-        "mate" | "kde" | "gnome" | "cosmic" | "xfce" | "cinnamon-mint" | "budgie"
-            | "hyprland"
+        "mate" | "kde" | "gnome" | "cosmic" | "xfce" | "cinnamon-mint" | "budgie" | "hyprland"
     )
 }
 
@@ -538,11 +539,20 @@ pub fn has_checks(de_id: &str) -> bool {
 /// The labels are the original (English) catalog strings marked with `n_`;
 /// [`fix_label`] translates them.
 pub const FIX_LABELS: &[(&str, &str)] = &[
-    ("mate_layouts", n_("MATE panel layouts (downloaded from the internet)")),
+    (
+        "mate_layouts",
+        n_("MATE panel layouts (downloaded from the internet)"),
+    ),
     ("mate_yaru_theme", n_("Yaru theme for MATE (from the AUR)")),
     ("mate_ubuntu_fonts", n_("Ubuntu fonts")),
-    ("mate_aur_pkgs", n_("MATE panel add-ons and system tray icons (from the AUR)")),
-    ("mate_menu", n_("MATE Menu in place of the Brisk menu (from the AUR)")),
+    (
+        "mate_aur_pkgs",
+        n_("MATE panel add-ons and system tray icons (from the AUR)"),
+    ),
+    (
+        "mate_menu",
+        n_("MATE Menu in place of the Brisk menu (from the AUR)"),
+    ),
     ("cosmic_wallpapers", n_("COSMIC wallpapers")),
     ("cosmic_icons", n_("COSMIC icons")),
     ("cinnamon_themes", n_("Linux Mint themes (from the AUR)")),
@@ -552,7 +562,10 @@ pub const FIX_LABELS: &[(&str, &str)] = &[
 /// The label of what is missing by check key (in the interface language); `None` —
 /// the key is not from the table.
 pub fn fix_label(key: &str) -> Option<String> {
-    FIX_LABELS.iter().find(|(k, _)| *k == key).map(|(_, v)| tr(v))
+    FIX_LABELS
+        .iter()
+        .find(|(k, _)| *k == key)
+        .map(|(_, v)| tr(v))
 }
 
 /// What is left to install after the check: keys with the status
@@ -673,7 +686,10 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
         if self.io.which(&exec) {
             (exec, true)
         } else {
-            log.push(l4(trf("ℹ️ Terminal: %1 (%2 isn't installed)", &[&native, &exec])));
+            log.push(l4(trf(
+                "ℹ️ Terminal: %1 (%2 isn't installed)",
+                &[&native, &exec],
+            )));
             (native.to_string(), false)
         }
     }
@@ -785,10 +801,7 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
     }
 
     fn find_aur_helper(&mut self) -> Option<&'static str> {
-        AUR_HELPERS
-            .iter()
-            .copied()
-            .find(|h| self.io.which(h))
+        AUR_HELPERS.iter().copied().find(|h| self.io.which(h))
     }
 
     /// Installing one package the standard Arch way — a single point instead of
@@ -832,7 +845,9 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
         let helper = match self.find_aur_helper() {
             Some(h) => h,
             None => {
-                log.push(l4(tr("⚠️ yay/paru not found — install the packages manually")));
+                log.push(l4(tr(
+                    "⚠️ yay/paru not found — install the packages manually",
+                )));
                 return FixOutcome::Failed;
             }
         };
@@ -1129,11 +1144,7 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
             match current {
                 Some(cur) => {
                     if cur.contains("Change Theme") || cur.contains("Set Preferred") {
-                        self.gsettings_set(
-                            "org.mate.control-center",
-                            "cc-actions-list",
-                            expected,
-                        );
+                        self.gsettings_set("org.mate.control-center", "cc-actions-list", expected);
                         log.push(l4(tr("✅ Fixed: “Common Tasks” are now translated")));
                         put(&mut results, "mate_cc_locale", "fixed");
                     } else {
@@ -1142,7 +1153,10 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
                     }
                 }
                 None => {
-                    log.push(l4(trf("⚠️ gsettings is unavailable (not running %1?)", &[&"MATE"])));
+                    log.push(l4(trf(
+                        "⚠️ gsettings is unavailable (not running %1?)",
+                        &[&"MATE"],
+                    )));
                     put(&mut results, "mate_cc_locale", "failed");
                 }
             }
@@ -1169,7 +1183,10 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
                     log.push(l4(trf("✅ Fixed: %1 → %2", &[&ct, &want])));
                     put(&mut results, "mate_terminal", "fixed");
                 } else {
-                    log.push(l4(trf("ℹ️ Terminal: %1 (%2 isn't installed)", &[&ct, &want])));
+                    log.push(l4(trf(
+                        "ℹ️ Terminal: %1 (%2 isn't installed)",
+                        &[&ct, &want],
+                    )));
                     put(&mut results, "mate_terminal", "ok");
                 }
             }
@@ -1194,8 +1211,10 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
                 })
                 .collect();
             if missing_layouts.is_empty() {
-                // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
-                log.push(l4(tr("✅ All 8 layouts are present (Familiar → Traditional)")));
+                log.push(l4(tr(
+                    // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
+                    "✅ All 8 layouts are present (Familiar → Traditional)",
+                )));
                 put(&mut results, "mate_layouts", "ok");
             } else {
                 log.push(l4(trf(
@@ -1206,9 +1225,15 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
                     // Autostart: neither git clone (network) nor pkexec (password).
                     put(&mut results, "mate_layouts", NEEDS_ACTION);
                 } else if self.io.which("git") {
-                    log.push(l4(tr("📥 Downloading layouts from ubuntu-mate-settings...")));
+                    log.push(l4(tr(
+                        "📥 Downloading layouts from ubuntu-mate-settings...",
+                    )));
                     let ok = self.download_mate_layouts(log);
-                    put(&mut results, "mate_layouts", if ok { "fixed" } else { "failed" });
+                    put(
+                        &mut results,
+                        "mate_layouts",
+                        if ok { "fixed" } else { "failed" },
+                    );
                 } else {
                     // The package name — by THIS check's family: on Fedora and
                     // openSUSE git is called git-core (rule #13).
@@ -1226,15 +1251,18 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
         }
 
         // 4. gschema override
-        log.push(l2(tr("🎨 Checking the gschema override (Yaru-MATE, Ubuntu fonts)...")));
-        let gschema_path =
-            "/usr/share/glib-2.0/schemas/90_rexon-mate-settings.gschema.override";
+        log.push(l2(tr(
+            "🎨 Checking the gschema override (Yaru-MATE, Ubuntu fonts)...",
+        )));
+        let gschema_path = "/usr/share/glib-2.0/schemas/90_rexon-mate-settings.gschema.override";
         if self.io.exists(gschema_path) {
             log.push(l4(tr("✅ gschema override is installed")));
             put(&mut results, "mate_gschema", "ok");
         } else {
             log.push(l4(tr("⚠️ gschema override is missing")));
-            log.push(l4(tr("ℹ️ Reinstall MATE with Rexon to set it up automatically")));
+            log.push(l4(tr(
+                "ℹ️ Reinstall MATE with Rexon to set it up automatically",
+            )));
             put(&mut results, "mate_gschema", "failed");
         }
 
@@ -1261,9 +1289,7 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
         // 6. Ubuntu fonts
         let ubuntu_font_pkg = "ttf-ubuntu-font-family";
         match self.pkg_state(ubuntu_font_pkg) {
-            PkgState::Unsupported => {
-                self.skip_pkg_step(&mut results, &["mate_ubuntu_fonts"], log)
-            }
+            PkgState::Unsupported => self.skip_pkg_step(&mut results, &["mate_ubuntu_fonts"], log),
             PkgState::Installed => {
                 log.push(l2(tr("🔤 Checking Ubuntu fonts...")));
                 log.push(l4(tr("✅ Ubuntu fonts are installed")));
@@ -1294,7 +1320,9 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
         match self.missing_pkgs(&all_mate_aur) {
             None => self.skip_pkg_step(&mut results, &["mate_aur_pkgs"], log),
             Some(missing_pkgs) => {
-                log.push(l2(tr("📦 Checking MATE AUR packages and the Ayatana stack...")));
+                log.push(l2(tr(
+                    "📦 Checking MATE AUR packages and the Ayatana stack...",
+                )));
                 if missing_pkgs.is_empty() {
                     log.push(l4(tr(
                         "✅ All AUR packages are installed (including the Ayatana stack)",
@@ -1325,15 +1353,14 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
                 } else {
                     let yaru_cursor_path = "/usr/share/icons/Yaru/cursors";
                     if self.io.is_dir(yaru_cursor_path) {
-                        self.gsettings_set(
-                            "org.mate.peripherals-mouse",
-                            "cursor-theme",
-                            "Yaru",
-                        );
+                        self.gsettings_set("org.mate.peripherals-mouse", "cursor-theme", "Yaru");
                         log.push(l4(trf("✅ Fixed: %1 → %2", &[&cv, &"Yaru"])));
                         put(&mut results, "mate_cursor", "fixed");
                     } else {
-                        log.push(l4(trf("ℹ️ Cursor: %1 (%2 isn't installed)", &[&cv, &"Yaru"])));
+                        log.push(l4(trf(
+                            "ℹ️ Cursor: %1 (%2 isn't installed)",
+                            &[&cv, &"Yaru"],
+                        )));
                         put(&mut results, "mate_cursor", "ok");
                     }
                 }
@@ -1390,16 +1417,25 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
     /// a Brisk menu whose applet is gone is replaced right away. No Brisk on the
     /// panel — the step says nothing.
     fn check_mate_brisk_menu(&mut self, results: &mut Results, log: &mut Vec<String>) {
-        let dump_argv: Vec<String> =
-            ["dconf", "dump", crate::mate_panel::PANEL_DCONF_DIR].iter().map(|s| s.to_string()).collect();
-        let Some(dump) = self.io.run(&dump_argv, None).filter(|r| r.ok).map(|r| r.stdout) else {
+        let dump_argv: Vec<String> = ["dconf", "dump", crate::mate_panel::PANEL_DCONF_DIR]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let Some(dump) = self
+            .io
+            .run(&dump_argv, None)
+            .filter(|r| r.ok)
+            .map(|r| r.stdout)
+        else {
             return;
         };
         if crate::mate_panel::brisk_migration(&dump, false).is_none() {
             return;
         }
         log.push(l2(tr("🧭 Checking the panel menu...")));
-        log.push(l4(tr("⚠️ The panel has the Brisk menu, which is no longer supported")));
+        log.push(l4(tr(
+            "⚠️ The panel has the Brisk menu, which is no longer supported",
+        )));
         let mut applets = self.mate_applets();
         if !applets.contains(crate::mate_panel::MATE_MENU_IID) {
             let brisk_works = applets.contains(crate::mate_panel::BRISK_MENU_IID);
@@ -1518,21 +1554,22 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
             let op = crate::privilege::op::PrivOp::Stage {
                 category: "mate-layouts".to_string(),
                 name: "rexon".to_string(),
-                source: crate::privilege::op::LocalFile { slot: 0, label: staged.clone() },
+                source: crate::privilege::op::LocalFile {
+                    slot: 0,
+                    label: staged.clone(),
+                },
             };
-            self.io.run_priv(&op, std::slice::from_ref(&staged), &named, Some(120))
+            self.io
+                .run_priv(&op, std::slice::from_ref(&staged), &named, Some(120))
         } else {
             let staged_files = self.io.listdir(&staged);
             let script = mate_layouts_bash_script(&staged, &staged_files, layouts_dst);
-            let tmp_sh = self.io.mkstemp("rexon_layouts_", ".sh");
-            self.io.write_text(&tmp_sh, &script);
-            self.io.chmod(&tmp_sh, 0o755);
-            let r2 = self.io.run(
-                &["pkexec".to_string(), "bash".to_string(), tmp_sh.clone()],
+            // The text goes in argv, not into a file of the person's that could be
+            // swapped after the password prompt (`system_plan::pkexec_script_argv`).
+            self.io.run(
+                &crate::system_plan::pkexec_script_argv(&script, "rexon-layouts", &[]),
                 Some(120),
-            );
-            self.io.remove_file(&tmp_sh);
-            r2
+            )
         };
 
         self.io.remove_tree(&staged);
@@ -1549,7 +1586,9 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
             )));
             true
         } else {
-            log.push(l4(tr("⚠️ Administrator access was declined or copying failed")));
+            log.push(l4(tr(
+                "⚠️ Administrator access was declined or copying failed",
+            )));
             false
         }
     }
@@ -1648,10 +1687,8 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
         put(&mut results, "gnome_icon_theme", &icon);
 
         log.push(l2(trf("🖥️ Checking the %1 terminal...", &[&"GNOME"])));
-        let term_val = self.gsettings_get(
-            "org.gnome.desktop.default-applications.terminal",
-            "exec",
-        );
+        let term_val =
+            self.gsettings_get("org.gnome.desktop.default-applications.terminal", "exec");
         match term_val {
             Some(tv) => {
                 let tv = strip_chars(&tv, "'");
@@ -1665,7 +1702,11 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
                     } else {
                         let schema = "org.gnome.desktop.default-applications.terminal";
                         self.gsettings_set(schema, "exec", &chosen);
-                        self.gsettings_set(schema, "exec-arg", crate::defaults::terminal_exec_arg(&chosen));
+                        self.gsettings_set(
+                            schema,
+                            "exec-arg",
+                            crate::defaults::terminal_exec_arg(&chosen),
+                        );
                         // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
                         log.push(l4(trf("✅ Fixed: %1 → %2", &[&tv, &chosen])));
                         put(&mut results, "gnome_terminal", "fixed");
@@ -1695,7 +1736,10 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
                 }
             }
             None => {
-                log.push(l4(trf("⚠️ gsettings is unavailable (not running %1?)", &[&"GNOME"])));
+                log.push(l4(trf(
+                    "⚠️ gsettings is unavailable (not running %1?)",
+                    &[&"GNOME"],
+                )));
                 put(&mut results, "gnome_terminal", "failed");
             }
         }
@@ -1746,7 +1790,10 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
             put(&mut results, "cosmic_wallpapers", "ok");
         } else {
             log.push(l4(if self.allow_privileged {
-                trf("⚠️ %1 isn't installed — installing...", &[&"cosmic-wallpapers"])
+                trf(
+                    "⚠️ %1 isn't installed — installing...",
+                    &[&"cosmic-wallpapers"],
+                )
             } else {
                 trf("⚠️ %1 isn't installed", &[&"cosmic-wallpapers"])
             }));
@@ -1888,10 +1935,8 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
         let mut results: Results = Vec::new();
 
         log.push(l2(trf("🖥️ Checking the %1 terminal...", &[&"Budgie"])));
-        let term_val = self.gsettings_get(
-            "org.gnome.desktop.default-applications.terminal",
-            "exec",
-        );
+        let term_val =
+            self.gsettings_get("org.gnome.desktop.default-applications.terminal", "exec");
         match term_val {
             Some(tv) => {
                 log.push(l4(trf("✅ Terminal: %1", &[&strip_chars(&tv, "'")])));
@@ -1922,7 +1967,10 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
                 log.push(l4(trf("✅ %1 is installed", &[&"network-manager-applet"])));
                 put(&mut results, "budgie_nm_applet", "ok");
             } else {
-                log.push(l4(trf("⚠️ %1 isn't installed", &[&"network-manager-applet"])));
+                log.push(l4(trf(
+                    "⚠️ %1 isn't installed",
+                    &[&"network-manager-applet"],
+                )));
                 put(&mut results, "budgie_nm_applet", "failed");
             }
         } else {
@@ -1974,10 +2022,16 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
         if self.pkg_steps_supported() {
             log.push(l2(trf("🌐 Checking %1...", &[&"xdg-desktop-portal"])));
             if self.is_pkg_installed("xdg-desktop-portal-hyprland") {
-                log.push(l4(trf("✅ %1 is installed", &[&"xdg-desktop-portal-hyprland"])));
+                log.push(l4(trf(
+                    "✅ %1 is installed",
+                    &[&"xdg-desktop-portal-hyprland"],
+                )));
                 put(&mut results, "hyprland_portal", "ok");
             } else {
-                log.push(l4(trf("⚠️ %1 isn't installed", &[&"xdg-desktop-portal-hyprland"])));
+                log.push(l4(trf(
+                    "⚠️ %1 isn't installed",
+                    &[&"xdg-desktop-portal-hyprland"],
+                )));
                 put(&mut results, "hyprland_portal", "failed");
             }
 
@@ -2098,5 +2152,70 @@ impl<'a, IO: ComplianceIo> Compliance<'a, IO> {
             }
         }
         all_results
+    }
+}
+
+#[cfg(test)]
+mod mate_layouts_script_tests {
+    use super::mate_layouts_bash_script;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    struct Tmp(PathBuf);
+    impl Tmp {
+        fn new(tag: &str) -> Self {
+            let d =
+                std::env::temp_dir().join(format!("rexon-layouts-{tag}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&d);
+            std::fs::create_dir_all(&d).unwrap();
+            Tmp(d)
+        }
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+    impl Drop for Tmp {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn run(staged: &Path, files: &[&str], dst: &Path) -> bool {
+        let files: Vec<String> = files.iter().map(|s| s.to_string()).collect();
+        let script =
+            mate_layouts_bash_script(staged.to_str().unwrap(), &files, dst.to_str().unwrap());
+        Command::new("bash")
+            .args(["-c", &script, "rexon-layouts"])
+            .status()
+            .unwrap()
+            .success()
+    }
+
+    #[test]
+    fn copies_regular_files() {
+        let t = Tmp::new("copy");
+        let (staged, dst) = (t.path().join("stage"), t.path().join("dst"));
+        std::fs::create_dir(&staged).unwrap();
+        std::fs::write(staged.join("a b.layout"), "x").unwrap();
+        assert!(run(&staged, &["a b.layout"], &dst));
+        assert_eq!(
+            std::fs::read_to_string(dst.join("a b.layout")).unwrap(),
+            "x"
+        );
+    }
+
+    /// A link swapped into the person's staged folder must not make root copy
+    /// its target (say, /etc/shadow) into the world-readable layouts folder.
+    #[test]
+    fn refuses_a_symlink_and_copies_nothing() {
+        let t = Tmp::new("link");
+        let (staged, dst) = (t.path().join("stage"), t.path().join("dst"));
+        std::fs::create_dir(&staged).unwrap();
+        std::fs::write(t.path().join("secret"), "s").unwrap();
+        std::fs::write(staged.join("ok.layout"), "x").unwrap();
+        std::os::unix::fs::symlink(t.path().join("secret"), staged.join("evil.layout")).unwrap();
+        assert!(!run(&staged, &["ok.layout", "evil.layout"], &dst));
+        assert!(!dst.join("evil.layout").exists());
+        assert!(!dst.join("ok.layout").exists());
     }
 }

@@ -10,7 +10,8 @@ use rexon_core::local_preview as lp;
 use serde_json::Value;
 
 fn cases() -> Value {
-    serde_json::from_str(include_str!("golden/kdecoration_shot_cases.json")).expect("эталон читается")
+    serde_json::from_str(include_str!("golden/kdecoration_shot_cases.json"))
+        .expect("эталон читается")
 }
 
 fn s(v: &Value) -> Option<&str> {
@@ -29,7 +30,12 @@ fn request_of(v: &Value) -> kd::ShotRequest {
 #[test]
 fn runner_needs_qt6_qml_and_kwin_preview_module() {
     for c in cases()["runner"].as_array().unwrap() {
-        let files: Vec<&str> = c["files"].as_array().unwrap().iter().map(|f| f.as_str().unwrap()).collect();
+        let files: Vec<&str> = c["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f.as_str().unwrap())
+            .collect();
         let got = kd::shot_runner(&|p| files.contains(&p));
         assert_eq!(got.as_deref(), s(&c["want"]), "{}", c["name"]);
     }
@@ -67,21 +73,39 @@ fn argv_and_cache_tag() {
             &request_of(&c["request"]),
             c["out"].as_str().unwrap(),
         );
-        let want: Vec<String> = c["want"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().into()).collect();
+        let want: Vec<String> = c["want"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_str().unwrap().into())
+            .collect();
         assert_eq!(got, want, "{}", c["name"]);
     }
     for c in all["tag"].as_array().unwrap() {
-        let got = kd::shot_cache_tag(s(&c["runner"]), c["border"].as_u64().unwrap() as usize, c["stamp"].as_i64().unwrap());
+        let got = kd::shot_cache_tag(
+            s(&c["runner"]),
+            c["border"].as_u64().unwrap() as usize,
+            c["stamp"].as_i64().unwrap(),
+        );
         assert_eq!(got, c["want"].as_str().unwrap(), "{}", c["name"]);
     }
 }
 
 #[test]
 fn script_is_the_data_file_and_uses_kwin_preview_types() {
-    let on_disk = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/kdecoration-preview/preview.qml"))
-        .expect("сценарий лежит в data/");
+    let on_disk = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../data/kdecoration-preview/preview.qml"
+    ))
+    .expect("сценарий лежит в data/");
     assert_eq!(kd::SHOT_SCRIPT, on_disk);
-    for needle in ["org.kde.kwin.private.kdecoration", "KDecoration.Bridge", "KDecoration.Settings", "KDecoration.Decoration", "grabToImage"] {
+    for needle in [
+        "org.kde.kwin.private.kdecoration",
+        "KDecoration.Bridge",
+        "KDecoration.Settings",
+        "KDecoration.Decoration",
+        "grabToImage",
+    ] {
         assert!(kd::SHOT_SCRIPT.contains(needle), "в сценарии нет {needle}");
     }
 }
@@ -96,7 +120,12 @@ fn shot_is_laid_over_the_common_backdrop() {
     assert_eq!(
         p.ops[1],
         lp::DrawOp::Image {
-            rect: (0.0, 0.0, lp::PREVIEW_WIDTH as f64, lp::PREVIEW_HEIGHT as f64),
+            rect: (
+                0.0,
+                0.0,
+                lp::PREVIEW_WIDTH as f64,
+                lp::PREVIEW_HEIGHT as f64
+            ),
             path: "/tmp/x.png".into(),
             cover: false
         }
@@ -108,7 +137,10 @@ fn shot_is_laid_over_the_common_backdrop() {
 #[test]
 fn shot_process_gets_no_input_method() {
     for k in ["QT_IM_MODULE", "QT_IM_MODULES"] {
-        assert!(kd::SHOT_ENV_REMOVE.contains(&k), "{k} уходит в процесс снимка");
+        assert!(
+            kd::SHOT_ENV_REMOVE.contains(&k),
+            "{k} уходит в процесс снимка"
+        );
     }
 }
 
@@ -118,7 +150,9 @@ fn live_breeze_shot_or_not_checked() {
         eprintln!("НЕ ПРОВЕРЕНО: нет запускателя qml Qt6 или модуля превью KWin");
         return;
     };
-    let breeze = kd::PLUGIN_NAMESPACES.iter().any(|ns| std::path::Path::new(&format!("/usr/lib/qt6/plugins/{ns}/org.kde.breeze.so")).is_file());
+    let breeze = kd::PLUGIN_NAMESPACES.iter().any(|ns| {
+        std::path::Path::new(&format!("/usr/lib/qt6/plugins/{ns}/org.kde.breeze.so")).is_file()
+    });
     if !breeze {
         eprintln!("НЕ ПРОВЕРЕНО: модуля Breeze нет");
         return;
@@ -134,11 +168,26 @@ fn live_breeze_shot_or_not_checked() {
     std::env::set_var("HOME", &home);
     std::env::set_var("XDG_CONFIG_HOME", home.join(".config"));
     let out = format!("{dir_s}/breeze.png");
-    let req = kd::shot_request("local:aurorae:org.kde.breeze/Breeze", "Breeze", kd::AURORAE_V2, kd::BORDER_NORMAL).unwrap();
-    assert!(kd::take_shot(&runner, &dir_s, &req, &out), "Breeze не снялся");
-    assert_eq!(lp::image_size(std::path::Path::new(&out)), Some((lp::PREVIEW_WIDTH as f64, lp::PREVIEW_HEIGHT as f64)));
+    let req = kd::shot_request(
+        "local:aurorae:org.kde.breeze/Breeze",
+        "Breeze",
+        kd::AURORAE_V2,
+        kd::BORDER_NORMAL,
+    )
+    .unwrap();
+    assert!(
+        kd::take_shot(&runner, &dir_s, &req, &out),
+        "Breeze не снялся"
+    );
+    assert_eq!(
+        lp::image_size(std::path::Path::new(&out)),
+        Some((lp::PREVIEW_WIDTH as f64, lp::PREVIEW_HEIGHT as f64))
+    );
     // A nonexistent module: no snapshot, no file either.
-    let bad = kd::ShotRequest { library: "org.example.none".into(), ..req };
+    let bad = kd::ShotRequest {
+        library: "org.example.none".into(),
+        ..req
+    };
     let out_bad = format!("{dir_s}/none.png");
     assert!(!kd::take_shot(&runner, &dir_s, &bad, &out_bad));
     assert!(!std::path::Path::new(&out_bad).exists());

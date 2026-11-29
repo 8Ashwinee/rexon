@@ -34,7 +34,10 @@ fn fresh_home(tag: &str) -> (PathBuf, PaletteHome) {
         .join(format!("shell-palette-{}-{tag}-{n}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
-    let home = PaletteHome { home: root.to_string_lossy().to_string(), ..Default::default() };
+    let home = PaletteHome {
+        home: root.to_string_lossy().to_string(),
+        ..Default::default()
+    };
     (root, home)
 }
 
@@ -56,7 +59,10 @@ fn snapshot(root: &Path) -> Vec<(String, Vec<u8>)> {
             if p.is_dir() {
                 walk(&p, root, out);
             } else {
-                out.push((p.strip_prefix(root).unwrap().to_string_lossy().to_string(), fs::read(&p).unwrap()));
+                out.push((
+                    p.strip_prefix(root).unwrap().to_string_lossy().to_string(),
+                    fs::read(&p).unwrap(),
+                ));
             }
         }
     }
@@ -69,7 +75,10 @@ fn snapshot(root: &Path) -> Vec<(String, Vec<u8>)> {
 /// A snapshot without the Rexon memo («restore» does not remove it: it holds
 /// the choice «who leads the palette»).
 fn snapshot_without_memo(root: &Path) -> Vec<(String, Vec<u8>)> {
-    snapshot(root).into_iter().filter(|(p, _)| !p.contains("rexon/shell-palette")).collect()
+    snapshot(root)
+        .into_iter()
+        .filter(|(p, _)| !p.contains("rexon/shell-palette"))
+        .collect()
 }
 
 /// The Breeze Dark scheme as `plasma-apply-colorscheme` puts it into
@@ -82,7 +91,8 @@ const KDEGLOBALS_DARK: &str = "[ColorEffects:Disabled]\nColor=56,56,56\n\n\
 ForegroundLink=29,153,243\nForegroundNegative=218,68,83\nForegroundNormal=252,252,252\nForegroundVisited=155,89,182\n\n\
 [General]\nColorScheme=BreezeDark\nName=Breeze Dark\n\n[KDE]\nLookAndFeelPackage=org.kde.breezedark.desktop\n";
 
-const KDEGLOBALS_LIGHT: &str = "[Colors:Selection]\nBackgroundNormal=61,174,233\nForegroundNormal=255,255,255\n\n\
+const KDEGLOBALS_LIGHT: &str =
+    "[Colors:Selection]\nBackgroundNormal=61,174,233\nForegroundNormal=255,255,255\n\n\
 [Colors:Window]\nBackgroundNormal=239,240,241\nForegroundNormal=35,38,41\n\n\
 [General]\nColorScheme=BreezeLight\n";
 
@@ -131,7 +141,10 @@ fn palette_from_kdeglobals() {
 
     // Plasma's own accent colour beats the selection.
     let with_accent = format!("{KDEGLOBALS_DARK}\n[General]\nAccentColor=233,100,61\n");
-    assert_eq!(sp::palette_from_kde(&with_accent).unwrap().primary, Rgb(233, 100, 61));
+    assert_eq!(
+        sp::palette_from_kde(&with_accent).unwrap().primary,
+        Rgb(233, 100, 61)
+    );
 
     // The scheme was not applied — there is no palette, not an invented one.
     assert_eq!(sp::palette_from_kde("[General]\nColorScheme=X\n"), None);
@@ -142,7 +155,14 @@ fn kde_scheme_from_palette_reads_back_same() {
     let p = dark_palette();
     let text = sp::kde_scheme_text(&p, "RexonShell", "Rexon — Shell Colors");
     assert!(text.contains("[General]\nColorScheme=RexonShell\nName=Rexon — Shell Colors\n"));
-    for group in ["Colors:Window", "Colors:View", "Colors:Button", "Colors:Selection", "Colors:Tooltip", "WM"] {
+    for group in [
+        "Colors:Window",
+        "Colors:View",
+        "Colors:Button",
+        "Colors:Selection",
+        "Colors:Tooltip",
+        "WM",
+    ] {
         assert!(text.contains(&format!("[{group}]\n")), "нет группы {group}");
     }
     let back = sp::palette_from_kde(&text).unwrap();
@@ -160,8 +180,15 @@ fn shell_palette_files_read_back() {
     let noct = sp::noctalia_palette_json(&p);
     let v: serde_json::Value = serde_json::from_str(&noct).unwrap();
     assert_eq!(v["dark"]["mPrimary"], "#3daee9");
-    assert_eq!(v["dark"].as_object().unwrap().len(), 16, "16 ролей Noctalia");
-    assert_eq!(v["light"], v["dark"], "режим ставится отдельно — варианты одинаковы");
+    assert_eq!(
+        v["dark"].as_object().unwrap().len(),
+        16,
+        "16 ролей Noctalia"
+    );
+    assert_eq!(
+        v["light"], v["dark"],
+        "режим ставится отдельно — варианты одинаковы"
+    );
     let back = sp::palette_from_noctalia(&noct, true).unwrap();
     assert_eq!(back, p);
 
@@ -211,20 +238,41 @@ fn noctalia_template_readable_after_substitution() {
 
 #[test]
 fn toml_edited_in_one_line() {
-    let edits = [sp::TomlEdit { table: "theme".into(), key: "mode".into(), line: Some("mode = \"light\"".into()) }];
+    let edits = [sp::TomlEdit {
+        table: "theme".into(),
+        key: "mode".into(),
+        line: Some("mode = \"light\"".into()),
+    }];
     let out = sp::toml_apply(NOCTALIA_STATE, &edits, &[]).unwrap();
     assert_eq!(
         out,
-        NOCTALIA_STATE.replace("builtin = \"Nord\"\n", "builtin = \"Nord\"\nmode = \"light\"\n"),
+        NOCTALIA_STATE.replace(
+            "builtin = \"Nord\"\n",
+            "builtin = \"Nord\"\nmode = \"light\"\n"
+        ),
         "новая строка — в конец своей таблицы, остальное байт в байт"
     );
     // Replacing an existing line — in place.
-    let edits = [sp::TomlEdit { table: "theme".into(), key: "source".into(), line: Some("source = \"custom\"".into()) }];
+    let edits = [sp::TomlEdit {
+        table: "theme".into(),
+        key: "source".into(),
+        line: Some("source = \"custom\"".into()),
+    }];
     let out = sp::toml_apply(NOCTALIA_STATE, &edits, &[]).unwrap();
-    assert_eq!(out, NOCTALIA_STATE.replace("source = \"builtin\" # my choice", "source = \"custom\""));
+    assert_eq!(
+        out,
+        NOCTALIA_STATE.replace("source = \"builtin\" # my choice", "source = \"custom\"")
+    );
     // No table — appended at the end.
-    let edits = [sp::TomlEdit { table: "theme".into(), key: "mode".into(), line: Some("mode = \"dark\"".into()) }];
-    assert_eq!(sp::toml_apply("[bar]\nx = 1", &edits, &[]).unwrap(), "[bar]\nx = 1\n\n[theme]\nmode = \"dark\"\n");
+    let edits = [sp::TomlEdit {
+        table: "theme".into(),
+        key: "mode".into(),
+        line: Some("mode = \"dark\"".into()),
+    }];
+    assert_eq!(
+        sp::toml_apply("[bar]\nx = 1", &edits, &[]).unwrap(),
+        "[bar]\nx = 1\n\n[theme]\nmode = \"dark\"\n"
+    );
 }
 
 #[test]
@@ -232,29 +280,46 @@ fn toml_in_foreign_form_not_edited() {
     // The theme key is written with dots at the root: our `[theme]` would give a
     // second definition — refusal, not damage.
     let text = "theme.mode = \"light\"\n";
-    let edits = [sp::TomlEdit { table: "theme".into(), key: "source".into(), line: Some("source = \"custom\"".into()) }];
+    let edits = [sp::TomlEdit {
+        table: "theme".into(),
+        key: "source".into(),
+        line: Some("source = \"custom\"".into()),
+    }];
     assert!(sp::toml_apply(text, &edits, &[]).is_err());
     // A broken file is not touched at all.
-    assert!(matches!(sp::toml_apply("[theme\n", &edits, &[]), Err(sp::EditError::Unparsable(_))));
+    assert!(matches!(
+        sp::toml_apply("[theme\n", &edits, &[]),
+        Err(sp::EditError::Unparsable(_))
+    ));
 }
 
 #[test]
 fn json_edited_as_top_level_member() {
     let out = sp::json_set_member(DMS_SETTINGS, "currentThemeName", Some("\"custom\"")).unwrap();
     assert_eq!(out, DMS_SETTINGS.replace("\"purple\"", "\"custom\""));
-    let added = sp::json_set_member(DMS_SETTINGS, "customThemeFile", Some("\"/x/y.json\"")).unwrap();
+    let added =
+        sp::json_set_member(DMS_SETTINGS, "customThemeFile", Some("\"/x/y.json\"")).unwrap();
     assert_eq!(
         added,
-        DMS_SETTINGS.replace("\"popupTransparency\": 0.9\n", "\"popupTransparency\": 0.9,\n  \"customThemeFile\": \"/x/y.json\"\n")
+        DMS_SETTINGS.replace(
+            "\"popupTransparency\": 0.9\n",
+            "\"popupTransparency\": 0.9,\n  \"customThemeFile\": \"/x/y.json\"\n"
+        )
     );
     // Removing what was added — exactly the original text.
-    assert_eq!(sp::json_set_member(&added, "customThemeFile", None).unwrap(), DMS_SETTINGS);
+    assert_eq!(
+        sp::json_set_member(&added, "customThemeFile", None).unwrap(),
+        DMS_SETTINGS
+    );
     // A nested key with the same name is not ours, only the top one is edited.
     let nested = "{\n  \"a\": {\"currentThemeName\": 1},\n  \"currentThemeName\": \"x\"\n}\n";
     let out = sp::json_set_member(nested, "currentThemeName", Some("\"y\"")).unwrap();
     assert_eq!(out, nested.replace("\"x\"", "\"y\""));
     // An empty object.
-    assert_eq!(sp::json_set_member("{}\n", "k", Some("true")).unwrap(), "{\n  \"k\": true\n}\n");
+    assert_eq!(
+        sp::json_set_member("{}\n", "k", Some("true")).unwrap(),
+        "{\n  \"k\": true\n}\n"
+    );
     // Not an object and broken text — refusal.
     assert!(sp::json_set_member("[1]", "k", Some("1")).is_err());
     assert!(sp::json_set_member("{\"a\": ", "k", Some("1")).is_err());
@@ -270,7 +335,10 @@ fn noctalia_write_repeat_and_bitwise_restore() {
     let (root, home) = fresh_home("noct");
     let state = home.noctalia_state_file();
     put(&state, NOCTALIA_STATE);
-    put(&home.noctalia_config_dir().join("config.toml"), "[theme]\nmode = \"dark\"\n");
+    put(
+        &home.noctalia_config_dir().join("config.toml"),
+        "[theme]\nmode = \"dark\"\n",
+    );
     let before = snapshot(&root);
 
     let p = sp::palette_from_kde(KDEGLOBALS_LIGHT).unwrap();
@@ -286,20 +354,37 @@ fn noctalia_write_repeat_and_bitwise_restore() {
         written,
         NOCTALIA_STATE
             .replace("source = \"builtin\" # my choice", "source = \"custom\"")
-            .replace("builtin = \"Nord\"\n", "builtin = \"Nord\"\ncustom_palette = \"Rexon\"\nmode = \"light\"\n")
+            .replace(
+                "builtin = \"Nord\"\n",
+                "builtin = \"Nord\"\ncustom_palette = \"Rexon\"\nmode = \"light\"\n"
+            )
     );
-    assert_eq!(read(&sp::backup_path(&state)).as_deref(), Some(NOCTALIA_STATE), "резервная копия — прежний файл");
-    assert_eq!(sp::shell_dark(DesktopShell::Noctalia, &home), Some(false), "режим шелла — как у схемы");
+    assert_eq!(
+        read(&sp::backup_path(&state)).as_deref(),
+        Some(NOCTALIA_STATE),
+        "резервная копия — прежний файл"
+    );
+    assert_eq!(
+        sp::shell_dark(DesktopShell::Noctalia, &home),
+        Some(false),
+        "режим шелла — как у схемы"
+    );
 
     // A repeat — no changes: neither a write nor a new copy.
     let after_first = snapshot(&root);
     let again = sp::push_palette(DesktopShell::Noctalia, &p, &home).unwrap();
-    assert_eq!(again, "Noctalia already has this palette — nothing to change.");
+    assert_eq!(
+        again,
+        "Noctalia already has this palette — nothing to change."
+    );
     assert_eq!(snapshot(&root), after_first);
 
     // Restore — bit for bit.
     let out = sp::revert(&home).unwrap();
-    assert_eq!(out.message, "The palette of Noctalia is back as it was before Rexon.");
+    assert_eq!(
+        out.message,
+        "The palette of Noctalia is back as it was before Rexon."
+    );
     assert!(out.skipped.is_empty());
     assert_eq!(snapshot_without_memo(&root), before);
     assert!(!sp::read_memo(&home).has_changes());
@@ -312,7 +397,10 @@ fn noctalia_without_state_file_restore_removes_file() {
     let p = sp::palette_from_kde(KDEGLOBALS_LIGHT).unwrap();
     sp::push_palette(DesktopShell::Noctalia, &p, &home).unwrap();
     let state = read(&home.noctalia_state_file()).unwrap();
-    assert_eq!(state, "[theme]\nsource = \"custom\"\ncustom_palette = \"Rexon\"\nmode = \"light\"\n");
+    assert_eq!(
+        state,
+        "[theme]\nsource = \"custom\"\ncustom_palette = \"Rexon\"\nmode = \"light\"\n"
+    );
     sp::revert(&home).unwrap();
     assert_eq!(snapshot_without_memo(&root), before);
 }
@@ -337,10 +425,16 @@ fn noctalia_restore_after_shell_edit_only_our_keys() {
     let p = sp::palette_from_kde(KDEGLOBALS_LIGHT).unwrap();
     sp::push_palette(DesktopShell::Noctalia, &p, &home).unwrap();
     let ours = read(&state).unwrap();
-    put(&state, &ours.replace("position = \"top\"", "position = \"bottom\""));
+    put(
+        &state,
+        &ours.replace("position = \"top\"", "position = \"bottom\""),
+    );
     let out = sp::revert(&home).unwrap();
     assert!(out.skipped.is_empty(), "{:?}", out.skipped);
-    assert_eq!(read(&state).unwrap(), NOCTALIA_STATE.replace("position = \"top\"", "position = \"bottom\""));
+    assert_eq!(
+        read(&state).unwrap(),
+        NOCTALIA_STATE.replace("position = \"top\"", "position = \"bottom\"")
+    );
 }
 
 #[test]
@@ -350,7 +444,10 @@ fn noctalia_foreign_key_form_refused_without_damage() {
     put(&home.noctalia_state_file(), "theme.builtin = \"Nord\"\n");
     let before = snapshot(&root);
     let err = sp::push_palette(DesktopShell::Noctalia, &dark_palette(), &home).unwrap_err();
-    assert!(err.starts_with("Rexon left the settings of Noctalia alone:"), "{err}");
+    assert!(
+        err.starts_with("Rexon left the settings of Noctalia alone:"),
+        "{err}"
+    );
     assert!(err.ends_with("Nothing was changed."), "{err}");
     assert_eq!(snapshot(&root), before, "ни палитры, ни памятки, ни копии");
 }
@@ -362,7 +459,10 @@ fn dms_write_repeat_and_bitwise_restore() {
     let settings = home.dms_settings_file();
     put(&settings, DMS_SETTINGS);
     let session = home.dms_session_file();
-    put(&session, "{\n  \"isLightMode\": false,\n  \"wallpaperPath\": \"/w.png\"\n}\n");
+    put(
+        &session,
+        "{\n  \"isLightMode\": false,\n  \"wallpaperPath\": \"/w.png\"\n}\n",
+    );
     let before = snapshot(&root);
 
     let p = sp::palette_from_kde(KDEGLOBALS_LIGHT).unwrap();
@@ -375,7 +475,10 @@ fn dms_write_repeat_and_bitwise_restore() {
     assert_eq!(v["currentThemeCategory"], "custom");
     assert_eq!(v["customThemeFile"], theme.to_string_lossy().as_ref());
     assert_eq!(v["cornerRadius"], 16);
-    assert!(s.starts_with("{\n  \"currentThemeName\": \"custom\",\n  \"cornerRadius\": 16,"), "{s}");
+    assert!(
+        s.starts_with("{\n  \"currentThemeName\": \"custom\",\n  \"cornerRadius\": 16,"),
+        "{s}"
+    );
     assert_eq!(
         read(&session).unwrap(),
         "{\n  \"isLightMode\": true,\n  \"wallpaperPath\": \"/w.png\"\n}\n",
@@ -409,7 +512,10 @@ fn dms_restore_after_shell_edit_only_our_keys() {
     sp::push_palette(DesktopShell::DankMaterialShell, &dark_palette(), &home).unwrap();
     let mut v: serde_json::Value = serde_json::from_str(&read(&settings).unwrap()).unwrap();
     v["cornerRadius"] = serde_json::json!(8);
-    put(&settings, &(serde_json::to_string_pretty(&v).unwrap() + "\n"));
+    put(
+        &settings,
+        &(serde_json::to_string_pretty(&v).unwrap() + "\n"),
+    );
     let out = sp::revert(&home).unwrap();
     assert!(out.skipped.is_empty());
     let back: serde_json::Value = serde_json::from_str(&read(&settings).unwrap()).unwrap();
@@ -450,9 +556,17 @@ fn dms_colours_from_matugen_file_by_shell_mode() {
     assert!(!p.dark);
     assert_eq!(p.primary, Rgb(0x67, 0x50, 0xa4));
     // DMS's own theme beats the matugen file.
-    put(&home.dms_settings_file(), "{\"currentThemeName\": \"custom\", \"customThemeFile\": \"~/t.json\"}");
+    put(
+        &home.dms_settings_file(),
+        "{\"currentThemeName\": \"custom\", \"customThemeFile\": \"~/t.json\"}",
+    );
     put(&Path::new(&home.home).join("t.json"), "{\"light\": {\"primary\": \"#ff0000\", \"surface\": \"#ffffff\", \"surfaceText\": \"#000000\"}}");
-    assert_eq!(sp::shell_palette(DesktopShell::DankMaterialShell, &home).unwrap().primary, Rgb(255, 0, 0));
+    assert_eq!(
+        sp::shell_palette(DesktopShell::DankMaterialShell, &home)
+            .unwrap()
+            .primary,
+        Rgb(255, 0, 0)
+    );
 }
 
 #[test]
@@ -460,7 +574,10 @@ fn noctalia_colours_via_template_and_restore() {
     let (root, home) = fresh_home("noct-pull");
     put(&home.noctalia_state_file(), NOCTALIA_STATE);
     let before = snapshot(&root);
-    assert_eq!(sp::shell_palette(DesktopShell::Noctalia, &home), Err(PullError::NeedsBridge));
+    assert_eq!(
+        sp::shell_palette(DesktopShell::Noctalia, &home),
+        Err(PullError::NeedsBridge)
+    );
 
     sp::connect_bridge(&home).unwrap();
     assert!(sp::bridge_connected(&home));
@@ -476,7 +593,10 @@ fn noctalia_colours_via_template_and_restore() {
         )
     );
     assert_eq!(read(&tpl).unwrap(), sp::noctalia_bridge_template());
-    assert_eq!(sp::shell_palette(DesktopShell::Noctalia, &home), Err(PullError::BridgePending));
+    assert_eq!(
+        sp::shell_palette(DesktopShell::Noctalia, &home),
+        Err(PullError::BridgePending)
+    );
 
     // Reconnecting — no changes.
     let snap = snapshot(&root);
@@ -498,9 +618,15 @@ fn noctalia_colours_via_template_and_restore() {
 #[test]
 fn noctalia_own_palette_read_directly() {
     let (_root, home) = fresh_home("noct-custom");
-    put(&home.noctalia_state_file(), "[theme]\nsource = \"custom\"\ncustom_palette = \"Mine\"\nmode = \"light\"\n");
+    put(
+        &home.noctalia_state_file(),
+        "[theme]\nsource = \"custom\"\ncustom_palette = \"Mine\"\nmode = \"light\"\n",
+    );
     let p = dark_palette();
-    put(&home.noctalia_palette_file("Mine"), &sp::noctalia_palette_json(&p));
+    put(
+        &home.noctalia_palette_file("Mine"),
+        &sp::noctalia_palette_json(&p),
+    );
     let got = sp::shell_palette(DesktopShell::Noctalia, &home).unwrap();
     assert!(!got.dark, "режим — шелла");
     assert_eq!(got.primary, p.primary);
@@ -515,16 +641,33 @@ fn shell_colour_scheme_alternates_name_without_repeats() {
     assert_eq!(id, "RexonShell");
     sp::write_shell_scheme(&home, &path, &text).unwrap();
     // As if `plasma-apply-colorscheme RexonShell` had run.
-    put(&home.kdeglobals(), &KDEGLOBALS_DARK.replace("ColorScheme=BreezeDark", "ColorScheme=RexonShell"));
-    assert_eq!(sp::shell_scheme_file(&home, &p), None, "те же цвета — применять нечего");
-    let other = Palette { primary: Rgb(1, 2, 3), ..p };
+    put(
+        &home.kdeglobals(),
+        &KDEGLOBALS_DARK.replace("ColorScheme=BreezeDark", "ColorScheme=RexonShell"),
+    );
+    assert_eq!(
+        sp::shell_scheme_file(&home, &p),
+        None,
+        "те же цвета — применять нечего"
+    );
+    let other = Palette {
+        primary: Rgb(1, 2, 3),
+        ..p
+    };
     let (id2, path2, text2) = sp::shell_scheme_file(&home, &other).unwrap();
-    assert_eq!(id2, "RexonShellAlt", "та же схема второй раз не применится — другое имя");
+    assert_eq!(
+        id2, "RexonShellAlt",
+        "та же схема второй раз не применится — другое имя"
+    );
     sp::write_shell_scheme(&home, &path2, &text2).unwrap();
 
     let memo = sp::read_memo(&home);
     let env = memo.env.unwrap();
-    assert_eq!(env.prev_scheme.as_deref(), Some("BreezeDark"), "«до нас» не затирается нашей же схемой");
+    assert_eq!(
+        env.prev_scheme.as_deref(),
+        Some("BreezeDark"),
+        "«до нас» не затирается нашей же схемой"
+    );
     assert_eq!(env.scheme_files.len(), 2);
 
     let out = sp::revert(&home).unwrap();
@@ -567,11 +710,21 @@ fn strip_only_with_live_shell() {
 fn after_scheme_rexon_leads_so_hand_over_at_once() {
     let _lang = i18n_pin::en();
     let (_root, home) = fresh_home("after");
-    assert_eq!(sp::after_scheme_applied(None, &home), None, "шелла нет — добавлять нечего");
+    assert_eq!(
+        sp::after_scheme_applied(None, &home),
+        None,
+        "шелла нет — добавлять нечего"
+    );
     put(&home.kdeglobals(), KDEGLOBALS_LIGHT);
     let hint = sp::after_scheme_applied(Some(DesktopShell::Noctalia), &home).unwrap();
-    assert!(hint.contains("Pass Palette to Shell"), "не выбрано — подсказать кнопку: {hint}");
-    assert!(!home.noctalia_state_file().exists(), "без выбора ничего не пишем");
+    assert!(
+        hint.contains("Pass Palette to Shell"),
+        "не выбрано — подсказать кнопку: {hint}"
+    );
+    assert!(
+        !home.noctalia_state_file().exists(),
+        "без выбора ничего не пишем"
+    );
 
     sp::set_lead(&home, Lead::Rexon).unwrap();
     let msg = sp::after_scheme_applied(Some(DesktopShell::Noctalia), &home).unwrap();
@@ -604,8 +757,18 @@ fn labels_in_russian() {
 fn fake_apply(home: &PaletteHome, calls: &mut Vec<String>, scheme: &str) -> (bool, String) {
     calls.push(scheme.to_string());
     let text = fs::read_to_string(home.kdeglobals()).unwrap_or_default();
-    let cur = text.lines().find_map(|l| l.strip_prefix("ColorScheme=")).unwrap_or("").to_string();
-    put(&home.kdeglobals(), &text.replace(&format!("ColorScheme={cur}"), &format!("ColorScheme={scheme}")));
+    let cur = text
+        .lines()
+        .find_map(|l| l.strip_prefix("ColorScheme="))
+        .unwrap_or("")
+        .to_string();
+    put(
+        &home.kdeglobals(),
+        &text.replace(
+            &format!("ColorScheme={cur}"),
+            &format!("ColorScheme={scheme}"),
+        ),
+    );
     (true, "Color scheme applied".into())
 }
 
@@ -618,17 +781,30 @@ fn take_dms_colours_repeat_and_restore() {
     let kdeglobals_before = read(&home.kdeglobals()).unwrap();
     let mut calls = Vec::new();
     let shell = Some(DesktopShell::DankMaterialShell);
-    let (ok, msg) = sp::pull_flow(shell, &home, &mut || {}, 0, &mut |s| fake_apply(&home, &mut calls, s));
+    let (ok, msg) = sp::pull_flow(shell, &home, &mut || {}, 0, &mut |s| {
+        fake_apply(&home, &mut calls, s)
+    });
     assert!(ok, "{msg}");
-    assert_eq!(msg, "The colors of DankMaterialShell are applied as the color scheme “Rexon — Shell Colors”.");
+    assert_eq!(
+        msg,
+        "The colors of DankMaterialShell are applied as the color scheme “Rexon — Shell Colors”."
+    );
     assert_eq!(calls, ["RexonShell"]);
     let scheme = read(&home.color_scheme_file("RexonShell")).unwrap();
-    assert_eq!(sp::palette_from_kde(&scheme).unwrap().primary, Rgb(0xd0, 0xbc, 0xff));
+    assert_eq!(
+        sp::palette_from_kde(&scheme).unwrap().primary,
+        Rgb(0xd0, 0xbc, 0xff)
+    );
 
     // A repeat without changes in the shell — the scheme is not applied again.
-    let (ok, msg) = sp::pull_flow(shell, &home, &mut || {}, 0, &mut |s| fake_apply(&home, &mut calls, s));
+    let (ok, msg) = sp::pull_flow(shell, &home, &mut || {}, 0, &mut |s| {
+        fake_apply(&home, &mut calls, s)
+    });
     assert!(ok);
-    assert_eq!(msg, "The colors of DankMaterialShell are already applied — nothing to change.");
+    assert_eq!(
+        msg,
+        "The colors of DankMaterialShell are already applied — nothing to change."
+    );
     assert_eq!(calls.len(), 1);
 
     // Restore: the former scheme is applied back, our scheme files go away.
@@ -666,7 +842,13 @@ fn take_noctalia_colours_enables_template_and_waits() {
 
     // The shell is silent — say so honestly instead of waiting forever.
     let (_r2, home2) = fresh_home("pull-noct-silent");
-    let (ok, msg) = sp::pull_flow(Some(DesktopShell::Noctalia), &home2, &mut || {}, 0, &mut |_| (true, String::new()));
+    let (ok, msg) = sp::pull_flow(
+        Some(DesktopShell::Noctalia),
+        &home2,
+        &mut || {},
+        0,
+        &mut |_| (true, String::new()),
+    );
     assert!(!ok);
     assert!(msg.contains("Take Shell Colors"), "{msg}");
 
@@ -683,7 +865,10 @@ fn hand_over_without_scheme_honest_refusal() {
     let before = snapshot(&root);
     let (ok, msg) = sp::push_flow(Some(DesktopShell::Noctalia), &home);
     assert!(!ok);
-    assert!(msg.starts_with("There is no current color scheme to pass on"), "{msg}");
+    assert!(
+        msg.starts_with("There is no current color scheme to pass on"),
+        "{msg}"
+    );
     assert_eq!(snapshot(&root), before);
 }
 
@@ -698,7 +883,10 @@ fn labels_in_german() {
         ("Take Shell Colors", "Shell-Farben übernehmen"),
         ("Return as It Was", "Zurücksetzen"),
     ] {
-        assert!(text.contains(&format!("msgid \"{en}\"\nmsgstr \"{de}\"")), "нет перевода «{en}»");
+        assert!(
+            text.contains(&format!("msgid \"{en}\"\nmsgstr \"{de}\"")),
+            "нет перевода «{en}»"
+        );
     }
 }
 
@@ -720,7 +908,12 @@ struct FakeIo {
 
 impl FakeIo {
     fn new(tools: &[&'static str]) -> FakeIo {
-        FakeIo { tools: tools.to_vec(), calls: RefCell::new(Vec::new()), run_ok: true, run_out: String::new() }
+        FakeIo {
+            tools: tools.to_vec(),
+            calls: RefCell::new(Vec::new()),
+            run_ok: true,
+            run_out: String::new(),
+        }
     }
 }
 
@@ -756,14 +949,21 @@ ForegroundInactive=150,150,160\nForegroundLink=80,160,255\nForegroundVisited=160
 [Colors:Window]\nBackgroundNormal=30,30,40\nForegroundNormal=235,235,235\nForegroundInactive=140,140,150\n\n\
 [General]\nName=Night\n\n[KDE]\ncontrast=5\n";
 
-const DAY_SCHEME: &str = "[Colors:Selection]\nBackgroundNormal=200,0,0\nForegroundNormal=255,255,255\n\n\
+const DAY_SCHEME: &str =
+    "[Colors:Selection]\nBackgroundNormal=200,0,0\nForegroundNormal=255,255,255\n\n\
 [Colors:View]\nBackgroundNormal=255,255,255\nForegroundNormal=0,0,0\n\n\
 [Colors:Window]\nBackgroundNormal=240,240,240\nForegroundNormal=10,10,10\n\n[General]\nName=Day\n";
 
 fn scheme_home(tag: &str, de: &str) -> (PathBuf, sp::SchemeCtx) {
     let (root, home) = fresh_home(tag);
-    put(&root.join(".local/share/color-schemes/Night.colors"), NIGHT_SCHEME);
-    put(&root.join(".local/share/color-schemes/Day.colors"), DAY_SCHEME);
+    put(
+        &root.join(".local/share/color-schemes/Night.colors"),
+        NIGHT_SCHEME,
+    );
+    put(
+        &root.join(".local/share/color-schemes/Day.colors"),
+        DAY_SCHEME,
+    );
     let ctx = sp::SchemeCtx {
         de_id: de.to_string(),
         home,
@@ -781,45 +981,108 @@ fn ini_edit_keeps_foreign_lines_and_nested_groups() {
     let out = sp::ini_apply(
         Some(text),
         &[
-            sp::IniEdit { group: "General".into(), key: "ColorScheme".into(), value: Some("New".into()) },
-            sp::IniEdit { group: "Colors:Header][Inactive".into(), key: "BackgroundNormal".into(), value: None },
-            sp::IniEdit { group: "UiSettings".into(), key: "ColorScheme".into(), value: Some("New".into()) },
+            sp::IniEdit {
+                group: "General".into(),
+                key: "ColorScheme".into(),
+                value: Some("New".into()),
+            },
+            sp::IniEdit {
+                group: "Colors:Header][Inactive".into(),
+                key: "BackgroundNormal".into(),
+                value: None,
+            },
+            sp::IniEdit {
+                group: "UiSettings".into(),
+                key: "ColorScheme".into(),
+                value: Some("New".into()),
+            },
         ],
     );
     assert_eq!(
         out,
         "# comment\n[General]\nfont=Noto Sans,10\nColorScheme=New\n\n[Icons]\nTheme=Papirus\n\n[UiSettings]\nColorScheme=New\n"
     );
-    assert_eq!(sp::ini_get(&out, "General", "font").as_deref(), Some("Noto Sans,10"));
+    assert_eq!(
+        sp::ini_get(&out, "General", "font").as_deref(),
+        Some("Noto Sans,10")
+    );
     // Removing the last key of the last group — the group goes away without a tail.
-    let back = sp::ini_apply(Some(&out), &[sp::IniEdit { group: "UiSettings".into(), key: "ColorScheme".into(), value: None }]);
-    assert_eq!(back, "# comment\n[General]\nfont=Noto Sans,10\nColorScheme=New\n\n[Icons]\nTheme=Papirus\n");
+    let back = sp::ini_apply(
+        Some(&out),
+        &[sp::IniEdit {
+            group: "UiSettings".into(),
+            key: "ColorScheme".into(),
+            value: None,
+        }],
+    );
+    assert_eq!(
+        back,
+        "# comment\n[General]\nfont=Noto Sans,10\nColorScheme=New\n\n[Icons]\nTheme=Papirus\n"
+    );
 }
 
 #[test]
 fn kdeglobals_gets_the_same_groups_plasma_writes() {
-    let before = "[General]\nfont=Noto Sans,10\n\n[Colors:View]\nBackgroundNormal=1,1,1\nStaleKey=9,9,9\n";
+    let before =
+        "[General]\nfont=Noto Sans,10\n\n[Colors:View]\nBackgroundNormal=1,1,1\nStaleKey=9,9,9\n";
     let edits = sp::scheme_kdeglobals_edits(before, NIGHT_SCHEME, "Night", "abc", true);
     let out = sp::ini_apply(Some(before), &edits);
     // The old group is replaced entirely (the extra key went away), the foreign stayed.
     assert_eq!(sp::ini_get(&out, "Colors:View", "StaleKey"), None);
-    assert_eq!(sp::ini_get(&out, "Colors:View", "BackgroundNormal").as_deref(), Some("20,20,30"));
-    assert_eq!(sp::ini_get(&out, "General", "font").as_deref(), Some("Noto Sans,10"));
-    assert_eq!(sp::ini_get(&out, "General", "ColorScheme").as_deref(), Some("Night"));
-    assert_eq!(sp::ini_get(&out, "General", "ColorSchemeHash").as_deref(), Some("abc"));
-    assert_eq!(sp::ini_get(&out, "UiSettings", "ColorScheme").as_deref(), Some("Night"));
+    assert_eq!(
+        sp::ini_get(&out, "Colors:View", "BackgroundNormal").as_deref(),
+        Some("20,20,30")
+    );
+    assert_eq!(
+        sp::ini_get(&out, "General", "font").as_deref(),
+        Some("Noto Sans,10")
+    );
+    assert_eq!(
+        sp::ini_get(&out, "General", "ColorScheme").as_deref(),
+        Some("Night")
+    );
+    assert_eq!(
+        sp::ini_get(&out, "General", "ColorSchemeHash").as_deref(),
+        Some("abc")
+    );
+    assert_eq!(
+        sp::ini_get(&out, "UiSettings", "ColorScheme").as_deref(),
+        Some("Night")
+    );
     // The inactive header, as in Plasma, — from the window background, not from the scheme.
-    assert_eq!(sp::ini_get(&out, "Colors:Header][Inactive", "BackgroundNormal").as_deref(), Some("30,30,40"));
+    assert_eq!(
+        sp::ini_get(&out, "Colors:Header][Inactive", "BackgroundNormal").as_deref(),
+        Some("30,30,40")
+    );
     // [WM] without its own section in the scheme — from the header.
-    assert_eq!(sp::ini_get(&out, "WM", "activeBackground").as_deref(), Some("10,10,20"));
-    assert_eq!(sp::ini_get(&out, "WM", "inactiveBackground").as_deref(), Some("99,99,99"));
+    assert_eq!(
+        sp::ini_get(&out, "WM", "activeBackground").as_deref(),
+        Some("10,10,20")
+    );
+    assert_eq!(
+        sp::ini_get(&out, "WM", "inactiveBackground").as_deref(),
+        Some("99,99,99")
+    );
     assert_eq!(sp::ini_get(&out, "KDE", "contrast").as_deref(), Some("5"));
-    assert_eq!(sp::ini_get(&out, "KDE", "frameContrast").as_deref(), Some("0.2"));
-    assert_eq!(sp::ini_get(&out, "ColorEffects:Disabled", "ContrastAmount").as_deref(), Some("0.5"));
+    assert_eq!(
+        sp::ini_get(&out, "KDE", "frameContrast").as_deref(),
+        Some("0.2")
+    );
+    assert_eq!(
+        sp::ini_get(&out, "ColorEffects:Disabled", "ContrastAmount").as_deref(),
+        Some("0.5")
+    );
     // A scheme without a header: there is no header group at all.
-    let day = sp::ini_apply(Some(&out), &sp::scheme_kdeglobals_edits(&out, DAY_SCHEME, "Day", "", false));
+    let day = sp::ini_apply(
+        Some(&out),
+        &sp::scheme_kdeglobals_edits(&out, DAY_SCHEME, "Day", "", false),
+    );
     assert!(!day.contains("[Colors:Header]"), "{day}");
-    assert_eq!(sp::ini_get(&day, "UiSettings", "ColorScheme").as_deref(), Some("Night"), "pin=false не трогает ключ");
+    assert_eq!(
+        sp::ini_get(&day, "UiSettings", "ColorScheme").as_deref(),
+        Some("Night"),
+        "pin=false не трогает ключ"
+    );
 }
 
 #[test]
@@ -827,7 +1090,12 @@ fn qtct_palette_follows_kde_roles() {
     let text = sp::qtct_palette_text(NIGHT_SCHEME);
     let roles = |key: &str| -> Vec<String> {
         let line = text.lines().find(|l| l.starts_with(key)).unwrap();
-        line.split_once('=').unwrap().1.split(", ").map(str::to_string).collect()
+        line.split_once('=')
+            .unwrap()
+            .1
+            .split(", ")
+            .map(str::to_string)
+            .collect()
     };
     let active = roles("active_colors=");
     assert_eq!(active.len(), 22);
@@ -836,7 +1104,10 @@ fn qtct_palette_follows_kde_roles() {
     assert_eq!(active[10], "#ff1e1e28", "Window");
     assert_eq!(active[12], "#ff0078d7", "Highlight — выделение");
     assert_eq!(active[14], "#ff50a0ff", "Link");
-    assert_eq!(active[20], "#ff9696a0", "PlaceholderText — неактивный текст View");
+    assert_eq!(
+        active[20], "#ff9696a0",
+        "PlaceholderText — неактивный текст View"
+    );
     // Disabled text fades towards the background, the background stays.
     let disabled = roles("disabled_colors=");
     assert_ne!(disabled[6], active[6]);
@@ -847,8 +1118,14 @@ fn qtct_palette_follows_kde_roles() {
 #[test]
 fn layer_outside_plasma_writes_kde_qt_and_env_and_reverts_bit_for_bit() {
     let (root, ctx) = scheme_home("gnome", "gnome");
-    put(&root.join(".config/kdeglobals"), "[General]\nfont=Noto Sans,10\n\n[KDE]\nSingleClick=false\n");
-    put(&root.join(".config/qt6ct/qt6ct.conf"), "[Appearance]\nstyle=Fusion\nicon_theme=Papirus\n\n[Fonts]\nfixed=\"Mono,10\"\n");
+    put(
+        &root.join(".config/kdeglobals"),
+        "[General]\nfont=Noto Sans,10\n\n[KDE]\nSingleClick=false\n",
+    );
+    put(
+        &root.join(".config/qt6ct/qt6ct.conf"),
+        "[Appearance]\nstyle=Fusion\nicon_theme=Papirus\n\n[Fonts]\nfixed=\"Mono,10\"\n",
+    );
     let before = snapshot(&root);
     let io = FakeIo::new(&["qt6ct"]);
 
@@ -856,18 +1133,37 @@ fn layer_outside_plasma_writes_kde_qt_and_env_and_reverts_bit_for_bit() {
     assert!(ok, "{msg}");
     assert!(out.qt_layer && out.env_added, "{out:?}");
     let kg = read(&root.join(".config/kdeglobals")).unwrap();
-    assert_eq!(sp::ini_get(&kg, "KDE", "SingleClick").as_deref(), Some("false"), "чужой ключ на месте");
-    assert_eq!(sp::ini_get(&kg, "UiSettings", "ColorScheme").as_deref(), Some("Night"));
+    assert_eq!(
+        sp::ini_get(&kg, "KDE", "SingleClick").as_deref(),
+        Some("false"),
+        "чужой ключ на месте"
+    );
+    assert_eq!(
+        sp::ini_get(&kg, "UiSettings", "ColorScheme").as_deref(),
+        Some("Night")
+    );
     let palette = root.join(".config/qt6ct/colors/Night.conf");
-    assert!(read(&palette).unwrap().starts_with("[ColorScheme]\nactive_colors="));
+    assert!(read(&palette)
+        .unwrap()
+        .starts_with("[ColorScheme]\nactive_colors="));
     let conf = read(&root.join(".config/qt6ct/qt6ct.conf")).unwrap();
-    assert_eq!(sp::ini_get(&conf, "Appearance", "custom_palette").as_deref(), Some("true"));
+    assert_eq!(
+        sp::ini_get(&conf, "Appearance", "custom_palette").as_deref(),
+        Some("true")
+    );
     assert_eq!(
         sp::ini_get(&conf, "Appearance", "color_scheme_path").as_deref(),
         Some(palette.to_string_lossy().as_ref())
     );
-    assert_eq!(sp::ini_get(&conf, "Appearance", "icon_theme").as_deref(), Some("Papirus"), "свои значки не перебиты");
-    assert_eq!(sp::ini_get(&conf, "Fonts", "fixed").as_deref(), Some("\"Mono,10\""));
+    assert_eq!(
+        sp::ini_get(&conf, "Appearance", "icon_theme").as_deref(),
+        Some("Papirus"),
+        "свои значки не перебиты"
+    );
+    assert_eq!(
+        sp::ini_get(&conf, "Fonts", "fixed").as_deref(),
+        Some("\"Mono,10\"")
+    );
     assert_eq!(
         read(&root.join(".config/environment.d/rexon-qt-style.conf")).as_deref(),
         Some("QT_QPA_PLATFORMTHEME=qt6ct\n")
@@ -875,7 +1171,14 @@ fn layer_outside_plasma_writes_kde_qt_and_env_and_reverts_bit_for_bit() {
     assert!(msg.contains("GTK"), "{msg}");
     // Not a single command except a bus notification (icons known from qt6ct
     // are not needed — gsettings may be queried, plasma-* may not be run).
-    assert!(io.calls.borrow().iter().all(|c| c[0] == "dbus-send" || c[0] == "gsettings"), "{:?}", io.calls.borrow());
+    assert!(
+        io.calls
+            .borrow()
+            .iter()
+            .all(|c| c[0] == "dbus-send" || c[0] == "gsettings"),
+        "{:?}",
+        io.calls.borrow()
+    );
 
     // The second scheme: the former palette file is removed, the variable is not duplicated.
     let (ok, _, out2) = sp::apply_scheme(&io, &ctx, "Day");
@@ -896,12 +1199,18 @@ fn layer_outside_plasma_writes_kde_qt_and_env_and_reverts_bit_for_bit() {
 fn layer_keeps_the_variable_out_of_plasma_when_plasma_is_installed() {
     let (root, mut ctx) = scheme_home("bound", "gnome");
     ctx.qt_desktop_installed = true;
-    put(&root.join(".config/qt6ct/qt6ct.conf"), "[Appearance]\nstyle=Fusion\n");
+    put(
+        &root.join(".config/qt6ct/qt6ct.conf"),
+        "[Appearance]\nstyle=Fusion\n",
+    );
     let before = snapshot(&root);
     let io = FakeIo::new(&["qt6ct"]);
     let (ok, msg, out) = sp::apply_scheme(&io, &ctx, "Night");
     assert!(ok && out.env_added, "{msg} {out:?}");
-    assert!(read(&root.join(".config/environment.d/rexon-qt-style.conf")).is_none(), "переменная ушла в общий environment.d");
+    assert!(
+        read(&root.join(".config/environment.d/rexon-qt-style.conf")).is_none(),
+        "переменная ушла в общий environment.d"
+    );
     assert_eq!(
         read(&root.join(".config/rexon/session-env/rexon-qt-style.conf")).as_deref(),
         Some("QT_QPA_PLATFORMTHEME=qt6ct\n")
@@ -918,16 +1227,36 @@ fn layer_keeps_the_variable_out_of_plasma_when_plasma_is_installed() {
 fn layer_press_plans_without_writes_and_failure_rolls_back_bit_for_bit() {
     use std::os::unix::fs::PermissionsExt;
     let (root, ctx) = scheme_home("press-fail", "xfce");
-    put(&root.join(".config/kdeglobals"), "[General]\nfont=Noto Sans,10\n");
-    put(&root.join(".config/qt6ct/qt6ct.conf"), "[Appearance]\nstyle=Fusion\n");
+    put(
+        &root.join(".config/kdeglobals"),
+        "[General]\nfont=Noto Sans,10\n",
+    );
+    put(
+        &root.join(".config/qt6ct/qt6ct.conf"),
+        "[Appearance]\nstyle=Fusion\n",
+    );
     let before = snapshot(&root);
     let io = FakeIo::new(&["qt6ct"]);
 
     let press = sp::scheme_layer_press(&io, &ctx, false, "Night").expect("план собран");
     assert_eq!(snapshot(&root), before, "сборка плана что-то записала");
-    assert!(matches!(press.steps.first(), Some(rexon_core::themes::ApplyStep::ForceOk)), "{:?}", press.steps);
-    assert!(press.outcome.qt_layer && press.outcome.env_added, "{:?}", press.outcome);
-    assert!(sp::scheme_layer_press(&io, &ctx, false, "Nope").is_err(), "нет схемы — отказ до первого шага");
+    assert!(
+        matches!(
+            press.steps.first(),
+            Some(rexon_core::themes::ApplyStep::ForceOk)
+        ),
+        "{:?}",
+        press.steps
+    );
+    assert!(
+        press.outcome.qt_layer && press.outcome.env_added,
+        "{:?}",
+        press.outcome
+    );
+    assert!(
+        sp::scheme_layer_press(&io, &ctx, false, "Nope").is_err(),
+        "нет схемы — отказ до первого шага"
+    );
 
     let palettes = root.join(".config/qt6ct/colors");
     fs::create_dir_all(&palettes).unwrap();
@@ -944,14 +1273,24 @@ fn layer_press_plans_without_writes_and_failure_rolls_back_bit_for_bit() {
     fs::set_permissions(&palettes, fs::Permissions::from_mode(0o755)).unwrap();
     assert!(!ok, "сбой записи не стал отказом: {msg}");
     assert!(msg.contains("qt6ct/colors"), "причина не названа: {msg}");
-    assert_eq!(snapshot(&root), before, "сбой посреди нажатия оставил записи");
-    assert!(!sp::read_layer_memo(&ctx.home).has_changes(), "памятка осталась после сбоя");
+    assert_eq!(
+        snapshot(&root),
+        before,
+        "сбой посреди нажатия оставил записи"
+    );
+    assert!(
+        !sp::read_layer_memo(&ctx.home).has_changes(),
+        "памятка осталась после сбоя"
+    );
 }
 
 #[test]
 fn layer_revert_after_foreign_edit_returns_only_our_keys() {
     let (root, ctx) = scheme_home("foreign", "hyprland");
-    put(&root.join(".config/kdeglobals"), "[General]\nColorScheme=BreezeLight\n");
+    put(
+        &root.join(".config/kdeglobals"),
+        "[General]\nColorScheme=BreezeLight\n",
+    );
     let io = FakeIo::new(&[]);
     let (ok, msg, out) = sp::apply_scheme(&io, &ctx, "Night");
     assert!(ok, "{msg}");
@@ -959,24 +1298,43 @@ fn layer_revert_after_foreign_edit_returns_only_our_keys() {
     assert!(msg.contains("qt6ct"), "честно сказано, почему: {msg}");
     // Someone appended their own key after us.
     let kg = root.join(".config/kdeglobals");
-    let edited = sp::ini_apply(read(&kg).as_deref(), &[sp::IniEdit { group: "Icons".into(), key: "Theme".into(), value: Some("Papirus".into()) }]);
+    let edited = sp::ini_apply(
+        read(&kg).as_deref(),
+        &[sp::IniEdit {
+            group: "Icons".into(),
+            key: "Theme".into(),
+            value: Some("Papirus".into()),
+        }],
+    );
     put(&kg, &edited);
     sp::revert_scheme_layer(&ctx.home).unwrap();
     let back = read(&kg).unwrap();
-    assert_eq!(back, "[General]\nColorScheme=BreezeLight\n\n[Icons]\nTheme=Papirus\n");
+    assert_eq!(
+        back,
+        "[General]\nColorScheme=BreezeLight\n\n[Icons]\nTheme=Papirus\n"
+    );
 }
 
 #[test]
 fn lxqt_gets_native_palette_without_qt6ct_or_env() {
     let (root, ctx) = scheme_home("lxqt", "lxqt");
-    put(&root.join(".config/lxqt/lxqt.conf"), "[General]\ntheme=frost\n\n[Qt]\nstyle=Fusion\n");
+    put(
+        &root.join(".config/lxqt/lxqt.conf"),
+        "[General]\ntheme=frost\n\n[Qt]\nstyle=Fusion\n",
+    );
     let io = FakeIo::new(&["qt6ct"]);
     let (ok, msg, out) = sp::apply_scheme(&io, &ctx, "Night");
     assert!(ok, "{msg}");
     assert!(out.qt_layer && !out.env_added);
     let conf = read(&root.join(".config/lxqt/lxqt.conf")).unwrap();
-    assert_eq!(sp::ini_get(&conf, "Palette", "window_color").as_deref(), Some("#1e1e28"));
-    assert_eq!(sp::ini_get(&conf, "Palette", "highlight_color").as_deref(), Some("#0078d7"));
+    assert_eq!(
+        sp::ini_get(&conf, "Palette", "window_color").as_deref(),
+        Some("#1e1e28")
+    );
+    assert_eq!(
+        sp::ini_get(&conf, "Palette", "highlight_color").as_deref(),
+        Some("#0078d7")
+    );
     assert_eq!(sp::ini_get(&conf, "Qt", "style").as_deref(), Some("Fusion"));
     assert!(read(&root.join(".config/qt6ct/qt6ct.conf")).is_none());
     assert!(read(&root.join(".config/environment.d/rexon-qt-style.conf")).is_none());
@@ -992,11 +1350,21 @@ fn plasma_uses_its_tool_and_releases_our_pin() {
     io.calls.borrow_mut().clear();
     let (ok, _, _) = sp::apply_scheme(&io, &ctx, "Day");
     assert!(ok);
-    assert_eq!(io.calls.borrow()[0], vec!["plasma-apply-colorscheme".to_string(), "Day".to_string()]);
+    assert_eq!(
+        io.calls.borrow()[0],
+        vec!["plasma-apply-colorscheme".to_string(), "Day".to_string()]
+    );
     let kg = read(&root.join(".config/kdeglobals")).unwrap();
-    assert_eq!(sp::ini_get(&kg, "UiSettings", "ColorScheme"), None, "в Plasma наш ключ мешал бы Параметрам");
+    assert_eq!(
+        sp::ini_get(&kg, "UiSettings", "ColorScheme"),
+        None,
+        "в Plasma наш ключ мешал бы Параметрам"
+    );
     let memo = sp::read_layer_memo(&ctx.home);
-    assert!(memo.files.iter().all(|f| !f.path.ends_with("kdeglobals")), "kdeglobals теперь ведёт Plasma");
+    assert!(
+        memo.files.iter().all(|f| !f.path.ends_with("kdeglobals")),
+        "kdeglobals теперь ведёт Plasma"
+    );
 }
 
 #[test]
@@ -1013,12 +1381,26 @@ fn unknown_scheme_is_refused_without_writes() {
 fn colors_section_is_offered_outside_plasma_with_honest_gtk_note() {
     use rexon_core::de_customization::{self as dec, De};
     let row = dec::row("theme-kde-colors").unwrap();
-    for de in [De::Kde, De::Gnome, De::Cinnamon, De::Xfce, De::Mate, De::Budgie, De::Pantheon, De::Lxqt, De::Cosmic, De::Wlroots] {
+    for de in [
+        De::Kde,
+        De::Gnome,
+        De::Cinnamon,
+        De::Xfce,
+        De::Mate,
+        De::Budgie,
+        De::Pantheon,
+        De::Lxqt,
+        De::Cosmic,
+        De::Wlroots,
+    ] {
         assert!(row.covers(de), "цвета пропали из {}", de.label());
     }
     assert!(!row.covers(De::Deepin));
     assert!(dec::unavailable_note("theme-kde-colors", De::Deepin, "Deepin").is_some());
-    assert!(dec::condition_note("theme-kde-colors", De::Kde).is_none(), "в Plasma оговорки нет");
+    assert!(
+        dec::condition_note("theme-kde-colors", De::Kde).is_none(),
+        "в Plasma оговорки нет"
+    );
     let note = dec::condition_note("theme-kde-colors", De::Gnome).unwrap();
     assert!(note.contains("GTK"), "{note}");
     assert_eq!(sp::scheme_way("deepin"), sp::SchemeWay::Unavailable);

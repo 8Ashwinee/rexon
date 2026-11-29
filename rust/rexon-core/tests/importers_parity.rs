@@ -24,11 +24,10 @@
 mod i18n_pin;
 
 use rexon_core::importers::{
-    cursor_can_import, dreamscene_import_to_rxn,
-    gadget_import_to_rxn, icon_can_import, icon_import_to_rxn, ImpError,
-    ImpIo, msstyles_can_import, msstyles_import_to_rxn, RunResult,
-    theme_file_import_to_rxn, themepack_can_import, themepack_import_to_rxn,
-    WalkEntry, windows_theme_can_import, windows_theme_import_to_rxn,
+    cursor_can_import, dreamscene_import_to_rxn, gadget_import_to_rxn, icon_can_import,
+    icon_import_to_rxn, msstyles_can_import, msstyles_import_to_rxn, theme_file_import_to_rxn,
+    themepack_can_import, themepack_import_to_rxn, windows_theme_can_import,
+    windows_theme_import_to_rxn, ImpError, ImpIo, RunResult, WalkEntry,
 };
 use serde_json::{json, Value};
 
@@ -38,11 +37,9 @@ fn fx() -> Value {
 
 /// base64 decoder (standard alphabet) for the fixture's `*_b64` fields.
 fn b64d(s: &str) -> Vec<u8> {
-    const AL: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let idx = |c: u8| -> u32 {
-        AL.iter().position(|&a| a == c).expect("символ base64") as u32
-    };
+    const AL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let idx =
+        |c: u8| -> u32 { AL.iter().position(|&a| a == c).expect("символ base64") as u32 };
     let raw: Vec<u8> = s.bytes().filter(|c| *c != b'=').collect();
     let mut out = Vec::with_capacity(raw.len() * 3 / 4);
     for chunk in raw.chunks(4) {
@@ -100,7 +97,8 @@ impl MockIo {
 
     fn check(&self, e: &Value, field: &str, want: &Value) {
         assert_eq!(
-            &e[field], want,
+            &e[field],
+            want,
             "{}: шаг {}: поле {field} не совпало",
             self.case,
             self.pos - 1
@@ -167,11 +165,7 @@ impl ImpIo for MockIo {
                         .map(|s| s.as_str().unwrap().to_string())
                         .collect()
                 };
-                (
-                    t[0].as_str().unwrap().to_string(),
-                    strs(&t[1]),
-                    strs(&t[2]),
-                )
+                (t[0].as_str().unwrap().to_string(), strs(&t[1]), strs(&t[2]))
             })
             .collect()
     }
@@ -300,15 +294,24 @@ impl ImpIo for MockIo {
     // has no such steps: they do not occur in the replay (cursor import is checked
     // in `importers::cursor_tests` on a real FS).
     fn write_bytes(&mut self, path: &str, _data: &[u8]) {
-        panic!("{}: write_bytes({path}) — в эталоне Python такого шага нет", self.case);
+        panic!(
+            "{}: write_bytes({path}) — в эталоне Python такого шага нет",
+            self.case
+        );
     }
 
     fn zip_names(&mut self, path: &str) -> Option<Vec<String>> {
-        panic!("{}: zip_names({path}) — в эталоне Python такого шага нет", self.case);
+        panic!(
+            "{}: zip_names({path}) — в эталоне Python такого шага нет",
+            self.case
+        );
     }
 
     fn is_symlink(&mut self, path: &str) -> bool {
-        panic!("{}: is_symlink({path}) — в эталоне Python такого шага нет", self.case);
+        panic!(
+            "{}: is_symlink({path}) — в эталоне Python такого шага нет",
+            self.case
+        );
     }
 
     fn upscale_wallpapers(&mut self, data_dir: &str) -> u64 {
@@ -319,7 +322,10 @@ impl ImpIo for MockIo {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn importers_match_python() {
     // The Python golden has Russian manifest and error texts.
     let _lang = i18n_pin::ru();
@@ -329,10 +335,7 @@ fn importers_match_python() {
         let args = &case["args"];
         let path = args["path"].as_str().unwrap();
         let out_dir = args.get("output_dir").and_then(Value::as_str);
-        let theme_name = args
-            .get("theme_name")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let theme_name = args.get("theme_name").and_then(Value::as_str).unwrap_or("");
 
         let got: Result<Value, ImpError> = match case["fn"].as_str().unwrap() {
             "themepack_can_import" => Ok(json!(themepack_can_import(&mut io, path))),
@@ -340,26 +343,19 @@ fn importers_match_python() {
             "cursor_can_import" => Ok(json!(cursor_can_import(&mut io, path))),
             "msstyles_can_import" => Ok(json!(msstyles_can_import(&mut io, path))),
             "icon_can_import" => Ok(json!(icon_can_import(&mut io, path))),
-            "themepack_import" => {
-                themepack_import_to_rxn(&mut io, path, out_dir).map(|p| json!(p))
-            }
-            "wt_import" => {
-                windows_theme_import_to_rxn(&mut io, path, out_dir).map(|p| json!(p))
-            }
+            "themepack_import" => themepack_import_to_rxn(&mut io, path, out_dir).map(|p| json!(p)),
+            "wt_import" => windows_theme_import_to_rxn(&mut io, path, out_dir).map(|p| json!(p)),
             "theme_file_import" => {
                 theme_file_import_to_rxn(&mut io, path, out_dir).map(|p| json!(p))
             }
             "dreamscene_import" => {
                 dreamscene_import_to_rxn(&mut io, path, out_dir).map(|p| json!(p))
             }
-            "gadget_import" => {
-                gadget_import_to_rxn(&mut io, path, out_dir).map(|p| json!(p))
+            "gadget_import" => gadget_import_to_rxn(&mut io, path, out_dir).map(|p| json!(p)),
+            "icon_import" => {
+                icon_import_to_rxn(&mut io, path, theme_name, out_dir).map(|p| json!(p))
             }
-            "icon_import" => icon_import_to_rxn(&mut io, path, theme_name, out_dir)
-                .map(|p| json!(p)),
-            "msstyles_import" => {
-                msstyles_import_to_rxn(&mut io, path, out_dir).map(|p| json!(p))
-            }
+            "msstyles_import" => msstyles_import_to_rxn(&mut io, path, out_dir).map(|p| json!(p)),
             other => panic!("{name}: неизвестная точка входа {other}"),
         };
 
@@ -389,17 +385,25 @@ use rexon_core::utils::tool_package_name;
 
 fn pkg(bin: &str) -> String {
     let p = tool_package_name(bin, "arch");
-    if p.is_empty() { bin.to_string() } else { p }
+    if p.is_empty() {
+        bin.to_string()
+    } else {
+        p
+    }
 }
 
 fn has_cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// Refusals, warnings and the file picker filter are in Russian word for word as before
 /// the move to the catalog (phrase assembly at `ca42e74^`).
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn russian_texts_as_before() {
     let _lang = i18n_pin::ru();
     assert_eq!(
@@ -427,7 +431,10 @@ fn russian_texts_as_before() {
         )]
     );
     let filter = import_dialog_filter();
-    assert!(filter.starts_with("Все темы Windows (*.themepack "), "{filter}");
+    assert!(
+        filter.starts_with("Все темы Windows (*.themepack "),
+        "{filter}"
+    );
     for group in [
         "Темы и стили (",
         "Значки (",
@@ -477,16 +484,32 @@ fn english_importers_have_no_russian() {
             pkg("xcursorgen")
         )
     );
-    for kind in ["themepack", "theme", "dreamscene", "cursor", "icon", "icon_pe", "msstyles"] {
+    for kind in [
+        "themepack",
+        "theme",
+        "dreamscene",
+        "cursor",
+        "icon",
+        "icon_pe",
+        "msstyles",
+    ] {
         match require_tools(kind, "arch", &|_| false) {
-            Ok(w) => w.iter().for_each(|t| assert!(!has_cyrillic(t), "{kind}: {t}")),
+            Ok(w) => w
+                .iter()
+                .for_each(|t| assert!(!has_cyrillic(t), "{kind}: {t}")),
             Err(t) => assert!(!has_cyrillic(&t), "{kind}: {t}"),
         }
     }
     let filter = import_dialog_filter();
     assert!(!has_cyrillic(&filter), "{filter}");
-    assert!(filter.starts_with("All Windows Themes (*.themepack "), "{filter}");
-    assert!(filter.contains(";;Desktop Gadgets (*.gadget);;"), "{filter}");
+    assert!(
+        filter.starts_with("All Windows Themes (*.themepack "),
+        "{filter}"
+    );
+    assert!(
+        filter.contains(";;Desktop Gadgets (*.gadget);;"),
+        "{filter}"
+    );
     assert!(filter.ends_with(";;All files (*)"), "{filter}");
     // The hint in the English error is recognized and replaced the same way.
     let fixed = friendly_error_text(

@@ -48,7 +48,9 @@ fn realpath_missing_ok(path: &Path) -> std::io::Result<PathBuf> {
         if existing.exists() {
             break;
         }
-        let Some(name) = existing.file_name() else { break };
+        let Some(name) = existing.file_name() else {
+            break;
+        };
         tail.push(name.to_os_string());
         if !existing.pop() {
             break;
@@ -87,7 +89,11 @@ fn extract_member_name(name: &str) -> PathBuf {
 /// texts. Printable non-ASCII stays as is; `\`, `\n`, `\r`, `\t`, the quote
 /// itself and C0/DEL control characters are escaped.
 pub(crate) fn py_repr_str(s: &str) -> String {
-    let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    let quote = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
     let mut out = String::with_capacity(s.len() + 2);
     out.push(quote);
     for c in s.chars() {
@@ -246,8 +252,7 @@ pub fn safe_zip_extract(archive_path: &Path, dest: &Path) -> Result<(), ArchiveE
             let mut out = std::fs::File::create(&target)?;
             // A broken payload with an intact central directory is BadZipFile
             // ("Bad CRC-32…"), not OSError.
-            std::io::copy(&mut entry, &mut out)
-                .map_err(|e| entry_read_error(e, &member))?;
+            std::io::copy(&mut entry, &mut out).map_err(|e| entry_read_error(e, &member))?;
             // The execute bit from the archive (`external_attr >> 16`): without it,
             // widget or theme scripts that call each other directly get "Permission
             // denied". ONLY the x bits are carried over — see [`safe_extracted_mode`].
@@ -283,10 +288,14 @@ pub fn safe_extracted_mode(mode: u32, is_dir: bool) -> u32 {
 pub fn clamp_extracted_modes(root: &Path) {
     use std::os::unix::fs::PermissionsExt;
     fn walk(dir: &Path, depth: u32) {
-        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
         for entry in rd.flatten() {
             let path = entry.path();
-            let Ok(md) = std::fs::symlink_metadata(&path) else { continue };
+            let Ok(md) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
             if md.file_type().is_symlink() || !(md.is_file() || md.is_dir()) {
                 continue;
             }
@@ -390,7 +399,10 @@ pub fn write_manifest(manifest: &Value, directory: &Path) -> std::io::Result<()>
 /// on a directory), but the function still returns `true`.
 pub fn safe_rmtree(path: &Path) -> bool {
     let link_meta = std::fs::symlink_metadata(path);
-    let is_symlink = link_meta.as_ref().map(|m| m.file_type().is_symlink()).unwrap_or(false);
+    let is_symlink = link_meta
+        .as_ref()
+        .map(|m| m.file_type().is_symlink())
+        .unwrap_or(false);
     if !path.exists() && !is_symlink {
         return false;
     }
@@ -438,5 +450,7 @@ pub fn rmtree_allowed(real: &Path, home: &Path, tmp: &Path) -> bool {
 
 /// The home directory from `$HOME` (falls back to the current directory).
 fn home_dir() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
 }

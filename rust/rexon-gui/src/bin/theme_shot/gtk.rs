@@ -73,7 +73,14 @@ struct Gtk {
     pixbuf_new: unsafe extern "C" fn(c_int, c_int, c_int, c_int, c_int) -> W,
     pixbuf_fill: unsafe extern "C" fn(W, u32),
     pixbuf_scale: unsafe extern "C" fn(W, W, c_int, c_int, c_int, c_int, f64, f64, f64, f64, c_int),
-    pixbuf_savev: unsafe extern "C" fn(W, *const c_char, *const c_char, *mut *mut c_char, *mut *mut c_char, *mut *mut c_void) -> c_int,
+    pixbuf_savev: unsafe extern "C" fn(
+        W,
+        *const c_char,
+        *const c_char,
+        *mut *mut c_char,
+        *mut *mut c_char,
+        *mut *mut c_void,
+    ) -> c_int,
     object_unref: unsafe extern "C" fn(W),
     widget_get_allocated_width: unsafe extern "C" fn(W) -> c_int,
     widget_get_allocated_height: unsafe extern "C" fn(W) -> c_int,
@@ -100,7 +107,10 @@ impl Gtk {
         // SAFETY: dlopen/dlsym with NUL-terminated strings; the address found is
         // cast to the signature declared in the GTK 3 documentation.
         unsafe {
-            let lib = libc::dlopen(c"libgtk-3.so.0".as_ptr(), libc::RTLD_NOW | libc::RTLD_GLOBAL);
+            let lib = libc::dlopen(
+                c"libgtk-3.so.0".as_ptr(),
+                libc::RTLD_NOW | libc::RTLD_GLOBAL,
+            );
             if lib.is_null() {
                 return None;
             }
@@ -183,7 +193,10 @@ impl Gtk {
     /// Draw window `window` `zoom` times larger (`gtk_widget_draw` into a cairo
     /// surface with scaling) and return it as a picture; on failure — null.
     unsafe fn draw_zoomed(&self, window: W, zoom: c_int) -> W {
-        let (w, h) = ((self.widget_get_allocated_width)(window), (self.widget_get_allocated_height)(window));
+        let (w, h) = (
+            (self.widget_get_allocated_width)(window),
+            (self.widget_get_allocated_height)(window),
+        );
         if w <= 0 || h <= 0 {
             return std::ptr::null_mut();
         }
@@ -243,10 +256,17 @@ pub fn shot(args: &HelperArgs) -> i32 {
         (g.grid_set_column_spacing)(grid, 8);
         (g.grid_set_column_homogeneous)(grid, 1);
         (g.notebook_append_page)(notebook, grid, (g.label_new)(t(0).as_ptr()));
-        (g.notebook_append_page)(notebook, (g.box_new)(VERTICAL, 0), (g.label_new)(t(1).as_ptr()));
+        (g.notebook_append_page)(
+            notebook,
+            (g.box_new)(VERTICAL, 0),
+            (g.label_new)(t(1).as_ptr()),
+        );
 
         let apply = (g.button_new_with_label)(t(2).as_ptr());
-        (g.style_context_add_class)((g.widget_get_style_context)(apply), c"suggested-action".as_ptr());
+        (g.style_context_add_class)(
+            (g.widget_get_style_context)(apply),
+            c"suggested-action".as_ptr(),
+        );
         let combo = (g.combo_box_text_new)();
         (g.combo_box_text_append_text)(combo, t(6).as_ptr());
         (g.combo_box_set_active)(combo, 0);
@@ -299,7 +319,11 @@ pub fn shot(args: &HelperArgs) -> i32 {
         // The form is drawn larger and then only shrunk: a stretched frame came
         // out blurry. If drawing larger failed — the window's own picture.
         let zoom = rexon_core::widget_shot::render_scale(args.form, args.size);
-        let mut shot = if zoom > 1 { g.draw_zoomed(window, zoom) } else { std::ptr::null_mut() };
+        let mut shot = if zoom > 1 {
+            g.draw_zoomed(window, zoom)
+        } else {
+            std::ptr::null_mut()
+        };
         if shot.is_null() {
             shot = (g.offscreen_window_get_pixbuf)(window);
         }
@@ -314,7 +338,10 @@ pub fn shot(args: &HelperArgs) -> i32 {
         }
         // Fit with the aspect ratio preserved into a transparent frame.
         let k = (ow as f64 / sw as f64).min(oh as f64 / sh as f64);
-        let (dw, dh) = (((sw as f64 * k).round() as c_int).max(1), ((sh as f64 * k).round() as c_int).max(1));
+        let (dw, dh) = (
+            ((sw as f64 * k).round() as c_int).max(1),
+            ((sh as f64 * k).round() as c_int).max(1),
+        );
         let (dx, dy) = ((ow - dw) / 2, (oh - dh) / 2);
         let frame = (g.pixbuf_new)(0, 1, 8, ow, oh);
         if frame.is_null() {
@@ -322,7 +349,19 @@ pub fn shot(args: &HelperArgs) -> i32 {
             return SAVE_FAILED;
         }
         (g.pixbuf_fill)(frame, 0);
-        (g.pixbuf_scale)(shot, frame, dx, dy, dw, dh, dx as f64, dy as f64, k, k, INTERP_HYPER);
+        (g.pixbuf_scale)(
+            shot,
+            frame,
+            dx,
+            dy,
+            dw,
+            dh,
+            dx as f64,
+            dy as f64,
+            k,
+            k,
+            INTERP_HYPER,
+        );
         let out = c(&args.out);
         let mut err: *mut c_void = std::ptr::null_mut();
         let saved = (g.pixbuf_savev)(
@@ -340,7 +379,10 @@ pub fn shot(args: &HelperArgs) -> i32 {
                 // GError: { domain: u32, code: i32, message: *char }.
                 let msg = *(err as *const u8).add(8).cast::<*const c_char>();
                 if !msg.is_null() {
-                    eprintln!("rexon-theme-shot: {}", CStr::from_ptr(msg).to_string_lossy());
+                    eprintln!(
+                        "rexon-theme-shot: {}",
+                        CStr::from_ptr(msg).to_string_lossy()
+                    );
                 }
             }
             return SAVE_FAILED;

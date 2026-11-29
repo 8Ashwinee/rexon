@@ -1,0 +1,140 @@
+# Live check of applying MATE global themes (branch fix/mate-theme-apply).
+# Format and safety: docs/testing.md, "Accessibility robot" → "Scenarios".
+name = "mate-theme-apply"
+description = """
+Global Themes on MATE: Blue-Submarine with the icons question answered
+"Keep mine" becomes Active and moves first; Yaru-MATE-dark brings the one
+AUR window (cursor from the AUR) and is applied without the cursor; then the
+window borders go back to YaruOk."""
+branch = "fix/mate-theme-apply (the one AUR window: rexon_ext_choose)"
+language = "en"
+# Dangerous controls this scenario presses (everything else with
+# install/apply/remove in its name is refused). "Install from AUR" is NOT
+# listed: the scenario never builds from the AUR.
+allow = ["Apply", "Keep mine", "Apply without the cursor"]
+settle = 1.5
+
+[stand]
+env = { XDG_CURRENT_DESKTOP = "MATE", XDG_SESSION_DESKTOP = "mate", DESKTOP_SESSION = "mate" }
+
+[[step]]
+do = "open"
+section = "Appearance"
+sub = "Global Themes"
+timeout = 60
+
+[[step]]
+do = "wait"
+name = "Blue-Submarine"
+role = "list item"
+timeout = 60
+
+[[step]]
+do = "press"
+label = "Apply Blue-Submarine"
+name = "Apply"
+role = "push button"
+in = "Blue-Submarine"
+
+# The theme has its own icons: one question, answered "Keep mine".
+[[step]]
+do = "press"
+label = "icons question: Keep mine"
+name = "Keep mine"
+window = "dialog"
+timeout = 30
+
+[[step]]
+do = "wait"
+label = "Blue-Submarine is Active"
+name = "Active"
+role = "push button"
+in = "Blue-Submarine"
+timeout = 90
+
+[[step]]
+do = "order"
+label = "Blue-Submarine is the first card"
+first = "Blue-Submarine"
+
+# Rollback: the owner's theme. Its cursor is only in the AUR — ONE window
+# with the AUR parts; the scenario applies the theme without the cursor.
+[[step]]
+do = "press"
+label = "Apply Yaru-MATE-dark"
+name = "Apply"
+role = "push button"
+in = "Yaru-MATE-dark"
+
+[[step]]
+do = "wait"
+label = "the AUR parts window is up"
+contains = "AUR package"
+window = "dialog"
+timeout = 30
+
+[[step]]
+do = "press"
+label = "AUR window: Apply without the cursor"
+name = "Apply without the cursor"
+window = "dialog"
+settle = 0
+shot = false
+
+# The result line stands in the section's status line only until the grid
+# is rebuilt for the new style (about a second): caught right away.
+[[step]]
+do = "wait"
+label = "result line: applied without the AUR cursor"
+contains = "you chose to apply the theme without it"
+timeout = 15
+settle = 0
+
+[[step]]
+do = "wait"
+label = "Yaru-MATE-dark is Active"
+name = "Active"
+role = "push button"
+in = "Yaru-MATE-dark"
+timeout = 90
+
+[[step]]
+do = "order"
+label = "Yaru-MATE-dark is the first card"
+first = "Yaru-MATE-dark"
+
+# The global theme sets the window borders too: back to the owner's YaruOk.
+[[step]]
+do = "open"
+label = "open Window Borders"
+section = "Appearance"
+sub = ["Window Borders", "Window Borders (MATE)"]
+
+# A page holds as many cards as the window shows: in a small window YaruOk
+# is on another page — found by the search, as a person would.
+[[step]]
+do = "type"
+label = "search YaruOk"
+contains = "Search themes"
+role = ["text", "entry"]
+text = "YaruOk"
+
+[[step]]
+do = "press"
+label = "Apply YaruOk borders"
+name = "Apply"
+role = "push button"
+in = "YaruOk"
+timeout = 30
+
+[[step]]
+do = "wait"
+label = "YaruOk is Active"
+name = "Active"
+role = "push button"
+in = "YaruOk"
+timeout = 60
+
+[[step]]
+do = "note"
+message = "the cursor of Yaru-MATE-dark (AUR) was not built: the previous cursor stays; window borders were returned to YaruOk by the last steps"

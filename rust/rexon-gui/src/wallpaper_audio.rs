@@ -40,9 +40,20 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use rexon_core::wallpaper_audio::{
-    gamemode_client_count_argv, is_gamescope_comm, logind_session_argv, other_audio_playing,
-    parse_dbus_bool, parse_dbus_int, parse_logind_session, parse_screensaver_active,
-    sysfs_on_battery, upower_on_battery_argv, Action, AudioSettings, Conditions, Decision,
+    gamemode_client_count_argv,
+    is_gamescope_comm,
+    logind_session_argv,
+    other_audio_playing,
+    parse_dbus_bool,
+    parse_dbus_int,
+    parse_logind_session,
+    parse_screensaver_active,
+    sysfs_on_battery,
+    upower_on_battery_argv,
+    Action,
+    AudioSettings,
+    Conditions,
+    Decision,
     // Signs by which OUR stream is seen in the sound system: it must not pass
     // for "foreign audio" and mute itself. There is deliberately no list of
     // our own here — the table is one for the product and lives in the core
@@ -454,15 +465,21 @@ fn probe_windows(backend: &str, screen_w: i64, screen_h: i64) -> Conditions {
             if id.is_empty() {
                 return Conditions::default();
             }
-            let mut argv: Vec<String> =
-                vec!["qdbus6".into(), we::KWIN_WINDOW_INFO[0].into(),
-                     we::KWIN_WINDOW_INFO[1].into(), we::KWIN_WINDOW_INFO[2].into()];
+            let mut argv: Vec<String> = vec![
+                "qdbus6".into(),
+                we::KWIN_WINDOW_INFO[0].into(),
+                we::KWIN_WINDOW_INFO[1].into(),
+                we::KWIN_WINDOW_INFO[2].into(),
+            ];
             argv.push(id.to_string());
             let Some(info) = run(&argv) else {
                 return Conditions::default();
             };
             rexon_core::wallpaper_audio::kwin_window_conditions(
-                &info, screen_w, screen_h, &own_pids(),
+                &info,
+                screen_w,
+                screen_h,
+                &own_pids(),
             )
         }
         "hyprctl" => {
@@ -535,13 +552,14 @@ fn own_pids() -> Vec<i64> {
 /// playing" stops finding them.
 fn run(argv: &[String]) -> Option<String> {
     let (program, args) = argv.split_first()?;
-    let mut child = rexon_core::utils::parsed_output_locale(&mut std::process::Command::new(program))
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .ok()?;
+    let mut child =
+        rexon_core::utils::parsed_output_locale(&mut std::process::Command::new(program))
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .ok()?;
     let deadline = std::time::Instant::now() + PROBE_TIMEOUT;
     loop {
         match child.try_wait() {

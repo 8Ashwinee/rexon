@@ -28,7 +28,10 @@ use rexon_core::system::{self, PkgFamily, DE_META};
 // ── The list on the left ────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn window_and_list_texts_match_python() {
     let _lang = i18n_pin::ru();
     assert_eq!(qd::window_title(), "Rexon — Рабочие столы");
@@ -40,7 +43,10 @@ fn window_and_list_texts_match_python() {
     assert_eq!(qd::section_classic(), "Классические");
     assert_eq!(qd::section_tiling(), "Тайловые");
     assert_eq!(qd::section_effects(), "Композиторы с эффектами");
-    assert_eq!(qd::placeholder_text(), "← Выберите рабочий стол из списка слева");
+    assert_eq!(
+        qd::placeholder_text(),
+        "← Выберите рабочий стол из списка слева"
+    );
     assert_eq!(qd::compare_back_text(), "← Рабочие столы");
 }
 
@@ -73,12 +79,21 @@ fn tiling_order_is_fixed() {
 fn item_text_is_icon_and_name() {
     // Two spaces between the icon and the name — as in the original
     // (`f"{icon}  {de.display_name}"`).
-    assert_eq!(qd::item_text("kde"), format!("{}  KDE Plasma", qc::de_icon("kde")));
-    assert_eq!(qd::item_text("xfce"), format!("{}  XFCE", qc::de_icon("xfce")));
+    assert_eq!(
+        qd::item_text("kde"),
+        format!("{}  KDE Plasma", qc::de_icon("kde"))
+    );
+    assert_eq!(
+        qd::item_text("xfce"),
+        format!("{}  XFCE", qc::de_icon("xfce"))
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn item_tooltip_matches_python() {
     let _lang = i18n_pin::ru();
     assert_eq!(qd::item_tooltip("xfce", false, true), "");
@@ -100,7 +115,10 @@ fn item_tooltip_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn list_rows_split_into_three_sections() {
     let _lang = i18n_pin::ru();
     let rows = qd::list_rows(PkgFamily::Arch, &|_| false);
@@ -109,7 +127,10 @@ fn list_rows_split_into_three_sections() {
         .filter(|r| r.kind == "section")
         .map(|r| r.text.as_str())
         .collect();
-    assert_eq!(sections, vec!["Классические", "Тайловые", "Композиторы с эффектами"]);
+    assert_eq!(
+        sections,
+        vec!["Классические", "Тайловые", "Композиторы с эффектами"]
+    );
 
     // Tiling ones go in their own order and ONLY after the section header.
     let tiling_start = rows
@@ -121,17 +142,30 @@ fn list_rows_split_into_three_sections() {
         .position(|r| r.kind == "section" && r.text == "Композиторы с эффектами")
         .expect("секция «Композиторы с эффектами» на месте");
     let ids = |range: &[qd::ListRow]| -> Vec<String> {
-        range.iter().filter(|r| r.kind == "de").map(|r| r.de_id.clone()).collect()
+        range
+            .iter()
+            .filter(|r| r.kind == "de")
+            .map(|r| r.de_id.clone())
+            .collect()
     };
-    assert_eq!(ids(&rows[tiling_start + 1..effects_start]), vec!["hyprland", "niri", "sway", "river"]);
+    assert_eq!(
+        ids(&rows[tiling_start + 1..effects_start]),
+        vec!["hyprland", "niri", "sway", "river"]
+    );
     // Wayfire comes after «Tiling», in its own section: the windows are floating, but it is not
     // a full desktop.
     assert_eq!(ids(&rows[effects_start + 1..]), vec!["wayfire"]);
 
     // COSMIC stays among the «Classic» ones — it is a full-fledged hybrid.
     let classic = ids(&rows[..tiling_start]);
-    assert!(classic.iter().any(|c| c == "cosmic"), "COSMIC уехал из «Классических»");
-    assert!(!classic.iter().any(|c| c == "wayfire"), "Wayfire вернулся в «Классические»");
+    assert!(
+        classic.iter().any(|c| c == "cosmic"),
+        "COSMIC уехал из «Классических»"
+    );
+    assert!(
+        !classic.iter().any(|c| c == "wayfire"),
+        "Wayfire вернулся в «Классические»"
+    );
 
     // The list has exactly as many desktops as the database — not one is lost.
     let total = rows.iter().filter(|r| r.kind == "de").count();
@@ -139,26 +173,42 @@ fn list_rows_split_into_three_sections() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn list_rows_carry_installed_flag() {
     let _lang = i18n_pin::ru();
     let rows = qd::list_rows(PkgFamily::Arch, &|id| id == "kde");
-    let kde = rows.iter().find(|r| r.de_id == "kde").expect("KDE в списке");
+    let kde = rows
+        .iter()
+        .find(|r| r.de_id == "kde")
+        .expect("KDE в списке");
     assert!(kde.installed);
     assert_eq!(kde.tooltip, "Установлен");
-    let xfce = rows.iter().find(|r| r.de_id == "xfce").expect("XFCE в списке");
+    let xfce = rows
+        .iter()
+        .find(|r| r.de_id == "xfce")
+        .expect("XFCE в списке");
     assert!(!xfce.installed);
 }
 
 // ── The «Tools» panel ───────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn tool_buttons_match_python() {
     let _lang = i18n_pin::ru();
     // Where there is nothing to take a panel backup with — there are no panel buttons.
     let common = qd::tool_buttons("xfce", false);
-    assert_eq!(common.len(), 2, "без снимка панели кнопок панели быть не должно");
+    assert_eq!(
+        common.len(),
+        2,
+        "без снимка панели кнопок панели быть не должно"
+    );
     assert_eq!(common[0].kind, "compare");
     assert_eq!(common[0].text, "⚔️ Сравнение рабочих столов");
     assert_eq!(
@@ -181,18 +231,37 @@ fn tool_buttons_match_python() {
         assert_eq!(b[2].text, "🛟 Сохранить панель");
         assert_eq!(b[3].kind, "panel_restore");
         assert_eq!(b[3].text, "↩️ Вернуть панель");
-        assert!(b[2].tooltip.starts_with("Сохранить копию настроек панели"), "{}", b[2].tooltip);
-        assert!(!b[2].tooltip.contains("KDE") && !b[3].tooltip.contains("KDE"), "{de}");
+        assert!(
+            b[2].tooltip.starts_with("Сохранить копию настроек панели"),
+            "{}",
+            b[2].tooltip
+        );
+        assert!(
+            !b[2].tooltip.contains("KDE") && !b[3].tooltip.contains("KDE"),
+            "{de}"
+        );
     }
     assert!(!qd::panel_backup_result(true, "x").text.contains("KDE"));
     assert!(!qd::panel_restore_result(true, "x").text.contains("KDE"));
     // What takes the backup in which environment: the common copy spec of
     // every desktop (25.11.2026); XFCE no longer needs xfce4-panel-profiles.
-    let have = |t: &str| ["plasmashell", "mate-panel", "xfce4-panel", "xfconf-query", "lxqt-panel"].contains(&t);
+    let have = |t: &str| {
+        [
+            "plasmashell",
+            "mate-panel",
+            "xfce4-panel",
+            "xfconf-query",
+            "lxqt-panel",
+        ]
+        .contains(&t)
+    };
     for de in ["kde", "mate", "xfce", "lxqt", "cinnamon-mint"] {
         assert!(qd::panel_backup_supported(de, &have), "{de}");
     }
-    assert!(!qd::panel_backup_supported("xfce", &|_| false), "без xfce4-panel нечем");
+    assert!(
+        !qd::panel_backup_supported("xfce", &|_| false),
+        "без xfce4-panel нечем"
+    );
     assert!(!qd::panel_backup_supported("gnome", &have));
     assert_eq!(qd::tools_header(), "🧰 Инструменты");
     assert_eq!(qd::TOOL_BUTTON_MIN_HEIGHT, 40);
@@ -201,7 +270,10 @@ fn tool_buttons_match_python() {
 // ── Card ────────────────────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn status_view_matches_python() {
     let _lang = i18n_pin::ru();
     let installed = qd::status_view(true, true);
@@ -221,7 +293,10 @@ fn status_view_matches_python() {
     assert_eq!(unavailable.color, "#f59e0b");
     assert!(unavailable.bold);
 
-    assert_eq!(qd::unavailable_notice(), "⚠️ Недоступен на вашем дистрибутиве");
+    assert_eq!(
+        qd::unavailable_notice(),
+        "⚠️ Недоступен на вашем дистрибутиве"
+    );
     assert_eq!(qd::current_badge_text(), "✅ Текущий рабочий стол");
     assert_eq!(
         qd::current_badge_tooltip(),
@@ -231,7 +306,10 @@ fn status_view_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn stats_match_de_database() {
     let _lang = i18n_pin::ru();
     for meta in DE_META {
@@ -245,10 +323,16 @@ fn stats_match_de_database() {
         assert_eq!(cells[1].label, "Процессор");
         // The rating — as in «Comparison»: icons by rating and «☆» up to five, so
         // that empty places are visible and the column is never empty.
-        assert_eq!(cells[2].icon, rexon_core::qt_compare::stars(meta.customizable, "⭐"));
+        assert_eq!(
+            cells[2].icon,
+            rexon_core::qt_compare::stars(meta.customizable, "⭐")
+        );
         assert_eq!(cells[2].icon.chars().count(), 5);
         assert_eq!(cells[2].label, "Настройка");
-        assert_eq!(cells[3].icon, rexon_core::qt_compare::stars(meta.gaming_friendly, "🎮"));
+        assert_eq!(
+            cells[3].icon,
+            rexon_core::qt_compare::stars(meta.gaming_friendly, "🎮")
+        );
         assert_eq!(cells[3].icon.chars().count(), 5);
         assert_eq!(cells[3].label, "Игры");
         // The original showed an empty value as a transparent dot.
@@ -260,7 +344,10 @@ fn stats_match_de_database() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn description_drops_leading_emoji() {
     let _lang = i18n_pin::ru();
     // The card title already carries the icon: it is not needed a second time.
@@ -286,7 +373,10 @@ fn description_drops_leading_emoji() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn packages_text_matches_python() {
     let _lang = i18n_pin::ru();
     assert_eq!(
@@ -303,7 +393,10 @@ fn packages_text_matches_python() {
 /// COSMIC showed «29 packages to install», for Pantheon names were counted rather than
 /// the expanded group). The trial transaction's answer is fake.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn packages_view_is_honest() {
     use rexon_core::system_plan::InstallPreview;
     let _lang = i18n_pin::ru();
@@ -323,10 +416,18 @@ fn packages_view_is_honest() {
         "📦 К установке 4 пакета  (все из официальных репозиториев)\n\
          Группа «pantheon»: 62 пакета  ·  зависимости: 2  ·  уже установлено: 1"
     );
-    assert!(v.notice.starts_with("⚠️ switchboard-plug-online-accounts сейчас не ставится"), "{}", v.notice);
+    assert!(
+        v.notice
+            .starts_with("⚠️ switchboard-plug-online-accounts сейчас не ставится"),
+        "{}",
+        v.notice
+    );
 
     // Installed, everything in place: no "to install" at all.
-    let full = InstallPreview { members: s(&["a", "b", "c"]), ..InstallPreview::default() };
+    let full = InstallPreview {
+        members: s(&["a", "b", "c"]),
+        ..InstallPreview::default()
+    };
     let v = qd::packages_view(true, Some(&full), 1, 0);
     assert_eq!(v.text, "✅ Все 3 пакета этого рабочего стола на месте");
     assert!(v.notice.is_empty());
@@ -381,11 +482,17 @@ fn packages_view_is_honest() {
     );
 
     // Something the desktop cannot exist without is broken — a refusal.
-    let blocked = InstallPreview { blocked: s(&["pantheon-session"]), ..InstallPreview::default() };
+    let blocked = InstallPreview {
+        blocked: s(&["pantheon-session"]),
+        ..InstallPreview::default()
+    };
     assert!(qd::packages_notice(&blocked).starts_with("⛔ Установка сейчас не пройдёт"));
 
     // The version line of an installed desktop.
-    assert_eq!(qd::installed_version_line("1.0.3", "1.0.3", Some(false)), "Установлена версия 1.0.3");
+    assert_eq!(
+        qd::installed_version_line("1.0.3", "1.0.3", Some(false)),
+        "Установлена версия 1.0.3"
+    );
     assert_eq!(
         qd::installed_version_line("1.0.3", "1.0.5", Some(true)),
         "Установлена версия 1.0.3, доступна 1.0.5"
@@ -397,13 +504,23 @@ fn packages_view_is_honest() {
 /// a machine with KDE Plasma — deepin-kwin versus kwin). The card and the refusal before
 /// the password explain it in a human way; Rexon does not take it upon itself to remove another desktop.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn package_conflict_is_explained() {
     use rexon_core::system_plan::{conflict_explanation, InstallPreview, PkgConflict};
     let _lang = i18n_pin::ru();
-    let c = |n: &str, i: &str| PkgConflict { new_package: n.into(), installed: i.into(), ..PkgConflict::default() };
+    let c = |n: &str, i: &str| PkgConflict {
+        new_package: n.into(),
+        installed: i.into(),
+        ..PkgConflict::default()
+    };
 
-    let deepin = InstallPreview { conflicts: vec![c("deepin-kwin", "kwin")], ..InstallPreview::default() };
+    let deepin = InstallPreview {
+        conflicts: vec![c("deepin-kwin", "kwin")],
+        ..InstallPreview::default()
+    };
     assert!(!deepin.installable());
     assert_eq!(
         qd::packages_notice(&deepin),
@@ -429,7 +546,10 @@ fn package_conflict_is_explained() {
 /// mutter 51 is held by Budgie. We name the desktops and versions, not "pacman would have
 /// to remove mutter"; not a desktop — we name who requires the package.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn package_conflict_names_the_holding_desktop() {
     use rexon_core::system_plan::{conflict_explanation, PkgConflict};
     let _lang = i18n_pin::ru();
@@ -467,9 +587,14 @@ fn package_conflict_names_the_holding_desktop() {
 /// is held by GNOME and Budgie. The desktop is installed without the login screen, «Install»
 /// is active, and the text honestly says what will not be there and why.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn optional_conflict_is_explained_and_does_not_block() {
-    use rexon_core::system_plan::{conflict_skip_explanation, ConflictSkip, InstallPreview, PkgConflict};
+    use rexon_core::system_plan::{
+        conflict_skip_explanation, ConflictSkip, InstallPreview, PkgConflict,
+    };
     let _lang = i18n_pin::ru();
     let mutter = PkgConflict {
         new_package: "mutter49".into(),
@@ -482,17 +607,29 @@ fn optional_conflict_is_explained_and_does_not_block() {
         required_by: vec!["gnome-shell".into(), "budgie-desktop".into()],
         installed_is_new: false,
     };
-    let skip = ConflictSkip { package: "lightdm-pantheon-greeter".into(), desktop: "Pantheon".into(), conflict: mutter.clone() };
-    let want = "⚠️ Экран входа Pantheon не ставим: ему нужен Mutter 49, а GNOME, Budgie — Mutter 51; \
+    let skip = ConflictSkip {
+        package: "lightdm-pantheon-greeter".into(),
+        desktop: "Pantheon".into(),
+        conflict: mutter.clone(),
+    };
+    let want =
+        "⚠️ Экран входа Pantheon не ставим: ему нужен Mutter 49, а GNOME, Budgie — Mutter 51; \
                 оба сразу стоять не могут. Войти в Pantheon можно с обычного экрана входа, всё \
                 остальное поставится.";
     assert_eq!(conflict_skip_explanation(std::slice::from_ref(&skip)), want);
-    let p = InstallPreview { new_packages: vec!["gala".into()], conflict_skipped: vec![skip.clone()], ..Default::default() };
+    let p = InstallPreview {
+        new_packages: vec!["gala".into()],
+        conflict_skipped: vec![skip.clone()],
+        ..Default::default()
+    };
     let view = qd::packages_view(false, Some(&p), 0, 0);
     assert!(!view.install_blocked);
     assert_eq!(view.notice, want);
     // Not a login screen — we name the package.
-    let app = ConflictSkip { package: "some-app".into(), ..skip };
+    let app = ConflictSkip {
+        package: "some-app".into(),
+        ..skip
+    };
     assert_eq!(
         conflict_skip_explanation(&[app]),
         "⚠️ some-app не ставим: ему нужен Mutter 49, а GNOME, Budgie — Mutter 51; оба сразу \
@@ -531,17 +668,28 @@ fn conflict_disables_install_and_rebuild_offer() {
     // Exactly the buttons that install the desktop's set are inactive.
     let mut kinds: Vec<&str> = Vec::new();
     for (installed, current) in [(false, false), (true, false), (true, true)] {
-        kinds.extend(qd::card_buttons(installed, true, current).iter().map(|b| b.kind));
+        kinds.extend(
+            qd::card_buttons(installed, true, current)
+                .iter()
+                .map(|b| b.kind),
+        );
     }
     kinds.sort_unstable();
     kinds.dedup();
-    let off: Vec<&str> = kinds.iter().copied().filter(|k| qd::installs_desktop_set(k)).collect();
+    let off: Vec<&str> = kinds
+        .iter()
+        .copied()
+        .filter(|k| qd::installs_desktop_set(k))
+        .collect();
     assert_eq!(off, ["install", "repair"]);
 }
 
 /// Card buttons by the desktop's state — and with them the first protection.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn card_buttons_match_python() {
     let _lang = i18n_pin::ru();
     // Not available on the distribution — no buttons at all, only an explanation.
@@ -578,13 +726,25 @@ fn card_buttons_match_python() {
 /// which the window chooses the handler and the style sheet are a closed set.
 #[test]
 fn card_buttons_serialize_with_stable_keys() {
-    for (installed, available, current) in [(false, true, false), (true, true, false), (true, true, true)] {
+    for (installed, available, current) in [
+        (false, true, false),
+        (true, true, false),
+        (true, true, true),
+    ] {
         let value = serde_json::to_value(qd::card_buttons(installed, available, current)).unwrap();
         for button in value.as_array().unwrap() {
-            let keys: Vec<&str> = button.as_object().unwrap().keys().map(String::as_str).collect();
+            let keys: Vec<&str> = button
+                .as_object()
+                .unwrap()
+                .keys()
+                .map(String::as_str)
+                .collect();
             assert_eq!(keys, ["kind", "text", "tooltip", "style"]);
-            assert!(["install", "switch", "repair", "remove"].contains(&button["kind"].as_str().unwrap()));
-            assert!(["primary", "neutral", "destructive"].contains(&button["style"].as_str().unwrap()));
+            assert!(["install", "switch", "repair", "remove"]
+                .contains(&button["kind"].as_str().unwrap()));
+            assert!(
+                ["primary", "neutral", "destructive"].contains(&button["style"].as_str().unwrap())
+            );
         }
     }
 }
@@ -595,11 +755,18 @@ fn card_buttons_serialize_with_stable_keys() {
 fn current_desktop_has_no_switch_and_no_remove() {
     let current = qd::card_buttons(true, true, true);
     let kinds: Vec<&str> = current.iter().map(|b| b.kind).collect();
-    assert_eq!(kinds, vec!["repair"], "у текущего стола лишние кнопки: {kinds:?}");
+    assert_eq!(
+        kinds,
+        vec!["repair"],
+        "у текущего стола лишние кнопки: {kinds:?}"
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn version_line_matches_python() {
     let _lang = i18n_pin::ru();
     assert_eq!(qd::version_checking(), "Проверяю версию…");
@@ -614,17 +781,17 @@ fn version_line_matches_python() {
 // ── Carousel ────────────────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn carousel_texts_and_dots_match_python() {
     let _lang = i18n_pin::ru();
     assert_eq!(qd::no_screenshots_text(), "📷  Нет скриншотов");
     assert_eq!(qd::carousel_dots(0, 1), "", "при одном снимке точек нет");
     assert_eq!(qd::carousel_dots(0, 3), "●  ○  ○");
     assert_eq!(qd::carousel_dots(2, 3), "○  ○  ●");
-    assert_eq!(
-        qd::zoom_hint(0, 0),
-        "× в углу, клик или Esc — закрыть"
-    );
+    assert_eq!(qd::zoom_hint(0, 0), "× в углу, клик или Esc — закрыть");
     assert_eq!(
         qd::zoom_hint(0, 1),
         "× в углу, клик по картинке или Esc — закрыть"
@@ -712,24 +879,45 @@ fn carousel_frame_yields_height_to_card_buttons() {
 fn screenshot_zoom_opens_a_real_fullscreen_window() {
     const QML: &str = include_str!("../../rexon-gui/qml/DesktopsPage.qml");
 
-    assert!(QML.contains("    Window {\n        id: zoom\n"), "просмотр — не окно верхнего уровня");
+    assert!(
+        QML.contains("    Window {\n        id: zoom\n"),
+        "просмотр — не окно верхнего уровня"
+    );
     assert!(
         !QML.contains("Popup {\n        id: zoom"),
         "просмотр снова всплывашка внутри вкладки"
     );
-    assert!(QML.contains("zoom.showFullScreen();"), "просмотр не просит полного экрана");
-    assert!(QML.contains("flags: Qt.Window | Qt.FramelessWindowHint"), "у просмотра рамка окна");
-    assert!(QML.contains("modality: Qt.ApplicationModal"), "просмотр не модальный");
+    assert!(
+        QML.contains("zoom.showFullScreen();"),
+        "просмотр не просит полного экрана"
+    );
+    assert!(
+        QML.contains("flags: Qt.Window | Qt.FramelessWindowHint"),
+        "у просмотра рамка окна"
+    );
+    assert!(
+        QML.contains("modality: Qt.ApplicationModal"),
+        "просмотр не модальный"
+    );
 
     // The fallback size: `showFullScreen()` is a request to the window manager, and
     // where it is not fulfilled the window would stay the size of its
     // contents (measured on a bench without a window manager: 160×150).
-    assert!(QML.contains("zoom.width = Screen.width;"), "нет запасного размера по экрану");
-    assert!(QML.contains("zoom.height = Screen.height;"), "нет запасного размера по экрану");
+    assert!(
+        QML.contains("zoom.width = Screen.width;"),
+        "нет запасного размера по экрану"
+    );
+    assert!(
+        QML.contains("zoom.height = Screen.height;"),
+        "нет запасного размера по экрану"
+    );
 
     // Exit by Esc and one exit point for all four paths: a click on
     // the screenshot, the cross, Esc and Q.
-    assert!(QML.contains("case Qt.Key_Escape:"), "Esc больше не закрывает просмотр");
+    assert!(
+        QML.contains("case Qt.Key_Escape:"),
+        "Esc больше не закрывает просмотр"
+    );
     assert_eq!(
         QML.matches("zoom.hideZoom()").count(),
         3,
@@ -745,7 +933,10 @@ fn screenshot_zoom_opens_a_real_fullscreen_window() {
 // ── Operation texts ─────────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn install_texts_match_python() {
     let _lang = i18n_pin::ru();
     let t = qd::install_texts("KDE Plasma");
@@ -774,7 +965,10 @@ Rexon попросит пароль администратора."
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn repair_texts_match_python() {
     let _lang = i18n_pin::ru();
     let t = qd::repair_texts("XFCE");
@@ -803,7 +997,10 @@ fn repair_texts_match_python() {
 /// does not keep its own copy — it takes `qt_compare::switch_texts`; this test
 /// guards that they stayed there.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn switch_texts_are_shared_with_compare_tab() {
     let _lang = i18n_pin::ru();
     let t = qc::switch_texts("GNOME");
@@ -817,10 +1014,16 @@ Rexon сохранит копию настроек текущего рабоче
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn repair_current_unknown_texts_match_python() {
     let _lang = i18n_pin::ru();
-    assert_eq!(qd::repair_current_unknown_title(), "Рабочий стол не определён");
+    assert_eq!(
+        qd::repair_current_unknown_title(),
+        "Рабочий стол не определён"
+    );
     assert_eq!(
         qd::repair_current_unknown_text(),
         "Не удалось определить текущий рабочий стол — выберите его в списке слева \
@@ -831,7 +1034,10 @@ fn repair_current_unknown_texts_match_python() {
 // ── ⛔ Removal protections ──────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn remove_current_desktop_is_blocked() {
     let _lang = i18n_pin::ru();
     let plan = qd::remove_plan("kde", "KDE Plasma", "kde", 5);
@@ -851,7 +1057,10 @@ fn remove_current_desktop_is_blocked() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn remove_last_desktop_is_blocked() {
     let _lang = i18n_pin::ru();
     let plan = qd::remove_plan("xfce", "XFCE", "kde", 0);
@@ -868,7 +1077,10 @@ fn remove_last_desktop_is_blocked() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn remove_other_desktop_asks_confirmation() {
     let _lang = i18n_pin::ru();
     let plan = qd::remove_plan("xfce", "XFCE", "kde", 2);
@@ -914,7 +1126,10 @@ fn remove_guards_hold_for_every_desktop() {
 // ── Panel backup (KDE, MATE, XFCE) ─────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn panel_texts_match_python() {
     let _lang = i18n_pin::ru();
     assert_eq!(qd::panel_restore_confirm_title(), "Вернуть панель?");
@@ -999,20 +1214,48 @@ fn version_is_requested_when_actions_arrive() {
 fn layout_numbers_match_python() {
     assert_eq!(qd::LIST_MARGINS, (12, 16, 8, 12));
     assert_eq!(qd::LIST_SPACING, 8);
-    assert_eq!((qd::LIST_MIN_WIDTH, qd::LIST_MAX_WIDTH, qd::LIST_INITIAL_WIDTH), (200, 280, 240));
-    assert_eq!((qd::LIST_ITEM_PADDING_V, qd::LIST_ITEM_PADDING_H, qd::LIST_ITEM_RADIUS), (8, 12, 4));
+    assert_eq!(
+        (
+            qd::LIST_MIN_WIDTH,
+            qd::LIST_MAX_WIDTH,
+            qd::LIST_INITIAL_WIDTH
+        ),
+        (200, 280, 240)
+    );
+    assert_eq!(
+        (
+            qd::LIST_ITEM_PADDING_V,
+            qd::LIST_ITEM_PADDING_H,
+            qd::LIST_ITEM_RADIUS
+        ),
+        (8, 12, 4)
+    );
     assert_eq!(qd::LIST_SELECTED_QSS, "rgba(59,130,246,0.4)");
     assert_eq!(qd::LIST_SELECTED_TEXT_COLOR, "#ffffff");
     assert_eq!(qd::list_hover_qss(true), "rgba(255,255,255,0.05)");
     assert_eq!(qd::list_hover_qss(false), "rgba(0,0,0,0.05)");
 
     assert_eq!(qd::TOOLS_MARGINS, (8, 16, 8, 12));
-    assert_eq!((qd::TOOLS_SPACING, qd::TOOLS_MIN_WIDTH, qd::TOOLS_INITIAL_WIDTH), (8, 160, 170));
+    assert_eq!(
+        (
+            qd::TOOLS_SPACING,
+            qd::TOOLS_MIN_WIDTH,
+            qd::TOOLS_INITIAL_WIDTH
+        ),
+        (8, 160, 170)
+    );
     assert_eq!(qd::TOOL_BUTTON_MAX_WIDTH, 240);
     assert_eq!(qd::TOOLS_PANEL_BG_ALPHA, 0.05);
     assert_eq!(qd::TOOLS_PANEL_BORDER_ALPHA, 0.18);
 
-    assert_eq!((qd::CARD_MARGIN_TOP, qd::CARD_MARGIN_RIGHT, qd::CARD_MARGIN_BOTTOM), (20, 24, 24));
+    assert_eq!(
+        (
+            qd::CARD_MARGIN_TOP,
+            qd::CARD_MARGIN_RIGHT,
+            qd::CARD_MARGIN_BOTTOM
+        ),
+        (20, 24, 24)
+    );
     assert_eq!((qd::CARD_SPACING, qd::HEADER_ROW_SPACING), (14, 12));
     assert_eq!(qd::DETAIL_SCROLLBAR_RESERVE, 20);
     assert_eq!(qd::SEPARATOR_ALPHA, 0.25);
@@ -1021,7 +1264,14 @@ fn layout_numbers_match_python() {
     assert_eq!((qd::STAT_LABEL_POINT_SIZE, qd::STAT_SPACING), (9, 2));
     assert_eq!((qd::PACKAGES_POINT_SIZE, qd::VERSION_POINT_SIZE), (10, 10));
     assert_eq!((qd::BUTTON_ROW_TOP_MARGIN, qd::BUTTON_ROW_SPACING), (8, 8));
-    assert_eq!((qd::CARD_BUTTON_RADIUS, qd::CARD_BUTTON_PADDING_V, qd::CARD_BUTTON_PADDING_H), (6, 8, 12));
+    assert_eq!(
+        (
+            qd::CARD_BUTTON_RADIUS,
+            qd::CARD_BUTTON_PADDING_V,
+            qd::CARD_BUTTON_PADDING_H
+        ),
+        (6, 8, 12)
+    );
     assert_eq!(qd::PRIMARY_BUTTON_QSS, "rgba(59,130,246,0.85)");
     assert_eq!(qd::PRIMARY_BUTTON_HOVER_QSS, "rgba(59,130,246,1.0)");
     assert_eq!(qd::DESTRUCTIVE_BUTTON_QSS, "rgba(220,80,80,0.75)");
@@ -1032,19 +1282,36 @@ fn layout_numbers_match_python() {
     assert_eq!(qd::NEUTRAL_BUTTON_HOVER_ALPHA, 0.20);
 
     assert_eq!(qd::CAROUSEL_FRAME_ALPHA, 0.10);
-    assert_eq!((qd::CAROUSEL_FRAME_RADIUS, qd::CAROUSEL_FRAME_PADDING_H, qd::CAROUSEL_DOTS_SPACING), (8, 8, 6));
+    assert_eq!(
+        (
+            qd::CAROUSEL_FRAME_RADIUS,
+            qd::CAROUSEL_FRAME_PADDING_H,
+            qd::CAROUSEL_DOTS_SPACING
+        ),
+        (8, 8, 6)
+    );
     assert_eq!(qd::NO_SCREENSHOTS_POINT_SIZE, 20);
     assert_eq!(qd::OVERLAY_BUTTON_QSS, "rgba(0,0,0,0.55)");
     assert_eq!(qd::ARROW_HOVER_QSS, "rgba(0,0,0,0.75)");
     assert_eq!(qd::ZOOM_BUTTON_HOVER_QSS, "rgba(0,0,0,0.85)");
-    assert_eq!((qd::OVERLAY_MARGIN, qd::ARROW_SIZE, qd::ARROW_POINT_SIZE), (10, 40, 16));
+    assert_eq!(
+        (qd::OVERLAY_MARGIN, qd::ARROW_SIZE, qd::ARROW_POINT_SIZE),
+        (10, 40, 16)
+    );
     assert_eq!((qd::ZOOM_BUTTON_SIZE, qd::ZOOM_BUTTON_POINT_SIZE), (44, 20));
     // Roundings in QSS: 20 for the arrow, 22 for the magnifier, 24 for the view buttons.
     assert_eq!(qd::round_radius(qd::ARROW_SIZE), 20);
     assert_eq!(qd::round_radius(qd::ZOOM_BUTTON_SIZE), 22);
     assert_eq!(qd::round_radius(qd::ZOOM_ARROW_SIZE), 24);
     assert_eq!(qd::ZOOM_BG_QSS, "rgba(0,0,0,0.95)");
-    assert_eq!((qd::ZOOM_MARGIN, qd::ZOOM_ARROW_SIZE, qd::ZOOM_ARROW_POINT_SIZE), (16, 48, 18));
+    assert_eq!(
+        (
+            qd::ZOOM_MARGIN,
+            qd::ZOOM_ARROW_SIZE,
+            qd::ZOOM_ARROW_POINT_SIZE
+        ),
+        (16, 48, 18)
+    );
     assert_eq!(qd::ZOOM_CLOSE_POINT_SIZE, 26);
     assert_eq!(qd::ZOOM_HINT_QSS, "rgba(255,255,255,0.6)");
     assert_eq!(qd::ZOOM_HINT_PADDING, 8);
@@ -1055,8 +1322,16 @@ fn layout_numbers_match_python() {
 /// ceiling = 12 + ideal_w + 24 + 20.
 #[test]
 fn detail_panel_max_width_matches_python_formula() {
-    for (window_h, want) in [(600, 12 + (330 * 16 / 9 + 16) + 44), (400, 12 + (320 * 16 / 9 + 16) + 44), (2000, 12 + (720 * 16 / 9 + 16) + 44)] {
-        assert_eq!(qd::detail_panel_max_width(window_h), want, "окно {window_h}");
+    for (window_h, want) in [
+        (600, 12 + (330 * 16 / 9 + 16) + 44),
+        (400, 12 + (320 * 16 / 9 + 16) + 44),
+        (2000, 12 + (720 * 16 / 9 + 16) + 44),
+    ] {
+        assert_eq!(
+            qd::detail_panel_max_width(window_h),
+            want,
+            "окно {window_h}"
+        );
     }
     assert_eq!(qd::detail_panel_max_width(6200), 1352);
 }
@@ -1075,8 +1350,14 @@ fn qss_colors_translate_for_qml() {
     assert_eq!(css_color_to_qml(qd::DESTRUCTIVE_BUTTON_QSS), "#bfdc5050");
     assert_eq!(css_color_to_qml(qd::OVERLAY_BUTTON_QSS), "#8c000000");
     assert_eq!(css_color_to_qml(qd::ZOOM_HINT_QSS), "#99ffffff");
-    assert_eq!(css_color_to_qml(&neutral_rgba(qd::SEPARATOR_ALPHA)), "#3f7f7f7f");
-    assert_eq!(css_color_to_qml(&neutral_rgba(qd::TOOLS_PANEL_BG_ALPHA)), "#0c7f7f7f");
+    assert_eq!(
+        css_color_to_qml(&neutral_rgba(qd::SEPARATOR_ALPHA)),
+        "#3f7f7f7f"
+    );
+    assert_eq!(
+        css_color_to_qml(&neutral_rgba(qd::TOOLS_PANEL_BG_ALPHA)),
+        "#0c7f7f7f"
+    );
 }
 
 /// The section header colour: the skin's PlaceholderText role, and for the system skin
@@ -1188,13 +1469,22 @@ fn looks_panel_min_width_follows_its_content() {
 fn tools_sit_right_of_looks_or_below_when_narrow() {
     // A 1920 window: the middle panel is ~629 points — both blocks side by side.
     let wide = qd::split_widths(1920, 1000).1 - qd::TOOLS_MARGINS.0 - qd::TOOLS_MARGINS.2;
-    assert!(qd::looks_tools_side_by_side(wide, 200, 216), "панель {wide}");
+    assert!(
+        qd::looks_tools_side_by_side(wide, 200, 216),
+        "панель {wide}"
+    );
     let half = qd::looks_tools_block_width(wide, true);
-    assert_eq!(half * 2 + qd::LOOKS_TOOLS_GAP, wide - (wide - qd::LOOKS_TOOLS_GAP) % 2);
+    assert_eq!(
+        half * 2 + qd::LOOKS_TOOLS_GAP,
+        wide - (wide - qd::LOOKS_TOOLS_GAP) % 2
+    );
     // A 1280 window: the panel is not wide enough for two columns — «Tools» below
     // «Distro looks», each block at full width.
     let narrow = qd::split_widths(1280, 700).1 - qd::TOOLS_MARGINS.0 - qd::TOOLS_MARGINS.2;
-    assert!(!qd::looks_tools_side_by_side(narrow, 200, 216), "панель {narrow}");
+    assert!(
+        !qd::looks_tools_side_by_side(narrow, 200, 216),
+        "панель {narrow}"
+    );
     assert_eq!(qd::looks_tools_block_width(narrow, false), narrow);
     // Exactly on the boundary — side by side; one point narrower — in a column.
     let edge = 2 * 216 + qd::LOOKS_TOOLS_GAP;
@@ -1207,14 +1497,29 @@ fn tools_sit_right_of_looks_or_below_when_narrow() {
     // Layout: the «Tools» block inside the middle panel, the core decides,
     // the card at full height, no strip under it.
     const QML: &str = include_str!("../../rexon-gui/qml/DesktopsPage.qml");
-    assert!(!QML.contains("toolsBar"), "полоса «Инструменты» снова под карточкой");
-    assert!(QML.contains("objectName: \"toolsBlock\""), "нет блока «Инструменты»");
+    assert!(
+        !QML.contains("toolsBar"),
+        "полоса «Инструменты» снова под карточкой"
+    );
+    assert!(
+        QML.contains("objectName: \"toolsBlock\""),
+        "нет блока «Инструменты»"
+    );
     let middle = QML.find("id: middleBody").expect("нет тела средней панели");
     let tools = QML.find("objectName: \"toolsBlock\"").unwrap();
     let card = QML.find("id: cardFlick").expect("нет карточки");
-    assert!(middle < tools && tools < card, "«Инструменты» не в средней панели");
-    assert!(QML.contains("page.looksToolsSideBySide("), "рядом/столбиком решает не ядро");
-    assert!(QML.contains("page.toolsNotice"), "пропала строка причины под кнопками");
+    assert!(
+        middle < tools && tools < card,
+        "«Инструменты» не в средней панели"
+    );
+    assert!(
+        QML.contains("page.looksToolsSideBySide("),
+        "рядом/столбиком решает не ядро"
+    );
+    assert!(
+        QML.contains("page.toolsNotice"),
+        "пропала строка причины под кнопками"
+    );
 }
 
 /// The card's left spacer — exactly as in the original's wrapper.
@@ -1244,11 +1549,7 @@ fn card_left_spacer_follows_wrapper_stretch() {
         (1331, 13),
     ];
     for (viewport, spacer) in measured {
-        assert_eq!(
-            qd::card_left_spacer(viewport),
-            spacer,
-            "вьюпорт {viewport}"
-        );
+        assert_eq!(qd::card_left_spacer(viewport), spacer, "вьюпорт {viewport}");
         // The card with the spacer cover the viewport entirely, without a gap.
         assert!(viewport - qd::card_left_spacer(viewport) > 0);
     }
@@ -1257,7 +1558,6 @@ fn card_left_spacer_follows_wrapper_stretch() {
     assert_eq!(qd::card_left_spacer(0), 0);
     assert_eq!(qd::card_left_spacer(-100), 0);
 }
-
 
 /// The splitter handle is painted with a share of neutral grey from the core, rather than
 /// staying light grey from the QtQuick Basic style.
@@ -1281,11 +1581,18 @@ fn split_handle_is_painted_from_the_core() {
 /// The former texts said «DE», «logout/reboot», «через pkexec», «бэкап»;
 /// the next such line will go red here, not in a buyer's review.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn operation_texts_have_no_jargon() {
     let _lang = i18n_pin::ru();
     let mut texts: Vec<String> = Vec::new();
-    for (installed, available, current) in [(false, true, false), (true, true, false), (true, true, true)] {
+    for (installed, available, current) in [
+        (false, true, false),
+        (true, true, false),
+        (true, true, true),
+    ] {
         for b in qd::card_buttons(installed, available, current) {
             texts.push(b.text);
             texts.push(b.tooltip);
@@ -1294,9 +1601,19 @@ fn operation_texts_have_no_jargon() {
     for meta in DE_META {
         let name = meta.display_name;
         let i = qd::install_texts(name);
-        texts.extend([i.confirm_html, i.done_text, i.done_text_restart, i.operation_title]);
+        texts.extend([
+            i.confirm_html,
+            i.done_text,
+            i.done_text_restart,
+            i.operation_title,
+        ]);
         let r = qd::repair_texts(name);
-        texts.extend([r.confirm_html, r.done_text, r.done_text_restart, r.operation_title]);
+        texts.extend([
+            r.confirm_html,
+            r.done_text,
+            r.done_text_restart,
+            r.operation_title,
+        ]);
         let c = qc::install_texts(name);
         texts.extend([c.confirm_html, c.done_text]);
         let s = qc::switch_texts(name);
@@ -1310,12 +1627,25 @@ fn operation_texts_have_no_jargon() {
         }
     }
     for text in &texts {
-        for jargon in ["pkexec", "polkit", "install_de", "хелпер", "logout", "reboot", "бэкап"] {
-            assert!(!text.contains(jargon), "в тексте для покупателя «{jargon}»: {text}");
+        for jargon in [
+            "pkexec",
+            "polkit",
+            "install_de",
+            "хелпер",
+            "logout",
+            "reboot",
+            "бэкап",
+        ] {
+            assert!(
+                !text.contains(jargon),
+                "в тексте для покупателя «{jargon}»: {text}"
+            );
         }
         // «DE» only as a separate word: «KDE Plasma» does not count.
         assert!(
-            !text.split(|c: char| !c.is_alphanumeric()).any(|w| w == "DE"),
+            !text
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|w| w == "DE"),
             "в тексте для покупателя «DE» вместо «рабочий стол»: {text}"
         );
     }
@@ -1351,8 +1681,14 @@ fn operation_dialog_tones_are_shared_by_both_pages() {
     let danger = tones["destructive_tone"];
     assert_eq!(primary, qd::PRIMARY_TONE);
     assert_eq!(danger, qd::DESTRUCTIVE_TONE);
-    assert!(primary.background.starts_with("rgba(59,130,246,"), "{primary:?}");
-    assert!(danger.background.starts_with("rgba(220,80,80,"), "{danger:?}");
+    assert!(
+        primary.background.starts_with("rgba(59,130,246,"),
+        "{primary:?}"
+    );
+    assert!(
+        danger.background.starts_with("rgba(220,80,80,"),
+        "{danger:?}"
+    );
     assert_ne!(primary.background, danger.background);
     for t in [primary, danger] {
         assert_eq!(t.radius, qd::CARD_BUTTON_RADIUS);
@@ -1374,7 +1710,9 @@ fn operation_dialog_tones_are_shared_by_both_pages() {
     // Both pages put the tones into the palette with one helper and do not create
     // copies of the keys of their own.
     fn palette_body(src: &str) -> &str {
-        let start = src.find("fn palette(&self)").expect("у страницы нет fn palette");
+        let start = src
+            .find("fn palette(&self)")
+            .expect("у страницы нет fn palette");
         let rest = &src[start..];
         let end = rest.find("\n    }\n").expect("конец fn palette не найден");
         &rest[..end]
@@ -1409,8 +1747,14 @@ fn operation_dialog_tones_are_shared_by_both_pages() {
                 "{page}: тон `{key}` задан в разметке мимо палитры"
             );
         }
-        assert!(src.contains("DeOperationDialog {"), "{page}: окно операции не общее");
-        assert!(src.contains("pal: root.pal"), "{page}: окну не отдана палитра страницы");
+        assert!(
+            src.contains("DeOperationDialog {"),
+            "{page}: окно операции не общее"
+        );
+        assert!(
+            src.contains("pal: root.pal"),
+            "{page}: окну не отдана палитра страницы"
+        );
     }
 }
 
@@ -1421,7 +1765,10 @@ fn operation_dialog_tones_are_shared_by_both_pages() {
 /// words as the operation window (`operation_texts_have_no_jargon`); a new
 /// «DE» here goes red before the buyer sees it.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn visible_texts_say_desktop_not_de() {
     let _lang = i18n_pin::ru();
     use rexon_core::compliance;
@@ -1444,9 +1791,13 @@ fn visible_texts_say_desktop_not_de() {
         texts.extend(info.warnings.iter().map(|w| w.to_string()));
     }
     for reason in [
-        InstallReason::AstraNoRepos { de_id: "kde".into() },
+        InstallReason::AstraNoRepos {
+            de_id: "kde".into(),
+        },
         InstallReason::OsnovaClosed,
-        InstallReason::AltUnsupportedDe { de_id: "cosmic".into() },
+        InstallReason::AltUnsupportedDe {
+            de_id: "cosmic".into(),
+        },
     ] {
         texts.push(reason.short_message());
     }
@@ -1456,7 +1807,9 @@ fn visible_texts_say_desktop_not_de() {
     assert!(texts.len() > 40, "разбор подписей опустел: {}", texts.len());
     for text in &texts {
         assert!(
-            !text.split(|c: char| !c.is_alphanumeric()).any(|w| w == "DE"),
+            !text
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|w| w == "DE"),
             "в тексте для покупателя «DE» вместо «рабочий стол»: {text}"
         );
     }
@@ -1470,17 +1823,33 @@ fn visible_texts_say_desktop_not_de() {
 fn steamos_disables_only_package_actions() {
     let mut kinds: Vec<&str> = Vec::new();
     for (installed, current) in [(false, false), (true, false), (true, true)] {
-        kinds.extend(qd::card_buttons(installed, true, current).iter().map(|b| b.kind));
+        kinds.extend(
+            qd::card_buttons(installed, true, current)
+                .iter()
+                .map(|b| b.kind),
+        );
     }
     kinds.extend(qd::tool_buttons("kde", true).iter().map(|b| b.kind));
     kinds.sort_unstable();
     kinds.dedup();
-    let blocked: Vec<&str> = kinds.iter().copied().filter(|k| qd::is_package_action(k)).collect();
-    let kept: Vec<&str> = kinds.iter().copied().filter(|k| !qd::is_package_action(k)).collect();
+    let blocked: Vec<&str> = kinds
+        .iter()
+        .copied()
+        .filter(|k| qd::is_package_action(k))
+        .collect();
+    let kept: Vec<&str> = kinds
+        .iter()
+        .copied()
+        .filter(|k| !qd::is_package_action(k))
+        .collect();
     assert_eq!(blocked, ["install", "remove", "repair", "repair_current"]);
     assert_eq!(kept, ["compare", "panel_backup", "panel_restore", "switch"]);
     for kind in &kept {
-        assert_eq!(qd::steamos_button_block(kind, "gnome", false, true), None, "{kind}");
+        assert_eq!(
+            qd::steamos_button_block(kind, "gnome", false, true),
+            None,
+            "{kind}"
+        );
     }
 }
 
@@ -1494,20 +1863,41 @@ fn steamos_buttons_follow_sysext_support() {
     let desktops = SteamOsBlock::Desktops.reason();
     for de in ["xfce", "lxqt", "hyprland"] {
         for kind in ["install", "repair", "remove"] {
-            assert_eq!(qd::steamos_button_block(kind, de, false, true), None, "{de} {kind}");
+            assert_eq!(
+                qd::steamos_button_block(kind, de, false, true),
+                None,
+                "{de} {kind}"
+            );
         }
-        assert_eq!(qd::steamos_button_block("repair", de, true, true), Some(desktops.clone()), "{de}");
+        assert_eq!(
+            qd::steamos_button_block("repair", de, true, true),
+            Some(desktops.clone()),
+            "{de}"
+        );
     }
-    assert_eq!(qd::steamos_button_block("repair", "kde", true, true), Some(desktops.clone()));
-    assert_eq!(qd::steamos_button_block("repair_current", "xfce", true, true), Some(desktops.clone()));
+    assert_eq!(
+        qd::steamos_button_block("repair", "kde", true, true),
+        Some(desktops.clone())
+    );
+    assert_eq!(
+        qd::steamos_button_block("repair_current", "xfce", true, true),
+        Some(desktops.clone())
+    );
     for de in ["gnome", "cosmic", "mate"] {
         let why = qd::steamos_button_block("install", de, false, true).expect(de);
         assert_eq!(Some(why.clone()), steamos_desktop_card_block(de, true));
-        assert_ne!(why, desktops, "{de}: причина должна называть проверенные столы");
+        assert_ne!(
+            why, desktops,
+            "{de}: причина должна называть проверенные столы"
+        );
     }
     for de in ["xfce", "kde", "gnome"] {
         for kind in ["install", "repair", "remove", "repair_current"] {
-            assert_eq!(qd::steamos_button_block(kind, de, true, false), None, "{de} {kind}");
+            assert_eq!(
+                qd::steamos_button_block(kind, de, true, false),
+                None,
+                "{de} {kind}"
+            );
         }
     }
 }
@@ -1527,11 +1917,18 @@ fn steamos_sysext_desktops_get_their_own_texts() {
     let r = qd::steamos_op_texts(qd::repair_texts("Xfce"), "xfce", Some("3.9.5"));
     assert_eq!(r.confirm_html, sx::install_confirm_text("Xfce", "3.9.5"));
     assert_eq!(r.operation_title, qd::repair_texts("Xfce").operation_title);
-    for (de, ver) in [("xfce", None), ("gnome", Some("3.9.5")), ("kde", Some("3.9.5"))] {
+    for (de, ver) in [
+        ("xfce", None),
+        ("gnome", Some("3.9.5")),
+        ("kde", Some("3.9.5")),
+    ] {
         let t = qd::steamos_op_texts(qd::install_texts("X"), de, ver);
         assert_eq!(t.confirm_html, qd::install_texts("X").confirm_html, "{de}");
     }
-    assert_eq!(qd::steamos_remove_text("lxqt", true), Some(sx::remove_confirm_text("LXQt")));
+    assert_eq!(
+        qd::steamos_remove_text("lxqt", true),
+        Some(sx::remove_confirm_text("LXQt"))
+    );
     assert_eq!(qd::steamos_remove_text("lxqt", false), None);
     assert_eq!(qd::steamos_remove_text("kde", true), None);
 }
@@ -1539,7 +1936,8 @@ fn steamos_sysext_desktops_get_their_own_texts() {
 // ── English interface ───────────────────────────────────────────────────
 
 fn cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// All the tab's labels assembled by the core, in English — without a single
@@ -1633,7 +2031,9 @@ fn english_desktops_tab_has_no_russian() {
             assert!(!text.contains(jargon), "жаргон «{jargon}»: {text}");
         }
         assert!(
-            !text.split(|c: char| !c.is_alphanumeric()).any(|w| w == "DE"),
+            !text
+                .split(|c: char| !c.is_alphanumeric())
+                .any(|w| w == "DE"),
             "«DE» вместо «desktop»: {text}"
         );
     }
@@ -1643,15 +2043,26 @@ fn english_desktops_tab_has_no_russian() {
 #[test]
 fn english_desktops_texts_read_naturally() {
     let _lang = i18n_pin::en();
-    assert_eq!(qd::packages_text(1, 0), "📦 1 package to install  (all from official repositories)");
-    assert_eq!(qd::packages_text(12, 3), "📦 15 packages to install  (12 main + 3 AUR)");
+    assert_eq!(
+        qd::packages_text(1, 0),
+        "📦 1 package to install  (all from official repositories)"
+    );
+    assert_eq!(
+        qd::packages_text(12, 3),
+        "📦 15 packages to install  (12 main + 3 AUR)"
+    );
     assert_eq!(
         qd::zoom_hint(1, 3),
         "× in the corner, click the picture or Esc to close · ←/→ to browse  ·  2/3"
     );
-    assert_eq!(qd::version_line("6.1.2-1"), "Available in your distribution: 6.1.2-1");
-    assert_eq!(qd::item_tooltip("cosmic", true, false),
-        "Installed · Hybrid: a desktop with optional tiling · Not available on this distribution");
+    assert_eq!(
+        qd::version_line("6.1.2-1"),
+        "Available in your distribution: 6.1.2-1"
+    );
+    assert_eq!(
+        qd::item_tooltip("cosmic", true, false),
+        "Installed · Hybrid: a desktop with optional tiling · Not available on this distribution"
+    );
     let t = qd::install_texts("KDE Plasma");
     assert_eq!(t.confirm_title, "Install?");
     assert_eq!(
@@ -1659,7 +2070,10 @@ fn english_desktops_texts_read_naturally() {
         "Install the <b>KDE Plasma</b> desktop?<br><br>Rexon will ask for the administrator password."
     );
     assert_eq!(t.operation_title, "Installing KDE Plasma");
-    assert_eq!(t.done_text, "<b>KDE Plasma</b> is installed.\nLog out and choose KDE Plasma on the login screen.");
+    assert_eq!(
+        t.done_text,
+        "<b>KDE Plasma</b> is installed.\nLog out and choose KDE Plasma on the login screen."
+    );
     assert_eq!(
         qd::repair_current_unknown_text(),
         "Couldn't detect your current desktop — choose it in the list on the left and click \
@@ -1672,7 +2086,13 @@ fn english_desktops_texts_read_naturally() {
 affected.\nAll of this desktop's packages will be removed. Rexon will ask for the administrator \
 password."
     );
-    assert_eq!(qd::stats("kde")[0].value, format!("{} MB", DE_META.iter().find(|m| m.id == "kde").unwrap().ram_mb));
+    assert_eq!(
+        qd::stats("kde")[0].value,
+        format!(
+            "{} MB",
+            DE_META.iter().find(|m| m.id == "kde").unwrap().ram_mb
+        )
+    );
 }
 
 // ── The «Distro looks» block ────────────────────────────────────────────
@@ -1708,8 +2128,17 @@ mod looks {
         let owner = |n: &str| (!missing(n)).then(|| n.to_string());
         let in_repos = |n: &str| !missing(n);
         let no_ext = |_: &str| false;
-        let probes = Probes { owner_of: &owner, in_repos: &in_repos, extension_installed: &no_ext };
-        dl::offer(dl::builtin("steamos").unwrap().unwrap(), &target("kde"), &probes, applied)
+        let probes = Probes {
+            owner_of: &owner,
+            in_repos: &in_repos,
+            extension_installed: &no_ext,
+        };
+        dl::offer(
+            dl::builtin("steamos").unwrap().unwrap(),
+            &target("kde"),
+            &probes,
+            applied,
+        )
     }
 
     /// Default options.
@@ -1718,7 +2147,12 @@ mod looks {
     }
 
     fn vgui() -> rexon_core::rxn_manifest::PropValues {
-        [("variant".to_string(), serde_json::Value::String("vgui".into()))].into_iter().collect()
+        [(
+            "variant".to_string(),
+            serde_json::Value::String("vgui".into()),
+        )]
+        .into_iter()
+        .collect()
     }
 
     /// The SteamOS style is a switch in the question window: Vapor by default and
@@ -1731,8 +2165,17 @@ mod looks {
         let owner = |n: &str| (n != "oxygen-cursors").then(|| n.to_string());
         let yes = |_: &str| true;
         let no_ext = |_: &str| false;
-        let probes = Probes { owner_of: &owner, in_repos: &yes, extension_installed: &no_ext };
-        let offer = dl::offer(dl::builtin("steamos").unwrap().unwrap(), &target("kde"), &probes, &|_| false);
+        let probes = Probes {
+            owner_of: &owner,
+            in_repos: &yes,
+            extension_installed: &no_ext,
+        };
+        let offer = dl::offer(
+            dl::builtin("steamos").unwrap().unwrap(),
+            &target("kde"),
+            &probes,
+            &|_| false,
+        );
         assert_eq!(offer.variants.len(), 2);
         let choices = match qd::look_confirm(&offer, &def(), false) {
             qd::LookConfirm::Ask { choices, text, .. } => {
@@ -1745,7 +2188,11 @@ mod looks {
         assert_eq!(choices[0].name, "variant");
         assert_eq!(choices[0].label, "Style");
         assert_eq!(choices[0].current, "vapor");
-        let labels: Vec<&str> = choices[0].options.iter().map(|o| o.label.as_str()).collect();
+        let labels: Vec<&str> = choices[0]
+            .options
+            .iter()
+            .map(|o| o.label.as_str())
+            .collect();
         assert_eq!(labels, ["Vapor (Steam Deck)", "VGUI2 (classic Steam)"]);
         match qd::look_confirm(&offer, &vgui(), false) {
             qd::LookConfirm::Ask { choices, text, .. } => {
@@ -1755,13 +2202,31 @@ mod looks {
             other => panic!("{other:?}"),
         }
         let plan = qd::look_chosen_plan(&offer, &vgui(), false).unwrap();
-        assert_eq!(plan.values.get("variant").and_then(|v| v.as_str()), Some("vgui"));
-        assert!(plan.install.iter().any(|d| d.resolved.install_names().contains(&"oxygen-cursors".to_string())));
-        assert!(qd::look_chosen_plan(&offer, &def(), false).unwrap().install.is_empty());
+        assert_eq!(
+            plan.values.get("variant").and_then(|v| v.as_str()),
+            Some("vgui")
+        );
+        assert!(plan.install.iter().any(|d| d
+            .resolved
+            .install_names()
+            .contains(&"oxygen-cursors".to_string())));
+        assert!(qd::look_chosen_plan(&offer, &def(), false)
+            .unwrap()
+            .install
+            .is_empty());
         // The style choice and the game mode are independent.
-        assert!(qd::look_chosen_plan(&offer, &vgui(), true).unwrap().items.iter().any(|i| i.kind == "game-session"));
+        assert!(qd::look_chosen_plan(&offer, &vgui(), true)
+            .unwrap()
+            .items
+            .iter()
+            .any(|i| i.kind == "game-session"));
         // Garuda has no lists — and no switches.
-        let garuda = dl::offer(dl::builtin("garuda-dr460nized").unwrap().unwrap(), &target("kde"), &probes, &|_| false);
+        let garuda = dl::offer(
+            dl::builtin("garuda-dr460nized").unwrap().unwrap(),
+            &target("kde"),
+            &probes,
+            &|_| false,
+        );
         assert_eq!(garuda.variants.len(), 1);
         if let qd::LookConfirm::Ask { choices, .. } = qd::look_confirm(&garuda, &def(), false) {
             assert!(choices.is_empty());
@@ -1770,7 +2235,12 @@ mod looks {
 
     fn ask(c: qd::LookConfirm) -> (String, String, Option<qd::LookOption>) {
         match c {
-            qd::LookConfirm::Ask { title, text, option, .. } => (title, text, option),
+            qd::LookConfirm::Ask {
+                title,
+                text,
+                option,
+                ..
+            } => (title, text, option),
             qd::LookConfirm::Blocked { title, text } => panic!("отказ: {title} — {text}"),
         }
     }
@@ -1786,11 +2256,17 @@ mod looks {
         let steam = tiles.iter().find(|t| t.id == "steamos").unwrap();
         assert_eq!(steam.name, "Like SteamOS");
         assert!(!steam.applied && steam.badge.is_empty() && !steam.description.is_empty());
-        assert_eq!(steam.buttons.iter().map(|b| b.kind).collect::<Vec<_>>(), ["look_apply"]);
+        assert_eq!(
+            steam.buttons.iter().map(|b| b.kind).collect::<Vec<_>>(),
+            ["look_apply"]
+        );
         let garuda = tiles.iter().find(|t| t.id == "garuda-dr460nized").unwrap();
         assert!(garuda.applied);
         assert_eq!(garuda.badge, "✓ Applied");
-        assert_eq!(garuda.buttons.iter().map(|b| b.kind).collect::<Vec<_>>(), ["look_revert"]);
+        assert_eq!(
+            garuda.buttons.iter().map(|b| b.kind).collect::<Vec<_>>(),
+            ["look_revert"]
+        );
         // Russian names also come from the manifest, not from the translation catalog.
         assert_eq!(qd::look_tiles("ru", &|_| false)[0].name, "Как в SteamOS");
     }
@@ -1831,7 +2307,11 @@ mod looks {
         assert!(text.contains("aur/gamescope-session-git"), "{text}");
         let plan = qd::look_chosen_plan(&offer, &def(), true).unwrap();
         assert!(!plan.items.iter().any(|i| i.kind == "game-session"));
-        assert!(plan.install.iter().all(|d| !d.resolved.install_names().iter().any(|n| n.starts_with("aur/"))));
+        assert!(plan.install.iter().all(|d| !d
+            .resolved
+            .install_names()
+            .iter()
+            .any(|n| n.starts_with("aur/"))));
         // Without the checkbox not a word about AUR: the person did not ask for it.
         let (_, plain, _) = ask(qd::look_confirm(&offer, &def(), false));
         assert!(!plain.contains("AUR"), "{plain}");
@@ -1842,11 +2322,26 @@ mod looks {
     #[test]
     fn refused_look_is_a_blocked_window() {
         let _lang = i18n_pin::en();
-        let owner = |n: &str| Some(if n == "libplasma" { "aeroshell-libplasma".to_string() } else { n.to_string() });
+        let owner = |n: &str| {
+            Some(if n == "libplasma" {
+                "aeroshell-libplasma".to_string()
+            } else {
+                n.to_string()
+            })
+        };
         let yes = |_: &str| true;
         let no_ext = |_: &str| false;
-        let probes = Probes { owner_of: &owner, in_repos: &yes, extension_installed: &no_ext };
-        let offer = dl::offer(dl::builtin("steamos").unwrap().unwrap(), &target("kde"), &probes, &|_| false);
+        let probes = Probes {
+            owner_of: &owner,
+            in_repos: &yes,
+            extension_installed: &no_ext,
+        };
+        let offer = dl::offer(
+            dl::builtin("steamos").unwrap().unwrap(),
+            &target("kde"),
+            &probes,
+            &|_| false,
+        );
         match qd::look_confirm(&offer, &def(), false) {
             qd::LookConfirm::Blocked { title, text } => {
                 assert_eq!(title, "“Like SteamOS” can't be applied");
@@ -1863,9 +2358,19 @@ mod looks {
     fn applied_other_look_is_put_back_first() {
         let _lang = i18n_pin::en();
         let offer = steamos_offer(false, &|id| id == "garuda-dr460nized" || id == "steamos");
-        assert_eq!(offer.replaces.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["garuda-dr460nized"]);
+        assert_eq!(
+            offer
+                .replaces
+                .iter()
+                .map(|(id, _)| id.as_str())
+                .collect::<Vec<_>>(),
+            ["garuda-dr460nized"]
+        );
         let (_, text, _) = ask(qd::look_confirm(&offer, &def(), false));
-        assert!(text.contains("First, “Like Garuda Linux (Dr460nized)” will be put back as it was."), "{text}");
+        assert!(
+            text.contains("First, “Like Garuda Linux (Dr460nized)” will be put back as it was."),
+            "{text}"
+        );
     }
 
     /// The block's Russian labels come from `po/ru.po`.
@@ -1904,7 +2409,15 @@ mod looks {
         for aur in [false, true] {
             let offer = steamos_offer(aur, &|_| true);
             for on in [false, true] {
-                if let qd::LookConfirm::Ask { title, text, yes_text, no_text, option, .. } = qd::look_confirm(&offer, &def(), on) {
+                if let qd::LookConfirm::Ask {
+                    title,
+                    text,
+                    yes_text,
+                    no_text,
+                    option,
+                    ..
+                } = qd::look_confirm(&offer, &def(), on)
+                {
                     all.extend([title, text, yes_text, no_text]);
                     if let Some(o) = option {
                         all.extend([o.text, o.hint]);
@@ -1913,7 +2426,10 @@ mod looks {
             }
         }
         for text in &all {
-            assert!(!cyrillic(text), "русская строка в английском интерфейсе: {text}");
+            assert!(
+                !cyrillic(text),
+                "русская строка в английском интерфейсе: {text}"
+            );
         }
     }
 }
@@ -1934,7 +2450,10 @@ fn session_choice_only_where_two_sessions_exist() {
         let choice = qd::session_choice(de, PkgFamily::Arch, SessionPick::X11, true);
         assert_eq!(choice.is_some(), two.contains(&de), "{de}");
         // Outside Arch the set is not verified — no choice, installed as before.
-        assert!(qd::session_choice(de, PkgFamily::Debian, SessionPick::X11, true).is_none(), "{de}");
+        assert!(
+            qd::session_choice(de, PkgFamily::Debian, SessionPick::X11, true).is_none(),
+            "{de}"
+        );
     }
     for de in two {
         let c = qd::session_choice(de, PkgFamily::Arch, SessionPick::Both, true).unwrap();
@@ -1943,7 +2462,10 @@ fn session_choice_only_where_two_sessions_exist() {
         let values: Vec<&str> = c.options.iter().map(|o| o.value.as_str()).collect();
         assert_eq!(values, ["x11", "wayland", "both"], "{de}");
         for o in &c.options {
-            assert_eq!(SessionPick::from_value(&o.value).map(|k| k.as_str()), Some(o.value.as_str()));
+            assert_eq!(
+                SessionPick::from_value(&o.value).map(|k| k.as_str()),
+                Some(o.value.as_str())
+            );
             assert!(o.enabled, "{de}: {o:?}");
             assert!(!o.description.is_empty(), "{de}: {o:?}");
         }
@@ -1991,13 +2513,27 @@ fn session_default_follows_wayland_maturity() {
         let c = qd::session_choice(de, arch, want, true).unwrap();
         assert_eq!(c.current, want.as_str(), "{de}");
         let labels: Vec<String> = c.options.iter().map(|o| o.label.clone()).collect();
-        let recommended: Vec<&String> = labels.iter().filter(|l| l.contains("(рекомендуется)")).collect();
+        let recommended: Vec<&String> = labels
+            .iter()
+            .filter(|l| l.contains("(рекомендуется)"))
+            .collect();
         assert_eq!(recommended.len(), 1, "{de}: {labels:?}");
-        let meta = system::DE_META.iter().find(|m| m.id == *de).expect("стол в DE_META");
+        let meta = system::DE_META
+            .iter()
+            .find(|m| m.id == *de)
+            .expect("стол в DE_META");
         let way = &c.options[1].description;
-        assert!(c.options[0].description.contains("старых компьютеров"), "{de}: {:?}", c.options[0]);
+        assert!(
+            c.options[0].description.contains("старых компьютеров"),
+            "{de}: {:?}",
+            c.options[0]
+        );
         assert!(way.contains("без разрывов"), "{de}: {way}");
-        assert!(c.options[2].description.contains("экране входа"), "{de}: {:?}", c.options[2]);
+        assert!(
+            c.options[2].description.contains("экране входа"),
+            "{de}: {:?}",
+            c.options[2]
+        );
         if v.maturity == WaylandMaturity::Mature {
             assert_eq!(labels[0], "X11 — проверенный", "{de}");
             assert_eq!(labels[1], "Wayland — новее (рекомендуется)", "{de}");
@@ -2005,7 +2541,11 @@ fn session_default_follows_wayland_maturity() {
             assert!(!way.contains("экспериментальн"), "{de}: {way}");
         } else {
             assert_eq!(labels[0], "X11 — проверенный (рекомендуется)", "{de}");
-            assert!(meta.session_text().starts_with("X11 + Wayland (экспериментально"), "{de}");
+            assert!(
+                meta.session_text()
+                    .starts_with("X11 + Wayland (экспериментально"),
+                "{de}"
+            );
             assert!(way.contains("экспериментальный"), "{de}: {way}");
         }
         // A third-party window compositor — stated on the Wayland card.
@@ -2025,7 +2565,8 @@ fn session_default_follows_wayland_maturity() {
     assert_eq!(lxqt.options[1].label, "Wayland — newer (recommended)");
     assert_eq!(lxqt.options[0].label, "X11 — proven");
     assert_eq!(lxqt.options[2].label, "Both (choose on the login screen)");
-    let way = qd::install_texts_with_session("lxqt", arch, SessionPick::Wayland, true, "").confirm_html;
+    let way =
+        qd::install_texts_with_session("lxqt", arch, SessionPick::Wayland, true, "").confirm_html;
     assert!(!way.contains("experimental"), "{way}");
 }
 
@@ -2038,21 +2579,45 @@ fn session_packages_by_choice() {
     let cases: &[(&str, &[&str], &[&str])] = &[
         ("cinnamon-mint", &[], &[]),
         ("xfce", &["labwc", "xorg-xwayland"], &[]),
-        ("lxqt", &["lxqt-wayland-session", "labwc", "xorg-xwayland", "swaylock"], &[]),
+        (
+            "lxqt",
+            &["lxqt-wayland-session", "labwc", "xorg-xwayland", "swaylock"],
+            &[],
+        ),
     ];
     for (de, repo, aur) in cases {
-        assert!(system::session_packages(de, arch, SessionKind::X11).is_empty(), "{de}");
-        assert!(system::session_aur_packages(de, arch, SessionKind::X11).is_empty(), "{de}");
-        assert_eq!(system::session_packages(de, arch, SessionKind::Wayland), *repo, "{de}");
-        assert_eq!(system::session_aur_packages(de, arch, SessionKind::Wayland), *aur, "{de}");
+        assert!(
+            system::session_packages(de, arch, SessionKind::X11).is_empty(),
+            "{de}"
+        );
+        assert!(
+            system::session_aur_packages(de, arch, SessionKind::X11).is_empty(),
+            "{de}"
+        );
+        assert_eq!(
+            system::session_packages(de, arch, SessionKind::Wayland),
+            *repo,
+            "{de}"
+        );
+        assert_eq!(
+            system::session_aur_packages(de, arch, SessionKind::Wayland),
+            *aur,
+            "{de}"
+        );
         let all = system::desktop_packages(de, arch);
         for p in repo.iter().chain(aur.iter()) {
             assert!(all.iter().any(|a| a == p), "{de}: {p}");
         }
         // The session bundle is removed with the desktop, the compositors are not.
         for p in system::session_removal_packages(de, arch) {
-            assert!(repo.contains(&p.as_str()) || aur.contains(&p.as_str()), "{de}: {p}");
-            assert!(!["labwc", "wayfire", "xorg-xwayland"].contains(&p.as_str()), "{de}: {p}");
+            assert!(
+                repo.contains(&p.as_str()) || aur.contains(&p.as_str()),
+                "{de}: {p}"
+            );
+            assert!(
+                !["labwc", "wayfire", "xorg-xwayland"].contains(&p.as_str()),
+                "{de}: {p}"
+            );
         }
     }
     // MATE is X11 only: neither Wayfire nor `mate-wayland-session` is in its set.
@@ -2062,10 +2627,18 @@ fn session_packages_by_choice() {
         assert!(system::session_aur_packages("mate", arch, kind).is_empty());
     }
     let mate = system::desktop_packages("mate", arch);
-    assert!(!mate.iter().any(|p| p == "wayfire" || p == "mate-wayland-session"), "{mate:?}");
+    assert!(
+        !mate
+            .iter()
+            .any(|p| p == "wayfire" || p == "mate-wayland-session"),
+        "{mate:?}"
+    );
     // …but a `mate-wayland-session` installed by an earlier release still goes
     // away with MATE: it holds MATE's packages as a dependency (16.11.2026).
-    assert_eq!(system::session_removal_packages("mate", arch), ["mate-wayland-session"]);
+    assert_eq!(
+        system::session_removal_packages("mate", arch),
+        ["mate-wayland-session"]
+    );
     assert!(system::session_removal_packages("mate", PkgFamily::Debian).is_empty());
     // The package helper's allow-list knows the add-on.
     let allow = rexon_core::system_plan::pkg_helper_install_allowlist(arch);
@@ -2079,13 +2652,28 @@ fn session_packages_by_choice() {
 fn wayland_session_ready_needs_file_and_compositor() {
     let arch = PkgFamily::Arch;
     let file = |f: &str| f == "/usr/share/wayland-sessions/xfce-wayland.desktop";
-    assert_eq!(system::wayland_session_ready("xfce", arch, &file, &|_| false), Some(false));
-    assert_eq!(system::wayland_session_ready("xfce", arch, &file, &|b| b == "labwc"), Some(true));
-    assert_eq!(system::wayland_session_ready("xfce", arch, &|_| false, &|_| true), Some(false));
+    assert_eq!(
+        system::wayland_session_ready("xfce", arch, &file, &|_| false),
+        Some(false)
+    );
+    assert_eq!(
+        system::wayland_session_ready("xfce", arch, &file, &|b| b == "labwc"),
+        Some(true)
+    );
+    assert_eq!(
+        system::wayland_session_ready("xfce", arch, &|_| false, &|_| true),
+        Some(false)
+    );
     // LXQt takes any compositor it knows.
     let lxqt = |f: &str| f.ends_with("lxqt-wayland.desktop");
-    assert_eq!(system::wayland_session_ready("lxqt", arch, &lxqt, &|b| b == "kwin_wayland"), Some(true));
-    assert_eq!(system::wayland_session_ready("kde", arch, &|_| true, &|_| true), None);
+    assert_eq!(
+        system::wayland_session_ready("lxqt", arch, &lxqt, &|b| b == "kwin_wayland"),
+        Some(true)
+    );
+    assert_eq!(
+        system::wayland_session_ready("kde", arch, &|_| true, &|_| true),
+        None
+    );
 }
 
 /// Window texts: the result names the session the way the login screen writes it (for
@@ -2099,11 +2687,20 @@ fn session_texts_follow_choice() {
     let x11 = qd::install_texts_with_session("xfce", arch, SessionPick::X11, true, "");
     let way = qd::install_texts_with_session("xfce", arch, SessionPick::Wayland, true, "");
     let both = qd::install_texts_with_session("xfce", arch, SessionPick::Both, true, "");
-    assert!(x11.done_text.contains("“Xfce Session”"), "{}", x11.done_text);
-    assert!(way.done_text.contains("“Xfce Session (Wayland)”"), "{}", way.done_text);
+    assert!(
+        x11.done_text.contains("“Xfce Session”"),
+        "{}",
+        x11.done_text
+    );
+    assert!(
+        way.done_text.contains("“Xfce Session (Wayland)”"),
+        "{}",
+        way.done_text
+    );
     assert!(way.done_text_restart.contains("“Xfce Session (Wayland)”"));
     assert!(
-        both.done_text.contains("“Xfce Session”") && both.done_text.contains("“Xfce Session (Wayland)”"),
+        both.done_text.contains("“Xfce Session”")
+            && both.done_text.contains("“Xfce Session (Wayland)”"),
         "{}",
         both.done_text
     );
@@ -2114,19 +2711,40 @@ fn session_texts_follow_choice() {
     let xfce_choice = qd::session_choice("xfce", arch, SessionPick::X11, true).unwrap();
     assert!(!xfce_choice.options[1].label.contains("AUR"));
 
-    assert!(!qd::install_texts_with_session("xfce", arch, SessionPick::Wayland, true, "RISK-LINE")
-        .confirm_html
-        .contains("RISK-LINE"));
+    assert!(
+        !qd::install_texts_with_session("xfce", arch, SessionPick::Wayland, true, "RISK-LINE")
+            .confirm_html
+            .contains("RISK-LINE")
+    );
     // MATE is X11 only: a question without a session choice and without AUR.
-    let mate = qd::install_texts_with_session("mate", arch, SessionPick::Wayland, false, "RISK-LINE");
-    assert_eq!(mate.confirm_html, qd::install_texts(qd::display_name("mate")).confirm_html);
+    let mate =
+        qd::install_texts_with_session("mate", arch, SessionPick::Wayland, false, "RISK-LINE");
+    assert_eq!(
+        mate.confirm_html,
+        qd::install_texts(qd::display_name("mate")).confirm_html
+    );
 
     let add = qd::session_add_texts("lxqt", arch, SessionKind::Wayland, true, "");
-    assert!(add.done_text.contains("“LXQt (Wayland)”"), "{}", add.done_text);
+    assert!(
+        add.done_text.contains("“LXQt (Wayland)”"),
+        "{}",
+        add.done_text
+    );
     let add_x11 = qd::session_add_texts("lxqt", arch, SessionKind::X11, true, "");
-    assert!(add_x11.done_text.contains("“LXQt Desktop”"), "{}", add_x11.done_text);
-    assert!(add_x11.confirm_html.contains("<b>X11</b>"), "{}", add_x11.confirm_html);
-    assert_ne!(qd::session_offer_button(SessionKind::Wayland), qd::session_offer_button(SessionKind::X11));
+    assert!(
+        add_x11.done_text.contains("“LXQt Desktop”"),
+        "{}",
+        add_x11.done_text
+    );
+    assert!(
+        add_x11.confirm_html.contains("<b>X11</b>"),
+        "{}",
+        add_x11.confirm_html
+    );
+    assert_ne!(
+        qd::session_offer_button(SessionKind::Wayland),
+        qd::session_offer_button(SessionKind::X11)
+    );
     assert!(qd::session_offer_button(SessionKind::X11).contains("X11"));
     assert!(qd::session_offer_hint("lxqt", SessionKind::Wayland).contains("LXQt"));
     assert!(qd::session_offer_hint("lxqt", SessionKind::X11).contains("X11"));
@@ -2143,27 +2761,66 @@ fn installed_sessions_line_and_missing_offer() {
     let both = |f: &str| f.ends_with("/xfce.desktop") || f.ends_with("/xfce-wayland.desktop");
     let x11_only = |f: &str| f.ends_with("/xfce.desktop");
     let way_only = |f: &str| f.ends_with("/xfce-wayland.desktop");
-    assert_eq!(system::installed_sessions("xfce", arch, &both, &xorg), Some((true, true)));
-    assert_eq!(system::installed_sessions("xfce", arch, &x11_only, &xorg), Some((true, false)));
-    assert_eq!(system::installed_sessions("xfce", arch, &way_only, &xorg), Some((false, true)));
+    assert_eq!(
+        system::installed_sessions("xfce", arch, &both, &xorg),
+        Some((true, true))
+    );
+    assert_eq!(
+        system::installed_sessions("xfce", arch, &x11_only, &xorg),
+        Some((true, false))
+    );
+    assert_eq!(
+        system::installed_sessions("xfce", arch, &way_only, &xorg),
+        Some((false, true))
+    );
     // Without an X server the X11 session does not start, even if the file is there.
-    assert_eq!(system::installed_sessions("xfce", arch, &both, &|b| b == "labwc"), Some((false, true)));
+    assert_eq!(
+        system::installed_sessions("xfce", arch, &both, &|b| b == "labwc"),
+        Some((false, true))
+    );
     assert_eq!(system::installed_sessions("kde", arch, &both, &xorg), None);
 
     assert_eq!(system::missing_session((true, true)), None);
-    assert_eq!(system::missing_session((true, false)), Some(SessionKind::Wayland));
-    assert_eq!(system::missing_session((false, true)), Some(SessionKind::X11));
-    assert_eq!(system::missing_session((false, false)), Some(SessionKind::Wayland));
+    assert_eq!(
+        system::missing_session((true, false)),
+        Some(SessionKind::Wayland)
+    );
+    assert_eq!(
+        system::missing_session((false, true)),
+        Some(SessionKind::X11)
+    );
+    assert_eq!(
+        system::missing_session((false, false)),
+        Some(SessionKind::Wayland)
+    );
 
-    assert_eq!(qd::session_status_line("xfce", arch, (true, true)), "Сеансы: X11 + Wayland (экспериментально)");
-    assert_eq!(qd::session_status_line("xfce", arch, (true, false)), "Сеанс: X11");
-    assert_eq!(qd::session_status_line("xfce", arch, (false, true)), "Сеанс: Wayland (экспериментальный)");
-    assert_eq!(qd::session_status_line("lxqt", arch, (true, true)), "Сеансы: X11 + Wayland");
-    assert_eq!(qd::session_status_line("lxqt", arch, (false, true)), "Сеанс: Wayland");
+    assert_eq!(
+        qd::session_status_line("xfce", arch, (true, true)),
+        "Сеансы: X11 + Wayland (экспериментально)"
+    );
+    assert_eq!(
+        qd::session_status_line("xfce", arch, (true, false)),
+        "Сеанс: X11"
+    );
+    assert_eq!(
+        qd::session_status_line("xfce", arch, (false, true)),
+        "Сеанс: Wayland (экспериментальный)"
+    );
+    assert_eq!(
+        qd::session_status_line("lxqt", arch, (true, true)),
+        "Сеансы: X11 + Wayland"
+    );
+    assert_eq!(
+        qd::session_status_line("lxqt", arch, (false, true)),
+        "Сеанс: Wayland"
+    );
     assert_eq!(qd::session_status_line("kde", arch, (true, true)), "");
     // Every desktop with a choice has its X11 session file in xsessions.
     for (de, v) in system::SESSION_VARIANTS {
-        assert!(v.x11_session_file.starts_with("/usr/share/xsessions/"), "{de}");
+        assert!(
+            v.x11_session_file.starts_with("/usr/share/xsessions/"),
+            "{de}"
+        );
     }
 }
 
@@ -2175,14 +2832,25 @@ fn partial_install_changes_header_only_when_most_is_missing() {
     use rexon_core::system_plan::InstallPreview;
     let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
     let gnome = InstallPreview {
-        members: s(&["gnome-shell", "gdm", "baobab", "epiphany", "gnome-calculator"]),
+        members: s(&[
+            "gnome-shell",
+            "gdm",
+            "baobab",
+            "epiphany",
+            "gnome-calculator",
+        ]),
         new_packages: s(&["gdm", "baobab", "epiphany", "gnome-calculator"]),
         ..InstallPreview::default()
     };
     assert!(qd::is_partial_install(&gnome));
-    assert_eq!(qd::packages_view(true, Some(&gnome), 5, 0).status_override, qd::status_partial());
+    assert_eq!(
+        qd::packages_view(true, Some(&gnome), 5, 0).status_override,
+        qd::status_partial()
+    );
     // Not installed — its own header («Not installed»), no replacement.
-    assert!(qd::packages_view(false, Some(&gnome), 5, 0).status_override.is_empty());
+    assert!(qd::packages_view(false, Some(&gnome), 5, 0)
+        .status_override
+        .is_empty());
 
     let mate = InstallPreview {
         members: s(&["caja", "marco", "mate-panel", "pluma", "pluma-plugins"]),
@@ -2190,5 +2858,7 @@ fn partial_install_changes_header_only_when_most_is_missing() {
         ..InstallPreview::default()
     };
     assert!(!qd::is_partial_install(&mate));
-    assert!(qd::packages_view(true, Some(&mate), 5, 0).status_override.is_empty());
+    assert!(qd::packages_view(true, Some(&mate), 5, 0)
+        .status_override
+        .is_empty());
 }

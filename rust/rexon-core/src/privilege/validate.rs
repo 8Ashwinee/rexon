@@ -226,8 +226,29 @@ fn is_shell_meta(c: char) -> bool {
         || c.is_control()
         || matches!(
             c,
-            ';' | '|' | '&' | '$' | '`' | '\'' | '"' | '\\' | '<' | '>' | '(' | ')' | '{'
-                | '}' | '[' | ']' | '*' | '?' | '~' | '!' | '#' | '%' | '^' | ','
+            ';' | '|'
+                | '&'
+                | '$'
+                | '`'
+                | '\''
+                | '"'
+                | '\\'
+                | '<'
+                | '>'
+                | '('
+                | ')'
+                | '{'
+                | '}'
+                | '['
+                | ']'
+                | '*'
+                | '?'
+                | '~'
+                | '!'
+                | '#'
+                | '%'
+                | '^'
+                | ','
         )
 }
 
@@ -300,7 +321,9 @@ pub fn check_item_name(name: &str) -> Check {
     check_operand(name)?;
     let ok = !name.starts_with('.')
         && !name.contains("..")
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
     if ok {
         Ok(())
     } else {
@@ -408,7 +431,9 @@ fn is_normal_abs_path(p: &str) -> bool {
         && p.len() <= MAX_PATH_LEN
         && p.starts_with('/')
         && !p.chars().any(|c| c.is_control())
-        && p[1..].split('/').all(|seg| !seg.is_empty() && seg != "." && seg != "..")
+        && p[1..]
+            .split('/')
+            .all(|seg| !seg.is_empty() && seg != "." && seg != "..")
 }
 
 /// Z2: a path from the window strictly INSIDE `root` (`root` itself does not do).
@@ -430,7 +455,10 @@ pub fn check_user_path<'a>(path: &'a str, root: &str) -> Check<&'a str> {
     if !is_normal_abs_path(root) {
         return Err(Refusal::OutsideRoot(clip(path)));
     }
-    match path.strip_prefix(root).and_then(|rest| rest.strip_prefix('/')) {
+    match path
+        .strip_prefix(root)
+        .and_then(|rest| rest.strip_prefix('/'))
+    {
         Some(rest) if !rest.is_empty() => Ok(rest),
         _ => Err(Refusal::OutsideRoot(clip(path))),
     }
@@ -525,7 +553,10 @@ pub fn check_font_remove(files: &[String]) -> Check<Vec<&str>> {
             None => (None, rest),
         };
         check_font_file_name(name)?;
-        if dirs.is_some_and(|d| d.split('/').any(|seg| seg.starts_with('.') || seg.starts_with('-'))) {
+        if dirs.is_some_and(|d| {
+            d.split('/')
+                .any(|seg| seg.starts_with('.') || seg.starts_with('-'))
+        }) {
             return Err(Refusal::FontFile(clip(f)));
         }
         if !seen.insert(rest) {
@@ -546,8 +577,16 @@ pub fn user_rebuild_root(home: &str) -> String {
 /// makepkg file suffixes (`PKGEXT`): the same as in `install-built` of
 /// `rexon-pkg-helper`.
 const MAKEPKG_EXT: &[&str] = &[
-    ".pkg.tar", ".pkg.tar.zst", ".pkg.tar.xz", ".pkg.tar.gz", ".pkg.tar.bz2",
-    ".pkg.tar.lz4", ".pkg.tar.lzo", ".pkg.tar.lrz", ".pkg.tar.lz", ".pkg.tar.Z",
+    ".pkg.tar",
+    ".pkg.tar.zst",
+    ".pkg.tar.xz",
+    ".pkg.tar.gz",
+    ".pkg.tar.bz2",
+    ".pkg.tar.lz4",
+    ".pkg.tar.lzo",
+    ".pkg.tar.lrz",
+    ".pkg.tar.lz",
+    ".pkg.tar.Z",
 ];
 
 /// Z2: a built file for `pacman -U` only from the user's rebuild directory,
@@ -816,9 +855,15 @@ pub fn install_allowlist(family: PkgFamily, source: InstallSource<'_>) -> Check<
             desktop_packages(family, de_id)
         }
         InstallSource::DisplayManager => {
-            let mut all: Vec<String> = plan::DM_PAIRS.iter().map(|(pkg, _)| pkg.to_string()).collect();
+            let mut all: Vec<String> = plan::DM_PAIRS
+                .iter()
+                .map(|(pkg, _)| pkg.to_string())
+                .collect();
             // "No login screen → SDDM": the package name by family (Gentoo with a category).
-            if let Some((_, p)) = plan::SDDM_PKG_FOR_FAMILY.iter().find(|(f, _)| *f == family.as_str()) {
+            if let Some((_, p)) = plan::SDDM_PKG_FOR_FAMILY
+                .iter()
+                .find(|(f, _)| *f == family.as_str())
+            {
                 if !all.iter().any(|a| a == p) {
                     all.push(p.to_string());
                 }
@@ -851,7 +896,10 @@ pub fn install_allowlist(family: PkgFamily, source: InstallSource<'_>) -> Check<
         },
         InstallSource::Shell => owned(&crate::shell_bundle::all_packages(family)),
         InstallSource::Tools => owned(&crate::utils::tool_packages_for(family.as_str())),
-        InstallSource::Conky => crate::de_apply::conky_package(family.as_str()).into_iter().map(str::to_string).collect(),
+        InstallSource::Conky => crate::de_apply::conky_package(family.as_str())
+            .into_iter()
+            .map(str::to_string)
+            .collect(),
         InstallSource::MatePanel => owned(&crate::mate_panel::all_part_packages(family.as_str())),
         InstallSource::ThemeSets => owned(&crate::themes::known_set_packages(family.as_str())),
         InstallSource::DistroLook => crate::distro_looks::builtin_package_names(family),
@@ -880,11 +928,15 @@ fn version_constraint_ok(v: &str) -> bool {
     if v.is_empty() {
         return true;
     }
-    let body = ["<=", ">=", "=", "<", ">"].iter().find_map(|op| v.strip_prefix(op));
+    let body = ["<=", ">=", "=", "<", ">"]
+        .iter()
+        .find_map(|op| v.strip_prefix(op));
     match body {
         Some(b) => {
             b.chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
-                && b.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | ':' | '~' | '-'))
+                && b.chars().all(|c| {
+                    c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | ':' | '~' | '-')
+                })
         }
         None => false,
     }
@@ -957,14 +1009,18 @@ pub fn check_fork_rollback(
         let bad = forks
             .iter()
             .find(|f| plan::filter_plasma_forks(std::slice::from_ref(f)).is_empty());
-        return Err(Refusal::NotInTable(bad.map(|s| clip(s)).unwrap_or_default()));
+        return Err(Refusal::NotInTable(
+            bad.map(|s| clip(s)).unwrap_or_default(),
+        ));
     }
     if stock.is_empty() {
         return Ok(());
     }
     check_package_list(PkgFamily::Arch, stock)?;
-    let allowed: HashSet<String> =
-        forks.iter().flat_map(|f| plan::fork_stock_candidates(f, qi)).collect();
+    let allowed: HashSet<String> = forks
+        .iter()
+        .flat_map(|f| plan::fork_stock_candidates(f, qi))
+        .collect();
     match stock.iter().find(|s| !allowed.contains(*s)) {
         Some(s) => Err(Refusal::NotInTable(clip(s))),
         None => Ok(()),
@@ -1019,7 +1075,10 @@ pub fn check_plm_key(groups: &[&str], key: &str, plugins: &[&str]) -> Check {
     if ok {
         Ok(())
     } else {
-        Err(Refusal::PlmKey(clip(&format!("[{}] {key}", groups.join("][")))))
+        Err(Refusal::PlmKey(clip(&format!(
+            "[{}] {key}",
+            groups.join("][")
+        ))))
     }
 }
 
@@ -1110,7 +1169,8 @@ pub fn check_mutable_system(block: SteamOsBlock, steamos: bool) -> Check {
 /// and the whole group.
 fn forbidden_in_set(de_id: &str, name: &str) -> bool {
     use crate::deepin_treeland as dt;
-    name == dt::X11_WM_PACKAGE || (de_id == dt::DE_ID && (name == dt::SESSION_PACKAGE || name == dt::GROUP))
+    name == dt::X11_WM_PACKAGE
+        || (de_id == dt::DE_ID && (name == dt::SESSION_PACKAGE || name == dt::GROUP))
 }
 
 /// A desktop as a set outside the DE helper table (`PrivOp::DeInstallSet`):
@@ -1203,7 +1263,10 @@ pub fn check_de_set_preview(
     if let Some(b) = p.blocked.first() {
         return Err(Refusal::SetRule(clip(b)));
     }
-    if let Some(extra) = packages.iter().find(|n| !base.contains(n) && !p.targets.contains(n)) {
+    if let Some(extra) = packages
+        .iter()
+        .find(|n| !base.contains(n) && !p.targets.contains(n))
+    {
         return Err(Refusal::NotInTable(clip(extra)));
     }
     if let Some(d) = deps_only.iter().find(|d| !p.deps_only.contains(d)) {
@@ -1217,10 +1280,17 @@ pub fn check_de_set_preview(
     }
     let swaps = plan::conflict_swaps(&p);
     if !plan::conflict_swap_approved(&p, replace) {
-        let first = p.conflicts.iter().find(|c| !replace.contains(&c.installed)).unwrap_or(&p.conflicts[0]);
+        let first = p
+            .conflicts
+            .iter()
+            .find(|c| !replace.contains(&c.installed))
+            .unwrap_or(&p.conflicts[0]);
         return Err(Refusal::Conflict(clip(&first.installed)));
     }
-    match replace.iter().find(|r| !swaps.iter().any(|c| &c.installed == *r)) {
+    match replace
+        .iter()
+        .find(|r| !swaps.iter().any(|c| &c.installed == *r))
+    {
         Some(r) => Err(Refusal::Conflict(clip(r))),
         None => Ok(()),
     }
@@ -1253,9 +1323,17 @@ mod tests {
     use super::*;
 
     const ALL_FAMILIES: &[PkgFamily] = &[
-        PkgFamily::Arch, PkgFamily::Debian, PkgFamily::Fedora, PkgFamily::Suse,
-        PkgFamily::Gentoo, PkgFamily::Alpine, PkgFamily::Void, PkgFamily::Nix,
-        PkgFamily::Solus, PkgFamily::Clear, PkgFamily::Alt,
+        PkgFamily::Arch,
+        PkgFamily::Debian,
+        PkgFamily::Fedora,
+        PkgFamily::Suse,
+        PkgFamily::Gentoo,
+        PkgFamily::Alpine,
+        PkgFamily::Void,
+        PkgFamily::Nix,
+        PkgFamily::Solus,
+        PkgFamily::Clear,
+        PkgFamily::Alt,
     ];
 
     fn s(list: &[&str]) -> Vec<String> {
@@ -1274,7 +1352,11 @@ mod tests {
             .map(|(id, _)| *id)
             .filter(|id| !system::get_packages(id, PkgFamily::Arch).is_empty())
             .collect();
-        let a = if ids.contains(&"xfce") { "xfce" } else { ids[0] };
+        let a = if ids.contains(&"xfce") {
+            "xfce"
+        } else {
+            ids[0]
+        };
         let b = if ids.contains(&"mate") && a != "mate" {
             "mate"
         } else {
@@ -1288,20 +1370,40 @@ mod tests {
     #[test]
     fn g1_flags_and_shell_refused() {
         for bad in [
-            "-oX", "--config=/tmp/evil.conf", "--root=/", "-", "-dd", "a b", "a;b", "a|b",
-            "$(id)", "`id`", "a\nb", "a\0b", "a&b", "x>y", "~", "",
+            "-oX",
+            "--config=/tmp/evil.conf",
+            "--root=/",
+            "-",
+            "-dd",
+            "a b",
+            "a;b",
+            "a|b",
+            "$(id)",
+            "`id`",
+            "a\nb",
+            "a\0b",
+            "a&b",
+            "x>y",
+            "~",
+            "",
         ] {
             assert!(check_operand(bad).is_err(), "{bad:?} passed");
         }
         // a flag passes neither as a package name nor as a theme name
-        assert!(matches!(check_package_name(PkgFamily::Arch, "-oX"), Err(Refusal::Operand(_))));
+        assert!(matches!(
+            check_package_name(PkgFamily::Arch, "-oX"),
+            Err(Refusal::Operand(_))
+        ));
         assert!(matches!(
             check_package_name(PkgFamily::Arch, "--config=x"),
             Err(Refusal::Operand(_))
         ));
         assert!(check_item_name("--help").is_err());
         assert!(check_de_id("-x").is_err());
-        assert!(matches!(check_operand(&"a".repeat(MAX_NAME_LEN + 1)), Err(Refusal::TooLong(_))));
+        assert!(matches!(
+            check_operand(&"a".repeat(MAX_NAME_LEN + 1)),
+            Err(Refusal::TooLong(_))
+        ));
         assert!(check_operand("xfce4-panel").is_ok());
     }
 
@@ -1310,7 +1412,16 @@ mod tests {
     #[test]
     fn g2_path_instead_of_name_refused() {
         let arch = PkgFamily::Arch;
-        for bad in ["/tmp/x.deb", "x.deb", "../x", "./x", "a/b", "x.pkg.tar.zst", ".hidden", "@world"] {
+        for bad in [
+            "/tmp/x.deb",
+            "x.deb",
+            "../x",
+            "./x",
+            "a/b",
+            "x.pkg.tar.zst",
+            ".hidden",
+            "@world",
+        ] {
             assert!(check_package_name(arch, bad).is_err(), "{bad} passed");
         }
         // Gentoo: exactly one '/', no sets
@@ -1323,22 +1434,36 @@ mod tests {
         // an empty and a too long list
         assert_eq!(check_package_list(arch, &[]), Err(Refusal::Empty));
         let many = vec!["a".to_string(); MAX_PACKAGES + 1];
-        assert_eq!(check_package_list(arch, &many), Err(Refusal::TooMany(MAX_PACKAGES + 1)));
+        assert_eq!(
+            check_package_list(arch, &many),
+            Err(Refusal::TooMany(MAX_PACKAGES + 1))
+        );
         // a family without a helper
-        assert!(matches!(check_package_list(PkgFamily::Nix, &s(&["a"])), Err(Refusal::Family(_))));
-        assert!(matches!(check_package_list(PkgFamily::Unknown, &s(&["a"])), Err(Refusal::Family(_))));
+        assert!(matches!(
+            check_package_list(PkgFamily::Nix, &s(&["a"])),
+            Err(Refusal::Family(_))
+        ));
+        assert!(matches!(
+            check_package_list(PkgFamily::Unknown, &s(&["a"])),
+            Err(Refusal::Family(_))
+        ));
     }
 
     #[test]
     fn g2_theme_and_desktop_names() {
-        // i18n-exempt: a non-ASCII item name must be rejected
-        for bad in ["", ".", "..", "a/b", "../x", ".x", "-x", "a..b", "a b", "тема"] {
+        for bad in [
+            // i18n-exempt: a non-ASCII item name must be rejected
+            "", ".", "..", "a/b", "../x", ".x", "-x", "a..b", "a b", "тема",
+        ] {
             assert!(check_item_name(bad).is_err(), "{bad:?} passed");
         }
         assert!(check_item_name("breeze-2.0_x").is_ok());
         let (de, _) = two_desktops();
         assert!(check_de_id(de).is_ok());
-        assert!(matches!(check_de_id("evil-de"), Err(Refusal::UnknownDesktop(_))));
+        assert!(matches!(
+            check_de_id("evil-de"),
+            Err(Refusal::UnknownDesktop(_))
+        ));
         assert!(check_de_id("../kde").is_err());
     }
 
@@ -1358,7 +1483,10 @@ mod tests {
             parse_system_category("apply-plymouth"),
             Ok((SystemThemeMode::Apply, SystemThemeKind::Plymouth))
         );
-        assert_eq!(parse_system_category("sddm"), Ok((SystemThemeMode::Install, SystemThemeKind::Sddm)));
+        assert_eq!(
+            parse_system_category("sddm"),
+            Ok((SystemThemeMode::Install, SystemThemeKind::Sddm))
+        );
         assert!(parse_system_category("grub").is_err());
         assert!(parse_system_category("apply-grub").is_err());
         assert!(check_enable_dm_unit("sddm").is_ok());
@@ -1388,7 +1516,10 @@ mod tests {
         ] {
             assert!(check_user_path(bad, &root).is_err(), "{bad:?} passed");
         }
-        assert_eq!(check_user_path("/home/a/.cache/rexon/rebuild/r/f", &root), Ok("r/f"));
+        assert_eq!(
+            check_user_path("/home/a/.cache/rexon/rebuild/r/f", &root),
+            Ok("r/f")
+        );
         // a broken root is also "no"
         assert!(check_user_path("/x/y", "/x/../").is_err());
         assert!(check_user_path("/x/y", "").is_err());
@@ -1398,7 +1529,10 @@ mod tests {
     fn g2_built_package_only_from_recipe() {
         let root = user_rebuild_root("/home/a");
         let ok = "/home/a/.cache/rexon/rebuild/pantheon/switchboard-8.0.2-3-x86_64.pkg.tar.zst";
-        assert_eq!(check_built_package(ok, &root), Ok("switchboard-8.0.2-3-x86_64.pkg.tar.zst"));
+        assert_eq!(
+            check_built_package(ok, &root),
+            Ok("switchboard-8.0.2-3-x86_64.pkg.tar.zst")
+        );
         // a file right in the root, not a makepkg package, hidden, a flag
         for bad in [
             "/tmp/x.deb",
@@ -1444,12 +1578,38 @@ mod tests {
     #[test]
     fn g6_vital_package_refused() {
         for v in [
-            "linux", "linux-cachyos", "linux-cachyos-lts", "linux-firmware", "linux-image-amd64",
-            "kernel-core", "sys-kernel/gentoo-kernel", "systemd", "systemd-libs", "polkit",
-            "polkit-qt6", "pacman", "pacman-mirrorlist", "glibc", "sudo", "sudo-rs",
-            "nvidia-utils", "nvidia-dkms", "lib32-nvidia-utils", "mesa", "vulkan-radeon",
-            "xf86-video-amdgpu", "amd-ucode", "intel-ucode", "sof-firmware", "firmware-linux",
-            "mkinitcpio", "dracut", "grub", "limine", "rexon", "@base",
+            "linux",
+            "linux-cachyos",
+            "linux-cachyos-lts",
+            "linux-firmware",
+            "linux-image-amd64",
+            "kernel-core",
+            "sys-kernel/gentoo-kernel",
+            "systemd",
+            "systemd-libs",
+            "polkit",
+            "polkit-qt6",
+            "pacman",
+            "pacman-mirrorlist",
+            "glibc",
+            "sudo",
+            "sudo-rs",
+            "nvidia-utils",
+            "nvidia-dkms",
+            "lib32-nvidia-utils",
+            "mesa",
+            "vulkan-radeon",
+            "xf86-video-amdgpu",
+            "amd-ucode",
+            "intel-ucode",
+            "sof-firmware",
+            "firmware-linux",
+            "mkinitcpio",
+            "dracut",
+            "grub",
+            "limine",
+            "rexon",
+            "@base",
         ] {
             assert!(is_vital(v), "{v} is not in the vital list");
             assert!(
@@ -1460,7 +1620,12 @@ mod tests {
                 "{v} is being removed"
             );
         }
-        for ok in ["xfce4-panel", "lightdm", "polkit-gnome", "network-manager-applet"] {
+        for ok in [
+            "xfce4-panel",
+            "lightdm",
+            "polkit-gnome",
+            "network-manager-applet",
+        ] {
             assert!(!is_vital(ok), "{ok} is in the vital list");
         }
     }
@@ -1472,7 +1637,11 @@ mod tests {
         for (id, _) in system::DE_DATABASE {
             for fam in ALL_FAMILIES {
                 for p in desktop_packages(*fam, id) {
-                    assert!(!is_vital(&p), "desktop package {id}/{} {p} is vital", fam.as_str());
+                    assert!(
+                        !is_vital(&p),
+                        "desktop package {id}/{} {p} is vital",
+                        fam.as_str()
+                    );
                 }
             }
         }
@@ -1484,7 +1653,10 @@ mod tests {
         let arch = PkgFamily::Arch;
         // the current desktop itself: the core's text
         let r = desktop_removal_set(arch, cur, cur, &qi_none);
-        assert!(matches!(r, Err(Refusal::CurrentDesktop(ref t)) if !t.is_empty()), "{r:?}");
+        assert!(
+            matches!(r, Err(Refusal::CurrentDesktop(ref t)) if !t.is_empty()),
+            "{r:?}"
+        );
         // a package of the current desktop by name
         let p = system::get_packages(cur, arch)[0].clone();
         assert!(matches!(
@@ -1541,13 +1713,18 @@ mod tests {
         let (held, dep) = (pkgs[0].clone(), pkgs[1].clone());
         let qi = move |p: &str| -> Option<String> {
             if p == held {
-                Some(format!("Depends On      : {dep}\nRequired By     : someone-else\n"))
+                Some(format!(
+                    "Depends On      : {dep}\nRequired By     : someone-else\n"
+                ))
             } else {
                 Some("Depends On      : None\nRequired By     : None\n".into())
             }
         };
         let set = desktop_removal_set(arch, other, cur, &qi).unwrap();
-        assert!(!set.contains(&pkgs[0]) && !set.contains(&pkgs[1]), "{set:?}");
+        assert!(
+            !set.contains(&pkgs[0]) && !set.contains(&pkgs[1]),
+            "{set:?}"
+        );
     }
 
     // ── Install: only from tables ───────────────────────────────────────
@@ -1560,7 +1737,10 @@ mod tests {
         assert!(check_install(arch, &pkgs, InstallSource::Desktop { de_id: de }).is_ok());
         // an unrelated name, a name of another desktop, a flag, a path
         for bad in ["openssh", "-oX", "/tmp/x.deb", "x.deb"] {
-            assert!(check_install(arch, &s(&[bad]), InstallSource::Desktop { de_id: de }).is_err(), "{bad}");
+            assert!(
+                check_install(arch, &s(&[bad]), InstallSource::Desktop { de_id: de }).is_err(),
+                "{bad}"
+            );
         }
         let foreign: Vec<String> = system::get_packages(other, arch)
             .into_iter()
@@ -1584,12 +1764,23 @@ mod tests {
         assert!(check_install(arch, &pkgs[..1], repair).is_ok());
         assert!(check_install(arch, &s(&["openssh"]), repair).is_err());
         assert_eq!(
-            check_install(arch, &s(&["a"]), InstallSource::DesktopRepair { current_de: "unknown" }),
+            check_install(
+                arch,
+                &s(&["a"]),
+                InstallSource::DesktopRepair {
+                    current_de: "unknown"
+                }
+            ),
             Err(Refusal::CurrentDesktopUnknown)
         );
         // live wallpapers and yt-dlp
         assert!(check_install(arch, &s(&["mpv", "mpvpaper"]), InstallSource::VideoDeps).is_ok());
-        assert!(check_install(PkgFamily::Debian, &s(&["mpvpaper"]), InstallSource::VideoDeps).is_err());
+        assert!(check_install(
+            PkgFamily::Debian,
+            &s(&["mpvpaper"]),
+            InstallSource::VideoDeps
+        )
+        .is_err());
         assert!(check_install(arch, &s(&["yt-dlp"]), InstallSource::YtDlp).is_ok());
         assert!(check_install(arch, &s(&["youtube-dl"]), InstallSource::YtDlp).is_err());
     }
@@ -1604,7 +1795,11 @@ mod tests {
             }
             for (id, _) in system::DE_DATABASE {
                 for p in desktop_packages(*fam, id) {
-                    assert!(check_package_name(*fam, &p).is_ok(), "{id}/{}: {p}", fam.as_str());
+                    assert!(
+                        check_package_name(*fam, &p).is_ok(),
+                        "{id}/{}: {p}",
+                        fam.as_str()
+                    );
                 }
             }
             let (de, _) = two_desktops();
@@ -1636,16 +1831,26 @@ mod tests {
                     ours.extend(install_allowlist(*fam, src.install_source(id)).unwrap());
                 }
             }
-            let helper: HashSet<String> = plan::pkg_helper_install_allowlist(*fam).into_iter().collect();
+            let helper: HashSet<String> = plan::pkg_helper_install_allowlist(*fam)
+                .into_iter()
+                .collect();
             let missing: Vec<&String> = helper.iter().filter(|p| !ours.contains(*p)).collect();
-            assert!(missing.is_empty(), "{}: no session source for {missing:?}", fam.as_str());
+            assert!(
+                missing.is_empty(),
+                "{}: no session source for {missing:?}",
+                fam.as_str()
+            );
             // The other way round: everything the session lets through, the package
             // helper lets through too (names that fail its name check are installed by nobody).
             let extra: Vec<&String> = ours
                 .iter()
                 .filter(|p| !helper.contains(*p) && plan::is_safe_pkg_arg(*fam, p))
                 .collect();
-            assert!(extra.is_empty(), "{}: the session is wider than the package helper: {extra:?}", fam.as_str());
+            assert!(
+                extra.is_empty(),
+                "{}: the session is wider than the package helper: {extra:?}",
+                fam.as_str()
+            );
         }
     }
 
@@ -1665,11 +1870,27 @@ mod tests {
     fn build_dependencies_only_from_recipe() {
         let arch = PkgFamily::Arch;
         let r = recipe();
-        assert!(check_build_deps(arch, &s(&["meson", "cmake>=3.20", "glib2>=2.76", "base-devel"]), &r).is_ok());
-        for bad in ["openssh", "cmake>=3.21", "-oX", "--config=/tmp/x", "/tmp/x.pkg.tar.zst", "cmake>=", "linux"] {
+        assert!(check_build_deps(
+            arch,
+            &s(&["meson", "cmake>=3.20", "glib2>=2.76", "base-devel"]),
+            &r
+        )
+        .is_ok());
+        for bad in [
+            "openssh",
+            "cmake>=3.21",
+            "-oX",
+            "--config=/tmp/x",
+            "/tmp/x.pkg.tar.zst",
+            "cmake>=",
+            "linux",
+        ] {
             assert!(check_build_deps(arch, &s(&[bad]), &r).is_err(), "{bad}");
         }
-        assert!(matches!(check_build_deps(PkgFamily::Debian, &s(&["meson"]), &r), Err(Refusal::Family(_))));
+        assert!(matches!(
+            check_build_deps(PkgFamily::Debian, &s(&["meson"]), &r),
+            Err(Refusal::Family(_))
+        ));
         assert_eq!(check_build_deps(arch, &[], &r), Err(Refusal::Empty));
         // remove after building: only makedepends/base-devel, not depends
         assert!(check_build_only(arch, &s(&["meson", "vala", "base-devel"]), &r).is_ok());
@@ -1695,7 +1916,9 @@ mod tests {
     #[test]
     fn fork_rollback_only_forks_and_their_stock() {
         let qi = |p: &str| -> Option<String> {
-            (p == "aeroshell-libplasma").then(|| "Provides        : libplasma=6.4\nReplaces        : plasma-framework\n".into())
+            (p == "aeroshell-libplasma").then(|| {
+                "Provides        : libplasma=6.4\nReplaces        : plasma-framework\n".into()
+            })
         };
         assert!(check_fork_rollback(&s(&["aeroshell-libplasma"]), &s(&["libplasma"]), &qi).is_ok());
         assert!(check_fork_rollback(&s(&["aeroshell-libplasma"]), &[], &qi).is_ok());
@@ -1711,8 +1934,20 @@ mod tests {
         for m in crate::installer::PLYMOUTH_SPLASH_MODULES {
             assert!(check_plymouth_module_name(m).is_ok());
         }
-        for bad in ["../../../share/plymouth/themes/t/evil", "evil", "/usr/lib/x", "script.so", ""] {
-            assert!(matches!(check_plymouth_module_name(bad), Err(Refusal::BootSplashCode(_))), "{bad}");
+        for bad in [
+            "../../../share/plymouth/themes/t/evil",
+            "evil",
+            "/usr/lib/x",
+            "script.so",
+            "",
+        ] {
+            assert!(
+                matches!(
+                    check_plymouth_module_name(bad),
+                    Err(Refusal::BootSplashCode(_))
+                ),
+                "{bad}"
+            );
         }
         for bad in ["evil.so", "lib/evil.so.1", "a/b/x.so"] {
             assert!(check_theme_file_not_code(bad).is_err(), "{bad}");
@@ -1728,7 +1963,12 @@ mod tests {
         let plugins = ["org.kde.image", "org.kde.color"];
         assert!(check_plm_key(&["Greeter"], "ShowClock", &plugins).is_ok());
         assert!(check_plm_key(&["Greeter"], "WallpaperPluginId", &plugins).is_ok());
-        assert!(check_plm_key(&["Greeter", "Wallpaper", "org.kde.image"], "Image", &plugins).is_ok());
+        assert!(check_plm_key(
+            &["Greeter", "Wallpaper", "org.kde.image"],
+            "Image",
+            &plugins
+        )
+        .is_ok());
         for (g, k) in [
             (&["X11"][..], "ServerPath"),
             (&["X11"][..], "ServerArguments"),
@@ -1739,7 +1979,10 @@ mod tests {
             (&["Greeter", "Wallpaper", "evil.plugin"][..], "Image"),
             (&["Greeter", "Wallpaper", "org.kde.image"][..], "ServerPath"),
         ] {
-            assert!(matches!(check_plm_key(g, k, &plugins), Err(Refusal::PlmKey(_))), "{g:?} {k}");
+            assert!(
+                matches!(check_plm_key(g, k, &plugins), Err(Refusal::PlmKey(_))),
+                "{g:?} {k}"
+            );
         }
         assert!(check_plm_wallpaper_name("bg.png").is_ok());
         assert!(check_plm_wallpaper_name("../../etc/x").is_err());
@@ -1749,8 +1992,15 @@ mod tests {
 
     #[test]
     fn immutable_system_refused() {
-        for b in [SteamOsBlock::Desktops, SteamOsBlock::LoginScreen, SteamOsBlock::BootSplash, SteamOsBlock::SystemPart] {
-            assert!(matches!(check_mutable_system(b, true), Err(Refusal::ReadOnlySystem(ref t)) if !t.is_empty()));
+        for b in [
+            SteamOsBlock::Desktops,
+            SteamOsBlock::LoginScreen,
+            SteamOsBlock::BootSplash,
+            SteamOsBlock::SystemPart,
+        ] {
+            assert!(
+                matches!(check_mutable_system(b, true), Err(Refusal::ReadOnlySystem(ref t)) if !t.is_empty())
+            );
             assert!(check_mutable_system(b, false).is_ok());
         }
     }
@@ -1758,7 +2008,11 @@ mod tests {
     // ── desktop as a set and the SteamOS desktop image ─────────────────
 
     fn swap(new: &str, installed: &str) -> plan::PkgConflict {
-        plan::PkgConflict { new_package: new.into(), installed: installed.into(), ..plan::PkgConflict::default() }
+        plan::PkgConflict {
+            new_package: new.into(),
+            installed: installed.into(),
+            ..plan::PkgConflict::default()
+        }
     }
 
     #[test]
@@ -1767,26 +2021,68 @@ mod tests {
         let river = s(&["river-classic", "waybar"]);
         assert!(check_de_set(arch, "river", &river, &[], &s(&["river"]), "kde").is_ok());
         // pacman only; the desktop from the database; names are names.
-        assert!(matches!(check_de_set(PkgFamily::Debian, "river", &river, &[], &[], "kde"), Err(Refusal::Family(_))));
-        assert!(matches!(check_de_set(arch, "evil", &river, &[], &[], "kde"), Err(Refusal::UnknownDesktop(_))));
-        assert!(matches!(check_de_set(arch, "river", &s(&["-oX"]), &[], &[], "kde"), Err(Refusal::Operand(_))));
-        assert_eq!(check_de_set(arch, "river", &[], &[], &[], "kde"), Err(Refusal::Empty));
+        assert!(matches!(
+            check_de_set(PkgFamily::Debian, "river", &river, &[], &[], "kde"),
+            Err(Refusal::Family(_))
+        ));
+        assert!(matches!(
+            check_de_set(arch, "evil", &river, &[], &[], "kde"),
+            Err(Refusal::UnknownDesktop(_))
+        ));
+        assert!(matches!(
+            check_de_set(arch, "river", &s(&["-oX"]), &[], &[], "kde"),
+            Err(Refusal::Operand(_))
+        ));
+        assert_eq!(
+            check_de_set(arch, "river", &[], &[], &[], "kde"),
+            Err(Refusal::Empty)
+        );
         // deepin-kwin in no set; for Deepin without the recipe-built session and the group.
-        assert!(matches!(check_de_set(arch, "river", &s(&["deepin-kwin"]), &[], &[], "kde"), Err(Refusal::NotInTable(_))));
+        assert!(matches!(
+            check_de_set(arch, "river", &s(&["deepin-kwin"]), &[], &[], "kde"),
+            Err(Refusal::NotInTable(_))
+        ));
         for bad in ["deepin-session", "deepin", "deepin-kwin"] {
-            assert!(matches!(check_de_set(arch, "deepin", &s(&["treeland", bad]), &[], &[], "kde"), Err(Refusal::NotInTable(_))), "{bad}");
+            assert!(
+                matches!(
+                    check_de_set(arch, "deepin", &s(&["treeland", bad]), &[], &[], "kde"),
+                    Err(Refusal::NotInTable(_))
+                ),
+                "{bad}"
+            );
         }
         assert!(check_de_set(arch, "deepin", &s(&["treeland", "ddm"]), &[], &[], "kde").is_ok());
         // --asdeps only from the set itself.
-        assert!(matches!(check_de_set(arch, "river", &river, &s(&["linux-headers"]), &[], "kde"), Err(Refusal::NotInTable(_))));
+        assert!(matches!(
+            check_de_set(arch, "river", &river, &s(&["linux-headers"]), &[], "kde"),
+            Err(Refusal::NotInTable(_))
+        ));
         // Replacement: a permanent package, a current desktop package, a name from the set: no.
-        let kde_pkg = desktop_packages(arch, "kde").into_iter().find(|p| !is_vital(p)).unwrap();
-        assert!(matches!(check_de_set(arch, "river", &river, &[], &s(&["glibc"]), "kde"), Err(Refusal::Vital(_))));
-        assert!(matches!(check_de_set(arch, "river", &river, &[], &[kde_pkg], "kde"), Err(Refusal::CurrentDesktopPackage(_))));
-        assert!(matches!(check_de_set(arch, "river", &river, &[], &s(&["waybar"]), "kde"), Err(Refusal::Conflict(_))));
+        let kde_pkg = desktop_packages(arch, "kde")
+            .into_iter()
+            .find(|p| !is_vital(p))
+            .unwrap();
+        assert!(matches!(
+            check_de_set(arch, "river", &river, &[], &s(&["glibc"]), "kde"),
+            Err(Refusal::Vital(_))
+        ));
+        assert!(matches!(
+            check_de_set(arch, "river", &river, &[], &[kde_pkg], "kde"),
+            Err(Refusal::CurrentDesktopPackage(_))
+        ));
+        assert!(matches!(
+            check_de_set(arch, "river", &river, &[], &s(&["waybar"]), "kde"),
+            Err(Refusal::Conflict(_))
+        ));
         // Replacement under this same running desktop and with an unknown desktop: no.
-        assert!(matches!(check_de_set(arch, "river", &river, &[], &s(&["river"]), "river"), Err(Refusal::CurrentDesktop(_))));
-        assert_eq!(check_de_set(arch, "river", &river, &[], &s(&["river"]), ""), Err(Refusal::CurrentDesktopUnknown));
+        assert!(matches!(
+            check_de_set(arch, "river", &river, &[], &s(&["river"]), "river"),
+            Err(Refusal::CurrentDesktop(_))
+        ));
+        assert_eq!(
+            check_de_set(arch, "river", &river, &[], &s(&["river"]), ""),
+            Err(Refusal::CurrentDesktopUnknown)
+        );
     }
 
     #[test]
@@ -1803,19 +2099,34 @@ mod tests {
         };
         assert!(check_de_set_preview(&all, &base, &extras, &[], Some(&p)).is_ok());
         // The probe is silent: nothing unchecked is installed.
-        assert_eq!(check_de_set_preview(&all, &base, &[], &[], None), Err(Refusal::SetRule("pacman".into())));
+        assert_eq!(
+            check_de_set_preview(&all, &base, &[], &[], None),
+            Err(Refusal::SetRule("pacman".into()))
+        );
         // An unrelated name: not from the root side's probe.
         let mut evil = all.clone();
         evil.push("nvidia-dkms".into());
-        assert_eq!(check_de_set_preview(&evil, &base, &[], &[], Some(&p)), Err(Refusal::NotInTable("nvidia-dkms".into())));
+        assert_eq!(
+            check_de_set_preview(&evil, &base, &[], &[], Some(&p)),
+            Err(Refusal::NotInTable("nvidia-dkms".into()))
+        );
         // --asdeps only for what the core rule considers a dependency.
-        assert!(matches!(check_de_set_preview(&all, &base, &s(&["treeland"]), &[], Some(&p)), Err(Refusal::SetRule(_))));
+        assert!(matches!(
+            check_de_set_preview(&all, &base, &s(&["treeland"]), &[], Some(&p)),
+            Err(Refusal::SetRule(_))
+        ));
         // deepin-kwin anywhere in the plan: refusal.
         let mut kwin = p.clone();
         kwin.new_packages.push("deepin-kwin".into());
-        assert!(matches!(check_de_set_preview(&all, &base, &[], &[], Some(&kwin)), Err(Refusal::SetRule(_))));
+        assert!(matches!(
+            check_de_set_preview(&all, &base, &[], &[], Some(&kwin)),
+            Err(Refusal::SetRule(_))
+        ));
         // A replacement without a conflict: no.
-        assert!(matches!(check_de_set_preview(&all, &base, &[], &s(&["river"]), Some(&p)), Err(Refusal::Conflict(_))));
+        assert!(matches!(
+            check_de_set_preview(&all, &base, &[], &s(&["river"]), Some(&p)),
+            Err(Refusal::Conflict(_))
+        ));
     }
 
     #[test]
@@ -1828,7 +2139,10 @@ mod tests {
         };
         assert!(check_de_set_preview(&pkgs, &pkgs, &[], &s(&["river"]), Some(&p)).is_ok());
         // Without consent the conflict is not removed.
-        assert_eq!(check_de_set_preview(&pkgs, &pkgs, &[], &[], Some(&p)), Err(Refusal::Conflict("river".into())));
+        assert_eq!(
+            check_de_set_preview(&pkgs, &pkgs, &[], &[], Some(&p)),
+            Err(Refusal::Conflict("river".into()))
+        );
         // An extra name for replacement: no, even if the conflict is covered.
         assert_eq!(
             check_de_set_preview(&pkgs, &pkgs, &[], &s(&["river", "kwin"]), Some(&p)),
@@ -1848,38 +2162,73 @@ mod tests {
         // Something installed that someone requires is not removed either.
         let mut required = p.clone();
         required.conflicts[0].required_by = s(&["river-tools"]);
-        assert!(matches!(check_de_set_preview(&pkgs, &pkgs, &[], &s(&["river"]), Some(&required)), Err(Refusal::Conflict(_))));
+        assert!(matches!(
+            check_de_set_preview(&pkgs, &pkgs, &[], &s(&["river"]), Some(&required)),
+            Err(Refusal::Conflict(_))
+        ));
     }
 
     #[test]
     fn desktop_image_only_on_steamos() {
         assert!(check_sysext("xfce", false, true, "kde").is_ok());
         assert!(check_sysext("xfce", true, true, "kde").is_ok());
-        assert_eq!(check_sysext("xfce", false, false, "kde"), Err(Refusal::NotSteamOs));
-        assert!(matches!(check_sysext("mate", false, true, "kde"), Err(Refusal::UnknownDesktop(_))));
-        assert!(matches!(check_sysext("xfce;id", false, true, "kde"), Err(Refusal::UnknownDesktop(_))));
-        assert!(matches!(check_sysext("xfce", true, true, "xfce"), Err(Refusal::CurrentDesktop(_))));
+        assert_eq!(
+            check_sysext("xfce", false, false, "kde"),
+            Err(Refusal::NotSteamOs)
+        );
+        assert!(matches!(
+            check_sysext("mate", false, true, "kde"),
+            Err(Refusal::UnknownDesktop(_))
+        ));
+        assert!(matches!(
+            check_sysext("xfce;id", false, true, "kde"),
+            Err(Refusal::UnknownDesktop(_))
+        ));
+        assert!(matches!(
+            check_sysext("xfce", true, true, "xfce"),
+            Err(Refusal::CurrentDesktop(_))
+        ));
     }
 
     #[test]
     fn refusal_codes_distinct() {
         let all = [
-            Refusal::Empty, Refusal::TooLong(String::new()), Refusal::TooMany(0),
-            Refusal::Operand(String::new()), Refusal::PackageName(String::new()),
-            Refusal::ItemName(String::new()), Refusal::Family(""),
-            Refusal::UnknownDesktop(String::new()), Refusal::NotInTable(String::new()),
-            Refusal::BuildDep(String::new()), Refusal::Vital(String::new()),
-            Refusal::CurrentDesktopPackage(String::new()), Refusal::CurrentDesktop(String::new()),
-            Refusal::CurrentDesktopUnknown, Refusal::Path(String::new()),
-            Refusal::OutsideRoot(String::new()), Refusal::PackageFile(String::new()),
-            Refusal::DisplayManager(String::new()), Refusal::BootSplashCode(String::new()),
-            Refusal::Peer, Refusal::PlmKey(String::new()), Refusal::ReadOnlySystem(String::new()),
-            Refusal::Conflict(String::new()), Refusal::SetRule(String::new()), Refusal::NotSteamOs,
-            Refusal::NotOrphan(String::new()), Refusal::NotRollback(String::new()),
-            Refusal::FontFile(String::new()), Refusal::NotAFont(String::new()),
+            Refusal::Empty,
+            Refusal::TooLong(String::new()),
+            Refusal::TooMany(0),
+            Refusal::Operand(String::new()),
+            Refusal::PackageName(String::new()),
+            Refusal::ItemName(String::new()),
+            Refusal::Family(""),
+            Refusal::UnknownDesktop(String::new()),
+            Refusal::NotInTable(String::new()),
+            Refusal::BuildDep(String::new()),
+            Refusal::Vital(String::new()),
+            Refusal::CurrentDesktopPackage(String::new()),
+            Refusal::CurrentDesktop(String::new()),
+            Refusal::CurrentDesktopUnknown,
+            Refusal::Path(String::new()),
+            Refusal::OutsideRoot(String::new()),
+            Refusal::PackageFile(String::new()),
+            Refusal::DisplayManager(String::new()),
+            Refusal::BootSplashCode(String::new()),
+            Refusal::Peer,
+            Refusal::PlmKey(String::new()),
+            Refusal::ReadOnlySystem(String::new()),
+            Refusal::Conflict(String::new()),
+            Refusal::SetRule(String::new()),
+            Refusal::NotSteamOs,
+            Refusal::NotOrphan(String::new()),
+            Refusal::NotRollback(String::new()),
+            Refusal::FontFile(String::new()),
+            Refusal::NotAFont(String::new()),
             Refusal::FontExists(String::new()),
-            Refusal::NoSddmUser, Refusal::SddmTheme(String::new()), Refusal::LoginImage(String::new()),
-            Refusal::LookFile(String::new()), Refusal::LookValue(String::new()), Refusal::LookElsewhere,
+            Refusal::NoSddmUser,
+            Refusal::SddmTheme(String::new()),
+            Refusal::LoginImage(String::new()),
+            Refusal::LookFile(String::new()),
+            Refusal::LookValue(String::new()),
+            Refusal::LookElsewhere,
             Refusal::NoSetpriv,
         ];
         let codes: HashSet<&str> = all.iter().map(Refusal::code).collect();
@@ -1888,9 +2237,23 @@ mod tests {
 
     #[test]
     fn aur_builder_file() {
-        assert_eq!(check_aur_package("/home/u/.cache/yay/t/t-1-1-x86_64.pkg.tar.zst"), Ok("t-1-1-x86_64.pkg.tar.zst"));
-        assert_eq!(check_aur_package("/srv/pkgdest/t-1-1-any.pkg.tar"), Ok("t-1-1-any.pkg.tar"));
-        for bad in ["", "t-1-1-any.pkg.tar", "/a/../t-1-1-any.pkg.tar", "/a//t-1-1-any.pkg.tar", "/tmp/x.deb", "/a/-x.pkg.tar", "/a/t\n.pkg.tar"] {
+        assert_eq!(
+            check_aur_package("/home/u/.cache/yay/t/t-1-1-x86_64.pkg.tar.zst"),
+            Ok("t-1-1-x86_64.pkg.tar.zst")
+        );
+        assert_eq!(
+            check_aur_package("/srv/pkgdest/t-1-1-any.pkg.tar"),
+            Ok("t-1-1-any.pkg.tar")
+        );
+        for bad in [
+            "",
+            "t-1-1-any.pkg.tar",
+            "/a/../t-1-1-any.pkg.tar",
+            "/a//t-1-1-any.pkg.tar",
+            "/tmp/x.deb",
+            "/a/-x.pkg.tar",
+            "/a/t\n.pkg.tar",
+        ] {
             assert!(check_aur_package(bad).is_err(), "{bad:?}");
         }
     }
@@ -1902,33 +2265,71 @@ mod tests {
     /// fonts.
     #[test]
     fn system_fonts_file_name() {
-        // i18n-exempt: a font file name with non-ASCII letters must be accepted
-        for ok in ["Inter.ttf", "Мой шрифт.TTF", "a b (1).otf", "NotoSansCJK.ttc", "x.woff2", "t.pcf.gz", "fixed.bdf", "Type1.pfb"] {
+        for ok in [
+            "Inter.ttf",
+            // i18n-exempt: a font file name with non-ASCII letters must be accepted
+            "Мой шрифт.TTF",
+            "a b (1).otf",
+            "NotoSansCJK.ttc",
+            "x.woff2",
+            "t.pcf.gz",
+            "fixed.bdf",
+            "Type1.pfb",
+        ] {
             assert_eq!(check_font_file_name(ok), Ok(()), "{ok:?}");
         }
         for bad in [
-            "", ".ttf", ".hidden.ttf", "-x.ttf", "a/b.ttf", "../a.ttf", "a..ttf", "ttf", "a.ttf.sh", "a.so", "a.conf",
-            "fonts.dir", "a\n.ttf", "a\0.ttf", "a\t.ttf",
+            "",
+            ".ttf",
+            ".hidden.ttf",
+            "-x.ttf",
+            "a/b.ttf",
+            "../a.ttf",
+            "a..ttf",
+            "ttf",
+            "a.ttf.sh",
+            "a.so",
+            "a.conf",
+            "fonts.dir",
+            "a\n.ttf",
+            "a\0.ttf",
+            "a\t.ttf",
         ] {
             assert!(check_font_file_name(bad).is_err(), "{bad:?} passed");
         }
         let long = format!("{}.ttf", "а".repeat(200)); // i18n-exempt: two-byte letters for the name length limit
-        assert!(matches!(check_font_file_name(&long), Err(Refusal::TooLong(_))));
+        assert!(matches!(
+            check_font_file_name(&long),
+            Err(Refusal::TooLong(_))
+        ));
         // List: empty, too long, a repeat: refusal.
         assert_eq!(check_font_install(&["a.ttf", "b.otf"]), Ok(()));
         assert_eq!(check_font_install(&[]), Err(Refusal::Empty));
-        assert!(matches!(check_font_install(&["a.ttf", "a.ttf"]), Err(Refusal::FontFile(_))));
-        assert!(matches!(check_font_install(&["a.ttf", "evil.sh"]), Err(Refusal::FontFile(_))));
+        assert!(matches!(
+            check_font_install(&["a.ttf", "a.ttf"]),
+            Err(Refusal::FontFile(_))
+        ));
+        assert!(matches!(
+            check_font_install(&["a.ttf", "evil.sh"]),
+            Err(Refusal::FontFile(_))
+        ));
         let many: Vec<String> = (0..=MAX_FONT_FILES).map(|i| format!("f{i}.ttf")).collect();
         let many: Vec<&str> = many.iter().map(String::as_str).collect();
-        assert_eq!(check_font_install(&many), Err(Refusal::TooMany(MAX_FONT_FILES + 1)));
+        assert_eq!(
+            check_font_install(&many),
+            Err(Refusal::TooMany(MAX_FONT_FILES + 1))
+        );
     }
 
     #[test]
     fn system_fonts_removal_only_from_own_directory() {
         let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         assert_eq!(
-            check_font_remove(&s(&["/usr/local/share/fonts/a.ttf", "/usr/local/share/fonts/sub/Мой.otf"])), // i18n-exempt: non-ASCII font file name
+            check_font_remove(&s(&[
+                "/usr/local/share/fonts/a.ttf",
+                // i18n-exempt: non-ASCII font file name
+                "/usr/local/share/fonts/sub/Мой.otf"
+            ])), // i18n-exempt: non-ASCII font file name
             Ok(vec!["a.ttf", "sub/Мой.otf"]) // i18n-exempt: non-ASCII font file name
         );
         for bad in [
@@ -1957,11 +2358,22 @@ mod tests {
         }
         assert_eq!(check_font_remove(&[]), Err(Refusal::Empty));
         assert!(matches!(
-            check_font_remove(&s(&["/usr/local/share/fonts/a.ttf", "/usr/local/share/fonts/a.ttf"])),
+            check_font_remove(&s(&[
+                "/usr/local/share/fonts/a.ttf",
+                "/usr/local/share/fonts/a.ttf"
+            ])),
             Err(Refusal::FontFile(_))
         ));
-        let many: Vec<String> = (0..=MAX_FONT_FILES).map(|i| format!("/usr/local/share/fonts/f{i}.ttf")).collect();
-        assert_eq!(check_font_remove(&many), Err(Refusal::TooMany(MAX_FONT_FILES + 1)));
-        assert_eq!(crate::qt_settings::SHARED_FONT_DIR, "/usr/local/share/fonts");
+        let many: Vec<String> = (0..=MAX_FONT_FILES)
+            .map(|i| format!("/usr/local/share/fonts/f{i}.ttf"))
+            .collect();
+        assert_eq!(
+            check_font_remove(&many),
+            Err(Refusal::TooMany(MAX_FONT_FILES + 1))
+        );
+        assert_eq!(
+            crate::qt_settings::SHARED_FONT_DIR,
+            "/usr/local/share/fonts"
+        );
     }
 }

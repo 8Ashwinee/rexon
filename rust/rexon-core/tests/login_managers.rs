@@ -13,9 +13,9 @@ mod i18n_pin;
 use std::cell::RefCell;
 
 use rexon_core::system_plan::{
-    active_login_manager_from, active_login_manager_opt, active_probe_units,
-    dm_state_is_active, dm_units_from_unit_files, unit_exec_start, unit_values,
-    KNOWN_DM_UNITS, LOGIN_MANAGER_PROBE_UNITS,
+    active_login_manager_from, active_login_manager_opt, active_probe_units, dm_state_is_active,
+    dm_units_from_unit_files, unit_exec_start, unit_values, KNOWN_DM_UNITS,
+    LOGIN_MANAGER_PROBE_UNITS,
 };
 
 /// Units from Wehrwolfmann's machine (`/usr/lib/systemd/system`, 20.10.2026).
@@ -28,7 +28,10 @@ pub const UNIT_COSMIC_GREETER_DAEMON: &str =
     include_str!("data/display_managers/cosmic-greeter-daemon.service");
 
 fn unit(name: &str, text: &str) -> (String, String) {
-    (format!("/usr/lib/systemd/system/{name}.service"), text.to_string())
+    (
+        format!("/usr/lib/systemd/system/{name}.service"),
+        text.to_string(),
+    )
 }
 
 fn host_units() -> Vec<(String, String)> {
@@ -71,7 +74,11 @@ fn active_opt_live_symlink_wins_without_probes() {
         &is_enabled,
     );
     assert_eq!(got.as_deref(), Some("plasmalogin"));
-    assert_eq!(*probes.borrow(), 0, "живой симлинк решает без опроса юнитов");
+    assert_eq!(
+        *probes.borrow(),
+        0,
+        "живой симлинк решает без опроса юнитов"
+    );
 }
 
 #[test]
@@ -146,7 +153,10 @@ fn active_opt_without_systemctl_is_none() {
         *probes.borrow_mut() += 1;
         Some("enabled".to_string())
     };
-    assert_eq!(active_login_manager_opt(None, false, false, &is_enabled), None);
+    assert_eq!(
+        active_login_manager_opt(None, false, false, &is_enabled),
+        None
+    );
     assert_eq!(*probes.borrow(), 0, "без systemctl опрашивать нечем");
     // A live symlink still answers in this case (a chroot without systemd).
     assert_eq!(
@@ -158,8 +168,14 @@ fn active_opt_without_systemctl_is_none() {
 #[test]
 fn active_probe_order_keeps_old_priority_then_rest() {
     let order = active_probe_units();
-    assert_eq!(&order[..LOGIN_MANAGER_PROBE_UNITS.len()], LOGIN_MANAGER_PROBE_UNITS);
-    assert!(!order.contains(&"display-manager"), "алиас — не экран входа");
+    assert_eq!(
+        &order[..LOGIN_MANAGER_PROBE_UNITS.len()],
+        LOGIN_MANAGER_PROBE_UNITS
+    );
+    assert!(
+        !order.contains(&"display-manager"),
+        "алиас — не экран входа"
+    );
     for unit in KNOWN_DM_UNITS.iter().filter(|u| **u != "display-manager") {
         assert_eq!(order.iter().filter(|u| *u == unit).count(), 1, "{unit}");
     }
@@ -196,7 +212,10 @@ fn installed_from_host_unit_files() {
 #[test]
 fn unit_without_install_or_alias_is_not_listed() {
     let files = vec![
-        unit("foo", "[Unit]\nDescription=x\n[Service]\nExecStart=/usr/bin/foo\n"),
+        unit(
+            "foo",
+            "[Unit]\nDescription=x\n[Service]\nExecStart=/usr/bin/foo\n",
+        ),
         unit("bar", "[Install]\nWantedBy=multi-user.target\n"),
         // Alias outside [Install] does not count.
         unit("baz", "[Unit]\nAlias=display-manager.service\n"),
@@ -225,7 +244,10 @@ fn unknown_dm_with_alias_is_listed_after_known() {
         unit("lemurs", alias),
         unit("entrance", alias),
         unit("sddm", UNIT_SDDM),
-        unit("abc-dm", "[Install]\nAlias=foo.service display-manager.service\n"),
+        unit(
+            "abc-dm",
+            "[Install]\nAlias=foo.service display-manager.service\n",
+        ),
     ];
     assert_eq!(
         dm_units_from_unit_files(&files),
@@ -237,7 +259,10 @@ fn unknown_dm_with_alias_is_listed_after_known() {
 fn etc_override_wins_over_package_unit() {
     // A user's own file in /etc without Alias overrides the package one — systemd reads it.
     let files = vec![
-        ("/etc/systemd/system/sddm.service".to_string(), "[Service]\nExecStart=/usr/bin/sddm\n".to_string()),
+        (
+            "/etc/systemd/system/sddm.service".to_string(),
+            "[Service]\nExecStart=/usr/bin/sddm\n".to_string(),
+        ),
         unit("sddm", UNIT_SDDM),
     ];
     assert!(dm_units_from_unit_files(&files).is_empty());
@@ -252,9 +277,15 @@ fn empty_alias_assignment_resets_list() {
 
 #[test]
 fn exec_start_of_host_units() {
-    assert_eq!(unit_exec_start(UNIT_PLASMALOGIN).unwrap(), vec!["/usr/bin/plasmalogin"]);
+    assert_eq!(
+        unit_exec_start(UNIT_PLASMALOGIN).unwrap(),
+        vec!["/usr/bin/plasmalogin"]
+    );
     assert_eq!(unit_exec_start(UNIT_SDDM).unwrap(), vec!["/usr/bin/sddm"]);
-    assert_eq!(unit_exec_start(UNIT_LIGHTDM).unwrap(), vec!["/usr/bin/lightdm"]);
+    assert_eq!(
+        unit_exec_start(UNIT_LIGHTDM).unwrap(),
+        vec!["/usr/bin/lightdm"]
+    );
     assert_eq!(unit_exec_start(UNIT_GREETD).unwrap(), vec!["greetd"]);
     assert_eq!(
         unit_exec_start(UNIT_COSMIC_GREETER).unwrap(),
@@ -262,7 +293,8 @@ fn exec_start_of_host_units() {
     );
     // ExecStartPre is not confused with ExecStart, systemd prefixes are stripped.
     assert_eq!(
-        unit_exec_start("[Service]\nExecStartPre=-/bin/true\nExecStart=-@/usr/sbin/gdm3 gdm3\n").unwrap(),
+        unit_exec_start("[Service]\nExecStartPre=-/bin/true\nExecStart=-@/usr/sbin/gdm3 gdm3\n")
+            .unwrap(),
         vec!["/usr/sbin/gdm3", "gdm3"]
     );
     assert_eq!(unit_exec_start("[Unit]\nExecStart=/x\n"), None);
@@ -283,7 +315,11 @@ fn spec_table_covers_known_units_in_order() {
         .collect();
     assert_eq!(table, known);
     for s in LOGIN_MANAGER_SPECS {
-        assert!(!s.label.is_empty() && !s.binary.is_empty() && !s.pam.is_empty(), "{}", s.unit);
+        assert!(
+            !s.label.is_empty() && !s.binary.is_empty() && !s.pam.is_empty(),
+            "{}",
+            s.unit
+        );
     }
 }
 
@@ -314,11 +350,17 @@ fn labels_keep_old_names_and_add_new() {
 fn debian_gnome_gets_gdm3_enabled_when_no_login_screen() {
     use rexon_core::system::PkgFamily;
     use rexon_core::system_plan::dm_enable_step;
-    let pkgs: Vec<String> = ["gnome", "gnome-tweaks", "gdm3"].iter().map(|s| s.to_string()).collect();
+    let pkgs: Vec<String> = ["gnome", "gnome-tweaks", "gdm3"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     let (unit, cmd) = dm_enable_step(PkgFamily::Debian, &pkgs, false, false, false)
         .expect("gdm3 из списка пакетов включается");
     assert_eq!(unit, "gdm3");
-    assert_eq!(cmd.argv, vec!["pkexec", "systemctl", "enable", "gdm3.service"]);
+    assert_eq!(
+        cmd.argv,
+        vec!["pkexec", "systemctl", "enable", "gdm3.service"]
+    );
     // A login screen already exists — we do not touch someone else's.
     assert!(dm_enable_step(PkgFamily::Debian, &pkgs, false, false, true).is_none());
 }
@@ -335,7 +377,11 @@ mod backend {
     };
 
     fn systemd() -> DmBackendProbe {
-        DmBackendProbe { systemd_running: true, has_systemctl: true, ..Default::default() }
+        DmBackendProbe {
+            systemd_running: true,
+            has_systemctl: true,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -349,14 +395,23 @@ mod backend {
 
     #[test]
     fn debian_with_default_dm_file() {
-        let p = DmBackendProbe { x11_default_dm_file: true, ..systemd() };
+        let p = DmBackendProbe {
+            x11_default_dm_file: true,
+            ..systemd()
+        };
         let b = dm_switch_backend(PkgFamily::Debian, &p);
         assert_eq!(b, DmSwitchBackend::SystemdDebian);
         assert!(b.switch_supported());
         // No file — the choice is only by the link.
-        assert_eq!(dm_switch_backend(PkgFamily::Debian, &systemd()), DmSwitchBackend::Systemd);
+        assert_eq!(
+            dm_switch_backend(PkgFamily::Debian, &systemd()),
+            DmSwitchBackend::Systemd
+        );
         // On Arch this file decides nothing.
-        assert_eq!(dm_switch_backend(PkgFamily::Arch, &p), DmSwitchBackend::Systemd);
+        assert_eq!(
+            dm_switch_backend(PkgFamily::Arch, &p),
+            DmSwitchBackend::Systemd
+        );
     }
 
     #[test]
@@ -369,8 +424,14 @@ mod backend {
         let b = dm_switch_backend(PkgFamily::Suse, &both);
         assert_eq!(b, DmSwitchBackend::SystemdSuseAlternatives);
         assert!(!b.switch_supported(), "openSUSE — после стенда");
-        let only_alt = DmBackendProbe { suse_dm_alternative: true, ..systemd() };
-        assert_eq!(dm_switch_backend(PkgFamily::Suse, &only_alt), DmSwitchBackend::Systemd);
+        let only_alt = DmBackendProbe {
+            suse_dm_alternative: true,
+            ..systemd()
+        };
+        assert_eq!(
+            dm_switch_backend(PkgFamily::Suse, &only_alt),
+            DmSwitchBackend::Systemd
+        );
     }
 
     #[test]
@@ -382,16 +443,32 @@ mod backend {
 
     #[test]
     fn without_systemd_unsupported_with_init_name() {
-        let p = DmBackendProbe { other_init: "OpenRC".into(), ..Default::default() };
+        let p = DmBackendProbe {
+            other_init: "OpenRC".into(),
+            ..Default::default()
+        };
         let b = dm_switch_backend(PkgFamily::Arch, &p);
         assert_eq!(b, DmSwitchBackend::Unsupported("OpenRC".into()));
         assert!(!b.switch_supported());
         // systemctl exists, but PID 1 is not systemd (Artix) — not supported either.
-        let artix = DmBackendProbe { has_systemctl: true, other_init: "runit".into(), ..Default::default() };
-        assert_eq!(dm_switch_backend(PkgFamily::Arch, &artix), DmSwitchBackend::Unsupported("runit".into()));
+        let artix = DmBackendProbe {
+            has_systemctl: true,
+            other_init: "runit".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            dm_switch_backend(PkgFamily::Arch, &artix),
+            DmSwitchBackend::Unsupported("runit".into())
+        );
         // systemd is running, but there is no systemctl — we do not touch it.
-        let no_ctl = DmBackendProbe { systemd_running: true, ..Default::default() };
-        assert_eq!(dm_switch_backend(PkgFamily::Fedora, &no_ctl), DmSwitchBackend::Unsupported(String::new()));
+        let no_ctl = DmBackendProbe {
+            systemd_running: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            dm_switch_backend(PkgFamily::Fedora, &no_ctl),
+            DmSwitchBackend::Unsupported(String::new())
+        );
     }
 
     #[test]
@@ -420,15 +497,24 @@ mod backend {
             dm_manual_switch_command("runit", PkgFamily::Arch, "lightdm").unwrap(),
             "sudo ln -s /etc/runit/sv/lightdm /run/runit/service/"
         );
-        assert_eq!(dm_manual_switch_command("dinit", PkgFamily::Arch, "sddm").unwrap(), "sudo dinitctl enable sddm");
+        assert_eq!(
+            dm_manual_switch_command("dinit", PkgFamily::Arch, "sddm").unwrap(),
+            "sudo dinitctl enable sddm"
+        );
         assert_eq!(
             dm_manual_switch_command("SysVinit", PkgFamily::Debian, "lightdm").unwrap(),
             "sudo dpkg-reconfigure lightdm"
         );
-        assert_eq!(dm_manual_switch_command("s6", PkgFamily::Arch, "sddm"), None);
+        assert_eq!(
+            dm_manual_switch_command("s6", PkgFamily::Arch, "sddm"),
+            None
+        );
         assert_eq!(dm_manual_switch_command("", PkgFamily::Arch, "sddm"), None);
         // A name with dangerous characters does not get into the command.
-        assert_eq!(dm_manual_switch_command("dinit", PkgFamily::Arch, "sddm; rm -rf /"), None);
+        assert_eq!(
+            dm_manual_switch_command("dinit", PkgFamily::Arch, "sddm; rm -rf /"),
+            None
+        );
     }
 }
 
@@ -450,8 +536,14 @@ mod lightdm {
 
     fn host_greeters() -> Vec<DmGreeter> {
         let files = vec![
-            ("/usr/share/xgreeters/lightdm-slick-greeter.desktop".to_string(), SLICK.to_string()),
-            ("/usr/share/xgreeters/lightdm-gtk-greeter.desktop".to_string(), GTK.to_string()),
+            (
+                "/usr/share/xgreeters/lightdm-slick-greeter.desktop".to_string(),
+                SLICK.to_string(),
+            ),
+            (
+                "/usr/share/xgreeters/lightdm-gtk-greeter.desktop".to_string(),
+                GTK.to_string(),
+            ),
         ];
         xgreeters_from(&files, &|_| true)
     }
@@ -460,20 +552,39 @@ mod lightdm {
     fn show_config_on_host_has_no_greeter_session() {
         assert_eq!(lightdm_greeter_from_show_config(SHOW_CONFIG_HOST), None);
         let set = "   [Seat:*]\nB  greeter-session=lightdm-slick-greeter\nA  session-wrapper=/etc/lightdm/Xsession\n";
-        assert_eq!(lightdm_greeter_from_show_config(set).as_deref(), Some("lightdm-slick-greeter"));
+        assert_eq!(
+            lightdm_greeter_from_show_config(set).as_deref(),
+            Some("lightdm-slick-greeter")
+        );
         // A key in another section does not count.
         let other = "[LightDM]\nA  greeter-session=x\n";
         assert_eq!(lightdm_greeter_from_show_config(other), None);
         let legacy = "[SeatDefaults]\ngreeter-session=unity-greeter\n";
-        assert_eq!(lightdm_greeter_from_show_config(legacy).as_deref(), Some("unity-greeter"));
+        assert_eq!(
+            lightdm_greeter_from_show_config(legacy).as_deref(),
+            Some("unity-greeter")
+        );
     }
 
     #[test]
     fn default_greeter_per_family() {
-        assert_eq!(lightdm_default_greeter(PkgFamily::Arch), Some("lightdm-gtk-greeter"));
-        assert_eq!(lightdm_default_greeter(PkgFamily::Debian), Some("lightdm-greeter"));
-        assert_eq!(lightdm_default_greeter(PkgFamily::Gentoo), Some("example-gtk-gnome"));
-        assert_eq!(lightdm_default_greeter(PkgFamily::Fedora), None, "не подтверждено");
+        assert_eq!(
+            lightdm_default_greeter(PkgFamily::Arch),
+            Some("lightdm-gtk-greeter")
+        );
+        assert_eq!(
+            lightdm_default_greeter(PkgFamily::Debian),
+            Some("lightdm-greeter")
+        );
+        assert_eq!(
+            lightdm_default_greeter(PkgFamily::Gentoo),
+            Some("example-gtk-gnome")
+        );
+        assert_eq!(
+            lightdm_default_greeter(PkgFamily::Fedora),
+            None,
+            "не подтверждено"
+        );
     }
 
     #[test]
@@ -481,30 +592,54 @@ mod lightdm {
         assert_eq!(
             host_greeters(),
             vec![
-                DmGreeter { id: "lightdm-gtk-greeter".into(), name: "LightDM GTK Greeter".into(), exec: "lightdm-gtk-greeter".into() },
-                DmGreeter { id: "lightdm-slick-greeter".into(), name: "Slick Greeter".into(), exec: "slick-greeter".into() },
+                DmGreeter {
+                    id: "lightdm-gtk-greeter".into(),
+                    name: "LightDM GTK Greeter".into(),
+                    exec: "lightdm-gtk-greeter".into()
+                },
+                DmGreeter {
+                    id: "lightdm-slick-greeter".into(),
+                    name: "Slick Greeter".into(),
+                    exec: "slick-greeter".into()
+                },
             ]
         );
         // No program — the greeter is not installed.
-        let files = vec![("/usr/share/xgreeters/lightdm-gtk-greeter.desktop".to_string(), GTK.to_string())];
+        let files = vec![(
+            "/usr/share/xgreeters/lightdm-gtk-greeter.desktop".to_string(),
+            GTK.to_string(),
+        )];
         assert!(xgreeters_from(&files, &|_| false).is_empty());
     }
 
     #[test]
     fn debian_alternative_is_not_listed_twice() {
         let files = vec![
-            ("/usr/share/xgreeters/lightdm-greeter.desktop".to_string(), GTK.to_string()),
-            ("/usr/share/xgreeters/lightdm-gtk-greeter.desktop".to_string(), GTK.to_string()),
-            ("/usr/share/xgreeters/hidden.desktop".to_string(), "[Desktop Entry]\nExec=x\nHidden=true\n".to_string()),
+            (
+                "/usr/share/xgreeters/lightdm-greeter.desktop".to_string(),
+                GTK.to_string(),
+            ),
+            (
+                "/usr/share/xgreeters/lightdm-gtk-greeter.desktop".to_string(),
+                GTK.to_string(),
+            ),
+            (
+                "/usr/share/xgreeters/hidden.desktop".to_string(),
+                "[Desktop Entry]\nExec=x\nHidden=true\n".to_string(),
+            ),
         ];
-        let ids: Vec<String> = xgreeters_from(&files, &|_| true).into_iter().map(|g| g.id).collect();
+        let ids: Vec<String> = xgreeters_from(&files, &|_| true)
+            .into_iter()
+            .map(|g| g.id)
+            .collect();
         assert_eq!(ids, vec!["lightdm-gtk-greeter"]);
     }
 
     #[test]
     fn owner_case_unset_with_gtk_and_slick_needs_choice_slick_suggested() {
         let greeters = host_greeters();
-        let r = lightdm_greeter_readiness(None, lightdm_default_greeter(PkgFamily::Arch), &greeters);
+        let r =
+            lightdm_greeter_readiness(None, lightdm_default_greeter(PkgFamily::Arch), &greeters);
         assert_eq!(r, DmReadiness::NeedsGreeterChoice(greeters.clone()));
         assert_eq!(r.suggested_greeter().unwrap().id, "lightdm-slick-greeter");
     }
@@ -567,10 +702,9 @@ mod readiness {
     use super::i18n_pin;
     use rexon_core::system_plan::{
         dm_from_init_files, dm_readiness, dm_warnings, greetd_command_kind, greetd_config_path,
-        greetd_session_user, login_manager_spec, sddm_theme_ready, sddm_uses_x11,
-        sddm_wayland_compositor, sysusers_declares, passwd_has_user, unit_exec_start,
-        DmFacts, DmReadiness, DmSwitchBackend, GreetdCommand, GreetdFacts, SddmFacts,
-        SddmThemeState,
+        greetd_session_user, login_manager_spec, passwd_has_user, sddm_theme_ready, sddm_uses_x11,
+        sddm_wayland_compositor, sysusers_declares, unit_exec_start, DmFacts, DmReadiness,
+        DmSwitchBackend, GreetdCommand, GreetdFacts, SddmFacts, SddmThemeState,
     };
 
     const GREETD_CONFIG_HOST: &str = include_str!("data/display_managers/greetd-config.toml");
@@ -609,21 +743,45 @@ mod readiness {
 
     #[test]
     fn greetd_command_kinds() {
-        assert_eq!(greetd_command_kind(GREETD_CONFIG_HOST), GreetdCommand::Text("agreety".into()));
+        assert_eq!(
+            greetd_command_kind(GREETD_CONFIG_HOST),
+            GreetdCommand::Text("agreety".into())
+        );
         assert_eq!(
             greetd_command_kind(COSMIC_CONFIG_HOST),
             GreetdCommand::Graphical("cosmic-greeter-start".into())
         );
         let tui = "[default_session]\ncommand = \"tuigreet --cmd sway\"\nuser = \"greeter\"\n";
-        assert_eq!(greetd_command_kind(tui), GreetdCommand::Graphical("tuigreet".into()));
+        assert_eq!(
+            greetd_command_kind(tui),
+            GreetdCommand::Graphical("tuigreet".into())
+        );
         let cage = "[default_session]\ncommand = 'env GTK_THEME=Adwaita cage -s -- regreet'\n";
-        assert_eq!(greetd_command_kind(cage), GreetdCommand::Graphical("cage".into()));
+        assert_eq!(
+            greetd_command_kind(cage),
+            GreetdCommand::Graphical("cage".into())
+        );
         let shell = "[default_session]\ncommand = \"/bin/bash\"\n";
-        assert_eq!(greetd_command_kind(shell), GreetdCommand::Text("/bin/bash".into()));
-        assert_eq!(greetd_command_kind("[terminal]\nvt = 1\n"), GreetdCommand::Missing);
-        assert_eq!(greetd_command_kind("[default_session]\ncommand = \"\"\n"), GreetdCommand::Missing);
-        assert_eq!(greetd_session_user(GREETD_CONFIG_HOST).as_deref(), Some("greeter"));
-        assert_eq!(greetd_session_user(COSMIC_CONFIG_HOST).as_deref(), Some("cosmic-greeter"));
+        assert_eq!(
+            greetd_command_kind(shell),
+            GreetdCommand::Text("/bin/bash".into())
+        );
+        assert_eq!(
+            greetd_command_kind("[terminal]\nvt = 1\n"),
+            GreetdCommand::Missing
+        );
+        assert_eq!(
+            greetd_command_kind("[default_session]\ncommand = \"\"\n"),
+            GreetdCommand::Missing
+        );
+        assert_eq!(
+            greetd_session_user(GREETD_CONFIG_HOST).as_deref(),
+            Some("greeter")
+        );
+        assert_eq!(
+            greetd_session_user(COSMIC_CONFIG_HOST).as_deref(),
+            Some("cosmic-greeter")
+        );
     }
 
     #[test]
@@ -631,10 +789,19 @@ mod readiness {
         let greetd = unit_exec_start(super::UNIT_GREETD).unwrap();
         assert_eq!(greetd_config_path(&greetd), "/etc/greetd/config.toml");
         let cosmic = unit_exec_start(super::UNIT_COSMIC_GREETER).unwrap();
-        assert_eq!(greetd_config_path(&cosmic), "/etc/greetd/cosmic-greeter.toml");
-        let eq: Vec<String> = ["greetd", "--config=/etc/x.toml"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(
+            greetd_config_path(&cosmic),
+            "/etc/greetd/cosmic-greeter.toml"
+        );
+        let eq: Vec<String> = ["greetd", "--config=/etc/x.toml"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         assert_eq!(greetd_config_path(&eq), "/etc/x.toml");
-        let short: Vec<String> = ["greetd", "-c", "/etc/y.toml"].iter().map(|s| s.to_string()).collect();
+        let short: Vec<String> = ["greetd", "-c", "/etc/y.toml"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         assert_eq!(greetd_config_path(&short), "/etc/y.toml");
     }
 
@@ -643,7 +810,10 @@ mod readiness {
         let _lang = i18n_pin::en();
         // greetd per /etc/greetd/config.toml — agreety.
         let greetd = DmFacts {
-            greetd: Some(GreetdFacts { command: greetd_command_kind(GREETD_CONFIG_HOST), program_exists: false }),
+            greetd: Some(GreetdFacts {
+                command: greetd_command_kind(GREETD_CONFIG_HOST),
+                program_exists: false,
+            }),
             ..good()
         };
         assert_eq!(
@@ -653,13 +823,19 @@ mod readiness {
         // cosmic-greeter is the same greetd, but with its own config: agreety from
         // config.toml does not concern it.
         let cosmic = DmFacts {
-            greetd: Some(GreetdFacts { command: greetd_command_kind(COSMIC_CONFIG_HOST), program_exists: true }),
+            greetd: Some(GreetdFacts {
+                command: greetd_command_kind(COSMIC_CONFIG_HOST),
+                program_exists: true,
+            }),
             ..good()
         };
         assert_eq!(ready("cosmic-greeter", &cosmic), DmReadiness::Ready);
         // Its greeter is gone — a blocker with the program name.
         let gone = DmFacts {
-            greetd: Some(GreetdFacts { command: greetd_command_kind(COSMIC_CONFIG_HOST), program_exists: false }),
+            greetd: Some(GreetdFacts {
+                command: greetd_command_kind(COSMIC_CONFIG_HOST),
+                program_exists: false,
+            }),
             ..good()
         };
         assert_eq!(
@@ -667,7 +843,10 @@ mod readiness {
             "The greeter cosmic-greeter-start that greetd is set up to start isn't installed."
         );
         let missing = DmFacts {
-            greetd: Some(GreetdFacts { command: GreetdCommand::Missing, program_exists: false }),
+            greetd: Some(GreetdFacts {
+                command: GreetdCommand::Missing,
+                program_exists: false,
+            }),
             ..good()
         };
         assert!(matches!(ready("greetd", &missing), DmReadiness::Blocked(_)));
@@ -677,7 +856,10 @@ mod readiness {
     fn sddm_config_merge_on_host() {
         // The host's reading order: package conf.d by name, then the user's own.
         let confs = [SDDM_DEFAULT, SDDM_GENERAL, SDDM_WAYLAND, SDDM_KDE];
-        assert!(!sddm_uses_x11(&confs), "zz-wayland.conf переводит SDDM на Wayland");
+        assert!(
+            !sddm_uses_x11(&confs),
+            "zz-wayland.conf переводит SDDM на Wayland"
+        );
         assert_eq!(sddm_wayland_compositor(&confs), "kwin_wayland");
         assert!(sddm_uses_x11(&[SDDM_DEFAULT]));
         assert_eq!(sddm_wayland_compositor(&[]), "weston");
@@ -692,25 +874,38 @@ mod readiness {
         let all = |_: &str| true;
         let none = |_: &str| false;
         assert_eq!(sddm_theme_ready(None, None, &none), SddmThemeState::Builtin);
-        assert_eq!(sddm_theme_ready(Some(" "), None, &none), SddmThemeState::Builtin);
+        assert_eq!(
+            sddm_theme_ready(Some(" "), None, &none),
+            SddmThemeState::Builtin
+        );
         assert_eq!(
             sddm_theme_ready(Some("breeze"), Some(BREEZE_META), &all),
-            SddmThemeState::Ready { theme: "breeze".into() }
+            SddmThemeState::Ready {
+                theme: "breeze".into()
+            }
         );
         assert_eq!(
             sddm_theme_ready(Some("gone"), None, &all),
-            SddmThemeState::Missing { theme: "gone".into() }
+            SddmThemeState::Missing {
+                theme: "gone".into()
+            }
         );
         // A Qt 6 theme without a Qt 6 greeter.
         assert_eq!(
             sddm_theme_ready(Some("breeze"), Some(BREEZE_META), &|g| g == "sddm-greeter"),
-            SddmThemeState::NeedsGreeter { theme: "breeze".into(), greeter: "sddm-greeter-qt6".into() }
+            SddmThemeState::NeedsGreeter {
+                theme: "breeze".into(),
+                greeter: "sddm-greeter-qt6".into()
+            }
         );
         // A theme without QtVersion is for Qt 5.
         let qt5 = "[SddmGreeterTheme]\nName=Old\nMainScript=Main.qml\n";
         assert_eq!(
             sddm_theme_ready(Some("old"), Some(qt5), &|g| g == "sddm-greeter-qt6"),
-            SddmThemeState::NeedsGreeter { theme: "old".into(), greeter: "sddm-greeter".into() }
+            SddmThemeState::NeedsGreeter {
+                theme: "old".into(),
+                greeter: "sddm-greeter".into()
+            }
         );
     }
 
@@ -718,17 +913,29 @@ mod readiness {
     fn sddm_readiness_and_warning() {
         let _lang = i18n_pin::en();
         let missing_theme = DmFacts {
-            sddm: Some(SddmFacts { theme: SddmThemeState::Missing { theme: "gone".into() }, wayland_compositor: None }),
+            sddm: Some(SddmFacts {
+                theme: SddmThemeState::Missing {
+                    theme: "gone".into(),
+                },
+                wayland_compositor: None,
+            }),
             ..good()
         };
-        assert_eq!(ready("sddm", &missing_theme), DmReadiness::Ready, "запасная тема — не блок");
+        assert_eq!(
+            ready("sddm", &missing_theme),
+            DmReadiness::Ready,
+            "запасная тема — не блок"
+        );
         assert_eq!(
             dm_warnings(&missing_theme),
             vec!["The SDDM theme “gone” isn't installed — SDDM will show its built-in look."]
         );
         let no_greeter = DmFacts {
             sddm: Some(SddmFacts {
-                theme: SddmThemeState::NeedsGreeter { theme: "old".into(), greeter: "sddm-greeter".into() },
+                theme: SddmThemeState::NeedsGreeter {
+                    theme: "old".into(),
+                    greeter: "sddm-greeter".into(),
+                },
                 wayland_compositor: None,
             }),
             ..good()
@@ -757,21 +964,87 @@ mod readiness {
         let _lang = i18n_pin::en();
         assert_eq!(ready("plasmalogin", &good()), DmReadiness::Ready);
         let cases: Vec<(DmFacts, &str)> = vec![
-            (DmFacts { masked: true, ..good() }, "This login screen is switched off in the system (the service is masked)."),
-            (DmFacts { binary_exists: false, ..good() }, "The login screen program plasmalogin is missing."),
-            (DmFacts { pam_exists: false, ..good() }, "The sign-in settings file (PAM) “x” is missing."),
-            (DmFacts { user_ok: false, ..good() }, "The system user “x” that the login screen runs as doesn't exist."),
-            (DmFacts { x_sessions: 0, wayland_sessions: 0, ..good() }, "No desktop sessions are installed — there would be nothing to sign in to."),
-            (DmFacts { needs_xorg: true, xorg: false, ..good() }, "This login screen needs Xorg, and Xorg isn't installed."),
+            (
+                DmFacts {
+                    masked: true,
+                    ..good()
+                },
+                "This login screen is switched off in the system (the service is masked).",
+            ),
+            (
+                DmFacts {
+                    binary_exists: false,
+                    ..good()
+                },
+                "The login screen program plasmalogin is missing.",
+            ),
+            (
+                DmFacts {
+                    pam_exists: false,
+                    ..good()
+                },
+                "The sign-in settings file (PAM) “x” is missing.",
+            ),
+            (
+                DmFacts {
+                    user_ok: false,
+                    ..good()
+                },
+                "The system user “x” that the login screen runs as doesn't exist.",
+            ),
+            (
+                DmFacts {
+                    x_sessions: 0,
+                    wayland_sessions: 0,
+                    ..good()
+                },
+                "No desktop sessions are installed — there would be nothing to sign in to.",
+            ),
+            (
+                DmFacts {
+                    needs_xorg: true,
+                    xorg: false,
+                    ..good()
+                },
+                "This login screen needs Xorg, and Xorg isn't installed.",
+            ),
         ];
         for (facts, want) in cases {
             assert_eq!(reason(ready("plasmalogin", &facts)), want);
         }
         // No user to check — not a blocker; Xorg not needed — not a blocker.
-        assert_eq!(ready("plasmalogin", &DmFacts { user: None, user_ok: false, ..good() }), DmReadiness::Ready);
-        assert_eq!(ready("plasmalogin", &DmFacts { xorg: false, ..good() }), DmReadiness::Ready);
+        assert_eq!(
+            ready(
+                "plasmalogin",
+                &DmFacts {
+                    user: None,
+                    user_ok: false,
+                    ..good()
+                }
+            ),
+            DmReadiness::Ready
+        );
+        assert_eq!(
+            ready(
+                "plasmalogin",
+                &DmFacts {
+                    xorg: false,
+                    ..good()
+                }
+            ),
+            DmReadiness::Ready
+        );
         // Only Wayland sessions — there is a way to log in.
-        assert_eq!(ready("plasmalogin", &DmFacts { x_sessions: 0, ..good() }), DmReadiness::Ready);
+        assert_eq!(
+            ready(
+                "plasmalogin",
+                &DmFacts {
+                    x_sessions: 0,
+                    ..good()
+                }
+            ),
+            DmReadiness::Ready
+        );
     }
 
     #[test]
@@ -788,31 +1061,60 @@ mod readiness {
             );
         }
         assert_eq!(
-            dm_readiness(login_manager_spec("sddm"), &DmSwitchBackend::SystemdDebian, &good()),
+            dm_readiness(
+                login_manager_spec("sddm"),
+                &DmSwitchBackend::SystemdDebian,
+                &good()
+            ),
             DmReadiness::Ready
         );
         // ly (a template unit), lxdm and unknown ones — only in the list.
         assert_eq!(ready("ly", &good()), DmReadiness::Unsupported);
         assert_eq!(ready("lxdm", &good()), DmReadiness::Unsupported);
-        assert_eq!(dm_readiness(None, &DmSwitchBackend::Systemd, &good()), DmReadiness::Unsupported);
+        assert_eq!(
+            dm_readiness(None, &DmSwitchBackend::Systemd, &good()),
+            DmReadiness::Unsupported
+        );
     }
 
     #[test]
     fn users_and_sysusers() {
-        let passwd = "root:x:0:0::/root:/bin/bash\nsddm:x:964:964:SDDM:/var/lib/sddm:/usr/bin/nologin\n";
+        let passwd =
+            "root:x:0:0::/root:/bin/bash\nsddm:x:964:964:SDDM:/var/lib/sddm:/usr/bin/nologin\n";
         assert!(passwd_has_user(passwd, "sddm"));
         assert!(!passwd_has_user(passwd, "sdd"));
-        assert!(sysusers_declares("u greeter - \"greetd greeter user\" - /bin/bash\nm greeter video\n", "greeter"));
-        assert!(sysusers_declares("u! lightdm - \"Light Display Manager\" /var/lib/lightdm\n", "lightdm"));
-        assert!(!sysusers_declares("m greeter video\ng greeter -\n", "greeter"));
+        assert!(sysusers_declares(
+            "u greeter - \"greetd greeter user\" - /bin/bash\nm greeter video\n",
+            "greeter"
+        ));
+        assert!(sysusers_declares(
+            "u! lightdm - \"Light Display Manager\" /var/lib/lightdm\n",
+            "lightdm"
+        ));
+        assert!(!sysusers_declares(
+            "m greeter video\ng greeter -\n",
+            "greeter"
+        ));
     }
 
     #[test]
     fn active_without_systemd_from_init_files() {
-        assert_eq!(dm_from_init_files(Some("# x\nDISPLAYMANAGER=\"lightdm\"\n"), None).as_deref(), Some("lightdm"));
-        assert_eq!(dm_from_init_files(None, Some("/usr/sbin/gdm3\n")).as_deref(), Some("gdm3"));
-        assert_eq!(dm_from_init_files(None, Some("/usr/bin/plasmalogin\n")).as_deref(), Some("plasmalogin"));
-        assert_eq!(dm_from_init_files(Some("DISPLAYMANAGER=\"\"\n"), None), None);
+        assert_eq!(
+            dm_from_init_files(Some("# x\nDISPLAYMANAGER=\"lightdm\"\n"), None).as_deref(),
+            Some("lightdm")
+        );
+        assert_eq!(
+            dm_from_init_files(None, Some("/usr/sbin/gdm3\n")).as_deref(),
+            Some("gdm3")
+        );
+        assert_eq!(
+            dm_from_init_files(None, Some("/usr/bin/plasmalogin\n")).as_deref(),
+            Some("plasmalogin")
+        );
+        assert_eq!(
+            dm_from_init_files(Some("DISPLAYMANAGER=\"\"\n"), None),
+            None
+        );
         assert_eq!(dm_from_init_files(None, None), None);
     }
 }
@@ -833,7 +1135,9 @@ mod switch_dm {
 
     /// The helper's switch-dm branch WITHOUT the embedded texts of the rollback service.
     fn switch_branch(script: &str) -> String {
-        let start = script.find("if [ \"$op\" = \"switch-dm\" ]").expect("ветка switch-dm");
+        let start = script
+            .find("if [ \"$op\" = \"switch-dm\" ]")
+            .expect("ветка switch-dm");
         let end = start + script[start..].find("# install / remove").unwrap();
         let mut body = script[start..end].to_string();
         for (open, close) in [
@@ -852,7 +1156,9 @@ mod switch_dm {
         let _lang = i18n_pin::en();
         let s = pkg_helper_script();
         assert!(PKG_HELPER_OPS.contains(&"switch-dm"));
-        assert!(s.contains("install|remove|update|enable-dm|switch-dm|build-deps|install-built) : ;;"));
+        assert!(
+            s.contains("install|remove|update|enable-dm|switch-dm|build-deps|install-built) : ;;")
+        );
         // `eval` is mentioned only in the header comments — nowhere as a command.
         for line in s.lines().map(str::trim).filter(|l| !l.starts_with('#')) {
             assert!(
@@ -863,7 +1169,12 @@ mod switch_dm {
         // The embedded texts are in place and complete.
         assert!(s.contains(DM_FALLBACK_SCRIPT.trim_end()));
         assert!(s.contains(dm_fallback_unit().trim_end()));
-        for path in [DM_FALLBACK_SCRIPT_PATH, PREVIOUS_DM_FILE, LIGHTDM_GREETER_CONF, DM_FALLBACK_DIR] {
+        for path in [
+            DM_FALLBACK_SCRIPT_PATH,
+            PREVIOUS_DM_FILE,
+            LIGHTDM_GREETER_CONF,
+            DM_FALLBACK_DIR,
+        ] {
             assert!(s.contains(path), "{path}");
         }
         assert!(!s.contains("__"), "незаполненная метка шаблона");
@@ -874,8 +1185,16 @@ mod switch_dm {
         let _lang = i18n_pin::en();
         let body = switch_branch(&pkg_helper_script());
         for banned in [
-            "--now", "systemctl start", "systemctl stop", "systemctl restart", "try-restart",
-            "isolate", "systemctl reload", "systemctl kill", "daemon-reload", "systemctl reboot",
+            "--now",
+            "systemctl start",
+            "systemctl stop",
+            "systemctl restart",
+            "try-restart",
+            "isolate",
+            "systemctl reload",
+            "systemctl kill",
+            "daemon-reload",
+            "systemctl reboot",
             "eval ",
         ] {
             assert!(!body.contains(banned), "в switch-dm нашлось «{banned}»");
@@ -883,7 +1202,10 @@ mod switch_dm {
         assert!(body.contains("systemctl enable --force \"$new.service\""));
         // "reboot" only in the hint text for a person, not as a command.
         for line in body.lines().map(str::trim) {
-            assert!(!line.starts_with("reboot") && !line.starts_with("shutdown"), "{line}");
+            assert!(
+                !line.starts_with("reboot") && !line.starts_with("shutdown"),
+                "{line}"
+            );
         }
         // On Debian the package script cannot start the service.
         assert!(body.contains("/usr/sbin/policy-rc.d"));
@@ -894,8 +1216,23 @@ mod switch_dm {
         let _lang = i18n_pin::en();
         let s = pkg_helper_script();
         let units = dm_switch_units();
-        assert_eq!(units, vec!["plasmalogin", "sddm", "gdm", "gdm3", "lightdm", "greetd", "cosmic-greeter", "ddm"]);
-        assert!(s.contains(&format!("        {}) : ;;\n        *) die bad_dm \"$new\" ;;", units.join("|"))));
+        assert_eq!(
+            units,
+            vec![
+                "plasmalogin",
+                "sddm",
+                "gdm",
+                "gdm3",
+                "lightdm",
+                "greetd",
+                "cosmic-greeter",
+                "ddm"
+            ]
+        );
+        assert!(s.contains(&format!(
+            "        {}) : ;;\n        *) die bad_dm \"$new\" ;;",
+            units.join("|")
+        )));
     }
 
     #[test]
@@ -914,7 +1251,10 @@ mod switch_dm {
         assert!(f.contains(&format!("{}/dm-fallback.done", DM_FALLBACK_DIR)));
         assert!(f.contains(&format!("$new.service.d/{DM_FALLBACK_DROPIN}")));
         assert!(f.contains(LIGHTDM_GREETER_CONF));
-        assert!(f.contains("stopping) exit 0"), "при выключении не срабатывает");
+        assert!(
+            f.contains("stopping) exit 0"),
+            "при выключении не срабатывает"
+        );
         assert!(dm_fallback_unit().contains(&format!("ExecStart={DM_FALLBACK_SCRIPT_PATH}\n")));
         assert!(dm_fallback_unit().contains("\nStartLimitIntervalSec=0\n"));
         assert!(DM_FALLBACK_SERVICE.ends_with(".service"));
@@ -941,7 +1281,11 @@ mod switch_dm {
         ] {
             assert_eq!(ok(u, g), None, "{u} {g:?}");
         }
-        assert_eq!(switch_dm_cmd(PkgFamily::Arch, "sddm", None, false), None, "без помощника — нет сырого pkexec");
+        assert_eq!(
+            switch_dm_cmd(PkgFamily::Arch, "sddm", None, false),
+            None,
+            "без помощника — нет сырого pkexec"
+        );
         assert_eq!(switch_dm_cmd(PkgFamily::Nix, "sddm", None, true), None);
     }
 
@@ -960,8 +1304,14 @@ mod switch_dm {
         );
         assert!(s.contains("back=\"sudo dpkg-reconfigure $old_pkg && sudo systemctl enable --force $old.service && sudo reboot\""));
         assert!(s.contains("            gdm) printf '%s' gdm3 ;;"));
-        assert_eq!(dm_rollback_command("x; rm", &DmSwitchBackend::Systemd), None);
-        assert_eq!(dm_rollback_command("sddm", &DmSwitchBackend::NixosDeclarative), None);
+        assert_eq!(
+            dm_rollback_command("x; rm", &DmSwitchBackend::Systemd),
+            None
+        );
+        assert_eq!(
+            dm_rollback_command("sddm", &DmSwitchBackend::NixosDeclarative),
+            None
+        );
     }
 }
 
@@ -980,8 +1330,15 @@ mod texts {
     #[test]
     fn confirm_names_greeter_restart_and_way_back() {
         let _lang = i18n_pin::en();
-        let slick = DmGreeter { id: "lightdm-slick-greeter".into(), name: "Slick Greeter".into(), exec: "slick-greeter".into() };
-        assert_eq!(login_manager_switch_title("lightdm"), "Make LightDM the login screen?");
+        let slick = DmGreeter {
+            id: "lightdm-slick-greeter".into(),
+            name: "Slick Greeter".into(),
+            exec: "slick-greeter".into(),
+        };
+        assert_eq!(
+            login_manager_switch_title("lightdm"),
+            "Make LightDM the login screen?"
+        );
         assert_eq!(
             login_manager_switch_confirm(Some("plasmalogin"), "lightdm", Some(&slick), &DmSwitchBackend::Systemd),
             "LightDM will appear after a restart. Your current session won't be interrupted.\n\n\
@@ -1003,12 +1360,31 @@ mod texts {
     fn outcome_from_helper() {
         let _lang = i18n_pin::en();
         assert_eq!(
-            switch_dm_outcome(Some(0), "rexon-pkg-helper: lightdm is now the login screen\n", "", "lightdm", "x"),
-            (true, "Done: LightDM will be the login screen after a restart.".to_string())
+            switch_dm_outcome(
+                Some(0),
+                "rexon-pkg-helper: lightdm is now the login screen\n",
+                "",
+                "lightdm",
+                "x"
+            ),
+            (
+                true,
+                "Done: LightDM will be the login screen after a restart.".to_string()
+            )
         );
         assert_eq!(
-            switch_dm_outcome(Some(2), "", "rexon-pkg-helper: the greeter slick-greeter is not installed\n", "lightdm", "x"),
-            (false, "Couldn't change the login screen: the greeter slick-greeter is not installed".to_string())
+            switch_dm_outcome(
+                Some(2),
+                "",
+                "rexon-pkg-helper: the greeter slick-greeter is not installed\n",
+                "lightdm",
+                "x"
+            ),
+            (
+                false,
+                "Couldn't change the login screen: the greeter slick-greeter is not installed"
+                    .to_string()
+            )
         );
         let (ok, text) = switch_dm_outcome(Some(126), "", "", "lightdm", "pkexec x");
         // No terminal command for the person (27.11.2026).
@@ -1023,19 +1399,38 @@ mod texts {
     #[test]
     fn notes_instead_of_button() {
         let _lang = i18n_pin::en();
-        assert_eq!(login_manager_unsupported_note(&DmSwitchBackend::Systemd, None), None);
-        assert_eq!(login_manager_unsupported_note(&DmSwitchBackend::SystemdDebian, None), None);
         assert_eq!(
-            login_manager_unsupported_note(&DmSwitchBackend::Unsupported("OpenRC".into()), Some("sudo rc-update add display-manager default")).unwrap(),
+            login_manager_unsupported_note(&DmSwitchBackend::Systemd, None),
+            None
+        );
+        assert_eq!(
+            login_manager_unsupported_note(&DmSwitchBackend::SystemdDebian, None),
+            None
+        );
+        assert_eq!(
+            login_manager_unsupported_note(
+                &DmSwitchBackend::Unsupported("OpenRC".into()),
+                Some("sudo rc-update add display-manager default")
+            )
+            .unwrap(),
             // No terminal command for the person (27.11.2026).
             "Here the login screen is switched by OpenRC, and Rexon can't do it yet."
         );
         assert_eq!(
-            login_manager_unsupported_note(&DmSwitchBackend::Unsupported(String::new()), None).unwrap(),
+            login_manager_unsupported_note(&DmSwitchBackend::Unsupported(String::new()), None)
+                .unwrap(),
             "Here the login screen is switched by its own init system, and Rexon can't do it yet."
         );
-        assert!(login_manager_unsupported_note(&DmSwitchBackend::NixosDeclarative, None).unwrap().contains("configuration.nix"));
-        assert!(login_manager_unsupported_note(&DmSwitchBackend::SystemdSuseAlternatives, None).unwrap().contains("openSUSE"));
+        assert!(
+            login_manager_unsupported_note(&DmSwitchBackend::NixosDeclarative, None)
+                .unwrap()
+                .contains("configuration.nix")
+        );
+        assert!(
+            login_manager_unsupported_note(&DmSwitchBackend::SystemdSuseAlternatives, None)
+                .unwrap()
+                .contains("openSUSE")
+        );
     }
 }
 
@@ -1069,11 +1464,16 @@ mod desktop_needs {
         for de in ["kde", "cinnamon-mint", "mate", "xfce"] {
             assert_eq!(desktop_dm_need(de), DmNeed::Avoid(&["gdm", "gdm3"]), "{de}");
         }
-        for de in ["hyprland", "sway", "niri", "lxqt", "budgie", "cosmic", "nothing"] {
+        for de in [
+            "hyprland", "sway", "niri", "lxqt", "budgie", "cosmic", "nothing",
+        ] {
             assert_eq!(desktop_dm_need(de), DmNeed::Any, "{de}");
         }
         // Required — critical under any other one, under its own — nothing.
-        assert_eq!(desktop_dm_harm("gnome", "plasmalogin"), Some(DmHarm::Critical));
+        assert_eq!(
+            desktop_dm_harm("gnome", "plasmalogin"),
+            Some(DmHarm::Critical)
+        );
         assert_eq!(desktop_dm_harm("gnome", "gdm3"), None);
         assert_eq!(desktop_dm_harm("deepin", "sddm"), Some(DmHarm::Critical));
         assert_eq!(desktop_dm_harm("deepin", "ddm"), None);
@@ -1084,11 +1484,18 @@ mod desktop_needs {
         // the login screen; the desktop is in the core's database.
         let known = rexon_core::system::list_de_ids();
         for r in DESKTOP_DM_RULES {
-            assert!(!r.binaries.is_empty() && r.harm_text.contains("%1"), "{}", r.de_id);
+            assert!(
+                !r.binaries.is_empty() && r.harm_text.contains("%1"),
+                "{}",
+                r.de_id
+            );
             assert!(known.contains(&r.de_id), "{} нет в базе столов", r.de_id);
         }
         // Deepin is recognized by Treeland itself: ordinary Deepin on X11 does not need DDM.
-        let deepin = DESKTOP_DM_RULES.iter().find(|r| r.de_id == "deepin").unwrap();
+        let deepin = DESKTOP_DM_RULES
+            .iter()
+            .find(|r| r.de_id == "deepin")
+            .unwrap();
         assert_eq!(deepin.binaries, &["treeland"]);
     }
 
@@ -1097,7 +1504,10 @@ mod desktop_needs {
         let _lang = i18n_pin::en();
         let all = ids(&["kde", "gnome", "deepin", "hyprland"]);
         let plm = dm_compat_issues("plasmalogin", &all);
-        assert_eq!(plm.iter().map(|i| i.de_id.as_str()).collect::<Vec<_>>(), ["gnome", "deepin"]);
+        assert_eq!(
+            plm.iter().map(|i| i.de_id.as_str()).collect::<Vec<_>>(),
+            ["gnome", "deepin"]
+        );
         assert!(plm.iter().all(|i| i.harm == DmHarm::Critical));
         assert_eq!(
             plm[0].text,
@@ -1105,21 +1515,32 @@ mod desktop_needs {
              locking when idle and before sleep do nothing. GNOME needs GDM."
         );
         assert!(
-            plm[1].text.starts_with("With Plasma Login Manager as the login screen, Deepin doesn't start"),
+            plm[1]
+                .text
+                .starts_with("With Plasma Login Manager as the login screen, Deepin doesn't start"),
             "{}",
             plm[1].text
         );
         // Under GDM: Deepin does not start (critical — first), Plasma loses minor things.
         let gdm = dm_compat_issues("gdm", &all);
         assert_eq!(
-            gdm.iter().map(|i| (i.de_id.as_str(), i.harm)).collect::<Vec<_>>(),
+            gdm.iter()
+                .map(|i| (i.de_id.as_str(), i.harm))
+                .collect::<Vec<_>>(),
             [("deepin", DmHarm::Critical), ("kde", DmHarm::Minor)]
         );
         assert!(gdm[1].text.contains("KWallet"), "{}", gdm[1].text);
         // Under DDM — only GNOME; desktops that are not installed do not count.
         let ddm = dm_compat_issues("ddm", &all);
-        assert_eq!(ddm.iter().map(|i| i.de_id.as_str()).collect::<Vec<_>>(), ["gnome"]);
-        assert!(ddm[0].text.starts_with("With DDM as the login screen"), "{}", ddm[0].text);
+        assert_eq!(
+            ddm.iter().map(|i| i.de_id.as_str()).collect::<Vec<_>>(),
+            ["gnome"]
+        );
+        assert!(
+            ddm[0].text.starts_with("With DDM as the login screen"),
+            "{}",
+            ddm[0].text
+        );
         assert!(dm_compat_issues("sddm", &ids(&["kde", "mate", "hyprland"])).is_empty());
         assert!(dm_compat_issues("", &all).is_empty());
     }
@@ -1135,8 +1556,14 @@ mod desktop_needs {
         assert!(spec.switchable && !spec.needs_xorg);
         // Check against the package files: program, seat service, user.
         assert_eq!(unit_exec_start(UNIT_DDM).unwrap(), vec!["/usr/bin/ddm"]);
-        assert_eq!(unit_values(UNIT_DDM, "Unit", "Requires"), vec!["dde-seatd.service"]);
-        assert_eq!(unit_values(UNIT_DDM, "Install", "Alias"), vec!["display-manager.service"]);
+        assert_eq!(
+            unit_values(UNIT_DDM, "Unit", "Requires"),
+            vec!["dde-seatd.service"]
+        );
+        assert_eq!(
+            unit_values(UNIT_DDM, "Install", "Alias"),
+            vec!["display-manager.service"]
+        );
         assert!(sysusers_declares(SYSUSERS_DDM, "dde"));
         // Ready, but with an honest note «not tested with other desktops».
         let good = DmFacts {
@@ -1149,12 +1576,21 @@ mod desktop_needs {
             wayland_sessions: 2,
             ..Default::default()
         };
-        assert_eq!(dm_readiness(Some(spec), &DmSwitchBackend::Systemd, &good), DmReadiness::Ready);
+        assert_eq!(
+            dm_readiness(Some(spec), &DmSwitchBackend::Systemd, &good),
+            DmReadiness::Ready
+        );
         let warnings = dm_warnings(&good);
         assert_eq!(warnings.len(), 1);
-        assert!(warnings[0].contains("hasn't checked yet whether it starts other desktops"), "{warnings:?}");
+        assert!(
+            warnings[0].contains("hasn't checked yet whether it starts other desktops"),
+            "{warnings:?}"
+        );
         // No seat service — a refusal before the password, with its name.
-        let no_seatd = DmFacts { missing_units: vec!["dde-seatd.service".into()], ..good.clone() };
+        let no_seatd = DmFacts {
+            missing_units: vec!["dde-seatd.service".into()],
+            ..good.clone()
+        };
         assert_eq!(
             dm_readiness(Some(spec), &DmSwitchBackend::Systemd, &no_seatd),
             DmReadiness::Blocked(
@@ -1163,11 +1599,23 @@ mod desktop_needs {
             )
         );
         // The confirmation window says the same before the password.
-        let confirm = login_manager_switch_confirm(Some("plasmalogin"), "ddm", None, &DmSwitchBackend::Systemd);
-        assert!(confirm.starts_with("DDM will appear after a restart."), "{confirm}");
+        let confirm = login_manager_switch_confirm(
+            Some("plasmalogin"),
+            "ddm",
+            None,
+            &DmSwitchBackend::Systemd,
+        );
+        assert!(
+            confirm.starts_with("DDM will appear after a restart."),
+            "{confirm}"
+        );
         assert!(confirm.contains("hasn't checked yet"), "{confirm}");
         // Other login screens do not get the note.
-        assert!(dm_warnings(&DmFacts { unit: "sddm".into(), ..good }).is_empty());
+        assert!(dm_warnings(&DmFacts {
+            unit: "sddm".into(),
+            ..good
+        })
+        .is_empty());
     }
 
     fn info(unit: &str, label: &str, active: bool) -> LoginManagerInfo {
@@ -1202,25 +1650,55 @@ mod desktop_needs {
             info("gdm", "GDM", false),
             info("ddm", "DDM", false),
         ];
-        let view = login_screen_view(&list, &DmSwitchBackend::Systemd, &facts(&["kde", "gnome", "deepin"]));
+        let view = login_screen_view(
+            &list,
+            &DmSwitchBackend::Systemd,
+            &facts(&["kde", "gnome", "deepin"]),
+        );
         // The primary one — as a common line of the section: GNOME without locking, Deepin does not start.
         assert_eq!(view.compat.len(), 2, "{:?}", view.compat);
-        assert!(view.compat[0].contains("GNOME can't lock the screen"), "{:?}", view.compat);
-        assert!(view.compat[1].contains("Deepin doesn't start"), "{:?}", view.compat);
+        assert!(
+            view.compat[0].contains("GNOME can't lock the screen"),
+            "{:?}",
+            view.compat
+        );
+        assert!(
+            view.compat[1].contains("Deepin doesn't start"),
+            "{:?}",
+            view.compat
+        );
         let row = |u: &str| view.managers.iter().find(|m| m.unit == u).unwrap();
-        assert!(row("plasmalogin").warnings.is_empty(), "у основного — только общая строка");
+        assert!(
+            row("plasmalogin").warnings.is_empty(),
+            "у основного — только общая строка"
+        );
         // GDM: it fixes GNOME, Deepin is broken anyway — only Plasma is added.
         let gdm = row("gdm");
         assert_eq!(gdm.warnings.len(), 1, "{:?}", gdm.warnings);
         assert!(gdm.warnings[0].contains("KWallet"));
-        assert!(gdm.confirm.contains("KWallet"), "подтверждение говорит то же до пароля: {}", gdm.confirm);
+        assert!(
+            gdm.confirm.contains("KWallet"),
+            "подтверждение говорит то же до пароля: {}",
+            gdm.confirm
+        );
         // DDM: the button is there, no new harm (GNOME is already without locking).
         assert!(row("ddm").can_switch);
         assert!(row("ddm").warnings.is_empty());
         // Only Plasma — silent for the primary one and for DDM, KWallet for GDM.
         let quiet = login_screen_view(&list, &DmSwitchBackend::Systemd, &facts(&["kde"]));
         assert!(quiet.compat.is_empty());
-        let warns = |u: &str| quiet.managers.iter().find(|m| m.unit == u).unwrap().warnings.len();
-        assert_eq!((warns("plasmalogin"), warns("ddm"), warns("gdm")), (0, 0, 1));
+        let warns = |u: &str| {
+            quiet
+                .managers
+                .iter()
+                .find(|m| m.unit == u)
+                .unwrap()
+                .warnings
+                .len()
+        };
+        assert_eq!(
+            (warns("plasmalogin"), warns("ddm"), warns("gdm")),
+            (0, 0, 1)
+        );
     }
 }

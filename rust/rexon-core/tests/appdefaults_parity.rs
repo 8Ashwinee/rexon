@@ -66,12 +66,7 @@ fn resolve_apps_parity() {
             .iter()
             .map(|(k, v)| vec![k.to_string(), v.clone()])
             .collect();
-        let exp: Vec<Vec<String>> = expected
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(sv)
-            .collect();
+        let exp: Vec<Vec<String>> = expected.as_array().unwrap().iter().map(sv).collect();
         assert_eq!(got_json, exp, "resolve_de_apps({de})");
     }
 }
@@ -80,11 +75,18 @@ fn resolve_apps_parity() {
 fn mimeapps_filename_and_tiling_parity() {
     let d = fx();
     for (de, exp) in d["mimeapps_filename"].as_object().unwrap() {
-        assert_eq!(ad::resolve_mimeapps_filename(de), exp.as_str().unwrap(),
-                   "filename({de})");
+        assert_eq!(
+            ad::resolve_mimeapps_filename(de),
+            exp.as_str().unwrap(),
+            "filename({de})"
+        );
     }
     for (de, exp) in d["is_tiling"].as_object().unwrap() {
-        assert_eq!(ad::is_tiling_wm(de), exp.as_bool().unwrap(), "is_tiling({de})");
+        assert_eq!(
+            ad::is_tiling_wm(de),
+            exp.as_bool().unwrap(),
+            "is_tiling({de})"
+        );
     }
 }
 
@@ -106,8 +108,7 @@ fn detect_current_de_parity() {
 fn fm_short_name_parity() {
     let d = fx();
     for c in d["fm_short"].as_array().unwrap() {
-        let got = ad::fm_short_name(c["fm_id"].as_str().unwrap(),
-                                    c["desktop"].as_str().unwrap());
+        let got = ad::fm_short_name(c["fm_id"].as_str().unwrap(), c["desktop"].as_str().unwrap());
         assert_eq!(got, c["result"].as_str().unwrap(), "fm_short({c})");
     }
 }
@@ -125,7 +126,10 @@ fn default_file_manager_parity() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn generate_profile_parity() {
     // The golden values are the original's Russian texts: checked through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -138,12 +142,16 @@ fn generate_profile_parity() {
         match out["kind"].as_str().unwrap() {
             "skip" => assert_eq!(
                 got,
-                ad::ProfileOutcome::Skip { message: out["message"].as_str().unwrap().into() },
+                ad::ProfileOutcome::Skip {
+                    message: out["message"].as_str().unwrap().into()
+                },
                 "generate skip {de}"
             ),
             "noapps" => assert_eq!(
                 got,
-                ad::ProfileOutcome::NoApps { message: out["message"].as_str().unwrap().into() },
+                ad::ProfileOutcome::NoApps {
+                    message: out["message"].as_str().unwrap().into()
+                },
                 "generate noapps {de}"
             ),
             "write" => assert_eq!(
@@ -153,7 +161,8 @@ fn generate_profile_parity() {
                     content: out["content"].as_str().unwrap().into(),
                     count: out["count"].as_u64().unwrap() as usize,
                 },
-                "generate write {de} exists={}", c["exists"]
+                "generate write {de} exists={}",
+                c["exists"]
             ),
             k => panic!("неизвестный kind {k}"),
         }
@@ -161,7 +170,10 @@ fn generate_profile_parity() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn apply_de_specific_parity() {
     // The golden values are the original's Russian texts: checked through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -175,12 +187,8 @@ fn apply_de_specific_parity() {
         let got = ad::apply_de_specific(de, &exists, &which, xfce_existing);
 
         let res = &c["result"];
-        let exp_cmds: Vec<Vec<String>> = res["commands"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(sv)
-            .collect();
+        let exp_cmds: Vec<Vec<String>> =
+            res["commands"].as_array().unwrap().iter().map(sv).collect();
         assert_eq!(got.commands, exp_cmds, "apply commands {de} ({c})");
         let exp_helpers = res["helpers_rc"].as_str().map(|s| s.to_string());
         assert_eq!(got.helpers_rc, exp_helpers, "apply helpers {de}");
@@ -207,7 +215,10 @@ fn apply_de_specific_lxqt_and_shared_terminal_table() {
     );
     // Cinnamon/MATE/KDE/GNOME commands — exactly the Run steps of the common table.
     for (de, home) in [
-        ("cinnamon-mint", rexon_core::defaults::TerminalHome::Cinnamon),
+        (
+            "cinnamon-mint",
+            rexon_core::defaults::TerminalHome::Cinnamon,
+        ),
         ("mate", rexon_core::defaults::TerminalHome::Mate),
         ("kde", rexon_core::defaults::TerminalHome::Kde),
         ("gnome", rexon_core::defaults::TerminalHome::Gnome),
@@ -218,13 +229,14 @@ fn apply_de_specific_lxqt_and_shared_terminal_table() {
             .find(|(c, _)| c == "terminal")
             .and_then(|(_, t)| t)
             .unwrap();
-        let want: Vec<Vec<String>> = rexon_core::defaults::terminal_home_steps(home, &term, "~/.config")
-            .into_iter()
-            .filter_map(|s| match s {
-                rexon_core::defaults::TermStep::Run { argv } => Some(argv),
-                _ => None,
-            })
-            .collect();
+        let want: Vec<Vec<String>> =
+            rexon_core::defaults::terminal_home_steps(home, &term, "~/.config")
+                .into_iter()
+                .filter_map(|s| match s {
+                    rexon_core::defaults::TermStep::Run { argv } => Some(argv),
+                    _ => None,
+                })
+                .collect();
         assert_eq!(got.commands, want, "{de}");
     }
 }
@@ -248,9 +260,7 @@ fn de_apps_info_parity() {
         let got = ad::de_apps_info(de, &exists);
         let got_json: Vec<Value> = got
             .iter()
-            .map(|(cat, resolved)| {
-                serde_json::json!([cat, resolved])
-            })
+            .map(|(cat, resolved)| serde_json::json!([cat, resolved]))
             .collect();
         assert_eq!(&Value::Array(got_json), &c["result"], "de_apps_info {de}");
     }
@@ -262,7 +272,9 @@ fn autostart_parity() {
     // Recaptured 01.10.2026: `Comment` is English + `Comment[<code>]` from the
     // catalog (before, there was only Russian, without a language key).
     for c in d["autostart"].as_array().unwrap() {
-        let got = i18n_pin::ru_only(&ad::autostart_desktop_content(c["exec_path"].as_str().unwrap()));
+        let got = i18n_pin::ru_only(&ad::autostart_desktop_content(
+            c["exec_path"].as_str().unwrap(),
+        ));
         assert_eq!(got, c["content"].as_str().unwrap(), "autostart");
     }
 }
@@ -286,10 +298,17 @@ fn fm_default_and_fm1_parity() {
     for c in d["fm1"].as_array().unwrap() {
         let txt = c["txt"].as_str().unwrap();
         let binary = c["binary"].as_str().unwrap();
-        assert_eq!(ad::fm1_matches(txt, binary), c["matches"].as_bool().unwrap(),
-                   "fm1_matches ({c})");
+        assert_eq!(
+            ad::fm1_matches(txt, binary),
+            c["matches"].as_bool().unwrap(),
+            "fm1_matches ({c})"
+        );
         let exp_base = c["exec_basename"].as_str().map(|s| s.to_string());
-        assert_eq!(ad::fm1_exec_basename(txt), exp_base, "fm1_exec_basename ({c})");
+        assert_eq!(
+            ad::fm1_exec_basename(txt),
+            exp_base,
+            "fm1_exec_basename ({c})"
+        );
     }
     for c in d["busctl_pid"].as_array().unwrap() {
         let got = ad::busctl_pid(c["stdout"].as_str().unwrap());
@@ -332,20 +351,32 @@ fn busctl_owner_reads_pid_comm_exe_and_cmdline() {
     assert!(facts.cmdline.contains("--daemon"), "{}", facts.cmdline);
     assert_eq!(facts.display(), "Thunar");
     // Nobody holds the name — the bus prints no PID.
-    assert_eq!(ad::busctl_owner("Failed to get bus name: no such name\n"), None);
+    assert_eq!(
+        ad::busctl_owner("Failed to get bus name: no such name\n"),
+        None
+    );
 }
 
 /// ⚠️ That very defect: Thunar's `/proc/<pid>/comm` is capitalized.
 #[test]
 fn process_name_is_matched_regardless_of_case() {
-    assert_eq!(ad::fm_short_from_process("Thunar", "/usr/bin/Thunar").as_deref(), Some("thunar"));
-    assert_eq!(ad::fm_short_from_process("nautilus", "").as_deref(), Some("nautilus"));
+    assert_eq!(
+        ad::fm_short_from_process("Thunar", "/usr/bin/Thunar").as_deref(),
+        Some("thunar")
+    );
+    assert_eq!(
+        ad::fm_short_from_process("nautilus", "").as_deref(),
+        Some("nautilus")
+    );
     // Comm is cut by the kernel to 15 characters — Exe comes to the rescue.
     assert_eq!(
         ad::fm_short_from_process("cosmic-files-a", "/usr/bin/cosmic-files").as_deref(),
         Some("cosmic-files")
     );
-    assert_eq!(ad::fm_short_from_process("kwin_wayland", "/usr/bin/kwin_wayland"), None);
+    assert_eq!(
+        ad::fm_short_from_process("kwin_wayland", "/usr/bin/kwin_wayland"),
+        None
+    );
 }
 
 /// Completeness GUARD (rule #12): every file manager known to the product
@@ -357,9 +388,16 @@ fn guard_every_known_file_manager_has_daemon_row() {
         let info = ad::fm_daemon_info(short)
             .unwrap_or_else(|| panic!("нет записи FM_DAEMONS для {short}"));
         assert_eq!(info.short, *short);
-        assert!(!info.daemon_flags.is_empty(), "{short}: нечем узнать режим службы");
+        assert!(
+            !info.daemon_flags.is_empty(),
+            "{short}: нечем узнать режим службы"
+        );
     }
-    assert_eq!(ad::FM_DAEMONS.len(), ad::FM_SHORT_NAMES.len(), "таблицы разошлись");
+    assert_eq!(
+        ad::FM_DAEMONS.len(),
+        ad::FM_SHORT_NAMES.len(),
+        "таблицы разошлись"
+    );
 }
 
 #[test]
@@ -369,19 +407,31 @@ fn verdict_free_when_nobody_holds_the_name() {
 
 #[test]
 fn verdict_owned_when_owner_is_the_default() {
-    let o = owner("PID=7\nComm=dolphin\nExe=/usr/bin/dolphin\nCommandLine=/usr/bin/dolphin\n", None);
+    let o = owner(
+        "PID=7\nComm=dolphin\nExe=/usr/bin/dolphin\nCommandLine=/usr/bin/dolphin\n",
+        None,
+    );
     assert_eq!(
         ad::fm1_verdict(Some(&o), "dolphin"),
-        ad::Fm1Verdict::Owned { short: "dolphin".into(), pid: 7 }
+        ad::Fm1Verdict::Owned {
+            short: "dolphin".into(),
+            pid: 7
+        }
     );
 }
 
 #[test]
 fn verdict_unknown_when_owner_is_not_a_file_manager() {
-    let o = owner("PID=9\nComm=gvfsd\nExe=/usr/lib/gvfsd\nCommandLine=/usr/lib/gvfsd\n", None);
+    let o = owner(
+        "PID=9\nComm=gvfsd\nExe=/usr/lib/gvfsd\nCommandLine=/usr/lib/gvfsd\n",
+        None,
+    );
     assert_eq!(
         ad::fm1_verdict(Some(&o), "dolphin"),
-        ad::Fm1Verdict::Unknown { process: "gvfsd".into(), pid: 9 }
+        ad::Fm1Verdict::Unknown {
+            process: "gvfsd".into(),
+            pid: 9
+        }
     );
 }
 
@@ -406,7 +456,10 @@ fn verdict_keeps_foreign_owner_that_has_windows() {
     let o = owner(BUSCTL_THUNAR, Some(true));
     assert_eq!(
         ad::fm1_verdict(Some(&o), "dolphin"),
-        ad::Fm1Verdict::Busy { short: "thunar".into(), pid: 2583 }
+        ad::Fm1Verdict::Busy {
+            short: "thunar".into(),
+            pid: 2583
+        }
     );
 
     // No windows — we stop it, even if the service flag is not visible in the launch line.
@@ -426,7 +479,10 @@ fn verdict_keeps_foreign_owner_that_has_windows() {
     );
     assert_eq!(
         ad::fm1_verdict(Some(&unknown_windows), "dolphin"),
-        ad::Fm1Verdict::Busy { short: "nemo".into(), pid: 11 }
+        ad::Fm1Verdict::Busy {
+            short: "nemo".into(),
+            pid: 11
+        }
     );
 }
 
@@ -469,7 +525,10 @@ fn ksmserver_forget_drops_entry_and_excludes_app() {
     assert!(!out.contains("restartStyleHint2"), "{out}");
     // The foreign entry is untouched, numbers are not shifted.
     assert!(out.contains("program1=firefox"), "{out}");
-    assert!(out.contains("restartCommand1=/usr/lib/firefox/firefox,--sm-client-id,10188108"), "{out}");
+    assert!(
+        out.contains("restartCommand1=/usr/lib/firefox/firefox,--sm-client-id,10188108"),
+        "{out}"
+    );
     // count is left as it was — KDE skips an entry with an empty program.
     assert!(out.contains("count=2"), "{out}");
     // A repeated run has nothing left to change.
@@ -498,7 +557,8 @@ fn ksmserver_forget_leaves_unrelated_file_alone() {
 }
 
 fn has_cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// The same cases in English: the outcomes are the same, and the messages and the log have
@@ -532,6 +592,8 @@ fn english_appdefaults_have_no_russian() {
     }
     assert_eq!(
         ad::generate_profile("kde", &|_: &str| false),
-        ad::ProfileOutcome::Skip { message: "kde: not installed, skipping".into() }
+        ad::ProfileOutcome::Skip {
+            message: "kde: not installed, skipping".into()
+        }
     );
 }

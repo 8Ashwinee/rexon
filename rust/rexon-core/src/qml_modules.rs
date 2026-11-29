@@ -169,13 +169,20 @@ pub fn usable_dirs<FS: ModuleFs>(fs: &mut FS, dirs: &[String]) -> Vec<String> {
     if stale.is_empty() {
         return by_qt;
     }
-    let mut out: Vec<String> = by_qt.iter().filter(|d| !stale.contains(d)).cloned().collect();
+    let mut out: Vec<String> = by_qt
+        .iter()
+        .filter(|d| !stale.contains(d))
+        .cloned()
+        .collect();
     // A stale directory may carry the ONLY usable `Qcm.Material` (the
     // styling was built at home, the value types came with the package).
     // Then it is not thrown out but goes to the end of the list: the fresh
     // `waywallen.control` comes earlier and shadows the stale one, while the
     // styling stays in use.
-    if !out.iter().any(|d| fs.is_file(&plugin_path(d, QCM_MATERIAL_REL))) {
+    if !out
+        .iter()
+        .any(|d| fs.is_file(&plugin_path(d, QCM_MATERIAL_REL)))
+    {
         out.extend(
             stale
                 .iter()
@@ -233,8 +240,7 @@ pub const CONTROL_STAMP_REL: &str = "waywallen/control/proto.sha256";
 
 const CONTROL_PROTO: &[u8] =
     include_bytes!("../../../data/qt_wallpaper_engine/proto/control.proto");
-const FILTER_PROTO: &[u8] =
-    include_bytes!("../../../data/qt_wallpaper_engine/proto/filter.proto");
+const FILTER_PROTO: &[u8] = include_bytes!("../../../data/qt_wallpaper_engine/proto/filter.proto");
 
 /// The mark of the protocol this Rexon was built with — the same as
 /// `cat control.proto filter.proto | sha256sum` in the module build script.
@@ -276,9 +282,7 @@ pub fn control_build<FS: ModuleFs>(fs: &mut FS, dir: &str) -> ControlBuild {
         // The first word is taken: the raw output of `sha256sum` ("sum  -") is
         // also read, the case of hex does not matter.
         Some(text) => match text.split_whitespace().next() {
-            Some(stamp) if stamp.eq_ignore_ascii_case(control_proto_stamp()) => {
-                ControlBuild::Fresh
-            }
+            Some(stamp) if stamp.eq_ignore_ascii_case(control_proto_stamp()) => ControlBuild::Fresh,
             Some(_) => ControlBuild::Stale,
             None => ControlBuild::Unmarked,
         },
@@ -304,10 +308,7 @@ pub fn stale_control_dirs<FS: ModuleFs>(
     stale_control_among(fs, &by_qt)
 }
 
-fn stale_control_among<FS: ModuleFs>(
-    fs: &mut FS,
-    dirs: &[String],
-) -> Vec<(String, ControlBuild)> {
+fn stale_control_among<FS: ModuleFs>(fs: &mut FS, dirs: &[String]) -> Vec<(String, ControlBuild)> {
     let states: Vec<(String, ControlBuild)> = dirs
         .iter()
         .map(|d| (d.clone(), control_build(fs, d)))
@@ -499,13 +500,19 @@ pub fn choose_qextra<FS: ModuleFs>(fs: &mut FS, dirs: &[String], rhi: bool) -> Q
             .and_then(|text| parse_qt_stamp(&text));
         let reject = match stamp {
             None => QExtraFallback::NoStamp { path },
-            Some(built) if built != running => QExtraFallback::WrongQt { path, built, running },
+            Some(built) if built != running => QExtraFallback::WrongQt {
+                path,
+                built,
+                running,
+            },
             // The mark matched, but the plugin itself names another Qt version
             // (the file was replaced, the mark was left) — we trust the plugin.
             Some(_) => match fs.plugin_qt_version(&path) {
-                Some(built) if built != running => {
-                    QExtraFallback::WrongQt { path, built, running }
-                }
+                Some(built) if built != running => QExtraFallback::WrongQt {
+                    path,
+                    built,
+                    running,
+                },
                 _ => return QExtraChoice::Real { dir, qt: running },
             },
         };
@@ -605,7 +612,10 @@ pub fn module_dirs(
     // not searched. The place is right after the system installation, as for
     // the window binary (`installer::main_window_candidates`).
     if let Some(lib) = crate::installer::user_install_lib_dir(home) {
-        dirs.push(format!("{lib}/{}", crate::installer_exec::QML_MODULES_DIR_NAME));
+        dirs.push(format!(
+            "{lib}/{}",
+            crate::installer_exec::QML_MODULES_DIR_NAME
+        ));
     }
     dirs.extend(multiarch.iter().cloned());
 
@@ -671,7 +681,10 @@ const COMPARED_MODULES: [ComparedModule; 3] = [
     ComparedModule {
         name: "QExtra",
         plugin_rel: QEXTRA_PLUGIN_REL,
-        stamps: &[("ревизия", QEXTRA_PIN_REL), ("отметка Qt", QEXTRA_QT_STAMP_REL)],
+        stamps: &[
+            ("ревизия", QEXTRA_PIN_REL),
+            ("отметка Qt", QEXTRA_QT_STAMP_REL),
+        ],
     },
 ];
 
@@ -752,7 +765,9 @@ fn module_diffs<FS: ModuleFs>(
 ) -> Vec<ModuleDiff> {
     let mut out = Vec::new();
     for (what, rel) in m.stamps {
-        let Some(pkg) = stamp_value(fs, package, rel) else { continue };
+        let Some(pkg) = stamp_value(fs, package, rel) else {
+            continue;
+        };
         let usr = stamp_value(fs, user, rel);
         if usr.as_deref() != Some(pkg.as_str()) {
             out.push(ModuleDiff {
@@ -795,7 +810,11 @@ pub fn order_module_dirs<FS: ModuleFs>(
     user_dirs: &[String],
     user_first: bool,
 ) -> ModuleOrder {
-    let package: Vec<String> = dirs.iter().filter(|d| !user_dirs.contains(d)).cloned().collect();
+    let package: Vec<String> = dirs
+        .iter()
+        .filter(|d| !user_dirs.contains(d))
+        .cloned()
+        .collect();
     let mut kept_users: Vec<String> = Vec::new();
     let mut notes = Vec::new();
     for user in dirs.iter().filter(|d| user_dirs.contains(d)) {
@@ -839,7 +858,12 @@ pub fn order_module_dirs<FS: ModuleFs>(
         if used != UserCopyUse::Skipped {
             kept_users.push(user.clone());
         }
-        notes.push(UserCopyNote { dir: user.clone(), package_dir, diffs, used });
+        notes.push(UserCopyNote {
+            dir: user.clone(),
+            package_dir,
+            diffs,
+            used,
+        });
     }
     let dirs = if user_first {
         dirs.iter()
@@ -859,7 +883,12 @@ pub fn user_copy_note_line(note: &UserCopyNote) -> Option<(bool, String)> {
     let diffs = note
         .diffs
         .iter()
-        .map(|d| format!("{} — {}: у пользователя {}, в пакете {}", d.module, d.what, d.user, d.package))
+        .map(|d| {
+            format!(
+                "{} — {}: у пользователя {}, в пакете {}",
+                d.module, d.what, d.user, d.package
+            )
+        })
         .collect::<Vec<_>>()
         .join("; ");
     let pkg = note.package_dir.as_deref().unwrap_or("?");
@@ -905,8 +934,7 @@ pub const QCM_MATERIAL_REL: &str = "Qcm/Material/libqml_materialplugin.so";
 
 /// `waywallen.control` — Qt-Protobuf value types that PySide6 cannot provide;
 /// installed by `tools/build_qml_control.sh`.
-pub const WAYWALLEN_CONTROL_REL: &str =
-    "waywallen/control/libwaywallen-controlplugin.so";
+pub const WAYWALLEN_CONTROL_REL: &str = "waywallen/control/libwaywallen-controlplugin.so";
 
 /// The library of the `waywallen.control` value types themselves (the plugin
 /// above is its thin QML wrapper). The types are registered when the library is
@@ -929,11 +957,7 @@ pub fn plugin_path(modules_dir: &str, rel: &str) -> String {
 }
 
 /// The first directory in the list where the needed plugin lies.
-pub fn find_plugin<FS: ModuleFs>(
-    fs: &mut FS,
-    dirs: &[String],
-    rel: &str,
-) -> Option<String> {
+pub fn find_plugin<FS: ModuleFs>(fs: &mut FS, dirs: &[String], rel: &str) -> Option<String> {
     dirs.iter()
         .map(|d| plugin_path(d, rel))
         .find(|p| fs.is_file(p))
@@ -993,11 +1017,7 @@ pub fn qml_plugins_ready<FS: ModuleFs>(fs: &mut FS, dirs: &[String]) -> bool {
 ///
 /// Fixes 1 and 2: the module directories go ALL and in the same order as in
 /// [`module_dirs`], not a single one chosen by `Qcm.Material`.
-pub fn rust_lib_candidates(
-    repo_root: &str,
-    dirs: &[String],
-    lib_name: &str,
-) -> Vec<String> {
+pub fn rust_lib_candidates(repo_root: &str, dirs: &[String], lib_name: &str) -> Vec<String> {
     let target = format!("{}/rust/target", repo_root.trim_end_matches('/'));
     let mut out: Vec<String> = TARGET_PROFILES
         .iter()
@@ -1077,7 +1097,10 @@ pub fn upstream_tag(raw: Option<&str>) -> String {
 /// answer as [`upstream_tag`]: an honest "?", not an empty string.
 pub fn ui_version(raw: Option<&str>) -> String {
     let tag = upstream_tag(raw);
-    let first = tag.split_whitespace().next().unwrap_or(UPSTREAM_TAG_UNKNOWN);
+    let first = tag
+        .split_whitespace()
+        .next()
+        .unwrap_or(UPSTREAM_TAG_UNKNOWN);
     let version = first.strip_prefix('v').unwrap_or(first);
     if version.is_empty() {
         UPSTREAM_TAG_UNKNOWN.to_string()

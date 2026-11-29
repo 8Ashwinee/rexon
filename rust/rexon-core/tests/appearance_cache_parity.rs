@@ -124,7 +124,11 @@ fn preview_urls_serialize_matches_python() {
             .map(|v| v.as_str().unwrap().to_string())
             .collect();
         let want = c["output"].as_str().unwrap();
-        assert_eq!(ac::serialize_preview_urls(&input), want, "serialize {input:?}");
+        assert_eq!(
+            ac::serialize_preview_urls(&input),
+            want,
+            "serialize {input:?}"
+        );
     }
 }
 
@@ -155,7 +159,11 @@ fn ids_csv_matches_python() {
             .iter()
             .map(|v| v.as_str().unwrap().to_string())
             .collect();
-        assert_eq!(ac::join_ids(&ids), c["output"].as_str().unwrap(), "join {ids:?}");
+        assert_eq!(
+            ac::join_ids(&ids),
+            c["output"].as_str().unwrap(),
+            "join {ids:?}"
+        );
     }
     for c in g["ids_split"].as_array().unwrap() {
         let raw = c["raw"].as_str();
@@ -251,9 +259,17 @@ fn cache_paths_match_python() {
         serde_json::from_str(include_str!("golden/appearance_extra_cases.json")).unwrap();
     let p = &g["cache_paths"];
     let home = p["home"].as_str().unwrap();
-    assert_eq!(ac::cache_dir(home), p["cache_dir"].as_str().unwrap(), "CACHE_DIR");
+    assert_eq!(
+        ac::cache_dir(home),
+        p["cache_dir"].as_str().unwrap(),
+        "CACHE_DIR"
+    );
     assert_eq!(ac::db_path(home), p["db_path"].as_str().unwrap(), "DB_PATH");
-    assert_eq!(ac::preview_dir(home), p["preview_dir"].as_str().unwrap(), "PREVIEW_DIR");
+    assert_eq!(
+        ac::preview_dir(home),
+        p["preview_dir"].as_str().unwrap(),
+        "PREVIEW_DIR"
+    );
     // Changing HOME must not "nail" anything to the developer's home.
     assert_eq!(ac::db_path("/tmp/x"), "/tmp/x/.cache/rexon/ocs_cache.db");
 }

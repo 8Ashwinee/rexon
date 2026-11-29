@@ -62,13 +62,41 @@ pub struct SaverDaemon {
 
 /// Screen saver daemons. A daemon not listed here is never closed by Rexon.
 pub const DAEMONS: &[SaverDaemon] = &[
-    SaverDaemon { program: "xscreensaver", name: "XScreenSaver", start: &["xscreensaver", "-no-splash"] },
-    SaverDaemon { program: "mate-screensaver", name: "MATE Screensaver", start: &["mate-screensaver"] },
-    SaverDaemon { program: "xfce4-screensaver", name: "Xfce Screensaver", start: &["xfce4-screensaver"] },
-    SaverDaemon { program: "deepin-screensaver", name: "Deepin Screensaver", start: &[] },
-    SaverDaemon { program: "light-locker", name: "Light Locker", start: &[] },
-    SaverDaemon { program: "gnome-screensaver", name: "GNOME Screensaver", start: &[] },
-    SaverDaemon { program: "budgie-screensaver", name: "Budgie Screensaver", start: &[] },
+    SaverDaemon {
+        program: "xscreensaver",
+        name: "XScreenSaver",
+        start: &["xscreensaver", "-no-splash"],
+    },
+    SaverDaemon {
+        program: "mate-screensaver",
+        name: "MATE Screensaver",
+        start: &["mate-screensaver"],
+    },
+    SaverDaemon {
+        program: "xfce4-screensaver",
+        name: "Xfce Screensaver",
+        start: &["xfce4-screensaver"],
+    },
+    SaverDaemon {
+        program: "deepin-screensaver",
+        name: "Deepin Screensaver",
+        start: &[],
+    },
+    SaverDaemon {
+        program: "light-locker",
+        name: "Light Locker",
+        start: &[],
+    },
+    SaverDaemon {
+        program: "gnome-screensaver",
+        name: "GNOME Screensaver",
+        start: &[],
+    },
+    SaverDaemon {
+        program: "budgie-screensaver",
+        name: "Budgie Screensaver",
+        start: &[],
+    },
 ];
 
 /// The daemon by program name.
@@ -107,23 +135,91 @@ pub struct DesktopSaver {
 }
 
 pub const DESKTOPS: &[DesktopSaver] = &[
-    DesktopSaver { de: "kde", tokens: &["KDE"], native: NativeSaver::BuiltIn },
-    DesktopSaver { de: "gnome", tokens: &["GNOME"], native: NativeSaver::BuiltIn },
-    DesktopSaver { de: "cinnamon-mint", tokens: &["X-Cinnamon"], native: NativeSaver::BuiltIn },
-    DesktopSaver { de: "budgie", tokens: &["Budgie"], native: NativeSaver::Daemon("budgie-screensaver") },
-    DesktopSaver { de: "pantheon", tokens: &["Pantheon"], native: NativeSaver::Daemon("light-locker") },
-    DesktopSaver { de: "deepin", tokens: &["Deepin", "DDE"], native: NativeSaver::Daemon("deepin-screensaver") },
-    DesktopSaver { de: "cosmic", tokens: &["COSMIC"], native: NativeSaver::BuiltIn },
-    DesktopSaver { de: "ukui", tokens: &["UKUI"], native: NativeSaver::BuiltIn },
-    DesktopSaver { de: "mate", tokens: &["MATE"], native: NativeSaver::Daemon("mate-screensaver") },
-    DesktopSaver { de: "xfce", tokens: &["XFCE"], native: NativeSaver::Daemon("xfce4-screensaver") },
-    DesktopSaver { de: "lxqt", tokens: &["LXQt"], native: NativeSaver::Daemon("xscreensaver") },
-    DesktopSaver { de: "hyprland", tokens: &["Hyprland"], native: NativeSaver::PersonsChoice },
-    DesktopSaver { de: "sway", tokens: &["sway"], native: NativeSaver::PersonsChoice },
-    DesktopSaver { de: "niri", tokens: &["niri"], native: NativeSaver::PersonsChoice },
-    DesktopSaver { de: "river", tokens: &["river"], native: NativeSaver::PersonsChoice },
-    DesktopSaver { de: "wayfire", tokens: &["Wayfire"], native: NativeSaver::PersonsChoice },
-    DesktopSaver { de: "labwc", tokens: &["labwc"], native: NativeSaver::PersonsChoice },
+    DesktopSaver {
+        de: "kde",
+        tokens: &["KDE"],
+        native: NativeSaver::BuiltIn,
+    },
+    DesktopSaver {
+        de: "gnome",
+        tokens: &["GNOME"],
+        native: NativeSaver::BuiltIn,
+    },
+    DesktopSaver {
+        de: "cinnamon-mint",
+        tokens: &["X-Cinnamon"],
+        native: NativeSaver::BuiltIn,
+    },
+    DesktopSaver {
+        de: "budgie",
+        tokens: &["Budgie"],
+        native: NativeSaver::Daemon("budgie-screensaver"),
+    },
+    DesktopSaver {
+        de: "pantheon",
+        tokens: &["Pantheon"],
+        native: NativeSaver::Daemon("light-locker"),
+    },
+    DesktopSaver {
+        de: "deepin",
+        tokens: &["Deepin", "DDE"],
+        native: NativeSaver::Daemon("deepin-screensaver"),
+    },
+    DesktopSaver {
+        de: "cosmic",
+        tokens: &["COSMIC"],
+        native: NativeSaver::BuiltIn,
+    },
+    DesktopSaver {
+        de: "ukui",
+        tokens: &["UKUI"],
+        native: NativeSaver::BuiltIn,
+    },
+    DesktopSaver {
+        de: "mate",
+        tokens: &["MATE"],
+        native: NativeSaver::Daemon("mate-screensaver"),
+    },
+    DesktopSaver {
+        de: "xfce",
+        tokens: &["XFCE"],
+        native: NativeSaver::Daemon("xfce4-screensaver"),
+    },
+    DesktopSaver {
+        de: "lxqt",
+        tokens: &["LXQt"],
+        native: NativeSaver::Daemon("xscreensaver"),
+    },
+    DesktopSaver {
+        de: "hyprland",
+        tokens: &["Hyprland"],
+        native: NativeSaver::PersonsChoice,
+    },
+    DesktopSaver {
+        de: "sway",
+        tokens: &["sway"],
+        native: NativeSaver::PersonsChoice,
+    },
+    DesktopSaver {
+        de: "niri",
+        tokens: &["niri"],
+        native: NativeSaver::PersonsChoice,
+    },
+    DesktopSaver {
+        de: "river",
+        tokens: &["river"],
+        native: NativeSaver::PersonsChoice,
+    },
+    DesktopSaver {
+        de: "wayfire",
+        tokens: &["Wayfire"],
+        native: NativeSaver::PersonsChoice,
+    },
+    DesktopSaver {
+        de: "labwc",
+        tokens: &["labwc"],
+        native: NativeSaver::PersonsChoice,
+    },
 ];
 
 /// The desktop by Rexon's identifier.
@@ -146,12 +242,30 @@ pub struct Launcher {
 }
 
 pub const LAUNCHERS: &[Launcher] = &[
-    Launcher { file: "xscreensaver-settings.desktop", daemon: "xscreensaver" },
-    Launcher { file: "xscreensaver.desktop", daemon: "xscreensaver" },
-    Launcher { file: "xscreensaver-demo.desktop", daemon: "xscreensaver" },
-    Launcher { file: "xscreensaver-properties.desktop", daemon: "xscreensaver" },
-    Launcher { file: "mate-screensaver-preferences.desktop", daemon: "mate-screensaver" },
-    Launcher { file: "xfce4-screensaver-preferences.desktop", daemon: "xfce4-screensaver" },
+    Launcher {
+        file: "xscreensaver-settings.desktop",
+        daemon: "xscreensaver",
+    },
+    Launcher {
+        file: "xscreensaver.desktop",
+        daemon: "xscreensaver",
+    },
+    Launcher {
+        file: "xscreensaver-demo.desktop",
+        daemon: "xscreensaver",
+    },
+    Launcher {
+        file: "xscreensaver-properties.desktop",
+        daemon: "xscreensaver",
+    },
+    Launcher {
+        file: "mate-screensaver-preferences.desktop",
+        daemon: "mate-screensaver",
+    },
+    Launcher {
+        file: "xfce4-screensaver-preferences.desktop",
+        daemon: "xfce4-screensaver",
+    },
 ];
 
 /// The line that marks a user copy as made by Rexon.
@@ -181,14 +295,19 @@ pub struct PersonChoice {
 impl PersonChoice {
     /// Whether the entry acts in a desktop with these names.
     pub fn covers(&self, tokens: &[&str]) -> bool {
-        tokens
-            .iter()
-            .any(|t| (self.only.is_empty() || self.only.iter().any(|o| o == t)) && !self.not.iter().any(|n| n == t))
+        tokens.iter().any(|t| {
+            (self.only.is_empty() || self.only.iter().any(|o| o == t))
+                && !self.not.iter().any(|n| n == t)
+        })
     }
 }
 
 fn list_value(v: &str) -> Vec<String> {
-    v.split(';').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
+    v.split(';')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 /// The `[Desktop Entry]` keys as `(key, value)` pairs (localized keys too).
@@ -229,7 +348,11 @@ fn exec_program(exec: &str) -> Option<String> {
 /// about a known screen saver; `None` — it is about something else.
 pub fn parse_autostart(file: &str, text: &str) -> Option<PersonChoice> {
     let keys = entry_keys(text);
-    let get = |k: &str| keys.iter().find(|(key, _)| key == k).map(|(_, v)| v.as_str());
+    let get = |k: &str| {
+        keys.iter()
+            .find(|(key, _)| key == k)
+            .map(|(_, v)| v.as_str())
+    };
     let program = get("Exec")
         .and_then(exec_program)
         .or_else(|| get("TryExec").and_then(exec_program))
@@ -259,19 +382,31 @@ pub fn parse_xfce_lock_command(xml: &str) -> Option<PersonChoice> {
     let value = line.split("value=\"").nth(1)?.split('"').next()?;
     let program = exec_program(value)?;
     // `xscreensaver-command -lock` belongs to xscreensaver.
-    let program = program.strip_suffix("-command").unwrap_or(&program).to_string();
+    let program = program
+        .strip_suffix("-command")
+        .unwrap_or(&program)
+        .to_string();
     daemon(&program)?;
-    Some(PersonChoice { program, only: vec!["XFCE".into()], not: Vec::new(), enabled: true })
+    Some(PersonChoice {
+        program,
+        only: vec!["XFCE".into()],
+        not: Vec::new(),
+        enabled: true,
+    })
 }
 
 /// Whether the person chose `program` in a desktop with these names.
 pub fn chosen_in(choices: &[PersonChoice], program: &str, tokens: &[&str]) -> bool {
-    choices.iter().any(|c| c.enabled && c.program == program && c.covers(tokens))
+    choices
+        .iter()
+        .any(|c| c.enabled && c.program == program && c.covers(tokens))
 }
 
 /// Whether the person turned `program` off in a desktop with these names.
 pub fn disabled_in(choices: &[PersonChoice], program: &str, tokens: &[&str]) -> bool {
-    choices.iter().any(|c| !c.enabled && c.program == program && c.covers(tokens))
+    choices
+        .iter()
+        .any(|c| !c.enabled && c.program == program && c.covers(tokens))
 }
 
 // ============================================================================
@@ -282,7 +417,11 @@ pub fn disabled_in(choices: &[PersonChoice], program: &str, tokens: &[&str]) -> 
 /// `program` must not show: there the desktop has its own saver, it is
 /// installed (a desktop with a separate daemon) and the person did not choose
 /// `program` there. `installed` answers whether a program is on the machine.
-pub fn hidden_tokens(program: &str, installed: &dyn Fn(&str) -> bool, choices: &[PersonChoice]) -> Vec<&'static str> {
+pub fn hidden_tokens(
+    program: &str,
+    installed: &dyn Fn(&str) -> bool,
+    choices: &[PersonChoice],
+) -> Vec<&'static str> {
     let mut out = Vec::new();
     for d in DESKTOPS {
         let own_is_present = match d.native {
@@ -309,13 +448,20 @@ pub fn is_ours(text: &str) -> bool {
 /// away. `None` — the system launcher already does not show there.
 pub fn render_copy(system_text: &str, hidden: &[&str]) -> Option<String> {
     let keys = entry_keys(system_text);
-    let get = |k: &str| keys.iter().find(|(key, _)| key == k).map(|(_, v)| list_value(v));
+    let get = |k: &str| {
+        keys.iter()
+            .find(|(key, _)| key == k)
+            .map(|(_, v)| list_value(v))
+    };
     let only = get("OnlyShowIn");
     let not = get("NotShowIn").unwrap_or_default();
     // The replacement for the visibility lines of `[Desktop Entry]`.
     let visibility: String = match &only {
         Some(only) => {
-            let kept: Vec<&String> = only.iter().filter(|t| !hidden.contains(&t.as_str())).collect();
+            let kept: Vec<&String> = only
+                .iter()
+                .filter(|t| !hidden.contains(&t.as_str()))
+                .collect();
             if kept.len() == only.len() {
                 return None;
             }
@@ -327,7 +473,11 @@ pub fn render_copy(system_text: &str, hidden: &[&str]) -> Option<String> {
             }
         }
         None => {
-            let added: Vec<&str> = hidden.iter().copied().filter(|t| !not.iter().any(|n| n == t)).collect();
+            let added: Vec<&str> = hidden
+                .iter()
+                .copied()
+                .filter(|t| !not.iter().any(|n| n == t))
+                .collect();
             if added.is_empty() {
                 return None;
             }
@@ -359,7 +509,11 @@ pub fn render_copy(system_text: &str, hidden: &[&str]) -> Option<String> {
             if matches!(key, Some("OnlyShowIn" | "NotShowIn")) {
                 continue;
             }
-            if only.as_ref().is_some_and(|_| visibility.starts_with("NoDisplay")) && key == Some("NoDisplay") {
+            if only
+                .as_ref()
+                .is_some_and(|_| visibility.starts_with("NoDisplay"))
+                && key == Some("NoDisplay")
+            {
                 continue;
             }
         }
@@ -413,7 +567,12 @@ pub struct GuardPaths {
 }
 
 impl GuardPaths {
-    pub fn from_env(home: &str, xdg_data_home: &str, xdg_config_home: &str, xdg_data_dirs: &str) -> Self {
+    pub fn from_env(
+        home: &str,
+        xdg_data_home: &str,
+        xdg_config_home: &str,
+        xdg_data_dirs: &str,
+    ) -> Self {
         let abs = |v: &str| Some(v.to_string()).filter(|v| v.starts_with('/'));
         let data = crate::utils::data_home(abs(xdg_data_home).as_deref(), home);
         let config = crate::utils::config_home(abs(xdg_config_home).as_deref(), home);
@@ -423,24 +582,35 @@ impl GuardPaths {
             .map(|d| Path::new(d).join("applications"))
             .collect();
         if system_dirs.is_empty() {
-            system_dirs = vec!["/usr/local/share/applications".into(), "/usr/share/applications".into()];
+            system_dirs = vec![
+                "/usr/local/share/applications".into(),
+                "/usr/share/applications".into(),
+            ];
         }
         GuardPaths {
             system_dirs,
             user_dir: Path::new(&data).join("applications"),
             autostart_dir: Path::new(&config).join("autostart"),
-            xfce_session: Path::new(&config).join("xfce4/xfconf/xfce-perchannel-xml/xfce4-session.xml"),
+            xfce_session: Path::new(&config)
+                .join("xfce4/xfconf/xfce-perchannel-xml/xfce4-session.xml"),
         }
     }
 
     pub fn from_process() -> Self {
         let env = |k: &str| std::env::var(k).unwrap_or_default();
-        GuardPaths::from_env(&env("HOME"), &env("XDG_DATA_HOME"), &env("XDG_CONFIG_HOME"), &env("XDG_DATA_DIRS"))
+        GuardPaths::from_env(
+            &env("HOME"),
+            &env("XDG_DATA_HOME"),
+            &env("XDG_CONFIG_HOME"),
+            &env("XDG_DATA_DIRS"),
+        )
     }
 }
 
 fn read_lossy(path: &Path) -> Option<String> {
-    std::fs::read(path).ok().map(|raw| String::from_utf8_lossy(&raw).into_owned())
+    std::fs::read(path)
+        .ok()
+        .map(|raw| String::from_utf8_lossy(&raw).into_owned())
 }
 
 /// The person's choices from their autostart directory and the XFCE session.
@@ -455,7 +625,9 @@ pub fn read_choices(paths: &GuardPaths) -> Vec<PersonChoice> {
         files.sort();
         for file in files {
             // Our own copies of autostart entries are not the person's choice.
-            let Some(text) = read_lossy(&paths.autostart_dir.join(&file)) else { continue };
+            let Some(text) = read_lossy(&paths.autostart_dir.join(&file)) else {
+                continue;
+            };
             if text.lines().any(|l| l.trim().starts_with("X-Rexon-")) {
                 continue;
             }
@@ -464,7 +636,10 @@ pub fn read_choices(paths: &GuardPaths) -> Vec<PersonChoice> {
             }
         }
     }
-    if let Some(c) = read_lossy(&paths.xfce_session).as_deref().and_then(parse_xfce_lock_command) {
+    if let Some(c) = read_lossy(&paths.xfce_session)
+        .as_deref()
+        .and_then(parse_xfce_lock_command)
+    {
         out.push(c);
     }
     out
@@ -482,7 +657,10 @@ pub fn sync(paths: &GuardPaths, installed: &dyn Fn(&str) -> bool) -> Vec<Result<
     let choices = read_choices(paths);
     let mut out = Vec::new();
     for l in LAUNCHERS {
-        let system = paths.system_dirs.iter().find_map(|d| read_lossy(&d.join(l.file)));
+        let system = paths
+            .system_dirs
+            .iter()
+            .find_map(|d| read_lossy(&d.join(l.file)));
         let user_path = paths.user_dir.join(l.file);
         let user = read_lossy(&user_path);
         let hidden = hidden_tokens(l.daemon, installed, &choices);
@@ -491,10 +669,16 @@ pub fn sync(paths: &GuardPaths, installed: &dyn Fn(&str) -> bool) -> Vec<Result<
             Action::Nothing => Ok(()),
             Action::Write(text) => std::fs::create_dir_all(&paths.user_dir)
                 .map_err(|e| format!("{}: {e}", paths.user_dir.display()))
-                .and_then(|_| crate::utils::atomic_write_str_err(&user_path.to_string_lossy(), text)),
-            Action::Remove => std::fs::remove_file(&user_path).map_err(|e| format!("{}: {e}", user_path.display())),
+                .and_then(|_| {
+                    crate::utils::atomic_write_str_err(&user_path.to_string_lossy(), text)
+                }),
+            Action::Remove => std::fs::remove_file(&user_path)
+                .map_err(|e| format!("{}: {e}", user_path.display())),
         };
-        out.push(done.map(|_| Synced { file: l.file, action }));
+        out.push(done.map(|_| Synced {
+            file: l.file,
+            action,
+        }));
     }
     out
 }
@@ -525,10 +709,21 @@ pub fn sync_live() {
     }
     for r in sync(&paths, &installed_live) {
         match r {
-            Ok(Synced { action: Action::Nothing, .. }) => {}
+            Ok(Synced {
+                action: Action::Nothing,
+                ..
+            }) => {}
             Ok(Synced { file, action }) => {
-                let what = if action == Action::Remove { "removed" } else { "written" };
-                log_info!("screensaver-guard", "launcher copy {what}: {}", paths.user_dir.join(file).display());
+                let what = if action == Action::Remove {
+                    "removed"
+                } else {
+                    "written"
+                };
+                log_info!(
+                    "screensaver-guard",
+                    "launcher copy {what}: {}",
+                    paths.user_dir.join(file).display()
+                );
             }
             Err(e) => log_warn!("screensaver-guard", "launcher copy: {e}"),
         }
@@ -647,8 +842,11 @@ pub fn restore_text(r: &Restore) -> String {
     }
     let mut todo: Vec<String> = Vec::new();
     if !names.is_empty() {
-        // TRANSLATORS: %1 is a screen saver product name.
-        todo.push(trf("Rexon will close %1 in this session only — nothing is uninstalled.", &[&names]));
+        todo.push(trf(
+            // TRANSLATORS: %1 is a screen saver product name.
+            "Rexon will close %1 in this session only — nothing is uninstalled.",
+            &[&names],
+        ));
     }
     if let Some(d) = r.start {
         // TRANSLATORS: %1 is a screen saver product name.
@@ -676,9 +874,14 @@ pub fn running_live(my_session: &str) -> Vec<RunningSaver> {
     }
     // SAFETY: getuid has no preconditions and cannot fail.
     let my_uid = unsafe { libc::getuid() };
-    let Ok(entries) = std::fs::read_dir("/proc") else { return Vec::new() };
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
     let mut out = Vec::new();
-    for pid in entries.flatten().filter_map(|e| e.file_name().to_str()?.parse::<u32>().ok()) {
+    for pid in entries
+        .flatten()
+        .filter_map(|e| e.file_name().to_str()?.parse::<u32>().ok())
+    {
         if let Some(program) = session_saver(pid, my_uid, my_session) {
             out.push(RunningSaver { pid, program });
         }
@@ -697,7 +900,16 @@ fn session_saver(pid: u32, my_uid: u32, my_session: &str) -> Option<String> {
     let environ = std::fs::read(format!("{base}/environ")).ok()?;
     DAEMONS
         .iter()
-        .find(|d| crate::backup::is_session_process(&exe, d.program, meta.uid(), &environ, my_uid, my_session))
+        .find(|d| {
+            crate::backup::is_session_process(
+                &exe,
+                d.program,
+                meta.uid(),
+                &environ,
+                my_uid,
+                my_session,
+            )
+        })
         .map(|d| d.program.to_string())
 }
 
@@ -712,7 +924,10 @@ pub fn survey_live() -> Option<Restore> {
     let session = env("XDG_SESSION_ID");
     let running = running_live(&session);
     let choices = read_choices(&GuardPaths::from_process());
-    let wayland = crate::wallpaper_backend::is_wayland_session(&env("XDG_SESSION_TYPE"), &env("WAYLAND_DISPLAY"));
+    let wayland = crate::wallpaper_backend::is_wayland_session(
+        &env("XDG_SESSION_TYPE"),
+        &env("WAYLAND_DISPLAY"),
+    );
     let found = survey(&SessionFacts {
         de: de.as_deref(),
         wayland,
@@ -722,7 +937,12 @@ pub fn survey_live() -> Option<Restore> {
         choices: &choices,
     });
     if let Some(r) = &found {
-        log_info!("screensaver-guard", "session check: start {:?}, foreign {:?}", r.start.map(|d| d.program), r.stop);
+        log_info!(
+            "screensaver-guard",
+            "session check: start {:?}, foreign {:?}",
+            r.start.map(|d| d.program),
+            r.stop
+        );
     }
     found
 }
@@ -733,9 +953,15 @@ fn spawn_detached(argv: &[&str]) -> bool {
     use std::process::{Command, Stdio};
     let argv: Vec<String> = argv.iter().map(|s| s.to_string()).collect();
     let argv = crate::utils::resolved_argv(&argv, std::env::var("PATH").ok().as_deref());
-    let Some((head, rest)) = argv.split_first() else { return false };
+    let Some((head, rest)) = argv.split_first() else {
+        return false;
+    };
     let mut command = Command::new(head);
-    command.args(rest).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    command
+        .args(rest)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
     // SAFETY: between fork and exec only setsid is called; it is async-signal-safe.
     unsafe {
         command.pre_exec(|| {
@@ -762,28 +988,46 @@ pub fn restore_live(r: &Restore) -> Result<String, String> {
     // SAFETY: getuid has no preconditions and cannot fail.
     let my_uid = unsafe { libc::getuid() };
     for s in &r.stop {
-        if session.is_empty() || session_saver(s.pid, my_uid, &session).as_deref() != Some(s.program.as_str()) {
+        if session.is_empty()
+            || session_saver(s.pid, my_uid, &session).as_deref() != Some(s.program.as_str())
+        {
             continue;
         }
         // SAFETY: a plain signal to one verified PID (never 0 or a group).
         let rc = unsafe { libc::kill(s.pid as libc::pid_t, libc::SIGTERM) };
-        log_info!("screensaver-guard", "closed {} (pid {}): rc {rc}", s.program, s.pid);
+        log_info!(
+            "screensaver-guard",
+            "closed {} (pid {}): rc {rc}",
+            s.program,
+            s.pid
+        );
     }
     let Some(d) = r.start else {
         return Ok(tr("The other screen saver has been closed. The desktop's own screen lock works as before."));
     };
-    // TRANSLATORS: %1 is a screen saver product name.
-    let failed = || trf("Could not start %1. Log out and log in again — the desktop starts it by itself.", &[&d.name]);
+    let failed = || {
+        trf(
+            // TRANSLATORS: %1 is a screen saver product name.
+            "Could not start %1. Log out and log in again — the desktop starts it by itself.",
+            &[&d.name],
+        )
+    };
     if !spawn_detached(d.start) {
         log_warn!("screensaver-guard", "could not start {}", d.program);
         return Err(failed());
     }
     for _ in 0..30 {
         std::thread::sleep(std::time::Duration::from_millis(100));
-        if running_live(&session).iter().any(|x| x.program == d.program) {
+        if running_live(&session)
+            .iter()
+            .any(|x| x.program == d.program)
+        {
             log_info!("screensaver-guard", "started {}", d.program);
-            // TRANSLATORS: %1 is a screen saver product name.
-            return Ok(trf("%1 is running again: the screen will lock by itself as before.", &[&d.name]));
+            return Ok(trf(
+                // TRANSLATORS: %1 is a screen saver product name.
+                "%1 is running again: the screen will lock by itself as before.",
+                &[&d.name],
+            ));
         }
     }
     log_warn!("screensaver-guard", "{} did not come up in 3 s", d.program);
@@ -831,7 +1075,18 @@ mod tests {
     #[test]
     fn xscreensaver_is_hidden_where_it_is_foreign_and_kept_in_lxqt() {
         let h = hidden_tokens("xscreensaver", &all_installed, &[]);
-        for t in ["KDE", "GNOME", "X-Cinnamon", "MATE", "XFCE", "Budgie", "Deepin", "DDE", "COSMIC", "Pantheon"] {
+        for t in [
+            "KDE",
+            "GNOME",
+            "X-Cinnamon",
+            "MATE",
+            "XFCE",
+            "Budgie",
+            "Deepin",
+            "DDE",
+            "COSMIC",
+            "Pantheon",
+        ] {
             assert!(h.contains(&t), "{t}");
         }
         assert!(!h.contains(&"LXQt"));
@@ -852,7 +1107,11 @@ mod tests {
 
     #[test]
     fn persons_autostart_is_a_choice_only_where_it_acts() {
-        let c = parse_autostart("xss.desktop", "[Desktop Entry]\nExec=/usr/bin/xscreensaver -no-splash\nOnlyShowIn=MATE;\n").unwrap();
+        let c = parse_autostart(
+            "xss.desktop",
+            "[Desktop Entry]\nExec=/usr/bin/xscreensaver -no-splash\nOnlyShowIn=MATE;\n",
+        )
+        .unwrap();
         assert!(c.enabled);
         let h = hidden_tokens("xscreensaver", &all_installed, &[c]);
         assert!(!h.contains(&"MATE"));
@@ -861,7 +1120,8 @@ mod tests {
 
     #[test]
     fn disabled_override_is_not_a_choice() {
-        let c = parse_autostart("mate-screensaver.desktop", "[Desktop Entry]\nHidden=true\n").unwrap();
+        let c =
+            parse_autostart("mate-screensaver.desktop", "[Desktop Entry]\nHidden=true\n").unwrap();
         assert_eq!(c.program, "mate-screensaver");
         assert!(!c.enabled);
         assert!(!chosen_in(&[c.clone()], "mate-screensaver", &["MATE"]));
@@ -875,7 +1135,10 @@ mod tests {
         let c = parse_xfce_lock_command(xml).unwrap();
         assert_eq!(c.program, "xscreensaver");
         assert!(!hidden_tokens("xscreensaver", &all_installed, &[c]).contains(&"XFCE"));
-        assert!(parse_xfce_lock_command(r#"<property name="LockCommand" type="string" value="xflock4"/>"#).is_none());
+        assert!(parse_xfce_lock_command(
+            r#"<property name="LockCommand" type="string" value="xflock4"/>"#
+        )
+        .is_none());
     }
 
     #[test]
@@ -902,8 +1165,16 @@ mod tests {
         let sys = "[Desktop Entry]\nExec=mate-screensaver-preferences\nOnlyShowIn=MATE;XFCE;\n";
         let text = render_copy(sys, &["XFCE"]).unwrap();
         assert!(text.contains("OnlyShowIn=MATE;\n") && !text.contains("NotShowIn"));
-        let text = render_copy("[Desktop Entry]\nExec=x\nOnlyShowIn=XFCE;\nNoDisplay=false\n", &["XFCE"]).unwrap();
-        assert!(text.contains("NoDisplay=true\n") && !text.contains("NoDisplay=false") && !text.contains("OnlyShowIn"));
+        let text = render_copy(
+            "[Desktop Entry]\nExec=x\nOnlyShowIn=XFCE;\nNoDisplay=false\n",
+            &["XFCE"],
+        )
+        .unwrap();
+        assert!(
+            text.contains("NoDisplay=true\n")
+                && !text.contains("NoDisplay=false")
+                && !text.contains("OnlyShowIn")
+        );
         assert!(render_copy("[Desktop Entry]\nOnlyShowIn=MATE;\n", &["XFCE"]).is_none());
     }
 
@@ -911,17 +1182,32 @@ mod tests {
     fn decisions_respect_the_persons_file() {
         let hidden = ["MATE"];
         let ours = render_copy(XSS_SETTINGS, &hidden).unwrap();
-        assert_eq!(decide(Some(XSS_SETTINGS), None, &hidden), Action::Write(ours.clone()));
-        assert_eq!(decide(Some(XSS_SETTINGS), Some(&ours), &hidden), Action::Nothing);
+        assert_eq!(
+            decide(Some(XSS_SETTINGS), None, &hidden),
+            Action::Write(ours.clone())
+        );
+        assert_eq!(
+            decide(Some(XSS_SETTINGS), Some(&ours), &hidden),
+            Action::Nothing
+        );
         // A person's own copy is never touched.
-        assert_eq!(decide(Some(XSS_SETTINGS), Some("[Desktop Entry]\nExec=mine\n"), &hidden), Action::Nothing);
+        assert_eq!(
+            decide(
+                Some(XSS_SETTINGS),
+                Some("[Desktop Entry]\nExec=mine\n"),
+                &hidden
+            ),
+            Action::Nothing
+        );
         // The package is gone, or there is nothing left to hide: our copy goes.
         assert_eq!(decide(None, Some(&ours), &hidden), Action::Remove);
         assert_eq!(decide(Some(XSS_SETTINGS), Some(&ours), &[]), Action::Remove);
         assert_eq!(decide(None, None, &hidden), Action::Nothing);
         // The system file changed: the copy follows it.
         let newer = XSS_SETTINGS.replace("Type=Application", "Type=Application\nIcon=new");
-        assert!(matches!(decide(Some(&newer), Some(&ours), &hidden), Action::Write(t) if t.contains("Icon=new")));
+        assert!(
+            matches!(decide(Some(&newer), Some(&ours), &hidden), Action::Write(t) if t.contains("Icon=new"))
+        );
     }
 
     fn scratch(tag: &str) -> PathBuf {
@@ -945,39 +1231,79 @@ mod tests {
         let root = scratch("sync");
         let p = paths_in(&root);
         std::fs::create_dir_all(&p.system_dirs[0]).unwrap();
-        std::fs::write(p.system_dirs[0].join("xscreensaver-settings.desktop"), XSS_SETTINGS).unwrap();
+        std::fs::write(
+            p.system_dirs[0].join("xscreensaver-settings.desktop"),
+            XSS_SETTINGS,
+        )
+        .unwrap();
         std::fs::write(p.system_dirs[0].join("xscreensaver.desktop"), XSS_DAEMON).unwrap();
         // The person's own copy of the daemon launcher.
         std::fs::create_dir_all(&p.user_dir).unwrap();
-        std::fs::write(p.user_dir.join("xscreensaver.desktop"), "[Desktop Entry]\nExec=xscreensaver\n").unwrap();
+        std::fs::write(
+            p.user_dir.join("xscreensaver.desktop"),
+            "[Desktop Entry]\nExec=xscreensaver\n",
+        )
+        .unwrap();
 
         let done = sync(&p, &all_installed);
         assert!(done.iter().all(Result::is_ok));
-        let copy = std::fs::read_to_string(p.user_dir.join("xscreensaver-settings.desktop")).unwrap();
+        let copy =
+            std::fs::read_to_string(p.user_dir.join("xscreensaver-settings.desktop")).unwrap();
         assert!(is_ours(&copy) && copy.contains("MATE;"));
-        assert_eq!(std::fs::read_to_string(p.user_dir.join("xscreensaver.desktop")).unwrap(), "[Desktop Entry]\nExec=xscreensaver\n");
+        assert_eq!(
+            std::fs::read_to_string(p.user_dir.join("xscreensaver.desktop")).unwrap(),
+            "[Desktop Entry]\nExec=xscreensaver\n"
+        );
         // A second run changes nothing.
-        assert!(sync(&p, &all_installed).iter().all(|r| matches!(r, Ok(Synced { action: Action::Nothing, .. }))));
+        assert!(sync(&p, &all_installed).iter().all(|r| matches!(
+            r,
+            Ok(Synced {
+                action: Action::Nothing,
+                ..
+            })
+        )));
 
         // The person chose xscreensaver everywhere through their autostart.
         std::fs::create_dir_all(&p.autostart_dir).unwrap();
-        std::fs::write(p.autostart_dir.join("xss.desktop"), "[Desktop Entry]\nExec=xscreensaver -no-splash\n").unwrap();
+        std::fs::write(
+            p.autostart_dir.join("xss.desktop"),
+            "[Desktop Entry]\nExec=xscreensaver -no-splash\n",
+        )
+        .unwrap();
         sync(&p, &all_installed);
         assert!(!p.user_dir.join("xscreensaver-settings.desktop").exists());
 
         std::fs::remove_file(p.autostart_dir.join("xss.desktop")).unwrap();
         sync(&p, &all_installed);
-        assert_eq!(release(&p.user_dir), vec![p.user_dir.join("xscreensaver-settings.desktop")]);
+        assert_eq!(
+            release(&p.user_dir),
+            vec![p.user_dir.join("xscreensaver-settings.desktop")]
+        );
         assert!(p.user_dir.join("xscreensaver.desktop").exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 
     fn run(pid: u32, program: &str) -> RunningSaver {
-        RunningSaver { pid, program: program.into() }
+        RunningSaver {
+            pid,
+            program: program.into(),
+        }
     }
 
-    fn facts<'a>(de: &'a str, running: &'a [RunningSaver], choices: &'a [PersonChoice], installed: &'a dyn Fn(&str) -> bool) -> SessionFacts<'a> {
-        SessionFacts { de: Some(de), wayland: false, session_known: true, running, installed, choices }
+    fn facts<'a>(
+        de: &'a str,
+        running: &'a [RunningSaver],
+        choices: &'a [PersonChoice],
+        installed: &'a dyn Fn(&str) -> bool,
+    ) -> SessionFacts<'a> {
+        SessionFacts {
+            de: Some(de),
+            wayland: false,
+            session_known: true,
+            running,
+            installed,
+            choices,
+        }
     }
 
     #[test]
@@ -985,7 +1311,13 @@ mod tests {
         let r = survey(&facts("mate", &[], &[], &all_installed)).unwrap();
         assert_eq!(r.start.map(|d| d.program), Some("mate-screensaver"));
         assert!(r.stop.is_empty());
-        assert!(survey(&facts("mate", &[run(5, "mate-screensaver")], &[], &all_installed)).is_none());
+        assert!(survey(&facts(
+            "mate",
+            &[run(5, "mate-screensaver")],
+            &[],
+            &all_installed
+        ))
+        .is_none());
     }
 
     #[test]
@@ -994,16 +1326,35 @@ mod tests {
         let r = survey(&facts("mate", &running, &[], &all_installed)).unwrap();
         assert_eq!(r.stop, vec![run(9, "xscreensaver")]);
         assert!(r.start.is_none());
-        let chosen = [parse_autostart("x.desktop", "[Desktop Entry]\nExec=xscreensaver\n").unwrap()];
+        let chosen =
+            [parse_autostart("x.desktop", "[Desktop Entry]\nExec=xscreensaver\n").unwrap()];
         assert!(survey(&facts("mate", &running, &chosen, &all_installed)).is_none());
         // KDE has a built-in locker: any daemon is foreign, nothing to start.
-        let r = survey(&facts("kde", &[run(9, "xscreensaver")], &[], &all_installed)).unwrap();
+        let r = survey(&facts(
+            "kde",
+            &[run(9, "xscreensaver")],
+            &[],
+            &all_installed,
+        ))
+        .unwrap();
         assert!(r.start.is_none() && r.stop.len() == 1);
         // Deepin's own daemon is not foreign there, and Rexon does not start it.
-        assert!(survey(&facts("deepin", &[run(4, "deepin-screensaver")], &[], &all_installed)).is_none());
+        assert!(survey(&facts(
+            "deepin",
+            &[run(4, "deepin-screensaver")],
+            &[],
+            &all_installed
+        ))
+        .is_none());
         assert!(survey(&facts("deepin", &[], &[], &all_installed)).is_none());
         // LXQt: xscreensaver is its own.
-        assert!(survey(&facts("lxqt", &[run(9, "xscreensaver")], &[], &all_installed)).is_none());
+        assert!(survey(&facts(
+            "lxqt",
+            &[run(9, "xscreensaver")],
+            &[],
+            &all_installed
+        ))
+        .is_none());
     }
 
     #[test]
@@ -1013,9 +1364,17 @@ mod tests {
         let mut f = facts("mate", &[], &[], &all_installed);
         f.session_known = false;
         assert!(survey(&f).is_none());
-        assert!(survey(&facts("sway", &[run(1, "xscreensaver")], &[], &all_installed)).is_none());
+        assert!(survey(&facts(
+            "sway",
+            &[run(1, "xscreensaver")],
+            &[],
+            &all_installed
+        ))
+        .is_none());
         assert!(survey(&facts("mate", &[], &[], &none_installed)).is_none());
-        let off = [parse_autostart("mate-screensaver.desktop", "[Desktop Entry]\nHidden=true\n").unwrap()];
+        let off = [
+            parse_autostart("mate-screensaver.desktop", "[Desktop Entry]\nHidden=true\n").unwrap(),
+        ];
         assert!(survey(&facts("mate", &[], &off, &all_installed)).is_none());
         let mut f = facts("mate", &[], &[], &all_installed);
         f.wayland = true;
@@ -1027,7 +1386,10 @@ mod tests {
 
     #[test]
     fn restore_text_says_what_and_why() {
-        let r = Restore { start: daemon("mate-screensaver"), stop: vec![run(9, "xscreensaver"), run(10, "xscreensaver")] };
+        let r = Restore {
+            start: daemon("mate-screensaver"),
+            stop: vec![run(9, "xscreensaver"), run(10, "xscreensaver")],
+        };
         let t = restore_text(&r);
         assert!(t.contains("MATE Screensaver") && t.matches("XScreenSaver").count() == 2);
     }

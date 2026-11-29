@@ -122,15 +122,25 @@ pub fn validate_v4_manifest(meta: &Value) -> (bool, String) {
 
     // format_version
     let fv = field(meta, "format_version");
-    let fv_ok = fv.as_i64() == Some(V4_FORMAT_VERSION) || fv.as_f64() == Some(V4_FORMAT_VERSION as f64);
+    let fv_ok =
+        fv.as_i64() == Some(V4_FORMAT_VERSION) || fv.as_f64() == Some(V4_FORMAT_VERSION as f64);
     if !fv_ok {
-        return (false, trf("format_version=%1, expected %2", &[&py_repr(fv), &V4_FORMAT_VERSION]));
+        return (
+            false,
+            trf(
+                "format_version=%1, expected %2",
+                &[&py_repr(fv), &V4_FORMAT_VERSION],
+            ),
+        );
     }
 
     // type
     let t = field(meta, "type");
     if t.as_str() != Some(V4_TYPE) {
-        return (false, trf("type=%1, expected '%2'", &[&py_repr(t), &V4_TYPE]));
+        return (
+            false,
+            trf("type=%1, expected '%2'", &[&py_repr(t), &V4_TYPE]),
+        );
     }
 
     // title
@@ -150,12 +160,21 @@ pub fn validate_v4_manifest(meta: &Value) -> (bool, String) {
                 false,
                 trf(
                     "videos: unsupported resolution %1 (allowed: %2)",
-                    &[&py_repr(&Value::String(res.clone())), &ALLOWED_RESOLUTIONS_REPR],
+                    &[
+                        &py_repr(&Value::String(res.clone())),
+                        &ALLOWED_RESOLUTIONS_REPR,
+                    ],
                 ),
             );
         }
         if !is_nonempty_str(path) {
-            return (false, trf("videos[%1] must be a non-empty path string", &[&py_repr(&Value::String(res.clone()))]));
+            return (
+                false,
+                trf(
+                    "videos[%1] must be a non-empty path string",
+                    &[&py_repr(&Value::String(res.clone()))],
+                ),
+            );
         }
     }
 
@@ -164,7 +183,12 @@ pub fn validate_v4_manifest(meta: &Value) -> (bool, String) {
     let audio = match meta.get("audio_tracks") {
         None | Some(Value::Null) => &empty,
         Some(Value::Object(m)) => m,
-        Some(_) => return (false, tr("audio_tracks must be a dictionary (or be absent)")),
+        Some(_) => {
+            return (
+                false,
+                tr("audio_tracks must be a dictionary (or be absent)"),
+            )
+        }
     };
     for (lang, path) in audio {
         if !is_locale_code(&Value::String(lang.clone())) {
@@ -177,7 +201,13 @@ pub fn validate_v4_manifest(meta: &Value) -> (bool, String) {
             );
         }
         if !is_nonempty_str(path) {
-            return (false, trf("audio_tracks[%1] must be a non-empty path string", &[&py_repr(&Value::String(lang.clone()))]));
+            return (
+                false,
+                trf(
+                    "audio_tracks[%1] must be a non-empty path string",
+                    &[&py_repr(&Value::String(lang.clone()))],
+                ),
+            );
         }
     }
 
@@ -189,14 +219,26 @@ pub fn validate_v4_manifest(meta: &Value) -> (bool, String) {
     // default_locale
     let dl = field(meta, "default_locale");
     if !is_locale_code(dl) {
-        return (false, trf("default_locale=%1, expected ISO 639-1 (lower case, 2 characters)", &[&py_repr(dl)]));
+        return (
+            false,
+            trf(
+                "default_locale=%1, expected ISO 639-1 (lower case, 2 characters)",
+                &[&py_repr(dl)],
+            ),
+        );
     }
 
     // Optional fields — type checks if they are present.
     if let Some(vol) = meta.get("audio_volume_default") {
         let ok = vol.as_i64().is_some_and(|n| (0..=100).contains(&n));
         if !ok {
-            return (false, trf("audio_volume_default=%1, expected an int 0..100", &[&py_repr(vol)]));
+            return (
+                false,
+                trf(
+                    "audio_volume_default=%1, expected an int 0..100",
+                    &[&py_repr(vol)],
+                ),
+            );
         }
     }
     if let Some(l) = meta.get("loop") {
@@ -230,7 +272,10 @@ pub enum ParseError {
 impl std::fmt::Display for ParseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ParseError::NotFound(m) | ParseError::BadZip(m) | ParseError::NoManifest(m) | ParseError::BadJson(m) => {
+            ParseError::NotFound(m)
+            | ParseError::BadZip(m)
+            | ParseError::NoManifest(m)
+            | ParseError::BadJson(m) => {
                 write!(f, "{m}")
             }
         }
@@ -259,7 +304,10 @@ pub fn parse_v4_manifest(zip_path: &Path) -> Result<Value, ParseError> {
 /// with its `msg`/`pos` could not be reproduced.
 pub fn read_manifest_text(zip_path: &Path) -> Result<String, ParseError> {
     if !zip_path.is_file() {
-        return Err(ParseError::NotFound(trf("Archive not found: %1", &[&zip_path.display()])));
+        return Err(ParseError::NotFound(trf(
+            "Archive not found: %1",
+            &[&zip_path.display()],
+        )));
     }
     let file = std::fs::File::open(zip_path).map_err(|e| ParseError::BadZip(e.to_string()))?;
     // Texts from the `zip` crate ("invalid Zip archive: Could not find EOCD") reach
@@ -269,15 +317,24 @@ pub fn read_manifest_text(zip_path: &Path) -> Result<String, ParseError> {
     let mut archive =
         zip::ZipArchive::new(file).map_err(|e| ParseError::BadZip(zip_error_text(&e)))?;
 
-    let name = zip_path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = zip_path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let mut entry = match archive.by_name("manifest.json") {
         Ok(e) => e,
-        Err(_) => return Err(ParseError::NoManifest(trf("manifest.json is missing from the archive %1", &[&name]))),
+        Err(_) => {
+            return Err(ParseError::NoManifest(trf(
+                "manifest.json is missing from the archive %1",
+                &[&name],
+            )))
+        }
     };
     let mut bytes = Vec::new();
     entry.read_to_end(&mut bytes).map_err(|e| {
         // A broken payload with an intact entry directory — "Bad CRC-32…".
-        if e.kind() == std::io::ErrorKind::InvalidData && e.to_string().contains("Invalid checksum") {
+        if e.kind() == std::io::ErrorKind::InvalidData && e.to_string().contains("Invalid checksum")
+        {
             ParseError::BadZip("Bad CRC-32 for file 'manifest.json'".to_string())
         } else {
             ParseError::BadZip(e.to_string())

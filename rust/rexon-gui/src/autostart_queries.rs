@@ -87,8 +87,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut AutostartGetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut AutostartGetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut AutostartGetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -112,8 +116,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut AutostartSetQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut AutostartSetQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut AutostartSetQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "enabledChanged"]
@@ -158,15 +166,13 @@ pub mod qobject {
         fn reload(self: Pin<&mut AutostartGetQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut AutostartGetQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut AutostartGetQuery>, token: i64, frame: &QByteArray);
 
         #[qinvokable]
         fn reload(self: Pin<&mut AutostartSetQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut AutostartSetQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut AutostartSetQuery>, token: i64, frame: &QByteArray);
     }
 
     // The state is read already in the constructor: the vendored page calls
@@ -180,8 +186,9 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::{QByteArray, QString};
 
 use rexon_core::we_client;
-use rexon_core::we_query::{self, QuerySignal, QueryState, STATUS_ERROR, STATUS_FINISHED,
-                           STATUS_QUERYING};
+use rexon_core::we_query::{
+    self, QuerySignal, QueryState, STATUS_ERROR, STATUS_FINISHED, STATUS_QUERYING,
+};
 
 use crate::impl_query_base;
 use crate::we_env;
@@ -361,7 +368,10 @@ pub fn refresh_autostart_unit() -> bool {
                 return false;
             }
             if binary == written {
-                rexon_core::log_info!("we", "юнит автозапуска {unit_path} переписан по новому образцу");
+                rexon_core::log_info!(
+                    "we",
+                    "юнит автозапуска {unit_path} переписан по новому образцу"
+                );
             } else {
                 rexon_core::log_info!(
                     "we",
@@ -443,7 +453,11 @@ pub fn autostart_enabled_on<H: AutostartHost + ?Sized>(host: &mut H) -> bool {
     // neither XDG entries nor `graphical-session.target`.
     match host.compositor_env() {
         Some(env) if on => {
-            let text = if unit_on { None } else { std::fs::read_to_string(&desktop).ok() };
+            let text = if unit_on {
+                None
+            } else {
+                std::fs::read_to_string(&desktop).ok()
+            };
             let mut fallback = || host.session_runs_it(unit_on);
             ca::works_in_current_session(&env, ca::ID_ENGINE, text.as_deref(), &mut fallback)
         }
@@ -503,7 +517,10 @@ pub fn set_autostart_on<H: AutostartHost + ?Sized>(host: &mut H, enabled: bool) 
             message,
         } => {
             if let Err(e) = write_file(&unit_path, &unit_content) {
-                return (false, we_client::set_autostart_error_message(&e.to_string()));
+                return (
+                    false,
+                    we_client::set_autostart_error_message(&e.to_string()),
+                );
             }
             host.run(&daemon_reload_argv);
             match host.run(&enable_argv) {
@@ -529,7 +546,9 @@ pub fn set_autostart_on<H: AutostartHost + ?Sized>(host: &mut H, enabled: bool) 
                 }
                 None => (
                     false,
-                    we_client::set_autostart_error_message(&rexon_core::i18n::tr("systemctl did not start")),
+                    we_client::set_autostart_error_message(&rexon_core::i18n::tr(
+                        "systemctl did not start",
+                    )),
                 ),
             }
         }
@@ -551,7 +570,10 @@ pub fn set_autostart_on<H: AutostartHost + ?Sized>(host: &mut H, enabled: bool) 
                     Some(msg) => (false, msg),
                     None => (true, message),
                 },
-                Err(e) => (false, we_client::set_autostart_error_message(&e.to_string())),
+                Err(e) => (
+                    false,
+                    we_client::set_autostart_error_message(&e.to_string()),
+                ),
             }
         }
     }
@@ -604,7 +626,8 @@ impl qobject::AutostartGetQuery {
         let mut signals = Vec::new();
         let mut rust = self.rust_mut();
         we_query::assign(&mut rust.enabled, state.enabled, "enabled", &mut signals);
-        if rust.supported != state.supported || rust.unavailable_reason != state.unavailable_reason {
+        if rust.supported != state.supported || rust.unavailable_reason != state.unavailable_reason
+        {
             rust.supported = state.supported;
             rust.unavailable_reason = state.unavailable_reason;
             signals.push(QuerySignal::Property("availability"));
@@ -749,7 +772,10 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&root_dir);
         std::fs::create_dir_all(&root_dir).unwrap();
-        let binary_file = root_dir.join("waywallen.AppImage").to_string_lossy().into_owned();
+        let binary_file = root_dir
+            .join("waywallen.AppImage")
+            .to_string_lossy()
+            .into_owned();
         let mut host = FakeHost {
             root_dir: root_dir.clone(),
             systemd,
@@ -764,11 +790,21 @@ mod tests {
 
         let (ok, message_text) = set_autostart_on(&mut host, true);
         assert!(ok, "включение обязано пройти: {message_text}");
-        assert!(autostart_enabled_on(&mut host), "включённый автозапуск обязан читаться");
+        assert!(
+            autostart_enabled_on(&mut host),
+            "включённый автозапуск обязан читаться"
+        );
 
-        let (was_written, second) = if systemd { (&unit_file, &desktop_entry) } else { (&desktop_entry, &unit_file) };
+        let (was_written, second) = if systemd {
+            (&unit_file, &desktop_entry)
+        } else {
+            (&desktop_entry, &unit_file)
+        };
         let body = std::fs::read_to_string(was_written).expect("включение ничего не записало");
-        assert!(body.contains(&binary_file), "в файл ушёл не тот бинарь: {body}");
+        assert!(
+            body.contains(&binary_file),
+            "в файл ушёл не тот бинарь: {body}"
+        );
         assert!(body.contains("--no-ui --no-tray"), "{body}");
         assert!(
             !std::path::Path::new(second).exists(),
@@ -779,24 +815,33 @@ mod tests {
         assert!(ok);
         assert_eq!(message_text, rexon_core::i18n::tr("Autostart disabled"));
         for p in [&unit_file, &desktop_entry] {
-            assert!(!std::path::Path::new(p).exists(), "после выключения остался {p}");
+            assert!(
+                !std::path::Path::new(p).exists(),
+                "после выключения остался {p}"
+            );
         }
         // Disabling again is idempotent.
         assert!(set_autostart_on(&mut host, false).0);
 
         if systemd {
-            let argv: Vec<String> =
-                host.calls.iter().map(|c| c.join(" ")).collect();
+            let argv: Vec<String> = host.calls.iter().map(|c| c.join(" ")).collect();
             assert!(
-                argv.contains(&"systemctl --user enable rexon-wallpaper-engine.service".to_string()),
+                argv.contains(
+                    &"systemctl --user enable rexon-wallpaper-engine.service".to_string()
+                ),
                 "{argv:?}"
             );
             assert!(
-                argv.contains(&"systemctl --user disable rexon-wallpaper-engine.service".to_string()),
+                argv.contains(
+                    &"systemctl --user disable rexon-wallpaper-engine.service".to_string()
+                ),
                 "{argv:?}"
             );
         } else {
-            assert!(host.calls.is_empty(), "без systemd процессов быть не должно");
+            assert!(
+                host.calls.is_empty(),
+                "без systemd процессов быть не должно"
+            );
         }
 
         let _ = std::fs::remove_dir_all(&root_dir);
@@ -824,13 +869,20 @@ mod tests {
             };
 
             let before = autostart_state_on(&mut host);
-            assert!(before.supported, "движок есть — переключатель обязан быть живым");
+            assert!(
+                before.supported,
+                "движок есть — переключатель обязан быть живым"
+            );
             assert_eq!(before.unavailable_reason, "");
             // FakeHost answers "enabled" to is-enabled, so without systemd the enabled
             // state is decided only by the XDG file — which does not exist yet.
             assert_eq!(before.enabled, systemd);
             for call in &host.calls {
-                assert_eq!(call, &we_client::autostart_is_enabled_argv(), "лишний вызов {call:?}");
+                assert_eq!(
+                    call,
+                    &we_client::autostart_is_enabled_argv(),
+                    "лишний вызов {call:?}"
+                );
             }
 
             // After enabling, reading sees it at once — without the daemon.
@@ -862,12 +914,15 @@ mod tests {
             // The translation itself is compared by the core (`we_client_parity`);
             // what matters here is that the reason is the same translatable string,
             // not emptiness.
-            assert_eq!(state, AutostartState {
-                // FakeHost always answers "enabled" to is-enabled.
-                enabled: systemd,
-                supported: false,
-                unavailable_reason: we_client::autostart_availability(None).1,
-            });
+            assert_eq!(
+                state,
+                AutostartState {
+                    // FakeHost always answers "enabled" to is-enabled.
+                    enabled: systemd,
+                    supported: false,
+                    unavailable_reason: we_client::autostart_availability(None).1,
+                }
+            );
             assert!(!state.unavailable_reason.is_empty());
             let _ = std::fs::remove_dir_all(&root);
         }
@@ -891,17 +946,13 @@ mod tests {
         if !systemd_available() {
             return; // without systemd there is nothing to refresh
         }
-        let root_dir = std::env::temp_dir().join(format!(
-            "rexon-autostart-refresh-{}",
-            std::process::id()
-        ));
+        let root_dir =
+            std::env::temp_dir().join(format!("rexon-autostart-refresh-{}", std::process::id()));
         let previous = std::env::var("XDG_CONFIG_HOME").ok();
         std::env::set_var("XDG_CONFIG_HOME", &root_dir);
 
-        let entry_path = we_client::autostart_unit_path(
-            Some(root_dir.to_str().unwrap()),
-            &we_env::home(),
-        );
+        let entry_path =
+            we_client::autostart_unit_path(Some(root_dir.to_str().unwrap()), &we_env::home());
         let binary_path = root_dir.join("waywallen.AppImage");
         std::fs::create_dir_all(&root_dir).unwrap();
         std::fs::write(&binary_path, "#!/bin/sh\n").unwrap();
@@ -930,7 +981,10 @@ mod tests {
             .collect();
         write_file(&entry_path, &old_unit).unwrap();
 
-        assert!(refresh_autostart_unit(), "юнит прежнего образца обязан переписаться");
+        assert!(
+            refresh_autostart_unit(),
+            "юнит прежнего образца обязан переписаться"
+        );
         assert_eq!(std::fs::read_to_string(&entry_path).unwrap(), fresh);
         // A repeated pass does nothing.
         assert!(!refresh_autostart_unit());

@@ -3,8 +3,8 @@
 
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use rexon_swf::{MmapSpec, MmapWriter};
 
@@ -53,12 +53,37 @@ fn fresh_files_mode_and_initial_state() {
     let old = std::fs::File::open(&s.frame_path).unwrap();
     let w = MmapWriter::create(&s).unwrap();
     let meta = std::fs::metadata(&s.frame_path).unwrap();
-    assert_eq!(meta.len(), 0, "до первого кадра файл нулевой длины — расширение держит свой чёрный фон");
+    assert_eq!(
+        meta.len(),
+        0,
+        "до первого кадра файл нулевой длины — расширение держит свой чёрный фон"
+    );
     assert_eq!(meta.permissions().mode() & 0o777, 0o600);
-    assert_eq!(std::fs::metadata(s.generation_path.as_ref().unwrap()).unwrap().permissions().mode() & 0o777, 0o600);
-    assert_eq!(std::fs::read(s.generation_path.as_ref().unwrap()).unwrap(), 0u64.to_le_bytes());
-    assert_eq!(old.metadata().unwrap().nlink(), 0, "прежний inode отцеплён: старый хост пишет мимо экрана");
-    assert_eq!(read_whole_frame(&s.frame_path, s.generation_path.as_ref().unwrap(), w.frame_len()), None);
+    assert_eq!(
+        std::fs::metadata(s.generation_path.as_ref().unwrap())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o600
+    );
+    assert_eq!(
+        std::fs::read(s.generation_path.as_ref().unwrap()).unwrap(),
+        0u64.to_le_bytes()
+    );
+    assert_eq!(
+        old.metadata().unwrap().nlink(),
+        0,
+        "прежний inode отцеплён: старый хост пишет мимо экрана"
+    );
+    assert_eq!(
+        read_whole_frame(
+            &s.frame_path,
+            s.generation_path.as_ref().unwrap(),
+            w.frame_len()
+        ),
+        None
+    );
     std::fs::remove_dir_all(d).unwrap();
 }
 
@@ -69,7 +94,10 @@ fn write_frame_bumps_generation_by_two() {
     let g = s.generation_path.clone().unwrap();
     let mut w = MmapWriter::create(&s).unwrap();
     let frame: Vec<u8> = (0..24).collect();
-    assert!(w.write_frame(&frame[..23]).is_err(), "неверная длина — ошибка, не panic");
+    assert!(
+        w.write_frame(&frame[..23]).is_err(),
+        "неверная длина — ошибка, не panic"
+    );
     assert_eq!(w.generation(), 0, "после отказа по длине счётчик не тронут");
     w.write_frame(&frame).unwrap();
     assert_eq!(w.generation(), 2);
@@ -88,7 +116,10 @@ fn without_generation_file() {
     w.write_frame(&[1u8; 16]).unwrap();
     assert!(!d.join("rexon-wp-frame.rgba.gen").exists());
     // a reader without a counter behaves like the old extension
-    assert_eq!(read_whole_frame(&s.frame_path, &d.join("rexon-wp-frame.rgba.gen"), 16).unwrap(), vec![1u8; 16]);
+    assert_eq!(
+        read_whole_frame(&s.frame_path, &d.join("rexon-wp-frame.rgba.gen"), 16).unwrap(),
+        vec![1u8; 16]
+    );
     std::fs::remove_dir_all(d).unwrap();
 }
 
@@ -105,7 +136,8 @@ fn concurrent_reader_never_sees_torn_frame() {
     let (frame, gen_path) = (s.frame_path.clone(), s.generation_path.clone().unwrap());
     let stop2 = stop.clone();
     let reader = std::thread::spawn(move || {
-        let (mut accepted, mut skipped, mut torn, mut raw_torn, mut raw_reads) = (0u32, 0u32, 0u32, 0u32, 0u32);
+        let (mut accepted, mut skipped, mut torn, mut raw_torn, mut raw_reads) =
+            (0u32, 0u32, 0u32, 0u32, 0u32);
         while !stop2.load(Ordering::Relaxed) {
             match read_whole_frame(&frame, &gen_path, len) {
                 Some(data) => {
@@ -134,7 +166,9 @@ fn concurrent_reader_never_sees_torn_frame() {
     }
     stop.store(true, Ordering::Relaxed);
     let (accepted, skipped, torn, raw_reads, raw_torn) = reader.join().unwrap();
-    println!("seqlock reader: accepted {accepted}, skipped {skipped}, torn {torn}; plain reader: {raw_reads} reads, {raw_torn} torn");
+    println!(
+        "seqlock reader: accepted {accepted}, skipped {skipped}, torn {torn}; plain reader: {raw_reads} reads, {raw_torn} torn"
+    );
     assert_eq!(torn, 0, "кадр, принятый по счётчику, всегда целый");
     assert!(accepted > 0, "читатель хоть что-то принял");
     assert_eq!(writer.generation(), 600);

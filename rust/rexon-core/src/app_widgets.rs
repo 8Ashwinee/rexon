@@ -57,7 +57,8 @@
 use serde::Serialize;
 
 use crate::animations::{
-    argv, de_label, gsettings_get, gsettings_set, run_steps, xfconf_get, xfconf_set, LookCtx, LookIo, LookStep,
+    argv, de_label, gsettings_get, gsettings_set, run_steps, xfconf_get, xfconf_set, LookCtx,
+    LookIo, LookStep,
 };
 use crate::i18n::{n_, tr, trf};
 use crate::shell_palette::{ini_apply, ini_get, IniEdit};
@@ -73,14 +74,59 @@ pub enum Toolbar {
 
 /// id for the page, KDE key, GTK name, Qt number, LXQt name, label.
 const TOOLBAR: &[(Toolbar, &str, &str, &str, &str, &str, &str)] = &[
-    (Toolbar::IconsOnly, "icons", "NoText", "icons", "0", "ToolButtonIconOnly", n_("Icons only")),
-    (Toolbar::TextOnly, "text", "TextOnly", "text", "1", "ToolButtonTextOnly", n_("Text only")),
-    (Toolbar::TextBeside, "beside", "TextBesideIcon", "both-horiz", "2", "ToolButtonTextBesideIcon", n_("Text beside icons")),
-    (Toolbar::TextUnder, "under", "TextUnderIcon", "both", "3", "ToolButtonTextUnderIcon", n_("Text below icons")),
+    (
+        Toolbar::IconsOnly,
+        "icons",
+        "NoText",
+        "icons",
+        "0",
+        "ToolButtonIconOnly",
+        n_("Icons only"),
+    ),
+    (
+        Toolbar::TextOnly,
+        "text",
+        "TextOnly",
+        "text",
+        "1",
+        "ToolButtonTextOnly",
+        n_("Text only"),
+    ),
+    (
+        Toolbar::TextBeside,
+        "beside",
+        "TextBesideIcon",
+        "both-horiz",
+        "2",
+        "ToolButtonTextBesideIcon",
+        n_("Text beside icons"),
+    ),
+    (
+        Toolbar::TextUnder,
+        "under",
+        "TextUnderIcon",
+        "both",
+        "3",
+        "ToolButtonTextUnderIcon",
+        n_("Text below icons"),
+    ),
 ];
 
-fn row(t: Toolbar) -> &'static (Toolbar, &'static str, &'static str, &'static str, &'static str, &'static str, &'static str) {
-    TOOLBAR.iter().find(|r| r.0 == t).expect("все виды в таблице")
+fn row(
+    t: Toolbar,
+) -> &'static (
+    Toolbar,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+) {
+    TOOLBAR
+        .iter()
+        .find(|r| r.0 == t)
+        .expect("все виды в таблице")
 }
 
 impl Toolbar {
@@ -109,7 +155,10 @@ impl Toolbar {
     /// number — `settings.ini` accepts all three.
     pub fn from_gtk(v: &str) -> Option<Toolbar> {
         let v = v.trim().trim_matches('\'').to_ascii_lowercase();
-        let v = v.strip_prefix("gtk_toolbar_").unwrap_or(&v).replace('_', "-");
+        let v = v
+            .strip_prefix("gtk_toolbar_")
+            .unwrap_or(&v)
+            .replace('_', "-");
         match v.as_str() {
             "icons" | "0" => Some(Toolbar::IconsOnly),
             "both" | "2" => Some(Toolbar::TextUnder),
@@ -139,8 +188,12 @@ pub struct Widgets {
 }
 
 /// KDE defaults (`stylesettings.kcfg`).
-pub const KDE_DEFAULTS: Widgets =
-    Widgets { menu_icons: true, button_icons: true, toolbar: Toolbar::TextBeside, other_toolbars: Toolbar::TextBeside };
+pub const KDE_DEFAULTS: Widgets = Widgets {
+    menu_icons: true,
+    button_icons: true,
+    toolbar: Toolbar::TextBeside,
+    other_toolbars: Toolbar::TextBeside,
+};
 
 // ── Where things live ──────────────────────────────────────────────────────
 
@@ -240,26 +293,41 @@ pub fn read_settings(io: &dyn LookIo, ctx: &LookCtx) -> Widgets {
     // In GTK 3 without the key there are no icons in menus or on buttons.
     let gtk_bool = |k: &str| gtk(k).and_then(|v| parse_bool(&v)).unwrap_or(false);
     let qtct_toolbar = || {
-        qtct_tools(io, ctx)
-            .into_iter()
-            .find_map(|t| ini_value(io, &qtct_conf(ctx, t), "Interface", QT_TOOLBAR).and_then(|v| Toolbar::from_qt(&v)))
+        qtct_tools(io, ctx).into_iter().find_map(|t| {
+            ini_value(io, &qtct_conf(ctx, t), "Interface", QT_TOOLBAR)
+                .and_then(|v| Toolbar::from_qt(&v))
+        })
     };
     let mut w = KDE_DEFAULTS;
     match de {
         "kde" => {
-            w.menu_icons = kde(G_KDE, K_MENU).and_then(|v| parse_bool(&v)).unwrap_or(true);
-            w.button_icons = kde(G_KDE, K_BUTTONS).and_then(|v| parse_bool(&v)).unwrap_or(true);
+            w.menu_icons = kde(G_KDE, K_MENU)
+                .and_then(|v| parse_bool(&v))
+                .unwrap_or(true);
+            w.button_icons = kde(G_KDE, K_BUTTONS)
+                .and_then(|v| parse_bool(&v))
+                .unwrap_or(true);
             w.toolbar = kde_toolbar(K_TOOLBAR).unwrap_or(Toolbar::TextBeside);
         }
         _ if full_schema(de).is_some() => {
             let schema = full_schema(de).unwrap_or_default();
-            let b = |k: &str, d: bool| gsettings_get(io, schema, k).and_then(|v| parse_bool(&v)).unwrap_or(d);
+            let b = |k: &str, d: bool| {
+                gsettings_get(io, schema, k)
+                    .and_then(|v| parse_bool(&v))
+                    .unwrap_or(d)
+            };
             w.menu_icons = b("menus-have-icons", true);
             w.button_icons = b("buttons-have-icons", de == "mate");
-            w.toolbar = gsettings_get(io, schema, "toolbar-style").and_then(|v| Toolbar::from_gtk(&v)).unwrap_or(Toolbar::TextBeside);
+            w.toolbar = gsettings_get(io, schema, "toolbar-style")
+                .and_then(|v| Toolbar::from_gtk(&v))
+                .unwrap_or(Toolbar::TextBeside);
         }
         "xfce" => {
-            let b = |p: &str| xfconf_get(io, "xsettings", p).and_then(|v| parse_bool(&v)).unwrap_or(true);
+            let b = |p: &str| {
+                xfconf_get(io, "xsettings", p)
+                    .and_then(|v| parse_bool(&v))
+                    .unwrap_or(true)
+            };
             w.menu_icons = b("/Gtk/MenuImages");
             w.button_icons = b("/Gtk/ButtonImages");
             w.toolbar = xfconf_get(io, "xsettings", "/Gtk/ToolbarStyle")
@@ -285,7 +353,9 @@ pub fn read_settings(io: &dyn LookIo, ctx: &LookCtx) -> Widgets {
             // qt6ct, otherwise as in KDE programs.
             w.menu_icons = gtk_bool(GTK_MENU);
             w.button_icons = gtk_bool(GTK_BUTTONS);
-            w.toolbar = qtct_toolbar().or_else(|| kde_toolbar(K_TOOLBAR)).unwrap_or(Toolbar::TextBeside);
+            w.toolbar = qtct_toolbar()
+                .or_else(|| kde_toolbar(K_TOOLBAR))
+                .unwrap_or(Toolbar::TextBeside);
         }
     }
     // Other toolbars: only the KDE key, in any environment (the `KToolBar`
@@ -370,8 +440,18 @@ pub fn read_state(io: &dyn LookIo, ctx: &LookCtx, qt_platform_theme: &str) -> Wi
         other_toolbars: w.other_toolbars.id().into(),
         has_other_toolbars: available(de),
         other_toolbars_note: other_toolbars_note(de),
-        toolbar_options: TOOLBAR.iter().map(|r| WidgetsOption { id: r.1.into(), label: tr(r.6) }).collect(),
-        note: note(de, qt_platform_theme, uses_qtct(de) && !qtct_tools(io, ctx).is_empty()),
+        toolbar_options: TOOLBAR
+            .iter()
+            .map(|r| WidgetsOption {
+                id: r.1.into(),
+                label: tr(r.6),
+            })
+            .collect(),
+        note: note(
+            de,
+            qt_platform_theme,
+            uses_qtct(de) && !qtct_tools(io, ctx).is_empty(),
+        ),
     }
 }
 
@@ -385,15 +465,26 @@ fn ini_step(io: &dyn LookIo, path: &str, edits: &[IniEdit]) -> Option<LookStep> 
         return None;
     }
     let after = ini_apply(before.as_deref(), edits);
-    (before.as_deref() != Some(after.as_str())).then(|| LookStep::WriteFile { path: path.to_string(), content: after })
+    (before.as_deref() != Some(after.as_str())).then(|| LookStep::WriteFile {
+        path: path.to_string(),
+        content: after,
+    })
 }
 
 fn set(group: &str, key: &str, value: &str) -> IniEdit {
-    IniEdit { group: group.into(), key: key.into(), value: Some(value.into()) }
+    IniEdit {
+        group: group.into(),
+        key: key.into(),
+        value: Some(value.into()),
+    }
 }
 
 fn unset(group: &str, key: &str) -> IniEdit {
-    IniEdit { group: group.into(), key: key.into(), value: None }
+    IniEdit {
+        group: group.into(),
+        key: key.into(),
+        value: None,
+    }
 }
 
 /// The signals the KDE module sends: the platform theme rereads button and
@@ -407,9 +498,17 @@ fn kde_notify() -> Vec<LookStep> {
     };
     vec![
         // SettingsChanged (3), SETTINGS_STYLE (7).
-        signal("/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", &["int32:3", "int32:7"]),
+        signal(
+            "/KGlobalSettings",
+            "org.kde.KGlobalSettings.notifyChange",
+            &["int32:3", "int32:7"],
+        ),
         // ToolbarStyleChanged (6).
-        signal("/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", &["int32:6", "int32:0"]),
+        signal(
+            "/KGlobalSettings",
+            "org.kde.KGlobalSettings.notifyChange",
+            &["int32:6", "int32:0"],
+        ),
         signal("/KToolBar", "org.kde.KToolBar.styleChanged", &[]),
     ]
 }
@@ -436,7 +535,9 @@ fn plan(io: &dyn LookIo, ctx: &LookCtx, w: Option<&Widgets>) -> Vec<LookStep> {
         edits.push(pick(G_KDE, K_MENU, &|w| bool_s(w.menu_icons).into()));
         edits.push(pick(G_KDE, K_BUTTONS, &|w| bool_s(w.button_icons).into()));
     }
-    let kde_changed = ini_step(io, &ctx.cfg(KDEGLOBALS), &edits).map(|s| steps.push(s)).is_some();
+    let kde_changed = ini_step(io, &ctx.cfg(KDEGLOBALS), &edits)
+        .map(|s| steps.push(s))
+        .is_some();
 
     // 2. The environment's native keys for GTK.
     let gtk_ini = |keys: &[&str]| {
@@ -454,8 +555,14 @@ fn plan(io: &dyn LookIo, ctx: &LookCtx, w: Option<&Widgets>) -> Vec<LookStep> {
     };
     if let Some(schema) = full_schema(de) {
         for (key, value) in [
-            ("menus-have-icons", w.map(|w| bool_s(w.menu_icons).to_string())),
-            ("buttons-have-icons", w.map(|w| bool_s(w.button_icons).to_string())),
+            (
+                "menus-have-icons",
+                w.map(|w| bool_s(w.menu_icons).to_string()),
+            ),
+            (
+                "buttons-have-icons",
+                w.map(|w| bool_s(w.button_icons).to_string()),
+            ),
             ("toolbar-style", w.map(|w| format!("'{}'", w.toolbar.gtk()))),
         ] {
             steps.push(match value {
@@ -465,22 +572,50 @@ fn plan(io: &dyn LookIo, ctx: &LookCtx, w: Option<&Widgets>) -> Vec<LookStep> {
         }
     } else if de == "xfce" {
         for (prop, kind, value) in [
-            ("/Gtk/MenuImages", "bool", w.map(|w| bool_s(w.menu_icons).to_string())),
-            ("/Gtk/ButtonImages", "bool", w.map(|w| bool_s(w.button_icons).to_string())),
-            ("/Gtk/ToolbarStyle", "string", w.map(|w| w.toolbar.gtk().to_string())),
+            (
+                "/Gtk/MenuImages",
+                "bool",
+                w.map(|w| bool_s(w.menu_icons).to_string()),
+            ),
+            (
+                "/Gtk/ButtonImages",
+                "bool",
+                w.map(|w| bool_s(w.button_icons).to_string()),
+            ),
+            (
+                "/Gtk/ToolbarStyle",
+                "string",
+                w.map(|w| w.toolbar.gtk().to_string()),
+            ),
         ] {
             match value {
                 Some(v) => steps.push(xfconf_set("xsettings", prop, kind, &v)),
                 None if xfconf_get(io, "xsettings", prop).is_some() => {
-                    steps.push(LookStep::Cmd(argv(&["xfconf-query", "-c", "xsettings", "-p", prop, "-r"])))
+                    steps.push(LookStep::Cmd(argv(&[
+                        "xfconf-query",
+                        "-c",
+                        "xsettings",
+                        "-p",
+                        prop,
+                        "-r",
+                    ])))
                 }
                 None => {}
             }
         }
     } else if gnome_family(de) {
         steps.push(match w {
-            Some(w) => gsettings_set("org.gnome.desktop.interface", "toolbar-style", &format!("'{}'", w.toolbar.gtk())),
-            None => LookStep::Cmd(argv(&["gsettings", "reset", "org.gnome.desktop.interface", "toolbar-style"])),
+            Some(w) => gsettings_set(
+                "org.gnome.desktop.interface",
+                "toolbar-style",
+                &format!("'{}'", w.toolbar.gtk()),
+            ),
+            None => LookStep::Cmd(argv(&[
+                "gsettings",
+                "reset",
+                "org.gnome.desktop.interface",
+                "toolbar-style",
+            ])),
         });
         steps.extend(gtk_ini(&[GTK_MENU, GTK_BUTTONS]));
     } else {
@@ -489,12 +624,20 @@ fn plan(io: &dyn LookIo, ctx: &LookCtx, w: Option<&Widgets>) -> Vec<LookStep> {
 
     // 3. Other Qt programs.
     if de == "lxqt" {
-        steps.extend(ini_step(io, &lxqt_conf(ctx), &[pick("General", "tool_button_style", &|w| w.toolbar.lxqt().into())]));
+        steps.extend(ini_step(
+            io,
+            &lxqt_conf(ctx),
+            &[pick("General", "tool_button_style", &|w| {
+                w.toolbar.lxqt().into()
+            })],
+        ));
     } else if uses_qtct(de) {
         for tool in qtct_tools(io, ctx) {
             let edits = [
                 pick("Interface", QT_MENU, &|w| bool_s(w.menu_icons).into()),
-                pick("Interface", QT_BUTTONS, &|w| if w.button_icons { "2" } else { "0" }.into()),
+                pick("Interface", QT_BUTTONS, &|w| {
+                    if w.button_icons { "2" } else { "0" }.into()
+                }),
                 pick("Interface", QT_TOOLBAR, &|w| w.toolbar.qt().into()),
             ];
             steps.extend(ini_step(io, &qtct_conf(ctx, tool), &edits));
@@ -584,7 +727,10 @@ mod tests {
                 "gsettings" => {
                     let k = format!("{} {}", a[2], a[3]);
                     match a[1].as_str() {
-                        "get" => keys.get(&k).map(|v| (true, format!("{v}\n"))).unwrap_or((false, String::new())),
+                        "get" => keys
+                            .get(&k)
+                            .map(|v| (true, format!("{v}\n")))
+                            .unwrap_or((false, String::new())),
                         "set" => {
                             keys.insert(k, a[4].clone());
                             (true, String::new())
@@ -604,7 +750,9 @@ mod tests {
                         keys.insert(k, a[i + 1].clone());
                         (true, String::new())
                     } else {
-                        keys.get(&k).map(|v| (true, format!("{v}\n"))).unwrap_or((false, String::new()))
+                        keys.get(&k)
+                            .map(|v| (true, format!("{v}\n")))
+                            .unwrap_or((false, String::new()))
                     }
                 }
                 _ => (true, String::new()),
@@ -645,7 +793,10 @@ mod tests {
         }
         // GTK settings.ini: a number and an enum name work too.
         assert_eq!(Toolbar::from_gtk("3"), Some(Toolbar::TextBeside));
-        assert_eq!(Toolbar::from_gtk("GTK_TOOLBAR_BOTH_HORIZ"), Some(Toolbar::TextBeside));
+        assert_eq!(
+            Toolbar::from_gtk("GTK_TOOLBAR_BOTH_HORIZ"),
+            Some(Toolbar::TextBeside)
+        );
         assert_eq!(Toolbar::from_gtk("'icons'"), Some(Toolbar::IconsOnly));
         // qt6ct 4 means "follow the style": there is no own style.
         assert_eq!(Toolbar::from_qt("4"), None);
@@ -654,7 +805,10 @@ mod tests {
     #[test]
     fn kde_writes_kdeglobals_and_notifies() {
         let io = FakeIo::default();
-        io.write("/h/.config/kdeglobals", "[General]\nColorScheme=BreezeDark\n");
+        io.write(
+            "/h/.config/kdeglobals",
+            "[General]\nColorScheme=BreezeDark\n",
+        );
         let c = ctx("kde");
         assert_eq!(read_settings(&io, &c), KDE_DEFAULTS);
         let msg = apply(&io, &c, &WidgetsChange::MenuIcons(false));
@@ -662,14 +816,25 @@ mod tests {
         apply(&io, &c, &WidgetsChange::OtherToolbars(Toolbar::IconsOnly));
         let kg = file(&io, "kdeglobals");
         assert!(kg.contains("ColorScheme=BreezeDark"), "{kg}");
-        assert!(kg.contains("[KDE]") && kg.contains("ShowIconsInMenuItems=false"), "{kg}");
-        assert!(kg.contains("[Toolbar style]") && kg.contains("ToolButtonStyleOtherToolbars=NoText"), "{kg}");
+        assert!(
+            kg.contains("[KDE]") && kg.contains("ShowIconsInMenuItems=false"),
+            "{kg}"
+        );
+        assert!(
+            kg.contains("[Toolbar style]") && kg.contains("ToolButtonStyleOtherToolbars=NoText"),
+            "{kg}"
+        );
         let w = read_settings(&io, &c);
         assert!(!w.menu_icons && w.button_icons);
-        assert_eq!((w.toolbar, w.other_toolbars), (Toolbar::TextBeside, Toolbar::IconsOnly));
+        assert_eq!(
+            (w.toolbar, w.other_toolbars),
+            (Toolbar::TextBeside, Toolbar::IconsOnly)
+        );
         // The KDE module signals were sent.
         let log = io.log.borrow();
-        assert!(log.iter().any(|a| a.contains(&"org.kde.KToolBar.styleChanged".to_string())));
+        assert!(log
+            .iter()
+            .any(|a| a.contains(&"org.kde.KToolBar.styleChanged".to_string())));
         assert!(log.iter().any(|a| a.contains(&"int32:7".to_string())));
         drop(log);
         // GTK 3 gets the icons too; GTK 4 is left alone.
@@ -681,34 +846,61 @@ mod tests {
         // "Defaults" removes our keys; other keys remain.
         apply_defaults(&io, &c);
         let kg = file(&io, "kdeglobals");
-        assert!(!kg.contains("ShowIconsInMenuItems") && !kg.contains("ToolButtonStyle"), "{kg}");
+        assert!(
+            !kg.contains("ShowIconsInMenuItems") && !kg.contains("ToolButtonStyle"),
+            "{kg}"
+        );
         assert!(kg.contains("ColorScheme=BreezeDark"));
         assert_eq!(read_settings(&io, &c), KDE_DEFAULTS);
         // Repeating "Defaults": nothing to change.
-        assert!(plan_defaults(&io, &c).iter().all(|s| !matches!(s, LookStep::WriteFile { .. })));
+        assert!(plan_defaults(&io, &c)
+            .iter()
+            .all(|s| !matches!(s, LookStep::WriteFile { .. })));
     }
 
     #[test]
     fn mate_and_cinnamon_use_their_schema() {
-        for (de, schema) in [("mate", "org.mate.interface"), ("cinnamon-mint", "org.cinnamon.desktop.interface")] {
+        for (de, schema) in [
+            ("mate", "org.mate.interface"),
+            ("cinnamon-mint", "org.cinnamon.desktop.interface"),
+        ] {
             let io = FakeIo::default();
             let c = ctx(de);
-            io.keys.borrow_mut().insert(format!("{schema} toolbar-style"), "'both'".into());
+            io.keys
+                .borrow_mut()
+                .insert(format!("{schema} toolbar-style"), "'both'".into());
             assert_eq!(read_settings(&io, &c).toolbar, Toolbar::TextUnder);
             apply(&io, &c, &WidgetsChange::ButtonIcons(false));
             apply(&io, &c, &WidgetsChange::Toolbar(Toolbar::IconsOnly));
             let keys = io.keys.borrow().clone();
-            assert_eq!(keys.get(&format!("{schema} buttons-have-icons")).map(String::as_str), Some("false"), "{de}");
-            assert_eq!(keys.get(&format!("{schema} toolbar-style")).map(String::as_str), Some("'icons'"), "{de}");
+            assert_eq!(
+                keys.get(&format!("{schema} buttons-have-icons"))
+                    .map(String::as_str),
+                Some("false"),
+                "{de}"
+            );
+            assert_eq!(
+                keys.get(&format!("{schema} toolbar-style"))
+                    .map(String::as_str),
+                Some("'icons'"),
+                "{de}"
+            );
             // KDE programs in this environment: the main toolbar follows the same
             // choice, the others have their own (text beside icons by default).
             let kg = file(&io, "kdeglobals");
-            assert!(kg.contains("ToolButtonStyle=NoText") && kg.contains("ToolButtonStyleOtherToolbars=TextBesideIcon"), "{kg}");
+            assert!(
+                kg.contains("ToolButtonStyle=NoText")
+                    && kg.contains("ToolButtonStyleOtherToolbars=TextBesideIcon"),
+                "{kg}"
+            );
             assert!(!kg.contains("ShowIconsInMenuItems"), "{kg}");
             // settings.ini is left alone: GTK takes the keys from the xsettings service.
             assert!(io.read("/h/.config/gtk-3.0/settings.ini").is_none());
             apply_defaults(&io, &c);
-            assert!(!io.keys.borrow().keys().any(|k| k.starts_with(schema)), "{de}");
+            assert!(
+                !io.keys.borrow().keys().any(|k| k.starts_with(schema)),
+                "{de}"
+            );
         }
     }
 
@@ -721,11 +913,19 @@ mod tests {
         let w = read_settings(&io, &c);
         assert!(!w.menu_icons && w.button_icons);
         assert_eq!(w.toolbar, Toolbar::TextOnly);
-        assert_eq!(io.keys.borrow().get("xsettings /Gtk/ToolbarStyle").map(String::as_str), Some("text"));
+        assert_eq!(
+            io.keys
+                .borrow()
+                .get("xsettings /Gtk/ToolbarStyle")
+                .map(String::as_str),
+            Some("text")
+        );
         apply_defaults(&io, &c);
         assert!(io.keys.borrow().is_empty());
         // A repeated reset: no `-r` for properties that are absent.
-        assert!(plan_defaults(&io, &c).iter().all(|s| !matches!(s, LookStep::Cmd(a) if a[0] == "xfconf-query")));
+        assert!(plan_defaults(&io, &c)
+            .iter()
+            .all(|s| !matches!(s, LookStep::Cmd(a) if a[0] == "xfconf-query")));
     }
 
     #[test]
@@ -738,37 +938,68 @@ mod tests {
         apply(&io, &c, &WidgetsChange::MenuIcons(true));
         apply(&io, &c, &WidgetsChange::Toolbar(Toolbar::TextUnder));
         let ini = file(&io, "gtk-3.0/settings.ini");
-        assert!(ini.contains("gtk-menu-images=true") && !ini.contains(GTK_TOOLBAR), "{ini}");
-        assert_eq!(io.keys.borrow().get("org.gnome.desktop.interface toolbar-style").map(String::as_str), Some("'both'"));
+        assert!(
+            ini.contains("gtk-menu-images=true") && !ini.contains(GTK_TOOLBAR),
+            "{ini}"
+        );
+        assert_eq!(
+            io.keys
+                .borrow()
+                .get("org.gnome.desktop.interface toolbar-style")
+                .map(String::as_str),
+            Some("'both'")
+        );
         assert!(read_settings(&io, &c).menu_icons);
     }
 
     #[test]
     fn tiling_writes_qtct_and_gtk3() {
-        let io = FakeIo { tools: vec!["qt6ct"], ..Default::default() };
-        io.write("/h/.config/qt6ct/qt6ct.conf", "[Appearance]\nicon_theme=Papirus\n");
+        let io = FakeIo {
+            tools: vec!["qt6ct"],
+            ..Default::default()
+        };
+        io.write(
+            "/h/.config/qt6ct/qt6ct.conf",
+            "[Appearance]\nicon_theme=Papirus\n",
+        );
         let c = ctx("hyprland");
         apply(&io, &c, &WidgetsChange::ButtonIcons(true));
         apply(&io, &c, &WidgetsChange::Toolbar(Toolbar::TextUnder));
         let q = file(&io, "qt6ct/qt6ct.conf");
         assert!(q.contains("icon_theme=Papirus"), "{q}");
-        assert!(q.contains("[Interface]") && q.contains("dialog_buttons_have_icons=2") && q.contains("toolbutton_style=3"), "{q}");
+        assert!(
+            q.contains("[Interface]")
+                && q.contains("dialog_buttons_have_icons=2")
+                && q.contains("toolbutton_style=3"),
+            "{q}"
+        );
         let ini = file(&io, "gtk-3.0/settings.ini");
-        assert!(ini.contains("gtk-button-images=true") && ini.contains("gtk-toolbar-style=both"), "{ini}");
+        assert!(
+            ini.contains("gtk-button-images=true") && ini.contains("gtk-toolbar-style=both"),
+            "{ini}"
+        );
         // There is no qt5ct, so its config is not created.
         assert!(io.read("/h/.config/qt5ct/qt5ct.conf").is_none());
         assert_eq!(read_settings(&io, &c).toolbar, Toolbar::TextUnder);
         // Explanation: qt6ct is present, but the session has not enabled it.
         assert!(read_state(&io, &c, "").note.contains("Application Style"));
-        assert!(!read_state(&io, &c, "qt6ct").note.contains("Application Style"));
+        assert!(!read_state(&io, &c, "qt6ct")
+            .note
+            .contains("Application Style"));
         apply_defaults(&io, &c);
         let q = file(&io, "qt6ct/qt6ct.conf");
-        assert!(!q.contains("toolbutton_style") && q.contains("icon_theme=Papirus"), "{q}");
+        assert!(
+            !q.contains("toolbutton_style") && q.contains("icon_theme=Papirus"),
+            "{q}"
+        );
     }
 
     #[test]
     fn lxqt_toolbar_in_lxqt_conf() {
-        let io = FakeIo { tools: vec!["qt6ct"], ..Default::default() };
+        let io = FakeIo {
+            tools: vec!["qt6ct"],
+            ..Default::default()
+        };
         let c = ctx("lxqt");
         apply(&io, &c, &WidgetsChange::Toolbar(Toolbar::IconsOnly));
         assert!(file(&io, "lxqt/lxqt.conf").contains("tool_button_style=ToolButtonIconOnly"));
@@ -782,38 +1013,74 @@ mod tests {
     #[test]
     fn other_toolbars_outside_kde_write_kdeglobals_only() {
         for de in ["mate", "xfce", "gnome", "lxqt", "hyprland", "cinnamon-mint"] {
-            let io = FakeIo { tools: vec!["qt6ct"], ..Default::default() };
+            let io = FakeIo {
+                tools: vec!["qt6ct"],
+                ..Default::default()
+            };
             let c = ctx(de);
             let st = read_state(&io, &c, "");
             assert!(st.has_other_toolbars, "{de}");
-            assert!(st.other_toolbars_note.contains("KDE"), "{de}: {}", st.other_toolbars_note);
+            assert!(
+                st.other_toolbars_note.contains("KDE"),
+                "{de}: {}",
+                st.other_toolbars_note
+            );
             assert_eq!(st.other_toolbars, "beside", "{de}: умолчание KToolBar");
 
             apply(&io, &c, &WidgetsChange::Toolbar(Toolbar::TextUnder));
             apply(&io, &c, &WidgetsChange::OtherToolbars(Toolbar::TextOnly));
             let kg = file(&io, "kdeglobals");
             assert!(kg.contains("ToolButtonStyle=TextUnderIcon"), "{de}: {kg}");
-            assert!(kg.contains("ToolButtonStyleOtherToolbars=TextOnly"), "{de}: {kg}");
+            assert!(
+                kg.contains("ToolButtonStyleOtherToolbars=TextOnly"),
+                "{de}: {kg}"
+            );
             assert!(!kg.contains("[KDE]"), "{de}: {kg}");
             let w = read_settings(&io, &c);
-            assert_eq!((w.toolbar, w.other_toolbars), (Toolbar::TextUnder, Toolbar::TextOnly), "{de}");
+            assert_eq!(
+                (w.toolbar, w.other_toolbars),
+                (Toolbar::TextUnder, Toolbar::TextOnly),
+                "{de}"
+            );
 
             // Choosing the main toolbar does not reset the others.
             apply(&io, &c, &WidgetsChange::Toolbar(Toolbar::IconsOnly));
-            assert_eq!(read_settings(&io, &c).other_toolbars, Toolbar::TextOnly, "{de}");
+            assert_eq!(
+                read_settings(&io, &c).other_toolbars,
+                Toolbar::TextOnly,
+                "{de}"
+            );
 
             // The environment's native keys know nothing about other toolbars: qt6ct,
             // LXQt and GTK take only the main choice.
             for rel in ["qt6ct/qt6ct.conf", "lxqt/lxqt.conf", "gtk-3.0/settings.ini"] {
                 let t = file(&io, rel);
-                assert!(!t.contains("TextOnly") && !t.contains("toolbutton_style=1") && !t.contains("=text\n"), "{de} {rel}: {t}");
+                assert!(
+                    !t.contains("TextOnly")
+                        && !t.contains("toolbutton_style=1")
+                        && !t.contains("=text\n"),
+                    "{de} {rel}: {t}"
+                );
             }
-            assert!(!io.keys.borrow().values().any(|v| v.contains("text") && !v.contains("both")), "{de}");
+            assert!(
+                !io.keys
+                    .borrow()
+                    .values()
+                    .any(|v| v.contains("text") && !v.contains("both")),
+                "{de}"
+            );
 
             // "Defaults" also removes the other-toolbars key.
             apply_defaults(&io, &c);
-            assert!(!file(&io, "kdeglobals").contains("ToolButtonStyleOtherToolbars"), "{de}");
-            assert_eq!(read_settings(&io, &c).other_toolbars, Toolbar::TextBeside, "{de}");
+            assert!(
+                !file(&io, "kdeglobals").contains("ToolButtonStyleOtherToolbars"),
+                "{de}"
+            );
+            assert_eq!(
+                read_settings(&io, &c).other_toolbars,
+                Toolbar::TextBeside,
+                "{de}"
+            );
         }
     }
 

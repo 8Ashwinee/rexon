@@ -281,7 +281,10 @@ impl cxx_qt::Initialize for qobject::PlaylistItemSelectStorage {
 
 // Both bases of the original — through the shared engine
 // (src/select_storage_base.rs).
-impl_select_storage_base!(PlaylistItemSelectStorage, rexon_as_playlist_wallpaper_list_model);
+impl_select_storage_base!(
+    PlaylistItemSelectStorage,
+    rexon_as_playlist_wallpaper_list_model
+);
 
 impl qobject::PlaylistItemSelectStorage {
     // ── hooks of the shared engine ────────────────────────────────────────
@@ -389,9 +392,8 @@ impl qobject::PlaylistItemSelectStorage {
     /// `keepActiveWithoutSelection` would not let us leave the mode), then the
     /// selection.
     fn clear(mut self: Pin<&mut Self>) {
-        let had_playlist = self.playlist_id > 0
-            || self.revision > 0
-            || !self.initial_entry_ids.is_empty();
+        let had_playlist =
+            self.playlist_id > 0 || self.revision > 0 || !self.initial_entry_ids.is_empty();
         {
             let mut rust = self.as_mut().rust_mut();
             rust.playlist_id = 0;
@@ -418,7 +420,8 @@ impl qobject::PlaylistItemSelectStorage {
             .map(cxx_qt_lib::QString::to_string)
             .collect();
         let mut rust = self.as_mut().rust_mut();
-        rust.new_entry_ids.retain(|entry_id| selected.contains(entry_id));
+        rust.new_entry_ids
+            .retain(|entry_id| selected.contains(entry_id));
         for entry_id in &selected {
             if entry_id.is_empty()
                 || rust.initial_entry_ids.contains(entry_id)

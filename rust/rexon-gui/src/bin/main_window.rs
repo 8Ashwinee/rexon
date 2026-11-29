@@ -141,7 +141,10 @@ fn live_threads() -> String {
     for name in names {
         match out.last_mut() {
             Some(last) if last.starts_with(&format!("{name}×")) || *last == name => {
-                let n = last.rsplit_once('×').and_then(|(_, n)| n.parse::<u32>().ok()).unwrap_or(1);
+                let n = last
+                    .rsplit_once('×')
+                    .and_then(|(_, n)| n.parse::<u32>().ok())
+                    .unwrap_or(1);
                 *last = format!("{name}×{}", n + 1);
             }
             _ => out.push(name),
@@ -154,12 +157,16 @@ fn c_text(p: *const c_char) -> String {
     if p.is_null() {
         return "?".to_string();
     }
-    unsafe { std::ffi::CStr::from_ptr(p) }.to_string_lossy().into_owned()
+    unsafe { std::ffi::CStr::from_ptr(p) }
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Launch lines: who, from where, with which Qt and in which language.
 fn log_startup(args: &[String], language: &str, restart_of: Option<u32>) {
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
+    let exe = std::env::current_exe()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
     log_info!(
         "start",
         "Rexon {} started: pid {}, parent {}, {exe} {}",
@@ -168,15 +175,26 @@ fn log_startup(args: &[String], language: &str, restart_of: Option<u32>) {
         unsafe { libc::getppid() },
         args.join(" ")
     );
-    let (run, build) = unsafe { (c_text(rexon_qt_runtime_version()), c_text(rexon_qt_build_version())) };
+    let (run, build) = unsafe {
+        (
+            c_text(rexon_qt_runtime_version()),
+            c_text(rexon_qt_build_version()),
+        )
+    };
     if run == build {
         log_info!("start", "Qt {run}");
     } else {
-        log_warn!("start", "runtime Qt is {run}, but Rexon was built with Qt {build}");
+        log_warn!(
+            "start",
+            "runtime Qt is {run}, but Rexon was built with Qt {build}"
+        );
     }
     log_info!("start", "environment: {}", applog::desktop_env_line());
     if let Some(prev) = restart_of {
-        log_info!("restart", "step 3: this is a new copy started by restarting process {prev}");
+        log_info!(
+            "restart",
+            "step 3: this is a new copy started by restarting process {prev}"
+        );
     }
     let saved = i18n::saved_setting();
     log_info!(
@@ -214,13 +232,14 @@ fn main() {
     // screenshots and writes a report. Like the self-test, it does not touch
     // the profile: no lock, no tray, no Rexon log — the process log goes into
     // the tour folder.
-    let tour_cfg = match tour::parse_args(&args, || tour::default_out_dir(&|k| std::env::var(k).ok())) {
-        Ok(cfg) => cfg,
-        Err(e) => {
-            eprintln!("tour: {e}");
-            std::process::exit(tour::EXIT_BAD_ARGS);
-        }
-    };
+    let tour_cfg =
+        match tour::parse_args(&args, || tour::default_out_dir(&|k| std::env::var(k).ok())) {
+            Ok(cfg) => cfg,
+            Err(e) => {
+                eprintln!("tour: {e}");
+                std::process::exit(tour::EXIT_BAD_ARGS);
+            }
+        };
     if let Some(cfg) = &tour_cfg {
         if let Err(e) = prepare_tour_dir(cfg) {
             eprintln!("tour: folder {} is not ready: {e}", cfg.out_dir.display());
@@ -303,7 +322,11 @@ fn main() {
     // knock from the console would raise the window on someone else's screen.
     // The decision belongs to the core (`cli::window_can_open`).
     if !cli::window_can_open(&|k| std::env::var(k).ok()) {
-        log_error!("start", "nowhere to show the window: no display ({})", applog::desktop_env_line());
+        log_error!(
+            "start",
+            "nowhere to show the window: no display ({})",
+            applog::desktop_env_line()
+        );
         for line in cli::no_display_lines() {
             eprintln!("{line}");
         }
@@ -382,7 +405,8 @@ fn main() {
             log_info!(
                 "instance",
                 "lock {lock} is busy (held by process {})",
-                single_instance::lock_holder_pid(&lock).map_or_else(|| "?".to_string(), |p| p.to_string())
+                single_instance::lock_holder_pid(&lock)
+                    .map_or_else(|| "?".to_string(), |p| p.to_string())
             );
         }
         // Restart: the lock is held by the departing previous copy. Leaving now
@@ -416,8 +440,7 @@ fn main() {
             // A hidden launch (`--tray`) does not knock: the knock would pull the
             // already open window onto the screen. The decision is shared with the
             // Python entry.
-            let knocks =
-                single_instance::on_busy_lock(&args) == single_instance::OnBusyLock::Knock;
+            let knocks = single_instance::on_busy_lock(&args) == single_instance::OnBusyLock::Knock;
             let sock = single_instance::socket_path(&runtime_dir);
             // The section of the shortcut's quick action (`--page=backups` etc.)
             // travels in the knock: the running window will open it, not just raise
@@ -430,10 +453,16 @@ fn main() {
             // the user.
             match &outcome {
                 Some(single_instance::KnockOutcome::NoAnswer(reason)) => {
-                    log_warn!("instance", "\"raise the window\" knock got no answer: {reason}")
+                    log_warn!(
+                        "instance",
+                        "\"raise the window\" knock got no answer: {reason}"
+                    )
                 }
                 Some(other) => log_info!("instance", "\"raise the window\" knock: {other:?}"),
-                None => log_info!("instance", "hidden start while the lock is busy — exiting quietly"),
+                None => log_info!(
+                    "instance",
+                    "hidden start while the lock is busy — exiting quietly"
+                ),
             }
             // This launch will have no window of its own, and Qt sends "startup
             // finished" only when a window is shown: without this line the MATE panel
@@ -441,14 +470,19 @@ fn main() {
             // (`single_instance::complete_startup_notification`).
             match single_instance::complete_startup_notification() {
                 Some((id, Ok(()))) => log_info!("instance", "startup notification completed: {id}"),
-                Some((id, Err(e))) => log_warn!("instance", "startup notification {id} not completed: {e}"),
+                Some((id, Err(e))) => {
+                    log_warn!("instance", "startup notification {id} not completed: {e}")
+                }
                 None => {}
             }
             // A restart that never became Rexon, and nobody raised the window: the
             // user pressed "Restart" and was left with nothing — tell them with a
             // notification, since we have no window.
             if restart_of.is_some() && outcome != Some(single_instance::KnockOutcome::Raised) {
-                log_error!("restart", "restart failed: neither the new nor the previous copy has a window");
+                log_error!(
+                    "restart",
+                    "restart failed: neither the new nor the previous copy has a window"
+                );
                 // TRANSLATORS: Title of a desktop notification when Rexon failed to come back after a restart.
                 let summary = i18n::tr("Rexon didn't restart");
                 let body = i18n::trf(
@@ -459,7 +493,9 @@ fn main() {
                 // The "Open Rexon" button — the same as the menu shortcut the text talks
                 // about (without buttons the text remains the only way).
                 let actions = vec![("open".to_string(), i18n::tr("Open Rexon"))];
-                if rexon_core::utils::notify_ask_live(&summary, &body, &actions, "", 600).as_deref() == Some("open") {
+                if rexon_core::utils::notify_ask_live(&summary, &body, &actions, "", 600).as_deref()
+                    == Some("open")
+                {
                     if let Err(e) = rexon_core::installer::open_rexon_live(&[]) {
                         log_warn!("restart", "Rexon did not open from the notification: {e}");
                     }
@@ -542,9 +578,7 @@ fn main() {
     }
     // `setDesktopFileName` is static in Qt (it is about the whole process, not
     // about the application object), and cxx-qt-lib wraps it the same way.
-    QGuiApplication::set_desktop_file_name(&QString::from(
-        rexon_core::qt_app::DESKTOP_FILE_NAME,
-    ));
+    QGuiApplication::set_desktop_file_name(&QString::from(rexon_core::qt_app::DESKTOP_FILE_NAME));
     // The shortcut name is enough for Wayland, but the X11 task bar (MATE,
     // XFCE, Cinnamon) takes the picture from the window's `_NET_WM_ICON` — the
     // icon is set before the first window and applies to all windows of the
@@ -597,7 +631,10 @@ fn main() {
         props.insert(QString::from("selftest"), QVariant::from(&selftest));
         // Tour: the executor in QML is enabled by this property, the window gets
         // the screenshot size (the core, `main_window_tour::WINDOW_SIZE`).
-        props.insert(QString::from("tourMode"), QVariant::from(&tour_cfg.is_some()));
+        props.insert(
+            QString::from("tourMode"),
+            QVariant::from(&tour_cfg.is_some()),
+        );
         if tour_cfg.is_some() {
             let (w, h) = tour::WINDOW_SIZE;
             props.insert(QString::from("width"), QVariant::from(&w));
@@ -629,7 +666,8 @@ fn main() {
         // puts the .qml by relative path, not into the module root.
         // The engine address — before `load`: that one takes the pinned reference
         // for itself.
-        let engine_ptr = unsafe { engine.as_mut().get_unchecked_mut() as *mut QQmlApplicationEngine };
+        let engine_ptr =
+            unsafe { engine.as_mut().get_unchecked_mut() as *mut QQmlApplicationEngine };
         engine.load(&QUrl::from("qrc:/qt/qml/org/rexon/gui/qml/MainWindow.qml"));
         if !quiet {
             // SAFETY: the engine is alive (the owner is `engine` until the end of
@@ -750,14 +788,20 @@ fn main() {
             // Did not come up — no big deal for this launch, but a second launch will
             // now tell the user that Rexon does not respond, and the reason needs to
             // be known.
-            Err(e) => log_warn!("instance", "\"raise the window\" listener did not start ({sock}): {e}"),
+            Err(e) => log_warn!(
+                "instance",
+                "\"raise the window\" listener did not start ({sock}): {e}"
+            ),
         }
     }
 
     if !quiet && stand_restarts > 0 {
         rexon_gui::settings_actions::STAND_RESTARTS_LEFT
             .store(stand_restarts, std::sync::atomic::Ordering::SeqCst);
-        log_info!("restart", "stand: restart in {STAND_RESTART_DELAY_SECS} s ({stand_restarts} left)");
+        log_info!(
+            "restart",
+            "stand: restart in {STAND_RESTART_DELAY_SECS} s ({stand_restarts} left)"
+        );
         std::thread::spawn(|| {
             std::thread::sleep(std::time::Duration::from_secs(STAND_RESTART_DELAY_SECS));
             rexon_gui::settings_actions::stand_restart_now();
@@ -874,10 +918,9 @@ fn main() {
     // the user would see "Rexon quit unexpectedly" where they simply closed the
     // window.
     let left = exit_guard::stop_background_workers(exit_guard::DEFAULT_BUDGET_MS, true);
-    if let Some(msg) = exit_guard::drain_report(
-        left,
-        POOL_LEFT.load(std::sync::atomic::Ordering::SeqCst),
-    ) {
+    if let Some(msg) =
+        exit_guard::drain_report(left, POOL_LEFT.load(std::sync::atomic::Ordering::SeqCst))
+    {
         // Silence is not allowed (rule #13): the user sees a process stuck on exit
         // as "the program does not close", and the reason must stay in the log.
         log_warn!("exit", "{msg}");
@@ -904,7 +947,11 @@ fn main() {
     exit_step("ending the process");
 
     if !quiet {
-        log_info!("exit", "exit took {} ms, code {code}", exit_started.elapsed().as_millis());
+        log_info!(
+            "exit",
+            "exit took {} ms, code {code}",
+            exit_started.elapsed().as_millis()
+        );
     }
     std::process::exit(code);
 }
@@ -941,9 +988,16 @@ fn prepare_tour_dir(cfg: &tour::TourConfig) -> std::io::Result<()> {
 /// translator is not installed then.
 fn install_app_translation(language: &str) {
     if !rexon_gui::install_app_translator() {
-        log_warn!("lang", "the QML string translator did not start (no Qt application) — QML labels stay English");
-    } else if language != rexon_core::i18n::SOURCE_LANGUAGE && rexon_core::i18n::mo_path().is_none() {
-        log_warn!("lang", "no rexon.mo for language \"{language}\" — labels stay English");
+        log_warn!(
+            "lang",
+            "the QML string translator did not start (no Qt application) — QML labels stay English"
+        );
+    } else if language != rexon_core::i18n::SOURCE_LANGUAGE && rexon_core::i18n::mo_path().is_none()
+    {
+        log_warn!(
+            "lang",
+            "no rexon.mo for language \"{language}\" — labels stay English"
+        );
     }
 }
 
@@ -980,11 +1034,17 @@ fn on_activation(action: single_instance::ListenerAction) -> bool {
         single_instance::ListenerAction::Raise(section) => {
             if let Some((id, subpage)) = &section {
                 if !rexon_gui::tray::open_section(id, subpage) {
-                    log_warn!("instance", "section \"{id}\" requested by a second start did not open");
+                    log_warn!(
+                        "instance",
+                        "section \"{id}\" requested by a second start did not open"
+                    );
                 }
             }
             let raised = raise_window();
-            log_info!("instance", "second start: raise the window (section {section:?}) → {raised}");
+            log_info!(
+                "instance",
+                "second start: raise the window (section {section:?}) → {raised}"
+            );
             raised
         }
         single_instance::ListenerAction::HandOver => {

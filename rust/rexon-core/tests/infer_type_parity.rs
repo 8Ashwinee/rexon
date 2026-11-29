@@ -205,11 +205,26 @@ fn fs_wrapper_matches_generic() {
     // (case name, directory files, entry file, expected type)
     let cases: &[(&str, &[(&str, &str)], &str, &str)] = &[
         ("видео", &[("clip.mp4", "")], "clip.mp4", "video"),
-        ("веб по расширению", &[("page.html", "")], "page.html", "web"),
+        (
+            "веб по расширению",
+            &[("page.html", "")],
+            "page.html",
+            "web",
+        ),
         // index.html nearby makes the wallpaper a web wallpaper, even if the entry is named differently
-        ("веб по index.html", &[("index.html", "")], "нечто.bin", "web"),
+        (
+            "веб по index.html",
+            &[("index.html", "")],
+            "нечто.bin",
+            "web",
+        ),
         ("приложение", &[("run.exe", "")], "run.exe", "application"),
-        ("упакованная сцена", &[("scene.pkg", "")], "нечто.bin", "scene"),
+        (
+            "упакованная сцена",
+            &[("scene.pkg", "")],
+            "нечто.bin",
+            "scene",
+        ),
         (
             "разложенная сцена по входу",
             &[("assets.json", r#"{"objects": []}"#)],

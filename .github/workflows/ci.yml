@@ -100,3 +100,19 @@ jobs:
 
       - name: Check that po/rexon.pot is up to date
         run: scripts/i18n-update.sh --check
+
+  fmt:
+    name: Formatting
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install dependencies
+        run: pacman -Syu --noconfirm --needed rust
+
+      - uses: actions/checkout@v4
+
+      # Without --all: --all would also reach the vendored translation engine
+      # (rust/vendor/fxtranslate/crate), which must stay byte for byte as published.
+      - name: Check rustfmt formatting
+        working-directory: rust
+        run: cargo fmt --check

@@ -191,8 +191,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut PluginListQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut PluginListQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut PluginListQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -216,8 +220,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut PluginInstallQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut PluginInstallQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut PluginInstallQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -241,8 +249,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut PluginInspectQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut PluginInspectQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut PluginInspectQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -266,8 +278,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut PluginDeleteQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut PluginDeleteQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut PluginDeleteQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -291,8 +307,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut PluginUpdateCheckQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut PluginUpdateCheckQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut PluginUpdateCheckQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -316,8 +336,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut PluginUpdateInstallQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut PluginUpdateInstallQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut PluginUpdateInstallQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -341,8 +365,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut PluginActionQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut PluginActionQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut PluginActionQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "pluginsChanged"]
@@ -355,8 +383,7 @@ pub mod qobject {
         #[cxx_name = "resultChanged"]
         fn result_changed(self: Pin<&mut PluginInstallQuery>);
         #[qsignal]
-        fn installed(self: Pin<&mut PluginInstallQuery>, plugin_id: QString,
-                     needs_restart: bool);
+        fn installed(self: Pin<&mut PluginInstallQuery>, plugin_id: QString, needs_restart: bool);
 
         #[qsignal]
         #[cxx_name = "zipPathChanged"]
@@ -371,8 +398,7 @@ pub mod qobject {
         #[cxx_name = "resultChanged"]
         fn result_changed(self: Pin<&mut PluginDeleteQuery>);
         #[qsignal]
-        fn deleted(self: Pin<&mut PluginDeleteQuery>, plugin_id: QString,
-                   needs_restart: bool);
+        fn deleted(self: Pin<&mut PluginDeleteQuery>, plugin_id: QString, needs_restart: bool);
 
         #[qsignal]
         #[cxx_name = "queryIdChanged"]
@@ -385,8 +411,7 @@ pub mod qobject {
         fn progressing_changed(self: Pin<&mut PluginUpdateCheckQuery>);
         #[qsignal]
         #[cxx_name = "progressEnded"]
-        fn progress_ended(self: Pin<&mut PluginUpdateCheckQuery>, error: bool,
-                          message: QString);
+        fn progress_ended(self: Pin<&mut PluginUpdateCheckQuery>, error: bool, message: QString);
         #[qsignal]
         #[cxx_name = "pluginIdChanged"]
         fn plugin_id_changed(self: Pin<&mut PluginUpdateCheckQuery>);
@@ -407,8 +432,7 @@ pub mod qobject {
         fn progressing_changed(self: Pin<&mut PluginUpdateInstallQuery>);
         #[qsignal]
         #[cxx_name = "progressEnded"]
-        fn progress_ended(self: Pin<&mut PluginUpdateInstallQuery>, error: bool,
-                          message: QString);
+        fn progress_ended(self: Pin<&mut PluginUpdateInstallQuery>, error: bool, message: QString);
         #[qsignal]
         #[cxx_name = "pluginIdChanged"]
         fn plugin_id_changed(self: Pin<&mut PluginUpdateInstallQuery>);
@@ -425,8 +449,12 @@ pub mod qobject {
         #[cxx_name = "browserHelperIdChanged"]
         fn browser_helper_id_changed(self: Pin<&mut PluginActionQuery>);
         #[qsignal]
-        fn completed(self: Pin<&mut PluginActionQuery>, accepted: bool, error: QString,
-                     session_id: QString);
+        fn completed(
+            self: Pin<&mut PluginActionQuery>,
+            accepted: bool,
+            error: QString,
+            session_id: QString,
+        );
     }
 
     extern "RustQt" {
@@ -595,8 +623,7 @@ pub mod qobject {
         fn check(self: Pin<&mut PluginUpdateCheckQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut PluginUpdateCheckQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut PluginUpdateCheckQuery>, token: i64, frame: &QByteArray);
 
         #[qinvokable]
         fn reload(self: Pin<&mut PluginUpdateInstallQuery>);
@@ -604,8 +631,11 @@ pub mod qobject {
         fn install(self: Pin<&mut PluginUpdateInstallQuery>, plugin_id: QString);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut PluginUpdateInstallQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(
+            self: Pin<&mut PluginUpdateInstallQuery>,
+            token: i64,
+            frame: &QByteArray,
+        );
 
         #[qinvokable]
         fn reload(self: Pin<&mut PluginActionQuery>);
@@ -927,10 +957,7 @@ impl qobject::PluginDeleteQuery {
         if id.is_empty() {
             return;
         }
-        let payload = pb::PluginDeleteRequest {
-            plugin_id: id,
-        }
-        .encode_to_vec();
+        let payload = pb::PluginDeleteRequest { plugin_id: id }.encode_to_vec();
         if let Some(token) = self.as_mut().send_frame("plugin_delete", payload) {
             self.rust_mut().pending.insert(token);
         }

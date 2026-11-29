@@ -33,7 +33,10 @@ fn parent_dir_only_for_legacy_files() {
     assert!(wp::use_parent_dir("/обои/index.html", true));
     assert!(wp::use_parent_dir("/обои/scene.json", true));
     assert!(wp::use_parent_dir("/обои/видео.mp4", true));
-    assert!(wp::use_parent_dir("/обои/app.EXE", true), "регистр не важен");
+    assert!(
+        wp::use_parent_dir("/обои/app.EXE", true),
+        "регистр не важен"
+    );
     // A file with another extension — no.
     assert!(!wp::use_parent_dir("/обои/preview.png", true));
     // A directory — never, even if the name ends similarly.
@@ -81,7 +84,11 @@ fn user_props_wrapping_is_idempotent() {
     };
     let text = serde_json::to_string(&Value::Object(props.clone())).unwrap();
     let twice = wp::parse_user_props_override(&text);
-    assert_eq!(twice, wp::UserPropsOverride::Props(props), "повторный проход");
+    assert_eq!(
+        twice,
+        wp::UserPropsOverride::Props(props),
+        "повторный проход"
+    );
 }
 
 /// A fix in the port: a non-numeric environment variable value crashed the
@@ -202,7 +209,10 @@ fn video_context_properties_match_setup_renderer() {
         wp::QmlValue::LocalFileUrl("/видео/клип.mp4".into())
     );
     assert_eq!(props[1].value, wp::QmlValue::Bool(false));
-    assert_eq!(props[2].value, wp::QmlValue::Bool(wp::DEFAULT_AUDIO_ENABLED));
+    assert_eq!(
+        props[2].value,
+        wp::QmlValue::Bool(wp::DEFAULT_AUDIO_ENABLED)
+    );
     assert_eq!(props[3].value, wp::QmlValue::Real(wp::DEFAULT_VOLUME));
     assert_eq!(props[4].value, wp::QmlValue::Bool(wp::DEFAULT_LOOP));
     assert_eq!(props[5].value, wp::QmlValue::Int(1920));
@@ -234,7 +244,10 @@ fn video_context_properties_match_setup_renderer() {
 
 #[test]
 fn video_host_takes_only_video() {
-    assert_eq!(wp::video_host_reject_reason("video", "/w/project.json"), None);
+    assert_eq!(
+        wp::video_host_reject_reason("video", "/w/project.json"),
+        None
+    );
     let scene = wp::video_host_reject_reason("scene", "/w/project.json").unwrap();
     assert_eq!(
         scene,
@@ -373,9 +386,15 @@ fn web_state_js_carries_the_decision() {
         wp::web_state_js(true, 0.5),
         "window.__rexonWallpaperState&&window.__rexonWallpaperState(true,0.5);"
     );
-    assert!(wp::web_state_js(false, 7.0).contains("(false,1)"), "громкость зажимается");
+    assert!(
+        wp::web_state_js(false, 7.0).contains("(false,1)"),
+        "громкость зажимается"
+    );
     assert!(wp::web_state_js(false, -1.0).contains("(false,0)"));
-    assert!(wp::web_state_js(false, f64::NAN).contains("(false,1)"), "мусор — не тишина");
+    assert!(
+        wp::web_state_js(false, f64::NAN).contains("(false,1)"),
+        "мусор — не тишина"
+    );
 }
 
 #[test]
@@ -467,8 +486,8 @@ fn install_deps_argv_asks_the_package_engine() {
     use rexon_core::wallpaper_engine as we;
 
     for family in [
-        "arch", "debian", "fedora", "suse", "gentoo", "alpine", "void", "nix",
-        "solus", "clear", "alt", "unknown",
+        "arch", "debian", "fedora", "suse", "gentoo", "alpine", "void", "nix", "solus", "clear",
+        "alt", "unknown",
     ] {
         let fam = PkgFamily::from_value(family).unwrap();
         for session in ["wayland", "x11"] {
@@ -502,16 +521,25 @@ fn install_deps_argv_fixes_the_two_wrong_commands() {
     assert_eq!(
         we::install_deps_argv("arch", &arch, false),
         Some(vec![
-            "pkexec".into(), "pacman".into(), "-S".into(), "--needed".into(),
-            "--noconfirm".into(), "mpv".into(), "mpvpaper".into(),
+            "pkexec".into(),
+            "pacman".into(),
+            "-S".into(),
+            "--needed".into(),
+            "--noconfirm".into(),
+            "mpv".into(),
+            "mpvpaper".into(),
         ])
     );
     let debian = we::install_deps_packages("debian", "wayland");
     assert_eq!(
         we::install_deps_argv("debian", &debian, false),
         Some(vec![
-            "pkexec".into(), "apt-get".into(), "install".into(), "-y".into(),
-            "--no-install-recommends".into(), "mpv".into(),
+            "pkexec".into(),
+            "apt-get".into(),
+            "install".into(),
+            "-y".into(),
+            "--no-install-recommends".into(),
+            "mpv".into(),
         ])
     );
 }
@@ -523,13 +551,16 @@ fn install_deps_argv_fixes_the_two_wrong_commands() {
 fn install_deps_argv_answers_the_eight_forgotten_families() {
     use rexon_core::wallpaper_engine as we;
 
-    for family in ["suse", "gentoo", "alpine", "void", "nix", "solus", "clear", "alt"] {
+    for family in [
+        "suse", "gentoo", "alpine", "void", "nix", "solus", "clear", "alt",
+    ] {
         let pkgs = we::install_deps_packages(family, "wayland");
         let argv = we::install_deps_argv(family, &pkgs, false)
             .unwrap_or_else(|| panic!("{family}: движок промолчал"));
-        assert!(argv.contains(&"mpv".to_string())
-                || argv.contains(&"nixpkgs.mpv".to_string()),
-                "{family}: {argv:?}");
+        assert!(
+            argv.contains(&"mpv".to_string()) || argv.contains(&"nixpkgs.mpv".to_string()),
+            "{family}: {argv:?}"
+        );
     }
 }
 
@@ -542,7 +573,11 @@ fn install_deps_argv_stays_silent_when_there_is_nothing_to_say() {
 
     let pkgs = we::install_deps_packages("arch", "wayland");
     for family in ["unknown", "windows", "", "ARCH"] {
-        assert_eq!(we::install_deps_argv(family, &pkgs, false), None, "{family}");
+        assert_eq!(
+            we::install_deps_argv(family, &pkgs, false),
+            None,
+            "{family}"
+        );
         assert_eq!(we::install_deps_argv(family, &pkgs, true), None, "{family}");
     }
     assert_eq!(we::install_deps_argv("arch", &[], false), None);

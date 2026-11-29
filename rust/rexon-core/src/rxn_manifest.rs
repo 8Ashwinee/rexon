@@ -66,7 +66,10 @@ pub struct ManifestError {
 
 impl ManifestError {
     fn new(field: impl Into<String>, message: String) -> Self {
-        Self { field: field.into(), message }
+        Self {
+            field: field.into(),
+            message,
+        }
     }
 }
 
@@ -82,7 +85,11 @@ impl fmt::Display for ManifestError {
 
 /// All errors, one line each — for the log and the error window.
 pub fn errors_text(errors: &[ManifestError]) -> String {
-    errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n")
+    errors
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 // ============================================================================
@@ -499,12 +506,18 @@ impl PackageDep {
             _ => return None,
         };
         let list = self.names.get(key)?.as_array()?;
-        Some(list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        Some(
+            list.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect(),
+        )
     }
 
     /// Sources in order: `source`, then `fallback`.
     pub fn sources_in_order(&self) -> Vec<DepSource> {
-        std::iter::once(self.source).chain(self.fallback.iter().copied()).collect()
+        std::iter::once(self.source)
+            .chain(self.fallback.iter().copied())
+            .collect()
     }
 
     /// Pick a source from repository data. `in_repos(name)` — whether the package
@@ -514,7 +527,11 @@ impl PackageDep {
     /// (`in_repos` doesn't know about it); EGO — always. `None` — no source
     /// provides the package: the element is skipped with a reason rather than
     /// installing "whatever there is".
-    pub fn resolve(&self, family: PkgFamily, in_repos: &dyn Fn(&str) -> bool) -> Option<ResolvedDep> {
+    pub fn resolve(
+        &self,
+        family: PkgFamily,
+        in_repos: &dyn Fn(&str) -> bool,
+    ) -> Option<ResolvedDep> {
         for source in self.sources_in_order() {
             match source {
                 DepSource::Repo => {
@@ -529,7 +546,12 @@ impl PackageDep {
                         return Some(ResolvedDep { source, names });
                     }
                 }
-                DepSource::GnomeExtensions => return Some(ResolvedDep { source, names: Vec::new() }),
+                DepSource::GnomeExtensions => {
+                    return Some(ResolvedDep {
+                        source,
+                        names: Vec::new(),
+                    })
+                }
             }
         }
         None
@@ -569,7 +591,10 @@ pub struct Requires {
 
 impl Requires {
     fn is_empty(&self) -> bool {
-        self.packages.is_empty() && self.targets.is_empty() && self.forbid.is_empty() && self.preconditions.is_empty()
+        self.packages.is_empty()
+            && self.targets.is_empty()
+            && self.forbid.is_empty()
+            && self.preconditions.is_empty()
     }
 }
 
@@ -627,7 +652,10 @@ impl UnmetPrecondition<'_> {
         let name = &self.precondition.name;
         match (&self.found, self.precondition.installed) {
             (None, _) => trf("This package needs %1, and it is not installed.", &[name]),
-            (Some(_), Some(false)) => trf("This package cannot be installed while %1 is installed.", &[name]),
+            (Some(_), Some(false)) => trf(
+                "This package cannot be installed while %1 is installed.",
+                &[name],
+            ),
             (Some(owner), _) => trf(
                 "%1 is provided here by %2, and this package does not work with it.",
                 &[name, owner],
@@ -711,7 +739,11 @@ pub struct Package {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
     /// Properties in manifest order (the order is the display order).
-    #[serde(default, with = "ordered_properties", skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        with = "ordered_properties",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub properties: Vec<(String, Property)>,
     pub items: Vec<Item>,
     #[serde(default, skip_serializing_if = "Requires::is_empty")]
@@ -741,16 +773,22 @@ mod ordered_properties {
     pub fn serialize<S: Serializer>(v: &[(String, Property)], s: S) -> Result<S::Ok, S::Error> {
         let mut m = Map::new();
         for (k, p) in v {
-            m.insert(k.clone(), serde_json::to_value(p).map_err(serde::ser::Error::custom)?);
+            m.insert(
+                k.clone(),
+                serde_json::to_value(p).map_err(serde::ser::Error::custom)?,
+            );
         }
         m.serialize(s)
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<(String, Property)>, D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<Vec<(String, Property)>, D::Error> {
         let m = Map::<String, Value>::deserialize(d)?;
         m.into_iter()
             .map(|(k, v)| {
-                let p = Property::deserialize(v).map_err(|e| D::Error::custom(format!("{k}: {e}")))?;
+                let p =
+                    Property::deserialize(v).map_err(|e| D::Error::custom(format!("{k}: {e}")))?;
                 Ok((k, p))
             })
             .collect()
@@ -760,7 +798,10 @@ mod ordered_properties {
 impl Package {
     /// Property by name.
     pub fn property(&self, name: &str) -> Option<&Property> {
-        self.properties.iter().find(|(k, _)| k == name).map(|(_, p)| p)
+        self.properties
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, p)| p)
     }
 
     /// Dependencies needed by an element of kind `kind` (its own and
@@ -782,7 +823,12 @@ impl Package {
 
     /// The same with chosen property values: a dependency with `when` is
     /// included only if the condition matched.
-    pub fn deps_for_choice_with(&self, kind: &str, consumer: &str, values: &PropValues) -> Vec<&PackageDep> {
+    pub fn deps_for_choice_with(
+        &self,
+        kind: &str,
+        consumer: &str,
+        values: &PropValues,
+    ) -> Vec<&PackageDep> {
         self.deps_for(kind)
             .into_iter()
             .filter(|d| d.consumers.is_empty() || d.consumers.iter().any(|c| c == consumer))
@@ -792,13 +838,17 @@ impl Package {
 
     /// Property value: the one chosen by the person, otherwise `default`.
     pub fn prop_value<'a>(&'a self, name: &str, values: &'a PropValues) -> Option<&'a Value> {
-        values.get(name).or_else(|| self.property(name).map(|p| &p.default))
+        values
+            .get(name)
+            .or_else(|| self.property(name).map(|p| &p.default))
     }
 
     /// Whether the `when` condition matched (empty — always).
     pub fn when_holds(&self, when: &When, values: &PropValues) -> bool {
         when.iter().all(|(name, want)| {
-            let Some(have) = self.prop_value(name, values) else { return false };
+            let Some(have) = self.prop_value(name, values) else {
+                return false;
+            };
             match want {
                 Value::Array(list) => list.contains(have),
                 v => v == have,
@@ -913,8 +963,12 @@ pub const UNIVERSAL_CONSUMERS: &[&str] = &["any", "freedesktop", "rexon-wallpape
 /// ⚠️ Over time the table will move into the `de_customization` matrix
 /// together with a `consumer` column; until the matrix knows that column,
 /// the table lives here.
-pub const COMPATIBLE_CONSUMERS: &[(&str, &str)] =
-    &[("gtk-ssd", "gtk"), ("qt6ct", "kvantum"), ("qt6ct", "kde-colors"), ("lxqt", "kde-colors")];
+pub const COMPATIBLE_CONSUMERS: &[(&str, &str)] = &[
+    ("gtk-ssd", "gtk"),
+    ("qt6ct", "kvantum"),
+    ("qt6ct", "kde-colors"),
+    ("lxqt", "kde-colors"),
+];
 
 /// Compositor consumers: their native configs from a package are NEVER
 /// accepted (decision of 25.10): only model → our own include file, without
@@ -936,7 +990,11 @@ pub const LEGACY_TYPES: &[(&str, &str, &str)] = &[
     ("theme-plymouth", "boot-splash", "plymouth"),
     ("theme-conky", "widget-conky", "conky"),
     ("wallpaper-pack", "wallpaper", "any"),
-    ("wallpaper-video-adaptive", "live-wallpaper-adaptive", "rexon-wallpaper"),
+    (
+        "wallpaper-video-adaptive",
+        "live-wallpaper-adaptive",
+        "rexon-wallpaper",
+    ),
     ("font-pack", "fonts", "freedesktop"),
     ("theme-kde-global", "global-look", "kde-lnf"),
     ("theme-kde-colors", "palette", "kde-colors"),
@@ -966,7 +1024,10 @@ pub const LEGACY_TYPES: &[(&str, &str, &str)] = &[
 
 /// v3 type → `(kind, consumer)`.
 pub fn legacy_kind(v3_type: &str) -> Option<(&'static str, &'static str)> {
-    LEGACY_TYPES.iter().find(|(t, _, _)| *t == v3_type).map(|(_, k, c)| (*k, *c))
+    LEGACY_TYPES
+        .iter()
+        .find(|(t, _, _)| *t == v3_type)
+        .map(|(_, k, c)| (*k, *c))
 }
 
 /// Backwards: `(kind, consumer)` → the v3 type by which the element goes into
@@ -992,7 +1053,10 @@ pub fn legacy_type(kind: &str, consumer: &str) -> Option<&'static str> {
 /// All errors are collected at once so the author fixes the package in one go.
 pub fn parse(meta: &Value) -> Result<Package, Vec<ManifestError>> {
     let Value::Object(obj) = meta else {
-        return Err(vec![ManifestError::new("", tr("manifest must be a JSON object (dict)"))]);
+        return Err(vec![ManifestError::new(
+            "",
+            tr("manifest must be a JSON object (dict)"),
+        )]);
     };
     let fv = obj.get("format_version").and_then(Value::as_u64);
     let pkg = match fv {
@@ -1061,7 +1125,10 @@ pub fn validate(pkg: &Package) -> Vec<ManifestError> {
     if pkg.format_version != V5_FORMAT_VERSION {
         e.push(ManifestError::new(
             "format_version",
-            trf("format_version=%1, expected %2", &[&pkg.format_version, &V5_FORMAT_VERSION]),
+            trf(
+                "format_version=%1, expected %2",
+                &[&pkg.format_version, &V5_FORMAT_VERSION],
+            ),
         ));
     }
     if !ext_manager::is_safe_sys_name(&pkg.id) {
@@ -1076,10 +1143,11 @@ pub fn validate(pkg: &Package) -> Vec<ManifestError> {
     if pkg.name.is_blank() {
         e.push(ManifestError::new("name", tr("the package needs a name")));
     }
-    for (field, path) in [("preview", pkg.preview.as_deref())]
-        .into_iter()
-        .chain(pkg.previews.iter().map(|(_, p)| ("previews", Some(p.as_str()))))
-    {
+    for (field, path) in [("preview", pkg.preview.as_deref())].into_iter().chain(
+        pkg.previews
+            .iter()
+            .map(|(_, p)| ("previews", Some(p.as_str()))),
+    ) {
         if let Some(p) = path {
             check_path(&mut e, field, p);
         }
@@ -1094,18 +1162,32 @@ pub fn validate(pkg: &Package) -> Vec<ManifestError> {
     let legacy = (1..V5_FORMAT_VERSION).contains(&pkg.source_format);
     for (i, item) in pkg.items.iter().enumerate() {
         validate_item(&mut e, &format!("items[{i}]"), item, legacy);
-        validate_when(&mut e, &format!("items[{i}].when"), &item.when, &pkg.properties);
+        validate_when(
+            &mut e,
+            &format!("items[{i}].when"),
+            &item.when,
+            &pkg.properties,
+        );
     }
     for (i, dep) in pkg.requires.packages.iter().enumerate() {
         validate_dep(&mut e, &format!("requires.packages[{i}]"), dep);
     }
     for (i, dep) in pkg.requires.packages.iter().enumerate() {
-        validate_when(&mut e, &format!("requires.packages[{i}].when"), &dep.when, &pkg.properties);
+        validate_when(
+            &mut e,
+            &format!("requires.packages[{i}].when"),
+            &dep.when,
+            &pkg.properties,
+        );
     }
     check_pkg_names(&mut e, "requires.forbid", &pkg.requires.forbid);
     for (i, p) in pkg.requires.preconditions.iter().enumerate() {
         let field = format!("requires.preconditions[{i}]");
-        check_pkg_names(&mut e, &format!("{field}.name"), std::slice::from_ref(&p.name));
+        check_pkg_names(
+            &mut e,
+            &format!("{field}.name"),
+            std::slice::from_ref(&p.name),
+        );
         check_pkg_names(&mut e, &format!("{field}.owners"), &p.owners);
         check_pkg_names(&mut e, &format!("{field}.not_owners"), &p.not_owners);
         if p.owners.is_empty() && p.not_owners.is_empty() && p.installed.is_none() {
@@ -1115,14 +1197,20 @@ pub fn validate(pkg: &Package) -> Vec<ManifestError> {
             ));
         }
         if p.message.as_ref().is_some_and(Localized::is_blank) {
-            e.push(ManifestError::new(format!("{field}.message"), tr("the explanation is empty")));
+            e.push(ManifestError::new(
+                format!("{field}.message"),
+                tr("the explanation is empty"),
+            ));
         }
     }
     for (consumer, req) in &pkg.requires.targets {
         if parse_constraint(req).is_none() {
             e.push(ManifestError::new(
                 format!("requires.targets.{consumer}"),
-                trf("cannot read the version requirement '%1' (expected e.g. '>=6.0')", &[req]),
+                trf(
+                    "cannot read the version requirement '%1' (expected e.g. '>=6.0')",
+                    &[req],
+                ),
             ));
         }
     }
@@ -1143,10 +1231,14 @@ fn validate_sources(e: &mut Vec<ManifestError>, pkg: &Package) {
     let mut seen: Vec<&str> = Vec::new();
     for (i, src) in pkg.sources.iter().enumerate() {
         let field = format!("sources[{i}]");
-        let pins = [src.rev.is_some(), src.sha256.is_some(), src.package.is_some()]
-            .iter()
-            .filter(|b| **b)
-            .count();
+        let pins = [
+            src.rev.is_some(),
+            src.sha256.is_some(),
+            src.package.is_some(),
+        ]
+        .iter()
+        .filter(|b| **b)
+        .count();
         let Some(id) = src.id.as_deref() else {
             if pins > 0 {
                 e.push(ManifestError::new(
@@ -1159,11 +1251,17 @@ fn validate_sources(e: &mut Vec<ManifestError>, pkg: &Package) {
         if !ext_manager::is_safe_sys_name(id) || id.contains('/') {
             e.push(ManifestError::new(
                 format!("{field}.id"),
-                trf("source id '%1' may only contain Latin letters, digits, '.', '_' and '-'", &[&id]),
+                trf(
+                    "source id '%1' may only contain Latin letters, digits, '.', '_' and '-'",
+                    &[&id],
+                ),
             ));
         }
         if seen.contains(&id) {
-            e.push(ManifestError::new(format!("{field}.id"), trf("source id '%1' is used twice", &[&id])));
+            e.push(ManifestError::new(
+                format!("{field}.id"),
+                trf("source id '%1' is used twice", &[&id]),
+            ));
         }
         seen.push(id);
         if pins != 1 {
@@ -1182,10 +1280,18 @@ fn validate_sources(e: &mut Vec<ManifestError>, pkg: &Package) {
         }
         if let Some(sum) = &src.sha256 {
             if !is_hex(sum, &[64]) {
-                e.push(ManifestError::new(format!("{field}.sha256"), tr("sha256 must be 64 hexadecimal characters")));
+                e.push(ManifestError::new(
+                    format!("{field}.sha256"),
+                    tr("sha256 must be 64 hexadecimal characters"),
+                ));
             }
         }
-        if src.is_fetched() && !src.url.as_deref().is_some_and(|u| u.starts_with("https://")) {
+        if src.is_fetched()
+            && !src
+                .url
+                .as_deref()
+                .is_some_and(|u| u.starts_with("https://"))
+        {
             e.push(ManifestError::new(
                 format!("{field}.url"),
                 tr("a downloaded source needs an https:// address"),
@@ -1195,7 +1301,10 @@ fn validate_sources(e: &mut Vec<ManifestError>, pkg: &Package) {
             if !pkg.requires.packages.iter().any(|d| &d.role == role) {
                 e.push(ManifestError::new(
                     format!("{field}.package"),
-                    trf("no dependency with the role '%1' in requires.packages", &[role]),
+                    trf(
+                        "no dependency with the role '%1' in requires.packages",
+                        &[role],
+                    ),
                 ));
             }
         }
@@ -1209,14 +1318,20 @@ fn validate_sources(e: &mut Vec<ManifestError>, pkg: &Package) {
     for (i, item) in pkg.items.iter().enumerate() {
         for (section, map) in [("native", &item.native), ("substitute", &item.substitute)] {
             for (consumer, path) in map {
-                let Some(rest) = path.strip_prefix(SOURCES_DIR).and_then(|r| r.strip_prefix('/')) else {
+                let Some(rest) = path
+                    .strip_prefix(SOURCES_DIR)
+                    .and_then(|r| r.strip_prefix('/'))
+                else {
                     continue;
                 };
                 let id = rest.split('/').next().unwrap_or_default();
                 if pkg.source(id).is_none() {
                     e.push(ManifestError::new(
                         format!("items[{i}].{section}.{consumer}"),
-                        trf("path '%1' refers to a source that is not declared in sources", &[path]),
+                        trf(
+                            "path '%1' refers to a source that is not declared in sources",
+                            &[path],
+                        ),
                     ));
                 }
             }
@@ -1263,7 +1378,10 @@ fn validate_properties(e: &mut Vec<ManifestError>, props: &[(String, Property)])
             PropertyType::Text => !p.default.is_string(),
             PropertyType::Combo => {
                 if p.options.is_empty() {
-                    e.push(ManifestError::new(field.clone(), tr("a list property needs options")));
+                    e.push(ManifestError::new(
+                        field.clone(),
+                        tr("a list property needs options"),
+                    ));
                 }
                 let values = p.option_values();
                 for (i, v) in values.iter().enumerate() {
@@ -1277,7 +1395,10 @@ fn validate_properties(e: &mut Vec<ManifestError>, props: &[(String, Property)])
                 for o in &p.options {
                     if let PropOption::Labeled { label, .. } = o {
                         if label.is_blank() {
-                            e.push(ManifestError::new(format!("{field}.options"), tr("the option label is empty")));
+                            e.push(ManifestError::new(
+                                format!("{field}.options"),
+                                tr("the option label is empty"),
+                            ));
                         }
                     }
                 }
@@ -1305,7 +1426,12 @@ fn validate_properties(e: &mut Vec<ManifestError>, props: &[(String, Property)])
 
 /// The `when` condition: the property is declared, it is a list or a toggle,
 /// and every value fits it.
-fn validate_when(e: &mut Vec<ManifestError>, field: &str, when: &When, props: &[(String, Property)]) {
+fn validate_when(
+    e: &mut Vec<ManifestError>,
+    field: &str,
+    when: &When,
+    props: &[(String, Property)],
+) {
     for (name, want) in when {
         let f = format!("{field}.{name}");
         let Some((_, p)) = props.iter().find(|(k, _)| k == name) else {
@@ -1317,7 +1443,10 @@ fn validate_when(e: &mut Vec<ManifestError>, field: &str, when: &When, props: &[
             v => vec![v],
         };
         if wants.is_empty() {
-            e.push(ManifestError::new(f.clone(), tr("expected a value or a list of values")));
+            e.push(ManifestError::new(
+                f.clone(),
+                tr("expected a value or a list of values"),
+            ));
         }
         let fits = |v: &Value| match p.kind {
             PropertyType::Combo => v.as_str().is_some_and(|s| p.option_values().contains(&s)),
@@ -1325,18 +1454,26 @@ fn validate_when(e: &mut Vec<ManifestError>, field: &str, when: &When, props: &[
             _ => false,
         };
         if !matches!(p.kind, PropertyType::Combo | PropertyType::Toggle) {
-            e.push(ManifestError::new(f, tr("a condition can only test a list or toggle property")));
+            e.push(ManifestError::new(
+                f,
+                tr("a condition can only test a list or toggle property"),
+            ));
         } else if let Some(bad) = wants.into_iter().find(|v| !fits(v)) {
             e.push(ManifestError::new(
                 f,
-                trf("'%1' is not a value of property '%2'", &[&bad.to_string(), name]),
+                trf(
+                    "'%1' is not a value of property '%2'",
+                    &[&bad.to_string(), name],
+                ),
             ));
         }
     }
 }
 
 fn is_hex_color(s: &str) -> bool {
-    let Some(hex) = s.strip_prefix('#') else { return false };
+    let Some(hex) = s.strip_prefix('#') else {
+        return false;
+    };
     matches!(hex.len(), 6 | 8) && hex.chars().all(|c| c.is_ascii_hexdigit())
 }
 
@@ -1444,10 +1581,16 @@ fn validate_plasmoid(e: &mut Vec<ManifestError>, field: &str, item: &Item, legac
         ));
     }
     if w.sessions.is_empty() {
-        e.push(ManifestError::new(format!("{wf}.sessions"), tr("list at least one session type: x11 or wayland")));
+        e.push(ManifestError::new(
+            format!("{wf}.sessions"),
+            tr("list at least one session type: x11 or wayland"),
+        ));
     }
     if w.min_size.is_some_and(|[mw, mh]| mw == 0 || mh == 0) {
-        e.push(ManifestError::new(format!("{wf}.min_size"), tr("the minimum size must be above zero")));
+        e.push(ManifestError::new(
+            format!("{wf}.min_size"),
+            tr("the minimum size must be above zero"),
+        ));
     }
     if let Some([_, _, gw, gh]) = w.default_geometry {
         let [mw, mh] = w.min_size.unwrap_or([1, 1]);
@@ -1460,7 +1603,10 @@ fn validate_plasmoid(e: &mut Vec<ManifestError>, field: &str, item: &Item, legac
     }
     for n in &w.needs {
         if !is_consumer_name(n) {
-            e.push(ManifestError::new(format!("{wf}.needs"), trf("'%1' is not a valid component name", &[n])));
+            e.push(ManifestError::new(
+                format!("{wf}.needs"),
+                trf("'%1' is not a valid component name", &[n]),
+            ));
         }
     }
 }
@@ -1473,7 +1619,8 @@ fn compositor_refusal() -> String {
 fn is_consumer_name(s: &str) -> bool {
     !s.is_empty()
         && !s.starts_with(['-', '.'])
-        && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '.'))
+        && s.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '.'))
 }
 
 /// The consumer is a compositor (its config from a package is not accepted).
@@ -1488,8 +1635,13 @@ pub fn is_compositor_consumer(consumer: &str) -> bool {
 pub fn is_compositor_config_path(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
     let parts: Vec<&str> = lower.split('/').filter(|p| !p.is_empty()).collect();
-    let Some(base) = parts.last().copied() else { return false };
-    if matches!(base, "hyprland.conf" | "hyprland.lua" | "wayfire.ini" | "config.kdl") {
+    let Some(base) = parts.last().copied() else {
+        return false;
+    };
+    if matches!(
+        base,
+        "hyprland.conf" | "hyprland.lua" | "wayfire.ini" | "config.kdl"
+    ) {
         return true;
     }
     let parent = parts.len().checked_sub(2).map(|i| parts[i]);
@@ -1498,14 +1650,20 @@ pub fn is_compositor_config_path(path: &str) -> bool {
         (Some("hypr"), _)
             | (Some("sway"), "config")
             | (Some("river"), "init")
-            | (Some("labwc"), "rc.xml" | "autostart" | "environment" | "menu.xml")
+            | (
+                Some("labwc"),
+                "rc.xml" | "autostart" | "environment" | "menu.xml"
+            )
             | (Some("niri"), _)
     )
 }
 
 fn validate_dep(e: &mut Vec<ManifestError>, field: &str, dep: &PackageDep) {
     if dep.role.trim().is_empty() {
-        e.push(ManifestError::new(format!("{field}.role"), tr("a dependency needs a role")));
+        e.push(ManifestError::new(
+            format!("{field}.role"),
+            tr("a dependency needs a role"),
+        ));
     }
     for kind in &dep.for_kinds {
         if !is_kind(kind) {
@@ -1517,7 +1675,9 @@ fn validate_dep(e: &mut Vec<ManifestError>, field: &str, dep: &PackageDep) {
     }
     check_pkg_names(e, &format!("{field}.forbid"), &dep.forbid);
     let aur_fallback = dep.fallback.contains(&DepSource::Aur);
-    if !dep.fallback.is_empty() && (dep.source != DepSource::Repo || dep.fallback != [DepSource::Aur]) {
+    if !dep.fallback.is_empty()
+        && (dep.source != DepSource::Repo || dep.fallback != [DepSource::Aur])
+    {
         e.push(ManifestError::new(
             format!("{field}.fallback"),
             tr("only a repository dependency can have a fallback, and only to AUR: \"fallback\": [\"aur\"]"),
@@ -1540,9 +1700,13 @@ fn validate_dep(e: &mut Vec<ManifestError>, field: &str, dep: &PackageDep) {
             for (key, value) in &dep.names {
                 let f = format!("{field}.{key}");
                 match PkgFamily::from_value(key).filter(|f| *f != PkgFamily::Unknown) {
-                    Some(family) => check_names(e, &f, value, |n| system_plan::is_safe_pkg_arg(family, n)),
+                    Some(family) => {
+                        check_names(e, &f, value, |n| system_plan::is_safe_pkg_arg(family, n))
+                    }
                     None if key == AUR_NAMES_KEY && aur_fallback => {
-                        check_names(e, &f, value, |n| system_plan::is_safe_pkg_arg(PkgFamily::Arch, n))
+                        check_names(e, &f, value, |n| {
+                            system_plan::is_safe_pkg_arg(PkgFamily::Arch, n)
+                        })
                     }
                     None if key == AUR_NAMES_KEY => e.push(ManifestError::new(
                         f,
@@ -1563,7 +1727,10 @@ fn validate_dep(e: &mut Vec<ManifestError>, field: &str, dep: &PackageDep) {
                         system_plan::is_safe_pkg_arg(PkgFamily::Arch, n)
                     });
                     if value.is_null() {
-                        e.push(ManifestError::new(f, tr("an AUR dependency needs package names")));
+                        e.push(ManifestError::new(
+                            f,
+                            tr("an AUR dependency needs package names"),
+                        ));
                     }
                 } else {
                     e.push(ManifestError::new(
@@ -1607,7 +1774,10 @@ fn validate_dep(e: &mut Vec<ManifestError>, field: &str, dep: &PackageDep) {
 fn check_pkg_names(e: &mut Vec<ManifestError>, field: &str, names: &[String]) {
     for name in names {
         if !system_plan::valid_pkg_name(name) {
-            e.push(ManifestError::new(field, trf("'%1' is not a package name", &[name])));
+            e.push(ManifestError::new(
+                field,
+                trf("'%1' is not a package name", &[name]),
+            ));
         }
     }
 }
@@ -1621,7 +1791,10 @@ fn check_names(e: &mut Vec<ManifestError>, field: &str, value: &Value, ok: impl 
                     Some(n) if ok(n) => {}
                     _ => e.push(ManifestError::new(
                         field,
-                        trf("'%1' is not a package name", &[&v.as_str().unwrap_or(&v.to_string())]),
+                        trf(
+                            "'%1' is not a package name",
+                            &[&v.as_str().unwrap_or(&v.to_string())],
+                        ),
                     )),
                 }
             }
@@ -1635,11 +1808,14 @@ fn check_names(e: &mut Vec<ManifestError>, field: &str, value: &Value, ok: impl 
 
 /// GNOME Shell extension uuid: `name@domain`, no paths or spaces.
 pub fn is_extension_uuid(uuid: &str) -> bool {
-    let Some((name, domain)) = uuid.split_once('@') else { return false };
+    let Some((name, domain)) = uuid.split_once('@') else {
+        return false;
+    };
     let part_ok = |s: &str| {
         !s.is_empty()
             && !s.starts_with(['.', '-'])
-            && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
     };
     part_ok(name) && part_ok(domain) && !uuid.contains("..")
 }
@@ -1655,7 +1831,10 @@ fn validate_workshop(e: &mut Vec<ManifestError>, ws: &Workshop) {
         if tag.trim().is_empty() || tag.chars().count() > 255 || tag.contains(',') {
             e.push(ManifestError::new(
                 "workshop.tags",
-                trf("Workshop tag '%1' must be 1–255 characters without commas", &[tag]),
+                trf(
+                    "Workshop tag '%1' must be 1–255 characters without commas",
+                    &[tag],
+                ),
             ));
         }
     }
@@ -1672,7 +1851,12 @@ fn install_err(field: &str, err: ext_manager::InstallError) -> Vec<ManifestError
 
 /// Fields common to v3 and v4: the package description without elements.
 fn legacy_header(obj: &Map<String, Value>, id: String, source_format: u32) -> Package {
-    let text = |k: &str| obj.get(k).and_then(Value::as_str).filter(|s| !s.trim().is_empty()).map(str::to_string);
+    let text = |k: &str| {
+        obj.get(k)
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .map(str::to_string)
+    };
     let name = obj
         .get("name")
         .and_then(|v| serde_json::from_value::<Localized>(v.clone()).ok())
@@ -1683,7 +1867,9 @@ fn legacy_header(obj: &Map<String, Value>, id: String, source_format: u32) -> Pa
         version: text("version").unwrap_or_else(default_version),
         name,
         description: text("description").map(Localized::Plain),
-        authors: text("author").map(|n| vec![Author { name: n, url: None }]).unwrap_or_default(),
+        authors: text("author")
+            .map(|n| vec![Author { name: n, url: None }])
+            .unwrap_or_default(),
         license: text("license"),
         homepage: text("homepage"),
         sources: Vec::new(),
@@ -1694,7 +1880,11 @@ fn legacy_header(obj: &Map<String, Value>, id: String, source_format: u32) -> Pa
         tags: obj
             .get("tags")
             .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(|t| t.as_str().map(str::to_string)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|t| t.as_str().map(str::to_string))
+                    .collect()
+            })
             .unwrap_or_default(),
         properties: Vec::new(),
         items: Vec::new(),
@@ -1721,7 +1911,11 @@ fn legacy_item(v3_type: &str, dir: &str) -> Option<Item> {
         required: kind != "plasmoid",
         role: None,
         substitute: BTreeMap::new(),
-        permissions: if kind_is_executable(kind) { vec![Permission::Exec] } else { Vec::new() },
+        permissions: if kind_is_executable(kind) {
+            vec![Permission::Exec]
+        } else {
+            Vec::new()
+        },
         workshop: None,
         windowed: None,
         note: None,
@@ -1800,10 +1994,17 @@ fn parse_version(s: &str) -> Option<Vec<u64>> {
 
 fn parse_constraint(s: &str) -> Option<(Op, Vec<u64>)> {
     let s = s.trim();
-    let (op, rest) = [(">=", Op::Ge), ("<=", Op::Le), ("==", Op::Eq), (">", Op::Gt), ("<", Op::Lt), ("=", Op::Eq)]
-        .iter()
-        .find_map(|(p, op)| s.strip_prefix(p).map(|r| (*op, r)))
-        .unwrap_or((Op::Eq, s));
+    let (op, rest) = [
+        (">=", Op::Ge),
+        ("<=", Op::Le),
+        ("==", Op::Eq),
+        (">", Op::Gt),
+        ("<", Op::Lt),
+        ("=", Op::Eq),
+    ]
+    .iter()
+    .find_map(|(p, op)| s.strip_prefix(p).map(|r| (*op, r)))
+    .unwrap_or((Op::Eq, s));
     Some((op, parse_version(rest)?))
 }
 
@@ -1892,14 +2093,31 @@ impl RefuseReason {
 #[serde(tag = "choice", rename_all = "kebab-case")]
 pub enum Choice {
     /// The author's native variant for a session consumer.
-    Native { consumer: String, path: String },
+    Native {
+        consumer: String,
+        path: String,
+    },
     /// No native one; the variant of compatible consumer `from` fit.
-    Compatible { consumer: String, from: String, path: String },
+    Compatible {
+        consumer: String,
+        from: String,
+        path: String,
+    },
     /// Rexon builds the variant from the model. Preview — from the generated one.
-    Generate { consumer: String, model: String, accuracy: Accuracy },
+    Generate {
+        consumer: String,
+        model: String,
+        accuracy: Accuracy,
+    },
     /// Substitute by meaning, marked "substitute: <role>".
-    Substitute { consumer: String, path: String, role: String },
-    Refuse { reason: RefuseReason },
+    Substitute {
+        consumer: String,
+        path: String,
+        role: String,
+    },
+    Refuse {
+        reason: RefuseReason,
+    },
     /// The element is turned off by a property value (`when` didn't match): not
     /// installed and not counted as skipped.
     Off,
@@ -1958,7 +2176,10 @@ pub fn choose(
     for c in &consumers {
         if let Some(path) = item.native.get(*c) {
             if session.native_fits(targets, c) {
-                return Choice::Native { consumer: c.to_string(), path: path.clone() };
+                return Choice::Native {
+                    consumer: c.to_string(),
+                    path: path.clone(),
+                };
             }
         }
     }
@@ -1981,7 +2202,11 @@ pub fn choose(
     if let (Some(model), true) = (&item.model, item.generate) {
         for c in &consumers {
             if let Some(accuracy) = generator(&item.kind, c) {
-                return Choice::Generate { consumer: c.to_string(), model: model.clone(), accuracy };
+                return Choice::Generate {
+                    consumer: c.to_string(),
+                    model: model.clone(),
+                    accuracy,
+                };
             }
         }
     }
@@ -2064,7 +2289,10 @@ pub fn choose_all_with(
                 return Choice::Off;
             }
             if item.kind == "ref" {
-                return Choice::Native { consumer: "steam-workshop".into(), path: String::new() };
+                return Choice::Native {
+                    consumer: "steam-workshop".into(),
+                    path: String::new(),
+                };
             }
             let c = choose(item, &pkg.requires.targets, session, generator);
             if c.is_refused() && item.required && blocked_by.is_none() {
@@ -2073,7 +2301,10 @@ pub fn choose_all_with(
             c
         })
         .collect();
-    PackagePlan { choices, blocked_by }
+    PackagePlan {
+        choices,
+        blocked_by,
+    }
 }
 
 // ============================================================================
@@ -2122,7 +2353,10 @@ pub fn verify_dependency(
 
 fn forbid_appeared(forbid: &[String], before: OwnerOf, after: OwnerOf) -> Result<(), String> {
     match forbid.iter().find(|bad| appeared(bad, before, after)) {
-        Some(bad) => Err(trf("Installing pulled in %1, which this package must not bring along.", &[bad])),
+        Some(bad) => Err(trf(
+            "Installing pulled in %1, which this package must not bring along.",
+            &[bad],
+        )),
         None => Ok(()),
     }
 }
@@ -2142,7 +2376,10 @@ pub fn unmet_preconditions<'a>(pkg: &'a Package, owner_of: OwnerOf) -> Vec<Unmet
         .iter()
         .filter_map(|p| {
             let found = owner_of(&p.name);
-            p.is_unmet(found.as_deref()).then_some(UnmetPrecondition { precondition: p, found })
+            p.is_unmet(found.as_deref()).then_some(UnmetPrecondition {
+                precondition: p,
+                found,
+            })
         })
         .collect()
 }
@@ -2154,7 +2391,9 @@ pub fn unmet_preconditions<'a>(pkg: &'a Package, owner_of: OwnerOf) -> Vec<Unmet
 /// compared, before it — the `3.xx` pair.
 pub fn gnome_shell_compatible(declared: &[String], running: &str) -> bool {
     let parts: Vec<&str> = running.trim().split('.').collect();
-    let Some(major) = parts.first().filter(|m| !m.is_empty()) else { return false };
+    let Some(major) = parts.first().filter(|m| !m.is_empty()) else {
+        return false;
+    };
     let key = if *major == "3" {
         match parts.get(1) {
             Some(minor) => format!("3.{minor}"),
@@ -2165,7 +2404,12 @@ pub fn gnome_shell_compatible(declared: &[String], running: &str) -> bool {
     };
     declared.iter().any(|d| {
         let d = d.trim();
-        d == key || d.split('.').take(if *major == "3" { 2 } else { 1 }).collect::<Vec<_>>().join(".") == key
+        d == key
+            || d.split('.')
+                .take(if *major == "3" { 2 } else { 1 })
+                .collect::<Vec<_>>()
+                .join(".")
+                == key
     })
 }
 
@@ -2231,7 +2475,11 @@ pub fn classify_file(f: &ArchiveFile) -> Option<ExecClass> {
         }
         _ => {}
     }
-    if base.contains("conkyrc") || base == "conky.conf" || text.contains("conky.config") || text.contains("conky.text") {
+    if base.contains("conkyrc")
+        || base == "conky.conf"
+        || text.contains("conky.config")
+        || text.contains("conky.text")
+    {
         return Some(ExecClass::Conky);
     }
     if f.executable {
@@ -2281,7 +2529,12 @@ pub struct ExecFinding {
 pub fn scan_executables(files: &[ArchiveFile]) -> Vec<ExecFinding> {
     files
         .iter()
-        .filter_map(|f| classify_file(f).map(|class| ExecFinding { path: f.path.to_string(), class }))
+        .filter_map(|f| {
+            classify_file(f).map(|class| ExecFinding {
+                path: f.path.to_string(),
+                class,
+            })
+        })
         .collect()
 }
 
@@ -2306,9 +2559,18 @@ pub fn svg_problems(data: &[u8]) -> Vec<SvgProblem> {
     if compact.contains("<foreignobject") {
         out.push(SvgProblem::ForeignObject);
     }
-    let external = ["href=\"http", "href='http", "href=\"//", "href='//", "javascript:", "url(http", "url(\"http", "url('http"]
-        .iter()
-        .any(|p| compact.replace("= ", "=").replace(" =", "=").contains(p));
+    let external = [
+        "href=\"http",
+        "href='http",
+        "href=\"//",
+        "href='//",
+        "javascript:",
+        "url(http",
+        "url(\"http",
+        "url('http",
+    ]
+    .iter()
+    .any(|p| compact.replace("= ", "=").replace(" =", "=").contains(p));
     if external {
         out.push(SvgProblem::ExternalLink);
     }
@@ -2323,7 +2585,11 @@ fn owning_item(pkg: &Package, path: &str) -> Option<usize> {
         root.is_empty() || root == "." || path == root || path.starts_with(&format!("{root}/"))
     };
     pkg.items.iter().position(|item| {
-        item.native.values().chain(item.substitute.values()).chain(item.model.iter()).any(|r| under(r))
+        item.native
+            .values()
+            .chain(item.substitute.values())
+            .chain(item.model.iter())
+            .any(|r| under(r))
     })
 }
 
@@ -2337,7 +2603,9 @@ pub fn check_contents(pkg: &Package, files: &[ArchiveFile]) -> Vec<ManifestError
             e.push(ManifestError::new(f.path, compositor_refusal()));
             continue;
         }
-        if f.path.to_ascii_lowercase().ends_with(".svg") || f.path.to_ascii_lowercase().ends_with(".svgz") {
+        if f.path.to_ascii_lowercase().ends_with(".svg")
+            || f.path.to_ascii_lowercase().ends_with(".svgz")
+        {
             let problems = svg_problems(f.head);
             if !problems.is_empty() {
                 e.push(ManifestError::new(
@@ -2366,7 +2634,9 @@ pub fn check_contents(pkg: &Package, files: &[ArchiveFile]) -> Vec<ManifestError
 
 /// The element owning the archive path `path` declares the `exec` permission.
 pub fn path_allows_exec(pkg: &Package, path: &str) -> bool {
-    owning_item(pkg, path).map(|i| &pkg.items[i]).is_some_and(|item| item.permissions.contains(&Permission::Exec))
+    owning_item(pkg, path)
+        .map(|i| &pkg.items[i])
+        .is_some_and(|item| item.permissions.contains(&Permission::Exec))
 }
 
 /// Class label for the person.
@@ -2407,16 +2677,40 @@ pub enum LicenseClass {
 
 /// Free licenses Rexon recognises (SPDX, with `-only`/`-or-later`).
 const FREE_LICENSES: &[&str] = &[
-    "GPL-2.0", "GPL-3.0", "LGPL-2.0", "LGPL-2.1", "LGPL-3.0", "AGPL-3.0", "MIT", "MIT-0", "BSD-2-Clause",
-    "BSD-3-Clause", "Apache-2.0", "MPL-2.0", "ISC", "Zlib", "Unlicense", "CC0-1.0", "CC-BY-3.0",
-    "CC-BY-4.0", "CC-BY-SA-3.0", "CC-BY-SA-4.0", "OFL-1.1", "Artistic-2.0", "WTFPL", "EUPL-1.2",
+    "GPL-2.0",
+    "GPL-3.0",
+    "LGPL-2.0",
+    "LGPL-2.1",
+    "LGPL-3.0",
+    "AGPL-3.0",
+    "MIT",
+    "MIT-0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Apache-2.0",
+    "MPL-2.0",
+    "ISC",
+    "Zlib",
+    "Unlicense",
+    "CC0-1.0",
+    "CC-BY-3.0",
+    "CC-BY-4.0",
+    "CC-BY-SA-3.0",
+    "CC-BY-SA-4.0",
+    "OFL-1.1",
+    "Artistic-2.0",
+    "WTFPL",
+    "EUPL-1.2",
 ];
 
 fn single_license_class(id: &str) -> LicenseClass {
     let id = id.trim().trim_matches(|c| c == '(' || c == ')');
     let base = id.split(" WITH ").next().unwrap_or(id).trim();
     let base = base.trim_end_matches('+');
-    let base = base.strip_suffix("-only").or_else(|| base.strip_suffix("-or-later")).unwrap_or(base);
+    let base = base
+        .strip_suffix("-only")
+        .or_else(|| base.strip_suffix("-or-later"))
+        .unwrap_or(base);
     let upper = base.to_ascii_uppercase();
     if base.is_empty() || upper == "NONE" || upper == "NOASSERTION" {
         return LicenseClass::Missing;
@@ -2427,7 +2721,10 @@ fn single_license_class(id: &str) -> LicenseClass {
     if upper.starts_with("CC-") && upper.contains("-ND") {
         return LicenseClass::NoDerivatives;
     }
-    if upper.contains("PROPRIETARY") || upper.contains("ALL-RIGHTS-RESERVED") || upper == "LICENSEREF-NONFREE" {
+    if upper.contains("PROPRIETARY")
+        || upper.contains("ALL-RIGHTS-RESERVED")
+        || upper == "LICENSEREF-NONFREE"
+    {
         return LicenseClass::NonFree;
     }
     if FREE_LICENSES.iter().any(|f| f.eq_ignore_ascii_case(base)) {
@@ -2543,8 +2840,17 @@ pub fn check_publishable(pkg: &Package) -> Vec<ManifestError> {
         e.push(ManifestError::new(field, msg));
     };
     check("license".into(), &tr("The package"), pkg.license.as_deref());
-    for (i, s) in pkg.sources.iter().chain(pkg.derived_from.iter()).enumerate() {
-        check(format!("sources[{i}]"), &format!("'{}'", s.what), s.license.as_deref());
+    for (i, s) in pkg
+        .sources
+        .iter()
+        .chain(pkg.derived_from.iter())
+        .enumerate()
+    {
+        check(
+            format!("sources[{i}]"),
+            &format!("'{}'", s.what),
+            s.license.as_deref(),
+        );
     }
     // Workshop — embedded files only, no downloads.
     for (i, s) in pkg.sources.iter().enumerate() {
@@ -2641,7 +2947,10 @@ pub fn scrub_text(text: &str, ctx: &ScrubContext) -> Scrubbed {
             replaced.push(kind);
         }
     }
-    Scrubbed { text: out, replaced }
+    Scrubbed {
+        text: out,
+        replaced,
+    }
 }
 
 /// `home` as a path prefix: `/home/al` doesn't touch `/home/alex`.
@@ -2650,7 +2959,10 @@ pub(crate) fn replace_path_prefix(text: &str, home: &str, var: &str) -> String {
     let mut rest = text;
     while let Some(pos) = rest.find(home) {
         let after = &rest[pos + home.len()..];
-        let boundary = after.chars().next().is_none_or(|c| !(c.is_alphanumeric() || c == '_' || c == '-' || c == '.'));
+        let boundary = after
+            .chars()
+            .next()
+            .is_none_or(|c| !(c.is_alphanumeric() || c == '_' || c == '-' || c == '.'));
         out.push_str(&rest[..pos]);
         out.push_str(if boundary { var } else { home });
         rest = after;
@@ -2666,7 +2978,10 @@ fn replace_word(text: &str, word: &str, var: &str) -> (String, usize) {
     let mut rest = text;
     let mut prev: Option<char> = None;
     while let Some(pos) = rest.find(word) {
-        let before = rest[..pos].chars().last().or(if pos == 0 { prev } else { None });
+        let before = rest[..pos]
+            .chars()
+            .last()
+            .or(if pos == 0 { prev } else { None });
         let after = rest[pos + word.len()..].chars().next();
         out.push_str(&rest[..pos]);
         if before.is_none_or(|c| !is_word(c)) && after.is_none_or(|c| !is_word(c)) {
@@ -2693,7 +3008,10 @@ pub fn find_secrets(text: &str) -> Vec<PrivateFinding> {
     for (i, line) in text.lines().enumerate() {
         let lower = line.to_ascii_lowercase();
         let mut push = |kind| {
-            if !out.iter().any(|f: &PrivateFinding| f.kind == kind && f.line == i + 1) {
+            if !out
+                .iter()
+                .any(|f: &PrivateFinding| f.kind == kind && f.line == i + 1)
+            {
                 out.push(PrivateFinding { kind, line: i + 1 });
             }
         };
@@ -2701,11 +3019,19 @@ pub fn find_secrets(text: &str) -> Vec<PrivateFinding> {
             push(PrivateKind::Email);
         }
         if has_assignment(&lower, &["password", "passwd", "pass"], 1)
-            || ["${imap", "${pop3", "imap =", "pop3 =", "imap=", "pop3="].iter().any(|p| lower.contains(p))
+            || ["${imap", "${pop3", "imap =", "pop3 =", "imap=", "pop3="]
+                .iter()
+                .any(|p| lower.contains(p))
         {
             push(PrivateKind::Password);
         }
-        if has_assignment(&lower, &["api_key", "apikey", "api-key", "appid", "token", "secret", "key"], 16) {
+        if has_assignment(
+            &lower,
+            &[
+                "api_key", "apikey", "api-key", "appid", "token", "secret", "key",
+            ],
+            16,
+        ) {
             push(PrivateKind::ApiKey);
         }
         if has_assignment(&lower, &["lat", "lon", "lng", "latitude", "longitude"], 3)
@@ -2713,7 +3039,9 @@ pub fn find_secrets(text: &str) -> Vec<PrivateFinding> {
         {
             push(PrivateKind::Coordinates);
         }
-        if has_assignment(&lower, &["ssid", "essid", "wifi", "wlan_name"], 1) && !lower.contains("${wireless_essid") {
+        if has_assignment(&lower, &["ssid", "essid", "wifi", "wlan_name"], 1)
+            && !lower.contains("${wireless_essid")
+        {
             push(PrivateKind::WifiName);
         }
     }
@@ -2730,16 +3058,21 @@ fn has_assignment(lower: &str, keys: &[&str], min_len: usize) -> bool {
             let start = from + rel;
             let end = start + key.len();
             from = end;
-            let before_ok = start == 0 || !(bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_');
+            let before_ok = start == 0
+                || !(bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_');
             if !before_ok {
                 continue;
             }
             let rest = lower[end..].trim_start_matches([' ', '\t', '"', '\'']);
-            let Some(value) = rest.strip_prefix(['=', ':']) else { continue };
+            let Some(value) = rest.strip_prefix(['=', ':']) else {
+                continue;
+            };
             let value = value.trim_start_matches([' ', '\t', '"', '\'']);
             let len = value
                 .chars()
-                .take_while(|c| !c.is_whitespace() && !matches!(c, '&' | '"' | '\'' | ',' | ';' | '}' | ')'))
+                .take_while(|c| {
+                    !c.is_whitespace() && !matches!(c, '&' | '"' | '\'' | ',' | ';' | '}' | ')')
+                })
                 .count();
             if len >= min_len && !value.starts_with("${") {
                 return true;
@@ -2756,7 +3089,11 @@ fn has_assignment(lower: &str, keys: &[&str], min_len: usize) -> bool {
 fn has_email(line: &str) -> bool {
     let is_local = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-');
     for (pos, _) in line.match_indices('@') {
-        let local: String = line[..pos].chars().rev().take_while(|c| is_local(*c)).collect();
+        let local: String = line[..pos]
+            .chars()
+            .rev()
+            .take_while(|c| is_local(*c))
+            .collect();
         let domain: String = line[pos + 1..]
             .chars()
             .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-'))
@@ -2791,7 +3128,6 @@ pub fn never_export(rel: &str) -> bool {
         || lower.contains("keyrings/")
         || lower.contains("kwallet")
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -2859,7 +3195,10 @@ mod tests {
     }
 
     fn session(consumers: &[&str]) -> Session {
-        Session { consumers: consumers.iter().map(|s| s.to_string()).collect(), versions: BTreeMap::new() }
+        Session {
+            consumers: consumers.iter().map(|s| s.to_string()).collect(),
+            versions: BTreeMap::new(),
+        }
     }
 
     fn no_gen(_: &str, _: &str) -> Option<Accuracy> {
@@ -2881,8 +3220,15 @@ mod tests {
         let names: Vec<&str> = pkg.properties.iter().map(|(k, _)| k.as_str()).collect();
         assert_eq!(names, ["radius", "accent", "panel_edge"]);
         assert_eq!(pkg.property("accent").unwrap().kind, PropertyType::Color);
-        assert_eq!(pkg.workshop.as_ref().unwrap().visibility, Visibility::Unlisted);
-        assert_eq!(pkg.deps_for("gtk-theme").len(), 2, "своя + общая на пакет (AUR без for)");
+        assert_eq!(
+            pkg.workshop.as_ref().unwrap().visibility,
+            Visibility::Unlisted
+        );
+        assert_eq!(
+            pkg.deps_for("gtk-theme").len(),
+            2,
+            "своя + общая на пакет (AUR без for)"
+        );
         assert!(pkg.has_executable());
     }
 
@@ -2913,9 +3259,15 @@ mod tests {
 
     #[test]
     fn rejects_bad_id_and_name() {
-        assert!(has_err(&with(full_look(), |v| v["id"] = json!("../evil")), "id"));
+        assert!(has_err(
+            &with(full_look(), |v| v["id"] = json!("../evil")),
+            "id"
+        ));
         assert!(has_err(&with(full_look(), |v| v["id"] = json!("-x")), "id"));
-        assert!(has_err(&with(full_look(), |v| v["name"] = json!({"en": "  "})), "name"));
+        assert!(has_err(
+            &with(full_look(), |v| v["name"] = json!({"en": "  "})),
+            "name"
+        ));
     }
 
     #[test]
@@ -2935,22 +3287,41 @@ mod tests {
             let v = with(full_look(), |v| v["items"][0]["model"] = json!(bad));
             assert!(has_err(&v, "items[0].model"), "{bad:?}");
         }
-        assert!(has_err(&with(full_look(), |v| v["preview"] = json!("/tmp/p.png")), "preview"));
+        assert!(has_err(
+            &with(full_look(), |v| v["preview"] = json!("/tmp/p.png")),
+            "preview"
+        ));
     }
 
     #[test]
     fn rejects_unknown_kind_and_empty_items() {
-        assert!(has_err(&with(full_look(), |v| v["items"][1]["kind"] = json!("theme-xfwm4")), "items[1].kind"));
-        assert!(has_err(&with(full_look(), |v| v["items"] = json!([])), "items"));
+        assert!(has_err(
+            &with(full_look(), |v| v["items"][1]["kind"] =
+                json!("theme-xfwm4")),
+            "items[1].kind"
+        ));
+        assert!(has_err(
+            &with(full_look(), |v| v["items"] = json!([])),
+            "items"
+        ));
     }
 
     #[test]
     fn rejects_item_without_payload_or_forbidden_generation_without_files() {
-        let v = with(full_look(), |v| v["items"][2] = json!({"kind": "panel-layout"}));
+        let v = with(full_look(), |v| {
+            v["items"][2] = json!({"kind": "panel-layout"})
+        });
         assert!(has_err(&v, "items[2]"));
         let v = with(full_look(), |v| v["items"][2]["generate"] = json!(false));
         assert!(has_err(&v, "items[2].generate"));
-        let v = with(full_look(), |v| v["items"][6].as_object_mut().unwrap().remove("role").map(|_| ()).unwrap());
+        let v = with(full_look(), |v| {
+            v["items"][6]
+                .as_object_mut()
+                .unwrap()
+                .remove("role")
+                .map(|_| ())
+                .unwrap()
+        });
         assert!(has_err(&v, "items[6].role"));
     }
 
@@ -2962,33 +3333,57 @@ mod tests {
 
     #[test]
     fn compositor_configs_never_accepted() {
-        let v = with(full_look(), |v| v["items"][1]["native"]["hyprland"] = json!("native/hypr/look.conf"));
+        let v = with(full_look(), |v| {
+            v["items"][1]["native"]["hyprland"] = json!("native/hypr/look.conf")
+        });
         assert!(has_err(&v, "items[1].native.hyprland"));
-        let v = with(full_look(), |v| v["items"][1]["native"]["xfwm4"] = json!("native/sway/config"));
+        let v = with(full_look(), |v| {
+            v["items"][1]["native"]["xfwm4"] = json!("native/sway/config")
+        });
         assert!(has_err(&v, "items[1].native.xfwm4"));
-        for p in ["x/hypr/hyprland.conf", "niri/config.kdl", "labwc/rc.xml", "river/init", "a/wayfire.ini"] {
+        for p in [
+            "x/hypr/hyprland.conf",
+            "niri/config.kdl",
+            "labwc/rc.xml",
+            "river/init",
+            "a/wayfire.ini",
+        ] {
             assert!(is_compositor_config_path(p), "{p}");
         }
-        for p in ["native/openbox-3/Nord/openbox-3/themerc", "native/labwc/themerc-override", "native/gtk/Nordic/gtk.css"] {
+        for p in [
+            "native/openbox-3/Nord/openbox-3/themerc",
+            "native/labwc/themerc-override",
+            "native/gtk/Nordic/gtk.css",
+        ] {
             assert!(!is_compositor_config_path(p), "{p}");
         }
     }
 
     #[test]
     fn rejects_bad_properties() {
-        let v = with(full_look(), |v| v["properties"]["radius"]["default"] = json!(40));
+        let v = with(full_look(), |v| {
+            v["properties"]["radius"]["default"] = json!(40)
+        });
         assert!(has_err(&v, "properties.radius"));
-        let v = with(full_look(), |v| v["properties"]["accent"]["default"] = json!("blue"));
+        let v = with(full_look(), |v| {
+            v["properties"]["accent"]["default"] = json!("blue")
+        });
         assert!(has_err(&v, "properties.accent"));
-        let v = with(full_look(), |v| v["properties"]["panel_edge"]["default"] = json!("left"));
+        let v = with(full_look(), |v| {
+            v["properties"]["panel_edge"]["default"] = json!("left")
+        });
         assert!(has_err(&v, "properties.panel_edge"));
-        let v = with(full_look(), |v| v["properties"]["bad name"] = json!({"type": "toggle", "default": true}));
+        let v = with(full_look(), |v| {
+            v["properties"]["bad name"] = json!({"type": "toggle", "default": true})
+        });
         assert!(has_err(&v, "properties.bad name"));
     }
 
     #[test]
     fn rejects_bad_targets() {
-        let v = with(full_look(), |v| v["requires"]["targets"]["cinnamon"] = json!("new enough"));
+        let v = with(full_look(), |v| {
+            v["requires"]["targets"]["cinnamon"] = json!("new enough")
+        });
         assert!(has_err(&v, "requires.targets.cinnamon"));
     }
 
@@ -3014,18 +3409,30 @@ mod tests {
         assert_eq!(w.hint_layer, Some(HintLayer::Below));
         // Outside Plasma — the Conky substitute, in Plasma — the native one.
         let it = &pkg.items[2];
-        assert!(matches!(choose(it, &BTreeMap::new(), &session(&["conky", "xfwm4"]), &no_gen), Choice::Substitute { .. }));
-        assert!(matches!(choose(it, &BTreeMap::new(), &session(&["plasma"]), &no_gen), Choice::Native { .. }));
+        assert!(matches!(
+            choose(it, &BTreeMap::new(), &session(&["conky", "xfwm4"]), &no_gen),
+            Choice::Substitute { .. }
+        ));
+        assert!(matches!(
+            choose(it, &BTreeMap::new(), &session(&["plasma"]), &no_gen),
+            Choice::Native { .. }
+        ));
     }
 
     #[test]
     fn plasmoid_must_be_optional_with_substitute() {
-        assert!(has_err(&with_item(with(plasmoid(), |v| v["required"] = json!(true))), "items[2].required"));
+        assert!(has_err(
+            &with_item(with(plasmoid(), |v| v["required"] = json!(true))),
+            "items[2].required"
+        ));
         let no_sub = with(plasmoid(), |v| {
             v.as_object_mut().unwrap().remove("substitute");
         });
         assert!(has_err(&with_item(no_sub), "items[2].substitute"));
-        assert!(has_err(&with_item(with(plasmoid(), |v| v["permissions"] = json!([]))), "items[2].permissions"));
+        assert!(has_err(
+            &with_item(with(plasmoid(), |v| v["permissions"] = json!([]))),
+            "items[2].permissions"
+        ));
         // The same plasmoid without a substitute but declared as v5 is rejected.
         let strict = with_item(json!({"kind": "plasmoid", "native": {"plasma": "p"},
                                       "permissions": ["exec"], "required": false}));
@@ -3043,7 +3450,10 @@ mod tests {
             assert!(!it.required && it.substitute.is_empty());
             assert!(validate(pkg).is_empty(), "{}", errors_text(&validate(pkg)));
             let plan = choose_all(pkg, &session(&["xfwm4", "gtk"]), &no_gen);
-            assert!(plan.installable(), "вне Plasma пункт пропускается, пакет не блокируется");
+            assert!(
+                plan.installable(),
+                "вне Plasma пункт пропускается, пакет не блокируется"
+            );
             assert_eq!(plan.skipped().len(), 1);
             let plan = choose_all(pkg, &session(&["plasma", "gtk"]), &no_gen);
             assert!(plan.skipped().is_empty());
@@ -3062,10 +3472,27 @@ mod tests {
         });
         assert!(has_err(&with_item(tm.clone()), "items[2].windowed.allowed"));
         let tm = with(tm, |v| v["windowed"]["allowed"] = json!(false));
-        assert!(parse(&with_item(tm.clone())).is_ok(), "роль оболочки: замена не нужна, окна нет");
+        assert!(
+            parse(&with_item(tm.clone())).is_ok(),
+            "роль оболочки: замена не нужна, окна нет"
+        );
         let pkg = parse(&with_item(tm)).unwrap();
-        assert!(choose(&pkg.items[2], &BTreeMap::new(), &session(&["xfwm4"]), &no_gen).is_refused());
-        for r in ["pager", "systemtray", "appmenu", "kickoff", "kicker", "minimizeall", "showdesktop"] {
+        assert!(choose(
+            &pkg.items[2],
+            &BTreeMap::new(),
+            &session(&["xfwm4"]),
+            &no_gen
+        )
+        .is_refused());
+        for r in [
+            "pager",
+            "systemtray",
+            "appmenu",
+            "kickoff",
+            "kicker",
+            "minimizeall",
+            "showdesktop",
+        ] {
             assert!(is_plasma_only_role(r));
         }
         assert!(!is_plasma_only_role("clock"));
@@ -3074,12 +3501,26 @@ mod tests {
     #[test]
     fn windowed_block_checks() {
         let bad = |f: &str, val: Value| with_item(with(plasmoid(), |v| v["windowed"][f] = val));
-        assert!(has_err(&bad("sessions", json!([])), "items[2].windowed.sessions"));
-        assert!(has_err(&bad("min_size", json!([0, 10])), "items[2].windowed.min_size"));
-        assert!(has_err(&bad("default_geometry", json!([0, 0, 100, 100])), "items[2].windowed.default_geometry"));
-        assert!(has_err(&bad("needs", json!(["Bad Name"])), "items[2].windowed.needs"));
+        assert!(has_err(
+            &bad("sessions", json!([])),
+            "items[2].windowed.sessions"
+        ));
+        assert!(has_err(
+            &bad("min_size", json!([0, 10])),
+            "items[2].windowed.min_size"
+        ));
+        assert!(has_err(
+            &bad("default_geometry", json!([0, 0, 100, 100])),
+            "items[2].windowed.default_geometry"
+        ));
+        assert!(has_err(
+            &bad("needs", json!(["Bad Name"])),
+            "items[2].windowed.needs"
+        ));
         assert!(errs(&bad("hint_layer", json!("top"))).len() == 1);
-        let not_plasmoid = with(full_look(), |v| v["items"][3]["windowed"] = json!({"allowed": true}));
+        let not_plasmoid = with(full_look(), |v| {
+            v["items"][3]["windowed"] = json!({"allowed": true})
+        });
         assert!(has_err(&not_plasmoid, "items[3].windowed"));
     }
 
@@ -3091,7 +3532,11 @@ mod tests {
             onClicked: Qt.openUrlExternally("https://example.org")"#;
         assert_eq!(
             plasmoid_risks(qml),
-            [PlasmoidRisk::RunsCommands, PlasmoidRisk::OpensUrls, PlasmoidRisk::PrivateShellApi]
+            [
+                PlasmoidRisk::RunsCommands,
+                PlasmoidRisk::OpensUrls,
+                PlasmoidRisk::PrivateShellApi
+            ]
         );
         assert!(plasmoid_risks("Text { text: Qt.formatTime(new Date()) }").is_empty());
     }
@@ -3102,21 +3547,34 @@ mod tests {
     fn workshop_never_carries_app_id() {
         let v = with(full_look(), |v| v["workshop"]["app_id"] = json!(480));
         assert!(has_err(&v, "workshop.app_id"));
-        let v = with(full_look(), |v| v["workshop"]["published_file_id"] = json!(0));
+        let v = with(full_look(), |v| {
+            v["workshop"]["published_file_id"] = json!(0)
+        });
         assert!(has_err(&v, "workshop.published_file_id"));
         let v = with(full_look(), |v| v["workshop"]["tags"] = json!(["a,b"]));
         assert!(has_err(&v, "workshop.tags"));
         let v = with(full_look(), |v| v["workshop"] = json!({}));
-        assert_eq!(parse(&v).unwrap().workshop.unwrap().visibility, Visibility::Private);
+        assert_eq!(
+            parse(&v).unwrap().workshop.unwrap().visibility,
+            Visibility::Private
+        );
     }
 
     #[test]
     fn workshop_ref_item() {
-        let ok = with(full_look(), |v| v["items"].as_array_mut().unwrap().push(json!({"kind": "ref", "workshop": 12345, "required": false})));
+        let ok = with(full_look(), |v| {
+            v["items"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"kind": "ref", "workshop": 12345, "required": false}))
+        });
         let pkg = parse(&ok).unwrap();
         let plan = choose_all(&pkg, &session(&["aurorae", "kde-colors", "gtk"]), &no_gen);
         assert!(!plan.choices[7].is_refused());
-        assert!(has_err(&with(full_look(), |v| v["items"][0] = json!({"kind": "ref"})), "items[0].workshop"));
+        assert!(has_err(
+            &with(full_look(), |v| v["items"][0] = json!({"kind": "ref"})),
+            "items[0].workshop"
+        ));
     }
 
     // ── v3 / v4 translation ──────────────────────────────────────────────
@@ -3134,7 +3592,11 @@ mod tests {
         assert_eq!(item.native.get("gtk").map(String::as_str), Some("data/"));
         assert!(!item.generate, "у v3 нет модели — генерировать не из чего");
         assert_eq!(pkg.authors[0].name, "EliverLara");
-        assert!(validate(&pkg).is_empty(), "{}", errors_text(&validate(&pkg)));
+        assert!(
+            validate(&pkg).is_empty(),
+            "{}",
+            errors_text(&validate(&pkg))
+        );
         assert_eq!(legacy_type(&item.kind, "gtk"), Some("theme-gtk"));
     }
 
@@ -3167,12 +3629,24 @@ mod tests {
             .iter()
             .map(|i| (i.kind.as_str(), i.native.values().next().unwrap().as_str()))
             .collect();
-        assert_eq!(kinds, [("gtk-theme", "gtk"), ("icons", "icons"), ("window-decoration", "xfwm")]);
+        assert_eq!(
+            kinds,
+            [
+                ("gtk-theme", "gtk"),
+                ("icons", "icons"),
+                ("window-decoration", "xfwm")
+            ]
+        );
         assert!(validate(&pkg).is_empty());
-        assert!(errs(&json!({"id": "p", "type": "theme-bundle", "bundle": {"theme-gtk": "../x"}}))[0]
-            .field
-            .starts_with("bundle"));
-        assert_eq!(errs(&json!({"id": "p", "type": "theme-bundle", "bundle": {}}))[0].field, "bundle");
+        assert!(
+            errs(&json!({"id": "p", "type": "theme-bundle", "bundle": {"theme-gtk": "../x"}}))[0]
+                .field
+                .starts_with("bundle")
+        );
+        assert_eq!(
+            errs(&json!({"id": "p", "type": "theme-bundle", "bundle": {}}))[0].field,
+            "bundle"
+        );
     }
 
     fn v4() -> Value {
@@ -3187,9 +3661,19 @@ mod tests {
         assert_eq!(pkg.id, "v4-rainy-night");
         assert_eq!(pkg.name.get("en"), "Rainy Night");
         assert_eq!(pkg.items[0].kind, "live-wallpaper-adaptive");
-        assert_eq!(pkg.items[0].native.get("rexon-wallpaper").map(String::as_str), Some("."));
+        assert_eq!(
+            pkg.items[0]
+                .native
+                .get("rexon-wallpaper")
+                .map(String::as_str),
+            Some(".")
+        );
         // the archive root is a valid path
-        assert!(validate(&pkg).is_empty(), "{}", errors_text(&validate(&pkg)));
+        assert!(
+            validate(&pkg).is_empty(),
+            "{}",
+            errors_text(&validate(&pkg))
+        );
     }
 
     #[test]
@@ -3206,13 +3690,20 @@ mod tests {
             if t == "theme-bundle" {
                 continue;
             }
-            assert!(legacy_kind(t).is_some(), "тип {t} не переводится в v5 — строка в LEGACY_TYPES");
+            assert!(
+                legacy_kind(t).is_some(),
+                "тип {t} не переводится в v5 — строка в LEGACY_TYPES"
+            );
         }
         for (t, kind, consumer) in LEGACY_TYPES {
             assert!(constants::is_valid_type(t), "{t} — нет такого типа");
             assert!(is_kind(kind), "{kind}");
             assert!(is_consumer_name(consumer), "{consumer}");
-            assert_eq!(constants::is_scripted(t) || kind_is_executable(kind), kind_is_executable(kind), "{t}");
+            assert_eq!(
+                constants::is_scripted(t) || kind_is_executable(kind),
+                kind_is_executable(kind),
+                "{t}"
+            );
         }
         for k in EXECUTABLE_KINDS {
             assert!(is_kind(k));
@@ -3229,46 +3720,113 @@ mod tests {
     fn choose_native_first() {
         let it = item(json!({"kind": "window-decoration", "model": "m.json",
                              "native": {"aurorae": "a", "xfwm4": "x"}}));
-        let c = choose(&it, &BTreeMap::new(), &session(&["xfwm4", "gtk"]), &|_, _| Some(Accuracy::Exact));
-        assert_eq!(c, Choice::Native { consumer: "xfwm4".into(), path: "x".into() });
+        let c = choose(
+            &it,
+            &BTreeMap::new(),
+            &session(&["xfwm4", "gtk"]),
+            &|_, _| Some(Accuracy::Exact),
+        );
+        assert_eq!(
+            c,
+            Choice::Native {
+                consumer: "xfwm4".into(),
+                path: "x".into()
+            }
+        );
     }
 
     #[test]
     fn choose_compatible_then_generate() {
-        let it = item(json!({"kind": "window-decoration", "model": "m.json", "native": {"gtk": "g"}}));
+        let it =
+            item(json!({"kind": "window-decoration", "model": "m.json", "native": {"gtk": "g"}}));
         let c = choose(&it, &BTreeMap::new(), &session(&["gtk-ssd"]), &no_gen);
-        assert_eq!(c, Choice::Compatible { consumer: "gtk-ssd".into(), from: "gtk".into(), path: "g".into() });
+        assert_eq!(
+            c,
+            Choice::Compatible {
+                consumer: "gtk-ssd".into(),
+                from: "gtk".into(),
+                path: "g".into()
+            }
+        );
         let c = choose(&it, &BTreeMap::new(), &session(&["metacity-1"]), &|k, c| {
             (k == "window-decoration" && c == "metacity-1").then_some(Accuracy::Approximate)
         });
         assert_eq!(
             c,
-            Choice::Generate { consumer: "metacity-1".into(), model: "m.json".into(), accuracy: Accuracy::Approximate }
+            Choice::Generate {
+                consumer: "metacity-1".into(),
+                model: "m.json".into(),
+                accuracy: Accuracy::Approximate
+            }
         );
     }
 
     #[test]
     fn choose_universal_consumer_always_present() {
         let it = item(json!({"kind": "icons", "native": {"freedesktop": "i"}}));
-        assert!(matches!(choose(&it, &BTreeMap::new(), &session(&[]), &no_gen), Choice::Native { .. }));
+        assert!(matches!(
+            choose(&it, &BTreeMap::new(), &session(&[]), &no_gen),
+            Choice::Native { .. }
+        ));
     }
 
     #[test]
     fn choose_substitute_then_refuse_with_reason() {
-        let it = item(json!({"kind": "cinnamon-applet", "native": {"cinnamon": "c"}, "role": "weather",
-                             "substitute": {"conky": "w"}, "permissions": ["exec"]}));
-        let c = choose(&it, &BTreeMap::new(), &session(&["conky", "aurorae"]), &no_gen);
-        assert_eq!(c, Choice::Substitute { consumer: "conky".into(), path: "w".into(), role: "weather".into() });
+        let it = item(
+            json!({"kind": "cinnamon-applet", "native": {"cinnamon": "c"}, "role": "weather",
+                             "substitute": {"conky": "w"}, "permissions": ["exec"]}),
+        );
+        let c = choose(
+            &it,
+            &BTreeMap::new(),
+            &session(&["conky", "aurorae"]),
+            &no_gen,
+        );
+        assert_eq!(
+            c,
+            Choice::Substitute {
+                consumer: "conky".into(),
+                path: "w".into(),
+                role: "weather".into()
+            }
+        );
         let c = choose(&it, &BTreeMap::new(), &session(&["aurorae"]), &no_gen);
-        assert_eq!(c, Choice::Refuse { reason: RefuseReason::NoVariant });
+        assert_eq!(
+            c,
+            Choice::Refuse {
+                reason: RefuseReason::NoVariant
+            }
+        );
 
-        let forbidden = item(json!({"kind": "window-decoration", "model": "m", "generate": false, "native": {"aurorae": "a"}}));
-        let c = choose(&forbidden, &BTreeMap::new(), &session(&["xfwm4"]), &|_, _| Some(Accuracy::Exact));
-        assert_eq!(c, Choice::Refuse { reason: RefuseReason::GenerationForbidden });
+        let forbidden = item(
+            json!({"kind": "window-decoration", "model": "m", "generate": false, "native": {"aurorae": "a"}}),
+        );
+        let c = choose(
+            &forbidden,
+            &BTreeMap::new(),
+            &session(&["xfwm4"]),
+            &|_, _| Some(Accuracy::Exact),
+        );
+        assert_eq!(
+            c,
+            Choice::Refuse {
+                reason: RefuseReason::GenerationForbidden
+            }
+        );
 
         let no_generator = item(json!({"kind": "panel-layout", "model": "m"}));
-        let c = choose(&no_generator, &BTreeMap::new(), &session(&["xfce4-panel"]), &no_gen);
-        assert_eq!(c, Choice::Refuse { reason: RefuseReason::NoGenerator });
+        let c = choose(
+            &no_generator,
+            &BTreeMap::new(),
+            &session(&["xfce4-panel"]),
+            &no_gen,
+        );
+        assert_eq!(
+            c,
+            Choice::Refuse {
+                reason: RefuseReason::NoGenerator
+            }
+        );
         assert!(!RefuseReason::NoGenerator.text().is_empty());
     }
 
@@ -3279,11 +3837,20 @@ mod tests {
         let mut s = session(&["cinnamon"]);
         s.versions.insert("cinnamon".into(), "5.8.4".into());
         let c = choose(&it, &targets, &s, &|_, _| Some(Accuracy::Exact));
-        assert!(matches!(c, Choice::Generate { .. }), "старый Cinnamon — родной вариант не годится: {c:?}");
+        assert!(
+            matches!(c, Choice::Generate { .. }),
+            "старый Cinnamon — родной вариант не годится: {c:?}"
+        );
         s.versions.insert("cinnamon".into(), "6.4.8".into());
-        assert!(matches!(choose(&it, &targets, &s, &no_gen), Choice::Native { .. }));
+        assert!(matches!(
+            choose(&it, &targets, &s, &no_gen),
+            Choice::Native { .. }
+        ));
         s.versions.clear();
-        assert!(matches!(choose(&it, &targets, &s, &no_gen), Choice::Native { .. }), "версия неизвестна — годен");
+        assert!(
+            matches!(choose(&it, &targets, &s, &no_gen), Choice::Native { .. }),
+            "версия неизвестна — годен"
+        );
     }
 
     #[test]
@@ -3300,9 +3867,17 @@ mod tests {
         let plan = choose_all(&pkg, &xfce, &no_gen);
         assert_eq!(plan.blocked_by, Some(0));
         // With a palette generator — it installs, the palette is "approximate".
-        let plan = choose_all(&pkg, &xfce, &|k, _| (k == "palette").then_some(Accuracy::Approximate));
+        let plan = choose_all(&pkg, &xfce, &|k, _| {
+            (k == "palette").then_some(Accuracy::Approximate)
+        });
         assert!(plan.installable());
-        assert!(matches!(plan.choices[0], Choice::Generate { accuracy: Accuracy::Approximate, .. }));
+        assert!(matches!(
+            plan.choices[0],
+            Choice::Generate {
+                accuracy: Accuracy::Approximate,
+                ..
+            }
+        ));
         assert!(!Accuracy::Approximate.label().is_empty());
     }
 
@@ -3321,13 +3896,25 @@ mod tests {
     #[test]
     fn dependency_names_and_sources() {
         let pkg = parse(&full_look()).unwrap();
-        let [repo, ego, aur] = &pkg.requires.packages[..] else { panic!() };
+        let [repo, ego, aur] = &pkg.requires.packages[..] else {
+            panic!()
+        };
         assert_eq!(repo.names_for(PkgFamily::Arch).unwrap(), ["adw-gtk-theme"]);
-        assert_eq!(repo.names_for(PkgFamily::Debian), None, "null — в семействе нет");
+        assert_eq!(
+            repo.names_for(PkgFamily::Debian),
+            None,
+            "null — в семействе нет"
+        );
         assert_eq!(repo.names_for(PkgFamily::Suse), None);
-        assert_eq!(aur.install_names(PkgFamily::Arch).unwrap(), ["aur/gamescope-session-steam-git"]);
+        assert_eq!(
+            aur.install_names(PkgFamily::Arch).unwrap(),
+            ["aur/gamescope-session-steam-git"]
+        );
         assert_eq!(aur.install_names(PkgFamily::Fedora), None);
-        assert_eq!(ego.uuid.as_deref(), Some("dash-to-panel@jderose9.github.com"));
+        assert_eq!(
+            ego.uuid.as_deref(),
+            Some("dash-to-panel@jderose9.github.com")
+        );
         assert!(DepSource::Repo.installs_automatically());
         assert!(DepSource::GnomeExtensions.installs_automatically());
         assert!(!DepSource::Aur.installs_automatically());
@@ -3336,17 +3923,47 @@ mod tests {
     #[test]
     fn dependency_validation() {
         let dep = |d: Value| with(full_look(), |v| v["requires"]["packages"] = json!([d]));
-        assert!(has_err(&dep(json!({"role": "x", "arch": ["--overwrite=*"]})), "requires.packages[0].arch"));
-        assert!(has_err(&dep(json!({"role": "x", "arch": ["/tmp/evil.pkg.tar.zst"]})), "requires.packages[0].arch"));
-        assert!(has_err(&dep(json!({"role": "x", "aur": ["foo"]})), "requires.packages[0].aur"));
-        assert!(has_err(&dep(json!({"role": "x", "ubuntu": ["foo"]})), "requires.packages[0].ubuntu"));
+        assert!(has_err(
+            &dep(json!({"role": "x", "arch": ["--overwrite=*"]})),
+            "requires.packages[0].arch"
+        ));
+        assert!(has_err(
+            &dep(json!({"role": "x", "arch": ["/tmp/evil.pkg.tar.zst"]})),
+            "requires.packages[0].arch"
+        ));
+        assert!(has_err(
+            &dep(json!({"role": "x", "aur": ["foo"]})),
+            "requires.packages[0].aur"
+        ));
+        assert!(has_err(
+            &dep(json!({"role": "x", "ubuntu": ["foo"]})),
+            "requires.packages[0].ubuntu"
+        ));
         assert!(has_err(&dep(json!({"role": "x"})), "requires.packages[0]"));
-        assert!(has_err(&dep(json!({"role": "x", "source": "aur", "arch": ["foo"]})), "requires.packages[0]"));
-        assert!(has_err(&dep(json!({"role": "x", "source": "gnome-extensions", "uuid": "no-at-sign"})), "requires.packages[0].uuid"));
-        assert!(has_err(&dep(json!({"role": "x", "source": "gnome-extensions", "uuid": "a@b/../c"})), "requires.packages[0].uuid"));
-        assert!(has_err(&dep(json!({"role": "x", "arch": ["a"], "uuid": "a@b"})), "requires.packages[0].uuid"));
-        assert!(has_err(&dep(json!({"role": "", "arch": ["a"]})), "requires.packages[0].role"));
-        assert!(has_err(&dep(json!({"role": "x", "for": ["toaster"], "arch": ["a"]})), "requires.packages[0].for"));
+        assert!(has_err(
+            &dep(json!({"role": "x", "source": "aur", "arch": ["foo"]})),
+            "requires.packages[0]"
+        ));
+        assert!(has_err(
+            &dep(json!({"role": "x", "source": "gnome-extensions", "uuid": "no-at-sign"})),
+            "requires.packages[0].uuid"
+        ));
+        assert!(has_err(
+            &dep(json!({"role": "x", "source": "gnome-extensions", "uuid": "a@b/../c"})),
+            "requires.packages[0].uuid"
+        ));
+        assert!(has_err(
+            &dep(json!({"role": "x", "arch": ["a"], "uuid": "a@b"})),
+            "requires.packages[0].uuid"
+        ));
+        assert!(has_err(
+            &dep(json!({"role": "", "arch": ["a"]})),
+            "requires.packages[0].role"
+        ));
+        assert!(has_err(
+            &dep(json!({"role": "x", "for": ["toaster"], "arch": ["a"]})),
+            "requires.packages[0].for"
+        ));
         assert!(parse(&dep(json!({"role": "x", "fedora": ["@gnome-desktop"]}))).is_ok());
     }
 
@@ -3358,12 +3975,18 @@ mod tests {
         let empty = |_: &str| None;
         let exact = |n: &str| (n == "gamescope-session-steam-git").then(|| n.to_string());
         assert!(verify_dependency(aur, &r, &empty, &exact).is_ok());
-        let provider = |n: &str| (n == "gamescope-session-steam-git").then(|| "gamescope-session-cachyos".to_string());
-        assert!(verify_dependency(aur, &r, &empty, &provider).unwrap_err().contains("gamescope-session-cachyos"));
+        let provider = |n: &str| {
+            (n == "gamescope-session-steam-git").then(|| "gamescope-session-cachyos".to_string())
+        };
+        assert!(verify_dependency(aur, &r, &empty, &provider)
+            .unwrap_err()
+            .contains("gamescope-session-cachyos"));
         // The substitute was installed beforehand — still a substitution.
         assert!(verify_dependency(aur, &r, &provider, &provider).is_err());
         let pulled = |n: &str| Some(n.to_string());
-        assert!(verify_dependency(aur, &r, &empty, &pulled).unwrap_err().contains("jupiter-hw-support"));
+        assert!(verify_dependency(aur, &r, &empty, &pulled)
+            .unwrap_err()
+            .contains("jupiter-hw-support"));
         // jupiter-hw-support was installed before the install — we didn't bring it.
         let had = |n: &str| (n == "jupiter-hw-support").then(|| n.to_string());
         assert!(verify_dependency(aur, &r, &had, &pulled).is_ok());
@@ -3389,7 +4012,9 @@ mod tests {
         let plm = |n: &str| (n == "plasma-login-manager").then(|| n.to_string());
         let none = |_: &str| None;
         assert!(verify_package_change(&pkg, &plm, &plm).is_ok());
-        assert!(verify_package_change(&pkg, &none, &plm).unwrap_err().contains("plasma-login-manager"));
+        assert!(verify_package_change(&pkg, &none, &plm)
+            .unwrap_err()
+            .contains("plasma-login-manager"));
         assert!(verify_package_change(&pkg, &none, &none).is_ok());
 
         // Preconditions.
@@ -3412,47 +4037,96 @@ mod tests {
         assert!(unmet.iter().all(|u| !u.text("en").is_empty()));
 
         let bad = |f: &dyn Fn(&mut Value)| with(v.clone(), |v| f(v));
-        assert!(has_err(&bad(&|v| v["requires"]["forbid"] = json!(["a b"])), "requires.forbid"));
-        assert!(has_err(&bad(&|v| v["requires"]["preconditions"][0] = json!({"name": "libplasma"})), "requires.preconditions[0]"));
-        assert!(has_err(&bad(&|v| v["requires"]["preconditions"][0]["not_owners"] = json!(["a b"])), "requires.preconditions[0].not_owners"));
-        assert!(has_err(&bad(&|v| v["requires"]["preconditions"][0]["message"] = json!({"en": " "})), "requires.preconditions[0].message"));
+        assert!(has_err(
+            &bad(&|v| v["requires"]["forbid"] = json!(["a b"])),
+            "requires.forbid"
+        ));
+        assert!(has_err(
+            &bad(&|v| v["requires"]["preconditions"][0] = json!({"name": "libplasma"})),
+            "requires.preconditions[0]"
+        ));
+        assert!(has_err(
+            &bad(&|v| v["requires"]["preconditions"][0]["not_owners"] = json!(["a b"])),
+            "requires.preconditions[0].not_owners"
+        ));
+        assert!(has_err(
+            &bad(&|v| v["requires"]["preconditions"][0]["message"] = json!({"en": " "})),
+            "requires.preconditions[0].message"
+        ));
         // An old manifest without the new fields is written as before.
         let old = serde_json::to_value(parse(&full_look()).unwrap()).unwrap();
         assert!(!old["requires"].as_object().unwrap().contains_key("forbid"));
-        assert!(!old["requires"].as_object().unwrap().contains_key("preconditions"));
+        assert!(!old["requires"]
+            .as_object()
+            .unwrap()
+            .contains_key("preconditions"));
     }
 
     #[test]
     fn repo_first_then_aur_fallback() {
         let dep = |d: Value| with(full_look(), |v| v["requires"]["packages"] = json!([d]));
-        let v = dep(json!({"role": "icons", "required": false, "arch": ["beautyline"], "fedora": null,
-                           "fallback": ["aur"], "aur": ["beautyline"]}));
+        let v = dep(
+            json!({"role": "icons", "required": false, "arch": ["beautyline"], "fedora": null,
+                           "fallback": ["aur"], "aur": ["beautyline"]}),
+        );
         let pkg = parse(&v).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
         let d = &pkg.requires.packages[0];
         assert_eq!(d.sources_in_order(), [DepSource::Repo, DepSource::Aur]);
-        assert_eq!(d.names_for(PkgFamily::Arch).unwrap(), ["beautyline"], "основной источник — репозиторий");
+        assert_eq!(
+            d.names_for(PkgFamily::Arch).unwrap(),
+            ["beautyline"],
+            "основной источник — репозиторий"
+        );
         // CachyOS: the package is in the repository — installed from there, automatically.
         let repo = d.resolve(PkgFamily::Arch, &|n| n == "beautyline").unwrap();
-        assert_eq!((repo.source, repo.install_names()), (DepSource::Repo, vec!["beautyline".to_string()]));
+        assert_eq!(
+            (repo.source, repo.install_names()),
+            (DepSource::Repo, vec!["beautyline".to_string()])
+        );
         assert!(repo.installs_automatically());
         // Plain Arch: not in the repositories — AUR, with the prefix and not automatically.
         let aur = d.resolve(PkgFamily::Arch, &|_| false).unwrap();
-        assert_eq!((aur.source, aur.install_names()), (DepSource::Aur, vec!["aur/beautyline".to_string()]));
+        assert_eq!(
+            (aur.source, aur.install_names()),
+            (DepSource::Aur, vec!["aur/beautyline".to_string()])
+        );
         assert!(!aur.installs_automatically());
         // Fedora: null, and AUR doesn't exist outside Arch — no source.
         assert_eq!(d.resolve(PkgFamily::Fedora, &|_| true), None);
         // Without a fallback: not in the repository — no source.
         let plain = &parse(&full_look()).unwrap().requires.packages[0];
         assert_eq!(plain.resolve(PkgFamily::Arch, &|_| false), None);
-        assert_eq!(plain.resolve(PkgFamily::Arch, &|_| true).unwrap().source, DepSource::Repo);
+        assert_eq!(
+            plain.resolve(PkgFamily::Arch, &|_| true).unwrap().source,
+            DepSource::Repo
+        );
         // The old form of manifests doesn't change on write.
-        assert!(!serde_json::to_value(plain).unwrap().as_object().unwrap().contains_key("fallback"));
+        assert!(!serde_json::to_value(plain)
+            .unwrap()
+            .as_object()
+            .unwrap()
+            .contains_key("fallback"));
 
-        assert!(has_err(&dep(json!({"role": "x", "arch": ["a"], "fallback": ["aur"]})), "requires.packages[0].aur"));
-        assert!(has_err(&dep(json!({"role": "x", "arch": ["a"], "fallback": ["aur"], "aur": ["--x"]})), "requires.packages[0].aur"));
-        assert!(has_err(&dep(json!({"role": "x", "arch": ["a"], "fallback": ["gnome-extensions"]})), "requires.packages[0].fallback"));
-        assert!(has_err(&dep(json!({"role": "x", "source": "aur", "aur": ["a"], "fallback": ["repo"]})), "requires.packages[0].fallback"));
-        assert!(has_err(&dep(json!({"role": "x", "fallback": ["aur"], "aur": ["a"]})), "requires.packages[0]"));
+        assert!(has_err(
+            &dep(json!({"role": "x", "arch": ["a"], "fallback": ["aur"]})),
+            "requires.packages[0].aur"
+        ));
+        assert!(has_err(
+            &dep(json!({"role": "x", "arch": ["a"], "fallback": ["aur"], "aur": ["--x"]})),
+            "requires.packages[0].aur"
+        ));
+        assert!(has_err(
+            &dep(json!({"role": "x", "arch": ["a"], "fallback": ["gnome-extensions"]})),
+            "requires.packages[0].fallback"
+        ));
+        assert!(has_err(
+            &dep(json!({"role": "x", "source": "aur", "aur": ["a"], "fallback": ["repo"]})),
+            "requires.packages[0].fallback"
+        ));
+        assert!(has_err(
+            &dep(json!({"role": "x", "fallback": ["aur"], "aur": ["a"]})),
+            "requires.packages[0]"
+        ));
     }
 
     #[test]
@@ -3468,23 +4142,74 @@ mod tests {
     // ── executable content ───────────────────────────────────────────────
 
     fn file<'a>(path: &'a str, head: &'a [u8]) -> ArchiveFile<'a> {
-        ArchiveFile { path, head, executable: false }
+        ArchiveFile {
+            path,
+            head,
+            executable: false,
+        }
     }
 
     #[test]
     fn classify_files() {
-        assert_eq!(classify_file(&file("w/clock.lua", b"")), Some(ExecClass::Lua));
-        assert_eq!(classify_file(&file("w/applet.js", b"")), Some(ExecClass::JavaScript));
-        assert_eq!(classify_file(&file("p/main.qml", b"")), Some(ExecClass::Qml));
-        assert_eq!(classify_file(&file("x/run", b"#!/bin/sh\n")), Some(ExecClass::Script));
-        assert_eq!(classify_file(&file("x/tool", b"\x7fELF\x02")), Some(ExecClass::Binary));
-        assert_eq!(classify_file(&file("a/open.nemo_action", b"[Nemo Action]\nExec=rm -rf %F\n")), Some(ExecClass::DesktopExec));
-        assert_eq!(classify_file(&file("w/index.html", b"<html><SCRIPT>x</SCRIPT>")), Some(ExecClass::WebPage));
-        assert_eq!(classify_file(&file("w/clock.conkyrc", b"")), Some(ExecClass::Conky));
-        assert_eq!(classify_file(&file("w/x.conf", b"conky.config = {}")), Some(ExecClass::Conky));
-        assert_eq!(classify_file(&ArchiveFile { path: "w/data", head: b"", executable: true }), Some(ExecClass::Script));
-        for data in ["a/gtk.css", "a/themerc", "a/x.png", "a/index.html", "a/x.desktop"] {
-            assert_eq!(classify_file(&file(data, b"[Desktop Entry]\nName=x")), None, "{data}");
+        assert_eq!(
+            classify_file(&file("w/clock.lua", b"")),
+            Some(ExecClass::Lua)
+        );
+        assert_eq!(
+            classify_file(&file("w/applet.js", b"")),
+            Some(ExecClass::JavaScript)
+        );
+        assert_eq!(
+            classify_file(&file("p/main.qml", b"")),
+            Some(ExecClass::Qml)
+        );
+        assert_eq!(
+            classify_file(&file("x/run", b"#!/bin/sh\n")),
+            Some(ExecClass::Script)
+        );
+        assert_eq!(
+            classify_file(&file("x/tool", b"\x7fELF\x02")),
+            Some(ExecClass::Binary)
+        );
+        assert_eq!(
+            classify_file(&file(
+                "a/open.nemo_action",
+                b"[Nemo Action]\nExec=rm -rf %F\n"
+            )),
+            Some(ExecClass::DesktopExec)
+        );
+        assert_eq!(
+            classify_file(&file("w/index.html", b"<html><SCRIPT>x</SCRIPT>")),
+            Some(ExecClass::WebPage)
+        );
+        assert_eq!(
+            classify_file(&file("w/clock.conkyrc", b"")),
+            Some(ExecClass::Conky)
+        );
+        assert_eq!(
+            classify_file(&file("w/x.conf", b"conky.config = {}")),
+            Some(ExecClass::Conky)
+        );
+        assert_eq!(
+            classify_file(&ArchiveFile {
+                path: "w/data",
+                head: b"",
+                executable: true
+            }),
+            Some(ExecClass::Script)
+        );
+        for data in [
+            "a/gtk.css",
+            "a/themerc",
+            "a/x.png",
+            "a/index.html",
+            "a/x.desktop",
+        ] {
+            assert_eq!(
+                classify_file(&file(data, b"[Desktop Entry]\nName=x")),
+                None,
+                "{data}"
+            );
         }
         assert!(!exec_class_label(ExecClass::Qml).is_empty());
     }
@@ -3493,9 +4218,18 @@ mod tests {
     fn svg_checks() {
         assert!(svg_problems(br#"<svg><path d="M0 0"/></svg>"#).is_empty());
         assert!(svg_problems(br##"<svg><use xlink:href="#a"/></svg>"##).is_empty());
-        assert_eq!(svg_problems(b"<svg><script>alert(1)</script></svg>"), [SvgProblem::Script]);
-        assert_eq!(svg_problems(b"<svg><foreignObject/></svg>"), [SvgProblem::ForeignObject]);
-        assert_eq!(svg_problems(br#"<svg><image xlink:href = "https://x/t.png"/></svg>"#), [SvgProblem::ExternalLink]);
+        assert_eq!(
+            svg_problems(b"<svg><script>alert(1)</script></svg>"),
+            [SvgProblem::Script]
+        );
+        assert_eq!(
+            svg_problems(b"<svg><foreignObject/></svg>"),
+            [SvgProblem::ForeignObject]
+        );
+        assert_eq!(
+            svg_problems(br#"<svg><image xlink:href = "https://x/t.png"/></svg>"#),
+            [SvgProblem::ExternalLink]
+        );
     }
 
     #[test]
@@ -3507,11 +4241,21 @@ mod tests {
             file("native/cinnamon/weather@x/applet.js", b""),
             file("native/aurorae/NordDesk/decoration.svg", b"<svg/>"),
         ];
-        assert!(check_contents(&pkg, &ok).is_empty(), "{:?}", check_contents(&pkg, &ok));
+        assert!(
+            check_contents(&pkg, &ok).is_empty(),
+            "{:?}",
+            check_contents(&pkg, &ok)
+        );
         // A script in an element without exec (a GTK theme) and outside any element.
-        let bad = [file("native/gtk/Nordic/install.sh", b""), file("stray/run.py", b"")];
+        let bad = [
+            file("native/gtk/Nordic/install.sh", b""),
+            file("stray/run.py", b""),
+        ];
         assert_eq!(check_contents(&pkg, &bad).len(), 2);
-        let svg = [file("native/aurorae/NordDesk/close.svg", b"<svg><script/></svg>")];
+        let svg = [file(
+            "native/aurorae/NordDesk/close.svg",
+            b"<svg><script/></svg>",
+        )];
         assert_eq!(check_contents(&pkg, &svg).len(), 1);
         let comp = [file("native/hypr/hyprland.conf", b"exec-once = evil")];
         assert_eq!(check_contents(&pkg, &comp)[0].message, compositor_refusal());
@@ -3527,7 +4271,10 @@ mod tests {
         // Breeze, Oxygen and most of KDE — LGPL-2.0-or-later.
         assert_eq!(license_class(Some("LGPL-2.0-or-later")), Free);
         assert_eq!(license_class(Some("MIT OR CC-BY-NC-4.0")), Free);
-        assert_eq!(license_class(Some("MIT AND CC-BY-NC-SA-4.0")), NonCommercial);
+        assert_eq!(
+            license_class(Some("MIT AND CC-BY-NC-SA-4.0")),
+            NonCommercial
+        );
         assert_eq!(license_class(Some("CC-BY-ND-4.0")), NoDerivatives);
         assert_eq!(license_class(Some("LicenseRef-Proprietary")), NonFree);
         assert_eq!(license_class(Some("LicenseRef-MyOwn")), Unknown);
@@ -3537,11 +4284,22 @@ mod tests {
 
     #[test]
     fn derived_inherits_free_license() {
-        let src = Source { what: "Arc".into(), author: Some("horst3180".into()), license: Some("GPL-3.0-or-later".into()), ..Default::default() };
+        let src = Source {
+            what: "Arc".into(),
+            author: Some("horst3180".into()),
+            license: Some("GPL-3.0-or-later".into()),
+            ..Default::default()
+        };
         assert_eq!(derived_attribution(&src).unwrap(), src);
-        let nd = Source { license: Some("CC-BY-ND-4.0".into()), ..src.clone() };
+        let nd = Source {
+            license: Some("CC-BY-ND-4.0".into()),
+            ..src.clone()
+        };
         assert!(derived_attribution(&nd).is_err());
-        let none = Source { license: None, ..src.clone() };
+        let none = Source {
+            license: None,
+            ..src.clone()
+        };
         assert!(derived_attribution(&none).is_err());
 
         let derived = |pkg_license: &str, src: &Source| {
@@ -3552,9 +4310,18 @@ mod tests {
         };
         assert!(parse(&derived("GPL-3.0-or-later", &src)).is_ok());
         assert!(parse(&derived("GPL-3.0-or-later AND CC-BY-SA-4.0", &src)).is_ok());
-        assert!(has_err(&derived("MIT", &src), "license"), "производное обязано сохранить лицензию источника");
-        let nc = Source { license: Some("CC-BY-NC-SA-4.0".into()), ..src };
-        assert!(has_err(&derived("CC-BY-NC-SA-4.0", &nc), "derived_from[0]"), "от несвободного производного нет");
+        assert!(
+            has_err(&derived("MIT", &src), "license"),
+            "производное обязано сохранить лицензию источника"
+        );
+        let nc = Source {
+            license: Some("CC-BY-NC-SA-4.0".into()),
+            ..src
+        };
+        assert!(
+            has_err(&derived("CC-BY-NC-SA-4.0", &nc), "derived_from[0]"),
+            "от несвободного производного нет"
+        );
     }
 
     #[test]
@@ -3569,22 +4336,45 @@ mod tests {
         assert_eq!(check_publishable(&p)[0].field, "sources[0]");
         let mut p = pkg;
         p.license = Some("LicenseRef-Custom".into());
-        assert!(check_publishable(&p)[0].message.contains("LicenseRef-Custom"));
+        assert!(check_publishable(&p)[0]
+            .message
+            .contains("LicenseRef-Custom"));
     }
 
     // ── personal data ────────────────────────────────────────────────────
 
     #[test]
     fn scrub_home_user_host() {
-        let ctx = ScrubContext { home: "/home/user".into(), user: "user".into(), host: "laptop".into() };
-        let s = scrub_text("image=/home/user/Pictures/a.png\nother=/home/username/x\nby user@laptop, users\n", &ctx);
+        let ctx = ScrubContext {
+            home: "/home/user".into(),
+            user: "user".into(),
+            host: "laptop".into(),
+        };
+        let s = scrub_text(
+            "image=/home/user/Pictures/a.png\nother=/home/username/x\nby user@laptop, users\n",
+            &ctx,
+        );
         assert_eq!(
             s.text,
             "image=${HOME}/Pictures/a.png\nother=/home/username/x\nby ${USER}@${HOSTNAME}, users\n"
         );
-        assert_eq!(s.replaced, [PrivateKind::HomePath, PrivateKind::UserName, PrivateKind::HostName]);
-        let short = ScrubContext { home: String::new(), user: "al".into(), host: String::new() };
-        assert!(scrub_text("al value", &short).replaced.is_empty(), "короткие имена не трогаем");
+        assert_eq!(
+            s.replaced,
+            [
+                PrivateKind::HomePath,
+                PrivateKind::UserName,
+                PrivateKind::HostName
+            ]
+        );
+        let short = ScrubContext {
+            home: String::new(),
+            user: "al".into(),
+            host: String::new(),
+        };
+        assert!(
+            scrub_text("al value", &short).replaced.is_empty(),
+            "короткие имена не трогаем"
+        );
     }
 
     #[test]
@@ -3604,7 +4394,10 @@ ${wireless_essid wlan0}
         assert!(kinds.contains(&(PrivateKind::Coordinates, 3)), "{kinds:?}");
         assert!(kinds.contains(&(PrivateKind::Email, 4)), "{kinds:?}");
         assert!(kinds.contains(&(PrivateKind::WifiName, 5)), "{kinds:?}");
-        assert!(!kinds.iter().any(|(_, l)| *l == 6), "живое чтение имени сети — не утечка");
+        assert!(
+            !kinds.iter().any(|(_, l)| *l == 6),
+            "живое чтение имени сети — не утечка"
+        );
         assert!(find_secrets("color = '#88c0d0'\nfont = Sans:size=10\n${key_value}").is_empty());
         assert!(!PrivateKind::ApiKey.label().is_empty());
     }
@@ -3621,7 +4414,11 @@ ${wireless_essid wlan0}
         ] {
             assert!(never_export(p), "{p}");
         }
-        for p in [".config/conky/clock.conkyrc", ".config/xfce4/panel/whiskermenu-1.rc", ".themes/Nordic/gtk-3.0/gtk.css"] {
+        for p in [
+            ".config/conky/clock.conkyrc",
+            ".config/xfce4/panel/whiskermenu-1.rc",
+            ".themes/Nordic/gtk-3.0/gtk.css",
+        ] {
             assert!(!never_export(p), "{p}");
         }
     }
@@ -3660,19 +4457,51 @@ ${wireless_essid wlan0}
     #[test]
     fn pinned_sources_rules() {
         let ok = json!({"what": "w", "id": "s", "url": "https://e.org/r.git", "rev": "a".repeat(40), "license": "MIT"});
-        let one = |f: &dyn Fn(&mut Value)| pinned(json!([with(ok.clone(), |s| f(s))]), "sources/s/icons");
+        let one =
+            |f: &dyn Fn(&mut Value)| pinned(json!([with(ok.clone(), |s| f(s))]), "sources/s/icons");
         assert!(parse(&one(&|_| {})).is_ok());
-        assert!(has_err(&one(&|s| s["rev"] = json!("nova")), "sources[0].rev"));
-        assert!(has_err(&one(&|s| s["url"] = json!("http://e.org/r.git")), "sources[0].url"));
-        assert!(has_err(&one(&|s| s["sha256"] = json!("b".repeat(64))), "sources[0]"));
-        assert!(has_err(&one(&|s| { s.as_object_mut().unwrap().remove("license"); }), "sources[0].license"));
+        assert!(has_err(
+            &one(&|s| s["rev"] = json!("nova")),
+            "sources[0].rev"
+        ));
+        assert!(has_err(
+            &one(&|s| s["url"] = json!("http://e.org/r.git")),
+            "sources[0].url"
+        ));
+        assert!(has_err(
+            &one(&|s| s["sha256"] = json!("b".repeat(64))),
+            "sources[0]"
+        ));
+        assert!(has_err(
+            &one(&|s| {
+                s.as_object_mut().unwrap().remove("license");
+            }),
+            "sources[0].license"
+        ));
         assert!(has_err(&one(&|s| s["id"] = json!("../x")), "sources[0].id"));
-        assert!(has_err(&one(&|s| { s.as_object_mut().unwrap().remove("id"); }), "sources[0].id"));
-        assert!(has_err(&one(&|s| { s.as_object_mut().unwrap().remove("rev"); s["package"] = json!("no-such-role"); }), "sources[0].package"));
+        assert!(has_err(
+            &one(&|s| {
+                s.as_object_mut().unwrap().remove("id");
+            }),
+            "sources[0].id"
+        ));
+        assert!(has_err(
+            &one(&|s| {
+                s.as_object_mut().unwrap().remove("rev");
+                s["package"] = json!("no-such-role");
+            }),
+            "sources[0].package"
+        ));
         // A path to an undeclared source.
-        assert!(has_err(&pinned(json!([ok.clone()]), "sources/other/icons"), "items[3].native.freedesktop"));
+        assert!(has_err(
+            &pinned(json!([ok.clone()]), "sources/other/icons"),
+            "items[3].native.freedesktop"
+        ));
         // The same id twice.
-        assert!(has_err(&pinned(json!([ok.clone(), ok]), "sources/s/icons"), "sources[1].id"));
+        assert!(has_err(
+            &pinned(json!([ok.clone(), ok]), "sources/s/icons"),
+            "sources[1].id"
+        ));
     }
 
     #[test]
@@ -3684,10 +4513,17 @@ ${wireless_essid wlan0}
             ]);
         });
         let pkg = parse(&v).unwrap_or_else(|e| panic!("{}", errors_text(&e)));
-        let roles = |c: &str| pkg.deps_for_choice("shell-theme", c).iter().map(|d| d.role.clone()).collect::<Vec<_>>();
+        let roles = |c: &str| {
+            pkg.deps_for_choice("shell-theme", c)
+                .iter()
+                .map(|d| d.role.clone())
+                .collect::<Vec<_>>()
+        };
         assert_eq!(roles("gnome-shell"), ["user-theme", "any-shell"]);
         assert_eq!(roles("plasma"), ["any-shell"]);
-        let bad = with(v, |v| v["requires"]["packages"][0]["consumers"] = json!(["Bad Name"]));
+        let bad = with(v, |v| {
+            v["requires"]["packages"][0]["consumers"] = json!(["Bad Name"])
+        });
         assert!(has_err(&bad, "requires.packages[0].consumers"));
     }
 
@@ -3712,37 +4548,84 @@ ${wireless_essid wlan0}
         assert_eq!(edge.option_values(), ["bottom", "top"]);
         assert_eq!(edge.options[0].label("ru"), "Снизу");
         assert_eq!(edge.options[0].label("de"), "Bottom");
-        assert_eq!(edge.options[1].label("ru"), "top", "без подписи — само значение");
+        assert_eq!(
+            edge.options[1].label("ru"),
+            "top",
+            "без подписи — само значение"
+        );
 
-        let vals = |pairs: &[(&str, Value)]| pairs.iter().map(|(k, v)| (k.to_string(), v.clone())).collect::<PropValues>();
-        let roles = |values: &PropValues| {
-            pkg.deps_for_choice_with("panel-layout", "kde-layout", values).iter().map(|d| d.role.clone()).collect::<Vec<_>>()
+        let vals = |pairs: &[(&str, Value)]| {
+            pairs
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.clone()))
+                .collect::<PropValues>()
         };
-        assert_eq!(roles(&PropValues::new()), ["always"], "по умолчанию дока нет");
+        let roles = |values: &PropValues| {
+            pkg.deps_for_choice_with("panel-layout", "kde-layout", values)
+                .iter()
+                .map(|d| d.role.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            roles(&PropValues::new()),
+            ["always"],
+            "по умолчанию дока нет"
+        );
         assert_eq!(pkg.deps_for_choice("panel-layout", "kde-layout").len(), 1);
         assert_eq!(roles(&vals(&[("dock", json!(true))])), ["dock", "always"]);
-        assert_eq!(pkg.deps_for("panel-layout").len(), 2, "deps_for — все возможные");
+        assert_eq!(
+            pkg.deps_for("panel-layout").len(),
+            2,
+            "deps_for — все возможные"
+        );
 
         // The panel-layout element — only with panel_edge = top.
         let gen = |_: &str, c: &str| (c == "kde-layout").then_some(Accuracy::Exact);
         let s = session(&["kde-layout", "kde-colors", "aurorae", "gtk"]);
         let plan = choose_all(&pkg, &s, &gen);
         assert_eq!(plan.choices[2], Choice::Off);
-        assert!(!plan.skipped().iter().any(|(i, _)| *i == 2), "выключенное — не «пропущено»");
+        assert!(
+            !plan.skipped().iter().any(|(i, _)| *i == 2),
+            "выключенное — не «пропущено»"
+        );
         let plan = choose_all_with(&pkg, &s, &vals(&[("panel_edge", json!("top"))]), &gen);
         assert!(matches!(plan.choices[2], Choice::Generate { .. }));
 
         let bad = |f: &dyn Fn(&mut Value)| with(v.clone(), |v| f(v));
-        assert!(has_err(&bad(&|v| v["items"][2]["when"] = json!({"nope": "x"})), "items[2].when.nope"));
-        assert!(has_err(&bad(&|v| v["items"][2]["when"] = json!({"panel_edge": "left"})), "items[2].when.panel_edge"));
-        assert!(has_err(&bad(&|v| v["items"][2]["when"] = json!({"radius": 8})), "items[2].when.radius"));
-        assert!(has_err(&bad(&|v| v["items"][2]["when"] = json!({"panel_edge": []})), "items[2].when.panel_edge"));
-        assert!(has_err(&bad(&|v| v["requires"]["packages"][0]["when"] = json!({"dock": "yes"})), "requires.packages[0].when.dock"));
-        assert!(has_err(&bad(&|v| v["properties"]["panel_edge"]["options"] = json!(["top", "top"])), "properties.panel_edge.options"));
-        assert!(has_err(&bad(&|v| v["properties"]["panel_edge"]["options"][0]["label"] = json!({"en": ""})), "properties.panel_edge.options"));
+        assert!(has_err(
+            &bad(&|v| v["items"][2]["when"] = json!({"nope": "x"})),
+            "items[2].when.nope"
+        ));
+        assert!(has_err(
+            &bad(&|v| v["items"][2]["when"] = json!({"panel_edge": "left"})),
+            "items[2].when.panel_edge"
+        ));
+        assert!(has_err(
+            &bad(&|v| v["items"][2]["when"] = json!({"radius": 8})),
+            "items[2].when.radius"
+        ));
+        assert!(has_err(
+            &bad(&|v| v["items"][2]["when"] = json!({"panel_edge": []})),
+            "items[2].when.panel_edge"
+        ));
+        assert!(has_err(
+            &bad(&|v| v["requires"]["packages"][0]["when"] = json!({"dock": "yes"})),
+            "requires.packages[0].when.dock"
+        ));
+        assert!(has_err(
+            &bad(&|v| v["properties"]["panel_edge"]["options"] = json!(["top", "top"])),
+            "properties.panel_edge.options"
+        ));
+        assert!(has_err(
+            &bad(&|v| v["properties"]["panel_edge"]["options"][0]["label"] = json!({"en": ""})),
+            "properties.panel_edge.options"
+        ));
         // The old form — strings — is written as before.
         let old = serde_json::to_value(parse(&full_look()).unwrap()).unwrap();
-        assert_eq!(old["properties"]["panel_edge"]["options"], json!(["bottom", "top"]));
+        assert_eq!(
+            old["properties"]["panel_edge"]["options"],
+            json!(["bottom", "top"])
+        );
         assert!(old["items"][0].get("when").is_none());
     }
 
@@ -3752,6 +4635,9 @@ ${wireless_essid wlan0}
                         "note": {"en": "Hybrid graphics", "ru": "Гибридная графика"}});
         assert!(has_err(&with_item(it.clone()), "items[2].permissions"));
         let pkg = parse(&with_item(with(it, |i| i["permissions"] = json!(["exec"])))).unwrap();
-        assert_eq!(pkg.items[2].note.as_ref().unwrap().get("ru"), "Гибридная графика");
+        assert_eq!(
+            pkg.items[2].note.as_ref().unwrap().get("ru"),
+            "Гибридная графика"
+        );
     }
 }

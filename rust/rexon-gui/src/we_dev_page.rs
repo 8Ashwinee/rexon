@@ -87,7 +87,6 @@ pub mod qobject {
         // labels with.
         #[qproperty(f64, variant_alpha, cxx_name = "variantAlpha",
                     READ = variant_alpha, CONSTANT)]
-
         // ── Check boxes (they are also the product's settings keys) ───
         #[qproperty(bool, auto_upstream, cxx_name = "autoUpstream",
                     READ = auto_upstream, WRITE = set_auto_upstream,
@@ -98,7 +97,6 @@ pub mod qobject {
         #[qproperty(bool, auto_parity, cxx_name = "autoParity",
                     READ = auto_parity, WRITE = set_auto_parity,
                     NOTIFY = flags_changed)]
-
         // ── "Upstream updates" section ────────────────────────────────
         #[qproperty(QString, version_label, cxx_name = "versionLabel",
                     READ = version_label, NOTIFY = upstream_changed)]
@@ -177,8 +175,7 @@ pub mod qobject {
         /// fix 2).
         #[qsignal]
         #[cxx_name = "oweIpcRequested"]
-        fn owe_ipc_requested(self: Pin<&mut WeDeveloperModel>, zip_path: QString,
-                             attempt: i32);
+        fn owe_ipc_requested(self: Pin<&mut WeDeveloperModel>, zip_path: QString, attempt: i32);
 
         /// Parity divergence mark for the "Dev" button in the rail.
         #[qsignal]
@@ -208,8 +205,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut WeParityQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut WeParityQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut WeParityQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "daemonVersionChanged"]
         fn daemon_version_changed(self: Pin<&mut WeParityQuery>);
@@ -335,8 +336,11 @@ pub mod qobject {
         /// The daemon accepted the plugin (the `plugin_install` answer).
         #[qinvokable]
         #[cxx_name = "oweIpcInstalled"]
-        fn owe_ipc_installed(self: Pin<&mut WeDeveloperModel>, plugin_id: &QString,
-                             needs_restart: bool);
+        fn owe_ipc_installed(
+            self: Pin<&mut WeDeveloperModel>,
+            plugin_id: &QString,
+            needs_restart: bool,
+        );
 
         /// The daemon rejected the plugin installation.
         #[qinvokable]
@@ -481,9 +485,7 @@ impl Default for WeDeveloperModelRust {
             version_label: ww::version_label_initial().to_string(),
             lines: ww::STATUS_TARGETS
                 .iter()
-                .map(|(key, name)| {
-                    ((*key).to_string(), ww::target_status_initial_parts(name))
-                })
+                .map(|(key, name)| ((*key).to_string(), ww::target_status_initial_parts(name)))
                 .collect(),
             statuses: Vec::new(),
             update_status: String::new(),
@@ -829,11 +831,7 @@ impl qobject::WeDeveloperModel {
 
     // ── The daemon's answer to the plugin installation ────────────────────
 
-    fn owe_ipc_installed(
-        mut self: Pin<&mut Self>,
-        plugin_id: &QString,
-        needs_restart: bool,
-    ) {
+    fn owe_ipc_installed(mut self: Pin<&mut Self>, plugin_id: &QString, needs_restart: bool) {
         self.as_mut().drop_ipc_zip();
         let version = self.rust().owe_ipc_version.clone();
         if let Some(tasks) = self.rust().tasks.clone() {

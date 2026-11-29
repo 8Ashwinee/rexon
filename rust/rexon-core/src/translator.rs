@@ -124,7 +124,13 @@ pub fn translation_cache_key_versioned(version: u32, src: &str, tgt: &str, text:
 /// files with the same hash — there must not be a second SHA-1
 /// implementation in the core.
 pub(crate) fn sha1_hex(msg: &[u8]) -> String {
-    let mut h: [u32; 5] = [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476, 0xC3D2_E1F0];
+    let mut h: [u32; 5] = [
+        0x6745_2301,
+        0xEFCD_AB89,
+        0x98BA_DCFE,
+        0x1032_5476,
+        0xC3D2_E1F0,
+    ];
     let ml = (msg.len() as u64).wrapping_mul(8);
 
     // Padding: 0x80, then 0x00 up to a length ≡ 56 (mod 64), then 8 bytes of BE length.
@@ -234,7 +240,10 @@ fn html_tag_find(data: &[char], from: usize) -> Option<(usize, usize)> {
     let mut p = from;
     while p < n {
         let c = data[p];
-        if c == '<' && p + 1 < n && (data[p + 1].is_ascii_alphabetic() || matches!(data[p + 1], '/' | '!')) {
+        if c == '<'
+            && p + 1 < n
+            && (data[p + 1].is_ascii_alphabetic() || matches!(data[p + 1], '/' | '!'))
+        {
             // <[a-zA-Z/!][^>]*>
             let mut q = p + 2;
             while q < n && data[q] != '>' {
@@ -334,7 +343,10 @@ pub fn detect_lang_heuristic(text: &str) -> Option<String> {
         return None;
     }
     // _CYRILLIC = [Ѐ-ӿ] (U+0400..U+04FF); _LATIN = [A-Za-z].
-    let cyr = text.chars().filter(|&c| ('\u{0400}'..='\u{04ff}').contains(&c)).count();
+    let cyr = text
+        .chars()
+        .filter(|&c| ('\u{0400}'..='\u{04ff}').contains(&c))
+        .count();
     let lat = text.chars().filter(|c| c.is_ascii_alphabetic()).count();
     if cyr > 0 && cyr >= lat {
         return Some("ru".to_string());
@@ -355,7 +367,11 @@ pub enum TranslatePlan {
     /// already in the target language, argos unavailable).
     Skip,
     /// Translate: the source language and the path (HTML by segments or plain text).
-    Translate { src: String, tgt: String, is_html: bool },
+    Translate {
+        src: String,
+        tgt: String,
+        is_html: bool,
+    },
 }
 
 /// The `translate_text` decision BEFORE the actual translation — port of the
@@ -403,7 +419,11 @@ pub fn plan_translate_text(
         src = "en".to_string();
     }
     let is_html = looks_like_html(text);
-    TranslatePlan::Translate { src, tgt: target.to_string(), is_html }
+    TranslatePlan::Translate {
+        src,
+        tgt: target.to_string(),
+        is_html,
+    }
 }
 
 // ── HTML segmentation ──────────────────────────────────────────────────────
@@ -418,7 +438,11 @@ pub enum Segment {
     /// A translatable text node: leading/trailing spaces are moved outside
     /// (argos «eats» them), only `stripped` is translated. Reassembly:
     /// `lead + (translate(stripped) || stripped) + trail`.
-    Text { lead: String, stripped: String, trail: String },
+    Text {
+        lead: String,
+        stripped: String,
+        trail: String,
+    },
 }
 
 /// Split HTML into segments (port of `_HTMLTextTranslator.feed`+`close`).
@@ -442,7 +466,11 @@ pub fn render_segments(segments: &[Segment], translate: impl Fn(&str) -> String)
     for s in segments {
         match s {
             Segment::Literal { text } => out.push_str(text),
-            Segment::Text { lead, stripped, trail } => {
+            Segment::Text {
+                lead,
+                stripped,
+                trail,
+            } => {
                 let res = translate(stripped);
                 out.push_str(lead);
                 if res.is_empty() {
@@ -485,17 +513,61 @@ pub fn render_segments(segments: &[Segment], translate: impl Fn(&str) -> String)
 /// prose. `yum` is in the list not for show: exactly `yum install
 /// gtk-murrine-engine gtk2-engines` stands in the live Qogir description.
 const COMMAND_HEADS: &[&str] = &[
-    "sudo", "apt", "apt-get", "pacman", "yay", "paru", "dnf", "yum", "zypper", "flatpak", "snap",
-    "git", "cd", "chmod", "chown", "systemctl", "makepkg", "cmake", "make",
+    "sudo",
+    "apt",
+    "apt-get",
+    "pacman",
+    "yay",
+    "paru",
+    "dnf",
+    "yum",
+    "zypper",
+    "flatpak",
+    "snap",
+    "git",
+    "cd",
+    "chmod",
+    "chown",
+    "systemctl",
+    "makepkg",
+    "cmake",
+    "make",
     // Heads of file and install commands in look descriptions (`cp -r Foo
     // ~/.themes`, `tar -xf …`, `kpackagetool6 -i …`). While rule 4
     // rejected any line with a path, they were caught by it; now a path
     // inside prose is translated (see [`technical_spans`]), and a command
     // line must be recognized by its head by itself.
-    "cp", "mv", "rm", "ln", "mkdir", "tar", "wget", "curl", "sh", "bash", "kpackagetool5",
-    "kpackagetool6", "plasmapkg2", "lookandfeeltool", "gsettings", "dconf", "kwriteconfig5",
-    "kwriteconfig6", "xdg-open", "sed", "meson", "ninja", "pip", "npm", "cargo", "dpkg", "rpm",
-    "emerge", "xbps-install", "nix-env", "eopkg",
+    "cp",
+    "mv",
+    "rm",
+    "ln",
+    "mkdir",
+    "tar",
+    "wget",
+    "curl",
+    "sh",
+    "bash",
+    "kpackagetool5",
+    "kpackagetool6",
+    "plasmapkg2",
+    "lookandfeeltool",
+    "gsettings",
+    "dconf",
+    "kwriteconfig5",
+    "kwriteconfig6",
+    "xdg-open",
+    "sed",
+    "meson",
+    "ninja",
+    "pip",
+    "npm",
+    "cargo",
+    "dpkg",
+    "rpm",
+    "emerge",
+    "xbps-install",
+    "nix-env",
+    "eopkg",
 ];
 
 /// Names of technologies and products — ONE list for two jobs, and that is not
@@ -511,18 +583,37 @@ const COMMAND_HEADS: &[&str] = &[
 /// found in the text is checked against it ([`name_casing_matches`]). For the
 /// segment filter the case still does not matter.
 const PRODUCT_NAMES: &[&str] = &[
-    "GNOME", "KDE", "Plasma", "Qt", "GTK", "Kvantum", "Papirus", "Dolphin", "Konsole", "Latte",
-    "SDDM", "Plymouth", "XFCE", "Cinnamon", "Mate", "Unity",
+    "GNOME",
+    "KDE",
+    "Plasma",
+    "Qt",
+    "GTK",
+    "Kvantum",
+    "Papirus",
+    "Dolphin",
+    "Konsole",
+    "Latte",
+    "SDDM",
+    "Plymouth",
+    "XFCE",
+    "Cinnamon",
+    "Mate",
+    "Unity",
     // The rest of the live «Supported desktops» list from the Qogir
     // description: any engine turns `3 Budgie` into «3 Баджи», and
     // `8 Lxde`/`4 Pantheon` of the same class are line labels, not prose.
-    "Budgie", "LXDE", "Pantheon",
+    "Budgie",
+    "LXDE",
+    "Pantheon",
     // Names that occur only INSIDE a phrase of live descriptions — they
     // change nothing for the segment filter (there is always prose next to
     // them), but they must be hidden from the engine: «Firefox theme»,
     // «Nautilus headerbar», «Nordic Aurorae theme», «GTK2 engine Murrine
     // 0.98.1.1 or later».
-    "Aurorae", "Firefox", "Nautilus", "Murrine",
+    "Aurorae",
+    "Firefox",
+    "Nautilus",
+    "Murrine",
     // The Nord palette: the «Nordic KDE» item description has «the awesome
     // Nord color palette», and the engine makes «Норд цветовая палитра» of it.
     "Nord",
@@ -532,8 +623,21 @@ const PRODUCT_NAMES: &[&str] = &[
     // program list anywhere else, so it is here, next to the other names.
     // The case is strict ([`name_casing_matches`]): «open windows» and «a
     // steam cloud» are still translated.
-    "Windows", "Linux", "Steam", "Discord", "GitHub", "GitLab", "Wayland", "Proton", "Telegram",
-    "Spotify", "Chromium", "Thunderbird", "LibreOffice", "macOS", "Android",
+    "Windows",
+    "Linux",
+    "Steam",
+    "Discord",
+    "GitHub",
+    "GitLab",
+    "Wayland",
+    "Proton",
+    "Telegram",
+    "Spotify",
+    "Chromium",
+    "Thunderbird",
+    "LibreOffice",
+    "macOS",
+    "Android",
 ];
 
 /// Desktop names from the core's table [`crate::screenshots::DE_DISPLAY_NAMES`]
@@ -551,19 +655,35 @@ const DE_NAME_WORDS_THAT_ARE_PLAIN_WORDS: &[&str] = &["Mint", "River"];
 /// and the live model turns «Bazzite Linux» into «Базцитовый Linux»
 /// (measured 06.11).
 const DISTRO_IDS_THAT_ARE_PLAIN_WORDS: &[&str] = &[
-    "arch", "crystal", "pop", "elementary", "parrot", "rocky", "tuxedo", "peppermint", "void",
-    "alpine", "clear", "simply", "boss", "calculate", "rosa", "astra",
+    "arch",
+    "crystal",
+    "pop",
+    "elementary",
+    "parrot",
+    "rocky",
+    "tuxedo",
+    "peppermint",
+    "void",
+    "alpine",
+    "clear",
+    "simply",
+    "boss",
+    "calculate",
+    "rosa",
+    "astra",
 ];
 
 /// The word is a desktop name from the core's table (strict case).
 fn is_de_display_word(word: &str) -> bool {
-    crate::screenshots::DE_DISPLAY_NAMES.iter().any(|(_, display)| {
-        display.split_whitespace().any(|w| {
-            w.chars().count() >= MIN_GUARDED_NAME_CHARS
-                && !DE_NAME_WORDS_THAT_ARE_PLAIN_WORDS.contains(&w)
-                && name_casing_matches(w, word)
+    crate::screenshots::DE_DISPLAY_NAMES
+        .iter()
+        .any(|(_, display)| {
+            display.split_whitespace().any(|w| {
+                w.chars().count() >= MIN_GUARDED_NAME_CHARS
+                    && !DE_NAME_WORDS_THAT_ARE_PLAIN_WORDS.contains(&w)
+                    && name_casing_matches(w, word)
+            })
         })
-    })
 }
 
 /// The word is a distribution identifier from the core's table (any case).
@@ -604,9 +724,30 @@ const CODE_ENV_TAGS: &[&str] = &["code", "pre", "kbd", "samp", "tt"];
 /// inside prose: such a file name no longer rejects the phrase but goes under
 /// a placeholder and comes back verbatim.
 const FILE_EXTENSIONS: &[&str] = &[
-    ".sh", ".conf", ".desktop", ".py", ".qml", ".json", ".gz", ".xz", ".zst", ".bz2", ".zip",
-    ".7z", ".tar", ".theme", ".colors", ".kvconfig", ".svg", ".png", ".jpg", ".ini", ".txt",
-    ".css", ".xml", ".md",
+    ".sh",
+    ".conf",
+    ".desktop",
+    ".py",
+    ".qml",
+    ".json",
+    ".gz",
+    ".xz",
+    ".zst",
+    ".bz2",
+    ".zip",
+    ".7z",
+    ".tar",
+    ".theme",
+    ".colors",
+    ".kvconfig",
+    ".svg",
+    ".png",
+    ".jpg",
+    ".ini",
+    ".txt",
+    ".css",
+    ".xml",
+    ".md",
 ];
 
 /// Trim everything that is neither a letter nor a digit at the edges
@@ -636,10 +777,15 @@ pub fn is_version_or_resolution_token(tok: &str) -> bool {
         }
     }
     // Version: an optional `v`, then at least two numeric parts.
-    let body = t.strip_prefix('v').or_else(|| t.strip_prefix('V')).unwrap_or(t);
+    let body = t
+        .strip_prefix('v')
+        .or_else(|| t.strip_prefix('V'))
+        .unwrap_or(t);
     let parts: Vec<&str> = body.split('.').collect();
     parts.len() >= 2
-        && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// A «technical by form» token: it has `/`, `\`, `::`, `--`, `~/`, `$`, `@`
@@ -660,9 +806,13 @@ pub fn is_technical_token(tok: &str) -> bool {
     {
         return true;
     }
-    let lower = tok.trim_end_matches(|c: char| ",;:!?)\"'»".contains(c)).to_lowercase();
+    let lower = tok
+        .trim_end_matches(|c: char| ",;:!?)\"'»".contains(c))
+        .to_lowercase();
     let base = lower.trim_end_matches('.');
-    FILE_EXTENSIONS.iter().any(|ext| lower.ends_with(ext) || base.ends_with(ext))
+    FILE_EXTENSIONS
+        .iter()
+        .any(|ext| lower.ends_with(ext) || base.ends_with(ext))
 }
 
 /// A whole product name (case-insensitive, punctuation trimmed at the edges).
@@ -722,7 +872,9 @@ fn has_inline_command(tokens: &[&str]) -> bool {
 fn is_plain_slash_pair(core: &str) -> bool {
     let parts: Vec<&str> = core.split('/').collect();
     parts.len() >= 2
-        && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_alphabetic() && c.is_lowercase()))
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.chars().all(|c| c.is_alphabetic() && c.is_lowercase()))
 }
 
 /// Technical pieces INSIDE a line — what must not be shown to the engine, but
@@ -784,8 +936,13 @@ pub fn technical_spans(text: &str) -> Vec<(usize, usize)> {
             continue;
         }
         let tok = &text[s..e];
-        let lead = tok.len() - tok.trim_start_matches(|c: char| "([{\"'«“‘<".contains(c)).len();
-        let core_end = tok.trim_end_matches(|c: char| ".,;:!?)]}\"'»”’>".contains(c)).len();
+        let lead = tok.len()
+            - tok
+                .trim_start_matches(|c: char| "([{\"'«“‘<".contains(c))
+                .len();
+        let core_end = tok
+            .trim_end_matches(|c: char| ".,;:!?)]}\"'»”’>".contains(c))
+            .len();
         if core_end <= lead {
             continue;
         }
@@ -881,7 +1038,9 @@ pub fn is_prose_segment(text: &str) -> bool {
         if lead_start <= first_letter && !lead_is_names {
             return false;
         }
-        let first_is_lowercase = words.first().is_some_and(|w| !w.chars().any(char::is_uppercase));
+        let first_is_lowercase = words
+            .first()
+            .is_some_and(|w| !w.chars().any(char::is_uppercase));
         if (first_is_lowercase && tokens.iter().any(|t| is_command_flag(t)))
             || has_inline_command(&tokens)
         {
@@ -914,7 +1073,13 @@ pub fn is_prose_segment(text: &str) -> bool {
     // (8) fewer than two words of two or more letters.
     let long_words = words
         .iter()
-        .filter(|w| trim_token_punct(w).chars().filter(|c| c.is_alphabetic()).count() >= 2)
+        .filter(|w| {
+            trim_token_punct(w)
+                .chars()
+                .filter(|c| c.is_alphabetic())
+                .count()
+                >= 2
+        })
         .count();
     long_words >= 2
 }
@@ -1029,7 +1194,9 @@ pub fn name_casing_matches(canonical: &str, found: &str) -> bool {
 fn is_acronym_name(canonical: &str) -> bool {
     canonical.chars().count() >= MIN_GUARDED_NAME_CHARS
         && canonical.chars().any(|c| c.is_alphabetic())
-        && canonical.chars().all(|c| !c.is_alphabetic() || c.is_uppercase())
+        && canonical
+            .chars()
+            .all(|c| !c.is_alphabetic() || c.is_uppercase())
 }
 
 /// The whole word is a technology name (case-sensitive, and for the list's
@@ -1264,14 +1431,19 @@ pub fn mask_tech_names(text: &str) -> MaskedNames {
 /// if the placeholders do not match, the segment is returned as the original.
 pub fn mask_names(text: &str, guarded: &[&str]) -> MaskedNames {
     if text.contains(NAME_PLACEHOLDER_MARK) {
-        return MaskedNames { text: text.to_string(), names: Vec::new() };
+        return MaskedNames {
+            text: text.to_string(),
+            names: Vec::new(),
+        };
     }
     // A long name is tried before a short one also inside ONE item name:
     // the whole chain «Sweet Mars LAF Plasma 6» before the group «Sweet
     // Mars», and that before a lone «Sweet». The sort is stable, so the
     // [`guarded_name_variants`] order within one length is kept.
-    let mut extra: Vec<Vec<String>> =
-        guarded.iter().flat_map(|n| guarded_name_variants(n)).collect();
+    let mut extra: Vec<Vec<String>> = guarded
+        .iter()
+        .flat_map(|n| guarded_name_variants(n))
+        .collect();
     extra.sort_by(|a, b| b.len().cmp(&a.len()));
 
     // Technical text inside a phrase (path, link, file, variable, `code`) —
@@ -1461,8 +1633,9 @@ pub fn pictograph_spans(text: &str) -> Vec<(usize, usize)> {
 /// the edge: a bracket and a quote are paired (the second half is inside the
 /// phrase), while `~ . / $ \` ` and `@` start technical text that
 /// [`technical_spans`] recognizes.
-const SENTENCE_OPENERS: &[char] =
-    &['(', '[', '{', '"', '\'', '«', '“', '‘', '„', '<', '¿', '¡', '`', '~', '.', '/', '$', '\\', '@'];
+const SENTENCE_OPENERS: &[char] = &[
+    '(', '[', '{', '"', '\'', '«', '“', '‘', '„', '<', '¿', '¡', '`', '~', '.', '/', '$', '\\', '@',
+];
 
 /// Cut a sentence into (left edge, middle, right edge). Only the middle goes to
 /// the engine; the edges return to the output byte for byte.
@@ -1603,7 +1776,12 @@ pub fn drop_invented_repeats(src: &str, tgt: &str, source: &str, translated: &st
     // A dash or colon at the start that was not in the source: «Lock
     // Screen» → «- экран замка» (measured 06.11). The source starts with a
     // letter — so the character is invented.
-    if source.trim_start().chars().next().is_some_and(char::is_alphanumeric) {
+    if source
+        .trim_start()
+        .chars()
+        .next()
+        .is_some_and(char::is_alphanumeric)
+    {
         let trimmed = out.trim_start();
         let mut chars = trimmed.chars();
         if let (Some(mark), Some(gap)) = (chars.next(), chars.next()) {
@@ -1617,7 +1795,11 @@ pub fn drop_invented_repeats(src: &str, tgt: &str, source: &str, translated: &st
         .next()
         .map(|w| trim_token_punct(w).to_lowercase())
         .unwrap_or_default();
-    let word = if src == "en" { invented_leading_word(tgt) } else { None };
+    let word = if src == "en" {
+        invented_leading_word(tgt)
+    } else {
+        None
+    };
     if let Some(word) = word {
         let source_starts_with_conjunction = SOURCE_LEADING_CONJUNCTIONS
             .contains(&first_source.as_str())
@@ -1628,7 +1810,13 @@ pub fn drop_invented_repeats(src: &str, tgt: &str, source: &str, translated: &st
             let mut parts = trimmed.splitn(2, char::is_whitespace);
             let head = parts.next().unwrap_or_default();
             if let Some(tail) = parts.next() {
-                if head.to_lowercase() == word && tail.trim_start().chars().next().is_some_and(char::is_alphabetic) {
+                if head.to_lowercase() == word
+                    && tail
+                        .trim_start()
+                        .chars()
+                        .next()
+                        .is_some_and(char::is_alphabetic)
+                {
                     out = format!("{lead}{}", tail.trim_start());
                 }
             }
@@ -1640,7 +1828,9 @@ pub fn drop_invented_repeats(src: &str, tgt: &str, source: &str, translated: &st
 /// Whether the line has two identical words in a row (case-insensitive).
 fn has_adjacent_repeat(text: &str) -> bool {
     let words: Vec<String> = text.split_whitespace().map(|w| w.to_lowercase()).collect();
-    words.windows(2).any(|p| p[0] == p[1] && p[0].chars().any(char::is_alphabetic))
+    words
+        .windows(2)
+        .any(|p| p[0] == p[1] && p[0].chars().any(char::is_alphabetic))
 }
 
 /// Collapse repeats of adjacent identical words: «и и» → «и». The whole word
@@ -1748,8 +1938,25 @@ const PARTICIPLE_ENDINGS: &[&str] = &[
 /// Prepositions after which a [`TermForm::AfterPreposition`] noun stands
 /// without an agreeing word.
 const PREPOSITIONS: &[&str] = &[
-    "после", "для", "до", "без", "при", "к", "ко", "перед", "от", "с", "со", "по", "из", "в",
-    "во", "о", "об", "на", "через",
+    "после",
+    "для",
+    "до",
+    "без",
+    "при",
+    "к",
+    "ко",
+    "перед",
+    "от",
+    "с",
+    "со",
+    "по",
+    "из",
+    "в",
+    "во",
+    "о",
+    "об",
+    "на",
+    "через",
 ];
 
 /// A group of fixes for one term.
@@ -1790,7 +1997,9 @@ fn always(_: &str) -> bool {
 /// folder, package, path, download), and `from` after `extract` must NOT be
 /// there (one extracts FROM something, but unpacks an archive).
 fn extract_means_unpack(source: &str) -> bool {
-    let Some(at) = source.find("extract") else { return false };
+    let Some(at) = source.find("extract") else {
+        return false;
+    };
     // «…directly from extracted source files» — extracted FROM something.
     if source[..at].trim_end().ends_with("from") {
         return false;
@@ -1803,8 +2012,18 @@ fn extract_means_unpack(source: &str) -> bool {
     let words: Vec<&str> = after.split_whitespace().collect();
     if let Some(from) = words.iter().position(|w| *w == "from") {
         const ARCHIVE: &[&str] = &[
-            "archive", "zip", "tar", ".gz", ".xz", ".7z", ".rar", ".bz2", ".zst", "tgz",
-            "compressed", "package",
+            "archive",
+            "zip",
+            "tar",
+            ".gz",
+            ".xz",
+            ".7z",
+            ".rar",
+            ".bz2",
+            ".zst",
+            "tgz",
+            "compressed",
+            "package",
         ];
         let object = &words[..from];
         if !object.iter().any(|w| ARCHIVE.iter().any(|a| w.contains(a))) {
@@ -1815,8 +2034,19 @@ fn extract_means_unpack(source: &str) -> bool {
         return false;
     }
     const MARKERS: &[&str] = &[
-        "archive", "zip", "tar", "compressed", "package", "file", "folder", "download", "~/",
-        "/usr/", "/home", ".7z", ".rar",
+        "archive",
+        "zip",
+        "tar",
+        "compressed",
+        "package",
+        "file",
+        "folder",
+        "download",
+        "~/",
+        "/usr/",
+        "/home",
+        ".7z",
+        ".rar",
     ];
     MARKERS.iter().any(|m| source.contains(m))
 }
@@ -1835,9 +2065,15 @@ fn download_alone(source: &str) -> bool {
 
 /// «Drag and drop» in any spelling, not just any `drag…` (`dragon`).
 fn drag_and_drop(source: &str) -> bool {
-    ["drag and drop", "drag & drop", "drag-and-drop", "drag'n'drop", "drag n drop"]
-        .iter()
-        .any(|p| source.contains(p))
+    [
+        "drag and drop",
+        "drag & drop",
+        "drag-and-drop",
+        "drag'n'drop",
+        "drag n drop",
+    ]
+    .iter()
+    .any(|p| source.contains(p))
 }
 
 /// «Files» — the tab of a KDE Store item page («Download … from Files»,
@@ -1971,7 +2207,14 @@ pub const TERM_FIXES: &[TermFix] = &[
     TermFix {
         src: "en",
         tgt: "ru",
-        source_words: &["unzip", "unpack", "untar", "decompress", "uncompress", "unrar"],
+        source_words: &[
+            "unzip",
+            "unpack",
+            "untar",
+            "decompress",
+            "uncompress",
+            "unrar",
+        ],
         gate: always,
         forms: UNPACK_FORMS,
         collapse_repeats: false,
@@ -2240,7 +2483,8 @@ pub const TERM_FIXES: &[TermFix] = &[
         source_words: &["note"],
         gate: |s| {
             let t = s.trim_start_matches(|c: char| !c.is_alphanumeric());
-            t.strip_prefix("note").is_some_and(|r| !r.starts_with(char::is_alphanumeric))
+            t.strip_prefix("note")
+                .is_some_and(|r| !r.starts_with(char::is_alphanumeric))
         },
         forms: &[
             TermForm::Word("записка", "примечание"),
@@ -2279,7 +2523,9 @@ pub const TERM_FIXES: &[TermFix] = &[
         src: "en",
         tgt: "ru",
         source_words: &["pull"],
-        gate: |s| s.contains("pull request") || s.contains("pull-request") || s.contains("pullrequest"),
+        gate: |s| {
+            s.contains("pull request") || s.contains("pull-request") || s.contains("pullrequest")
+        },
         forms: &[
             TermForm::Phrase("вытащить запрос", "запрос на слияние"),
             TermForm::Phrase("вытащить запросы", "запросы на слияние"),
@@ -2300,7 +2546,11 @@ pub const TERM_FIXES: &[TermFix] = &[
         src: "en",
         tgt: "ru",
         source_words: &["star"],
-        gate: |s| ["star the", "star this", "star it", "star my", "star our"].iter().any(|p| s.contains(p)),
+        gate: |s| {
+            ["star the", "star this", "star it", "star my", "star our"]
+                .iter()
+                .any(|p| s.contains(p))
+        },
         forms: &[
             TermForm::Word("отведайте", "отметьте звёздочкой"),
             TermForm::Word("отведай", "отметьте звёздочкой"),
@@ -2314,7 +2564,11 @@ pub const TERM_FIXES: &[TermFix] = &[
         src: "en",
         tgt: "ru",
         source_words: &["plasma", "widget"],
-        gate: |s| s.contains("plasma widget") || s.contains("plasma 6 widget") || s.contains("plasma 5 widget"),
+        gate: |s| {
+            s.contains("plasma widget")
+                || s.contains("plasma 6 widget")
+                || s.contains("plasma 5 widget")
+        },
         forms: &[
             TermForm::Phrase("плазменный виджет", "виджет Plasma"),
             TermForm::Phrase("плазменного виджета", "виджета Plasma"),
@@ -2381,7 +2635,12 @@ fn match_term_form(
     let word = &text[runs[k].0..runs[k].1];
     let key = term_key(word);
     let prev_words = |n: usize| -> Vec<String> {
-        runs[..k].iter().rev().take(n).map(|(s, e)| term_key(&text[*s..*e])).collect()
+        runs[..k]
+            .iter()
+            .rev()
+            .take(n)
+            .map(|(s, e)| term_key(&text[*s..*e]))
+            .collect()
     };
     match *form {
         TermForm::Word(wrong, right) => {
@@ -2439,7 +2698,10 @@ fn apply_term_fix(fix: &TermFix, translated: &str) -> String {
     let mut copied = 0usize;
     let mut k = 0usize;
     while k < runs.len() {
-        let found = fix.forms.iter().find_map(|f| match_term_form(translated, &runs, k, f));
+        let found = fix
+            .forms
+            .iter()
+            .find_map(|f| match_term_form(translated, &runs, k, f));
         match found {
             Some((taken, replacement)) => {
                 out.push_str(&translated[copied..runs[k].0]);
@@ -2487,8 +2749,10 @@ pub fn apply_term_fixes(src: &str, tgt: &str, source: &str, translated: &str) ->
     let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).collect();
     let mut out = translated.to_string();
     for fix in TERM_FIXES.iter().filter(|f| f.src == src && f.tgt == tgt) {
-        let has_term =
-            fix.source_words.iter().any(|t| words.iter().any(|w| w.starts_with(t)));
+        let has_term = fix
+            .source_words
+            .iter()
+            .any(|t| words.iter().any(|w| w.starts_with(t)));
         if has_term && (fix.gate)(&lower) {
             out = apply_term_fix(fix, &out);
         }
@@ -2514,9 +2778,16 @@ fn parse_literal_tag(lit: &str) -> Option<(String, bool, bool)> {
     if !rest.chars().next()?.is_ascii_alphabetic() {
         return None;
     }
-    let name: String =
-        rest.chars().take_while(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase();
-    let self_closing = lit.trim_end().trim_end_matches('>').trim_end().ends_with('/');
+    let name: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_lowercase();
+    let self_closing = lit
+        .trim_end()
+        .trim_end_matches('>')
+        .trim_end()
+        .ends_with('/');
     Some((name, closing, self_closing))
 }
 
@@ -2669,32 +2940,78 @@ pub fn render_segments_with_flags(
 /// Hosts of item pages of the Pling family (KDE Store and kin): an item page
 /// there is always `/p/<number>`.
 const STORE_HOSTS: &[&str] = &[
-    "store.kde.org", "kde-look.org", "gnome-look.org", "xfce-look.org", "cinnamon-look.org",
-    "opendesktop.org", "pling.com", "linux-apps.com", "appimagehub.com",
+    "store.kde.org",
+    "kde-look.org",
+    "gnome-look.org",
+    "xfce-look.org",
+    "cinnamon-look.org",
+    "opendesktop.org",
+    "pling.com",
+    "linux-apps.com",
+    "appimagehub.com",
 ];
 
 /// Code hosting hosts: a repository page is `/<owner>/<name>`.
-const CODE_HOSTS: &[&str] =
-    &["github.com", "gitlab.com", "codeberg.org", "invent.kde.org", "gitlab.gnome.org", "framagit.org"];
+const CODE_HOSTS: &[&str] = &[
+    "github.com",
+    "gitlab.com",
+    "codeberg.org",
+    "invent.kde.org",
+    "gitlab.gnome.org",
+    "framagit.org",
+];
 
 /// First path parts on code hosts that are never a repository
 /// (`github.com/sponsors/eliverlara` is a sponsorship page).
-const CODE_HOST_NON_REPO: &[&str] =
-    &["sponsors", "orgs", "settings", "marketplace", "topics", "explore", "users", "search"];
+const CODE_HOST_NON_REPO: &[&str] = &[
+    "sponsors",
+    "orgs",
+    "settings",
+    "marketplace",
+    "topics",
+    "explore",
+    "users",
+    "search",
+];
 
 /// Ordinary words that occur as the text of a link to an item page but are
 /// not a name: «Download», «Here», «Source code»…
 const LINK_WORDS_NOT_NAMES: &[&str] = &[
-    "here", "download", "downloads", "link", "source", "code", "website", "site", "page",
-    "homepage", "repo", "repository", "click", "project", "this", "theme", "themes", "icons",
-    "readme", "wiki", "releases", "release", "issues", "issue", "changelog", "version",
+    "here",
+    "download",
+    "downloads",
+    "link",
+    "source",
+    "code",
+    "website",
+    "site",
+    "page",
+    "homepage",
+    "repo",
+    "repository",
+    "click",
+    "project",
+    "this",
+    "theme",
+    "themes",
+    "icons",
+    "readme",
+    "wiki",
+    "releases",
+    "release",
+    "issues",
+    "issue",
+    "changelog",
+    "version",
 ];
 
 /// The link leads to an item page (`…/p/1253385/`) or a code repository
 /// (`github.com/EliverLara/Sweet`), not to a section, an issue or a payment.
 pub fn is_product_page_url(href: &str) -> bool {
     let lower = href.trim().to_lowercase();
-    let Some(rest) = lower.strip_prefix("https://").or_else(|| lower.strip_prefix("http://"))
+    let Some(rest) = lower
+        .strip_prefix("https://")
+        .or_else(|| lower.strip_prefix("http://"))
     else {
         return false;
     };
@@ -2702,7 +3019,10 @@ pub fn is_product_page_url(href: &str) -> bool {
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
     let host = host.strip_prefix("www.").unwrap_or(host);
     let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
-    if STORE_HOSTS.iter().any(|h| host == *h || host.ends_with(&format!(".{h}"))) {
+    if STORE_HOSTS
+        .iter()
+        .any(|h| host == *h || host.ends_with(&format!(".{h}")))
+    {
         return parts
             .windows(2)
             .any(|w| w[0] == "p" && w[1].chars().all(|c| c.is_ascii_digit()) && !w[1].is_empty());
@@ -2729,7 +3049,9 @@ fn is_name_shaped_link_text(text: &str) -> bool {
         }
         let first = core.chars().next().unwrap_or(' ');
         let slug = (core.contains('-') || core.contains('_'))
-            && core.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_');
+            && core
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == '-' || c == '_');
         first.is_uppercase() || first.is_ascii_digit() || slug
     })
 }
@@ -2748,7 +3070,10 @@ pub fn link_href(open_tag: &str) -> Option<String> {
     }
     let lower = open_tag.to_lowercase();
     let at = lower.find("href")?;
-    let rest = open_tag[at + 4..].trim_start().strip_prefix('=')?.trim_start();
+    let rest = open_tag[at + 4..]
+        .trim_start()
+        .strip_prefix('=')?
+        .trim_start();
     let value = match rest.chars().next()? {
         q @ ('"' | '\'') => rest[1..].split(q).next()?,
         _ => rest.split(|c: char| c.is_whitespace() || c == '>').next()?,
@@ -2762,11 +3087,16 @@ pub fn markdown_name_links(text: &str) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let mut from = 0usize;
     while let Some(open) = text[from..].find('[').map(|i| from + i) {
-        let Some(close) = text[open..].find("](").map(|i| open + i) else { break };
+        let Some(close) = text[open..].find("](").map(|i| open + i) else {
+            break;
+        };
         let label = &text[open + 1..close];
-        let Some(end) = text[close + 2..].find(')').map(|i| close + 2 + i) else { break };
+        let Some(end) = text[close + 2..].find(')').map(|i| close + 2 + i) else {
+            break;
+        };
         let href = &text[close + 2..end];
-        if !label.contains('[') && !href.contains(char::is_whitespace) && is_name_link(label, href) {
+        if !label.contains('[') && !href.contains(char::is_whitespace) && is_name_link(label, href)
+        {
             out.push((open, end + 1));
             from = end + 1;
         } else {
@@ -2780,7 +3110,11 @@ pub fn markdown_name_links(text: &str) -> Vec<(usize, usize)> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LinkPart {
     Text(String),
-    Link { open: String, name: String, close: String },
+    Link {
+        open: String,
+        name: String,
+        close: String,
+    },
 }
 
 /// A phrase glued through name links: its pieces in order.
@@ -2848,11 +3182,15 @@ impl NameLinkRun {
             plain_at += name.len();
             let name = name.trim();
             let in_plain = free_word_positions(&plain, name);
-            let in_tgt: Vec<usize> =
-                free_word_positions(translated, name).into_iter().filter(|p| *p >= cursor).collect();
+            let in_tgt: Vec<usize> = free_word_positions(translated, name)
+                .into_iter()
+                .filter(|p| *p >= cursor)
+                .collect();
             let rank = in_plain.iter().position(|p| *p == here)?;
             let at = if in_plain.len() == free_word_positions(translated, name).len() {
-                *free_word_positions(translated, name).get(rank).filter(|p| **p >= cursor)?
+                *free_word_positions(translated, name)
+                    .get(rank)
+                    .filter(|p| **p >= cursor)?
             } else {
                 // The link's place in the source phrase — a fraction of the length; the nearest is taken.
                 let want = here as f64 / plain.len().max(1) as f64;
@@ -2883,8 +3221,14 @@ fn free_word_positions(text: &str, word: &str) -> Vec<usize> {
     while let Some(i) = text[from..].find(word) {
         let start = from + i;
         let end = start + word.len();
-        let before = text[..start].chars().next_back().is_none_or(|c| !c.is_alphanumeric());
-        let after = text[end..].chars().next().is_none_or(|c| !c.is_alphanumeric());
+        let before = text[..start]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric());
+        let after = text[end..]
+            .chars()
+            .next()
+            .is_none_or(|c| !c.is_alphanumeric());
         if before && after {
             found.push(start);
         }
@@ -2906,8 +3250,15 @@ fn free_word_positions(text: &str, word: &str) -> Vec<usize> {
 pub fn fold_name_links(segments: Vec<Segment>) -> (Vec<Segment>, Vec<Option<NameLinkRun>>) {
     // A name link starting at `i`: (opening tag, name node, closing tag).
     let name_link_at = |segs: &[Segment], i: usize| -> Option<(String, String, String)> {
-        let (Segment::Literal { text: open }, Some(Segment::Text { lead, stripped, trail }), Some(Segment::Literal { text: close })) =
-            (&segs[i], segs.get(i + 1), segs.get(i + 2))
+        let (
+            Segment::Literal { text: open },
+            Some(Segment::Text {
+                lead,
+                stripped,
+                trail,
+            }),
+            Some(Segment::Literal { text: close }),
+        ) = (&segs[i], segs.get(i + 1), segs.get(i + 2))
         else {
             return None;
         };
@@ -2918,8 +3269,13 @@ pub fn fold_name_links(segments: Vec<Segment>) -> (Vec<Segment>, Vec<Option<Name
         // виде.» instead of «…как показано на втором скриншоте», measured
         // 08.11), and a lone slug is not translated anyway.
         let slug = stripped.contains('-') || stripped.contains('_');
-        (closes_a && !slug && is_name_link(stripped, &href))
-            .then(|| (open.clone(), format!("{lead}{stripped}{trail}"), close.clone()))
+        (closes_a && !slug && is_name_link(stripped, &href)).then(|| {
+            (
+                open.clone(),
+                format!("{lead}{stripped}{trail}"),
+                close.clone(),
+            )
+        })
     };
 
     let mut out: Vec<Segment> = Vec::with_capacity(segments.len());
@@ -2927,7 +3283,11 @@ pub fn fold_name_links(segments: Vec<Segment>) -> (Vec<Segment>, Vec<Option<Name
     let mut env = CodeEnvStack::new();
     let mut i = 0usize;
     while i < segments.len() {
-        let link = if env.in_code() { None } else { name_link_at(&segments, i) };
+        let link = if env.in_code() {
+            None
+        } else {
+            name_link_at(&segments, i)
+        };
         let Some((open, name, close)) = link else {
             if let Segment::Literal { text } = &segments[i] {
                 env.feed_literal(text);
@@ -2947,7 +3307,14 @@ pub fn fold_name_links(segments: Vec<Segment>) -> (Vec<Segment>, Vec<Option<Name
         }
         // Start of gluing: the previous node (or an already glued phrase) or nothing.
         let (lead, mut run) = match (before, out.last().cloned()) {
-            (true, Some(Segment::Text { lead, stripped, trail })) => {
+            (
+                true,
+                Some(Segment::Text {
+                    lead,
+                    stripped,
+                    trail,
+                }),
+            ) => {
                 out.pop();
                 let prev = runs.pop().flatten();
                 let run = match prev {
@@ -2955,7 +3322,9 @@ pub fn fold_name_links(segments: Vec<Segment>) -> (Vec<Segment>, Vec<Option<Name
                         run.parts.push(LinkPart::Text(trail));
                         run
                     }
-                    None => NameLinkRun { parts: vec![LinkPart::Text(format!("{stripped}{trail}"))] },
+                    None => NameLinkRun {
+                        parts: vec![LinkPart::Text(format!("{stripped}{trail}"))],
+                    },
                 };
                 (lead, run)
             }
@@ -2964,7 +3333,12 @@ pub fn fold_name_links(segments: Vec<Segment>) -> (Vec<Segment>, Vec<Option<Name
         run.parts.push(LinkPart::Link { open, name, close });
         let mut trail = String::new();
         i += 3;
-        if let Some(Segment::Text { lead: l, stripped: s, trail: t }) = segments.get(i) {
+        if let Some(Segment::Text {
+            lead: l,
+            stripped: s,
+            trail: t,
+        }) = segments.get(i)
+        {
             run.parts.push(LinkPart::Text(format!("{l}{s}")));
             trail = t.clone();
             i += 1;
@@ -3032,8 +3406,16 @@ pub fn render_folded(
     for (i, seg) in segments.iter().enumerate() {
         match seg {
             Segment::Literal { text } => out.push_str(text),
-            Segment::Text { lead, stripped, trail } => {
-                let res = if flags[i] { translate(stripped) } else { String::new() };
+            Segment::Text {
+                lead,
+                stripped,
+                trail,
+            } => {
+                let res = if flags[i] {
+                    translate(stripped)
+                } else {
+                    String::new()
+                };
                 out.push_str(lead);
                 match &runs[i] {
                     Some(run) => {
@@ -3068,14 +3450,23 @@ struct Segmenter {
     support_cdata: bool,
 }
 
-const CDATA_CONTENT_ELEMENTS: &[&str] = &["script", "style", "xmp", "iframe", "noembed", "noframes"];
+const CDATA_CONTENT_ELEMENTS: &[&str] =
+    &["script", "style", "xmp", "iframe", "noembed", "noframes"];
 const RCDATA_CONTENT_ELEMENTS: &[&str] = &["textarea", "title"];
 
 impl Segmenter {
     fn new(text: &str) -> Self {
         let data: Vec<char> = text.chars().collect();
         let n = data.len();
-        Segmenter { data, n, i: 0, out: Vec::new(), cdata_elem: None, escapable: true, support_cdata: true }
+        Segmenter {
+            data,
+            n,
+            i: 0,
+            out: Vec::new(),
+            cdata_elem: None,
+            escapable: true,
+            support_cdata: true,
+        }
     }
 
     fn slice(&self, a: usize, b: usize) -> String {
@@ -3108,36 +3499,52 @@ impl Segmenter {
         // stripped = data.strip(); if not stripped: return data (Literal).
         let first = chars.iter().position(|c| !c.is_whitespace());
         match first {
-            None => self.out.push(Segment::Literal { text: s.to_string() }),
+            None => self.out.push(Segment::Literal {
+                text: s.to_string(),
+            }),
             Some(f) => {
                 let last = chars.iter().rposition(|c| !c.is_whitespace()).unwrap();
                 let lead: String = chars[..f].iter().collect();
                 let stripped: String = chars[f..=last].iter().collect();
                 let trail: String = chars[last + 1..].iter().collect();
-                self.out.push(Segment::Text { lead, stripped, trail });
+                self.out.push(Segment::Text {
+                    lead,
+                    stripped,
+                    trail,
+                });
             }
         }
     }
 
     fn handle_starttag_text(&mut self, start: usize, end: usize) {
         // get_starttag_text() — the verbatim tag text (for starttag and startendtag).
-        self.out.push(Segment::Literal { text: self.slice(start, end) });
+        self.out.push(Segment::Literal {
+            text: self.slice(start, end),
+        });
     }
 
     fn handle_endtag(&mut self, tag: &str) {
-        self.out.push(Segment::Literal { text: format!("</{tag}>") });
+        self.out.push(Segment::Literal {
+            text: format!("</{tag}>"),
+        });
     }
 
     fn handle_entityref(&mut self, name: &str) {
-        self.out.push(Segment::Literal { text: format!("&{name};") });
+        self.out.push(Segment::Literal {
+            text: format!("&{name};"),
+        });
     }
 
     fn handle_charref(&mut self, name: &str) {
-        self.out.push(Segment::Literal { text: format!("&#{name};") });
+        self.out.push(Segment::Literal {
+            text: format!("&#{name};"),
+        });
     }
 
     fn handle_comment(&mut self, data: &str) {
-        self.out.push(Segment::Literal { text: format!("<!--{data}-->") });
+        self.out.push(Segment::Literal {
+            text: format!("<!--{data}-->"),
+        });
     }
     // handle_decl / handle_pi / unknown_decl — the subclass does NOT override them →
     // <!DOCTYPE>/<?..?>/<![CDATA[..]]> nodes drop out (we add nothing).
@@ -3237,7 +3644,11 @@ impl Segmenter {
                 if let Some(mend) = self.charref_match(i) {
                     let name = self.slice(i + 2, mend - 1);
                     self.handle_charref(&name);
-                    let k = if self.data[mend - 1] != ';' { mend - 1 } else { mend };
+                    let k = if self.data[mend - 1] != ';' {
+                        mend - 1
+                    } else {
+                        mend
+                    };
                     self.i = k;
                     continue;
                 }
@@ -3259,7 +3670,11 @@ impl Segmenter {
                 if let Some((g1_end, mend)) = self.entityref_match(i) {
                     let name = self.slice(i + 1, g1_end);
                     self.handle_entityref(&name);
-                    let k = if self.data[mend - 1] != ';' { mend - 1 } else { mend };
+                    let k = if self.data[mend - 1] != ';' {
+                        mend - 1
+                    } else {
+                        mend
+                    };
                     self.i = k;
                     continue;
                 }
@@ -3386,7 +3801,9 @@ impl Segmenter {
             return None;
         }
         p += 1;
-        while p < self.n && (self.data[p].is_ascii_alphanumeric() || matches!(self.data[p], '-' | '.')) {
+        while p < self.n
+            && (self.data[p].is_ascii_alphanumeric() || matches!(self.data[p], '-' | '.'))
+        {
             p += 1;
         }
         let g1_end = p;
@@ -3556,7 +3973,10 @@ impl Segmenter {
         while p < self.n && !is_html_ws(self.data[p]) && !matches!(self.data[p], '/' | '>') {
             p += 1;
         }
-        let name: String = self.data[name_start..p].iter().collect::<String>().to_lowercase();
+        let name: String = self.data[name_start..p]
+            .iter()
+            .collect::<String>()
+            .to_lowercase();
         p = self.skip_tag_trailing(p);
         (name, p)
     }
@@ -3686,7 +4106,10 @@ impl Segmenter {
             }
             // attrname
             p += 1;
-            while p < self.n && !is_html_ws(self.data[p]) && !matches!(self.data[p], '/' | '=' | '>') {
+            while p < self.n
+                && !is_html_ws(self.data[p])
+                && !matches!(self.data[p], '/' | '=' | '>')
+            {
                 p += 1;
             }
             // (=value)?
@@ -3827,13 +4250,33 @@ pub fn html_escape(text: &str) -> String {
 fn char_from_html_codepoint(cp: u32) -> Option<char> {
     // Windows-1252 map for 0x80..0x9F, as in html._invalid_charrefs.
     const C1: [(u32, char); 27] = [
-        (0x80, '\u{20ac}'), (0x82, '\u{201a}'), (0x83, '\u{0192}'), (0x84, '\u{201e}'),
-        (0x85, '\u{2026}'), (0x86, '\u{2020}'), (0x87, '\u{2021}'), (0x88, '\u{02c6}'),
-        (0x89, '\u{2030}'), (0x8a, '\u{0160}'), (0x8b, '\u{2039}'), (0x8c, '\u{0152}'),
-        (0x8e, '\u{017d}'), (0x91, '\u{2018}'), (0x92, '\u{2019}'), (0x93, '\u{201c}'),
-        (0x94, '\u{201d}'), (0x95, '\u{2022}'), (0x96, '\u{2013}'), (0x97, '\u{2014}'),
-        (0x98, '\u{02dc}'), (0x99, '\u{2122}'), (0x9a, '\u{0161}'), (0x9b, '\u{203a}'),
-        (0x9c, '\u{0153}'), (0x9e, '\u{017e}'), (0x9f, '\u{0178}'),
+        (0x80, '\u{20ac}'),
+        (0x82, '\u{201a}'),
+        (0x83, '\u{0192}'),
+        (0x84, '\u{201e}'),
+        (0x85, '\u{2026}'),
+        (0x86, '\u{2020}'),
+        (0x87, '\u{2021}'),
+        (0x88, '\u{02c6}'),
+        (0x89, '\u{2030}'),
+        (0x8a, '\u{0160}'),
+        (0x8b, '\u{2039}'),
+        (0x8c, '\u{0152}'),
+        (0x8e, '\u{017d}'),
+        (0x91, '\u{2018}'),
+        (0x92, '\u{2019}'),
+        (0x93, '\u{201c}'),
+        (0x94, '\u{201d}'),
+        (0x95, '\u{2022}'),
+        (0x96, '\u{2013}'),
+        (0x97, '\u{2014}'),
+        (0x98, '\u{02dc}'),
+        (0x99, '\u{2122}'),
+        (0x9a, '\u{0161}'),
+        (0x9b, '\u{203a}'),
+        (0x9c, '\u{0153}'),
+        (0x9e, '\u{017e}'),
+        (0x9f, '\u{0178}'),
     ];
     if cp == 0 {
         return Some('\u{fffd}');

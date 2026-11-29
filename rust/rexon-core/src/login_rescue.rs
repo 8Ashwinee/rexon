@@ -112,10 +112,15 @@ const MAX_VT: u32 = 63;
 pub fn console_vt(cmdline: &str) -> u32 {
     let mut first = None;
     for arg in cmdline.split_whitespace() {
-        let Some(opts) = arg.strip_prefix("fbcon=") else { continue };
+        let Some(opts) = arg.strip_prefix("fbcon=") else {
+            continue;
+        };
         for opt in opts.split(',') {
             if let Some(range) = opt.strip_prefix("vc:") {
-                first = range.split('-').next().and_then(|n| n.trim().parse::<u32>().ok());
+                first = range
+                    .split('-')
+                    .next()
+                    .and_then(|n| n.trim().parse::<u32>().ok());
             }
         }
     }
@@ -252,9 +257,18 @@ pub fn unit_files(unit_dir: &str, exec: &str) -> Vec<(String, String)> {
 // ══════════════════════════════════════════════════════════════════════════
 
 /// Properties of [`DM_ALIAS`] from `systemctl show`.
-pub const SHOW_PROPS: &[&str] =
-    &["Id", "LoadState", "ActiveState", "SubState", "Result", "ExecStart", "ExecStartPre", "ExecStartPost",
-      "ActiveEnterTimestampMonotonic", "Conflicts"];
+pub const SHOW_PROPS: &[&str] = &[
+    "Id",
+    "LoadState",
+    "ActiveState",
+    "SubState",
+    "Result",
+    "ExecStart",
+    "ExecStartPre",
+    "ExecStartPost",
+    "ActiveEnterTimestampMonotonic",
+    "Conflicts",
+];
 
 /// State of the login screen unit.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -300,7 +314,9 @@ impl UnitState {
 pub fn parse_show(text: &str) -> UnitState {
     let mut s = UnitState::default();
     for line in text.lines() {
-        let Some((key, value)) = line.split_once('=') else { continue };
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
         let value = value.trim().to_string();
         match key.trim() {
             "Id" => s.id = value,
@@ -309,7 +325,9 @@ pub fn parse_show(text: &str) -> UnitState {
             "SubState" => s.sub = value,
             "Result" => s.result = value,
             "ExecStart" => s.exec_path = exec_path(&value),
-            "ActiveEnterTimestampMonotonic" => s.active_since_us = value.parse().ok().filter(|v| *v > 0),
+            "ActiveEnterTimestampMonotonic" => {
+                s.active_since_us = value.parse().ok().filter(|v| *v > 0)
+            }
             "Conflicts" => s.conflicts = value.split_whitespace().map(str::to_string).collect(),
             "ExecStartPre" | "ExecStartPost" => {
                 for name in aux_commands(&value) {
@@ -345,7 +363,9 @@ fn base_name(path: &str) -> &str {
 pub fn aux_commands(value: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut push = |name: &str| {
-        let name = base_name(name.trim_matches(|c| c == '"' || c == '\'' || c == '-' || c == '@' || c == '!' || c == '+' || c == ':'));
+        let name = base_name(name.trim_matches(|c| {
+            c == '"' || c == '\'' || c == '-' || c == '@' || c == '!' || c == '+' || c == ':'
+        }));
         if !name.is_empty() && !out.iter().any(|n| n == name) {
             out.push(name.to_string());
         }
@@ -354,7 +374,9 @@ pub fn aux_commands(value: &str) -> Vec<String> {
         if let Some(path) = block.split([' ', ';']).next() {
             push(path);
         }
-        let Some(args) = block.split("argv[]=").nth(1) else { continue };
+        let Some(args) = block.split("argv[]=").nth(1) else {
+            continue;
+        };
         let args = args.split(" ; ").next().unwrap_or(args);
         let words: Vec<&str> = args.split_whitespace().collect();
         if let Some(first) = words.first() {
@@ -463,9 +485,11 @@ pub const DDM_GREETER_UNITS: &[&str] = &["treeland.service"];
 pub const PLASMALOGIN_GREETER_USER: &str = "plasmalogin";
 /// systemd user units of the Plasma Login Manager greeter: the login window
 /// and its compositor (the target holds both through `BindsTo=`).
-pub const PLASMALOGIN_GREETER_UNITS: &[&str] = &["plasma-login.service", "plasma-login-kwin_wayland.service"];
+pub const PLASMALOGIN_GREETER_UNITS: &[&str] =
+    &["plasma-login.service", "plasma-login-kwin_wayland.service"];
 /// Plasma Login Manager greeter programs (they go into `ldd`).
-const PLASMALOGIN_GREETER_PROGRAMS: &[&str] = &["startplasma-login-wayland", "plasma-login-greeter"];
+const PLASMALOGIN_GREETER_PROGRAMS: &[&str] =
+    &["startplasma-login-wayland", "plasma-login-greeter"];
 /// The seat where logind places graphical sessions.
 pub const SEAT: &str = "seat0";
 /// Active kernel console.
@@ -477,7 +501,11 @@ pub fn greeter_programs(dm_short: &str, files: &[String]) -> Vec<String> {
     if dm_short != "plasmalogin" {
         return Vec::new();
     }
-    files.iter().filter(|f| PLASMALOGIN_GREETER_PROGRAMS.contains(&base_name(f))).cloned().collect()
+    files
+        .iter()
+        .filter(|f| PLASMALOGIN_GREETER_PROGRAMS.contains(&base_name(f)))
+        .cloned()
+        .collect()
 }
 
 /// A logind session (`loginctl show-session`).
@@ -509,10 +537,19 @@ impl SessionInfo {
 /// Session numbers from `loginctl list-sessions -o json`; not JSON (old
 /// systemd) means the first word of each `--no-legend` line.
 pub fn parse_session_ids(text: &str) -> Vec<String> {
-    if let Ok(serde_json::Value::Array(items)) = serde_json::from_str::<serde_json::Value>(text.trim()) {
-        return items.iter().map(|v| json_field(v, "session")).filter(|s| !s.is_empty()).collect();
+    if let Ok(serde_json::Value::Array(items)) =
+        serde_json::from_str::<serde_json::Value>(text.trim())
+    {
+        return items
+            .iter()
+            .map(|v| json_field(v, "session"))
+            .filter(|s| !s.is_empty())
+            .collect();
     }
-    text.lines().filter_map(|l| l.split_whitespace().next()).map(str::to_string).collect()
+    text.lines()
+        .filter_map(|l| l.split_whitespace().next())
+        .map(str::to_string)
+        .collect()
 }
 
 /// Session properties for `loginctl show-session -p …`.
@@ -522,7 +559,9 @@ pub const SESSION_PROPS: &[&str] = &["Id", "Seat", "Class", "State"];
 pub fn parse_session_show(text: &str) -> SessionInfo {
     let mut s = SessionInfo::default();
     for line in text.lines() {
-        let Some((k, v)) = line.split_once('=') else { continue };
+        let Some((k, v)) = line.split_once('=') else {
+            continue;
+        };
         let v = v.trim().to_string();
         match k.trim() {
             "Id" => s.id = v,
@@ -555,7 +594,11 @@ fn helper_exit_code(msg: &str) -> Option<i64> {
         return Some(0);
     }
     let rest = msg.split("-helper exited with ").nth(1)?.trim_start();
-    let end = rest.char_indices().find(|(i, c)| !(c.is_ascii_digit() || (*i == 0 && *c == '-'))).map(|(i, _)| i).unwrap_or(rest.len());
+    let end = rest
+        .char_indices()
+        .find(|(i, c)| !(c.is_ascii_digit() || (*i == 0 && *c == '-')))
+        .map(|(i, _)| i)
+        .unwrap_or(rest.len());
     rest[..end].parse().ok()
 }
 
@@ -713,10 +756,15 @@ pub fn parse_active_vt(text: &str) -> Option<u32> {
 fn drawn_last_vt(cmdline: &str) -> Option<u32> {
     let mut last = None;
     for arg in cmdline.split_whitespace() {
-        let Some(opts) = arg.strip_prefix("fbcon=") else { continue };
+        let Some(opts) = arg.strip_prefix("fbcon=") else {
+            continue;
+        };
         for opt in opts.split(',') {
             if let Some(range) = opt.strip_prefix("vc:") {
-                last = range.split('-').nth(1).and_then(|n| n.trim().parse::<u32>().ok());
+                last = range
+                    .split('-')
+                    .nth(1)
+                    .and_then(|n| n.trim().parse::<u32>().ok());
             }
         }
     }
@@ -729,7 +777,10 @@ fn drawn_last_vt(cmdline: &str) -> Option<u32> {
 /// screen's `Conflicts=` (systemd would stop the login screen). `None` means none fits.
 pub fn pick_vt(cmdline: &str, active_vt: Option<u32>, conflicts: &[String]) -> Option<u32> {
     let first = console_vt(cmdline);
-    let last = drawn_last_vt(cmdline).filter(|l| *l >= first).unwrap_or(first + 11).min(MAX_VT);
+    let last = drawn_last_vt(cmdline)
+        .filter(|l| *l >= first)
+        .unwrap_or(first + 11)
+        .min(MAX_VT);
     (first..=last).find(|vt| Some(*vt) != active_vt && !conflicts.contains(&getty_unit(*vt)))
 }
 
@@ -746,7 +797,13 @@ fn greeter_units_failed_live<IO: SystemIo + ?Sized>(io: &IO, dm: &UnitState) -> 
     if dm.short() != "plasmalogin" {
         return Vec::new();
     }
-    let mut a = argv(&["systemctl", "--user", "-M", &format!("{PLASMALOGIN_GREETER_USER}@"), "show"]);
+    let mut a = argv(&[
+        "systemctl",
+        "--user",
+        "-M",
+        &format!("{PLASMALOGIN_GREETER_USER}@"),
+        "show",
+    ]);
     a.extend(PLASMALOGIN_GREETER_UNITS.iter().map(|u| u.to_string()));
     a.extend(argv(&["-p", "Id", "-p", "ActiveState"]));
     failed_units(&io.run(&a, Some(10), true).stdout)
@@ -778,33 +835,69 @@ fn use_greeter_journal<IO: SystemIo + ?Sized>(io: &IO, observed: &mut Observed, 
 /// Collect [`WatchFacts`] (read-only), from cheap to expensive: stops going
 /// further once the decision is clear. `stamp` is the text of [`STAMP_PATH`].
 pub fn watch_facts<IO: SystemIo + ?Sized>(io: &IO, stamp: Option<&str>) -> WatchFacts {
-    let mut f = WatchFacts { already_shown: stamp.is_some(), ..Default::default() };
+    let mut f = WatchFacts {
+        already_shown: stamp.is_some(),
+        ..Default::default()
+    };
     if f.already_shown {
         return f;
     }
-    f.stopping = io.run(&argv(&["systemctl", "is-system-running"]), Some(10), true).stdout.trim() == "stopping";
+    f.stopping = io
+        .run(&argv(&["systemctl", "is-system-running"]), Some(10), true)
+        .stdout
+        .trim()
+        == "stopping";
     f.dm = dm_state_live(io);
-    f.uptime_us = io.read_text("/proc/uptime").as_deref().and_then(parse_uptime_us);
+    f.uptime_us = io
+        .read_text("/proc/uptime")
+        .as_deref()
+        .and_then(parse_uptime_us);
     if f.stopping || f.dm.active != "active" || !WATCHED_DMS.contains(&f.dm.short()) {
         return f;
     }
-    let ids = parse_session_ids(&io.run(&argv(&["loginctl", "list-sessions", "-o", "json", "--no-pager"]), Some(10), true).stdout);
+    let ids = parse_session_ids(
+        &io.run(
+            &argv(&["loginctl", "list-sessions", "-o", "json", "--no-pager"]),
+            Some(10),
+            true,
+        )
+        .stdout,
+    );
     for id in ids {
         let mut a = argv(&["loginctl", "show-session", &id]);
         for p in SESSION_PROPS {
             a.push("-p".into());
             a.push(p.to_string());
         }
-        f.sessions.push(parse_session_show(&io.run(&a, Some(10), true).stdout));
+        f.sessions
+            .push(parse_session_show(&io.run(&a, Some(10), true).stdout));
     }
     if f.sessions.iter().any(SessionInfo::is_person) {
         return f;
     }
-    if f.dm.short() == crate::system_plan::DDM_UNIT || f.sessions.iter().any(SessionInfo::is_greeter) {
+    if f.dm.short() == crate::system_plan::DDM_UNIT
+        || f.sessions.iter().any(SessionInfo::is_greeter)
+    {
         f.greeter_units_failed = greeter_units_failed_live(io, &f.dm);
         return f;
     }
-    let journal = io.run(&argv(&["journalctl", "-b", "-u", &f.dm.id, "-n", "300", "-o", "json", "--no-pager"]), Some(20), true).stdout;
+    let journal = io
+        .run(
+            &argv(&[
+                "journalctl",
+                "-b",
+                "-u",
+                &f.dm.id,
+                "-n",
+                "300",
+                "-o",
+                "json",
+                "--no-pager",
+            ]),
+            Some(20),
+            true,
+        )
+        .stdout;
     f.evidence = greeter_crash_evidence(&parse_journal_json(&journal), f.dm.active_since_us);
     f
 }
@@ -817,16 +910,26 @@ pub fn watch_facts<IO: SystemIo + ?Sized>(io: &IO, stamp: Option<&str>) -> Watch
 /// boot, and that one crashed too → the name of the login screen it fell back
 /// from. `conf` is the text of `dm-fallback.conf`, `done_mtime`/`boot_time`
 /// are epoch seconds of the `dm-fallback.done` stamp and of the boot start.
-pub fn fallback_from(conf: Option<&str>, done_mtime: Option<u64>, boot_time: Option<u64>, dm_short: &str) -> Option<String> {
+pub fn fallback_from(
+    conf: Option<&str>,
+    done_mtime: Option<u64>,
+    boot_time: Option<u64>,
+    dm_short: &str,
+) -> Option<String> {
     let conf = conf?;
     let fresh = matches!((done_mtime, boot_time), (Some(d), Some(b)) if d >= b);
-    let val = |k: &str| conf.lines().find_map(|l| l.strip_prefix(k)?.strip_prefix('=').map(str::trim));
+    let val = |k: &str| {
+        conf.lines()
+            .find_map(|l| l.strip_prefix(k)?.strip_prefix('=').map(str::trim))
+    };
     (fresh && val("old") == Some(dm_short)).then(|| val("new").unwrap_or_default().to_string())
 }
 
 /// Boot start, epoch seconds: the `btime` line of `/proc/stat`.
 pub fn parse_btime(proc_stat: &str) -> Option<u64> {
-    proc_stat.lines().find_map(|l| l.strip_prefix("btime ")?.trim().parse().ok())
+    proc_stat
+        .lines()
+        .find_map(|l| l.strip_prefix("btime ")?.trim().parse().ok())
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -916,7 +1019,10 @@ pub fn diagnose(o: &Observed) -> Diagnosis {
     // package ships a Qt5 greeter, while qt5-declarative is optional for it):
     // such a problem is trusted only when all optional dependencies of the
     // package are installed.
-    let optional_all_installed = o.optional_deps.as_ref().is_some_and(|d| d.iter().all(|(_, installed)| *installed));
+    let optional_all_installed = o
+        .optional_deps
+        .as_ref()
+        .is_some_and(|d| d.iter().all(|(_, installed)| *installed));
     for (program, out) in &o.ldd {
         let entry = o.entries.contains(program);
         let problems = crate::aeroshell::ldd_problems(out, &o.package_files)
@@ -928,14 +1034,21 @@ pub fn diagnose(o: &Observed) -> Diagnosis {
             }
             seen.push(problem.clone());
             libs += 1;
-            causes.push(Cause::Library { program: program.clone(), problem });
+            causes.push(Cause::Library {
+                program: program.clone(),
+                problem,
+            });
         }
     }
     Diagnosis {
         dm: o.dm.clone(),
         package: o.package.clone(),
         causes,
-        log: if o.greeter_units.is_empty() { log_lines(&o.journal, &o.dm.aux_commands) } else { greeter_log_lines(&o.journal) },
+        log: if o.greeter_units.is_empty() {
+            log_lines(&o.journal, &o.dm.aux_commands)
+        } else {
+            greeter_log_lines(&o.journal)
+        },
         fallback_from: o.fallback_from.clone(),
         greeter_gone: o.greeter_gone,
     }
@@ -968,7 +1081,11 @@ fn json_field(v: &serde_json::Value, key: &str) -> String {
     match v.get(key) {
         Some(serde_json::Value::String(s)) => s.clone(),
         Some(serde_json::Value::Array(bytes)) => {
-            let raw: Vec<u8> = bytes.iter().filter_map(|b| b.as_u64()).map(|b| b as u8).collect();
+            let raw: Vec<u8> = bytes
+                .iter()
+                .filter_map(|b| b.as_u64())
+                .map(|b| b as u8)
+                .collect();
             String::from_utf8_lossy(&raw).into_owned()
         }
         Some(serde_json::Value::Number(n)) => n.to_string(),
@@ -989,7 +1106,10 @@ pub fn parse_journal_json(text: &str) -> Vec<JournalEntry> {
                 comm: json_field(&v, "_COMM"),
                 mono: json_field(&v, "__MONOTONIC_TIMESTAMP").parse().ok(),
             },
-            _ => JournalEntry { message: l.to_string(), ..Default::default() },
+            _ => JournalEntry {
+                message: l.to_string(),
+                ..Default::default()
+            },
         })
         .collect()
 }
@@ -1002,11 +1122,19 @@ pub fn parse_journal_json(text: &str) -> Vec<JournalEntry> {
 pub fn log_lines(journal_json: &str, aux: &[String]) -> Vec<String> {
     let entries = parse_journal_json(journal_json);
     let is_aux = |e: &JournalEntry| aux.iter().any(|a| *a == e.ident || *a == e.comm);
-    let own: Vec<&str> = entries.iter().filter(|e| !e.from_systemd() && !is_aux(e)).map(|e| e.message.as_str()).collect();
+    let own: Vec<&str> = entries
+        .iter()
+        .filter(|e| !e.from_systemd() && !is_aux(e))
+        .map(|e| e.message.as_str())
+        .collect();
     let picked: Vec<&str> = if own.iter().any(|m| !m.trim().is_empty()) {
         own
     } else {
-        entries.iter().filter(|e| e.from_systemd() && e.message.contains("process exited")).map(|e| e.message.as_str()).collect()
+        entries
+            .iter()
+            .filter(|e| e.from_systemd() && e.message.contains("process exited"))
+            .map(|e| e.message.as_str())
+            .collect()
     };
     log_tail(&picked.join("\n"))
 }
@@ -1020,7 +1148,10 @@ fn is_exit_report(msg: &str) -> bool {
 /// (in the SteamOS VM: "libEGL warning: …", "MESA: error: ZINK: …"), and it
 /// usually says nothing about the crash. A loader message is not noise.
 fn is_render_noise(msg: &str) -> bool {
-    const MARKS: &[&str] = &["EGL", "MESA", "Mesa", "ZINK", "zink", "libGL", "GLX", "glx", "dri2", "dri3", "DRI2", "DRI3"];
+    const MARKS: &[&str] = &[
+        "EGL", "MESA", "Mesa", "ZINK", "zink", "libGL", "GLX", "glx", "dri2", "dri3", "DRI2",
+        "DRI3",
+    ];
     !is_loader_error(msg) && MARKS.iter().any(|m| msg.contains(m))
 }
 
@@ -1036,15 +1167,33 @@ const GREETER_OWN_LINES: usize = 3;
 pub fn greeter_log_lines(journal_json: &str) -> Vec<String> {
     let entries = parse_journal_json(journal_json);
     let said = |e: &JournalEntry| !e.from_systemd() && !e.message.trim().is_empty();
-    let clear = entries.iter().any(|e| said(e) && !is_render_noise(&e.message));
-    let exits: Vec<usize> = entries.iter().enumerate().filter(|(_, e)| e.from_systemd() && is_exit_report(&e.message)).map(|(i, _)| i).collect();
+    let clear = entries
+        .iter()
+        .any(|e| said(e) && !is_render_noise(&e.message));
+    let exits: Vec<usize> = entries
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.from_systemd() && is_exit_report(&e.message))
+        .map(|(i, _)| i)
+        .collect();
     let exits = &exits[exits.len().saturating_sub(GREETER_EXIT_LINES)..];
-    let own: Vec<usize> = entries.iter().enumerate().filter(|(_, e)| said(e) && (!clear || !is_render_noise(&e.message))).map(|(i, _)| i).collect();
+    let own: Vec<usize> = entries
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| said(e) && (!clear || !is_render_noise(&e.message)))
+        .map(|(i, _)| i)
+        .collect();
     let room = GREETER_OWN_LINES.min(LOG_LINES.saturating_sub(exits.len()));
     let own = &own[own.len().saturating_sub(room)..];
     let mut picked: Vec<usize> = own.iter().chain(exits).copied().collect();
     picked.sort_unstable();
-    log_tail(&picked.iter().map(|&i| entries[i].message.as_str()).collect::<Vec<_>>().join("\n"))
+    log_tail(
+        &picked
+            .iter()
+            .map(|&i| entries[i].message.as_str())
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
 }
 
 /// `journalctl` for the journal of the login window services `units`: process
@@ -1084,7 +1233,10 @@ pub fn log_tail(journal: &str) -> Vec<String> {
 pub fn dm_package(dm_short: &str, family: PkgFamily) -> Option<String> {
     let spec = crate::system_plan::login_manager_spec(dm_short)?;
     if family == PkgFamily::Debian {
-        if let Some((_, pkg)) = crate::system_plan::DM_DEBIAN_PKG_FOR_UNIT.iter().find(|(u, _)| *u == dm_short) {
+        if let Some((_, pkg)) = crate::system_plan::DM_DEBIAN_PKG_FOR_UNIT
+            .iter()
+            .find(|(u, _)| *u == dm_short)
+        {
             return Some(pkg.to_string());
         }
     }
@@ -1127,10 +1279,19 @@ pub fn ldd_candidates(entries: &[String], files: &[String], skip: &[String]) -> 
             out.push(e.clone());
         }
     }
-    let in_dirs = |p: &str| ["/usr/bin/", "/usr/sbin/", "/usr/lib", "/usr/libexec/"].iter().any(|d| p.starts_with(d));
-    let program = |p: &str| p.starts_with("/usr/bin/") || p.starts_with("/usr/sbin/") || p.starts_with("/usr/libexec/");
+    let in_dirs = |p: &str| {
+        ["/usr/bin/", "/usr/sbin/", "/usr/lib", "/usr/libexec/"]
+            .iter()
+            .any(|d| p.starts_with(d))
+    };
+    let program = |p: &str| {
+        p.starts_with("/usr/bin/") || p.starts_with("/usr/sbin/") || p.starts_with("/usr/libexec/")
+    };
     // Programs before libraries: the greeter matters more than its modules.
-    let mut rest: Vec<&String> = files.iter().filter(|p| in_dirs(p) && !p.ends_with('/') && !skip.contains(p)).collect();
+    let mut rest: Vec<&String> = files
+        .iter()
+        .filter(|p| in_dirs(p) && !p.ends_with('/') && !skip.contains(p))
+        .collect();
     rest.sort_by_key(|p| !program(p));
     for p in rest {
         if out.len() >= MAX {
@@ -1147,7 +1308,10 @@ pub fn ldd_candidates(entries: &[String], files: &[String], skip: &[String]) -> 
 pub const SDDM_THEME_DIR_DEFAULT: &str = crate::system_plan::SDDM_THEMES_DIR;
 /// SDDM settings in reading order: the package directory, the `/etc`
 /// directory, the main file; later ones override earlier ones.
-pub const SDDM_CONF_DIRS: &[&str] = &[crate::system_plan::SDDM_DISTRO_CONF_D, crate::system_plan::SDDM_CONF_D];
+pub const SDDM_CONF_DIRS: &[&str] = &[
+    crate::system_plan::SDDM_DISTRO_CONF_D,
+    crate::system_plan::SDDM_CONF_D,
+];
 pub const SDDM_CONF_FILE: &str = "/etc/sddm.conf";
 /// SDDM greeter program name (Qt5 without a suffix, otherwise `-qt<N>`).
 const SDDM_GREETER: &str = "sddm-greeter";
@@ -1158,7 +1322,10 @@ const SDDM_GREETER: &str = "sddm-greeter";
 /// out as `/etc/pam.d`, and `ldd` of the greeter was not done at all
 /// (SteamOS 3.9.5 VM, 25.10.2026).
 fn is_sddm_greeter_program(path: &str) -> bool {
-    base_name(path).starts_with(SDDM_GREETER) && path.rsplit_once('/').is_some_and(|(dir, _)| dir.ends_with("/bin") || dir.ends_with("/sbin"))
+    base_name(path).starts_with(SDDM_GREETER)
+        && path
+            .rsplit_once('/')
+            .is_some_and(|(dir, _)| dir.ends_with("/bin") || dir.ends_with("/sbin"))
 }
 
 /// Value of `[section] key=` over the settings texts in reading order: the last
@@ -1207,8 +1374,15 @@ pub fn sddm_greeter(
     is_exec: &dyn Fn(&str) -> bool,
     read: &dyn Fn(&str) -> Option<String>,
 ) -> String {
-    let greeters: Vec<&String> = files.iter().filter(|f| is_sddm_greeter_program(f)).collect();
-    let bin_dir = greeters.first().and_then(|g| g.rsplit_once('/')).map(|(d, _)| d.to_string()).unwrap_or_else(|| "/usr/bin".into());
+    let greeters: Vec<&String> = files
+        .iter()
+        .filter(|f| is_sddm_greeter_program(f))
+        .collect();
+    let bin_dir = greeters
+        .first()
+        .and_then(|g| g.rsplit_once('/'))
+        .map(|(d, _)| d.to_string())
+        .unwrap_or_else(|| "/usr/bin".into());
     let path_for = |qt: i64| {
         if qt == 5 {
             format!("{bin_dir}/{SDDM_GREETER}")
@@ -1216,16 +1390,23 @@ pub fn sddm_greeter(
             format!("{bin_dir}/{SDDM_GREETER}-qt{qt}")
         }
     };
-    let own_qt = if greeters.iter().any(|g| base_name(g) == "sddm-greeter-qt6") { 6 } else { 5 };
+    let own_qt = if greeters.iter().any(|g| base_name(g) == "sddm-greeter-qt6") {
+        6
+    } else {
+        5
+    };
     let theme = ini_value(confs, "Theme", "Current").unwrap_or_default();
-    let theme_dir = ini_value(confs, "Theme", "ThemeDir").unwrap_or_else(|| SDDM_THEME_DIR_DEFAULT.into());
+    let theme_dir =
+        ini_value(confs, "Theme", "ThemeDir").unwrap_or_else(|| SDDM_THEME_DIR_DEFAULT.into());
     let theme_path = format!("{}/{theme}", theme_dir.trim_end_matches('/'));
     let qt = if theme.is_empty() || !is_dir(&theme_path) {
         own_qt
     } else {
         let meta = read(&format!("{theme_path}/metadata.desktop")).unwrap_or_default();
         // QSettings::toInt(): not a number gives 0, and there is no such greeter.
-        ini_value(&[meta], "SddmGreeterTheme", "QtVersion").map(|v| v.parse().unwrap_or(0)).unwrap_or(5)
+        ini_value(&[meta], "SddmGreeterTheme", "QtVersion")
+            .map(|v| v.parse().unwrap_or(0))
+            .unwrap_or(5)
     };
     let chosen = path_for(qt);
     if is_exec(&chosen) {
@@ -1239,14 +1420,22 @@ pub fn sddm_greeter(
 /// greeter ([`sddm_greeter`]). The second element is (`entries`, `skip`):
 /// `skip` are greeters of the same package that will not start with these
 /// settings (their problems do not belong among the causes).
-pub fn entry_programs(dm: &UnitState, greeter: Option<&str>, files: &[String]) -> (Vec<String>, Vec<String>) {
+pub fn entry_programs(
+    dm: &UnitState,
+    greeter: Option<&str>,
+    files: &[String],
+) -> (Vec<String>, Vec<String>) {
     let mut entries: Vec<String> = dm.exec_path.iter().cloned().collect();
     let mut skip = Vec::new();
     if let Some(g) = greeter {
         if !entries.iter().any(|e| e == g) {
             entries.push(g.to_string());
         }
-        skip = files.iter().filter(|f| is_sddm_greeter_program(f) && f.as_str() != g).cloned().collect();
+        skip = files
+            .iter()
+            .filter(|f| is_sddm_greeter_program(f) && f.as_str() != g)
+            .cloned()
+            .collect();
     }
     (entries, skip)
 }
@@ -1286,12 +1475,15 @@ pub fn parse_optional_deps(qi: &str) -> Option<Vec<(String, bool)>> {
 // Text
 // ══════════════════════════════════════════════════════════════════════════
 
-// TRANSLATORS: Shown on the text console when the graphical login screen failed to start. %1 is a login screen name (SDDM, Plasma Login Manager, …).
-const T_HEADLINE: &str = n_("Rexon: the login screen %1 did not start, so the computer shows this text console instead.");
+const T_HEADLINE: &str = n_(
+    // TRANSLATORS: Shown on the text console when the graphical login screen failed to start. %1 is a login screen name (SDDM, Plasma Login Manager, …).
+    "Rexon: the login screen %1 did not start, so the computer shows this text console instead.",
+);
 // TRANSLATORS: Shown on the text console when the login screen program still runs but its login window (the greeter) closed, so the screen stayed black. %1 is a login screen name (SDDM, Plasma Login Manager, …).
 const T_HEADLINE_GREETER: &str = n_("Rexon: the login screen %1 is running, but its login window has closed, so the computer shows this text console instead.");
-// TRANSLATORS: "rexon doctor" output. %1 is a login screen name, %2 its state as systemd reports it (active/running).
-const T_DOCTOR_GREETER: &str = n_("The login screen %1 is running (%2), but its login window has closed.");
+const T_DOCTOR_GREETER: &str =
+    // TRANSLATORS: "rexon doctor" output. %1 is a login screen name, %2 its state as systemd reports it (active/running).
+    n_("The login screen %1 is running (%2), but its login window has closed.");
 // TRANSLATORS: Text console message. %1 is a login screen name.
 const T_FALLBACK: &str = n_("Rexon had already brought back the previous login screen after %1 failed, but it did not start either.");
 // TRANSLATORS: Text console message, a list of causes follows.
@@ -1310,18 +1502,22 @@ const T_ACTION: &str = n_("Log in below with your user name and password and run
 const T_UNCHANGED: &str = n_("Rexon has not changed anything on this computer.");
 // TRANSLATORS: "rexon doctor" output. %1 is a login screen name, %2 its state as systemd reports it (active/running).
 const T_DOCTOR_OK: &str = n_("The login screen %1 is not broken (%2).");
-// TRANSLATORS: "rexon doctor" output. display-manager.service is a service name, keep it as is.
-const T_DOCTOR_NONE: &str = n_("No login screen is set up on this computer (display-manager.service).");
+const T_DOCTOR_NONE: &str =
+    // TRANSLATORS: "rexon doctor" output. display-manager.service is a service name, keep it as is.
+    n_("No login screen is set up on this computer (display-manager.service).");
 // TRANSLATORS: "rexon doctor" output. %1 is a login screen name, %2 its state as systemd reports it.
 const T_DOCTOR_FAILED: &str = n_("The login screen %1 did not start (%2).");
 // TRANSLATORS: "rexon doctor" output when the login screen works, a list of problems follows.
 const T_NOTICED: &str = n_("Rexon also noticed:");
 // TRANSLATORS: "rexon doctor" output, a list of suggestions follows.
 const T_ADVICE_HEADER: &str = n_("What you can do:");
-// TRANSLATORS: "rexon doctor" output. %1 is a command, keep it as is.
-const T_ADVICE_UPDATE: &str = n_("When the network works, update the system so that all parts fit together: %1");
-// TRANSLATORS: "rexon doctor" output. %1 is a command, keep it as is.
-const T_ADVICE_ROLLBACK: &str = n_("If there is nothing to update yet, put the previous versions back from the package cache: %1");
+const T_ADVICE_UPDATE: &str =
+    // TRANSLATORS: "rexon doctor" output. %1 is a command, keep it as is.
+    n_("When the network works, update the system so that all parts fit together: %1");
+const T_ADVICE_ROLLBACK: &str = n_(
+    // TRANSLATORS: "rexon doctor" output. %1 is a command, keep it as is.
+    "If there is nothing to update yet, put the previous versions back from the package cache: %1",
+);
 // TRANSLATORS: "rexon doctor" output. %1 is a command, keep it as is.
 const T_ADVICE_REINSTALL: &str = n_("Reinstall the login screen package: %1");
 // TRANSLATORS: "rexon doctor" output. %1 is a command, keep it as is.
@@ -1336,16 +1532,38 @@ const T_DOCTOR_FOOTER: &str = n_("This command only looks: it has not changed an
 const T_ADVICE_STEAMOS_UPDATE: &str = n_("When the network works, update SteamOS: %1");
 // TRANSLATORS: "rexon doctor" output on SteamOS. "Steam Deck Recovery Instructions" is the title of Valve's help page, keep it in English; help.steampowered.com is a web address.
 const T_ADVICE_STEAMOS_RECOVERY: &str = n_("On SteamOS the system part is read-only, so single packages cannot be reinstalled. If updating does not help, restore SteamOS with Valve's recovery image: see \"Steam Deck Recovery Instructions\" on help.steampowered.com.");
-// TRANSLATORS: "rexon doctor" output. %1 and %2 are login screen names.
-const T_ADVICE_BOTH_FAILED: &str = n_("Going back to the previous login screen will not help: %1 and %2 both fail to start.");
+const T_ADVICE_BOTH_FAILED: &str =
+    // TRANSLATORS: "rexon doctor" output. %1 and %2 are login screen names.
+    n_("Going back to the previous login screen will not help: %1 and %2 both fail to start.");
 
 /// All strings of the module (for the check "each goes through gettext and with placeholders").
 pub const TEXTS: &[&str] = &[
-    T_HEADLINE, T_FALLBACK, T_CAUSE_HEADER, T_CAUSE_MIX, T_PAIR, T_CAUSE_UNKNOWN, T_LOG_HEADER,
-    T_ACTION, T_UNCHANGED, T_DOCTOR_OK, T_DOCTOR_NONE, T_DOCTOR_FAILED, T_ADVICE_HEADER,
-    T_ADVICE_UPDATE, T_ADVICE_ROLLBACK, T_ADVICE_REINSTALL, T_ADVICE_LOG, T_ADVICE_PREVIOUS,
-    T_ADVICE_REBOOT, T_DOCTOR_FOOTER, T_NOTICED, T_ADVICE_STEAMOS_UPDATE, T_ADVICE_STEAMOS_RECOVERY,
-    T_ADVICE_BOTH_FAILED, T_HEADLINE_GREETER, T_DOCTOR_GREETER,
+    T_HEADLINE,
+    T_FALLBACK,
+    T_CAUSE_HEADER,
+    T_CAUSE_MIX,
+    T_PAIR,
+    T_CAUSE_UNKNOWN,
+    T_LOG_HEADER,
+    T_ACTION,
+    T_UNCHANGED,
+    T_DOCTOR_OK,
+    T_DOCTOR_NONE,
+    T_DOCTOR_FAILED,
+    T_ADVICE_HEADER,
+    T_ADVICE_UPDATE,
+    T_ADVICE_ROLLBACK,
+    T_ADVICE_REINSTALL,
+    T_ADVICE_LOG,
+    T_ADVICE_PREVIOUS,
+    T_ADVICE_REBOOT,
+    T_DOCTOR_FOOTER,
+    T_NOTICED,
+    T_ADVICE_STEAMOS_UPDATE,
+    T_ADVICE_STEAMOS_RECOVERY,
+    T_ADVICE_BOTH_FAILED,
+    T_HEADLINE_GREETER,
+    T_DOCTOR_GREETER,
 ];
 
 /// Translator: msgid → text in the needed language.
@@ -1353,7 +1571,13 @@ pub type Translate<'a> = &'a dyn Fn(&str) -> String;
 
 fn mix_versions(f: &Finding, t: Translate) -> String {
     const SHOWN: usize = 3;
-    let mut odd = f.odd.iter().take(SHOWN).map(|(n, v, _)| format!("{n} {v}")).collect::<Vec<_>>().join(", ");
+    let mut odd = f
+        .odd
+        .iter()
+        .take(SHOWN)
+        .map(|(n, v, _)| format!("{n} {v}"))
+        .collect::<Vec<_>>()
+        .join(", ");
     if f.odd.len() > SHOWN {
         odd.push_str(", …");
     }
@@ -1368,7 +1592,10 @@ fn cause_lines(d: &Diagnosis, t: Translate) -> Vec<String> {
             Cause::PackageMix(f) if f.stage == update_guard::Stage::Orphaned => {
                 format!("  - {}", update_guard::orphan_cause_plain(f, t))
             }
-            Cause::PackageMix(f) => format!("  - {}", fill_plain(&t(T_CAUSE_MIX), &[&f.set.name, &mix_versions(f, t)])),
+            Cause::PackageMix(f) => format!(
+                "  - {}",
+                fill_plain(&t(T_CAUSE_MIX), &[&f.set.name, &mix_versions(f, t)])
+            ),
         })
         .collect()
 }
@@ -1376,10 +1603,16 @@ fn cause_lines(d: &Diagnosis, t: Translate) -> Vec<String> {
 /// Console text in one language.
 pub fn console_text(d: &Diagnosis, t: Translate) -> String {
     let label = d.dm.label();
-    let headline = if d.greeter_gone { T_HEADLINE_GREETER } else { T_HEADLINE };
+    let headline = if d.greeter_gone {
+        T_HEADLINE_GREETER
+    } else {
+        T_HEADLINE
+    };
     let mut lines = vec![fill_plain(&t(headline), &[&label])];
     if let Some(from) = &d.fallback_from {
-        let from = crate::system_plan::login_manager_spec(from).map(|s| s.label).unwrap_or(from.as_str());
+        let from = crate::system_plan::login_manager_spec(from)
+            .map(|s| s.label)
+            .unwrap_or(from.as_str());
         lines.push(fill_plain(&t(T_FALLBACK), &[&from]));
     }
     lines.push(String::new());
@@ -1403,14 +1636,26 @@ pub fn console_text(d: &Diagnosis, t: Translate) -> String {
 /// Console language: the system locale (`locale.conf` is the text of
 /// `/etc/locale.conf`, `env` is the service environment), if there is an
 /// embedded catalog for it. `None` means English.
-pub fn console_language(locale_conf: Option<&str>, env: &dyn Fn(&str) -> Option<String>) -> Option<&'static str> {
+pub fn console_language(
+    locale_conf: Option<&str>,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<&'static str> {
     let from_conf = |k: &str| {
         locale_conf?
             .lines()
-            .find_map(|l| l.trim().strip_prefix(k)?.strip_prefix('=').map(|v| v.trim().trim_matches('"').to_string()))
+            .find_map(|l| {
+                l.trim()
+                    .strip_prefix(k)?
+                    .strip_prefix('=')
+                    .map(|v| v.trim().trim_matches('"').to_string())
+            })
             .filter(|v| !v.is_empty())
     };
-    let lookup = |k: &str| env(k).filter(|v| !v.trim().is_empty()).or_else(|| from_conf(k));
+    let lookup = |k: &str| {
+        env(k)
+            .filter(|v| !v.trim().is_empty())
+            .or_else(|| from_conf(k))
+    };
     let langs = crate::system_l10n::languages();
     crate::i18n::language_candidates(None, &lookup)
         .into_iter()
@@ -1465,7 +1710,8 @@ pub fn issue_text(message: &str) -> String {
 pub fn parse_agetty_version(text: &str) -> Option<(u32, u32)> {
     let ver = text.split("util-linux").nth(1)?.split_whitespace().next()?;
     let mut parts = ver.split('.');
-    let number = |p: &str| -> Option<u32> { p.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok() };
+    let number =
+        |p: &str| -> Option<u32> { p.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok() };
     Some((number(parts.next()?)?, number(parts.next()?)?))
 }
 
@@ -1487,7 +1733,13 @@ pub struct DoctorHost {
 
 /// The `rexon doctor` report: what is wrong with the login screen and what
 /// can be done. Advice only: it does not run a single command.
-pub fn doctor_report(d: &Diagnosis, host: DoctorHost, rollback: &[Vec<String>], previous_dm: Option<&str>, t: Translate) -> String {
+pub fn doctor_report(
+    d: &Diagnosis,
+    host: DoctorHost,
+    rollback: &[Vec<String>],
+    previous_dm: Option<&str>,
+    t: Translate,
+) -> String {
     let family = host.family;
     let label = d.dm.label();
     let state = format!("{}/{}", d.dm.active, d.dm.sub);
@@ -1502,7 +1754,9 @@ pub fn doctor_report(d: &Diagnosis, host: DoctorHost, rollback: &[Vec<String>], 
         lines.push(fill_plain(&t(T_DOCTOR_OK), &[&label, &state]));
     }
     if let Some(from) = &d.fallback_from {
-        let from = crate::system_plan::login_manager_spec(from).map(|s| s.label).unwrap_or(from.as_str());
+        let from = crate::system_plan::login_manager_spec(from)
+            .map(|s| s.label)
+            .unwrap_or(from.as_str());
         lines.push(fill_plain(&t(T_FALLBACK), &[&from]));
     }
     // No login window: for advice this is the same breakage as a crashed login screen.
@@ -1521,18 +1775,33 @@ pub fn doctor_report(d: &Diagnosis, host: DoctorHost, rollback: &[Vec<String>], 
     let mixes: Vec<(usize, &Finding)> = d
         .causes
         .iter()
-        .filter_map(|c| if let Cause::PackageMix(f) = c { Some(f) } else { None })
+        .filter_map(|c| {
+            if let Cause::PackageMix(f) = c {
+                Some(f)
+            } else {
+                None
+            }
+        })
         .enumerate()
         .collect();
     // An update will not help an orphan: it gets its own advice (remove).
-    let orphans: Vec<String> = mixes.iter().filter_map(|(_, f)| update_guard::orphan_advice(f, t)).collect();
-    let mixes: Vec<(usize, &Finding)> = mixes.into_iter().filter(|(_, f)| f.stage != update_guard::Stage::Orphaned).collect();
+    let orphans: Vec<String> = mixes
+        .iter()
+        .filter_map(|(_, f)| update_guard::orphan_advice(f, t))
+        .collect();
+    let mixes: Vec<(usize, &Finding)> = mixes
+        .into_iter()
+        .filter(|(_, f)| f.stage != update_guard::Stage::Orphaned)
+        .collect();
     let libs = d.causes.iter().any(|c| matches!(c, Cause::Library { .. }));
     if host.steamos {
         // `pacman -S/-Syu/-U/-Rns` will not work on SteamOS: /usr is read-only,
         // and parts of the system are installed only by an image update.
         if failed || !d.causes.is_empty() {
-            advice.push(fill_plain(&t(T_ADVICE_STEAMOS_UPDATE), &[&"sudo steamos-update"]));
+            advice.push(fill_plain(
+                &t(T_ADVICE_STEAMOS_UPDATE),
+                &[&"sudo steamos-update"],
+            ));
             advice.push(t(T_ADVICE_STEAMOS_RECOVERY));
         }
     } else if family == PkgFamily::Arch {
@@ -1540,28 +1809,50 @@ pub fn doctor_report(d: &Diagnosis, host: DoctorHost, rollback: &[Vec<String>], 
     }
     if !host.steamos && !mixes.is_empty() && family == PkgFamily::Arch {
         advice.push(fill_plain(&t(T_ADVICE_UPDATE), &[&"sudo pacman -Syu"]));
-        let paths: Vec<String> = mixes.iter().flat_map(|(i, _)| rollback.get(*i).cloned().unwrap_or_default()).collect();
+        let paths: Vec<String> = mixes
+            .iter()
+            .flat_map(|(i, _)| rollback.get(*i).cloned().unwrap_or_default())
+            .collect();
         if !paths.is_empty() {
-            advice.push(fill_plain(&t(T_ADVICE_ROLLBACK), &[&format!("sudo pacman -U {}", paths.join(" "))]));
+            advice.push(fill_plain(
+                &t(T_ADVICE_ROLLBACK),
+                &[&format!("sudo pacman -U {}", paths.join(" "))],
+            ));
         }
     }
     if !host.steamos && libs && mixes.is_empty() && orphans.is_empty() {
-        if let Some(cmd) = d.package.as_deref().and_then(|p| reinstall_command(family, p)) {
+        if let Some(cmd) = d
+            .package
+            .as_deref()
+            .and_then(|p| reinstall_command(family, p))
+        {
             advice.push(fill_plain(&t(T_ADVICE_REINSTALL), &[&cmd]));
         }
     }
     if failed && !d.dm.id.is_empty() {
-        advice.push(fill_plain(&t(T_ADVICE_LOG), &[&format!("journalctl -b -u {}", d.dm.id)]));
+        advice.push(fill_plain(
+            &t(T_ADVICE_LOG),
+            &[&format!("journalctl -b -u {}", d.dm.id)],
+        ));
     }
     if failed {
         if let Some(from) = &d.fallback_from {
             // The fallback already restored the previous login screen, and it crashed
             // too: the advice "go back to the previous one" would lead exactly to the
             // one that does not start now.
-            let from = crate::system_plan::login_manager_spec(from).map(|s| s.label).unwrap_or(from.as_str());
+            let from = crate::system_plan::login_manager_spec(from)
+                .map(|s| s.label)
+                .unwrap_or(from.as_str());
             advice.push(fill_plain(&t(T_ADVICE_BOTH_FAILED), &[&from, &label]));
         } else if let Some(prev) = previous_dm.map(str::trim).filter(|p| !p.is_empty()) {
-            advice.push(format!("{}\n{}", t(T_ADVICE_PREVIOUS), prev.lines().map(|l| format!("    {l}")).collect::<Vec<_>>().join("\n")));
+            advice.push(format!(
+                "{}\n{}",
+                t(T_ADVICE_PREVIOUS),
+                prev.lines()
+                    .map(|l| format!("    {l}"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            ));
         }
         if !advice.is_empty() {
             advice.push(fill_plain(&t(T_ADVICE_REBOOT), &[&"sudo reboot"]));
@@ -1602,7 +1893,11 @@ fn sddm_conf_texts<IO: SystemIo + ?Sized>(io: &IO) -> Vec<String> {
     for dir in SDDM_CONF_DIRS {
         let mut names = io.list_dir(dir).unwrap_or_default();
         names.sort();
-        texts.extend(names.iter().filter_map(|n| io.read_text(&format!("{dir}/{n}"))));
+        texts.extend(
+            names
+                .iter()
+                .filter_map(|n| io.read_text(&format!("{dir}/{n}"))),
+        );
     }
     texts.extend(io.read_text(SDDM_CONF_FILE));
     texts
@@ -1612,12 +1907,17 @@ fn sddm_conf_texts<IO: SystemIo + ?Sized>(io: &IO) -> Vec<String> {
 fn is_elf(path: &str) -> bool {
     use std::io::Read;
     let mut magic = [0u8; 4];
-    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut magic)).is_ok() && magic == *b"\x7fELF"
+    std::fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut magic))
+        .is_ok()
+        && magic == *b"\x7fELF"
 }
 
 fn mtime_secs(path: &str) -> Option<u64> {
     let m = std::fs::metadata(path).ok()?.modified().ok()?;
-    m.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs())
+    m.duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .map(|d| d.as_secs())
 }
 
 /// Collect the observations (read-only).
@@ -1628,10 +1928,22 @@ pub fn observe_live<IO: SystemIo + ?Sized>(io: &IO, family: PkgFamily, dm: UnitS
         .and_then(|p| package_files_argv(family, p))
         .map(|a| io.run(&a, Some(30), true))
         .filter(|r| r.rc() == Some(0))
-        .map(|r| r.stdout.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect())
+        .map(|r| {
+            r.stdout
+                .lines()
+                .map(|l| l.trim().to_string())
+                .filter(|l| !l.is_empty())
+                .collect()
+        })
         .unwrap_or_default();
     let greeter = (dm.short() == "sddm").then(|| {
-        sddm_greeter(&sddm_conf_texts(io), &package_files, &|p| io.is_dir(p), &|p| io.is_executable(p), &|p| io.read_text(p))
+        sddm_greeter(
+            &sddm_conf_texts(io),
+            &package_files,
+            &|p| io.is_dir(p),
+            &|p| io.is_executable(p),
+            &|p| io.read_text(p),
+        )
     });
     let (mut entries, skip) = entry_programs(&dm, greeter.as_deref(), &package_files);
     for p in greeter_programs(dm.short(), &package_files) {
@@ -1663,20 +1975,47 @@ pub fn observe_live<IO: SystemIo + ?Sized>(io: &IO, family: PkgFamily, dm: UnitS
     let (pacman_q, pacman_qg) = if family == PkgFamily::Arch && io.which("pacman") {
         let q = io.run(&argv(&["pacman", "-Q"]), Some(60), true);
         let mut g = argv(&["pacman", "-Qg"]);
-        g.extend(update_guard::groups_needed(update_guard::PACKAGE_SETS).iter().map(|s| s.to_string()));
+        g.extend(
+            update_guard::groups_needed(update_guard::PACKAGE_SETS)
+                .iter()
+                .map(|s| s.to_string()),
+        );
         let qg = io.run(&g, Some(60), true);
         ((q.rc() == Some(0)).then_some(q.stdout), Some(qg.stdout))
     } else {
         (None, None)
     };
-    let foreign = pacman_q.as_ref().and_then(|_| update_guard::foreign_packages(io, None));
+    let foreign = pacman_q
+        .as_ref()
+        .and_then(|_| update_guard::foreign_packages(io, None));
     let journal = if dm.id.is_empty() {
         String::new()
     } else {
-        io.run(&argv(&["journalctl", "-b", "-u", &dm.id, "-n", "200", "-o", "json", "--no-pager"]), Some(20), true).stdout
+        io.run(
+            &argv(&[
+                "journalctl",
+                "-b",
+                "-u",
+                &dm.id,
+                "-n",
+                "200",
+                "-o",
+                "json",
+                "--no-pager",
+            ]),
+            Some(20),
+            true,
+        )
+        .stdout
     };
-    let conf = io.read_text(&format!("{}/dm-fallback.conf", crate::system_plan::DM_FALLBACK_DIR));
-    let done = mtime_secs(&format!("{}/dm-fallback.done", crate::system_plan::DM_FALLBACK_DIR));
+    let conf = io.read_text(&format!(
+        "{}/dm-fallback.conf",
+        crate::system_plan::DM_FALLBACK_DIR
+    ));
+    let done = mtime_secs(&format!(
+        "{}/dm-fallback.done",
+        crate::system_plan::DM_FALLBACK_DIR
+    ));
     let btime = io.read_text("/proc/stat").as_deref().and_then(parse_btime);
     let fallback_from = fallback_from(conf.as_deref(), done, btime, dm.short());
     Observed {
@@ -1701,7 +2040,11 @@ pub fn observe_live<IO: SystemIo + ?Sized>(io: &IO, family: PkgFamily, dm: UnitS
 /// the service would give the person nothing.
 pub fn boot_live(out: &mut dyn FnMut(&str)) -> i32 {
     let io = crate::system_exec::LiveSystemIo;
-    let stopping = io.run(&argv(&["systemctl", "is-system-running"]), Some(10), true).stdout.trim() == "stopping";
+    let stopping = io
+        .run(&argv(&["systemctl", "is-system-running"]), Some(10), true)
+        .stdout
+        .trim()
+        == "stopping";
     let facts = BootFacts {
         stopping,
         already_shown: std::path::Path::new(STAMP_PATH).exists(),
@@ -1735,7 +2078,12 @@ pub fn boot_live(out: &mut dyn FnMut(&str)) -> i32 {
 /// Show the text: in [`ISSUE_PATH`] and, if there is a `vt`, `getty@` on that
 /// console, switching to it and unblanking the screen. The exit code is as in
 /// [`boot_live`].
-fn present<IO: SystemIo + ?Sized>(io: &IO, diagnosis: &Diagnosis, vt: Option<u32>, out: &mut dyn FnMut(&str)) -> i32 {
+fn present<IO: SystemIo + ?Sized>(
+    io: &IO,
+    diagnosis: &Diagnosis,
+    vt: Option<u32>,
+    out: &mut dyn FnMut(&str),
+) -> i32 {
     let locale_conf = io.read_text("/etc/locale.conf");
     let lang = console_language(locale_conf.as_deref(), &|k| std::env::var(k).ok());
     let message = console_message(diagnosis, lang);
@@ -1747,31 +2095,54 @@ fn present<IO: SystemIo + ?Sized>(io: &IO, diagnosis: &Diagnosis, vt: Option<u32
         let _ = std::fs::create_dir_all(dir);
     }
     if let Err(e) = std::fs::write(ISSUE_PATH, issue_text(&message)) {
-        out(&format!("{RESCUE_BIN_NAME}: cannot write {ISSUE_PATH}: {e}"));
+        out(&format!(
+            "{RESCUE_BIN_NAME}: cannot write {ISSUE_PATH}: {e}"
+        ));
         rc = 1;
     }
     let Some(vt) = vt else {
-        out(&format!("{RESCUE_BIN_NAME}: no free console to show the login prompt on"));
+        out(&format!(
+            "{RESCUE_BIN_NAME}: no free console to show the login prompt on"
+        ));
         return rc;
     };
     let getty = getty_unit(vt);
-    let version = parse_agetty_version(&io.run(&argv(&["agetty", "--version"]), Some(5), true).stdout);
+    let version = parse_agetty_version(
+        &io.run(&argv(&["agetty", "--version"]), Some(5), true)
+            .stdout,
+    );
     if !agetty_reads_run_issue(version) {
         // An old agetty will not show the file in /run: the text goes straight to the
         // console (`getty@` starts with --noclear, the text stays above the prompt).
         if let Ok(mut tty) = std::fs::OpenOptions::new().write(true).open(tty_path(vt)) {
             use std::io::Write;
-            let _ = tty.write_all(issue_text(&message).replace("\\\\", "\\").replace('\n', "\r\n").as_bytes());
+            let _ = tty.write_all(
+                issue_text(&message)
+                    .replace("\\\\", "\\")
+                    .replace('\n', "\r\n")
+                    .as_bytes(),
+            );
         }
     }
-    let getty_active = io.run(&argv(&["systemctl", "is-active", &getty]), Some(10), true).stdout.trim() == "active";
+    let getty_active = io
+        .run(&argv(&["systemctl", "is-active", &getty]), Some(10), true)
+        .stdout
+        .trim()
+        == "active";
     if getty_active {
         // The prompt is already there: let agetty redraw it with the new text.
         let _ = io.run(&argv(&["agetty", "--reload"]), Some(10), true);
     } else {
-        let r = io.run(&argv(&["systemctl", "start", "--no-block", &getty]), Some(30), true);
+        let r = io.run(
+            &argv(&["systemctl", "start", "--no-block", &getty]),
+            Some(30),
+            true,
+        );
         if r.rc() != Some(0) {
-            out(&format!("{RESCUE_BIN_NAME}: could not start {getty}: {}", r.stderr.trim()));
+            out(&format!(
+                "{RESCUE_BIN_NAME}: could not start {getty}: {}",
+                r.stderr.trim()
+            ));
         }
     }
     if io.which("chvt") {
@@ -1800,7 +2171,10 @@ pub fn watch_live(out: &mut dyn FnMut(&str)) -> i32 {
         // Quietly: the timer calls often, the journal is not cluttered.
         Verdict::Skip(_) | Verdict::Wait => return 0,
     }
-    out(&format!("{RESCUE_BIN_NAME}: {} has no login window, checking again in {WATCH_RECHECK_SECS} s", facts.dm.id));
+    out(&format!(
+        "{RESCUE_BIN_NAME}: {} has no login window, checking again in {WATCH_RECHECK_SECS} s",
+        facts.dm.id
+    ));
     std::thread::sleep(std::time::Duration::from_secs(WATCH_RECHECK_SECS));
     let facts = watch_facts(&io, stamp().as_deref());
     match decide_greeter(&facts) {
@@ -1819,7 +2193,9 @@ pub fn watch_live(out: &mut dyn FnMut(&str)) -> i32 {
         out(&format!("{RESCUE_BIN_NAME}: {e}"));
     }
     for u in &facts.greeter_units_failed {
-        out(&format!("{RESCUE_BIN_NAME}: {u} of {PLASMALOGIN_GREETER_USER} failed"));
+        out(&format!(
+            "{RESCUE_BIN_NAME}: {u} of {PLASMALOGIN_GREETER_USER} failed"
+        ));
     }
     let family = crate::system::DistroDetector::detect_live().family_live();
     let mut observed = observe_live(&io, family, facts.dm.clone());
@@ -1827,8 +2203,16 @@ pub fn watch_live(out: &mut dyn FnMut(&str)) -> i32 {
     use_greeter_journal(&io, &mut observed, &facts.greeter_units_failed);
     let diagnosis = diagnose(&observed);
     let cmdline = io.read_text(KERNEL_CMDLINE).unwrap_or_default();
-    let active = io.read_text(ACTIVE_VT_PATH).as_deref().and_then(parse_active_vt);
-    present(&io, &diagnosis, pick_vt(&cmdline, active, &facts.dm.conflicts), out)
+    let active = io
+        .read_text(ACTIVE_VT_PATH)
+        .as_deref()
+        .and_then(parse_active_vt);
+    present(
+        &io,
+        &diagnosis,
+        pick_vt(&cmdline, active, &facts.dm.conflicts),
+        out,
+    )
 }
 
 /// `rexon doctor`: the same analysis and advice. Changes nothing, asks for no
@@ -1840,7 +2224,10 @@ pub fn doctor_live(out: &mut dyn FnMut(&str)) -> i32 {
     let mut observed = observe_live(&io, family, dm);
     // During this boot the watch already said "no login window", while the login screen is alive.
     observed.greeter_gone = observed.dm.active == "active"
-        && stamp_says_greeter(std::fs::read_to_string(STAMP_PATH).ok().as_deref(), &observed.dm.id);
+        && stamp_says_greeter(
+            std::fs::read_to_string(STAMP_PATH).ok().as_deref(),
+            &observed.dm.id,
+        );
     // The journal is the same one the watch used: that of the crashed login window
     // service. Without privileges `systemctl -M` may not answer; then the login screen journal.
     if observed.dm.active == "active" {
@@ -1848,7 +2235,11 @@ pub fn doctor_live(out: &mut dyn FnMut(&str)) -> i32 {
         use_greeter_journal(&io, &mut observed, &units);
     }
     let d = diagnose(&observed);
-    let cache = if d.causes.iter().any(|c| matches!(c, Cause::PackageMix(f) if !f.rollback.is_empty())) {
+    let cache = if d
+        .causes
+        .iter()
+        .any(|c| matches!(c, Cause::PackageMix(f) if !f.rollback.is_empty()))
+    {
         update_guard::cache_listing(&io)
     } else {
         Vec::new()
@@ -1856,11 +2247,20 @@ pub fn doctor_live(out: &mut dyn FnMut(&str)) -> i32 {
     let rollback: Vec<Vec<String>> = d
         .causes
         .iter()
-        .filter_map(|c| if let Cause::PackageMix(f) = c { Some(f) } else { None })
+        .filter_map(|c| {
+            if let Cause::PackageMix(f) = c {
+                Some(f)
+            } else {
+                None
+            }
+        })
         .map(|f| update_guard::rollback_paths(f, &cache))
         .collect();
     let previous = io.read_text(crate::system_plan::PREVIOUS_DM_FILE);
-    let host = DoctorHost { family, steamos: crate::distro_compat::running_on_steamos() };
+    let host = DoctorHost {
+        family,
+        steamos: crate::distro_compat::running_on_steamos(),
+    };
     // The language is the same as for all of Rexon (the `.mo` catalog on disk);
     // without the catalog (broken package, `/usr/share/locale` without our `.mo`,
     // running from the tree without built translations), the embedded one, as for the console text.
@@ -1871,7 +2271,9 @@ pub fn doctor_live(out: &mut dyn FnMut(&str)) -> i32 {
             console_language(locale_conf.as_deref(), &|k| std::env::var(k).ok()).map(str::to_string)
         }
     };
-    let text = doctor_report(&d, host, &rollback, previous.as_deref(), &|m| doctor_translate(&crate::i18n::tr, lang.as_deref(), m));
+    let text = doctor_report(&d, host, &rollback, previous.as_deref(), &|m| {
+        doctor_translate(&crate::i18n::tr, lang.as_deref(), m)
+    });
     for line in text.lines() {
         out(line);
     }
@@ -1895,10 +2297,16 @@ mod tests {
         )
     }
 
-    const ARCH: DoctorHost = DoctorHost { family: PkgFamily::Arch, steamos: false };
+    const ARCH: DoctorHost = DoctorHost {
+        family: PkgFamily::Arch,
+        steamos: false,
+    };
 
     fn facts(dm: UnitState) -> BootFacts {
-        BootFacts { dm, ..Default::default() }
+        BootFacts {
+            dm,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -1957,7 +2365,8 @@ mod tests {
         f.monitor_unit = "gdm.service".into();
         assert!(matches!(decide(&f), Verdict::Skip(_)));
         // No alias at all.
-        let none = parse_show("Id=display-manager.service\nLoadState=not-found\nActiveState=inactive\n");
+        let none =
+            parse_show("Id=display-manager.service\nLoadState=not-found\nActiveState=inactive\n");
         assert!(matches!(decide(&facts(none)), Verdict::Skip(_)));
     }
 
@@ -1969,10 +2378,16 @@ mod tests {
         assert!(unit.contains("StartLimitIntervalSec=0\n"));
         assert!(unit.contains("DefaultDependencies=no\n"));
         // Waits for the fallback service, if it was called too.
-        assert!(unit.contains(&format!("After=sysinit.target {}\n", crate::system_plan::DM_FALLBACK_SERVICE)));
+        assert!(unit.contains(&format!(
+            "After=sysinit.target {}\n",
+            crate::system_plan::DM_FALLBACK_SERVICE
+        )));
         // Repairs nothing: no restarts, no Restart=.
         assert!(!unit.contains("Restart="));
-        assert_eq!(dropin(), "[Unit]\nOnFailure=rexon-login-rescue.service\nWants=rexon-greeter-watch.timer\n");
+        assert_eq!(
+            dropin(),
+            "[Unit]\nOnFailure=rexon-login-rescue.service\nWants=rexon-greeter-watch.timer\n"
+        );
     }
 
     #[test]
@@ -1981,7 +2396,13 @@ mod tests {
         assert_ne!(RESCUE_SERVICE, crate::system_plan::DM_FALLBACK_SERVICE);
         let units = dropin_units();
         assert_eq!(units[0], DM_ALIAS);
-        for u in ["sddm.service", "plasmalogin.service", "gdm.service", "lightdm.service", "greetd.service"] {
+        for u in [
+            "sddm.service",
+            "plasmalogin.service",
+            "gdm.service",
+            "lightdm.service",
+            "greetd.service",
+        ] {
             assert!(units.contains(&u.to_string()), "{u}");
         }
         let mut sorted = units.clone();
@@ -1989,23 +2410,38 @@ mod tests {
         sorted.dedup();
         assert_eq!(sorted.len(), units.len());
         let files = unit_files("/usr/lib/systemd/system/", RESCUE_BIN_PACKAGE);
-        assert_eq!(files[0].0, "/usr/lib/systemd/system/rexon-login-rescue.service");
-        assert!(files.iter().any(|(p, _)| p == "/usr/lib/systemd/system/display-manager.service.d/50-rexon-login-rescue.conf"));
+        assert_eq!(
+            files[0].0,
+            "/usr/lib/systemd/system/rexon-login-rescue.service"
+        );
+        assert!(files.iter().any(|(p, _)| p
+            == "/usr/lib/systemd/system/display-manager.service.d/50-rexon-login-rescue.conf"));
         // Files only in the package directory: nothing in /etc (the fallback drop-in is there).
-        assert!(files.iter().all(|(p, _)| p.starts_with("/usr/lib/systemd/system/")));
+        assert!(files
+            .iter()
+            .all(|(p, _)| p.starts_with("/usr/lib/systemd/system/")));
     }
 
     #[test]
     fn fallback_detected_only_this_boot() {
         let conf = "old=sddm\nold_real=/usr/lib/systemd/system/sddm.service\nnew=plasmalogin\n";
-        assert_eq!(fallback_from(Some(conf), Some(200), Some(100), "sddm").as_deref(), Some("plasmalogin"));
+        assert_eq!(
+            fallback_from(Some(conf), Some(200), Some(100), "sddm").as_deref(),
+            Some("plasmalogin")
+        );
         // The fallback happened during the previous boot.
         assert_eq!(fallback_from(Some(conf), Some(50), Some(100), "sddm"), None);
         // A new one crashed, not the one it fell back to.
-        assert_eq!(fallback_from(Some(conf), Some(200), Some(100), "plasmalogin"), None);
+        assert_eq!(
+            fallback_from(Some(conf), Some(200), Some(100), "plasmalogin"),
+            None
+        );
         assert_eq!(fallback_from(None, Some(200), Some(100), "sddm"), None);
         assert_eq!(fallback_from(Some(conf), None, Some(100), "sddm"), None);
-        assert_eq!(parse_btime("cpu 1 2\nbtime 1761380000\nprocesses 5\n"), Some(1761380000));
+        assert_eq!(
+            parse_btime("cpu 1 2\nbtime 1761380000\nprocesses 5\n"),
+            Some(1761380000)
+        );
     }
 
     /// The case of 08.10.2026: qt6-base 6.12.0 with qt6-declarative 6.11.2.
@@ -2041,15 +2477,24 @@ mod tests {
     #[test]
     fn causes_found_offline() {
         let d = diagnose(&observed_qt_mix());
-        let Cause::PackageMix(f) = &d.causes[0] else { panic!("{:?}", d.causes) };
+        let Cause::PackageMix(f) = &d.causes[0] else {
+            panic!("{:?}", d.causes)
+        };
         assert_eq!(f.set.id, "qt6");
         assert_eq!(f.stage, Stage::DontReboot);
-        let libs: Vec<&Cause> = d.causes.iter().filter(|c| matches!(c, Cause::Library { .. })).collect();
+        let libs: Vec<&Cause> = d
+            .causes
+            .iter()
+            .filter(|c| matches!(c, Cause::Library { .. }))
+            .collect();
         // No more than two per program, without repeats.
         assert_eq!(libs.len(), 2, "{libs:?}");
         assert_eq!(
             libs[0],
-            &Cause::Library { program: "/usr/bin/sddm-greeter-qt6".into(), problem: "libfoo.so.3: not found".into() }
+            &Cause::Library {
+                program: "/usr/bin/sddm-greeter-qt6".into(),
+                problem: "libfoo.so.3: not found".into()
+            }
         );
         assert_eq!(d.log.len(), 2);
         assert_eq!(d.log[1], "[31mred[0m");
@@ -2059,11 +2504,20 @@ mod tests {
     fn console_text_reads_well() {
         let d = diagnose(&observed_qt_mix());
         let text = console_message(&d, None);
-        assert!(text.starts_with("Rexon: the login screen SDDM did not start"), "{text}");
+        assert!(
+            text.starts_with("Rexon: the login screen SDDM did not start"),
+            "{text}"
+        );
         assert!(text.contains("  - parts of Qt of different versions are installed (qt6-base 6.12.0 with qt6-declarative 6.11.2)\n"), "{text}");
-        assert!(text.contains("  - /usr/bin/sddm-greeter-qt6: libfoo.so.3: not found\n"), "{text}");
+        assert!(
+            text.contains("  - /usr/bin/sddm-greeter-qt6: libfoo.so.3: not found\n"),
+            "{text}"
+        );
         // The journal is separated from the causes by an empty line.
-        assert!(text.contains("_ZN7QObject5eventEP6QEvent\n\nLast lines of its log:\n"), "{text}");
+        assert!(
+            text.contains("_ZN7QObject5eventEP6QEvent\n\nLast lines of its log:\n"),
+            "{text}"
+        );
         assert!(text.contains("and run: rexon doctor\n"));
         assert!(text.contains("Rexon has not changed anything"));
         assert!(!text.chars().any(|c| c.is_control() && c != '\n'));
@@ -2073,8 +2527,16 @@ mod tests {
         o.pacman_q = None;
         o.fallback_from = Some("plasmalogin".into());
         let text = console_message(&diagnose(&o), None);
-        assert!(text.contains("The cause could not be found without the network.\n\nLast lines of its log:\n"), "{text}");
-        assert!(text.contains("after Plasma Login Manager failed, but it did not start either."), "{text}");
+        assert!(
+            text.contains(
+                "The cause could not be found without the network.\n\nLast lines of its log:\n"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains("after Plasma Login Manager failed, but it did not start either."),
+            "{text}"
+        );
     }
 
     /// SteamOS: `fbcon=vc:4-6`, tty1 is not drawn, the prompt goes on tty4.
@@ -2103,9 +2565,18 @@ mod tests {
 
     #[test]
     fn agetty_version() {
-        assert_eq!(parse_agetty_version("agetty from util-linux 2.42.4 (flow control, issue)"), Some((2, 42)));
-        assert_eq!(parse_agetty_version("agetty from util-linux 2.38.1\n"), Some((2, 38)));
-        assert_eq!(parse_agetty_version("agetty from util-linux 2.41-rc1"), Some((2, 41)));
+        assert_eq!(
+            parse_agetty_version("agetty from util-linux 2.42.4 (flow control, issue)"),
+            Some((2, 42))
+        );
+        assert_eq!(
+            parse_agetty_version("agetty from util-linux 2.38.1\n"),
+            Some((2, 38))
+        );
+        assert_eq!(
+            parse_agetty_version("agetty from util-linux 2.41-rc1"),
+            Some((2, 41))
+        );
         assert_eq!(parse_agetty_version(""), None);
         assert!(agetty_reads_run_issue(Some((2, 41))));
         assert!(!agetty_reads_run_issue(Some((2, 39))));
@@ -2117,8 +2588,14 @@ mod tests {
         let none = |_: &str| None;
         let langs = crate::system_l10n::languages();
         if langs.contains(&"ru") {
-            assert_eq!(console_language(Some("LANG=ru_RU.UTF-8\n"), &none), Some("ru"));
-            assert_eq!(console_language(Some("LANG=\"ru_RU.UTF-8\"\n"), &none), Some("ru"));
+            assert_eq!(
+                console_language(Some("LANG=ru_RU.UTF-8\n"), &none),
+                Some("ru")
+            );
+            assert_eq!(
+                console_language(Some("LANG=\"ru_RU.UTF-8\"\n"), &none),
+                Some("ru")
+            );
         }
         assert_eq!(console_language(Some("LANG=en_US.UTF-8\n"), &none), None);
         assert_eq!(console_language(None, &none), None);
@@ -2144,18 +2621,27 @@ mod tests {
     fn orphan_package_told_as_removed_from_repositories() {
         let mut o = observed_qt_mix();
         o.ldd.clear();
-        o.pacman_q = Some("plasma-workspace 6.8.1-1.1\nkwin 6.8.1-2.1\nkwin-x11 6.7.5-3.1\n".into());
+        o.pacman_q =
+            Some("plasma-workspace 6.8.1-1.1\nkwin 6.8.1-2.1\nkwin-x11 6.7.5-3.1\n".into());
         o.pacman_qg = Some("plasma plasma-workspace\nplasma kwin\nplasma kwin-x11\n".into());
         o.foreign = Some(update_guard::parse_foreign("kwin-x11\n"));
         let d = diagnose(&o);
-        let Cause::PackageMix(f) = &d.causes[0] else { panic!("{:?}", d.causes) };
+        let Cause::PackageMix(f) = &d.causes[0] else {
+            panic!("{:?}", d.causes)
+        };
         assert_eq!(f.stage, Stage::Orphaned);
         let en = |m: &str| m.to_string();
         let console = console_text(&d, &en);
-        assert!(console.contains("kwin-x11 has been removed from the repositories"), "{console}");
+        assert!(
+            console.contains("kwin-x11 has been removed from the repositories"),
+            "{console}"
+        );
         assert!(!console.contains("different versions"), "{console}");
         let doctor = doctor_report(&d, ARCH, &[Vec::new()], None, &en);
-        assert!(doctor.contains("remove the package: sudo pacman -Rns kwin-x11"), "{doctor}");
+        assert!(
+            doctor.contains("remove the package: sudo pacman -Rns kwin-x11"),
+            "{doctor}"
+        );
         assert!(!doctor.contains("sudo pacman -Syu"), "{doctor}");
         // Without information about orphans: the previous "mismatched".
         o.foreign = None;
@@ -2177,23 +2663,35 @@ mod tests {
     #[test]
     fn doctor_advises_without_acting() {
         let d = diagnose(&observed_qt_mix());
-        let rollback = vec![vec!["/var/cache/pacman/pkg/qt6-base-6.11.2-1-x86_64.pkg.tar.zst".to_string()]];
-        let prev = "Rexon switched …\n    sudo systemctl enable --force sddm.service && sudo reboot\n";
+        let rollback = vec![vec![
+            "/var/cache/pacman/pkg/qt6-base-6.11.2-1-x86_64.pkg.tar.zst".to_string(),
+        ]];
+        let prev =
+            "Rexon switched …\n    sudo systemctl enable --force sddm.service && sudo reboot\n";
         let text = doctor_report(&d, ARCH, &rollback, Some(prev), &|m| m.to_string());
-        assert!(text.starts_with("The login screen SDDM did not start (failed/failed).\n"), "{text}");
+        assert!(
+            text.starts_with("The login screen SDDM did not start (failed/failed).\n"),
+            "{text}"
+        );
         assert!(text.contains("sudo pacman -Syu"));
-        assert!(text.contains("sudo pacman -U /var/cache/pacman/pkg/qt6-base-6.11.2-1-x86_64.pkg.tar.zst"));
+        assert!(text
+            .contains("sudo pacman -U /var/cache/pacman/pkg/qt6-base-6.11.2-1-x86_64.pkg.tar.zst"));
         // Mismatched packages: reinstalling the login screen does not cure it, so it is not advised.
         assert!(!text.contains("Reinstall"));
         assert!(text.contains("journalctl -b -u sddm.service"));
         assert!(text.contains("How to go back to the previous login screen:"));
         assert!(text.contains("sudo reboot"));
-        assert!(text.trim_end().ends_with("This command only looks: it has not changed anything."));
+        assert!(text
+            .trim_end()
+            .ends_with("This command only looks: it has not changed anything."));
 
         let mut o = observed_qt_mix();
         o.pacman_q = None;
         let text = doctor_report(&diagnose(&o), ARCH, &[], None, &|m| m.to_string());
-        assert!(text.contains("Reinstall the login screen package: sudo pacman -S sddm"), "{text}");
+        assert!(
+            text.contains("Reinstall the login screen package: sudo pacman -S sddm"),
+            "{text}"
+        );
 
         let mut ok = observed_qt_mix();
         ok.dm.active = "active".into();
@@ -2201,29 +2699,54 @@ mod tests {
         ok.ldd.clear();
         ok.pacman_q = None;
         let text = doctor_report(&diagnose(&ok), ARCH, &[], Some(prev), &|m| m.to_string());
-        assert!(text.starts_with("The login screen SDDM is not broken (active/running)."), "{text}");
+        assert!(
+            text.starts_with("The login screen SDDM is not broken (active/running)."),
+            "{text}"
+        );
         assert!(!text.contains("What you can do:"), "{text}");
         // The login screen is alive but the set diverged: "noticed", not "cause".
         let mut mix = observed_qt_mix();
         mix.dm.active = "active".into();
         let text = doctor_report(&diagnose(&mix), ARCH, &[], None, &|m| m.to_string());
-        assert!(text.contains("Rexon also noticed:\n") && !text.contains("Likely cause"), "{text}");
+        assert!(
+            text.contains("Rexon also noticed:\n") && !text.contains("Likely cause"),
+            "{text}"
+        );
     }
 
     #[test]
     fn package_lookup() {
-        assert_eq!(dm_package("plasmalogin", PkgFamily::Debian).as_deref(), Some("plasma-login-manager"));
+        assert_eq!(
+            dm_package("plasmalogin", PkgFamily::Debian).as_deref(),
+            Some("plasma-login-manager")
+        );
         assert_eq!(dm_package("sddm", PkgFamily::Arch).as_deref(), Some("sddm"));
         assert_eq!(dm_package("unknown-dm", PkgFamily::Arch), None);
-        assert_eq!(package_files_argv(PkgFamily::Arch, "sddm"), Some(argv(&["pacman", "-Qlq", "sddm"])));
+        assert_eq!(
+            package_files_argv(PkgFamily::Arch, "sddm"),
+            Some(argv(&["pacman", "-Qlq", "sddm"]))
+        );
         assert_eq!(package_files_argv(PkgFamily::Nix, "sddm"), None);
         let c = ldd_candidates(
             &["/usr/bin/sddm".into()],
-            &["/usr/".into(), "/usr/lib/qt6/qml/SddmComponents/libplugin.so".into(), "/usr/bin/sddm".into(),
-              "/usr/bin/sddm-greeter-qt6".into(), "/usr/share/sddm/x.conf".into(), "/usr/bin/sddm-greeter".into()],
+            &[
+                "/usr/".into(),
+                "/usr/lib/qt6/qml/SddmComponents/libplugin.so".into(),
+                "/usr/bin/sddm".into(),
+                "/usr/bin/sddm-greeter-qt6".into(),
+                "/usr/share/sddm/x.conf".into(),
+                "/usr/bin/sddm-greeter".into(),
+            ],
             &["/usr/bin/sddm-greeter".into()],
         );
-        assert_eq!(c, vec!["/usr/bin/sddm", "/usr/bin/sddm-greeter-qt6", "/usr/lib/qt6/qml/SddmComponents/libplugin.so"]);
+        assert_eq!(
+            c,
+            vec![
+                "/usr/bin/sddm",
+                "/usr/bin/sddm-greeter-qt6",
+                "/usr/lib/qt6/qml/SddmComponents/libplugin.so"
+            ]
+        );
     }
 
     /// The package installs the program at the path the unit looks at, and calls
@@ -2234,7 +2757,10 @@ mod tests {
         assert!(pkgbuild.contains(&format!("\"$pkgdir{RESCUE_BIN_PACKAGE}\"")));
         assert!(pkgbuild.contains(&format!("exec {RESCUE_BIN_PACKAGE} {DOCTOR_WORD}")));
         assert!(pkgbuild.contains("rexon-login-rescue\" --list-files"));
-        assert!(matches!(crate::app::route(&["doctor".to_string()]), crate::app::Route::Doctor));
+        assert!(matches!(
+            crate::app::route(&["doctor".to_string()]),
+            crate::app::Route::Doctor
+        ));
     }
 
     #[test]
@@ -2246,10 +2772,16 @@ mod tests {
     }
 
     fn sddm_files() -> Vec<String> {
-        ["/etc/pam.d/sddm-greeter", "/usr/bin/sddm", "/usr/bin/sddm-greeter", "/usr/bin/sddm-greeter-qt6", "/usr/lib/sddm/sddm-helper"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect()
+        [
+            "/etc/pam.d/sddm-greeter",
+            "/usr/bin/sddm",
+            "/usr/bin/sddm-greeter",
+            "/usr/bin/sddm-greeter-qt6",
+            "/usr/lib/sddm/sddm-helper",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
     }
 
     /// The greeter is chosen the same way SDDM chooses it.
@@ -2257,21 +2789,35 @@ mod tests {
     fn sddm_greeter_follows_settings() {
         let files = sddm_files();
         let all = |_: &str| true;
-        let themes = |p: &str| p == "/usr/share/sddm/themes/breeze" || p == "/usr/share/sddm/themes/maya" || p == "/opt/t/x";
+        let themes = |p: &str| {
+            p == "/usr/share/sddm/themes/breeze"
+                || p == "/usr/share/sddm/themes/maya"
+                || p == "/opt/t/x"
+        };
         let meta = |p: &str| match p {
-            "/usr/share/sddm/themes/breeze/metadata.desktop" => Some("[SddmGreeterTheme]\nName=Breeze\nQtVersion=6\n".to_string()),
-            "/usr/share/sddm/themes/maya/metadata.desktop" => Some("[SddmGreeterTheme]\nName=Maya\n".to_string()),
+            "/usr/share/sddm/themes/breeze/metadata.desktop" => {
+                Some("[SddmGreeterTheme]\nName=Breeze\nQtVersion=6\n".to_string())
+            }
+            "/usr/share/sddm/themes/maya/metadata.desktop" => {
+                Some("[SddmGreeterTheme]\nName=Maya\n".to_string())
+            }
             "/opt/t/x/metadata.desktop" => Some("[SddmGreeterTheme]\nQtVersion=6\n".to_string()),
             _ => None,
         };
         let conf = |t: &str| vec![format!("[General]\nNumlock=on\n\n[Theme]\n{t}\n")];
-        let g = |confs: Vec<String>, exec: &dyn Fn(&str) -> bool| sddm_greeter(&confs, &files, &themes, exec, &meta);
+        let g = |confs: Vec<String>, exec: &dyn Fn(&str) -> bool| {
+            sddm_greeter(&confs, &files, &themes, exec, &meta)
+        };
         // A Qt6 theme.
         assert_eq!(g(conf("Current=breeze"), &all), "/usr/bin/sddm-greeter-qt6");
         // A theme without QtVersion is Qt5 (that is how SDDM sees it).
         assert_eq!(g(conf("Current=maya"), &all), "/usr/bin/sddm-greeter");
         // …but there is no Qt5 greeter: the greeter of SDDM's own version.
-        assert_eq!(g(conf("Current=maya"), &|p: &str| p != "/usr/bin/sddm-greeter"), "/usr/bin/sddm-greeter-qt6");
+        assert_eq!(
+            g(conf("Current=maya"), &|p: &str| p
+                != "/usr/bin/sddm-greeter"),
+            "/usr/bin/sddm-greeter-qt6"
+        );
         // No theme at all or no theme directory: the built-in SDDM theme.
         assert_eq!(g(Vec::new(), &all), "/usr/bin/sddm-greeter-qt6");
         assert_eq!(g(conf("Current=gone"), &all), "/usr/bin/sddm-greeter-qt6");
@@ -2280,12 +2826,21 @@ mod tests {
         confs.push("[Theme]\nCurrent=\n".into());
         assert_eq!(g(confs, &all), "/usr/bin/sddm-greeter-qt6");
         // Own theme directory.
-        assert_eq!(g(conf("ThemeDir=/opt/t\nCurrent=x"), &all), "/usr/bin/sddm-greeter-qt6");
+        assert_eq!(
+            g(conf("ThemeDir=/opt/t\nCurrent=x"), &all),
+            "/usr/bin/sddm-greeter-qt6"
+        );
         // A key from another section does not count.
-        assert_eq!(g(vec!["[Users]\nCurrent=maya\n".into()], &all), "/usr/bin/sddm-greeter-qt6");
+        assert_eq!(
+            g(vec!["[Users]\nCurrent=maya\n".into()], &all),
+            "/usr/bin/sddm-greeter-qt6"
+        );
         // SDDM on Qt5 (the package has no Qt6 greeter).
         let qt5: Vec<String> = vec!["/usr/bin/sddm".into(), "/usr/bin/sddm-greeter".into()];
-        assert_eq!(sddm_greeter(&[], &qt5, &themes, &all, &meta), "/usr/bin/sddm-greeter");
+        assert_eq!(
+            sddm_greeter(&[], &qt5, &themes, &all, &meta),
+            "/usr/bin/sddm-greeter"
+        );
 
         let dm = failed_sddm();
         let (entries, skip) = entry_programs(&dm, Some("/usr/bin/sddm-greeter-qt6"), &files);
@@ -2307,8 +2862,14 @@ mod tests {
         o.dm.exec_path = Some("/bin/false".into());
         o.entries = vec!["/bin/false".into(), "/usr/bin/sddm-greeter-qt6".into()];
         o.ldd = vec![
-            ("/bin/false".into(), "\tlibc.so.6 => /usr/lib/libc.so.6\n".into()),
-            ("/usr/bin/sddm-greeter-qt6".into(), "\tlibQt6Quick.so.6 => /usr/lib/libQt6Quick.so.6\n".into()),
+            (
+                "/bin/false".into(),
+                "\tlibc.so.6 => /usr/lib/libc.so.6\n".into(),
+            ),
+            (
+                "/usr/bin/sddm-greeter-qt6".into(),
+                "\tlibQt6Quick.so.6 => /usr/lib/libQt6Quick.so.6\n".into(),
+            ),
             ("/usr/lib/sddm/sddm-helper".into(), qt5_missing.into()),
         ];
         o.optional_deps = Some(vec![("qt5-declarative".into(), false)]);
@@ -2322,7 +2883,8 @@ mod tests {
         // A symbol mismatch in an auxiliary program is always a problem:
         // the library is installed, but the wrong one.
         o.optional_deps = Some(vec![("qt5-declarative".into(), false)]);
-        o.ldd[2].1 = "undefined symbol: _ZTI20QDBusAbstractAdaptor\t(/usr/lib/sddm/sddm-helper)\n".into();
+        o.ldd[2].1 =
+            "undefined symbol: _ZTI20QDBusAbstractAdaptor\t(/usr/lib/sddm/sddm-helper)\n".into();
         assert_eq!(diagnose(&o).causes.len(), 1);
         // What the login screen starts is checked without allowances.
         o.entries.push("/usr/lib/sddm/sddm-helper".into());
@@ -2334,7 +2896,8 @@ mod tests {
         ok.pacman_q = None;
         ok.dm.active = "active".into();
         ok.dm.sub = "running".into();
-        ok.ldd.push(("/usr/bin/sddm-greeter".into(), qt5_missing.into()));
+        ok.ldd
+            .push(("/usr/bin/sddm-greeter".into(), qt5_missing.into()));
         ok.ldd.retain(|(p, _)| p != "/usr/bin/sddm-greeter-qt6");
         ok.optional_deps = Some(vec![("qt5-declarative".into(), false)]);
         let text = doctor_report(&diagnose(&ok), ARCH, &[], None, &|m| m.to_string());
@@ -2349,10 +2912,19 @@ mod tests {
                   Required By     : sddm-kcm\n";
         assert_eq!(
             parse_optional_deps(qi),
-            Some(vec![("qt5-declarative".to_string(), false), ("foo".to_string(), true)])
+            Some(vec![
+                ("qt5-declarative".to_string(), false),
+                ("foo".to_string(), true)
+            ])
         );
-        assert_eq!(parse_optional_deps("Name : x\nOptional Deps   : None\nRequired By : y\n"), Some(Vec::new()));
-        assert_eq!(parse_optional_deps("error: package 'sddm' was not found\n"), None);
+        assert_eq!(
+            parse_optional_deps("Name : x\nOptional Deps   : None\nRequired By : y\n"),
+            Some(Vec::new())
+        );
+        assert_eq!(
+            parse_optional_deps("error: package 'sddm' was not found\n"),
+            None
+        );
     }
 
     #[test]
@@ -2401,13 +2973,27 @@ mod tests {
         assert_eq!(log_lines(&journal, &[]).len(), 2);
         // The process kept silent (died by a signal): from systemd only "how it ended".
         let silent = [
-            jline("1", "systemd", "systemd", "sddm.service: Main process exited, code=dumped, status=11/SEGV"),
-            jline("1", "systemd", "systemd", "sddm.service: Failed with result 'core-dump'."),
+            jline(
+                "1",
+                "systemd",
+                "systemd",
+                "sddm.service: Main process exited, code=dumped, status=11/SEGV",
+            ),
+            jline(
+                "1",
+                "systemd",
+                "systemd",
+                "sddm.service: Failed with result 'core-dump'.",
+            ),
         ]
         .join("\n");
-        assert_eq!(log_lines(&silent, &aux), vec!["sddm.service: Main process exited, code=dumped, status=11/SEGV"]);
+        assert_eq!(
+            log_lines(&silent, &aux),
+            vec!["sddm.service: Main process exited, code=dumped, status=11/SEGV"]
+        );
         // MESSAGE not in UTF-8: as a byte array.
-        let bytes = r#"{"_PID":"9","SYSLOG_IDENTIFIER":"sddm-greeter-qt6","MESSAGE":[104,105,255]}"#;
+        let bytes =
+            r#"{"_PID":"9","SYSLOG_IDENTIFIER":"sddm-greeter-qt6","MESSAGE":[104,105,255]}"#;
         assert_eq!(log_lines(bytes, &aux), vec!["hi\u{fffd}"]);
         assert!(log_lines("", &aux).is_empty());
     }
@@ -2449,14 +3035,20 @@ mod tests {
         let only_noise: Vec<String> = noise.iter().chain(tail.iter()).cloned().collect();
         let lines = greeter_log_lines(&only_noise.join("\n"));
         assert_eq!(lines.len(), 5, "{lines:?}");
-        assert_eq!(lines[0], "MESA: error: ZINK: vkEnumeratePhysicalDevices failed (VK_ERROR_INITIALIZATION_FAILED)");
+        assert_eq!(
+            lines[0],
+            "MESA: error: ZINK: vkEnumeratePhysicalDevices failed (VK_ERROR_INITIALIZATION_FAILED)"
+        );
         assert!(lines[4].contains("core-dump"));
         // A loader message is not noise, even with "EGL" in the library name.
         let loader = [noise[0].clone(), own("plasmalogin-greeter: error while loading shared libraries: libEGL.so.1: cannot open shared object file")];
         assert_eq!(greeter_log_lines(&loader.join("\n")).len(), 1);
         assert!(greeter_log_lines("").is_empty());
         // The parsing is chosen by the failed services.
-        let mut o = Observed { journal: journal.join("\n"), ..Default::default() };
+        let mut o = Observed {
+            journal: journal.join("\n"),
+            ..Default::default()
+        };
         assert_eq!(diagnose(&o).log.len(), 5);
         o.greeter_units = vec!["plasma-login.service".into()];
         assert_eq!(diagnose(&o).log.len(), 3);
@@ -2465,8 +3057,19 @@ mod tests {
     #[test]
     fn greeter_journal_has_systemd_words_too() {
         let a = greeter_journal_argv(&["plasma-login.service".to_string()]);
-        let tail: Vec<&str> = a.iter().skip_while(|x| !x.starts_with("_SYSTEMD_USER_UNIT=")).map(String::as_str).collect();
-        assert_eq!(tail, ["_SYSTEMD_USER_UNIT=plasma-login.service", "+", "USER_UNIT=plasma-login.service"]);
+        let tail: Vec<&str> = a
+            .iter()
+            .skip_while(|x| !x.starts_with("_SYSTEMD_USER_UNIT="))
+            .map(String::as_str)
+            .collect();
+        assert_eq!(
+            tail,
+            [
+                "_SYSTEMD_USER_UNIT=plasma-login.service",
+                "+",
+                "USER_UNIT=plasma-login.service"
+            ]
+        );
         assert!(a.iter().any(|x| x == "-b") && !a.iter().any(|x| x.starts_with("--user-unit")));
     }
 
@@ -2490,17 +3093,29 @@ mod tests {
 
     #[test]
     fn steamos_advice_is_not_pacman() {
-        let steamos = DoctorHost { family: PkgFamily::Arch, steamos: true };
+        let steamos = DoctorHost {
+            family: PkgFamily::Arch,
+            steamos: true,
+        };
         let en = |m: &str| m.to_string();
         let mut o = observed_qt_mix();
         o.pacman_q = None;
         let text = doctor_report(&diagnose(&o), steamos, &[], None, &en);
-        assert!(text.contains("update SteamOS: sudo steamos-update"), "{text}");
+        assert!(
+            text.contains("update SteamOS: sudo steamos-update"),
+            "{text}"
+        );
         assert!(text.contains("Steam Deck Recovery Instructions"), "{text}");
         assert!(!text.contains("pacman"), "{text}");
         // Mismatched packages and an orphan: also without pacman.
         let d = diagnose(&observed_qt_mix());
-        let text = doctor_report(&d, steamos, &[vec!["/var/cache/pacman/pkg/x.pkg.tar.zst".into()]], None, &en);
+        let text = doctor_report(
+            &d,
+            steamos,
+            &[vec!["/var/cache/pacman/pkg/x.pkg.tar.zst".into()]],
+            None,
+            &en,
+        );
         assert!(!text.contains("sudo pacman"), "{text}");
         // A healthy login screen without findings: no advice.
         let mut ok = observed_qt_mix();
@@ -2514,31 +3129,52 @@ mod tests {
     /// crashed too: "go back to the previous one" is not advised.
     #[test]
     fn no_way_back_when_previous_failed_too() {
-        let prev = "Rexon switched …\n    sudo systemctl enable --force sddm.service && sudo reboot\n";
+        let prev =
+            "Rexon switched …\n    sudo systemctl enable --force sddm.service && sudo reboot\n";
         let mut o = observed_qt_mix();
         o.fallback_from = Some("plasmalogin".into());
         let text = doctor_report(&diagnose(&o), ARCH, &[], Some(prev), &|m| m.to_string());
-        assert!(!text.contains("How to go back") && !text.contains("enable --force"), "{text}");
+        assert!(
+            !text.contains("How to go back") && !text.contains("enable --force"),
+            "{text}"
+        );
         assert!(
             text.contains("Going back to the previous login screen will not help: Plasma Login Manager and SDDM both fail to start."),
             "{text}"
         );
         // Without a fallback the previous advice stays in place.
-        let text = doctor_report(&diagnose(&observed_qt_mix()), ARCH, &[], Some(prev), &|m| m.to_string());
-        assert!(text.contains("How to go back to the previous login screen:"), "{text}");
+        let text = doctor_report(&diagnose(&observed_qt_mix()), ARCH, &[], Some(prev), &|m| {
+            m.to_string()
+        });
+        assert!(
+            text.contains("How to go back to the previous login screen:"),
+            "{text}"
+        );
     }
 
     /// `rexon doctor` without a `.mo` on disk speaks with the embedded catalog.
     #[test]
     fn doctor_translates_without_mo() {
         let none = |m: &str| m.to_string();
-        assert_eq!(doctor_translate(&none, None, T_DOCTOR_FOOTER), T_DOCTOR_FOOTER);
-        assert_eq!(doctor_translate(&none, Some("en"), T_DOCTOR_FOOTER), T_DOCTOR_FOOTER);
-        assert_eq!(doctor_translate(&none, Some("xx"), T_DOCTOR_FOOTER), T_DOCTOR_FOOTER);
+        assert_eq!(
+            doctor_translate(&none, None, T_DOCTOR_FOOTER),
+            T_DOCTOR_FOOTER
+        );
+        assert_eq!(
+            doctor_translate(&none, Some("en"), T_DOCTOR_FOOTER),
+            T_DOCTOR_FOOTER
+        );
+        assert_eq!(
+            doctor_translate(&none, Some("xx"), T_DOCTOR_FOOTER),
+            T_DOCTOR_FOOTER
+        );
         if crate::system_l10n::languages().contains(&"ru") {
             let ru = doctor_translate(&none, Some("ru"), T_DOCTOR_FOOTER);
             assert_ne!(ru, T_DOCTOR_FOOTER);
-            assert_eq!(Some(ru), crate::system_l10n::translated("ru", T_DOCTOR_FOOTER));
+            assert_eq!(
+                Some(ru),
+                crate::system_l10n::translated("ru", T_DOCTOR_FOOTER)
+            );
         }
         // The translation from disk comes first.
         let disk = |m: &str| format!("[{m}]");
@@ -2555,16 +3191,33 @@ mod tests {
         calls: std::cell::RefCell<Vec<String>>,
     }
     impl SystemIo for WatchIo {
-        fn exists(&self, _: &str) -> bool { false }
-        fn is_file(&self, _: &str) -> bool { false }
-        fn is_dir(&self, _: &str) -> bool { false }
-        fn is_executable(&self, _: &str) -> bool { false }
-        fn realpath(&self, _: &str) -> Option<String> { None }
-        fn read_text(&self, path: &str) -> Option<String> {
-            self.files.iter().find(|(p, _)| p == path).map(|(_, t)| t.clone())
+        fn exists(&self, _: &str) -> bool {
+            false
         }
-        fn list_dir(&self, _: &str) -> Option<Vec<String>> { None }
-        fn which(&self, _: &str) -> bool { false }
+        fn is_file(&self, _: &str) -> bool {
+            false
+        }
+        fn is_dir(&self, _: &str) -> bool {
+            false
+        }
+        fn is_executable(&self, _: &str) -> bool {
+            false
+        }
+        fn realpath(&self, _: &str) -> Option<String> {
+            None
+        }
+        fn read_text(&self, path: &str) -> Option<String> {
+            self.files
+                .iter()
+                .find(|(p, _)| p == path)
+                .map(|(_, t)| t.clone())
+        }
+        fn list_dir(&self, _: &str) -> Option<Vec<String>> {
+            None
+        }
+        fn which(&self, _: &str) -> bool {
+            false
+        }
         fn run(&self, argv: &[String], _: Option<u64>, _: bool) -> crate::system_exec::RunOut {
             let key = argv.join(" ");
             self.calls.borrow_mut().push(key.clone());
@@ -2576,10 +3229,18 @@ mod tests {
                 stderr: String::new(),
             }
         }
-        fn env(&self, _: &str) -> String { String::new() }
-        fn which_path(&self, _: &str) -> Option<String> { None }
-        fn write_text(&self, _: &str, _: &str) -> Result<(), String> { Err("ro".into()) }
-        fn copy_file(&self, _: &str, _: &str) -> Result<(), String> { Err("ro".into()) }
+        fn env(&self, _: &str) -> String {
+            String::new()
+        }
+        fn which_path(&self, _: &str) -> Option<String> {
+            None
+        }
+        fn write_text(&self, _: &str, _: &str) -> Result<(), String> {
+            Err("ro".into())
+        }
+        fn copy_file(&self, _: &str, _: &str) -> Result<(), String> {
+            Err("ro".into())
+        }
     }
 
     /// The login screen started at second 5, now it is second 120.
@@ -2602,16 +3263,35 @@ mod tests {
     /// Sessions: (number, class, state) on seat0.
     fn watch_io(dm: &str, sessions: &[(&str, &str, &str)], journal: &[String]) -> WatchIo {
         let mut runs = vec![
-            ("systemctl is-system-running".to_string(), "running\n".to_string()),
-            ("systemctl show display-manager.service".to_string(), dm_show(dm, "active")),
+            (
+                "systemctl is-system-running".to_string(),
+                "running\n".to_string(),
+            ),
+            (
+                "systemctl show display-manager.service".to_string(),
+                dm_show(dm, "active"),
+            ),
         ];
-        let list: Vec<serde_json::Value> = sessions.iter().map(|(id, _, _)| serde_json::json!({ "session": id, "seat": "seat0" })).collect();
-        runs.push(("loginctl list-sessions".into(), serde_json::Value::Array(list).to_string()));
+        let list: Vec<serde_json::Value> = sessions
+            .iter()
+            .map(|(id, _, _)| serde_json::json!({ "session": id, "seat": "seat0" }))
+            .collect();
+        runs.push((
+            "loginctl list-sessions".into(),
+            serde_json::Value::Array(list).to_string(),
+        ));
         for (id, class, state) in sessions {
-            runs.push((format!("loginctl show-session {id} "), format!("Id={id}\nSeat=seat0\nClass={class}\nState={state}\n")));
+            runs.push((
+                format!("loginctl show-session {id} "),
+                format!("Id={id}\nSeat=seat0\nClass={class}\nState={state}\n"),
+            ));
         }
         runs.push((format!("journalctl -b -u {dm} "), journal.join("\n")));
-        WatchIo { runs, files: vec![("/proc/uptime".into(), "120.50 300.00\n".into())], calls: Default::default() }
+        WatchIo {
+            runs,
+            files: vec![("/proc/uptime".into(), "120.50 300.00\n".into())],
+            calls: Default::default(),
+        }
     }
 
     fn greeter_crash_journal() -> Vec<String> {
@@ -2632,33 +3312,74 @@ mod tests {
         assert_eq!(f.uptime_us, Some(120_500_000));
         assert_eq!(decide_greeter(&f), Verdict::Rescue, "{f:?}");
         // The loader line is clearer than the code: it is the evidence too.
-        assert!(f.evidence.as_deref().unwrap().contains("symbol lookup error"), "{f:?}");
+        assert!(
+            f.evidence
+                .as_deref()
+                .unwrap()
+                .contains("symbol lookup error"),
+            "{f:?}"
+        );
         // Died by a signal, without a loader line.
-        let io = watch_io("sddm.service", &[], &[jm(7_000_000, "sddm", "Auth: sddm-helper exited with 11")]);
+        let io = watch_io(
+            "sddm.service",
+            &[],
+            &[jm(7_000_000, "sddm", "Auth: sddm-helper exited with 11")],
+        );
         let f = watch_facts(&io, None);
-        assert_eq!(f.evidence.as_deref(), Some("Auth: sddm-helper exited with 11"));
+        assert_eq!(
+            f.evidence.as_deref(),
+            Some("Auth: sddm-helper exited with 11")
+        );
         assert_eq!(decide_greeter(&f), Verdict::Rescue);
     }
 
     #[test]
     fn greeter_present_means_nothing_to_do() {
-        let io = watch_io("sddm.service", &[("c1", "greeter", "online")], &greeter_crash_journal());
+        let io = watch_io(
+            "sddm.service",
+            &[("c1", "greeter", "online")],
+            &greeter_crash_journal(),
+        );
         let f = watch_facts(&io, None);
         assert!(matches!(decide_greeter(&f), Verdict::Skip(_)), "{f:?}");
         // Did not get to the journal: the decision is clear from the sessions.
-        assert!(!io.calls.borrow().iter().any(|c| c.starts_with("journalctl")));
+        assert!(!io
+            .calls
+            .borrow()
+            .iter()
+            .any(|c| c.starts_with("journalctl")));
     }
 
     #[test]
     fn logged_in_person_means_nothing_to_do() {
-        for (class, state) in [("user", "active"), ("user", "online"), ("user-early", "active"), ("lock-screen", "online")] {
-            let io = watch_io("sddm.service", &[("2", class, state)], &greeter_crash_journal());
+        for (class, state) in [
+            ("user", "active"),
+            ("user", "online"),
+            ("user-early", "active"),
+            ("lock-screen", "online"),
+        ] {
+            let io = watch_io(
+                "sddm.service",
+                &[("2", class, state)],
+                &greeter_crash_journal(),
+            );
             let f = watch_facts(&io, None);
-            assert!(matches!(decide_greeter(&f), Verdict::Skip(_)), "{class}/{state}");
+            assert!(
+                matches!(decide_greeter(&f), Verdict::Skip(_)),
+                "{class}/{state}"
+            );
         }
         // A session without a seat (ssh) does not mean a person at the screen.
-        let mut f = watch_facts(&watch_io("sddm.service", &[], &greeter_crash_journal()), None);
-        f.sessions.push(SessionInfo { id: "5".into(), seat: String::new(), class: "user".into(), state: "active".into() });
+        let mut f = watch_facts(
+            &watch_io("sddm.service", &[], &greeter_crash_journal()),
+            None,
+        );
+        f.sessions.push(SessionInfo {
+            id: "5".into(),
+            seat: String::new(),
+            class: "user".into(),
+            state: "active".into(),
+        });
         assert_eq!(decide_greeter(&f), Verdict::Rescue);
     }
 
@@ -2679,11 +3400,17 @@ mod tests {
         assert!(f.evidence.as_deref().unwrap().contains("libQt6Quick.so.6"));
         // Just logged out, the greeter is not up yet: a successful exit is not evidence.
         let io = watch_io("sddm.service", &[("2", "user", "closing")], &journal[..3]);
-        assert!(matches!(decide_greeter(&watch_facts(&io, None)), Verdict::Skip(_)));
+        assert!(matches!(
+            decide_greeter(&watch_facts(&io, None)),
+            Verdict::Skip(_)
+        ));
         // The person's session ended with an error, and the greeter came up.
         let journal = vec![jm(90_000_000, "sddm", "Auth: sddm-helper exited with 1")];
         let io = watch_io("sddm.service", &[("c3", "greeter", "online")], &journal);
-        assert!(matches!(decide_greeter(&watch_facts(&io, None)), Verdict::Skip(_)));
+        assert!(matches!(
+            decide_greeter(&watch_facts(&io, None)),
+            Verdict::Skip(_)
+        ));
     }
 
     #[test]
@@ -2715,9 +3442,15 @@ mod tests {
         assert!(!io.calls.borrow().iter().any(|c| c.starts_with("loginctl")));
         // A crash before the current start of the login screen does not count.
         let old = vec![jm(1_000_000, "sddm", "Auth: sddm-helper exited with 127")];
-        assert!(matches!(decide_greeter(&watch_facts(&watch_io("sddm.service", &[], &old), None)), Verdict::Skip(_)));
+        assert!(matches!(
+            decide_greeter(&watch_facts(&watch_io("sddm.service", &[], &old), None)),
+            Verdict::Skip(_)
+        ));
         // No evidence at all.
-        assert!(matches!(decide_greeter(&watch_facts(&watch_io("sddm.service", &[], &[]), None)), Verdict::Skip(_)));
+        assert!(matches!(
+            decide_greeter(&watch_facts(&watch_io("sddm.service", &[], &[]), None)),
+            Verdict::Skip(_)
+        ));
     }
 
     /// Plasma Login Manager: the login window is a user service of plasmalogin;
@@ -2734,13 +3467,39 @@ mod tests {
         assert_eq!(decide_greeter(&f), Verdict::Rescue);
         // Alive: nothing.
         let mut io = watch_io("plasmalogin.service", &[("c1", "greeter", "online")], &[]);
-        io.runs.push(("systemctl --user -M plasmalogin@ show".into(), "Id=plasma-login.service\nActiveState=active\n".into()));
-        assert!(matches!(decide_greeter(&watch_facts(&io, None)), Verdict::Skip(_)));
+        io.runs.push((
+            "systemctl --user -M plasmalogin@ show".into(),
+            "Id=plasma-login.service\nActiveState=active\n".into(),
+        ));
+        assert!(matches!(
+            decide_greeter(&watch_facts(&io, None)),
+            Verdict::Skip(_)
+        ));
         // The greeter program itself did not start, as with SDDM.
-        let j = vec![jm(7_000_000, "plasmalogin", "Auth: plasmalogin-helper exited with 127")];
-        assert_eq!(decide_greeter(&watch_facts(&watch_io("plasmalogin.service", &[], &j), None)), Verdict::Rescue);
-        let files: Vec<String> = vec!["/usr/bin/plasmalogin".into(), "/usr/bin/startplasma-login-wayland".into(), "/usr/lib/plasma-login-greeter".into()];
-        assert_eq!(greeter_programs("plasmalogin", &files), vec!["/usr/bin/startplasma-login-wayland", "/usr/lib/plasma-login-greeter"]);
+        let j = vec![jm(
+            7_000_000,
+            "plasmalogin",
+            "Auth: plasmalogin-helper exited with 127",
+        )];
+        assert_eq!(
+            decide_greeter(&watch_facts(
+                &watch_io("plasmalogin.service", &[], &j),
+                None
+            )),
+            Verdict::Rescue
+        );
+        let files: Vec<String> = vec![
+            "/usr/bin/plasmalogin".into(),
+            "/usr/bin/startplasma-login-wayland".into(),
+            "/usr/lib/plasma-login-greeter".into(),
+        ];
+        assert_eq!(
+            greeter_programs("plasmalogin", &files),
+            vec![
+                "/usr/bin/startplasma-login-wayland",
+                "/usr/lib/plasma-login-greeter"
+            ]
+        );
         assert!(greeter_programs("sddm", &files).is_empty());
     }
 
@@ -2757,14 +3516,27 @@ mod tests {
         let f = watch_facts(&io, None);
         assert_eq!(f.greeter_units_failed, vec!["treeland.service"]);
         assert_eq!(decide_greeter(&f), Verdict::Rescue);
-        assert!(!io.calls.borrow().iter().any(|c| c.starts_with("journalctl")));
+        assert!(!io
+            .calls
+            .borrow()
+            .iter()
+            .any(|c| c.starts_with("journalctl")));
         // Treeland is alive: nothing, even without a greeter session.
         let mut io = watch_io("ddm.service", &[], &[]);
-        io.runs.push(("systemctl show treeland.service".into(), "Id=treeland.service\nActiveState=active\n".into()));
-        assert!(matches!(decide_greeter(&watch_facts(&io, None)), Verdict::Skip(_)));
+        io.runs.push((
+            "systemctl show treeland.service".into(),
+            "Id=treeland.service\nActiveState=active\n".into(),
+        ));
+        assert!(matches!(
+            decide_greeter(&watch_facts(&io, None)),
+            Verdict::Skip(_)
+        ));
         // A person is in a session: nothing, Treeland is not asked.
         let io = watch_io("ddm.service", &[("2", "user", "active")], &[]);
-        assert!(matches!(decide_greeter(&watch_facts(&io, None)), Verdict::Skip(_)));
+        assert!(matches!(
+            decide_greeter(&watch_facts(&io, None)),
+            Verdict::Skip(_)
+        ));
         assert!(!io.calls.borrow().iter().any(|c| c.contains("treeland")));
         // ddm.service has the rescue drop-in (it is in the login screen table).
         assert!(dropin_units().contains(&"ddm.service".to_string()));
@@ -2772,46 +3544,95 @@ mod tests {
 
     #[test]
     fn watch_parsers() {
-        assert_eq!(helper_exit_code("Auth: sddm-helper exited with 127"), Some(127));
-        assert_eq!(helper_exit_code("[08:05:12.1] (WW) DAEMON: Auth: sddm-helper exited with -1 x"), Some(-1));
-        assert_eq!(helper_exit_code("Auth: sddm-helper exited successfully"), Some(0));
+        assert_eq!(
+            helper_exit_code("Auth: sddm-helper exited with 127"),
+            Some(127)
+        );
+        assert_eq!(
+            helper_exit_code("[08:05:12.1] (WW) DAEMON: Auth: sddm-helper exited with -1 x"),
+            Some(-1)
+        );
+        assert_eq!(
+            helper_exit_code("Auth: sddm-helper exited successfully"),
+            Some(0)
+        );
         assert_eq!(helper_exit_code("Greeter stopped."), None);
-        let crashed = [JournalEntry { message: "Auth: sddm-helper (--socket x) crashed (exit code 1)".into(), ..Default::default() }];
+        let crashed = [JournalEntry {
+            message: "Auth: sddm-helper (--socket x) crashed (exit code 1)".into(),
+            ..Default::default()
+        }];
         assert!(greeter_crash_evidence(&crashed, None).is_some());
         // SteamOS: no weston → fallback to x11-user; the helper exits with 0, while
         // the login window closed on its own (SteamOS 3.9.5 VM journal).
         let x11user = |tail: &[&str]| -> Vec<JournalEntry> {
-            ["Greeter starting...", "Auth: sddm-helper exited with 4", "Greeter stopped. SDDM::Auth::HELPER_DISPLAYSERVER_ERROR",
-             "Failed to launch the display server, falling back to DisplayServer=x11-user", "Greeter starting...",
-             "Greeter session started successfully"]
-                .iter()
-                .chain(tail)
-                .map(|m| JournalEntry { message: m.to_string(), ..Default::default() })
-                .collect()
+            [
+                "Greeter starting...",
+                "Auth: sddm-helper exited with 4",
+                "Greeter stopped. SDDM::Auth::HELPER_DISPLAYSERVER_ERROR",
+                "Failed to launch the display server, falling back to DisplayServer=x11-user",
+                "Greeter starting...",
+                "Greeter session started successfully",
+            ]
+            .iter()
+            .chain(tail)
+            .map(|m| JournalEntry {
+                message: m.to_string(),
+                ..Default::default()
+            })
+            .collect()
         };
-        let died = x11user(&["Auth: sddm-helper exited successfully", "Greeter stopped. SDDM::Auth::HELPER_SUCCESS"]);
-        assert_eq!(greeter_crash_evidence(&died, None).as_deref(), Some("Greeter stopped. SDDM::Auth::HELPER_SUCCESS"));
+        let died = x11user(&[
+            "Auth: sddm-helper exited successfully",
+            "Greeter stopped. SDDM::Auth::HELPER_SUCCESS",
+        ]);
+        assert_eq!(
+            greeter_crash_evidence(&died, None).as_deref(),
+            Some("Greeter stopped. SDDM::Auth::HELPER_SUCCESS")
+        );
         // A person logged in: SDDM stops the login window itself, not evidence.
-        let login = x11user(&["Greeter stopping...", "Auth: sddm-helper exited successfully", "Greeter stopped. SDDM::Auth::HELPER_SUCCESS"]);
+        let login = x11user(&[
+            "Greeter stopping...",
+            "Auth: sddm-helper exited successfully",
+            "Greeter stopped. SDDM::Auth::HELPER_SUCCESS",
+        ]);
         assert_eq!(greeter_crash_evidence(&login, None), None);
         // The login window crashed, but SDDM brought up a new one: the earlier one does not count.
-        let again = x11user(&["Auth: sddm-helper exited successfully", "Greeter stopped. SDDM::Auth::HELPER_SUCCESS", "Greeter starting..."]);
+        let again = x11user(&[
+            "Auth: sddm-helper exited successfully",
+            "Greeter stopped. SDDM::Auth::HELPER_SUCCESS",
+            "Greeter starting...",
+        ]);
         assert_eq!(greeter_crash_evidence(&again, None), None);
-        assert_eq!(parse_session_ids("[{\"session\":\"2\"},{\"session\":\"c1\"}]"), vec!["2", "c1"]);
-        assert_eq!(parse_session_ids("     2 1000 alex seat0 tty2\n    c1  967 sddm seat0 tty1\n"), vec!["2", "c1"]);
+        assert_eq!(
+            parse_session_ids("[{\"session\":\"2\"},{\"session\":\"c1\"}]"),
+            vec!["2", "c1"]
+        );
+        assert_eq!(
+            parse_session_ids("     2 1000 alex seat0 tty2\n    c1  967 sddm seat0 tty1\n"),
+            vec!["2", "c1"]
+        );
         assert!(parse_session_ids("[]").is_empty());
         assert_eq!(parse_uptime_us("1.5 3.0"), Some(1_500_000));
         assert_eq!(parse_uptime_us(""), None);
         assert_eq!(parse_active_vt("tty1\n"), Some(1));
         assert_eq!(parse_active_vt(""), None);
         assert_eq!(stamp_text("sddm.service", true), "sddm.service greeter\n");
-        assert!(stamp_says_greeter(Some("sddm.service greeter\n"), "sddm.service"));
-        assert!(!stamp_says_greeter(Some("sddm.service failed\n"), "sddm.service"));
+        assert!(stamp_says_greeter(
+            Some("sddm.service greeter\n"),
+            "sddm.service"
+        ));
+        assert!(!stamp_says_greeter(
+            Some("sddm.service failed\n"),
+            "sddm.service"
+        ));
         assert!(!stamp_says_greeter(Some("sddm.service\n"), "sddm.service"));
         assert!(!stamp_says_greeter(None, "sddm.service"));
         let s = parse_show(&dm_show("sddm.service", "active"));
         assert_eq!(s.conflicts, vec!["getty@tty1.service", "shutdown.target"]);
-        assert_eq!(parse_show("ActiveEnterTimestampMonotonic=0\n").active_since_us, None);
+        assert_eq!(
+            parse_show("ActiveEnterTimestampMonotonic=0\n").active_since_us,
+            None
+        );
     }
 
     /// The login screen is alive: `getty@` of its console would stop it (`Conflicts=`),
@@ -2837,10 +3658,18 @@ mod tests {
         o.greeter_gone = true;
         let d = diagnose(&o);
         let text = console_message(&d, None);
-        assert!(text.starts_with("Rexon: the login screen SDDM is running, but its login window has closed"), "{text}");
+        assert!(
+            text.starts_with(
+                "Rexon: the login screen SDDM is running, but its login window has closed"
+            ),
+            "{text}"
+        );
         let doctor = doctor_report(&d, ARCH, &[], None, &|m| m.to_string());
         assert!(doctor.starts_with("The login screen SDDM is running (active/running), but its login window has closed."), "{doctor}");
-        assert!(doctor.contains("Likely cause:") && doctor.contains("sudo reboot"), "{doctor}");
+        assert!(
+            doctor.contains("Likely cause:") && doctor.contains("sudo reboot"),
+            "{doctor}"
+        );
     }
 
     #[test]
@@ -2857,7 +3686,12 @@ mod tests {
         assert!(!timer.contains("[Install]"));
         let files = unit_files(UNIT_DIR_PACKAGE, RESCUE_BIN_PACKAGE);
         for name in [WATCH_SERVICE, WATCH_TIMER] {
-            assert!(files.iter().any(|(p, _)| *p == format!("{UNIT_DIR_PACKAGE}/{name}")), "{name}");
+            assert!(
+                files
+                    .iter()
+                    .any(|(p, _)| *p == format!("{UNIT_DIR_PACKAGE}/{name}")),
+                "{name}"
+            );
         }
     }
 }

@@ -123,8 +123,7 @@ pub const MIN_DESKTOP_WIDTH: i64 = 1024;
 pub const MIN_DESKTOP_HEIGHT: i64 = 768;
 
 /// Real-ESRGAN auto-download URL (`_ESRGAN_URL`) — for the executor.
-pub const ESRGAN_URL: &str =
-    "https://github.com/xinntao/Real-ESRGAN/releases/download/\
+pub const ESRGAN_URL: &str = "https://github.com/xinntao/Real-ESRGAN/releases/download/\
      v0.2.5.0/realesrgan-ncnn-vulkan-20220424-ubuntu.zip";
 
 /// Auto-probe order of strategies with `method="auto"`.
@@ -378,13 +377,7 @@ fn upscale_waifu2x(io: &mut dyn UpIo, src: &str, dest: &str, scale: i64) -> Stri
 
 /// `_upscale_center_blur`: the center on a blurred enlarged background (target tw×th).
 /// `scale` is not used (the original's quirk kept).
-fn upscale_center_blur(
-    io: &mut dyn UpIo,
-    src: &str,
-    dest: &str,
-    tw: i64,
-    th: i64,
-) -> String {
+fn upscale_center_blur(io: &mut dyn UpIo, src: &str, dest: &str, tw: i64, th: i64) -> String {
     let r = io.run(
         vec![
             "convert".into(),
@@ -487,11 +480,7 @@ pub fn upscale(
 
 /// `process_wallpapers_in_dir`: upscale small wallpapers in a folder in place.
 /// Returns the number processed. The original's `auto` parameter is omitted (dead).
-pub fn process_wallpapers_in_dir(
-    io: &mut dyn UpIo,
-    data_dir: &str,
-    local_exe: &str,
-) -> i64 {
+pub fn process_wallpapers_in_dir(io: &mut dyn UpIo, data_dir: &str, local_exe: &str) -> i64 {
     let mut processed = 0i64;
     for f in io.listdir(data_dir) {
         let ext = splitext(&f).1.to_lowercase();

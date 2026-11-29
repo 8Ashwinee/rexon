@@ -231,9 +231,7 @@ fn replace_url_with_target(input: &str) -> String {
         };
         // A quote around the address is an optional pair (as in the original).
         let target = match raw.chars().next() {
-            Some(q @ ('"' | '\'')) if raw.len() >= 2 && raw.ends_with(q) => {
-                &raw[1..raw.len() - 1]
-            }
+            Some(q @ ('"' | '\'')) if raw.len() >= 2 && raw.ends_with(q) => &raw[1..raw.len() - 1],
             _ => raw,
         };
         out.push_str(&input[cursor..start]);
@@ -260,8 +258,7 @@ pub(crate) fn autolink(input: &str) -> String {
     let mut i = 0usize;
     while i < input.len() {
         if bytes[i] == b'<' {
-            let anchor = find_ci(input, "<a ", i) == Some(i)
-                || find_ci(input, "<a>", i) == Some(i);
+            let anchor = find_ci(input, "<a ", i) == Some(i) || find_ci(input, "<a>", i) == Some(i);
             let tag_end = match input[i..].find('>') {
                 Some(rel) => i + rel + 1,
                 None => input.len(),
@@ -277,8 +274,8 @@ pub(crate) fn autolink(input: &str) -> String {
             }
             continue;
         }
-        let is_url = find_ci(input, "http://", i) == Some(i)
-            || find_ci(input, "https://", i) == Some(i);
+        let is_url =
+            find_ci(input, "http://", i) == Some(i) || find_ci(input, "https://", i) == Some(i);
         if is_url {
             let mut end = i;
             while let Some(ch) = input[end..].chars().next() {
@@ -423,7 +420,10 @@ fn restore_noparse(input: &str, stash: &[String]) -> String {
         let token = &rest[..rel];
         let after = start + 1 + rel + 1;
         out.push_str(&input[cursor..start]);
-        if let Some(idx) = token.strip_prefix("NP").and_then(|d| d.parse::<usize>().ok()) {
+        if let Some(idx) = token
+            .strip_prefix("NP")
+            .and_then(|d| d.parse::<usize>().ok())
+        {
             if let Some(body) = stash.get(idx) {
                 out.push_str(&escape_html(body));
             }
@@ -460,7 +460,11 @@ pub fn color_from_wire(s: &str) -> [f64; 4] {
     if nums.len() < 3 {
         return [0.0, 0.0, 0.0, 1.0];
     }
-    let a = if nums.len() >= 4 { clamp01(nums[3]) } else { 1.0 };
+    let a = if nums.len() >= 4 {
+        clamp01(nums[3])
+    } else {
+        1.0
+    };
     [clamp01(nums[0]), clamp01(nums[1]), clamp01(nums[2]), a]
 }
 
@@ -511,12 +515,24 @@ mod external_link_tests {
 
     #[test]
     fn only_web_pages_with_a_host() {
-        for link in ["https://example.org", " http://example.org/a?b#c ", "HTTPS://user@host:8080/x",
-                     "http://[::1]/"] {
+        for link in [
+            "https://example.org",
+            " http://example.org/a?b#c ",
+            "HTTPS://user@host:8080/x",
+            "http://[::1]/",
+        ] {
             assert!(ok(link), "{link}");
         }
-        for link in ["file:///etc/passwd", "javascript:alert(1)", "steam://run/1", "https:///nohost",
-                     "mailto:a@b.c", "", "example.org", "https://exa mple.org"] {
+        for link in [
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "steam://run/1",
+            "https:///nohost",
+            "mailto:a@b.c",
+            "",
+            "example.org",
+            "https://exa mple.org",
+        ] {
             assert!(!ok(link), "{link}");
         }
     }
@@ -569,4 +585,64 @@ mod version_order_tests {
         assert_eq!(order("", "0.6.3"), 0);
         assert_eq!(order("unknown", "0.6.3"), 0);
     }
+}
+
+// ── Who made the tab: waywallen built into Rexon ───────────────────────────
+//
+// A Rexon addition, waywallen has no such member. The Wallpaper Engine tab is
+// the vendored waywallen interface, and it says «waywallen», «hypengw» and
+// «Donate» as if it were a program of its own. A person reads that as «part of
+// Rexon» and «Donate supports the author of Rexon». These labels keep the
+// waywallen name and its author and add the honest context — in OUR QML only,
+// the vendored markup is not touched: the rail of `qml_ui/PageHost.qml` (the
+// line under the logo, the «About waywallen» item) and the frame around the
+// vendor «About» page, `qml_ui/AboutWaywallenPage.qml`. They reach QML as
+// `W.App` properties, so they are translated by the Rexon catalogue
+// (`po/*.po`), not by the vendored `.ts`.
+
+/// The label texts (msgids) — one place for both the current language and a
+/// given one. `n_` marks them for the catalog extraction.
+const HOST_BADGE: &str = crate::i18n::n_("built into Rexon");
+const HOST_ABOUT_NOTE: &str = crate::i18n::n_(
+    "This Rexon tab is built on waywallen, a live wallpaper manager by hypengw. \
+     Updates, bug reports and support for waywallen come from its author.",
+);
+const REXON_ISSUES_LABEL: &str = crate::i18n::n_("Report a Rexon bug");
+
+/// Small line under the waywallen logo in the tab rail and on «About».
+pub fn host_badge() -> String {
+    crate::i18n::tr(HOST_BADGE)
+}
+
+/// Line at the top of the «About waywallen» page.
+pub fn host_about_note() -> String {
+    crate::i18n::tr(HOST_ABOUT_NOTE)
+}
+
+/// Label of the «report a Rexon bug» button on the «About waywallen» page.
+pub fn rexon_issues_label() -> String {
+    crate::i18n::tr(REXON_ISSUES_LABEL)
+}
+
+/// The three labels above in the language the tab's own setting gives
+/// (`ui_language`: a code or `"system"`): the tab switches its language without
+/// a restart, and these labels must switch with it
+/// ([`crate::i18n::tr_in_setting`]).
+pub fn host_labels_in(setting: &str) -> [String; 3] {
+    let s = Some(setting);
+    [
+        crate::i18n::tr_in_setting(s, HOST_BADGE),
+        crate::i18n::tr_in_setting(s, HOST_ABOUT_NOTE),
+        crate::i18n::tr_in_setting(s, REXON_ISSUES_LABEL),
+    ]
+}
+
+/// Where that button leads: the product tracker
+/// ([`crate::qt_app::ISSUE_TRACKER_URL`], the same one as the crash window's
+/// «Report a Problem»). Empty — no tracker is set, and the page shows no
+/// button: sending a person nowhere is worse than no button (rule #13).
+pub fn rexon_issues_url() -> String {
+    crate::qt_app::issue_tracker_url(crate::qt_app::ISSUE_TRACKER_URL)
+        .unwrap_or_default()
+        .to_string()
 }

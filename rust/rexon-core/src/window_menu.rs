@@ -182,8 +182,11 @@ pub fn log_copied_text() -> String {
 
 /// Where the log lies and how to enable the verbose one.
 pub fn log_location_text(path: &str) -> String {
-    // TRANSLATORS: %1 is the path of the log file; REXON_LOG=debug is an environment variable, keep it as is.
-    trf("Log: %1 (detailed: start Rexon with REXON_LOG=debug)", &[&path])
+    trf(
+        // TRANSLATORS: %1 is the path of the log file; REXON_LOG=debug is an environment variable, keep it as is.
+        "Log: %1 (detailed: start Rexon with REXON_LOG=debug)",
+        &[&path],
+    )
 }
 
 /// How much of the log tail to copy: this much can be read by eye in a message
@@ -213,12 +216,16 @@ pub fn about_html() -> String {
          <p style='color:#888;font-size:11px'>{attribution}</p>",
         version = version_string(),
         tagline = tr("Desktop environment manager for Linux"),
-        features = tr("Install, remove and configure desktop environments, themes, icons, \
+        features = tr(
+            "Install, remove and configure desktop environments, themes, icons, \
              cursors, fonts, wallpapers (including Wallpaper&nbsp;Engine), the login \
              screen and boot splash (SDDM/Plymouth), widgets and extensions — all in \
-             one place."),
-        support = tr("<b>Supported:</b> KDE, GNOME, Cinnamon, XFCE, MATE, Budgie, \
-             Pantheon, Deepin, LXQt, COSMIC, Wayfire, Hyprland, sway, niri, River"),
+             one place."
+        ),
+        support = tr(
+            "<b>Supported:</b> KDE, GNOME, Cinnamon, XFCE, MATE, Budgie, \
+             Pantheon, Deepin, LXQt, COSMIC, Wayfire, Hyprland, sway, niri, River"
+        ),
         copyright = tr("© 2026 Wehrwolfmann · Apache License 2.0"),
         // TRANSLATORS: license attribution required by the LGPL; keep the
         // library names and license identifiers exactly as they are.
@@ -261,9 +268,11 @@ pub struct ThirdPartyComponent {
 pub const THIRD_PARTY: &[ThirdPartyComponent] = &[
     ThirdPartyComponent {
         name: "waywallen",
-        // TRANSLATORS: what this third-party program does in Rexon ("About Rexon" → credits).
-        purpose: n_("The live wallpaper engine: it plays wallpapers on your desktop. \
-                     The Live wallpapers page is built on its interface."),
+        purpose: n_(
+            // TRANSLATORS: what this third-party program does in Rexon ("About Rexon" → credits).
+            "The live wallpaper engine: it plays wallpapers on your desktop. \
+                     The Live wallpapers page is built on its interface.",
+        ),
         license: "MIT",
         url: "https://github.com/hypengw/waywallen",
         notice_heading: "waywallen\n",
@@ -312,17 +321,21 @@ pub const THIRD_PARTY: &[ThirdPartyComponent] = &[
     },
     ThirdPartyComponent {
         name: "Mozilla Translations",
-        // TRANSLATORS: what this third-party program does in Rexon ("About Rexon" → credits).
-        purpose: n_("The language model that translates descriptions — the same kind Firefox uses."),
+        purpose: n_(
+            // TRANSLATORS: what this third-party program does in Rexon ("About Rexon" → credits).
+            "The language model that translates descriptions — the same kind Firefox uses.",
+        ),
         license: "MPL-2.0",
         url: "https://github.com/mozilla/translations",
         notice_heading: "Firefox en→ru translation model ",
     },
     ThirdPartyComponent {
         name: "fxtranslate",
-        // TRANSLATORS: what this third-party program does in Rexon ("About Rexon" → credits).
-        purpose: n_("Translates English descriptions of themes and wallpapers right on \
-                     your computer, without sending them anywhere."),
+        purpose: n_(
+            // TRANSLATORS: what this third-party program does in Rexon ("About Rexon" → credits).
+            "Translates English descriptions of themes and wallpapers right on \
+                     your computer, without sending them anywhere.",
+        ),
         license: "MPL-2.0",
         url: "https://crates.io/crates/fxtranslate",
         notice_heading: "fxtranslate ",
@@ -349,9 +362,11 @@ pub fn about_credits_html() -> String {
          <p style='color:#888;font-size:11px'>{full}</p>",
         // TRANSLATORS: heading of the credits section in "About Rexon": the free programs Rexon is built on.
         heading = tr("Thanks"),
-        // TRANSLATORS: intro of the credits section in "About Rexon".
-        intro = tr("Live wallpapers and some other parts of Rexon are built on these \
-             free programs. Thank you to their authors! Each program keeps its own license."),
+        intro = tr(
+            // TRANSLATORS: intro of the credits section in "About Rexon".
+            "Live wallpapers and some other parts of Rexon are built on these \
+             free programs. Thank you to their authors! Each program keeps its own license."
+        ),
         disclaimer = not_affiliated_text(),
         full = credits_full_list_text(),
     )
@@ -363,9 +378,11 @@ pub fn about_credits_html() -> String {
 /// is verbatim the same as in the README (the Credits section) — the check is held by
 /// `tests/window_menu_parity.rs`.
 pub fn not_affiliated_text() -> String {
-    // TRANSLATORS: legal notice under the credits in "About Rexon"; keep the names Rexon, Wallpaper Engine and Valve as they are.
-    tr("Rexon is not affiliated with, endorsed by or sponsored by Wallpaper Engine, \
-        its developers, or Valve.")
+    tr(
+        // TRANSLATORS: legal notice under the credits in "About Rexon"; keep the names Rexon, Wallpaper Engine and Valve as they are.
+        "Rexon is not affiliated with, endorsed by or sponsored by Wallpaper Engine, \
+        its developers, or Valve.",
+    )
 }
 
 /// One credits line, rich text: the name as a link, what it does, the license.
@@ -383,9 +400,11 @@ pub fn credit_html(c: &ThirdPartyComponent) -> String {
 
 /// Where to look for the full list and the license texts.
 pub fn credits_full_list_text() -> String {
-    // TRANSLATORS: last line of the credits in "About Rexon"; NOTICE is a file name, keep it as is.
-    tr("The full list of components and the license texts are in the NOTICE \
-        file that comes with Rexon.")
+    tr(
+        // TRANSLATORS: last line of the credits in "About Rexon"; NOTICE is a file name, keep it as is.
+        "The full list of components and the license texts are in the NOTICE \
+        file that comes with Rexon.",
+    )
 }
 
 /// The whole body of the «About» window: the about text and the credits under it. The about text
@@ -411,11 +430,7 @@ pub const RECOVER_FALLBACK_TARGET: &str = "Breeze Dark (fallback)";
 /// ([`crate::utils::expand_user`]): with a non-standard `$XDG_CONFIG_HOME`
 /// a hard-coded `~/.config` would read the wrong file, and the dialog would name the wrong theme.
 pub fn recover_backup_path(home: &str, xdg_config_home: Option<&str>) -> String {
-    crate::utils::expand_user(
-        &format!("~/{RECOVER_BACKUP_REL}"),
-        home,
-        xdg_config_home,
-    )
+    crate::utils::expand_user(&format!("~/{RECOVER_BACKUP_REL}"), home, xdg_config_home)
 }
 
 /// Which theme will be applied: the saved one or the fallback.
@@ -478,8 +493,7 @@ pub fn recover_argv(own_exe: Option<&str>) -> Vec<String> {
     let own = own_exe
         .map(|p| p.strip_suffix(DELETED_EXE_SUFFIX).unwrap_or(p))
         .filter(|p| {
-            std::path::Path::new(p).file_name().and_then(|n| n.to_str())
-                == Some(MAIN_WINDOW_BIN)
+            std::path::Path::new(p).file_name().and_then(|n| n.to_str()) == Some(MAIN_WINDOW_BIN)
         });
     vec![
         own.unwrap_or(RECOVER_FALLBACK_BIN).to_string(),
@@ -530,7 +544,12 @@ pub fn forks_title() -> String {
 pub fn forks_text(forks: &[String]) -> String {
     let list = forks
         .iter()
-        .map(|f| format!("&bull; <code>{}</code>", crate::ui_base::escape_dialog_text(f)))
+        .map(|f| {
+            format!(
+                "&bull; <code>{}</code>",
+                crate::ui_base::escape_dialog_text(f)
+            )
+        })
         .collect::<Vec<_>>()
         .join("<br>");
     // TRANSLATORS: rich text; %1 is the list of package names.
@@ -654,7 +673,12 @@ pub fn forks_prompt(forks: &[String]) -> Option<ForksPrompt> {
     if forks.is_empty() {
         return None;
     }
-    let button = |id, label, role, default| ForksButton { id, label, role, default };
+    let button = |id, label, role, default| ForksButton {
+        id,
+        label,
+        role,
+        default,
+    };
     Some(ForksPrompt {
         title: forks_title(),
         text: forks_text(forks),
@@ -812,8 +836,10 @@ pub fn uninstall_files_text(files: &[String]) -> String {
 
 /// What is removed with either choice — the first line under the list.
 pub fn uninstall_always_line() -> String {
-    tr("Whichever you choose, the program itself (listed above) and Rexon's \
-        temporary files are removed.")
+    tr(
+        "Whichever you choose, the program itself (listed above) and Rexon's \
+        temporary files are removed.",
+    )
 }
 
 /// What «Remove Everything» adds. The button is named verbatim — its label
@@ -859,11 +885,13 @@ pub fn uninstall_keep_hint() -> String {
 /// wants Rexon gone "completely" would find its files left behind and could
 /// delete them — and get back the problems they prevent.
 pub fn uninstall_kept_fixes_line() -> String {
-    tr("Whichever you choose, a few small Rexon fixes stay in place, because they \
+    tr(
+        "Whichever you choose, a few small Rexon fixes stay in place, because they \
         keep your desktops from getting in each other's way: for example, they stop \
         one desktop's programs (such as the fcitx5 keyboard helper) from starting in \
         all the others, and they make labwc use its own file chooser. They don't need \
-        Rexon to work. If you delete them, those problems come back:")
+        Rexon to work. If you delete them, those problems come back:",
+    )
 }
 
 /// Title of the details: where the person's data lies.
@@ -885,7 +913,11 @@ pub fn uninstall_data_full_mark() -> String {
 pub fn uninstall_data_paths_text(data: &[(UserDataKind, String)]) -> String {
     let mut lines = Vec::new();
     for kind in UserDataKind::ALL {
-        let paths: Vec<&String> = data.iter().filter(|(k, _)| *k == kind).map(|(_, p)| p).collect();
+        let paths: Vec<&String> = data
+            .iter()
+            .filter(|(k, _)| *k == kind)
+            .map(|(_, p)| p)
+            .collect();
         if paths.is_empty() {
             continue;
         }
@@ -902,7 +934,11 @@ pub fn uninstall_data_paths_text(data: &[(UserDataKind, String)]) -> String {
 
 /// The explanation under the first line: the program's list, what each
 /// choice removes in words for a human, and the data paths — as details at the end.
-pub fn uninstall_informative(files: &[String], data: &[(UserDataKind, String)], kept_fixes: &[String]) -> String {
+pub fn uninstall_informative(
+    files: &[String],
+    data: &[(UserDataKind, String)],
+    kept_fixes: &[String],
+) -> String {
     // Inside <pre> a line break stays a line break: the shared
     // escaper turns it into <br>, and a literal «<br>» from a path it has
     // already turned into &lt;br&gt;, so the reverse replacement touches only ours.
@@ -919,8 +955,16 @@ pub fn uninstall_informative(files: &[String], data: &[(UserDataKind, String)], 
         uninstall_keep_hint(),
     );
     if !kept_fixes.is_empty() {
-        let list = kept_fixes.iter().map(|f| format!("  • {f}")).collect::<Vec<_>>().join("\n");
-        out.push_str(&format!("<p>{}</p>{}", uninstall_kept_fixes_line(), pre(&list)));
+        let list = kept_fixes
+            .iter()
+            .map(|f| format!("  • {f}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        out.push_str(&format!(
+            "<p>{}</p>{}",
+            uninstall_kept_fixes_line(),
+            pre(&list)
+        ));
     }
     if !data.is_empty() {
         out.push_str(&format!(
@@ -991,14 +1035,21 @@ mod tests {
             .filter(|i| i.separator_before)
             .map(|i| i.id)
             .collect();
-        assert_eq!(seps, vec![ID_QUIT], "разделитель стоит только перед «Выходом»");
+        assert_eq!(
+            seps,
+            vec![ID_QUIT],
+            "разделитель стоит только перед «Выходом»"
+        );
     }
 
     #[test]
     fn recover_item_only_in_plasma_session() {
         english();
         let ids = |d: &str| -> Vec<&str> { menu_items_for(d).iter().map(|i| i.id).collect() };
-        assert_eq!(ids("KDE"), vec![ID_RECOVER_KDE, ID_ABOUT, ID_UNINSTALL, ID_QUIT]);
+        assert_eq!(
+            ids("KDE"),
+            vec![ID_RECOVER_KDE, ID_ABOUT, ID_UNINSTALL, ID_QUIT]
+        );
         assert_eq!(ids("MATE"), vec![ID_ABOUT, ID_UNINSTALL, ID_QUIT]);
         assert_eq!(ids("ubuntu:GNOME"), vec![ID_ABOUT, ID_UNINSTALL, ID_QUIT]);
         let seps: Vec<&str> = menu_items_for("MATE")
@@ -1033,7 +1084,11 @@ mod tests {
         english();
         assert!(!is_enabled("нет-такого-пункта"));
         for item in menu_items() {
-            assert!(is_enabled(item.id), "пункт «{}» обязан быть доступен", item.id);
+            assert!(
+                is_enabled(item.id),
+                "пункт «{}» обязан быть доступен",
+                item.id
+            );
         }
     }
 
@@ -1064,7 +1119,10 @@ mod tests {
             vec!["/t/rust/target/release/rexon-main-window", flag]
         );
         // A window in a foreign process (python3) — only the product's shared entry point.
-        assert_eq!(recover_argv(Some("/usr/bin/python3.14")), vec!["rexon", flag]);
+        assert_eq!(
+            recover_argv(Some("/usr/bin/python3.14")),
+            vec!["rexon", flag]
+        );
         assert_eq!(recover_argv(None), vec!["rexon", flag]);
         // The flag is the same as in the route parser: otherwise the menu item would call a route
         // the binary does not know.
@@ -1081,7 +1139,10 @@ mod tests {
         assert!(recover_allowed(""));
         assert!(!recover_allowed("GNOME"));
         let t = recover_not_plasma_text("GNOME");
-        assert!(t.contains("GNOME") && t.contains("Nothing was changed"), "{t}");
+        assert!(
+            t.contains("GNOME") && t.contains("Nothing was changed"),
+            "{t}"
+        );
     }
 
     #[test]
@@ -1090,14 +1151,23 @@ mod tests {
         let t = forks_text(&["aeroshell-libplasma-git".into(), "a<b".into()]);
         assert!(t.contains("<code>aeroshell-libplasma-git</code>"), "{t}");
         assert!(t.contains("a&lt;b") && !t.contains("a<b"), "{t}");
-        assert!(t.contains("resetting the theme will not remove them"), "{t}");
+        assert!(
+            t.contains("resetting the theme will not remove them"),
+            "{t}"
+        );
         let c = forks_confirm_text("sudo pacman -Rns x && sudo pacman -S y");
         assert!(c.contains("&amp;&amp;") && !c.contains(" && "), "{c}");
         assert!(c.contains("log out and log back in"), "{c}");
         // Jargon that means nothing to the customer does not get into the window's own words
         // (the command in <code> is not the window's words but what will be executed).
-        for own in [forks_title(), forks_remove_label(), forks_blocked_title(),
-                    forks_confirm_title(), forks_done_text(), forks_running_text()] {
+        for own in [
+            forks_title(),
+            forks_remove_label(),
+            forks_blocked_title(),
+            forks_confirm_title(),
+            forks_done_text(),
+            forks_running_text(),
+        ] {
             for jargon in ["fork", "stock", "pacman", "logout"] {
                 assert!(!own.to_lowercase().contains(jargon), "«{jargon}» в «{own}»");
             }
@@ -1115,8 +1185,16 @@ mod tests {
         assert_eq!(forks_prompt(&[]), None, "замен нет — окна нет");
         let p = forks_prompt(&["aeroshell-libplasma-git".into()]).unwrap();
         let ids: Vec<_> = p.buttons.iter().map(|b| b.id).collect();
-        assert_eq!(ids, [FORKS_BUTTON_REMOVE, FORKS_BUTTON_THEME, FORKS_BUTTON_CANCEL]);
-        let defaults: Vec<_> = p.buttons.iter().filter(|b| b.default).map(|b| b.id).collect();
+        assert_eq!(
+            ids,
+            [FORKS_BUTTON_REMOVE, FORKS_BUTTON_THEME, FORKS_BUTTON_CANCEL]
+        );
+        let defaults: Vec<_> = p
+            .buttons
+            .iter()
+            .filter(|b| b.default)
+            .map(|b| b.id)
+            .collect();
         assert_eq!(defaults, [FORKS_BUTTON_REMOVE]);
         assert_eq!(forks_next(FORKS_BUTTON_REMOVE), ForksNext::ConfirmRemoval);
         assert_eq!(forks_next(FORKS_BUTTON_THEME), ForksNext::ThemeQuestion);
@@ -1192,10 +1270,24 @@ mod tests {
             uninstall_delete_all_active_line(),
             uninstall_keep_hint(),
         ] {
-            assert!(!words.contains('/') && !words.to_lowercase().contains("cache"), "{words}");
+            assert!(
+                !words.contains('/') && !words.to_lowercase().contains("cache"),
+                "{words}"
+            );
         }
-        for w in ["temporary files", "wallpapers", "themes", "settings", "backups"] {
-            let all = format!("{} {}", uninstall_always_line(), uninstall_delete_all_line()).to_lowercase();
+        for w in [
+            "temporary files",
+            "wallpapers",
+            "themes",
+            "settings",
+            "backups",
+        ] {
+            let all = format!(
+                "{} {}",
+                uninstall_always_line(),
+                uninstall_delete_all_line()
+            )
+            .to_lowercase();
             assert!(all.contains(w), "окно молчит про «{w}»");
         }
         let paths = uninstall_data_paths_text(&data);
@@ -1206,10 +1298,16 @@ mod tests {
              Desktop backups — only with “Remove Everything”\n  • /h/.local/share/rexon/backups\n\
              Installed wallpapers, themes and add-ons — only with “Remove Everything”\n  • /h/.local/share/rexon/wallpapers\n  • /h/.local/share/rexon/a&b"
         );
-        assert!(text.contains("a&amp;b") && !text.contains("a&b"), "пути экранированы: {text}");
+        assert!(
+            text.contains("a&amp;b") && !text.contains("a&b"),
+            "пути экранированы: {text}"
+        );
         // No data — no details.
         assert!(!uninstall_informative(&[], &[], &[]).contains(&uninstall_data_paths_title()));
-        assert!(!text.contains(&uninstall_kept_fixes_line()), "no protective files — no line");
+        assert!(
+            !text.contains(&uninstall_kept_fixes_line()),
+            "no protective files — no line"
+        );
     }
 
     /// Rexon's protective files stay with either choice: the window says so in
@@ -1227,10 +1325,19 @@ mod tests {
         for p in &kept {
             assert!(text.contains(p.as_str()), "{p} is not named: {text}");
         }
-        assert!(text.find(&line) > text.find(&uninstall_keep_hint()), "after the choice lines: {text}");
+        assert!(
+            text.find(&line) > text.find(&uninstall_keep_hint()),
+            "after the choice lines: {text}"
+        );
         let lower = line.to_lowercase();
-        assert!(lower.contains("whichever you choose") && lower.contains("come back"), "{line}");
-        assert!(!line.contains('/') && !lower.contains("autostart") && !lower.contains("portal"), "no jargon: {line}");
+        assert!(
+            lower.contains("whichever you choose") && lower.contains("come back"),
+            "{line}"
+        );
+        assert!(
+            !line.contains('/') && !lower.contains("autostart") && !lower.contains("portal"),
+            "no jargon: {line}"
+        );
     }
 
     #[test]

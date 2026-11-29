@@ -274,7 +274,10 @@ unsafe fn x11_window_id_of(window: *mut qobject::QObject) -> Option<i64> {
     }
     let id = unsafe { qobject::rexon_wp_window_id(window) };
     if id == 0 {
-        rexon_core::log_warn!("wallpaper-host", "REXON-WPH-X11 окно без идентификатора X11");
+        rexon_core::log_warn!(
+            "wallpaper-host",
+            "REXON-WPH-X11 окно без идентификатора X11"
+        );
         return None;
     }
     Some(id)
@@ -567,9 +570,11 @@ mod x11_desktop {
         get_geometry: unsafe extern "C" fn(Conn, u32) -> Cookie,
         get_geometry_reply: unsafe extern "C" fn(Conn, Cookie, Err) -> *mut GetGeometryReply,
         get_selection_owner: unsafe extern "C" fn(Conn, u32) -> Cookie,
-        get_selection_owner_reply: unsafe extern "C" fn(Conn, Cookie, Err) -> *mut GetSelectionOwnerReply,
+        get_selection_owner_reply:
+            unsafe extern "C" fn(Conn, Cookie, Err) -> *mut GetSelectionOwnerReply,
         configure_window_checked: unsafe extern "C" fn(Conn, u32, u16, *const c_void) -> Cookie,
-        change_property: unsafe extern "C" fn(Conn, u8, u32, u32, u32, u8, u32, *const c_void) -> Cookie,
+        change_property:
+            unsafe extern "C" fn(Conn, u8, u32, u32, u32, u8, u32, *const c_void) -> Cookie,
         change_window_attributes: unsafe extern "C" fn(Conn, u32, u32, *const c_void) -> Cookie,
         connect: unsafe extern "C" fn(*const c_char, *mut c_int) -> Conn,
         disconnect: unsafe extern "C" fn(Conn),
@@ -633,7 +638,10 @@ mod x11_desktop {
     /// is already in the log).
     fn session(window_id: i64) -> Option<(&'static Xcb, Conn, u32)> {
         let Ok(window) = u32::try_from(window_id) else {
-            rexon_core::log_warn!("wallpaper-host", "REXON-WPH-X11 номер окна вне X11: {window_id}");
+            rexon_core::log_warn!(
+                "wallpaper-host",
+                "REXON-WPH-X11 номер окна вне X11: {window_id}"
+            );
             return None;
         };
         if window == 0 {
@@ -706,7 +714,10 @@ mod x11_desktop {
         }
         let code = unsafe { (*err).error_code };
         unsafe { libc::free(err.cast()) };
-        rexon_core::log_warn!("wallpaper-host", "REXON-WPH-X11 {what}: сервер отказал, ошибка X11 {code}");
+        rexon_core::log_warn!(
+            "wallpaper-host",
+            "REXON-WPH-X11 {what}: сервер отказал, ошибка X11 {code}"
+        );
         false
     }
 
@@ -768,10 +779,19 @@ mod x11_desktop {
         // A TrueColor pixel: for a window of depth 32 (with alpha) the high byte is
         // the opacity; without it the background under a compositor would be
         // transparent.
-        let pixel = if depth(x, conn, window) == 32 { 0xff00_0000 | rgb } else { rgb & 0x00ff_ffff };
+        let pixel = if depth(x, conn, window) == 32 {
+            0xff00_0000 | rgb
+        } else {
+            rgb & 0x00ff_ffff
+        };
         // SAFETY: a live connection; the value is one u32 for the mask.
         unsafe {
-            (x.change_window_attributes)(conn, window, CW_BACK_PIXEL, (&pixel as *const u32).cast());
+            (x.change_window_attributes)(
+                conn,
+                window,
+                CW_BACK_PIXEL,
+                (&pixel as *const u32).cast(),
+            );
             (x.flush)(conn);
         }
         true
@@ -796,7 +816,10 @@ mod x11_desktop {
             unsafe { libc::free(err.cast()) };
         }
         if tree.is_null() {
-            rexon_core::log_warn!("wallpaper-host", "REXON-WPH-X11 окно {window} не найдено на сервере");
+            rexon_core::log_warn!(
+                "wallpaper-host",
+                "REXON-WPH-X11 окно {window} не найдено на сервере"
+            );
             return false;
         }
         let root = unsafe { (*tree).root };
@@ -814,7 +837,13 @@ mod x11_desktop {
             let event = wm::x11_client_message_bytes(window, kind, data);
             // SAFETY: the event is 32 bytes, as xcb_send_event requires.
             let cookie = unsafe {
-                (x.send_event_checked)(conn, 0, root, wm::ROOT_MESSAGE_EVENT_MASK, event.as_ptr().cast())
+                (x.send_event_checked)(
+                    conn,
+                    0,
+                    root,
+                    wm::ROOT_MESSAGE_EVENT_MASK,
+                    event.as_ptr().cast(),
+                )
             };
             ok &= checked(x, conn, cookie, m.message_type);
         }
@@ -832,7 +861,8 @@ mod x11_desktop {
     /// compositor.
     fn order_atom_names(screen: u32) -> Vec<&'static str> {
         static CM: OnceLock<&'static str> = OnceLock::new();
-        let cm = *CM.get_or_init(|| Box::leak(wm::x11_compositor_selection(screen).into_boxed_str()));
+        let cm =
+            *CM.get_or_init(|| Box::leak(wm::x11_compositor_selection(screen).into_boxed_str()));
         let mut names = vec![
             "_NET_CLIENT_LIST_STACKING",
             "_NET_SUPPORTED",
@@ -866,7 +896,11 @@ mod x11_desktop {
         // SAFETY: the reply and the error are allocated by libxcb, we release them
         // with free().
         let reply = unsafe {
-            (x.get_property_reply)(conn, (x.get_property)(conn, 0, window, property, kind, 0, 8192), &mut err)
+            (x.get_property_reply)(
+                conn,
+                (x.get_property)(conn, 0, window, property, kind, 0, 8192),
+                &mut err,
+            )
         };
         if !err.is_null() {
             unsafe { libc::free(err.cast()) };
@@ -908,7 +942,11 @@ mod x11_desktop {
         let bytes = unsafe {
             let len = (x.get_property_value_length)(reply).max(0) as usize;
             let data = (x.get_property_value)(reply) as *const u8;
-            if data.is_null() { Vec::new() } else { std::slice::from_raw_parts(data, len).to_vec() }
+            if data.is_null() {
+                Vec::new()
+            } else {
+                std::slice::from_raw_parts(data, len).to_vec()
+            }
         };
         unsafe { libc::free(reply.cast()) };
         let mut parts = bytes.split(|b| *b == 0);
@@ -922,7 +960,8 @@ mod x11_desktop {
         let mut err: *mut GenericError = std::ptr::null_mut();
         // SAFETY: the reply and the error are allocated by libxcb, we release them
         // with free().
-        let reply = unsafe { (x.get_geometry_reply)(conn, (x.get_geometry)(conn, window), &mut err) };
+        let reply =
+            unsafe { (x.get_geometry_reply)(conn, (x.get_geometry)(conn, window), &mut err) };
         if !err.is_null() {
             unsafe { libc::free(err.cast()) };
         }
@@ -939,8 +978,9 @@ mod x11_desktop {
         let mut err: *mut GenericError = std::ptr::null_mut();
         // SAFETY: the reply and the error are allocated by libxcb, we release them
         // with free().
-        let reply =
-            unsafe { (x.get_selection_owner_reply)(conn, (x.get_selection_owner)(conn, selection), &mut err) };
+        let reply = unsafe {
+            (x.get_selection_owner_reply)(conn, (x.get_selection_owner)(conn, selection), &mut err)
+        };
         if !err.is_null() {
             unsafe { libc::free(err.cast()) };
         }
@@ -990,8 +1030,22 @@ mod x11_desktop {
             let time = (|| {
                 let atoms = intern_all(x, own, &["_REXON_SERVER_TIME"])?;
                 let mask: u32 = PROPERTY_CHANGE_MASK;
-                (x.change_window_attributes)(own, root, CW_EVENT_MASK, (&mask as *const u32).cast());
-                (x.change_property)(own, PROP_MODE_APPEND, root, atoms[0].1, XA_STRING, 8, 0, std::ptr::null());
+                (x.change_window_attributes)(
+                    own,
+                    root,
+                    CW_EVENT_MASK,
+                    (&mask as *const u32).cast(),
+                );
+                (x.change_property)(
+                    own,
+                    PROP_MODE_APPEND,
+                    root,
+                    atoms[0].1,
+                    XA_STRING,
+                    8,
+                    0,
+                    std::ptr::null(),
+                );
                 (x.flush)(own);
                 for _ in 0..64 {
                     let ev = (x.wait_for_event)(own);
@@ -1034,28 +1088,40 @@ mod x11_desktop {
     fn recreate_icons_window(own: u32, goal: wm::X11Restack) {
         let (sibling, _) = goal.sibling_and_mode();
         let Some((schema, key)) = FACTS.with(|f| {
-            f.borrow()
-                .get(&sibling)
-                .and_then(|f| rexon_core::wallpaper_backend::icons_window_toggle(&f.instance, &f.class))
+            f.borrow().get(&sibling).and_then(|f| {
+                rexon_core::wallpaper_backend::icons_window_toggle(&f.instance, &f.class)
+            })
         }) else {
             return;
         };
-        if !TRACKERS.with(|t| t.borrow_mut().get_mut(&own).is_some_and(|t| t.take_icons_recreate(goal))) {
+        if !TRACKERS.with(|t| {
+            t.borrow_mut()
+                .get_mut(&own)
+                .is_some_and(|t| t.take_icons_recreate(goal))
+        }) {
             return;
         }
         rexon_core::log_info!(
             "wallpaper-host",
             "REXON-WPH-X11 пересоздаю окно значков 0x{sibling:x} ({schema} {key}: выкл → вкл), чтобы оно встало над обоями"
         );
-        let spawned = std::thread::Builder::new().name("rexon-icons-recreate".into()).spawn(move || {
-            let mut sys = rexon_core::wallpaper_exec::LiveSys::new();
-            let mut io = rexon_core::wallpaper_exec::DesktopIconsSys::new(&mut sys);
-            if !rexon_core::wallpaper_backend::recreate_icons_window(&mut io, schema, key) {
-                rexon_core::log_warn!("wallpaper-host", "REXON-WPH-X11 окно значков не пересоздано — значки останутся под обоями");
-            }
-        });
+        let spawned = std::thread::Builder::new()
+            .name("rexon-icons-recreate".into())
+            .spawn(move || {
+                let mut sys = rexon_core::wallpaper_exec::LiveSys::new();
+                let mut io = rexon_core::wallpaper_exec::DesktopIconsSys::new(&mut sys);
+                if !rexon_core::wallpaper_backend::recreate_icons_window(&mut io, schema, key) {
+                    rexon_core::log_warn!(
+                        "wallpaper-host",
+                        "REXON-WPH-X11 окно значков не пересоздано — значки останутся под обоями"
+                    );
+                }
+            });
         if let Err(e) = spawned {
-            rexon_core::log_warn!("wallpaper-host", "REXON-WPH-X11 поток пересоздания окна значков не запустился: {e}");
+            rexon_core::log_warn!(
+                "wallpaper-host",
+                "REXON-WPH-X11 поток пересоздания окна значков не запустился: {e}"
+            );
         }
     }
 
@@ -1095,8 +1161,14 @@ mod x11_desktop {
                     let f = facts.entry(w).or_insert_with(|| {
                         let (instance, class) = wm_class(x, conn, w);
                         wm::X11ClientFacts {
-                            desktop_type: property32(x, conn, w, atom("_NET_WM_WINDOW_TYPE"), wm::XA_ATOM)
-                                .contains(&desktop_type),
+                            desktop_type: property32(
+                                x,
+                                conn,
+                                w,
+                                atom("_NET_WM_WINDOW_TYPE"),
+                                wm::XA_ATOM,
+                            )
+                            .contains(&desktop_type),
                             announced_icons: false,
                             instance,
                             class,
@@ -1137,7 +1209,11 @@ mod x11_desktop {
             Some(wm::X11RestackStep::Ask(goal)) => goal,
             Some(wm::X11RestackStep::GiveUp(goal)) => {
                 let (sibling, mode) = goal.sibling_and_mode();
-                let where_ = if mode == wm::X11_STACK_BELOW { "под окно значков" } else { "над окном значков" };
+                let where_ = if mode == wm::X11_STACK_BELOW {
+                    "под окно значков"
+                } else {
+                    "над окном значков"
+                };
                 rexon_core::log_warn!(
                     "wallpaper-host",
                     "REXON-WPH-X11 оконный менеджер не поставил окно 0x{own:x} {where_} 0x{sibling:x} после {} просьб — больше не прошу, пока нижний слой не изменится",
@@ -1149,15 +1225,32 @@ mod x11_desktop {
             Some(wm::X11RestackStep::Quiet) => return false,
         };
         let (sibling, mode) = goal.sibling_and_mode();
-        let where_ = if mode == wm::X11_STACK_BELOW { "под окно значков" } else { "над окном значков" };
+        let where_ = if mode == wm::X11_STACK_BELOW {
+            "под окно значков"
+        } else {
+            "над окном значков"
+        };
         let supported = property32(x, conn, root, atom("_NET_SUPPORTED"), wm::XA_ATOM);
         let restack = atom("_NET_RESTACK_WINDOW");
         let ok = if restack != 0 && supported.contains(&restack) {
-            rexon_core::log_info!("wallpaper-host", "REXON-WPH-X11 окно 0x{own:x} {where_} 0x{sibling:x} (_NET_RESTACK_WINDOW)");
-            let event = wm::x11_client_message_bytes(own, restack, [wm::EWMH_SOURCE_PAGER, sibling, mode, 0, 0]);
+            rexon_core::log_info!(
+                "wallpaper-host",
+                "REXON-WPH-X11 окно 0x{own:x} {where_} 0x{sibling:x} (_NET_RESTACK_WINDOW)"
+            );
+            let event = wm::x11_client_message_bytes(
+                own,
+                restack,
+                [wm::EWMH_SOURCE_PAGER, sibling, mode, 0, 0],
+            );
             // SAFETY: the event is 32 bytes, as xcb_send_event requires.
             let cookie = unsafe {
-                (x.send_event_checked)(conn, 0, root, wm::ROOT_MESSAGE_EVENT_MASK, event.as_ptr().cast())
+                (x.send_event_checked)(
+                    conn,
+                    0,
+                    root,
+                    wm::ROOT_MESSAGE_EVENT_MASK,
+                    event.as_ptr().cast(),
+                )
             };
             checked(x, conn, cookie, "_NET_RESTACK_WINDOW")
         } else {
@@ -1167,11 +1260,15 @@ mod x11_desktop {
             // (`meta_window_raise`/`_lower`), and the icons window is in the same
             // layer. A sibling in the request would only bring a BadMatch if the icons
             // window were in a frame.
-            rexon_core::log_info!("wallpaper-host", "REXON-WPH-X11 окно 0x{own:x} {where_} 0x{sibling:x} (ConfigureWindow)");
-            let user_time_window = property32(x, conn, own, atom("_NET_WM_USER_TIME_WINDOW"), XA_WINDOW)
-                .first()
-                .copied()
-                .unwrap_or(own);
+            rexon_core::log_info!(
+                "wallpaper-host",
+                "REXON-WPH-X11 окно 0x{own:x} {where_} 0x{sibling:x} (ConfigureWindow)"
+            );
+            let user_time_window =
+                property32(x, conn, own, atom("_NET_WM_USER_TIME_WINDOW"), XA_WINDOW)
+                    .first()
+                    .copied()
+                    .unwrap_or(own);
             if let Some(time) = server_time(x, root) {
                 // SAFETY: one word of format 32.
                 let cookie = unsafe {
@@ -1188,10 +1285,20 @@ mod x11_desktop {
                 };
                 checked(x, conn, cookie, "_NET_WM_USER_TIME");
             } else {
-                rexon_core::log_warn!("wallpaper-host", "REXON-WPH-X11 время сервера не узнали — Marco может отказать в порядке");
+                rexon_core::log_warn!(
+                    "wallpaper-host",
+                    "REXON-WPH-X11 время сервера не узнали — Marco может отказать в порядке"
+                );
             }
             // SAFETY: one value — stack_mode.
-            let cookie = unsafe { (x.configure_window_checked)(conn, own, CONFIG_WINDOW_STACK_MODE, (&mode as *const u32).cast()) };
+            let cookie = unsafe {
+                (x.configure_window_checked)(
+                    conn,
+                    own,
+                    CONFIG_WINDOW_STACK_MODE,
+                    (&mode as *const u32).cast(),
+                )
+            };
             checked(x, conn, cookie, "ConfigureWindow")
         };
         // SAFETY: a live connection.
@@ -1219,7 +1326,9 @@ pub fn first_frame_shown(what: &str) {
     if DONE.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;
     }
-    let since_host = HOST_STARTED.get().map_or(0, |t| t.elapsed().as_millis() as u64);
+    let since_host = HOST_STARTED
+        .get()
+        .map_or(0, |t| t.elapsed().as_millis() as u64);
     let now_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64);
@@ -1313,22 +1422,29 @@ pub mod cinnamon_layer {
     fn spawn_output_watch() {
         static STARTED: std::sync::Once = std::sync::Once::new();
         STARTED.call_once(|| {
-            let spawned = std::thread::Builder::new().name("rexon-output-watch".into()).spawn(|| {
-                let run = || -> Result<(), String> {
-                    let conn = Connection::connect_to_env().map_err(|e| e.to_string())?;
-                    let mut queue = conn.new_event_queue::<Outputs>();
-                    let _registry = conn.display().get_registry(&queue.handle(), ());
-                    let mut state = Outputs { ready: false };
-                    queue.roundtrip(&mut state).map_err(|e| e.to_string())?;
-                    state.ready = true;
-                    loop {
-                        queue.blocking_dispatch(&mut state).map_err(|e| e.to_string())?;
+            let spawned = std::thread::Builder::new()
+                .name("rexon-output-watch".into())
+                .spawn(|| {
+                    let run = || -> Result<(), String> {
+                        let conn = Connection::connect_to_env().map_err(|e| e.to_string())?;
+                        let mut queue = conn.new_event_queue::<Outputs>();
+                        let _registry = conn.display().get_registry(&queue.handle(), ());
+                        let mut state = Outputs { ready: false };
+                        queue.roundtrip(&mut state).map_err(|e| e.to_string())?;
+                        state.ready = true;
+                        loop {
+                            queue
+                                .blocking_dispatch(&mut state)
+                                .map_err(|e| e.to_string())?;
+                        }
+                    };
+                    if let Err(e) = run() {
+                        rexon_core::log_warn!(
+                            "cinnamon-bg",
+                            "слежка за мониторами оборвалась: {e}"
+                        );
                     }
-                };
-                if let Err(e) = run() {
-                    rexon_core::log_warn!("cinnamon-bg", "слежка за мониторами оборвалась: {e}");
-                }
-            });
+                });
             if let Err(e) = spawned {
                 rexon_core::log_warn!("cinnamon-bg", "слежка за мониторами не запущена: {e}");
             }
@@ -1390,16 +1506,28 @@ pub mod session_lock {
             return;
         }
         let env = |n: &str| std::env::var(n).unwrap_or_default();
-        let Some(path) = wpe::host_session_lock_path(&env("XDG_RUNTIME_DIR"), &env("WAYLAND_DISPLAY"), &env("DISPLAY"))
-        else {
+        let Some(path) = wpe::host_session_lock_path(
+            &env("XDG_RUNTIME_DIR"),
+            &env("WAYLAND_DISPLAY"),
+            &env("DISPLAY"),
+        ) else {
             return;
         };
         // `File::options` opens with O_CLOEXEC: the Chromium helpers of web mode
         // will not inherit the lock and will not prolong its life.
-        let mut file = match std::fs::File::options().read(true).write(true).create(true).truncate(false).open(&path) {
+        let mut file = match std::fs::File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+        {
             Ok(f) => f,
             Err(e) => {
-                rexon_core::log_warn!("wallpaper-host", "замок одного хоста обоев не открыт ({path}): {e}");
+                rexon_core::log_warn!(
+                    "wallpaper-host",
+                    "замок одного хоста обоев не открыт ({path}): {e}"
+                );
                 return;
             }
         };
@@ -1426,7 +1554,10 @@ pub mod session_lock {
             }
         }
         if !try_lock(&file) {
-            rexon_core::log_warn!("wallpaper-host", "замок одного хоста обоев не взят ({path}) — показываю без него");
+            rexon_core::log_warn!(
+                "wallpaper-host",
+                "замок одного хоста обоев не взят ({path}) — показываю без него"
+            );
             return;
         }
         let _ = file.set_len(0);
@@ -1612,7 +1743,12 @@ pub mod swf_window {
     /// # Safety
     /// `window` is a window from [`create`].
     pub unsafe fn size(window: *mut QObject) -> (i32, i32) {
-        unsafe { (qobject::rexon_wp_swf_window_width(window), qobject::rexon_wp_swf_window_height(window)) }
+        unsafe {
+            (
+                qobject::rexon_wp_swf_window_width(window),
+                qobject::rexon_wp_swf_window_height(window),
+            )
+        }
     }
 
     /// X11 window identifier (0 — not X11). The platform window is created on
@@ -1725,9 +1861,8 @@ pub fn take_mode(argv: &[String]) -> Result<(HostMode, Vec<String>), String> {
             rest.push(arg.clone());
             continue;
         };
-        let parsed = HostMode::from_arg(value).ok_or_else(|| {
-            format!("неизвестный режим «{value}»: бывает {}", mode_names())
-        })?;
+        let parsed = HostMode::from_arg(value)
+            .ok_or_else(|| format!("неизвестный режим «{value}»: бывает {}", mode_names()))?;
         if mode.replace(parsed).is_some() {
             return Err(format!("режим задан дважды: {flag} нужен один"));
         }
@@ -1987,8 +2122,7 @@ mod tests {
         let (mode, rest) = take_mode(&args(&["--mode", "web", "https://a"])).unwrap();
         assert_eq!(mode, HostMode::Web);
         assert_eq!(rest, args(&["https://a"]));
-        let (mode, rest) =
-            take_mode(&args(&["--mode=video", "/v.mp4", "--no-audio"])).unwrap();
+        let (mode, rest) = take_mode(&args(&["--mode=video", "/v.mp4", "--no-audio"])).unwrap();
         assert_eq!(mode, HostMode::Video);
         assert_eq!(rest, args(&["/v.mp4", "--no-audio"]));
         // The core's whole line (without the binary name) passes both parsers.
@@ -1996,10 +2130,14 @@ mod tests {
         let (mode, rest) = take_mode(&argv[1..]).unwrap();
         assert_eq!(mode, HostMode::Video);
         assert_eq!(parse_args(&rest).unwrap().audio, Some(false));
-        let argv = rexon_core::wallpaper_engine::wallpaper_host_argv("/h", HostMode::Web, "/i.html");
+        let argv =
+            rexon_core::wallpaper_engine::wallpaper_host_argv("/h", HostMode::Web, "/i.html");
         let (mode, rest) = take_mode(&argv[1..]).unwrap();
         assert_eq!(mode, HostMode::Web);
-        assert_eq!(crate::web_host::parse_args(&rest).unwrap().target, "/i.html");
+        assert_eq!(
+            crate::web_host::parse_args(&rest).unwrap().target,
+            "/i.html"
+        );
         // Flash: the core's line `--mode swf <file>` and the sound keys — the same parsing as for video.
         let argv = rexon_core::wallpaper_engine::wallpaper_host_argv("/h", HostMode::Swf, "/r.swf");
         let (mode, rest) = take_mode(&argv[1..]).unwrap();
@@ -2020,7 +2158,9 @@ mod tests {
         let (mode, rest) = take_mode(&args(&["--mode", "swf", "/a.swf"])).unwrap();
         assert_eq!(mode, HostMode::Swf);
         assert_eq!(rest, args(&["/a.swf"]));
-        assert!(take_mode(&args(&["--mode", "flash", "/a.swf"])).unwrap_err().contains("video|web|swf"));
+        assert!(take_mode(&args(&["--mode", "flash", "/a.swf"]))
+            .unwrap_err()
+            .contains("video|web|swf"));
         assert!(take_mode(&args(&["/v.mp4", "--mode"])).is_err());
         assert!(take_mode(&args(&["--mode=web", "--mode", "video", "/v"])).is_err());
     }
@@ -2042,11 +2182,17 @@ mod tests {
             host_exit::SWF_NO_GPU,
             host_exit::SWF_MOVIE_FAILED,
         ] {
-            assert!(USAGE.contains(&format!("{code} —")), "в справке нет кода {code}");
+            assert!(
+                USAGE.contains(&format!("{code} —")),
+                "в справке нет кода {code}"
+            );
         }
         assert!(USAGE.contains("--mode swf"));
         assert!(!USAGE.contains("rexon-web-host"));
-        assert_eq!(crate::web_host::parse_args(&args(&["--help"])), Err(USAGE.to_string()));
+        assert_eq!(
+            crate::web_host::parse_args(&args(&["--help"])),
+            Err(USAGE.to_string())
+        );
         assert_eq!(parse_args(&args(&["--help"])), Err(USAGE.to_string()));
     }
 

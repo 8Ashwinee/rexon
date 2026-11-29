@@ -93,7 +93,10 @@ pub struct Feedback {
 
 fn kbool(io: &dyn LookIo, ctx: &LookCtx, group: &str, key: &str, default: bool) -> bool {
     match kconfig_value(io, ctx, FILE, group, key) {
-        Some(v) => matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1" | "on" | "yes"),
+        Some(v) => matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "true" | "1" | "on" | "yes"
+        ),
         None => default,
     }
 }
@@ -119,7 +122,11 @@ pub fn read(io: &dyn LookIo, ctx: &LookCtx) -> Feedback {
     } else {
         "static"
     };
-    Feedback { cursor: cursor.to_string(), taskbar: kbool(io, ctx, STYLE, "TaskbarButton", true), timeout: kint(io, ctx, CURSOR, "Timeout") }
+    Feedback {
+        cursor: cursor.to_string(),
+        taskbar: kbool(io, ctx, STYLE, "TaskbarButton", true),
+        timeout: kint(io, ctx, CURSOR, "Timeout"),
+    }
 }
 
 pub fn supported(de: &str) -> bool {
@@ -153,17 +160,38 @@ pub fn read_state(io: &dyn LookIo, ctx: &LookCtx) -> LaunchFeedbackState {
         de: ctx.de.clone(),
         supported: ok,
         cursor: f.cursor.clone(),
-        cursor_options: CURSOR_STYLES.iter().map(|id| Opt { id: id.to_string(), label: cursor_label(id) }).collect(),
+        cursor_options: CURSOR_STYLES
+            .iter()
+            .map(|id| Opt {
+                id: id.to_string(),
+                label: cursor_label(id),
+            })
+            .collect(),
         taskbar: f.taskbar,
         timeout: f.timeout.to_string(),
-        timeout_options: steps.into_iter().map(|s| Opt { id: s.to_string(), label: timeout_label(s) }).collect(),
+        timeout_options: steps
+            .into_iter()
+            .map(|s| Opt {
+                id: s.to_string(),
+                label: timeout_label(s),
+            })
+            .collect(),
         timeout_enabled: f.cursor != "none" || f.taskbar,
         note: note(de),
     }
 }
 
 /// Write a key: a default value is removed.
-fn put(steps: &mut Vec<LookStep>, io: &dyn LookIo, ctx: &LookCtx, group: &str, key: &str, value: &str, default: &str, bool_type: bool) {
+fn put(
+    steps: &mut Vec<LookStep>,
+    io: &dyn LookIo,
+    ctx: &LookCtx,
+    group: &str,
+    key: &str,
+    value: &str,
+    default: &str,
+    bool_type: bool,
+) {
     let current = kconfig_value(io, ctx, FILE, group, key);
     if value == default {
         if current.is_some() {
@@ -190,12 +218,66 @@ pub fn plan(io: &dyn LookIo, ctx: &LookCtx, want: &Feedback) -> Vec<LookStep> {
     let timeout = want.timeout.clamp(MIN_TIMEOUT, MAX_TIMEOUT).to_string();
     let default_timeout = DEFAULT_TIMEOUT.to_string();
     let mut steps = Vec::new();
-    put(&mut steps, io, ctx, STYLE, "BusyCursor", b(want.cursor != "none"), "true", true);
-    put(&mut steps, io, ctx, CURSOR, "Blinking", b(want.cursor == "blinking"), "false", true);
-    put(&mut steps, io, ctx, CURSOR, "Bouncing", b(want.cursor == "bouncing"), "true", true);
-    put(&mut steps, io, ctx, STYLE, "TaskbarButton", b(want.taskbar), "true", true);
-    put(&mut steps, io, ctx, CURSOR, "Timeout", &timeout, &default_timeout, false);
-    put(&mut steps, io, ctx, TASKBAR, "Timeout", &timeout, &default_timeout, false);
+    put(
+        &mut steps,
+        io,
+        ctx,
+        STYLE,
+        "BusyCursor",
+        b(want.cursor != "none"),
+        "true",
+        true,
+    );
+    put(
+        &mut steps,
+        io,
+        ctx,
+        CURSOR,
+        "Blinking",
+        b(want.cursor == "blinking"),
+        "false",
+        true,
+    );
+    put(
+        &mut steps,
+        io,
+        ctx,
+        CURSOR,
+        "Bouncing",
+        b(want.cursor == "bouncing"),
+        "true",
+        true,
+    );
+    put(
+        &mut steps,
+        io,
+        ctx,
+        STYLE,
+        "TaskbarButton",
+        b(want.taskbar),
+        "true",
+        true,
+    );
+    put(
+        &mut steps,
+        io,
+        ctx,
+        CURSOR,
+        "Timeout",
+        &timeout,
+        &default_timeout,
+        false,
+    );
+    put(
+        &mut steps,
+        io,
+        ctx,
+        TASKBAR,
+        "Timeout",
+        &timeout,
+        &default_timeout,
+        false,
+    );
     steps
 }
 
@@ -228,6 +310,10 @@ pub fn apply_timeout(io: &dyn LookIo, ctx: &LookCtx, seconds: u32) -> String {
 }
 
 pub fn apply_defaults(io: &dyn LookIo, ctx: &LookCtx) -> String {
-    let want = Feedback { cursor: "bouncing".into(), taskbar: true, timeout: DEFAULT_TIMEOUT };
+    let want = Feedback {
+        cursor: "bouncing".into(),
+        taskbar: true,
+        timeout: DEFAULT_TIMEOUT,
+    };
     finish(io, ctx, plan(io, ctx, &want))
 }

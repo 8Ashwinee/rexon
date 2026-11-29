@@ -117,7 +117,9 @@ pub fn shot_path(ctx: &Ctx, conf: &str, meta: &Meta) -> String {
 /// The snapshot of the file `conf` from the cache: of the invisible screen (by the fingerprint next to it),
 /// otherwise of the live window.
 pub fn cached_one(ctx: &Ctx, conf: &str) -> Option<String> {
-    let meta: Option<Meta> = std::fs::read_to_string(meta_path(ctx, conf)).ok().and_then(|t| serde_json::from_str(&t).ok());
+    let meta: Option<Meta> = std::fs::read_to_string(meta_path(ctx, conf))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok());
     meta.map(|m| shot_path(ctx, conf, &m))
         .filter(|p| Path::new(p).is_file())
         .or_else(|| Some(cache_path(ctx, conf)).filter(|p| Path::new(p).is_file()))
@@ -173,7 +175,13 @@ pub fn straight_rgba(b: u8, g: u8, r: u8, a: u8) -> [u8; 4] {
 /// 32-bit ZPixmap pixels (BGRA, least significant byte first) → RGBA. For a window with
 /// depth 32 the color is premultiplied — for the PNG it is converted back to straight
 /// ([`straight_rgba`]); depth 24 — opaque.
-pub fn bgra_to_rgba(data: &[u8], width: usize, height: usize, stride: usize, depth: u32) -> Vec<u8> {
+pub fn bgra_to_rgba(
+    data: &[u8],
+    width: usize,
+    height: usize,
+    stride: usize,
+    depth: u32,
+) -> Vec<u8> {
     let mut out = Vec::with_capacity(width * height * 4);
     for y in 0..height {
         let row = &data[y * stride..];
@@ -197,8 +205,13 @@ pub fn over(p: &[u8], depth: u32, under: [u8; 3]) -> [u8; 3] {
         return [p[2], p[1], p[0]];
     }
     let a = p[3] as u32;
-    let mix = |s: u8, d: u8| -> u8 { (s as u32 + (d as u32 * (255 - a) + 127) / 255).min(255) as u8 };
-    [mix(p[2], under[0]), mix(p[1], under[1]), mix(p[0], under[2])]
+    let mix =
+        |s: u8, d: u8| -> u8 { (s as u32 + (d as u32 * (255 - a) + 127) / 255).min(255) as u8 };
+    [
+        mix(p[2], under[0]),
+        mix(p[1], under[1]),
+        mix(p[0], under[2]),
+    ]
 }
 
 /// Whether anything is drawn: not all pixels are the same (4 bytes per pixel).
@@ -258,8 +271,12 @@ pub struct Backdrop {
 /// The wallpaper picture tag for the fingerprint: path, modification time and size.
 /// `fill` — there is no picture.
 pub fn backdrop_tag(path: Option<&str>) -> String {
-    let Some(p) = path else { return "fill".to_string() };
-    let Ok(m) = std::fs::metadata(p) else { return "fill".to_string() };
+    let Some(p) = path else {
+        return "fill".to_string();
+    };
+    let Ok(m) = std::fs::metadata(p) else {
+        return "fill".to_string();
+    };
     let mtime = m
         .modified()
         .ok()
@@ -272,27 +289,49 @@ pub fn backdrop_tag(path: Option<&str>) -> String {
 impl Backdrop {
     /// A flat dark fill.
     pub fn fill(width: u32, height: u32) -> Self {
-        let rgb = FILL_RGB.iter().copied().cycle().take((width * height * 3) as usize).collect();
-        Backdrop { width, height, rgb, tag: "fill".to_string() }
+        let rgb = FILL_RGB
+            .iter()
+            .copied()
+            .cycle()
+            .take((width * height * 3) as usize)
+            .collect();
+        Backdrop {
+            width,
+            height,
+            rgb,
+            tag: "fill".to_string(),
+        }
     }
 
     /// The picture `path` filling the screen (scaled by the larger side,
     /// cropped at the center — like desktops' "Fill"). If it does not open —
     /// a fill.
     pub fn from_image(path: Option<&str>, width: u32, height: u32) -> Self {
-        let Some(p) = path else { return Self::fill(width, height) };
-        let Ok(img) = image::open(p) else { return Self::fill(width, height) };
+        let Some(p) = path else {
+            return Self::fill(width, height);
+        };
+        let Ok(img) = image::open(p) else {
+            return Self::fill(width, height);
+        };
         let img = img.to_rgb8();
         let (iw, ih) = img.dimensions();
         if iw == 0 || ih == 0 {
             return Self::fill(width, height);
         }
         let k = (width as f64 / iw as f64).max(height as f64 / ih as f64);
-        let (sw, sh) = (((iw as f64 * k).ceil() as u32).max(width), ((ih as f64 * k).ceil() as u32).max(height));
+        let (sw, sh) = (
+            ((iw as f64 * k).ceil() as u32).max(width),
+            ((ih as f64 * k).ceil() as u32).max(height),
+        );
         let scaled = image::imageops::resize(&img, sw, sh, image::imageops::FilterType::Triangle);
         let (l, t) = ((sw - width) / 2, (sh - height) / 2);
         let crop = image::imageops::crop_imm(&scaled, l, t, width, height).to_image();
-        Backdrop { width, height, rgb: crop.into_raw(), tag: backdrop_tag(Some(p)) }
+        Backdrop {
+            width,
+            height,
+            rgb: crop.into_raw(),
+            tag: backdrop_tag(Some(p)),
+        }
     }
 
     fn at(&self, x: u32, y: u32) -> [u8; 3] {
@@ -325,7 +364,10 @@ pub fn card(bg: &Backdrop, piece: &[u8], x: u32, y: u32, w: u32, h: u32) -> (u32
     let long = cw.max(ch);
     if long > CARD_MAX {
         let k = CARD_MAX as f64 / long as f64;
-        let (nw, nh) = (((cw as f64 * k).round() as u32).max(1), ((ch as f64 * k).round() as u32).max(1));
+        let (nw, nh) = (
+            ((cw as f64 * k).round() as u32).max(1),
+            ((ch as f64 * k).round() as u32).max(1),
+        );
         out = image::imageops::resize(&out, nw, nh, image::imageops::FilterType::Lanczos3);
     }
     let (w, h) = out.dimensions();
@@ -340,7 +382,11 @@ pub fn card(bg: &Backdrop, piece: &[u8], x: u32, y: u32, w: u32, h: u32) -> (u32
 /// it — in the temporary directory under the user's number).
 pub fn runtime_dir() -> String {
     match std::env::var("XDG_RUNTIME_DIR") {
-        Ok(r) if !r.is_empty() => format!("{}{}", r.trim_end_matches('/'), PREVIEW_SEGMENT.trim_end_matches('/')),
+        Ok(r) if !r.is_empty() => format!(
+            "{}{}",
+            r.trim_end_matches('/'),
+            PREVIEW_SEGMENT.trim_end_matches('/')
+        ),
         _ => {
             // SAFETY: getuid has no side effects.
             let uid = unsafe { libc::getuid() };
@@ -375,7 +421,9 @@ pub fn preview_overlay(source: &str, version: Option<(u32, u32)>) -> String {
         Some(v) if v >= (1, 25) => out.push_str("c.output_backend = 'x11'\n"),
         Some(_) => out.push_str("c.out_to_x = true\nc.out_to_wayland = false\n"),
         // The version was not found out — everything at once: conky will merely note an unfamiliar field.
-        None => out.push_str("c.output_backend = 'x11'\nc.out_to_x = true\nc.out_to_wayland = false\n"),
+        None => {
+            out.push_str("c.output_backend = 'x11'\nc.out_to_x = true\nc.out_to_wayland = false\n")
+        }
     }
     out
 }
@@ -383,7 +431,9 @@ pub fn preview_overlay(source: &str, version: Option<(u32, u32)>) -> String {
 /// How long to wait after the window appears for the widget to finish drawing: two update
 /// steps, but from half a second to three seconds.
 pub fn settle_ms(update_interval: Option<f64>) -> u64 {
-    let ui = update_interval.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(1.0);
+    let ui = update_interval
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .unwrap_or(1.0);
     ((ui * 2000.0) as u64).clamp(500, 3000)
 }
 
@@ -448,7 +498,13 @@ pub enum Skip {
 }
 
 /// Admission to a snapshot from ready answers — the matrix separate from the machine.
-pub fn eligibility(have_xvfb: bool, have_conky: bool, own_picture: bool, allowed: bool, healthy: bool) -> Result<(), Skip> {
+pub fn eligibility(
+    have_xvfb: bool,
+    have_conky: bool,
+    own_picture: bool,
+    allowed: bool,
+    healthy: bool,
+) -> Result<(), Skip> {
     if !have_xvfb {
         return Err(Skip::NoXvfb);
     }
@@ -469,7 +525,11 @@ pub fn eligibility(have_xvfb: bool, have_conky: bool, own_picture: bool, allowed
 
 /// The main settings file of the widget `id` and all its files.
 fn widget_files(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Vec<String> {
-    let primary = if crate::conky_scan::is_found_name(id) { None } else { crate::de_apply::conky_conf(io, ctx, id) };
+    let primary = if crate::conky_scan::is_found_name(id) {
+        None
+    } else {
+        crate::de_apply::conky_conf(io, ctx, id)
+    };
     crate::conky_scan::widget_confs(io, ctx, id, primary)
 }
 
@@ -478,7 +538,9 @@ fn widget_files(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Vec<String> {
 /// asks nothing.
 pub fn check_widget(io: &dyn LookIo, ctx: &Ctx, id: &str, family: &str) -> Result<(), Skip> {
     let confs = widget_files(io, ctx, id);
-    let own = crate::conky_scan::widget_picture(io, &crate::conky_scan::widget_path(ctx, id), &confs).is_some();
+    let own =
+        crate::conky_scan::widget_picture(io, &crate::conky_scan::widget_path(ctx, id), &confs)
+            .is_some();
     let allowed = || crate::conky_safety::start_question(io, ctx, id).is_none();
     let healthy = || crate::conky_safety::health(io, ctx, id, family).is_fine();
     eligibility(io.have("Xvfb"), io.have("conky"), own, true, true)?;
@@ -544,24 +606,45 @@ pub fn xvfb_hint(f: &XvfbHintFacts) -> XvfbHint {
         _ => {
             let pkg = crate::utils::tool_package_name("Xvfb", &f.family);
             let text = if pkg.is_empty() {
-                crate::i18n::tr("To see widget previews, install the Xvfb program with your system's tools.")
+                crate::i18n::tr(
+                    "To see widget previews, install the Xvfb program with your system's tools.",
+                )
             } else {
-                // TRANSLATORS: %1 is a package name.
-                crate::i18n::trf("To see widget previews, install the %1 package with your system's tools.", &[&pkg])
+                crate::i18n::trf(
+                    // TRANSLATORS: %1 is a package name.
+                    "To see widget previews, install the %1 package with your system's tools.",
+                    &[&pkg],
+                )
             };
             (text, String::new())
         }
     };
-    let button = if package.is_empty() { String::new() } else { crate::i18n::tr("📦 Install") };
-    XvfbHint { visible: true, text, package, button, close_tooltip }
+    let button = if package.is_empty() {
+        String::new()
+    } else {
+        crate::i18n::tr("📦 Install")
+    };
+    XvfbHint {
+        visible: true,
+        text,
+        package,
+        button,
+        close_tooltip,
+    }
 }
 
 /// Whether the cache has at least one widget snapshot (any — of the live window or
 /// the invisible screen).
 pub fn has_any_shot(ctx: &Ctx) -> bool {
-    let dir = format!("{}/{CACHE_SUBDIR}", crate::appearance_cache::cache_dir(&ctx.home));
+    let dir = format!(
+        "{}/{CACHE_SUBDIR}",
+        crate::appearance_cache::cache_dir(&ctx.home)
+    );
     std::fs::read_dir(dir)
-        .map(|it| it.flatten().any(|e| e.path().extension().is_some_and(|x| x == "png")))
+        .map(|it| {
+            it.flatten()
+                .any(|e| e.path().extension().is_some_and(|x| x == "png"))
+        })
         .unwrap_or(false)
 }
 
@@ -575,7 +658,10 @@ pub fn live_xvfb_hint() -> XvfbHint {
     let have_xvfb = io.have("Xvfb");
     let closed = crate::settings::SettingsManager::new()
         .ok()
-        .and_then(|s| s.get(XVFB_HINT_CLOSED_KEY).and_then(serde_json::Value::as_bool))
+        .and_then(|s| {
+            s.get(XVFB_HINT_CLOSED_KEY)
+                .and_then(serde_json::Value::as_bool)
+        })
         .unwrap_or(false);
     if have_xvfb || closed {
         return XvfbHint::default();
@@ -609,12 +695,22 @@ pub fn close_xvfb_hint() {
 pub fn install_xvfb_live() -> (bool, String) {
     let hint = live_xvfb_hint();
     if hint.package.is_empty() {
-        return (false, crate::i18n::tr("Rexon can't install programs on this system by itself."));
+        return (
+            false,
+            crate::i18n::tr("Rexon can't install programs on this system by itself."),
+        );
     }
     match crate::conky_safety::install_packages_live(std::slice::from_ref(&hint.package)) {
-        Ok(()) => (true, crate::i18n::tr("✅ Xvfb is installed — widget previews will appear on the tiles.")),
+        Ok(()) => (
+            true,
+            crate::i18n::tr("✅ Xvfb is installed — widget previews will appear on the tiles."),
+        ),
         Err(why) => {
-            crate::log_warn!("conky", "Xvfb для превью не встал ({}): {why}", hint.package);
+            crate::log_warn!(
+                "conky",
+                "Xvfb для превью не встал ({}): {why}",
+                hint.package
+            );
             (false, why)
         }
     }
@@ -623,12 +719,17 @@ pub fn install_xvfb_live() -> (bool, String) {
 /// The fingerprint of the widget `id` code and the person's choice for the file `conf`.
 pub fn fingerprint(io: &dyn LookIo, ctx: &Ctx, id: &str, conf: &str) -> String {
     let code = crate::conky_safety::code_fingerprint(io, ctx, id);
-    let settings = io.read(&crate::conky_overlay::live_paths(ctx, conf).settings).unwrap_or_default();
+    let settings = io
+        .read(&crate::conky_overlay::live_paths(ctx, conf).settings)
+        .unwrap_or_default();
     let mut h = <sha2::Sha256 as sha2::Digest>::new();
     sha2::Digest::update(&mut h, code.as_bytes());
     sha2::Digest::update(&mut h, [0u8]);
     sha2::Digest::update(&mut h, settings.as_bytes());
-    sha2::Digest::finalize(h).iter().map(|b| format!("{b:02x}")).collect()
+    sha2::Digest::finalize(h)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -644,7 +745,10 @@ fn x_lock() -> std::sync::MutexGuard<'static, ()> {
 
 /// X errors during a snapshot (the window closed, not shown yet) do not bring down
 /// the process: libX11's default handler terminates the program on them.
-unsafe extern "C" fn quiet_x_error(_: *mut x11_dl::xlib::Display, _: *mut x11_dl::xlib::XErrorEvent) -> std::os::raw::c_int {
+unsafe extern "C" fn quiet_x_error(
+    _: *mut x11_dl::xlib::Display,
+    _: *mut x11_dl::xlib::XErrorEvent,
+) -> std::os::raw::c_int {
     0
 }
 
@@ -662,7 +766,11 @@ struct RawShot {
 /// Snapshot the window `window` of an open display. Call under [`x_lock`].
 ///
 /// SAFETY: `dpy` is a live connection of `lib`.
-unsafe fn grab_raw(lib: &x11_dl::xlib::Xlib, dpy: *mut x11_dl::xlib::Display, window: u64) -> Result<RawShot, String> {
+unsafe fn grab_raw(
+    lib: &x11_dl::xlib::Xlib,
+    dpy: *mut x11_dl::xlib::Display,
+    window: u64,
+) -> Result<RawShot, String> {
     use x11_dl::xlib;
     let mut attrs: xlib::XWindowAttributes = std::mem::zeroed();
     if (lib.XGetWindowAttributes)(dpy, window, &mut attrs) == 0 {
@@ -689,9 +797,19 @@ unsafe fn grab_raw(lib: &x11_dl::xlib::Xlib, dpy: *mut x11_dl::xlib::Display, wi
         for row in 0..h as usize {
             bgra.extend_from_slice(&data[row * stride..row * stride + w as usize * 4]);
         }
-        Ok(RawShot { x, y, width: w, height: h, depth: im.depth as u32, bgra })
+        Ok(RawShot {
+            x,
+            y,
+            width: w,
+            height: h,
+            depth: im.depth as u32,
+            bgra,
+        })
     } else {
-        Err(format!("неподдержанный формат окна: {} бит", im.bits_per_pixel))
+        Err(format!(
+            "неподдержанный формат окна: {} бит",
+            im.bits_per_pixel
+        ))
     };
     (lib.XDestroyImage)(img);
     out
@@ -713,7 +831,13 @@ pub fn grab_window(display: &str, window: u64) -> Result<(u32, u32, Vec<u8>), St
         }
         let prev = (lib.XSetErrorHandler)(Some(quiet_x_error));
         let result = grab_raw(&lib, dpy, window).map(|s| {
-            let rgba = bgra_to_rgba(&s.bgra, s.width as usize, s.height as usize, s.width as usize * 4, s.depth);
+            let rgba = bgra_to_rgba(
+                &s.bgra,
+                s.width as usize,
+                s.height as usize,
+                s.width as usize * 4,
+                s.depth,
+            );
             (s.width, s.height, rgba)
         });
         (lib.XSync)(dpy, 0);
@@ -737,7 +861,11 @@ pub struct Screen {
 
 impl Default for Screen {
     fn default() -> Self {
-        Screen { width: 1920, height: 1080, dpi: 96 }
+        Screen {
+            width: 1920,
+            height: 1080,
+            dpi: 96,
+        }
     }
 }
 
@@ -799,7 +927,10 @@ fn random_cookie() -> Vec<u8> {
         }
     }
     // Without /dev/urandom — at least something unpredictable for outsiders.
-    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
     let mix = t ^ ((std::process::id() as u128) << 64);
     mix.to_le_bytes().to_vec()
 }
@@ -831,11 +962,17 @@ fn kill_group(child: &mut std::process::Child) {
 /// Stop by pid all conky with the overlay `launch` — copies that left the
 /// process group.
 fn kill_strays(launch: &str) {
-    let Ok(rd) = std::fs::read_dir("/proc") else { return };
+    let Ok(rd) = std::fs::read_dir("/proc") else {
+        return;
+    };
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
-        let Ok(pid) = name.parse::<i32>() else { continue };
-        let Ok(cmd) = std::fs::read(format!("/proc/{pid}/cmdline")) else { continue };
+        let Ok(pid) = name.parse::<i32>() else {
+            continue;
+        };
+        let Ok(cmd) = std::fs::read(format!("/proc/{pid}/cmdline")) else {
+            continue;
+        };
         let cmd = String::from_utf8_lossy(&cmd);
         if crate::de_apply::conky_launch_of_cmdline(&cmd).as_deref() == Some(launch) {
             // SAFETY: the pid was just read, and it is our preview conky.
@@ -862,7 +999,11 @@ pub struct Stand {
 impl Stand {
     /// Bring up Xvfb of size `screen`, with `backdrop` as the root, with the compositor
     /// sign.
-    pub fn start(screen: Screen, backdrop: Backdrop, version: Option<(u32, u32)>) -> Result<Self, String> {
+    pub fn start(
+        screen: Screen,
+        backdrop: Backdrop,
+        version: Option<(u32, u32)>,
+    ) -> Result<Self, String> {
         use std::os::unix::process::CommandExt;
         use x11_dl::xlib;
         if backdrop.width != screen.width || backdrop.height != screen.height {
@@ -886,13 +1027,25 @@ impl Stand {
         let (rfd, wfd) = (fds[0], fds[1]);
         let log = std::fs::File::create(format!("{dir}/xvfb.log")).map_err(|e| e.to_string())?;
         let mut cmd = std::process::Command::new("Xvfb");
-        cmd.args(["-displayfd", &wfd.to_string(), "-auth", &auth, "-noreset", "-nolisten", "tcp"])
-            .args(["-screen", "0", &format!("{}x{}x24", screen.width, screen.height)])
-            .args(["-dpi", &screen.dpi.to_string()])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(log)
-            .process_group(0);
+        cmd.args([
+            "-displayfd",
+            &wfd.to_string(),
+            "-auth",
+            &auth,
+            "-noreset",
+            "-nolisten",
+            "tcp",
+        ])
+        .args([
+            "-screen",
+            "0",
+            &format!("{}x{}x24", screen.width, screen.height),
+        ])
+        .args(["-dpi", &screen.dpi.to_string()])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(log)
+        .process_group(0);
         // SAFETY: in the child after fork — only async-signal-safe calls.
         unsafe {
             cmd.pre_exec(move || {
@@ -931,7 +1084,16 @@ impl Stand {
             let _ = std::fs::remove_file(&auth);
             return Err(e);
         }
-        let mut stand = Stand { xvfb, display, auth, dir, lib, dpy: std::ptr::null_mut(), backdrop, version };
+        let mut stand = Stand {
+            xvfb,
+            display,
+            auth,
+            dir,
+            lib,
+            dpy: std::ptr::null_mut(),
+            backdrop,
+            version,
+        };
         stand.connect(&cookie)?;
         stand.prepare_root()?;
         Ok(stand)
@@ -1001,7 +1163,18 @@ impl Stand {
             let visual = (lib.XDefaultVisual)(dpy, scr);
             let pm = (lib.XCreatePixmap)(dpy, root, w, h, 24);
             let gc = (lib.XCreateGC)(dpy, pm, 0, std::ptr::null_mut());
-            let img = (lib.XCreateImage)(dpy, visual, 24, xlib::ZPixmap, 0, bgrx.as_mut_ptr() as *mut _, w, h, 32, (w * 4) as i32);
+            let img = (lib.XCreateImage)(
+                dpy,
+                visual,
+                24,
+                xlib::ZPixmap,
+                0,
+                bgrx.as_mut_ptr() as *mut _,
+                w,
+                h,
+                32,
+                (w * 4) as i32,
+            );
             if img.is_null() {
                 (lib.XSetErrorHandler)(prev);
                 return Err("картинка обоев не создана".to_string());
@@ -1015,7 +1188,16 @@ impl Stand {
                 let name = std::ffi::CString::new(atom).unwrap_or_default();
                 let a = (lib.XInternAtom)(dpy, name.as_ptr(), 0);
                 let id: std::os::raw::c_ulong = pm;
-                (lib.XChangeProperty)(dpy, root, a, xlib::XA_PIXMAP, 32, xlib::PropModeReplace, &id as *const _ as *const u8, 1);
+                (lib.XChangeProperty)(
+                    dpy,
+                    root,
+                    a,
+                    xlib::XA_PIXMAP,
+                    32,
+                    xlib::PropModeReplace,
+                    &id as *const _ as *const u8,
+                    1,
+                );
             }
             (lib.XSetWindowBackgroundPixmap)(dpy, root, pm);
             (lib.XClearWindow)(dpy, root);
@@ -1033,10 +1215,17 @@ impl Stand {
     /// Snapshot a copy of the widget: `launch_source` — the file for `dofile` (the author's,
     /// the 1.9 conversion or the person's edits), `work_dir` — the widget folder,
     /// `key` — the settings file key. Done — an RGBA tile.
-    pub fn shoot(&self, launch_source: &str, work_dir: &str, key: &str, update_interval: Option<f64>) -> Result<(u32, u32, Vec<u8>), String> {
+    pub fn shoot(
+        &self,
+        launch_source: &str,
+        work_dir: &str,
+        key: &str,
+        update_interval: Option<f64>,
+    ) -> Result<(u32, u32, Vec<u8>), String> {
         use std::os::unix::process::CommandExt;
         let ov = format!("{}/{key}{PREVIEW_SUFFIX}", self.dir);
-        std::fs::write(&ov, preview_overlay(launch_source, self.version)).map_err(|e| e.to_string())?;
+        std::fs::write(&ov, preview_overlay(launch_source, self.version))
+            .map_err(|e| e.to_string())?;
         let log = format!("{}/{key}.log", self.dir);
         let log_file = std::fs::File::create(&log).map_err(|e| e.to_string())?;
         let mut cmd = std::process::Command::new("conky");
@@ -1062,21 +1251,31 @@ impl Stand {
                 Ok(())
             });
         }
-        let mut child = cmd.spawn().map_err(|e| format!("conky не запустился: {e}"))?;
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("conky не запустился: {e}"))?;
         let result = self.wait_and_grab(&mut child, &log, settle_ms(update_interval));
         kill_group(&mut child);
         kill_strays(&ov);
         result
     }
 
-    fn wait_and_grab(&self, child: &mut std::process::Child, log: &str, settle: u64) -> Result<(u32, u32, Vec<u8>), String> {
+    fn wait_and_grab(
+        &self,
+        child: &mut std::process::Child,
+        log: &str,
+        settle: u64,
+    ) -> Result<(u32, u32, Vec<u8>), String> {
         let started = Instant::now();
         let mut seen: Option<Instant> = None;
         let mut last = String::from("окно conky не появилось");
         loop {
-            let text = std::fs::read(log).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+            let text = std::fs::read(log)
+                .map(|b| String::from_utf8_lossy(&b).into_owned())
+                .unwrap_or_default();
             if let Ok(Some(_)) = child.try_wait() {
-                return Err(crate::conky_log::failure_reason(&text).unwrap_or_else(|| "conky закрылся".to_string()));
+                return Err(crate::conky_log::failure_reason(&text)
+                    .unwrap_or_else(|| "conky закрылся".to_string()));
             }
             let desktop = draws_on_desktop(&text);
             let win = window_of_log(&text);
@@ -1086,8 +1285,13 @@ impl Stand {
             if seen.is_some_and(|t| t.elapsed() >= Duration::from_millis(settle)) {
                 // A flat window (one fill without text) is accepted toward
                 // the end of the wait: real widgets can be like that too.
-                let flat_ok = started.elapsed() + Duration::from_millis(600) >= Duration::from_millis(WAIT_MS);
-                let got = if desktop { self.grab_desktop() } else { self.grab_widget(win.unwrap_or(0), flat_ok) };
+                let flat_ok = started.elapsed() + Duration::from_millis(600)
+                    >= Duration::from_millis(WAIT_MS);
+                let got = if desktop {
+                    self.grab_desktop()
+                } else {
+                    self.grab_widget(win.unwrap_or(0), flat_ok)
+                };
                 match got {
                     Ok(card) => return Ok(card),
                     Err(e) => last = e,
@@ -1114,7 +1318,11 @@ impl Stand {
             }
         }?;
         // "Not a single color" — by the raw window, before blending onto the wallpaper.
-        let visible = shot.depth != 32 || shot.bgra.get(..4).is_some_and(|p| p.iter().any(|c| *c != 0));
+        let visible = shot.depth != 32
+            || shot
+                .bgra
+                .get(..4)
+                .is_some_and(|p| p.iter().any(|c| *c != 0));
         if !has_content(&shot.bgra) && !(flat_ok && visible) {
             return Err("виджет ещё ничего не нарисовал".to_string());
         }
@@ -1158,7 +1366,11 @@ impl Stand {
         if shot.width != bg.width || shot.height != bg.height {
             return Err("корень другого размера".to_string());
         }
-        let rgb: Vec<u8> = shot.bgra.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0]]).collect();
+        let rgb: Vec<u8> = shot
+            .bgra
+            .chunks_exact(4)
+            .flat_map(|p| [p[2], p[1], p[0]])
+            .collect();
         let Some((x, y, w, h)) = diff_bbox(&rgb, &bg.rgb, bg.width, bg.height) else {
             return Err("виджет ещё ничего не нарисовал".to_string());
         };
@@ -1208,7 +1420,11 @@ fn read_display_number(fd: i32, timeout_ms: i32) -> Option<String> {
         if left <= 0 {
             return None;
         }
-        let mut pfd = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
+        let mut pfd = libc::pollfd {
+            fd,
+            events: libc::POLLIN,
+            revents: 0,
+        };
         // SAFETY: one descriptor, our own buffer.
         let r = unsafe { libc::poll(&mut pfd, 1, left) };
         if r <= 0 {
@@ -1234,7 +1450,13 @@ fn read_display_number(fd: i32, timeout_ms: i32) -> Option<String> {
 /// What the widget copy executes: the overlay with the person's edits (if they
 /// changed something), the 1.9 conversion or the author's file itself — all in the test bench
 /// directory, the person's Rexon overlays are not touched. `(file, update step)`.
-pub fn preview_source(io: &dyn LookIo, ctx: &Ctx, conf: &str, dir: &str, version: Option<(u32, u32)>) -> Option<(String, Option<f64>)> {
+pub fn preview_source(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    conf: &str,
+    dir: &str,
+    version: Option<(u32, u32)>,
+) -> Option<(String, Option<f64>)> {
     use crate::conky_overlay as co;
     let k = co::key(conf);
     let local = co::Paths {
@@ -1251,17 +1473,32 @@ pub fn preview_source(io: &dyn LookIo, ctx: &Ctx, conf: &str, dir: &str, version
     if let Some(v) = ov.update_interval.filter(|v| *v > 0.0) {
         interval = Some(v);
     }
-    let env = co::Env { version, de: ctx.de.clone() };
-    io.write(&local.overlay, &co::render(&source, &cfg, &ov, &env)).then_some((local.overlay, interval))
+    let env = co::Env {
+        version,
+        de: ctx.de.clone(),
+    };
+    io.write(&local.overlay, &co::render(&source, &cfg, &ov, &env))
+        .then_some((local.overlay, interval))
 }
 
 /// Snapshot the main file of the widget `id` on the test bench and put the snapshot with
 /// the fingerprint `meta` into the cache. Done — the snapshot path.
-pub fn shoot_widget(io: &dyn LookIo, ctx: &Ctx, stand: &Stand, conf: &str, meta: &Meta) -> Result<String, String> {
-    let (source, interval) =
-        preview_source(io, ctx, conf, &stand.dir, stand.version).ok_or_else(|| "файл настроек не прочитать".to_string())?;
+pub fn shoot_widget(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    stand: &Stand,
+    conf: &str,
+    meta: &Meta,
+) -> Result<String, String> {
+    let (source, interval) = preview_source(io, ctx, conf, &stand.dir, stand.version)
+        .ok_or_else(|| "файл настроек не прочитать".to_string())?;
     let key = crate::conky_overlay::key(conf);
-    let (w, h, rgba) = stand.shoot(&source, crate::de_apply::conky_work_dir(conf), &key, interval)?;
+    let (w, h, rgba) = stand.shoot(
+        &source,
+        crate::de_apply::conky_work_dir(conf),
+        &key,
+        interval,
+    )?;
     let before = cached_one(ctx, conf);
     let out = shot_path(ctx, conf, meta);
     write_png(&out, w, h, &rgba)?;
@@ -1315,11 +1552,17 @@ pub fn enable() {
 /// Subscribe to "snapshots ready": `notify` is called from the queue thread and
 /// returns `false` when the subscriber is gone.
 pub fn watch(notify: Box<dyn Fn() -> bool + Send>) {
-    hooks().lock().unwrap_or_else(|p| p.into_inner()).push(notify);
+    hooks()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .push(notify);
 }
 
 fn dispatch() {
-    hooks().lock().unwrap_or_else(|p| p.into_inner()).retain(|n| n());
+    hooks()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .retain(|n| n());
 }
 
 /// Queue the widget `id` for snapshots: if there is no snapshot or it is outdated —
@@ -1355,7 +1598,11 @@ fn worker() {
     let io = crate::animations::SystemIo;
     let have = io.have("Xvfb") && io.have("conky");
     let family = crate::conky_safety::live_family().0;
-    let version = if have { crate::conky_overlay::conky_version(&io) } else { None };
+    let version = if have {
+        crate::conky_overlay::conky_version(&io)
+    } else {
+        None
+    };
     let conky = version.map(|(a, b)| format!("{a}.{b}")).unwrap_or_default();
     let mut stand: Option<Stand> = None;
     let mut broken = false;
@@ -1387,7 +1634,9 @@ fn worker() {
         if !have || broken || check_widget(&io, &ctx, &id, &family).is_err() {
             continue;
         }
-        let Some(conf) = widget_files(&io, &ctx, &id).into_iter().next() else { continue };
+        let Some(conf) = widget_files(&io, &ctx, &id).into_iter().next() else {
+            continue;
+        };
         let (screen, wall, tag) = scene.get_or_insert_with(|| {
             let screen = live_screen(&io, &ctx);
             let wall = live_backdrop_image();
@@ -1402,12 +1651,19 @@ fn worker() {
             screen: screen.label(),
             conky: conky.clone(),
         };
-        let saved: Option<Meta> = io.read(&meta_path(&ctx, &conf)).and_then(|t| serde_json::from_str(&t).ok());
+        let saved: Option<Meta> = io
+            .read(&meta_path(&ctx, &conf))
+            .and_then(|t| serde_json::from_str(&t).ok());
         if is_fresh(saved.as_ref(), &meta) && Path::new(&shot_path(&ctx, &conf, &meta)).is_file() {
             continue;
         }
         let memo = format!("{conf}|{}|{}", meta.fp, meta.wallpaper);
-        if queue().lock().unwrap_or_else(|p| p.into_inner()).failed.contains(&memo) {
+        if queue()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .failed
+            .contains(&memo)
+        {
             continue;
         }
         if stand.is_none() {
@@ -1415,7 +1671,10 @@ fn worker() {
             match Stand::start(*screen, bd, version) {
                 Ok(s) => stand = Some(s),
                 Err(e) => {
-                    crate::log_warn!("conky", "невидимый экран для снимков виджетов не поднялся: {e}");
+                    crate::log_warn!(
+                        "conky",
+                        "невидимый экран для снимков виджетов не поднялся: {e}"
+                    );
                     broken = true;
                     continue;
                 }
@@ -1425,7 +1684,11 @@ fn worker() {
         let t = Instant::now();
         match shoot_widget(&io, &ctx, st, &conf, &meta) {
             Ok(p) => {
-                crate::log_info!("conky", "снимок виджета {id}: {p} за {} мс", t.elapsed().as_millis());
+                crate::log_info!(
+                    "conky",
+                    "снимок виджета {id}: {p} за {} мс",
+                    t.elapsed().as_millis()
+                );
                 fresh_shots += 1;
                 if fresh_shots >= 5 {
                     fresh_shots = 0;
@@ -1434,7 +1697,11 @@ fn worker() {
             }
             Err(why) => {
                 crate::log_info!("conky", "снимок виджета {id} не сделан: {why}");
-                queue().lock().unwrap_or_else(|p| p.into_inner()).failed.insert(memo);
+                queue()
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .failed
+                    .insert(memo);
             }
         }
         idle_since = Instant::now();
@@ -1457,12 +1724,20 @@ fn live_backdrop_image() -> Option<String> {
 
 /// Snapshot the widget of the file `conf` started from Rexon: the window — from the log,
 /// wait for it to draw, no longer than `wait_ms`. Done — the snapshot path.
-pub fn capture(ctx: &Ctx, display: &str, conf: &str, log: &str, wait_ms: u64) -> Result<String, String> {
+pub fn capture(
+    ctx: &Ctx,
+    display: &str,
+    conf: &str,
+    log: &str,
+    wait_ms: u64,
+) -> Result<String, String> {
     let out = cache_path(ctx, conf);
     let mut waited = 0;
     let mut last = String::from("окно conky не найдено в журнале");
     loop {
-        let text = std::fs::read(log).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+        let text = std::fs::read(log)
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
+            .unwrap_or_default();
         if let Some(win) = window_of_log(&text) {
             match grab_window(display, win) {
                 Ok((w, h, rgba)) if has_content(&rgba) => {
@@ -1492,11 +1767,18 @@ pub fn capture_later(ctx: &Ctx, conf: &str, log: &str) {
     {
         return;
     }
-    let (ctx, conf, log, display) = (ctx.clone(), conf.to_string(), log.to_string(), display.unwrap_or_default());
-    std::thread::spawn(move || match capture(&ctx, &display, &conf, &log, WAIT_MS) {
-        Ok(p) => crate::log_info!("conky", "снимок виджета: {p}"),
-        Err(why) => crate::log_info!("conky", "снимок виджета {conf} не сделан: {why}"),
-    });
+    let (ctx, conf, log, display) = (
+        ctx.clone(),
+        conf.to_string(),
+        log.to_string(),
+        display.unwrap_or_default(),
+    );
+    std::thread::spawn(
+        move || match capture(&ctx, &display, &conf, &log, WAIT_MS) {
+            Ok(p) => crate::log_info!("conky", "снимок виджета: {p}"),
+            Err(why) => crate::log_info!("conky", "снимок виджета {conf} не сделан: {why}"),
+        },
+    );
 }
 
 #[cfg(test)]
@@ -1517,7 +1799,10 @@ mod tests {
     fn pixels_become_straight_rgba() {
         // BGRA: opaque blue and premultiplied white with alpha 128.
         let data = [255u8, 0, 0, 255, 128, 128, 128, 128];
-        assert_eq!(bgra_to_rgba(&data, 2, 1, 8, 32), [0, 0, 255, 255, 255, 255, 255, 128]);
+        assert_eq!(
+            bgra_to_rgba(&data, 2, 1, 8, 32),
+            [0, 0, 255, 255, 255, 255, 255, 128]
+        );
         assert_eq!(bgra_to_rgba(&data, 2, 1, 8, 24)[7], 255);
         assert!(has_content(&[0, 0, 0, 0, 1, 0, 0, 0]));
         assert!(!has_content(&[7, 7, 7, 7, 7, 7, 7, 7]));
@@ -1611,13 +1896,21 @@ mod tests {
         ]
         .concat();
         assert_eq!(r, want);
-        assert_eq!(&auth_record("", &[1])[4..6], &[0, 0], "пустой номер — любой дисплей");
+        assert_eq!(
+            &auth_record("", &[1])[4..6],
+            &[0, 0],
+            "пустой номер — любой дисплей"
+        );
     }
 
     #[test]
     fn preview_processes_are_recognised() {
-        assert!(is_preview_launch("/run/user/1000/rexon/conky-preview/h+sw+sconky.conf.preview.conf"));
-        assert!(!is_preview_launch("/h/.local/state/rexon/conky/overlay/h+sw.rexon.conf"));
+        assert!(is_preview_launch(
+            "/run/user/1000/rexon/conky-preview/h+sw+sconky.conf.preview.conf"
+        ));
+        assert!(!is_preview_launch(
+            "/h/.local/state/rexon/conky/overlay/h+sw.rexon.conf"
+        ));
         assert!(!is_preview_launch("/h/.config/conky/w/conky.conf"));
         assert!(runtime_dir().ends_with("/rexon/conky-preview"));
     }
@@ -1635,10 +1928,22 @@ mod tests {
         assert!(is_fresh(Some(&m), &m));
         assert!(!is_fresh(None, &m));
         for change in [
-            Meta { fp: "b".into(), ..m.clone() },
-            Meta { wallpaper: "/w.jpg|1|2".into(), ..m.clone() },
-            Meta { screen: "2560x1440@96".into(), ..m.clone() },
-            Meta { source: "x11-live".into(), ..m.clone() },
+            Meta {
+                fp: "b".into(),
+                ..m.clone()
+            },
+            Meta {
+                wallpaper: "/w.jpg|1|2".into(),
+                ..m.clone()
+            },
+            Meta {
+                screen: "2560x1440@96".into(),
+                ..m.clone()
+            },
+            Meta {
+                source: "x11-live".into(),
+                ..m.clone()
+            },
         ] {
             assert!(!is_fresh(Some(&change), &m), "{change:?}");
         }
@@ -1655,28 +1960,78 @@ mod tests {
         };
         // Arch: the table package and the "Install" button.
         let h = xvfb_hint(&base);
-        assert!(h.visible && h.package == "xorg-server-xvfb" && !h.button.is_empty(), "{h:?}");
+        assert!(
+            h.visible && h.package == "xorg-server-xvfb" && !h.button.is_empty(),
+            "{h:?}"
+        );
         assert!(h.text.contains("xorg-server-xvfb") && !h.close_tooltip.is_empty());
         // Debian and Fedora — their own names.
-        assert_eq!(xvfb_hint(&XvfbHintFacts { family: "debian".into(), ..base.clone() }).package, "xvfb");
-        assert_eq!(xvfb_hint(&XvfbHintFacts { family: "fedora".into(), ..base.clone() }).package, "xorg-x11-server-Xvfb");
+        assert_eq!(
+            xvfb_hint(&XvfbHintFacts {
+                family: "debian".into(),
+                ..base.clone()
+            })
+            .package,
+            "xvfb"
+        );
+        assert_eq!(
+            xvfb_hint(&XvfbHintFacts {
+                family: "fedora".into(),
+                ..base.clone()
+            })
+            .package,
+            "xorg-x11-server-Xvfb"
+        );
         // An immutable system: the package name in the text, no button.
-        let ro = xvfb_hint(&XvfbHintFacts { installable: false, ..base.clone() });
-        assert!(ro.visible && ro.package.is_empty() && ro.button.is_empty() && ro.text.contains("xorg-server-xvfb"));
+        let ro = xvfb_hint(&XvfbHintFacts {
+            installable: false,
+            ..base.clone()
+        });
+        assert!(
+            ro.visible
+                && ro.package.is_empty()
+                && ro.button.is_empty()
+                && ro.text.contains("xorg-server-xvfb")
+        );
         // An unfamiliar family: "as in Debian" in words only, without installing.
-        let unknown = xvfb_hint(&XvfbHintFacts { family: "gentoo".into(), ..base.clone() });
-        assert!(unknown.visible && unknown.package.is_empty() && unknown.text.contains("xvfb"), "{unknown:?}");
+        let unknown = xvfb_hint(&XvfbHintFacts {
+            family: "gentoo".into(),
+            ..base.clone()
+        });
+        assert!(
+            unknown.visible && unknown.package.is_empty() && unknown.text.contains("xvfb"),
+            "{unknown:?}"
+        );
         // SteamOS: about the Rexon sysext, not about pacman and not with a button.
-        let deck = xvfb_hint(&XvfbHintFacts { steamos: true, installable: false, ..base.clone() });
-        assert!(deck.visible && deck.package.is_empty() && deck.button.is_empty(), "{deck:?}");
+        let deck = xvfb_hint(&XvfbHintFacts {
+            steamos: true,
+            installable: false,
+            ..base.clone()
+        });
+        assert!(
+            deck.visible && deck.package.is_empty() && deck.button.is_empty(),
+            "{deck:?}"
+        );
         assert!(!deck.text.contains("xorg-server-xvfb") && !deck.text.contains("pacman"));
         // Not shown: Xvfb is present, conky is missing, the live window gives previews,
         // the person closed it.
         for quiet in [
-            XvfbHintFacts { have_xvfb: true, ..base.clone() },
-            XvfbHintFacts { have_conky: false, ..base.clone() },
-            XvfbHintFacts { live_shots: true, ..base.clone() },
-            XvfbHintFacts { closed: true, ..base.clone() },
+            XvfbHintFacts {
+                have_xvfb: true,
+                ..base.clone()
+            },
+            XvfbHintFacts {
+                have_conky: false,
+                ..base.clone()
+            },
+            XvfbHintFacts {
+                live_shots: true,
+                ..base.clone()
+            },
+            XvfbHintFacts {
+                closed: true,
+                ..base.clone()
+            },
         ] {
             assert_eq!(xvfb_hint(&quiet), XvfbHint::default(), "{quiet:?}");
         }
@@ -1685,11 +2040,26 @@ mod tests {
     #[test]
     fn eligibility_matrix() {
         assert_eq!(eligibility(true, true, false, true, true), Ok(()));
-        assert_eq!(eligibility(false, true, false, true, true), Err(Skip::NoXvfb));
-        assert_eq!(eligibility(true, false, false, true, true), Err(Skip::NoConky));
-        assert_eq!(eligibility(true, true, true, true, true), Err(Skip::OwnPicture));
-        assert_eq!(eligibility(true, true, false, false, true), Err(Skip::NeedsPermission));
-        assert_eq!(eligibility(true, true, false, true, false), Err(Skip::Missing));
+        assert_eq!(
+            eligibility(false, true, false, true, true),
+            Err(Skip::NoXvfb)
+        );
+        assert_eq!(
+            eligibility(true, false, false, true, true),
+            Err(Skip::NoConky)
+        );
+        assert_eq!(
+            eligibility(true, true, true, true, true),
+            Err(Skip::OwnPicture)
+        );
+        assert_eq!(
+            eligibility(true, true, false, false, true),
+            Err(Skip::NeedsPermission)
+        );
+        assert_eq!(
+            eligibility(true, true, false, true, false),
+            Err(Skip::Missing)
+        );
     }
 
     /// A machine with a fake PATH: the files are real, the programs — per the list.
@@ -1724,37 +2094,77 @@ mod tests {
         let home = d.join("home");
         let w = home.join(".config/conky/eq");
         std::fs::create_dir_all(&w).unwrap();
-        std::fs::write(w.join("eq.conf"), "conky.config = { lua_load = 'visualizer.lua' }\nconky.text = [[x]]\n").unwrap();
+        std::fs::write(
+            w.join("eq.conf"),
+            "conky.config = { lua_load = 'visualizer.lua' }\nconky.text = [[x]]\n",
+        )
+        .unwrap();
         std::fs::write(
             w.join("visualizer.lua"),
             "local CONFIG_FILE = './cava.conf'\nlocal cmd = 'cava -p ' .. CONFIG_FILE .. ' 2>/dev/null'\np = io.popen(cmd, 'r')\n",
         )
         .unwrap();
         std::fs::write(w.join("cava.conf"), "[general]\n").unwrap();
-        let ctx = Ctx { home: home.to_string_lossy().into_owned(), xdg_config_home: None, wayland: true, de: String::new() };
-        let without = Io { have: vec!["Xvfb", "conky"] };
-        assert_eq!(check_widget(&without, &ctx, "eq", "arch"), Err(Skip::NeedsPermission));
+        let ctx = Ctx {
+            home: home.to_string_lossy().into_owned(),
+            xdg_config_home: None,
+            wayland: true,
+            de: String::new(),
+        };
+        let without = Io {
+            have: vec!["Xvfb", "conky"],
+        };
+        assert_eq!(
+            check_widget(&without, &ctx, "eq", "arch"),
+            Err(Skip::NeedsPermission)
+        );
         assert!(crate::conky_safety::remember(&without, &ctx, "eq"));
-        assert_eq!(check_widget(&without, &ctx, "eq", "arch"), Err(Skip::Missing));
-        let with = Io { have: vec!["Xvfb", "conky", "cava"] };
+        assert_eq!(
+            check_widget(&without, &ctx, "eq", "arch"),
+            Err(Skip::Missing)
+        );
+        let with = Io {
+            have: vec!["Xvfb", "conky", "cava"],
+        };
         assert_eq!(check_widget(&with, &ctx, "eq", "arch"), Ok(()));
-        assert_eq!(check_widget(&Io { have: vec!["conky", "cava"] }, &ctx, "eq", "arch"), Err(Skip::NoXvfb));
+        assert_eq!(
+            check_widget(
+                &Io {
+                    have: vec!["conky", "cava"]
+                },
+                &ctx,
+                "eq",
+                "arch"
+            ),
+            Err(Skip::NoXvfb)
+        );
         // Its own picture — no snapshot needed.
         std::fs::write(w.join("eq.png"), b"p").unwrap();
-        assert_eq!(check_widget(&with, &ctx, "eq", "arch"), Err(Skip::OwnPicture));
+        assert_eq!(
+            check_widget(&with, &ctx, "eq", "arch"),
+            Err(Skip::OwnPicture)
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
     fn xft_dpi_is_read() {
-        assert_eq!(parse_xft_dpi("Xft.antialias:\t1\nXft.dpi:\t120\n"), Some(120));
+        assert_eq!(
+            parse_xft_dpi("Xft.antialias:\t1\nXft.dpi:\t120\n"),
+            Some(120)
+        );
         assert_eq!(parse_xft_dpi("Xft.dpi: 96.0"), Some(96));
         assert_eq!(parse_xft_dpi("Xft.hinting: 1"), None);
     }
 
     #[test]
     fn wayland_and_no_display_are_not_captured_live() {
-        let mut ctx = Ctx { home: "/h".into(), xdg_config_home: None, wayland: false, de: String::new() };
+        let mut ctx = Ctx {
+            home: "/h".into(),
+            xdg_config_home: None,
+            wayland: false,
+            de: String::new(),
+        };
         assert!(can_capture(&ctx, Some(":0")));
         assert!(!can_capture(&ctx, None));
         ctx.wayland = true;
@@ -1773,14 +2183,25 @@ mod tests {
     }
 
     fn stand_dir(tag: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("rexon-conky-preview-{tag}-{}", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("rexon-conky-preview-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
     }
 
     fn red_backdrop(w: u32, h: u32) -> Backdrop {
-        Backdrop { width: w, height: h, rgb: [255u8, 0, 0].iter().copied().cycle().take((w * h * 3) as usize).collect(), tag: "red".into() }
+        Backdrop {
+            width: w,
+            height: h,
+            rgb: [255u8, 0, 0]
+                .iter()
+                .copied()
+                .cycle()
+                .take((w * h * 3) as usize)
+                .collect(),
+            tag: "red".into(),
+        }
     }
 
     fn widget_conf(dir: &Path, name: &str, body: &str) -> String {
@@ -1851,26 +2272,53 @@ mod tests {
             "root.conf",
             &format!("conky.config = {{ {common}, own_window = false, background = true }}\nconky.text = [[НА КОРНЕ ${{time %A}}]]\n"),
         );
-        let stand = Stand::start(Screen { width: 800, height: 600, dpi: 96 }, red_backdrop(800, 600), version()).unwrap();
+        let stand = Stand::start(
+            Screen {
+                width: 800,
+                height: 600,
+                dpi: 96,
+            },
+            red_backdrop(800, 600),
+            version(),
+        )
+        .unwrap();
         let display = stand.display().to_string();
         let work = d.to_string_lossy().into_owned();
 
-        let c = stand.shoot(&half, &work, "half", Some(1.0)).unwrap_or_else(|e| panic!("полупрозрачный: {e}"));
+        let c = stand
+            .shoot(&half, &work, "half", Some(1.0))
+            .unwrap_or_else(|e| panic!("полупрозрачный: {e}"));
         keep("half", &c);
         // The middle of the window: 50 % blue on red.
         let mid = px(&c, c.0 / 2, c.1 / 2);
-        assert!(mid[0].abs_diff(127) <= 2 && mid[1] <= 2 && mid[2].abs_diff(128) <= 2, "{mid:?}");
+        assert!(
+            mid[0].abs_diff(127) <= 2 && mid[1] <= 2 && mid[2].abs_diff(128) <= 2,
+            "{mid:?}"
+        );
         // The margin around — the red wallpaper.
         assert_eq!(px(&c, 2, 2), [255, 0, 0]);
 
-        let c = stand.shoot(&transp, &work, "transp", Some(1.0)).unwrap_or_else(|e| panic!("прозрачный: {e}"));
+        let c = stand
+            .shoot(&transp, &work, "transp", Some(1.0))
+            .unwrap_or_else(|e| panic!("прозрачный: {e}"));
         keep("transp", &c);
         assert_eq!(px(&c, 2, 2), [255, 0, 0]);
-        assert_eq!(px(&c, c.0 - 3, c.1 - 3), [255, 0, 0], "прозрачный фон — подложка");
+        assert_eq!(
+            px(&c, c.0 - 3, c.1 - 3),
+            [255, 0, 0],
+            "прозрачный фон — подложка"
+        );
 
-        let c = stand.shoot(&root, &work, "root", Some(1.0)).unwrap_or_else(|e| panic!("на корне: {e}"));
+        let c = stand
+            .shoot(&root, &work, "root", Some(1.0))
+            .unwrap_or_else(|e| panic!("на корне: {e}"));
         keep("root", &c);
-        assert!(c.0 < 600 && c.1 < 200, "рамка по разнице, не весь экран: {}×{}", c.0, c.1);
+        assert!(
+            c.0 < 600 && c.1 < 200,
+            "рамка по разнице, не весь экран: {}×{}",
+            c.0,
+            c.1
+        );
 
         let auth = stand.auth_file().to_string();
         drop(stand);
@@ -1908,20 +2356,28 @@ mod tests {
         let ctx = Ctx::live();
         let (tx, rx) = std::sync::mpsc::channel::<()>();
         let tx = Mutex::new(tx);
-        watch(Box::new(move || tx.lock().map(|t| t.send(()).is_ok()).unwrap_or(false)));
+        watch(Box::new(move || {
+            tx.lock().map(|t| t.send(()).is_ok()).unwrap_or(false)
+        }));
         enable();
         want(&ctx, &id);
-        rx.recv_timeout(Duration::from_secs(40)).expect("оповещения о снимке нет");
+        rx.recv_timeout(Duration::from_secs(40))
+            .expect("оповещения о снимке нет");
         let shot = cached(&ctx, std::slice::from_ref(&conf)).expect("снимка нет в кеше");
         eprintln!("снимок очереди: {shot}");
         if let Ok(dir) = std::env::var("REXON_STAND_KEEP") {
             let _ = std::fs::copy(&shot, format!("{dir}/queue.png"));
         }
-        let meta: Meta = serde_json::from_str(&std::fs::read_to_string(meta_path(&ctx, &conf)).unwrap()).unwrap();
+        let meta: Meta =
+            serde_json::from_str(&std::fs::read_to_string(meta_path(&ctx, &conf)).unwrap())
+                .unwrap();
         assert_eq!(meta.source, "xvfb");
         // The second time — fresh: no notification.
         want(&ctx, &id);
-        assert!(rx.recv_timeout(Duration::from_secs(4)).is_err(), "свежий снимок переснят");
+        assert!(
+            rx.recv_timeout(Duration::from_secs(4)).is_err(),
+            "свежий снимок переснят"
+        );
         let _ = std::fs::remove_file(&shot);
         let _ = std::fs::remove_file(meta_path(&ctx, &conf));
         let _ = std::fs::remove_dir_all(&d);
@@ -1946,10 +2402,16 @@ mod tests {
         let stand = Stand::start(screen, bd, version()).unwrap();
         let io = crate::animations::SystemIo;
         let ctx = Ctx::live();
-        let (source, interval) = preview_source(&io, &ctx, &conf, &stand.dir, stand.version).expect("файл настроек");
+        let (source, interval) =
+            preview_source(&io, &ctx, &conf, &stand.dir, stand.version).expect("файл настроек");
         let t = Instant::now();
         let c = stand
-            .shoot(&source, crate::de_apply::conky_work_dir(&conf), &crate::conky_overlay::key(&conf), interval)
+            .shoot(
+                &source,
+                crate::de_apply::conky_work_dir(&conf),
+                &crate::conky_overlay::key(&conf),
+                interval,
+            )
             .unwrap_or_else(|e| panic!("снимок не сделан: {e}"));
         eprintln!("снимок {}×{} за {} мс", c.0, c.1, t.elapsed().as_millis());
         keep("real", &c);

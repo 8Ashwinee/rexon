@@ -5,10 +5,14 @@
 //   * the built-in screensavers of the installed Steam and the person's own
 //     ones from `uioverrides` — Steam shows them itself; the card only shows
 //     them and says where to choose them;
-//   * the Rexon modes (a slide show of game art and screenshots, a bouncing
-//     Rexon logo) — the selected one is what «Install Screensaver» puts into
-//     Steam.
-// Without Steam only the Rexon cards are there.
+//   * the Rexon bouncing logo — «Install Screensaver» puts it into Steam;
+//   * the Steam game slideshow carries the Rexon extra settings (clock,
+//     speed, what to show). With Steam's own values nothing is installed;
+//     once one differs, the card offers to install a Rexon copy of the
+//     slideshow with them. Steam holds one Rexon screensaver at a time — the
+//     buttons and the note say what is installed and what gets replaced
+//     (`ss::install_plan`).
+// Without Steam only the Rexon card is there.
 //
 // Markup only. The catalog, options, limits, all phrases, the snapshots and
 // the installation itself — the core `rexon_core::steam_screensaver`; the
@@ -46,9 +50,11 @@ Rectangle {
     /// Answer of `actions.choices()`: options, limits, hints, card sizes.
     property var ch: ({ modes: [], logos: [], intervalMin: 4, intervalMax: 60, howTo: "", restartHint: "",
                         thumbWidth: 176, thumbHeight: 110, cardWidth: 200, heroWidth: 400, heroHeight: 250,
-                        titleElideWidth: 154, showText: "", logo: "" })
+                        titleElideWidth: 154, showText: "", slideshowKey: "steam-gameslideshow",
+                        bounceKey: "rexon:bounce", steamInterval: 20 })
     /// Answer of `actions.status()`.
-    property var st: ({ steamFound: false, installed: false, foreign: false, text: "", options: {}, updated: 0, roots: [] })
+    property var st: ({ steamFound: false, installed: false, foreign: false, text: "", options: {}, updated: 0, roots: [],
+                        slideshowOptions: {}, bounceOptions: {} })
     /// Answer of `actions.catalog()`.
     property var cards: []
     /// Key of the selected card.
@@ -60,13 +66,16 @@ Rectangle {
     /// Steam game slideshow — for the thumbnails and the large view.
     property var pictures: []
     property var steamPictures: []
+    /// Live preview of the Rexon bouncing-logo card with «Logos of your games»
+    /// chosen — from the same scan as the pictures (`gamesBounce`).
+    property var gamesBounce: null
 
     property string mode: "slideshow"
     property string logo: "rexon"
     property bool gameArt: true
     property bool screenshots: true
     property bool clock: true
-    property int interval: 9
+    property int interval: 20
 
     property bool busy: false
     property bool showBusy: false
@@ -79,7 +88,21 @@ Rectangle {
     property bool confirmRemove: false
 
     readonly property var selected: section.cards.find(c => c.key === section.selectedKey) || null
-    readonly property bool selectedIsRexon: section.selected !== null && section.selected.origin === "rexon"
+    /// The selected card has Rexon settings: the bouncing logo or the Steam
+    /// game slideshow (its extras).
+    readonly property bool selectedHasSettings: section.selectedKey === section.ch.bounceKey
+                                                || section.selectedKey === section.ch.slideshowKey
+    /// Buttons and lines of the large card for the settings on screen
+    /// (`ss::InstallPlan`); re-asked whenever the settings, the state or the
+    /// cards change.
+    readonly property var plan: section.planFor(section.selectedKey, section.options(), section.st, section.cards)
+
+    function planFor(key, opts, st, cards) {
+        const none = { action: "none", extras: false, button: "", remove: "", hint: "", note: "" };
+        if (key === "" || !st || !cards)
+            return none;
+        return JSON.parse(actions.installPlan(key, JSON.stringify(opts))) || none;
+    }
 
     function options() {
         return { mode: section.mode, logo: section.logo, gameArt: section.gameArt,
@@ -94,55 +117,92 @@ Rectangle {
         section.gameArt = o.gameArt !== false;
         section.screenshots = o.screenshots !== false;
         section.clock = o.clock !== false;
-        section.interval = o.interval || 9;
+        section.interval = o.interval || section.ch.steamInterval;
     }
 
-    /// The settings differ from the installed screensaver — "Update" is needed.
-    readonly property bool dirty: section.st.installed
-                                  && JSON.stringify(section.options()) !== JSON.stringify(section.st.options)
+    /// The card draws a live bouncing logo (`bounce` from the core).
+    function isLive(c) {
+        return c !== null && c !== undefined && !!c.bounce;
+    }
+
+    /// What the live card draws: the Rexon bouncing-logo card follows the logo
+    /// choice — the one on screen when it is selected, otherwise the one it
+    /// starts with — so the preview shows what the screensaver will show.
+    function bounceOf(c, logo) {
+        if (!c || c.key !== section.ch.bounceKey || !section.gamesBounce)
+            return c ? c.bounce : null;
+        return logo === "games" ? section.gamesBounce : c.bounce;
+    }
+
+    function logoOf(key) {
+        return key === section.selectedKey ? section.logo : (section.st.bounceOptions.logo || "rexon");
+    }
 
     /// Picture of a card: a page snapshot, the first slide-show picture or none
-    /// (the bouncing logo is drawn live).
+    /// (the bouncing logos are drawn live).
     function thumbOf(c) {
-        if (!c)
+        if (!c || section.isLive(c))
             return "";
         if (c.preview === "html")
             return section.snapshots[c.key] || c.thumb || "";
         if (c.preview === "slideshow") {
-            const list = c.origin === "rexon" ? section.pictures : section.steamPictures;
+            const list = section.picturesOf(c);
             return list.length > 0 ? list[0].thumb : "";
         }
         return "";
     }
 
+    /// The slideshow card with extras shows what the Rexon copy will show.
     function picturesOf(c) {
         if (!c || c.preview !== "slideshow")
             return [];
-        return c.origin === "rexon" ? section.pictures : section.steamPictures;
+        return c.key === section.selectedKey && section.plan.extras ? section.pictures : section.steamPictures;
     }
 
+    /// Choosing a card loads its settings: those of the installed Rexon
+    /// screensaver of the same kind, otherwise Steam's own.
     function select(key) {
+        if (key === section.selectedKey)
+            return;
         section.selectedKey = key;
-        if (key.startsWith("rexon:"))
-            section.mode = key.slice("rexon:".length);
+        section.confirmRemove = false;
+        if (key === section.ch.bounceKey)
+            section.takeOptions(section.st.bounceOptions);
+        else if (key === section.ch.slideshowKey)
+            section.takeOptions(section.st.slideshowOptions);
     }
 
     function zoom(c) {
+        // A live card has no still picture to enlarge: its large view is the
+        // full-screen show itself.
+        if (section.isLive(c)) {
+            section.select(c.key);
+            section.showFullScreen();
+            return;
+        }
         const items = section.picturesOf(c);
         if (items.length > 0) {
             section.zoomRequested(items, 0);
             return;
         }
         const pic = section.thumbOf(c);
-        if (pic !== "")
+        if (pic !== "") {
             section.zoomRequested([{ key: c.key, title: c.title, thumb: pic, source: pic }], 0);
+            return;
+        }
+        // Nothing to enlarge (no artwork and no screenshots found): the
+        // magnifier must not silently do nothing — show the screensaver itself.
+        section.select(c.key);
+        section.showFullScreen(true);
     }
 
     function reloadCatalog() {
         section.cards = JSON.parse(actions.catalog());
         if (!section.cards.some(c => c.key === section.selectedKey)) {
-            const installed = section.cards.find(c => c.installed);
-            section.select(installed ? installed.key : "rexon:" + section.mode);
+            const pick = section.cards.find(c => c.installed) || section.cards.find(c => c.current)
+                         || section.cards[0];
+            if (pick)
+                section.select(pick.key);
         }
         actions.startSnapshots();
         poll.start();
@@ -183,12 +243,15 @@ Rectangle {
     }
 
     /// «Watch Full Screen». The Steam game slideshow is drawn by Steam itself —
-    /// its pictures are shown in the large view instead.
-    function showFullScreen() {
+    /// its pictures are shown in the large view instead; with extras the Rexon
+    /// copy is built and shown, as it will look in Steam.
+    function showFullScreen(direct) {
         const c = section.selected;
         if (!c)
             return;
-        if (c.preview === "slideshow" && c.origin !== "rexon") {
+        // `direct`: called by the magnifier when it has no picture of its own —
+        // going back to the magnifier would loop.
+        if (c.preview === "slideshow" && !section.plan.extras && !direct) {
             section.zoom(c);
             return;
         }
@@ -197,7 +260,7 @@ Rectangle {
             section.message(err);
             return;
         }
-        if (c.origin === "rexon") {
+        if (c.origin === "rexon" || c.preview === "slideshow") {
             section.showBusy = true;
             poll.start();
         }
@@ -235,6 +298,9 @@ Rectangle {
                 section.foundText = p.scan.text;
                 section.pictures = p.scan.pictures || [];
                 section.steamPictures = p.scan.steamPictures || [];
+                // A rescan of the same games must not restart the flying logo.
+                if (JSON.stringify(p.scan.gamesBounce || null) !== JSON.stringify(section.gamesBounce))
+                    section.gamesBounce = p.scan.gamesBounce || null;
             }
             if (section.busy && p.job.done) {
                 section.busy = false;
@@ -262,57 +328,117 @@ Rectangle {
     Component.onCompleted: {
         section.ch = JSON.parse(actions.choices());
         section.st = JSON.parse(actions.status());
-        section.takeOptions(section.st.options);
         section.reloadCatalog();
         section.rescan();
     }
 
-    // ── A live bouncing Rexon logo — the preview of the «Bouncing logo» mode ──
-    // The same motion as on the page: straight lines, a bounce off every edge.
-    // It stands still whenever it is not on screen (another sub-tab, a hidden
-    // card).
+    // ── A live bouncing logo — the preview of the bouncing-logo screensavers ──
+    // The Rexon «Bouncing logo» mode and the built-in Steam one. How the logo
+    // looks, how fast it flies and how big it is comes from the core
+    // (`ss::BounceLook`, the card's `bounce`), from the same source the
+    // full-screen page uses, so the preview behaves like the screensaver: it
+    // flies in straight lines, bounces off every edge and takes its next look
+    // (tint or colour) on every hit. It stands still whenever it is not on
+    // screen (another sub-tab or tab, a minimised window).
     component BounceLogo: Item {
         id: bl
-        property url source
-        /// Seconds to cross the shorter side — as on the page.
-        property real travelS: 10
-        property real vx: 1
-        property real vy: 1
+        /// `{frames, travelS, travelOverFree, boxShare, aspect, diagonal, randomFirst}`.
+        property var look: null
+        readonly property var frames: bl.look ? bl.look.frames : []
+        property int frame: 0
+        /// Direction of the flight; the speed is applied per frame.
+        property real dx: 1
+        property real dy: 1
+        property bool placed: false
+        readonly property real box: Math.max(12, Math.min(bl.width, bl.height) * (bl.look ? bl.look.boxShare : 0.26))
+        /// Game logos each have their own shape: the logo bounces with the edges
+        /// of the look on screen.
+        readonly property real aspect: {
+            if (!bl.look)
+                return 1;
+            const each = bl.look.aspects || [];
+            const a = bl.frame < each.length ? each[bl.frame] : bl.look.aspect;
+            return a > 0 ? a : 1;
+        }
+        readonly property bool shown: bl.visible && bl.width > 0 && bl.height > 0 && bl.frames.length > 0
+                                      && bl.Window.window !== null
+                                      && bl.Window.window.visibility !== Window.Minimized
+                                      && bl.Window.window.visibility !== Window.Hidden
         clip: true
-        Image {
-            id: logoImg
-            source: bl.source
-            width: Math.max(16, Math.round(Math.min(bl.width, bl.height) * 0.3))
-            height: logoImg.width
-            fillMode: Image.PreserveAspectFit
-            smooth: true
-            asynchronous: true
+        // Another look (the logo choice changed): start it afresh, its first
+        // frame and its size are not those of the previous one.
+        onLookChanged: {
+            bl.frame = 0;
+            bl.placed = false;
         }
-        // The start point is set once, not bound: the motion below moves the logo
-        // by hand, and a physical bounce has no reading direction to mirror.
-        Component.onCompleted: {
-            logoImg.x = (bl.width - logoImg.width) / 3;
-            logoImg.y = (bl.height - logoImg.height) / 4;
+
+        Item {
+            id: logo
+            width: bl.aspect >= 1 ? bl.box : bl.box * bl.aspect
+            height: bl.aspect >= 1 ? bl.box / bl.aspect : bl.box
+            // Every look is loaded once and only switched: no blink on a hit.
+            Repeater {
+                model: bl.frames
+                delegate: Image {
+                    required property string modelData
+                    required property int index
+                    anchors.fill: parent
+                    source: modelData
+                    sourceSize.width: Math.ceil(logo.width * Screen.devicePixelRatio)
+                    sourceSize.height: Math.ceil(logo.height * Screen.devicePixelRatio)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    visible: index === bl.frame
+                }
+            }
         }
+
+        // The start is set once, when the size is known: the motion below moves
+        // the logo by hand, and a physical bounce has no reading direction to
+        // mirror.
+        function place() {
+            const sx = Math.random() < 0.5 ? -1 : 1;
+            const sy = Math.random() < 0.5 ? -1 : 1;
+            if (bl.look.diagonal) {
+                bl.dx = sx;
+                bl.dy = sy;
+            } else {
+                const a = Math.PI / 6 + Math.random() * Math.PI / 6;
+                bl.dx = sx * Math.cos(a);
+                bl.dy = sy * Math.sin(a);
+            }
+            logo.x = (bl.width - logo.width) * (0.2 + Math.random() * 0.6);
+            logo.y = (bl.height - logo.height) * (0.2 + Math.random() * 0.6);
+            bl.frame = bl.look.randomFirst ? Math.floor(Math.random() * bl.frames.length) : 0;
+            bl.placed = true;
+        }
+
         FrameAnimation {
-            running: bl.visible && bl.width > 0 && bl.height > 0
+            running: bl.shown
             onTriggered: {
-                const speed = Math.min(bl.width, bl.height) / bl.travelS;
-                const step = Math.min(frameTime, 0.1) * speed;
-                let nx = logoImg.x + bl.vx * step;
-                let ny = logoImg.y + bl.vy * step;
-                const maxX = bl.width - logoImg.width;
-                const maxY = bl.height - logoImg.height;
+                if (!bl.placed)
+                    bl.place();
+                const maxX = Math.max(0, bl.width - logo.width);
+                const maxY = Math.max(0, bl.height - logo.height);
+                const span = bl.look.travelOverFree ? Math.min(maxX, maxY) : Math.min(bl.width, bl.height);
+                const step = Math.min(frameTime, 0.1) * span / bl.look.travelS;
+                let nx = logo.x + bl.dx * step;
+                let ny = logo.y + bl.dy * step;
+                let hit = false;
                 if (nx <= 0 || nx >= maxX) {
-                    bl.vx = -bl.vx;
+                    bl.dx = nx <= 0 ? Math.abs(bl.dx) : -Math.abs(bl.dx);
                     nx = Math.max(0, Math.min(maxX, nx));
+                    hit = true;
                 }
                 if (ny <= 0 || ny >= maxY) {
-                    bl.vy = -bl.vy;
+                    bl.dy = ny <= 0 ? Math.abs(bl.dy) : -Math.abs(bl.dy);
                     ny = Math.max(0, Math.min(maxY, ny));
+                    hit = true;
                 }
-                logoImg.x = nx;
-                logoImg.y = ny;
+                if (hit)
+                    bl.frame = (bl.frame + 1) % bl.frames.length;
+                logo.x = nx;
+                logo.y = ny;
             }
         }
     }
@@ -399,12 +525,12 @@ Rectangle {
                     }
                     Loader {
                         anchors.fill: parent
-                        active: section.selected !== null && section.selected.preview === "bounce"
-                        sourceComponent: BounceLogo { source: section.ch.logo }
+                        active: section.isLive(section.selected)
+                        sourceComponent: BounceLogo { look: section.bounceOf(section.selected, section.logoOf(section.selectedKey)) }
                     }
                     RexonText {
                         anchors.centerIn: parent
-                        visible: section.selected !== null && section.selected.preview !== "bounce"
+                        visible: section.selected !== null && !section.isLive(section.selected)
                                  && section.thumbOf(section.selected) === ""
                         text: "🌙"
                         font.pixelSize: 40
@@ -441,14 +567,15 @@ Rectangle {
                     RexonText {
                         objectName: "screensaverHint"
                         Layout.fillWidth: true
-                        text: section.selected ? section.selected.hint : ""
+                        text: section.plan.hint !== "" ? section.plan.hint
+                              : section.selected ? section.selected.hint : ""
                         color: section.pal.text_secondary
                         wrapMode: Text.WordWrap
                     }
                     RexonText {
                         Layout.fillWidth: true
                         visible: text !== "" && section.selected !== null && section.selected.preview === "html"
-                                 && section.thumbOf(section.selected) === ""
+                                 && !section.isLive(section.selected) && section.thumbOf(section.selected) === ""
                         text: section.snapshotNote
                         color: section.pal.text_secondary
                         wrapMode: Text.WordWrap
@@ -466,23 +593,22 @@ Rectangle {
                         }
                         RexonButton {
                             objectName: "screensaverInstall"
-                            visible: section.selectedIsRexon
+                            visible: section.plan.button !== ""
                             pal: section.pal
                             tone: section.sty.primaryButton
                             enabled: section.st.steamFound && !section.busy
-                            text: section.st.installed ? qsTranslate("rexon", "Update Screensaver")
-                                                       : qsTranslate("rexon", "Install Screensaver")
-                            ToolTip.visible: hovered && section.st.installed
+                            text: section.plan.button
+                            ToolTip.visible: hovered && section.plan.action === "update"
                             ToolTip.text: qsTranslate("rexon", "Collects fresh artwork and screenshots and applies the settings above.")
                             onClicked: section.install()
                         }
                         RexonDangerButton {
                             objectName: "screensaverRemove"
-                            visible: section.selectedIsRexon && section.st.installed
+                            visible: section.plan.remove !== ""
                             enabled: !section.busy
                             pal: section.pal
                             text: section.confirmRemove ? qsTranslate("rexon", "Click again to remove")
-                                                        : qsTranslate("rexon", "Remove")
+                                                        : section.plan.remove
                             onClicked: section.remove()
                         }
                         Item { Layout.fillWidth: true }
@@ -495,21 +621,33 @@ Rectangle {
                         color: section.jobError !== "" ? section.warnColor : section.pal.text_secondary
                         text: section.busy || section.showBusy ? qsTranslate("rexon", "Preparing the pictures…")
                               : section.jobError !== "" ? section.jobError
-                              : section.dirty && section.selectedIsRexon
-                                ? qsTranslate("rexon", "Press «Update Screensaver» to apply the changes.")
-                              : ""
+                              : section.plan.note
                     }
                 }
             }
         }
 
-        // ── Settings of the Rexon modes ───────────────────────────────
-        // Slide show: what to build it from and how often to change the frame.
+        // ── Rexon settings ────────────────────────────────────────────
+        // The Steam game slideshow: extras Steam's own slideshow lacks — what
+        // to show, how often to change the picture (+ the clock below).
         ColumnLayout {
             Layout.fillWidth: true
-            visible: section.selectedIsRexon && section.mode === "slideshow"
+            visible: section.selectedKey === section.ch.slideshowKey
             enabled: !section.busy
             spacing: section.sty.group.spacing
+
+            RexonText {
+                Layout.fillWidth: true
+                text: qsTranslate("rexon", "Extra settings from Rexon")
+                color: section.pal.text_primary
+                font.bold: true
+            }
+            RexonText {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: section.pal.text_secondary
+                text: bidi.arg(qsTranslate("rexon", "Steam's own slideshow has none of these. With Steam's values — a new picture every %1 s, the clock on, game artwork and screenshots — Rexon installs nothing. Change any of them and Rexon makes its own copy of the slideshow for Steam."), section.ch.steamInterval)
+            }
 
             RowLayout {
                 Layout.fillWidth: true
@@ -519,6 +657,8 @@ Rectangle {
                     objectName: "screensaverGameArt"
                     pal: section.pal
                     text: qsTranslate("rexon", "Game artwork")
+                    // Something has to be shown: the last one stays on.
+                    enabled: !section.gameArt || section.screenshots
                     checked: section.gameArt
                     onToggled: section.gameArt = checked
                 }
@@ -526,6 +666,7 @@ Rectangle {
                     objectName: "screensaverShots"
                     pal: section.pal
                     text: qsTranslate("rexon", "My screenshots")
+                    enabled: !section.screenshots || section.gameArt
                     checked: section.screenshots
                     onToggled: section.screenshots = checked
                 }
@@ -550,8 +691,10 @@ Rectangle {
                     onMoved: section.interval = Math.round(value)
                 }
                 RexonText {
-                    Layout.preferredWidth: 60
-                    text: bidi.arg(qsTranslate("rexon", "%1 s"), section.interval)
+                    Layout.preferredWidth: 140
+                    text: section.interval === section.ch.steamInterval
+                          ? bidi.arg(qsTranslate("rexon", "%1 s (as in Steam)"), section.interval)
+                          : bidi.arg(qsTranslate("rexon", "%1 s"), section.interval)
                     color: section.pal.text_secondary
                 }
             }
@@ -568,7 +711,7 @@ Rectangle {
         // Bouncing logo: whose.
         RowLayout {
             Layout.fillWidth: true
-            visible: section.selectedIsRexon && section.mode === "bounce"
+            visible: section.selectedKey === section.ch.bounceKey
             enabled: !section.busy
             spacing: 8
             RexonText {
@@ -591,7 +734,7 @@ Rectangle {
         RexonText {
             Layout.fillWidth: true
             Layout.leftMargin: section.labelWidth + 8
-            visible: section.selectedIsRexon && section.mode === "bounce"
+            visible: section.selectedKey === section.ch.bounceKey
             wrapMode: Text.WordWrap
             color: section.pal.text_secondary
             text: section.logoInfo.hint || ""
@@ -600,7 +743,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: section.labelWidth + 8
-            visible: section.selectedIsRexon
+            visible: section.selectedHasSettings
             enabled: !section.busy
             RexonCheckBox {
                 objectName: "screensaverClock"
@@ -641,7 +784,7 @@ Rectangle {
                 note: ssCard.modelData.state
                 poster: section.thumbOf(ssCard.modelData)
                 placeholder: "🌙"
-                live: ssCard.modelData.preview === "bounce"
+                live: section.isLive(ssCard.modelData)
                 badge: ssCard.modelData.badge
                 badgeBackground: ssCard.modelData.badgeBackground
                 badgeColor: ssCard.modelData.badgeColor
@@ -653,7 +796,7 @@ Rectangle {
                 Loader {
                     anchors.fill: parent
                     active: ssCard.live
-                    sourceComponent: BounceLogo { source: section.ch.logo }
+                    sourceComponent: BounceLogo { look: section.bounceOf(ssCard.modelData, section.logoOf(ssCard.modelData.key)) }
                 }
             }
         }

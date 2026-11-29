@@ -81,8 +81,8 @@
 use std::path::Path;
 
 use crate::appdefaults::{self as ad, ProfileOutcome};
-use crate::i18n::{tr, trf};
 use crate::compliance::{self as comp, ComplianceIo, RunResult, ScanEntry};
+use crate::i18n::{tr, trf};
 use crate::system::{DistroDetector, PkgFamily};
 use crate::system_plan;
 use crate::utils::{self, RunOutcome, RunOutput, RunSpec};
@@ -274,11 +274,19 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
             let system_text = self.io.read_text(&system_path);
             let user_path = join(&user_dir, entry.file);
             let user_text = self.io.read_text(&user_path);
-            let text = match ad::confined_copy_action(system_text.as_deref(), user_text.as_deref(), entry.only_show_in) {
+            let text = match ad::confined_copy_action(
+                system_text.as_deref(),
+                user_text.as_deref(),
+                entry.only_show_in,
+            ) {
                 ad::ConfinedCopy::Keep => continue,
                 ad::ConfinedCopy::Remove => {
                     match self.io.remove_file(&user_path) {
-                        Ok(()) => crate::log_info!("appdefaults", "{}: system record gone or restricted, removed our copy", entry.file),
+                        Ok(()) => crate::log_info!(
+                            "appdefaults",
+                            "{}: system record gone or restricted, removed our copy",
+                            entry.file
+                        ),
                         Err(e) => crate::log_info!("appdefaults", "{}: {e}", entry.file),
                     }
                     continue;
@@ -289,7 +297,11 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
             // was made when it was created).
             if user_text.is_some() {
                 match self.io.write_text(&user_path, &text) {
-                    Ok(()) => crate::log_info!("appdefaults", "{}: refreshed our confined copy", entry.file),
+                    Ok(()) => crate::log_info!(
+                        "appdefaults",
+                        "{}: refreshed our confined copy",
+                        entry.file
+                    ),
                     Err(e) => logs.push(format!("⚠️ {e}")),
                 }
                 continue;
@@ -325,15 +337,27 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
         let user_path = join(&user_dir, ad::LABWC_PORTALS_FILE);
         let user = self.io.read_text(&user_path);
         let gtk = self.io.exists(&join(SYSTEM_DIR, "portals/gtk.portal"));
-        match ad::labwc_portals_action(system.as_deref(), user.as_deref(), self.io.which("labwc"), gtk) {
+        match ad::labwc_portals_action(
+            system.as_deref(),
+            user.as_deref(),
+            self.io.which("labwc"),
+            gtk,
+        ) {
             ad::ConfinedCopy::Keep => {}
             ad::ConfinedCopy::Remove => {
                 let _ = self.io.remove_file(&user_path);
                 crate::log_info!("appdefaults", "{user_path}: no longer needed, removed");
             }
             ad::ConfinedCopy::Write(text) => {
-                match self.io.makedirs(&user_dir).and_then(|()| self.io.write_text(&user_path, &text)) {
-                    Ok(()) => crate::log_info!("appdefaults", "{user_path}: FileChooser/Settings/AppChooser -> gtk"),
+                match self
+                    .io
+                    .makedirs(&user_dir)
+                    .and_then(|()| self.io.write_text(&user_path, &text))
+                {
+                    Ok(()) => crate::log_info!(
+                        "appdefaults",
+                        "{user_path}: FileChooser/Settings/AppChooser -> gtk"
+                    ),
                     Err(e) => crate::log_info!("appdefaults", "{user_path}: {e}"),
                 }
             }
@@ -369,7 +393,9 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
         match outcome {
             ProfileOutcome::Skip { message } => GenerateOutcome::Skipped(message),
             ProfileOutcome::NoApps { message } => GenerateOutcome::Failed(message),
-            ProfileOutcome::Write { filename, content, .. } => {
+            ProfileOutcome::Write {
+                filename, content, ..
+            } => {
                 let filepath = join(&self.cfg_dir, &filename);
                 // The original overwrote the whole file («Switch desktop» did it
                 // every time), throwing away what the person had chosen in that
@@ -464,21 +490,30 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
         match ad::native_terminals_list_plan(de_id, desktop, existing.as_deref(), &|p| {
             self.desktop_exists(p)
         }) {
-            ad::TerminalsListPlan::Write { filename, terminal, content } => {
+            ad::TerminalsListPlan::Write {
+                filename,
+                terminal,
+                content,
+            } => {
                 let path = path_of(&filename);
                 match self.io.write_text(&path, &content) {
-                    // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
                     Ok(()) if existing.is_some() => logs.push(trf(
+                        // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
                         "✅ Fixed: terminal → %1",
                         &[&crate::defaults::terminal_exec_name(&terminal)],
                     )),
                     Ok(()) => logs.push(trf("📝 Created %1", &[&filename])),
-                    Err(e) => logs.push(format!("⚠️ {}", trf("Couldn't write %1: %2", &[&path, &e]))),
+                    Err(e) => {
+                        logs.push(format!("⚠️ {}", trf("Couldn't write %1: %2", &[&path, &e])))
+                    }
                 }
                 None
             }
             ad::TerminalsListPlan::KeepChosen { terminal, .. } => {
-                logs.push(trf("✅ Terminal: %1", &[&crate::defaults::terminal_exec_name(&terminal)]));
+                logs.push(trf(
+                    "✅ Terminal: %1",
+                    &[&crate::defaults::terminal_exec_name(&terminal)],
+                ));
                 Some(terminal)
             }
             ad::TerminalsListPlan::UpToDate { filename } => {
@@ -559,11 +594,19 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
                 }
                 _ => {}
             }
-            if let crate::defaults::TermStep::SetIni { path, section, key, value } = step {
+            if let crate::defaults::TermStep::SetIni {
+                path,
+                section,
+                key,
+                value,
+            } = step
+            {
                 let path = self.expand(path);
                 let existing = self.io.read_text(&path);
                 let text = crate::defaults::set_ini_value(existing.as_deref(), section, key, value);
-                let dir = Path::new(&path).parent().map(|d| d.to_string_lossy().into_owned());
+                let dir = Path::new(&path)
+                    .parent()
+                    .map(|d| d.to_string_lossy().into_owned());
                 let written = match dir {
                     Some(d) => self.io.makedirs(&d),
                     None => Ok(()),
@@ -663,22 +706,33 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
             .unwrap_or_default();
         let seen_dir = join(&self.cfg_dir, "rexon");
         let seen_path = join(&seen_dir, dfl::CHOICES_SEEN_FILE);
-        if let Some(seen) = self.io.read_text(&seen_path).and_then(|t| dfl::parse_choices_seen(&t)) {
+        if let Some(seen) = self
+            .io
+            .read_text(&seen_path)
+            .and_then(|t| dfl::parse_choices_seen(&t))
+        {
             let list_path = join(&self.cfg_dir, &seen.list);
             if let Some(text) = self.io.read_text(&list_path) {
                 if let Some(next) = dfl::adopt_session_choices(&text, &seen.general, &general) {
                     match self.io.write_text(&list_path, &next) {
-                        Ok(()) => crate::log_info!("appdefaults", "{}: took the choices of the last session", seen.list),
+                        Ok(()) => crate::log_info!(
+                            "appdefaults",
+                            "{}: took the choices of the last session",
+                            seen.list
+                        ),
                         Err(e) => crate::log_info!("appdefaults", "{}: {e}", seen.list),
                     }
                 }
             }
         }
-        let now = dfl::ChoicesSeen { list: current_list.to_string(), general };
-        let _ = self
-            .io
-            .makedirs(&seen_dir)
-            .and_then(|()| self.io.write_text(&seen_path, &dfl::serialize_choices_seen(&now)));
+        let now = dfl::ChoicesSeen {
+            list: current_list.to_string(),
+            general,
+        };
+        let _ = self.io.makedirs(&seen_dir).and_then(|()| {
+            self.io
+                .write_text(&seen_path, &dfl::serialize_choices_seen(&now))
+        });
     }
 
     /// Remove from the existing defaults autostart record the phase line
@@ -738,10 +792,14 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
         let mut notes = Vec::new();
         let entry = self.io.launch_entry();
         let exec_path = match entry {
-            crate::installer::LaunchEntry::MainWindow(_) => ad::autostart_exec_for(&entry, None, None),
+            crate::installer::LaunchEntry::MainWindow(_) => {
+                ad::autostart_exec_for(&entry, None, None)
+            }
             crate::installer::LaunchEntry::Python => ad::autostart_exec_for(
                 &entry,
-                self.io.which_path(crate::installer::PYTHON_ENTRY_CMD).as_deref(),
+                self.io
+                    .which_path(crate::installer::PYTHON_ENTRY_CMD)
+                    .as_deref(),
                 self.io.self_exe().as_deref(),
             ),
         };
@@ -773,7 +831,10 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
                 }
             },
             Err(e) => {
-                notes.push(trf("⚠️ Autostart not set up: %1: %2", &[&autostart_path, &e]));
+                notes.push(trf(
+                    "⚠️ Autostart not set up: %1: %2",
+                    &[&autostart_path, &e],
+                ));
                 (false, notes)
             }
         }
@@ -920,11 +981,7 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
     /// at all — the person has open work there.
     ///
     /// Returns `true` if the slot had to be taken back.
-    pub fn reclaim_filemanager1(
-        &self,
-        desired_short: &str,
-        notes: &mut Vec<String>,
-    ) -> bool {
+    pub fn reclaim_filemanager1(&self, desired_short: &str, notes: &mut Vec<String>) -> bool {
         match ad::fm1_verdict(self.fm1_owner().as_ref(), desired_short) {
             ad::Fm1Verdict::Free => {
                 notes.push(tr(
@@ -947,7 +1004,10 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
                 false
             }
             ad::Fm1Verdict::Busy { short, pid } => {
-                crate::log_info!("appdefaults", "FileManager1 держит {short} (pid {pid}) с открытыми окнами — не гасим");
+                crate::log_info!(
+                    "appdefaults",
+                    "FileManager1 держит {short} (pid {pid}) с открытыми окнами — не гасим"
+                );
                 notes.push(trf(
                     // TRANSLATORS: %1 is a file manager (caja, thunar…). Rexon didn't close it because it has open windows.
                     "⚠️ “Show in Folder” is opened by %1 right now. Close its windows and run this again, or log out and back in",
@@ -971,7 +1031,10 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
                     } else {
                         notes.push(format!(
                             "  {}",
-                            trf("⚠️ normal quit didn't work (%1), stopping the process itself", &[&quit.join(" ")])
+                            trf(
+                                "⚠️ normal quit didn't work (%1), stopping the process itself",
+                                &[&quit.join(" ")]
+                            )
                         ));
                     }
                 }
@@ -1022,14 +1085,9 @@ impl<'a, IO: AppDefaultsIo + ?Sized> DeAppSwitcher<'a, IO> {
 
     /// Port of `set_file_manager_default`: `fm_id` — a short name from the settings
     /// ("dolphin", "nemo") or a ready `.desktop` id.
-    pub fn set_file_manager_default(
-        &self,
-        fm_id: &str,
-        de: Option<&str>,
-    ) -> (bool, Vec<String>) {
+    pub fn set_file_manager_default(&self, fm_id: &str, de: Option<&str>) -> (bool, Vec<String>) {
         let mut notes = Vec::new();
-        let Some(desktop) = ad::fm_default_target(fm_id, &|p| self.desktop_exists(p))
-        else {
+        let Some(desktop) = ad::fm_default_target(fm_id, &|p| self.desktop_exists(p)) else {
             notes.push(trf(
                 "⚠️ File manager %1 isn't installed: its .desktop file wasn't found",
                 &[&fm_id],
@@ -1471,10 +1529,7 @@ impl ComplianceIo for LiveComplianceIo {
             last = base.join(tmp_name(prefix, ""));
             match std::fs::create_dir_all(&last) {
                 Ok(()) => {
-                    let _ = std::fs::set_permissions(
-                        &last,
-                        std::fs::Permissions::from_mode(0o700),
-                    );
+                    let _ = std::fs::set_permissions(&last, std::fs::Permissions::from_mode(0o700));
                     break;
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,

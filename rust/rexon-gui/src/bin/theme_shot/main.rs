@@ -41,7 +41,9 @@ extern "C" {
 }
 
 fn cstrings<'a>(items: impl Iterator<Item = &'a str>) -> Vec<CString> {
-    items.map(|s| CString::new(s.replace('\0', "")).unwrap_or_default()).collect()
+    items
+        .map(|s| CString::new(s.replace('\0', "")).unwrap_or_default())
+        .collect()
 }
 
 fn qt(args: &rexon_core::widget_shot::HelperArgs) -> i32 {
@@ -81,6 +83,10 @@ fn main() {
             std::process::exit(2);
         }
     };
-    let code = if args.mode == rexon_core::widget_shot::MODE_QT { qt(&args) } else { gtk::shot(&args) };
+    let code = if args.mode == rexon_core::widget_shot::MODE_QT {
+        qt(&args)
+    } else {
+        gtk::shot(&args)
+    };
     std::process::exit(code);
 }

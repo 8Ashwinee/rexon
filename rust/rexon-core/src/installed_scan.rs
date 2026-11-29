@@ -133,7 +133,12 @@ pub const REXON_PREVIEW_NAME: &str = ".rexon-preview.png";
 
 /// Qt style engines (fallback without QStyleFactory) — port of `_WIDGET_STYLES`.
 pub const WIDGET_STYLES: &[&str] = &[
-    "Breeze", "Fusion", "kvantum", "kvantum-dark", "Windows", "Oxygen",
+    "Breeze",
+    "Fusion",
+    "kvantum",
+    "kvantum-dark",
+    "Windows",
+    "Oxygen",
 ];
 
 /// Available Qt styles — port of `_qstyle_factory`: the live list
@@ -159,43 +164,118 @@ pub fn available_widget_styles(live_keys: &[String]) -> Vec<String> {
 
 /// The TYPES table for the given home/usr root (live: usr_root = "/usr").
 pub fn types_for(home: &str, usr_root: &str) -> Vec<ScanType> {
-    let t = |apply_kind, cat_id, label, icon, user: String, sys: String, entry| {
-        ScanType { apply_kind, cat_id, label, icon, user_dir: user, sys_dir: sys, entry, probe: "" }
+    let t = |apply_kind, cat_id, label, icon, user: String, sys: String, entry| ScanType {
+        apply_kind,
+        cat_id,
+        label,
+        icon,
+        user_dir: user,
+        sys_dir: sys,
+        entry,
+        probe: "",
     };
     vec![
-        t("global", 722, "Global Theme", "💎",
-          format!("{home}/.local/share/plasma/look-and-feel"),
-          format!("{usr_root}/share/plasma/look-and-feel"), "dir"),
-        t("plasma", 104, "Plasma Style", "🖥️",
-          format!("{home}/.local/share/plasma/desktoptheme"),
-          format!("{usr_root}/share/plasma/desktoptheme"), "dir"),
-        t("colors", 112, "Color Scheme", "🌈",
-          format!("{home}/.local/share/color-schemes"),
-          format!("{usr_root}/share/color-schemes"), "colors"),
-        t("aurorae", 114, "Window Decorations (Aurorae)", "🪟",
-          format!("{home}/.local/share/aurorae/themes"),
-          format!("{usr_root}/share/aurorae/themes"), "dir"),
-        t("icons", 132, "Icons", "📁",
-          format!("{home}/.local/share/icons"),
-          format!("{usr_root}/share/icons"), "dir"),
-        t("cursor", 107, "Cursor", "🖱️",
-          format!("{home}/.local/share/icons"),
-          format!("{usr_root}/share/icons"), "dir"),
-        t("kvantum", 123, "Kvantum", "🔲",
-          format!("{home}/.config/Kvantum"),
-          format!("{usr_root}/share/Kvantum"), "dir"),
-        t("gtk", 135, "GTK Theme", "🎨",
-          format!("{home}/.local/share/themes"),
-          format!("{usr_root}/share/themes"), "dir"),
+        t(
+            "global",
+            722,
+            "Global Theme",
+            "💎",
+            format!("{home}/.local/share/plasma/look-and-feel"),
+            format!("{usr_root}/share/plasma/look-and-feel"),
+            "dir",
+        ),
+        t(
+            "plasma",
+            104,
+            "Plasma Style",
+            "🖥️",
+            format!("{home}/.local/share/plasma/desktoptheme"),
+            format!("{usr_root}/share/plasma/desktoptheme"),
+            "dir",
+        ),
+        t(
+            "colors",
+            112,
+            "Color Scheme",
+            "🌈",
+            format!("{home}/.local/share/color-schemes"),
+            format!("{usr_root}/share/color-schemes"),
+            "colors",
+        ),
+        t(
+            "aurorae",
+            114,
+            "Window Decorations (Aurorae)",
+            "🪟",
+            format!("{home}/.local/share/aurorae/themes"),
+            format!("{usr_root}/share/aurorae/themes"),
+            "dir",
+        ),
+        t(
+            "icons",
+            132,
+            "Icons",
+            "📁",
+            format!("{home}/.local/share/icons"),
+            format!("{usr_root}/share/icons"),
+            "dir",
+        ),
+        t(
+            "cursor",
+            107,
+            "Cursor",
+            "🖱️",
+            format!("{home}/.local/share/icons"),
+            format!("{usr_root}/share/icons"),
+            "dir",
+        ),
+        t(
+            "kvantum",
+            123,
+            "Kvantum",
+            "🔲",
+            format!("{home}/.config/Kvantum"),
+            format!("{usr_root}/share/Kvantum"),
+            "dir",
+        ),
+        t(
+            "gtk",
+            135,
+            "GTK Theme",
+            "🎨",
+            format!("{home}/.local/share/themes"),
+            format!("{usr_root}/share/themes"),
+            "dir",
+        ),
         // Sound themes: without this line they got into neither «Active», nor
         // «Downloaded», nor «System» (real case 03.10.2026).
-        t("sounds", 316, "Sound Theme", "🔔",
-          format!("{home}/.local/share/sounds"),
-          format!("{usr_root}/share/sounds"), "dir"),
-        t("sddm", 101, "SDDM (Login Screen)", "🔐",
-          String::new(), format!("{usr_root}/share/sddm/themes"), "dir"),
-        t("plymouth", 108, "Plymouth", "⚡",
-          String::new(), format!("{usr_root}/share/plymouth/themes"), "dir"),
+        t(
+            "sounds",
+            316,
+            "Sound Theme",
+            "🔔",
+            format!("{home}/.local/share/sounds"),
+            format!("{usr_root}/share/sounds"),
+            "dir",
+        ),
+        t(
+            "sddm",
+            101,
+            "SDDM (Login Screen)",
+            "🔐",
+            String::new(),
+            format!("{usr_root}/share/sddm/themes"),
+            "dir",
+        ),
+        t(
+            "plymouth",
+            108,
+            "Plymouth",
+            "⚡",
+            String::new(),
+            format!("{usr_root}/share/plymouth/themes"),
+            "dir",
+        ),
     ]
 }
 
@@ -214,8 +294,12 @@ pub fn de_types(home: &str, usr_root: &str, de: &str) -> Vec<ScanType> {
         if !de.is_empty() && !crate::categories::category_available(key, de) {
             continue;
         }
-        let Some(kind) = crate::categories::category_kind(key) else { continue };
-        let Some(row) = crate::de_customization::row(kind) else { continue };
+        let Some(kind) = crate::categories::category_kind(key) else {
+            continue;
+        };
+        let Some(row) = crate::de_customization::row(kind) else {
+            continue;
+        };
         let (entry, probe) = match row.payload {
             Payload::ThemeSubdir { sub } => ("sub", sub),
             Payload::Files { ext } => ("files", ext),
@@ -273,7 +357,11 @@ pub fn section_types(home: &str, usr_root: &str, apply_kind: &str) -> Vec<ScanTy
         _ => None,
     };
     if let (Some(dir), Some(first)) = (legacy, types.first()) {
-        let extra = ScanType { user_dir: dir, sys_dir: String::new(), ..base_clone(first) };
+        let extra = ScanType {
+            user_dir: dir,
+            sys_dir: String::new(),
+            ..base_clone(first)
+        };
         types.push(extra);
     }
     types
@@ -292,7 +380,10 @@ pub fn roots_stamp(home: &str, usr_root: &str) -> String {
             roots.push(d.to_string());
         }
     };
-    for t in types_for(home, usr_root).iter().chain(de_types(home, usr_root, "").iter()) {
+    for t in types_for(home, usr_root)
+        .iter()
+        .chain(de_types(home, usr_root, "").iter())
+    {
         add(&t.user_dir);
         add(&t.sys_dir);
     }
@@ -372,7 +463,11 @@ fn looks_like_theme(dir: &std::path::Path) -> bool {
         _ => None,
     });
     dir.join("index.theme").is_file()
-        || ["gtk-2.0"].into_iter().chain(GTK_PARTS.iter().copied()).chain(subs).any(|s| dir.join(s).is_dir())
+        || ["gtk-2.0"]
+            .into_iter()
+            .chain(GTK_PARTS.iter().copied())
+            .chain(subs)
+            .any(|s| dir.join(s).is_dir())
 }
 
 /// Bring the `~/.themes` links in line with `~/.local/share/themes`: add the
@@ -414,7 +509,9 @@ pub fn sync_theme_links(home: &str) -> Vec<String> {
 /// Remove our link `~/.themes/<name>` following the removed theme `removed`
 /// (a path in `~/.local/share/themes`). Not our link or a foreign path — nothing.
 pub fn drop_theme_link(home: &str, removed: &str) -> bool {
-    let Some((dir, name)) = removed.trim_end_matches('/').rsplit_once('/') else { return false };
+    let Some((dir, name)) = removed.trim_end_matches('/').rsplit_once('/') else {
+        return false;
+    };
     dir == xdg_themes_dir(home)
         && is_theme_link(home, name)
         && std::fs::remove_file(join(&legacy_themes_dir(home), name)).is_ok()
@@ -438,10 +535,7 @@ pub fn entries_of(fs: &FsSnapshot, directory: &str, t: &ScanType) -> Vec<String>
 
 /// Names of the enabled kind from the active map: themes have one, add-ons and
 /// Conky widgets — any number (separated by newlines in the map).
-pub fn active_names<'m>(
-    active_map: &'m HashMap<String, String>,
-    apply_kind: &str,
-) -> Vec<&'m str> {
+pub fn active_names<'m>(active_map: &'m HashMap<String, String>, apply_kind: &str) -> Vec<&'m str> {
     active_map
         .get(apply_kind)
         .map(|v| v.split('\n').filter(|n| !n.is_empty()).collect())
@@ -458,13 +552,12 @@ pub fn kvantum_dirs(home: &str, usr_root: &str) -> [String; 2] {
 }
 
 /// The same, honouring `$XDG_CONFIG_HOME`.
-pub fn kvantum_dirs_xdg(
-    xdg_config_home: Option<&str>,
-    home: &str,
-    usr_root: &str,
-) -> [String; 2] {
+pub fn kvantum_dirs_xdg(xdg_config_home: Option<&str>, home: &str, usr_root: &str) -> [String; 2] {
     [
-        format!("{}/Kvantum", crate::utils::config_home(xdg_config_home, home)),
+        format!(
+            "{}/Kvantum",
+            crate::utils::config_home(xdg_config_home, home)
+        ),
         format!("{usr_root}/share/Kvantum"),
     ]
 }
@@ -500,12 +593,19 @@ pub fn sidecar_key(apply_kind: &str, name: &str) -> String {
 /// Store picture directory for themes without their own directory (color
 /// schemes) — in the «Appearance» cache ([`crate::appearance_cache::cache_dir`]).
 pub fn sidecar_preview_dir(home: &str) -> String {
-    format!("{}/local_previews", crate::appearance_cache::cache_dir(home))
+    format!(
+        "{}/local_previews",
+        crate::appearance_cache::cache_dir(home)
+    )
 }
 
 /// Absolute path of a sidecar preview — port of `sidecar_preview_path`.
 pub fn sidecar_preview_path(home: &str, apply_kind: &str, name: &str) -> String {
-    format!("{}/{}", sidecar_preview_dir(home), sidecar_key(apply_kind, name))
+    format!(
+        "{}/{}",
+        sidecar_preview_dir(home),
+        sidecar_key(apply_kind, name)
+    )
 }
 
 // ============================================================================
@@ -636,12 +736,7 @@ fn name_from_ini(text: &str, keys: &[String]) -> Option<String> {
 /// The language choice rule and the fallback are the same as in
 /// [`theme_display_name`]: there are no second copies of the logic, both
 /// doors lead to `locale_name_keys` + `name_from_ini`.
-pub fn file_display_name(
-    fs: &FsSnapshot,
-    file_path: &str,
-    fallback: &str,
-    locale: &str,
-) -> String {
+pub fn file_display_name(fs: &FsSnapshot, file_path: &str, fallback: &str, locale: &str) -> String {
     if file_path.is_empty() || !fs.is_file(file_path) {
         return fallback.to_string();
     }
@@ -708,7 +803,11 @@ pub fn theme_display_name(
             }
         }
     }
-    for path in [join(theme_dir, "metadata.desktop"), join(theme_dir, "index.theme"), plymouth_desc_path(theme_dir)] {
+    for path in [
+        join(theme_dir, "metadata.desktop"),
+        join(theme_dir, "index.theme"),
+        plymouth_desc_path(theme_dir),
+    ] {
         if !fs.is_file(&path) {
             continue;
         }
@@ -819,7 +918,8 @@ fn entry_valid(t: &ScanType, fs: &FsSnapshot, base_dir: &str, name: &str) -> boo
                     || f.ends_with(".conkyrc")
                     || (f.to_lowercase().contains("conky") && f.ends_with(".conf"))
                     || fs.is_dir(&join(&dir, f))
-            }) || !crate::conky_scan::config_files(&crate::animations::SystemIo, &dir).is_empty();
+            }) || !crate::conky_scan::config_files(&crate::animations::SystemIo, &dir)
+                .is_empty();
         }
         _ => {}
     }
@@ -907,7 +1007,9 @@ pub fn find_preview_in(
     }
     cands.extend(
         [
-            "screenshot.png", "preview.png", "thumbnail.png",
+            "screenshot.png",
+            "preview.png",
+            "thumbnail.png",
             "fullscreenpreview.png",
             "contents/previews/preview.png",
             "contents/previews/fullscreenpreview.png",
@@ -987,10 +1089,7 @@ pub fn find_big_preview(fs: &FsSnapshot, theme_dir: &str, small: &str) -> String
 pub fn preview_from_metadata(fs: &FsSnapshot, theme_dir: &str) -> String {
     let mj = join(theme_dir, "metadata.json");
     if fs.is_file(&mj) {
-        if let Some(Ok(data)) = fs
-            .read_text(&mj)
-            .map(serde_json::from_str::<Value>)
-        {
+        if let Some(Ok(data)) = fs.read_text(&mj).map(serde_json::from_str::<Value>) {
             for key in ["Preview", "Image"] {
                 let rel = data["KPlugin"][key]
                     .as_str()
@@ -1103,9 +1202,7 @@ pub fn parse_qo_output(stdout: &str) -> HashMap<String, String> {
             idx = at + needle.len();
             let before = &line[..at];
             let after = &line[at + needle.len()..];
-            if !before.ends_with(char::is_whitespace)
-                || !after.starts_with(char::is_whitespace)
-            {
+            if !before.ends_with(char::is_whitespace) || !after.starts_with(char::is_whitespace) {
                 continue;
             }
             let path = before.trim_end();
@@ -1114,10 +1211,7 @@ pub fn parse_qo_output(stdout: &str) -> HashMap<String, String> {
             }
             let toks: Vec<&str> = after.split_whitespace().collect();
             if toks.len() == 2 {
-                found = Some((
-                    path.trim_end_matches('/').to_string(),
-                    toks[0].to_string(),
-                ));
+                found = Some((path.trim_end_matches('/').to_string(), toks[0].to_string()));
             }
         }
         if let Some((path, pkg)) = found {
@@ -1254,7 +1348,10 @@ fn percent_decode(s: &str) -> String {
 /// outside the wallpaper directories (one's own file from «Pictures») doesn't
 /// count as a pack — empty.
 pub fn wallpaper_pack_name(current: &str, home: &str, usr_root: &str) -> String {
-    let raw = current.trim().trim_matches(|c| c == '\'' || c == '"').trim();
+    let raw = current
+        .trim()
+        .trim_matches(|c| c == '\'' || c == '"')
+        .trim();
     let path = match raw.strip_prefix("file://") {
         Some(rest) => percent_decode(rest),
         None => raw.to_string(),
@@ -1567,7 +1664,10 @@ pub fn plymouth_confs_by_weight(
         .map(str::trim)
         .filter(|t| !t.is_empty())
         .map(|t| format!("[Daemon]\nTheme={t}\n"));
-    [defaults, alt, legacy_conf, etc_conf].into_iter().flatten().collect()
+    [defaults, alt, legacy_conf, etc_conf]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 /// The currently chosen system theme of kind `kind` (`sddm` | `plymouth`) — to
@@ -1590,7 +1690,10 @@ pub fn live_system_theme_active(kind: &str) -> Vec<String> {
         v
     };
     let read = |paths: &[String]| -> Vec<String> {
-        paths.iter().filter_map(|p| std::fs::read_to_string(p).ok()).collect()
+        paths
+            .iter()
+            .filter_map(|p| std::fs::read_to_string(p).ok())
+            .collect()
     };
     let mut out = Vec::new();
     match kind {
@@ -1615,10 +1718,15 @@ pub fn live_system_theme_active(kind: &str) -> Vec<String> {
             for text in read(&paths) {
                 out.extend(plymouth_current_from(&[&text]));
             }
-            let alt = format!("{}/default.plymouth", crate::system_plan::PLYMOUTH_THEMES_DIR);
+            let alt = format!(
+                "{}/default.plymouth",
+                crate::system_plan::PLYMOUTH_THEMES_DIR
+            );
             if let Ok(real) = std::fs::canonicalize(&alt) {
                 let themes = std::fs::canonicalize(crate::system_plan::PLYMOUTH_THEMES_DIR)
-                    .unwrap_or_else(|_| std::path::PathBuf::from(crate::system_plan::PLYMOUTH_THEMES_DIR));
+                    .unwrap_or_else(|_| {
+                        std::path::PathBuf::from(crate::system_plan::PLYMOUTH_THEMES_DIR)
+                    });
                 if let Ok(rest) = real.strip_prefix(&themes) {
                     if let Some(first) = rest.components().next() {
                         out.push(first.as_os_str().to_string_lossy().into_owned());
@@ -1641,9 +1749,8 @@ pub fn live_system_theme_active(kind: &str) -> Vec<String> {
 pub fn normalize_theme_name(name: &str) -> String {
     let mut s = name.to_lowercase();
     for noise in [
-        "gtk", "theme", "themes", "kde", "plasma", "icons", "icon",
-        "cursors", "cursor", "color", "colors", "scheme", "global",
-        "aurorae", "kvantum", "sddm", "plymouth",
+        "gtk", "theme", "themes", "kde", "plasma", "icons", "icon", "cursors", "cursor", "color",
+        "colors", "scheme", "global", "aurorae", "kvantum", "sddm", "plymouth",
     ] {
         s = s.replace(noise, "");
     }
@@ -1721,7 +1828,9 @@ impl StoreRecords {
 pub fn missing_deps_note(items: &[crate::themes::DepItem]) -> Option<String> {
     use crate::themes::{DepRole, DepState};
     let missing = |role: DepRole| {
-        items.iter().any(|i| i.role == role && !matches!(i.state, DepState::Installed(_)))
+        items
+            .iter()
+            .any(|i| i.role == role && !matches!(i.state, DepState::Installed(_)))
     };
     match (missing(DepRole::Icons), missing(DepRole::Cursor)) {
         (true, true) => Some(tr("⚠️ the theme's icons and cursor are missing")),
@@ -1733,9 +1842,14 @@ pub fn missing_deps_note(items: &[crate::themes::DepItem]) -> Option<String> {
 
 /// Append [`missing_deps_note`] to the GTK theme tile labels. `plan` — the
 /// theme's requests by its directory name (live — `LiveInstaller::theme_deps_plan`).
-pub fn stamp_missing_deps(items: &mut [ThemeItem], plan: &dyn Fn(&str) -> Vec<crate::themes::DepItem>) {
+pub fn stamp_missing_deps(
+    items: &mut [ThemeItem],
+    plan: &dyn Fn(&str) -> Vec<crate::themes::DepItem>,
+) {
     for it in items.iter_mut() {
-        let Some(name) = it.id.strip_prefix("local:gtk:") else { continue };
+        let Some(name) = it.id.strip_prefix("local:gtk:") else {
+            continue;
+        };
         if let Some(note) = missing_deps_note(&plan(name)) {
             it.author = format!("{} · {note}", it.author);
         }
@@ -1849,7 +1963,11 @@ pub fn backfill_preview_for(env: &ScanEnv, kind: &str, name: &str) -> String {
         // Within a section — only the very same name: compared with a sample from
         // the theme's content, the picture of a similarly named item ("Orang" and
         // "Glassy-OS-3D-GTK - [ Orange ]") is worse than one drawn from the theme itself.
-        let same = if by_section { target == norm } else { target.contains(&norm) || norm.contains(&target) };
+        let same = if by_section {
+            target == norm
+        } else {
+            target.contains(&norm) || norm.contains(&target)
+        };
         if same {
             matched.insert(url.as_str());
         }
@@ -1963,10 +2081,20 @@ fn mk_item(
         install_path.clone()
     };
     let preview = resolve_preview_in(
-        env, t.apply_kind, name, &theme_dir, &recorded_as, None, &preview_subdirs(t),
+        env,
+        t.apply_kind,
+        name,
+        &theme_dir,
+        &recorded_as,
+        None,
+        &preview_subdirs(t),
     );
     let preview_big = find_big_preview(env.fs, &theme_dir, &preview);
-    let badge = if active { local_active_badge() } else { tr(source_label) };
+    let badge = if active {
+        local_active_badge()
+    } else {
+        tr(source_label)
+    };
     // The id carries the directory name (the theme is applied by it), the label —
     // the human name from the metadata. A color scheme has no directory at all:
     // the theme is a single `<name>.colors` file, and the name lies inside it.
@@ -1976,7 +2104,10 @@ fn mk_item(
         let source = file_source_name(env.fs, &file, name, &display);
         (display, source)
     } else if t.entry == "files" {
-        (name.strip_suffix(t.probe).unwrap_or(name).to_string(), String::new())
+        (
+            name.strip_suffix(t.probe).unwrap_or(name).to_string(),
+            String::new(),
+        )
     } else {
         let display = theme_display_name(env.fs, &theme_dir, name, env.locale);
         let source = theme_source_name(env.fs, &theme_dir, name, &display);
@@ -2142,10 +2273,7 @@ pub fn scan_active_in(
 
 /// User themes in ~/.local/share/…, NOT active — port of
 /// `scan_downloaded`.
-pub fn scan_downloaded(
-    env: &ScanEnv,
-    active_map: &HashMap<String, String>,
-) -> Vec<ThemeItem> {
+pub fn scan_downloaded(env: &ScanEnv, active_map: &HashMap<String, String>) -> Vec<ThemeItem> {
     scan_downloaded_in(env, &types_for(env.home, env.usr_root), active_map)
 }
 
@@ -2165,9 +2293,7 @@ pub fn scan_downloaded_in(
                 if !is_cursor_dir(env.fs, &join(&t.user_dir, &name)) {
                     continue;
                 }
-            } else if t.apply_kind == "icons"
-                && is_cursor_only(env.fs, &join(&t.user_dir, &name))
-            {
+            } else if t.apply_kind == "icons" && is_cursor_only(env.fs, &join(&t.user_dir, &name)) {
                 continue; // pure cursor themes in icons/ are not duplicated into «Icons»
             }
             if is_active(active_map, t.apply_kind, &name) {
@@ -2207,13 +2333,16 @@ pub fn scan_system(
     owners: &HashMap<String, String>,
 ) -> Result<SystemScan, String> {
     if !has_pacman {
-        return Ok(SystemScan { items: Vec::new(), qo_paths: Vec::new() });
+        return Ok(SystemScan {
+            items: Vec::new(),
+            qo_paths: Vec::new(),
+        });
     }
     let Some(foreign) = foreign else {
-        return Err(
-            tr("Couldn't tell where packages came from (pacman -Qm is unavailable). \
-                System themes are hidden so that AUR themes are not shown as system ones."),
-        );
+        return Err(tr(
+            "Couldn't tell where packages came from (pacman -Qm is unavailable). \
+                System themes are hidden so that AUR themes are not shown as system ones.",
+        ));
     };
 
     let types = types_for(env.home, env.usr_root);
@@ -2240,9 +2369,7 @@ pub fn scan_system_in(
                 if !is_cursor_dir(env.fs, &join(&t.sys_dir, &name)) {
                     continue;
                 }
-            } else if t.apply_kind == "icons"
-                && is_cursor_only(env.fs, &join(&t.sys_dir, &name))
-            {
+            } else if t.apply_kind == "icons" && is_cursor_only(env.fs, &join(&t.sys_dir, &name)) {
                 continue;
             }
             if is_active(active_map, t.apply_kind, &name) {
@@ -2292,7 +2419,10 @@ pub fn scan_section(
     let mut items = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
     let downloaded = scan_downloaded_in(env, types, active_map);
-    for item in scan_active_in(env, types, active_map).into_iter().chain(downloaded) {
+    for item in scan_active_in(env, types, active_map)
+        .into_iter()
+        .chain(downloaded)
+    {
         if seen.insert(item.id.clone()) {
             items.push(item);
         }
@@ -2302,7 +2432,9 @@ pub fn scan_section(
             continue;
         }
         for name in entries_of(env.fs, &t.sys_dir, t) {
-            if is_active(active_map, t.apply_kind, &name) || !entry_valid(t, env.fs, &t.sys_dir, &name) {
+            if is_active(active_map, t.apply_kind, &name)
+                || !entry_valid(t, env.fs, &t.sys_dir, &name)
+            {
                 continue;
             }
             // Cursors and icons share the icons/ directory: a pure cursor theme —
@@ -2336,12 +2468,17 @@ pub fn scan_section(
 /// module, not a single name) and Conky widgets (running — not running).
 pub fn toggle_section(key: &str) -> bool {
     use crate::de_customization::Activate;
-    let Some(kind) = crate::categories::category_kind(key) else { return false };
+    let Some(kind) = crate::categories::category_kind(key) else {
+        return false;
+    };
     if kind == crate::de_apply::CONKY_KIND {
         return true;
     }
     crate::de_customization::row(kind).is_some_and(|row| {
-        matches!(row.activate, Activate::KwinPlugin | Activate::GsettingsList { .. } | Activate::GnomeExtension)
+        matches!(
+            row.activate,
+            Activate::KwinPlugin | Activate::GsettingsList { .. } | Activate::GnomeExtension
+        )
     })
 }
 
@@ -2373,14 +2510,18 @@ fn entry_listed(env: &ScanEnv, kind: &str, dir: &str) -> bool {
             let info = icon_theme_info(text);
             // The environment's standard set is visible even with `Hidden=true`
             // (Adwaita in GNOME): otherwise there'd be no way back to the default icons.
-            let standard = env.standard_icons.is_some_and(|s| dir.rsplit('/').next() == Some(s));
+            let standard = env
+                .standard_icons
+                .is_some_and(|s| dir.rsplit('/').next() == Some(s));
             info.has_group && info.has_dirs && (!info.hidden || standard)
         }),
         // A GTK theme is where GTK will find the `gtk.css` stylesheet. A
         // directory with only `gtk-keys.css` (Default and Emacs from GTK — key
         // bindings) is not an appearance theme: choosing it changes nothing.
         // Default stays in XFCE «Window Borders» — by xfwm4.
-        "gtk" => GTK_PARTS.iter().any(|part| fs.is_file(&join(dir, &format!("{part}/gtk.css")))),
+        "gtk" => GTK_PARTS
+            .iter()
+            .any(|part| fs.is_file(&join(dir, &format!("{part}/gtk.css")))),
         _ => true,
     }
 }
@@ -2413,7 +2554,9 @@ fn icon_theme_info(text: &str) -> IconThemeInfo {
         if !in_group {
             continue;
         }
-        let Some((key, value)) = line.split_once('=') else { continue };
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
         let (key, value) = (key.trim(), value.trim());
         if key == "Hidden" && value.eq_ignore_ascii_case("true") {
             info.hidden = true;
@@ -2453,11 +2596,15 @@ pub fn scan_rexon_system(
         for name in entries_of(env.fs, &t.sys_dir, t) {
             let full = join(&t.sys_dir, &name);
             if !loose.contains(&full)
-                && !journal_paths.iter().any(|p| p.trim_end_matches('/') == full)
+                && !journal_paths
+                    .iter()
+                    .any(|p| p.trim_end_matches('/') == full)
             {
                 continue;
             }
-            if is_active(active_map, t.apply_kind, &name) || !entry_valid(t, env.fs, &t.sys_dir, &name) {
+            if is_active(active_map, t.apply_kind, &name)
+                || !entry_valid(t, env.fs, &t.sys_dir, &name)
+            {
                 continue;
             }
             let label = env.store.origin_label(&full);
@@ -2493,8 +2640,15 @@ pub fn scan_widget_styles(
         // An application style is a Qt engine, not a directory on disk: it has no
         // metadata with a human name and can't have any.
         items.push(mk_local_item(
-            "widgetstyle", 901, name, name, is_active,
-            n_("🎛️ Application Style"), "🎛️", "", "",
+            "widgetstyle",
+            901,
+            name,
+            name,
+            is_active,
+            n_("🎛️ Application Style"),
+            "🎛️",
+            "",
+            "",
         ));
     }
     items
@@ -2502,10 +2656,7 @@ pub fn scan_widget_styles(
 
 /// List of Kvantum themes (user + system) — port of `scan_kvantum_themes`.
 /// Active — when widgetStyle == kvantum* AND the kvconfig theme matches.
-pub fn scan_kvantum_themes(
-    env: &ScanEnv,
-    active_map: &HashMap<String, String>,
-) -> Vec<ThemeItem> {
+pub fn scan_kvantum_themes(env: &ScanEnv, active_map: &HashMap<String, String>) -> Vec<ThemeItem> {
     let ws = active_map
         .get("widgetstyle")
         .map(|s| s.trim().to_lowercase())
@@ -2527,11 +2678,17 @@ pub fn scan_kvantum_themes(
             let is_active = !active_theme.is_empty() && name == active_theme;
             let preview =
                 resolve_preview_in(env, "kvantum", &name, &theme_dir, &theme_dir, None, &[]);
-            let display =
-                theme_display_name(env.fs, &theme_dir, &name, env.locale);
+            let display = theme_display_name(env.fs, &theme_dir, &name, env.locale);
             let mut item = mk_local_item(
-                "kvantum", 123, &name, &display, is_active, "🔲 Kvantum", "🔲",
-                &theme_dir, &preview,
+                "kvantum",
+                123,
+                &name,
+                &display,
+                is_active,
+                "🔲 Kvantum",
+                "🔲",
+                &theme_dir,
+                &preview,
             );
             item.description = theme_description(env.fs, &theme_dir, env.locale);
             item.source_name = theme_source_name(env.fs, &theme_dir, &name, &display);
@@ -2548,7 +2705,11 @@ pub fn scan_lnf_component(
     kind: &str,
     active_map: &HashMap<String, String>,
 ) -> Vec<ThemeItem> {
-    let component = if kind == "splash" { "splash" } else { "lockscreen" };
+    let component = if kind == "splash" {
+        "splash"
+    } else {
+        "lockscreen"
+    };
     let (cat_id, icon, label) = if kind == "splash" {
         (902, "🌅", n_("🌅 KDE Splash Screen"))
     } else {
@@ -2572,13 +2733,17 @@ pub fn scan_lnf_component(
             seen.insert(name.clone());
             let is_active = !active.is_empty() && name == active;
             let preview = resolve_preview_in(
-                env, kind, &name, &theme_dir, &theme_dir, Some(component), &[],
+                env,
+                kind,
+                &name,
+                &theme_dir,
+                &theme_dir,
+                Some(component),
+                &[],
             );
-            let display =
-                theme_display_name(env.fs, &theme_dir, &name, env.locale);
+            let display = theme_display_name(env.fs, &theme_dir, &name, env.locale);
             let mut item = mk_local_item(
-                kind, cat_id, &name, &display, is_active, label, icon,
-                &theme_dir, &preview,
+                kind, cat_id, &name, &display, is_active, label, icon, &theme_dir, &preview,
             );
             item.description = theme_description(env.fs, &theme_dir, env.locale);
             item.source_name = theme_source_name(env.fs, &theme_dir, &name, &display);
@@ -2590,8 +2755,15 @@ pub fn scan_lnf_component(
     if kind == "splash" {
         let none = crate::appearance_installer::SPLASH_NONE;
         let mut item = mk_local_item(
-            kind, cat_id, none, &crate::appearance_installer::splash_none_name(),
-            active == none, label, icon, "", "",
+            kind,
+            cat_id,
+            none,
+            &crate::appearance_installer::splash_none_name(),
+            active == none,
+            label,
+            icon,
+            "",
+            "",
         );
         item.description = crate::appearance_installer::splash_none_description();
         item.source_name = none.to_string();
@@ -2731,7 +2903,8 @@ fn meta_preview_rels(meta_json: Option<&str>, meta_desktop: Option<&str>) -> Vec
     if let Some(text) = meta_desktop.filter(|t| !t.is_empty()) {
         for line in text.lines() {
             let s = line.trim();
-            if s.starts_with("Preview=") || s.starts_with("Image=") || s.starts_with("Screenshot=") {
+            if s.starts_with("Preview=") || s.starts_with("Image=") || s.starts_with("Screenshot=")
+            {
                 if let Some((_, rest)) = s.split_once('=') {
                     let rel = rest.trim();
                     if !rel.is_empty() {
@@ -2791,13 +2964,18 @@ fn snap_theme(theme_dir: &std::path::Path, parts: &mut SnapParts) {
     for rel in PREVIEW_PROBES {
         let p = theme_dir.join(rel);
         if p.is_file() {
-            parts.files.insert(p.to_string_lossy().into_owned(), String::new());
+            parts
+                .files
+                .insert(p.to_string_lossy().into_owned(), String::new());
         }
     }
     for rel in COMPONENT_PROBES {
         let p = theme_dir.join(rel);
         if p.is_dir() {
-            parts.dirs.entry(p.to_string_lossy().into_owned()).or_default();
+            parts
+                .dirs
+                .entry(p.to_string_lossy().into_owned())
+                .or_default();
         }
     }
     for rel in meta_preview_rels(meta_json.as_deref(), meta_desktop.as_deref()) {
@@ -2807,7 +2985,9 @@ fn snap_theme(theme_dir: &std::path::Path, parts: &mut SnapParts) {
         for base in [theme_dir.join("contents"), theme_dir.to_path_buf()] {
             let p = base.join(&rel);
             if p.is_file() {
-                parts.files.insert(p.to_string_lossy().into_owned(), String::new());
+                parts
+                    .files
+                    .insert(p.to_string_lossy().into_owned(), String::new());
             }
         }
     }
@@ -2851,7 +3031,9 @@ pub fn live_snapshot(roots: &[String], extra_files: &[String]) -> FsSnapshot {
                 } else {
                     String::new()
                 };
-                parts.files.insert(path.to_string_lossy().into_owned(), text);
+                parts
+                    .files
+                    .insert(path.to_string_lossy().into_owned(), text);
             } else if path.is_dir() {
                 snap_theme(&path, &mut parts);
             }
@@ -2864,7 +3046,9 @@ pub fn live_snapshot(roots: &[String], extra_files: &[String]) -> FsSnapshot {
         for name in scandir_names(sidecar_path) {
             let p = sidecar_path.join(name);
             if p.is_file() {
-                parts.files.insert(p.to_string_lossy().into_owned(), String::new());
+                parts
+                    .files
+                    .insert(p.to_string_lossy().into_owned(), String::new());
             }
         }
     }
@@ -2881,10 +3065,7 @@ impl FsSnapshot {
     /// snapshot themselves (the live disk overview, the installer). The fields are
     /// private for a reason: `is_dir`/`is_file` answer BY KEY PRESENCE, and putting
     /// half a tree here means silently getting "no such file".
-    pub fn from_parts(
-        dirs: HashMap<String, Vec<String>>,
-        files: HashMap<String, String>,
-    ) -> Self {
+    pub fn from_parts(dirs: HashMap<String, Vec<String>>, files: HashMap<String, String>) -> Self {
         FsSnapshot { dirs, files }
     }
 }
@@ -3055,7 +3236,11 @@ fn live_loose_paths(family: crate::system::PkgFamily, paths: &[String]) -> HashS
         };
         loose.extend(parse_qo_unowned(&err));
     }
-    paths.iter().filter(|p| loose.contains(p.trim_end_matches('/'))).cloned().collect()
+    paths
+        .iter()
+        .filter(|p| loose.contains(p.trim_end_matches('/')))
+        .cloned()
+        .collect()
 }
 
 /// Paths about which `pacman -Qo` (under `LANG=C`) answered "No package owns …".
@@ -3069,16 +3254,15 @@ pub fn parse_qo_unowned(stderr: &str) -> HashSet<String> {
         .collect()
 }
 
-fn live_owner_pkgs(
-    family: crate::system::PkgFamily,
-    paths: &[String],
-) -> HashMap<String, String> {
+fn live_owner_pkgs(family: crate::system::PkgFamily, paths: &[String]) -> HashMap<String, String> {
     let mut owners = HashMap::new();
     let Some(queries) = crate::system_plan::file_owner_queries(family, paths) else {
         return owners;
     };
     for query in &queries {
-        let out = run_pkg_query(query).map(|(_, out, _)| out).unwrap_or_default();
+        let out = run_pkg_query(query)
+            .map(|(_, out, _)| out)
+            .unwrap_or_default();
         owners.extend(parse_qo_output(&out));
     }
     owners
@@ -3155,10 +3339,7 @@ pub struct LiveScan {
 impl LiveScan {
     /// `ocs_cache`/`preview_files` — from the live store cache; empty ones are
     /// allowed (then the preview backfill simply won't work).
-    pub fn new(
-        ocs_cache: Vec<(String, String)>,
-        preview_files: HashMap<String, String>,
-    ) -> Self {
+    pub fn new(ocs_cache: Vec<(String, String)>, preview_files: HashMap<String, String>) -> Self {
         LiveScan {
             home: live_home(),
             usr_root: "/usr".to_string(),
@@ -3182,7 +3363,10 @@ impl LiveScan {
         let key_of = |id: i64| {
             cats.iter()
                 .find(|c| c.id == id)
-                .or_else(|| cats.iter().find(|c| c.id == crate::categories::section_id_for(id)))
+                .or_else(|| {
+                    cats.iter()
+                        .find(|c| c.id == crate::categories::section_id_for(id))
+                })
                 .map(|c| c.key.clone())
         };
         self.store.sections = sections
@@ -3191,11 +3375,14 @@ impl LiveScan {
             .map(|(url, id)| (url, key_of(id).unwrap_or_default()))
             .collect();
         self.store.rexon_paths = Some(crate::appearance_installer::installed_log_paths());
-        let data = crate::utils::data_home(std::env::var("XDG_DATA_HOME").ok().as_deref(), &self.home);
+        let data =
+            crate::utils::data_home(std::env::var("XDG_DATA_HOME").ok().as_deref(), &self.home);
         let registry = std::path::Path::new(&data).join("knewstuff3");
         for name in scandir_names(&registry) {
             if name.ends_with(".knsregistry") {
-                self.store.installed.extend(parse_kns_registry(&snap_read_text(&registry.join(&name))));
+                self.store
+                    .installed
+                    .extend(parse_kns_registry(&snap_read_text(&registry.join(&name))));
             }
         }
         self
@@ -3244,10 +3431,14 @@ impl LiveScan {
     /// What is enabled now in the environment's sections — each section has its
     /// own reader (`de_apply::active_names`), values separated by newlines.
     fn de_active(&self) -> Vec<(String, String)> {
-        let Some(de) = &self.de else { return Vec::new() };
+        let Some(de) = &self.de else {
+            return Vec::new();
+        };
         let ctx = crate::de_apply::Ctx {
             home: self.home.clone(),
-            xdg_config_home: std::env::var("XDG_CONFIG_HOME").ok().filter(|v| !v.is_empty()),
+            xdg_config_home: std::env::var("XDG_CONFIG_HOME")
+                .ok()
+                .filter(|v| !v.is_empty()),
             // The LXQt border theme is read from the `rc.xml` of the manager chosen
             // for the session: `window_manager` on X11, `compositor` on Wayland.
             wayland: crate::de_apply::Ctx::live().wayland,
@@ -3258,7 +3449,9 @@ impl LiveScan {
             if !crate::categories::category_available(key, de) {
                 continue;
             }
-            let Some(kind) = crate::categories::category_kind(key) else { continue };
+            let Some(kind) = crate::categories::category_kind(key) else {
+                continue;
+            };
             let names = crate::de_apply::active_names(&crate::animations::SystemIo, &ctx, kind);
             if !names.is_empty() {
                 out.push((key.to_string(), names.join("\n")));
@@ -3321,9 +3514,17 @@ impl LiveScan {
             home: &self.home,
             usr_root: &self.usr_root,
             fs: &fs,
-            ocs_cache: if with_cache { &self.ocs_cache } else { &no_cache },
+            ocs_cache: if with_cache {
+                &self.ocs_cache
+            } else {
+                &no_cache
+            },
             preview_file: &preview_file,
-            store: if with_cache { &self.store } else { StoreRecords::none() },
+            store: if with_cache {
+                &self.store
+            } else {
+                StoreRecords::none()
+            },
             locale: &locale,
             standard_icons: self.standard_icons.as_deref(),
         };
@@ -3354,10 +3555,18 @@ impl LiveScan {
     /// The file here is ANY (ksplashrc, kwinrc), so the argv is our own, not
     /// `themes::kde_read_cmd` — that one is nailed to `kdeglobals` and `--default ""`.
     fn kread(&self, file: &str, group: &str, key: &str) -> Option<String> {
-        let argv: Vec<String> = ["kreadconfig6", "--file", file, "--group", group, "--key", key]
-            .iter()
-            .map(|s| (*s).to_string())
-            .collect();
+        let argv: Vec<String> = [
+            "kreadconfig6",
+            "--file",
+            file,
+            "--group",
+            group,
+            "--key",
+            key,
+        ]
+        .iter()
+        .map(|s| (*s).to_string())
+        .collect();
         match run_default(&argv) {
             Some((0, out, _)) => Some(out),
             _ => None,
@@ -3400,14 +3609,21 @@ impl LiveScan {
         let (schema, key) = crate::wallpaper_engine::gsettings_schema(de)?;
         let argv = crate::wallpaper_engine::gsettings_get_argv(schema, key);
         let plain = match run_default(&argv) {
-            Some((0, out, _)) if !crate::wallpaper_engine::gsettings_path_value(&out).is_empty() => Some(out),
+            Some((0, out, _))
+                if !crate::wallpaper_engine::gsettings_path_value(&out).is_empty() =>
+            {
+                Some(out)
+            }
             _ => None,
         };
         if plain.is_some() || schema != crate::wallpaper_engine::CINNAMON_BG_SCHEMA {
             return plain;
         }
         // Cinnamon 6.8+: `picture-uri` is empty, the picture is in the list.
-        let list = crate::wallpaper_engine::gsettings_get_argv(schema, crate::wallpaper_engine::CINNAMON_BG_LIST_KEY);
+        let list = crate::wallpaper_engine::gsettings_get_argv(
+            schema,
+            crate::wallpaper_engine::CINNAMON_BG_LIST_KEY,
+        );
         match run_default(&list) {
             Some((0, out, _)) => crate::wallpaper_engine::cinnamon_list_first_path(&out),
             _ => None,
@@ -3493,14 +3709,16 @@ impl LiveScan {
         src.qt_style_override_env = env_str("QT_STYLE_OVERRIDE");
         // The shared file or, while a desktop with its own Qt integration is
         // installed, Rexon's desktop-bound one (`themes::qt_style_env_paths`).
-        src.qt_style_env_file =
-            read_optional(&self.expand("~/.config/environment.d/rexon-qt-style.conf")).or_else(|| {
-                read_optional(&self.expand(&format!(
-                    "~/.config/{}/{}",
-                    crate::themes::DESKTOP_BOUND_ENV_DIR,
-                    crate::themes::QT_STYLE_ENV_FILE
-                )))
-            });
+        src.qt_style_env_file = read_optional(
+            &self.expand("~/.config/environment.d/rexon-qt-style.conf"),
+        )
+        .or_else(|| {
+            read_optional(&self.expand(&format!(
+                "~/.config/{}/{}",
+                crate::themes::DESKTOP_BOUND_ENV_DIR,
+                crate::themes::QT_STYLE_ENV_FILE
+            )))
+        });
         src.lxqt_conf = read_optional(&self.expand("~/.config/lxqt/lxqt.conf"));
         src.qtct_conf = ["qt6ct", "qt5ct"]
             .iter()
@@ -3515,12 +3733,16 @@ impl LiveScan {
         let list = |dir: &str| scandir_names(std::path::Path::new(dir));
         let sddm_paths = crate::system_plan::sddm_theme_files(&list);
         src.sddm_confs = sddm_paths.iter().filter_map(|p| read_optional(p)).collect();
-        src.plasma_login = self.plasma_login.unwrap_or_else(|| {
-            crate::system_plan::is_plasma_login(
-                &crate::appearance_installer::active_login_manager(),
-            )
-        });
-        let alt = format!("{}/default.plymouth", crate::system_plan::PLYMOUTH_THEMES_DIR);
+        src.plasma_login =
+            self.plasma_login.unwrap_or_else(|| {
+                crate::system_plan::is_plasma_login(
+                    &crate::appearance_installer::active_login_manager(),
+                )
+            });
+        let alt = format!(
+            "{}/default.plymouth",
+            crate::system_plan::PLYMOUTH_THEMES_DIR
+        );
         let alt_theme = std::fs::canonicalize(&alt)
             .ok()
             .and_then(|real| crate::system_plan::plymouth_theme_from_link(real.to_str()));
@@ -3588,25 +3810,46 @@ impl LiveScan {
 
     /// A Conky package of several widgets — a tile per widget
     /// ([`crate::conky_scan::split_package_items`]).
-    fn split_conky(&self, items: Vec<ThemeItem>, active_map: &HashMap<String, String>) -> Vec<ThemeItem> {
+    fn split_conky(
+        &self,
+        items: Vec<ThemeItem>,
+        active_map: &HashMap<String, String>,
+    ) -> Vec<ThemeItem> {
         if !items.iter().any(|it| it.id.starts_with("local:conky:")) {
             return items;
         }
-        let running: Vec<String> = active_names(active_map, "conky").into_iter().map(str::to_string).collect();
-        crate::conky_scan::split_package_items(&crate::animations::SystemIo, &self.conky_ctx(), items, &running)
+        let running: Vec<String> = active_names(active_map, "conky")
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        crate::conky_scan::split_package_items(
+            &crate::animations::SystemIo,
+            &self.conky_ctx(),
+            items,
+            &running,
+        )
     }
 
     pub fn active(&self, active_map: &HashMap<String, String>) -> Vec<ThemeItem> {
         self.migrate_nested();
         let types = self.types();
-        let items = self.with_env(&self.scan_roots(), true, |env| scan_active_in(env, &types, active_map));
+        let items = self.with_env(&self.scan_roots(), true, |env| {
+            scan_active_in(env, &types, active_map)
+        });
         let mut items = self.split_conky(items, active_map);
         // The built-in KDE border (Breeze by default) — only in a KDE session:
         // on another desktop `kwinrc` draws nothing.
-        let kde = self.de.as_deref().and_then(crate::de_customization::de_from_id)
+        let kde = self
+            .de
+            .as_deref()
+            .and_then(crate::de_customization::de_from_id)
             == Some(crate::de_customization::De::Kde);
         if kde && active_map.contains_key("kdecoration") {
-            items.extend(self.kdecorations(active_map).into_iter().filter(|it| it.local_kind.is_some()));
+            items.extend(
+                self.kdecorations(active_map)
+                    .into_iter()
+                    .filter(|it| it.local_kind.is_some()),
+            );
         }
         items
     }
@@ -3626,7 +3869,9 @@ impl LiveScan {
         });
         // Only the ones not running here (running ones are in «Enabled»).
         let mut items = self.split_conky(items, active_map);
-        items.retain(|it| !(it.id.starts_with("local:conky:") && it.local_kind.as_deref() == Some("active")));
+        items.retain(|it| {
+            !(it.id.starts_with("local:conky:") && it.local_kind.as_deref() == Some("active"))
+        });
         items
     }
 
@@ -3643,7 +3888,9 @@ impl LiveScan {
             if !t.user_dir.is_empty() || t.sys_dir.is_empty() {
                 continue;
             }
-            let Ok(dir) = std::fs::read_dir(&t.sys_dir) else { continue };
+            let Ok(dir) = std::fs::read_dir(&t.sys_dir) else {
+                continue;
+            };
             for entry in dir.flatten() {
                 // We don't dereference a link: the helper removes only an ordinary directory.
                 if entry.file_type().map(|f| f.is_dir()).unwrap_or(false) {
@@ -3651,7 +3898,10 @@ impl LiveScan {
                 }
             }
         }
-        live_loose_paths(crate::system::DistroDetector::detect_live().family_live(), &paths)
+        live_loose_paths(
+            crate::system::DistroDetector::detect_live().family_live(),
+            &paths,
+        )
     }
 
     /// Themes in `/usr/share/…` with a package FROM THE REPOSITORIES, NOT active.
@@ -3660,10 +3910,7 @@ impl LiveScan {
     /// `SystemScanUnavailable`): the tab shows an explicit status, and AUR themes
     /// don't leak into «System». A system that fundamentally knows nothing about
     /// package origin honestly returns an empty list.
-    pub fn system(
-        &self,
-        active_map: &HashMap<String, String>,
-    ) -> Result<Vec<ThemeItem>, String> {
+    pub fn system(&self, active_map: &HashMap<String, String>) -> Result<Vec<ThemeItem>, String> {
         let family = crate::system::DistroDetector::detect_live().family_live();
         let Some(query) = crate::system_plan::foreign_packages_query(family) else {
             return Ok(Vec::new()); // the family can't answer about origin
@@ -3692,9 +3939,16 @@ impl LiveScan {
     /// section (`categories::DE_SECTIONS`) or a KDE section with an installed grid
     /// (`categories::KDE_INSTALLED_SECTIONS`). The current theme — from
     /// `active_map` (the key is the same `apply_kind`), with `local_kind = "active"`.
-    pub fn section(&self, apply_kind: &str, active_map: &HashMap<String, String>) -> Vec<ThemeItem> {
+    pub fn section(
+        &self,
+        apply_kind: &str,
+        active_map: &HashMap<String, String>,
+    ) -> Vec<ThemeItem> {
         let types = section_types(&self.home, &self.usr_root, apply_kind);
-        if crate::categories::KDE_INSTALLED_SECTIONS.iter().any(|(_, k)| *k == apply_kind) {
+        if crate::categories::KDE_INSTALLED_SECTIONS
+            .iter()
+            .any(|(_, k)| *k == apply_kind)
+        {
             // As with «Downloaded»: themes older installs placed one level deeper
             // are visible only after lifting.
             self.migrate_nested();
@@ -3716,14 +3970,18 @@ impl LiveScan {
         // Only on the live disk: the native scan reads this machine's directories.
         if apply_kind == "global" && self.usr_root == "/usr" {
             if let Some(de) = self.de.as_deref() {
-                items.splice(0..0, crate::native_global::items_live(de, &self.home, active_map));
+                items.splice(
+                    0..0,
+                    crate::native_global::items_live(de, &self.home, active_map),
+                );
             }
         }
         // Built-in KDE borders (Breeze, Oxygen, QML Aurorae themes) — next to the
         // SVG themes, as in the KDE dialog; the current one — by `library` from `kwinrc`.
         if apply_kind == "aurorae" {
             let builtin = self.kdecorations(active_map);
-            let (current, rest): (Vec<_>, Vec<_>) = builtin.into_iter().partition(|it| it.local_kind.is_some());
+            let (current, rest): (Vec<_>, Vec<_>) =
+                builtin.into_iter().partition(|it| it.local_kind.is_some());
             items.splice(0..0, current);
             items.extend(rest);
         }
@@ -3752,8 +4010,14 @@ impl LiveScan {
             kd::Roots::under(&self.home, &self.usr_root)
         };
         let (decos, _) = kd::decorations(&kd::scan(&roots), &crate::i18n::current_language());
-        let current = active_map.get("kdecoration").map(String::as_str).unwrap_or("");
-        let Some(t) = types_for(&self.home, &self.usr_root).into_iter().find(|t| t.apply_kind == "aurorae") else {
+        let current = active_map
+            .get("kdecoration")
+            .map(String::as_str)
+            .unwrap_or("");
+        let Some(t) = types_for(&self.home, &self.usr_root)
+            .into_iter()
+            .find(|t| t.apply_kind == "aurorae")
+        else {
             return Vec::new();
         };
         kd::section_items(&decos, current, t.cat_id, t.icon)
@@ -3769,7 +4033,9 @@ impl LiveScan {
     /// look-and-feel.
     pub fn lnf(&self, kind: &str, active_map: &HashMap<String, String>) -> Vec<ThemeItem> {
         let roots = lnf_dirs(&self.home, &self.usr_root).to_vec();
-        self.with_env(&roots, true, |env| scan_lnf_component(env, kind, active_map))
+        self.with_env(&roots, true, |env| {
+            scan_lnf_component(env, kind, active_map)
+        })
     }
 
     /// Application style (Qt widget style). `styles` — Qt style names; for a
@@ -3800,10 +4066,28 @@ mod tests {
     /// sections — as they were (the enabled one first).
     #[test]
     fn toggle_sections_keep_order_by_name() {
-        for key in ["gnomeext", "kwineffects", "kwinscripts", "cinnamonapplets", "cinnamondesklets", "cinnamonext", "conky"] {
+        for key in [
+            "gnomeext",
+            "kwineffects",
+            "kwinscripts",
+            "cinnamonapplets",
+            "cinnamondesklets",
+            "cinnamonext",
+            "conky",
+        ] {
             assert!(toggle_section(key), "{key}");
         }
-        for key in ["gtk", "icons", "cursor", "global", "xfwm4", "gnomeshell", "tabbox", "nemoactions", ""] {
+        for key in [
+            "gtk",
+            "icons",
+            "cursor",
+            "global",
+            "xfwm4",
+            "gnomeshell",
+            "tabbox",
+            "nemoactions",
+            "",
+        ] {
             assert!(!toggle_section(key), "{key}");
         }
         let tile = |id: &str, name: &str, active: bool| ThemeItem {
@@ -3814,12 +4098,24 @@ mod tests {
         };
         let names = |items: &[ThemeItem]| items.iter().map(|i| i.name.clone()).collect::<Vec<_>>();
         // The overview puts the enabled one first: before and after «Disable» on Caffeine.
-        let mut before = vec![tile("c", "Caffeine", true), tile("a", "appindicator", false), tile("d", "Dash to Dock", false)];
-        let mut after = vec![tile("a", "appindicator", false), tile("c", "Caffeine", false), tile("d", "Dash to Dock", false)];
+        let mut before = vec![
+            tile("c", "Caffeine", true),
+            tile("a", "appindicator", false),
+            tile("d", "Dash to Dock", false),
+        ];
+        let mut after = vec![
+            tile("a", "appindicator", false),
+            tile("c", "Caffeine", false),
+            tile("d", "Dash to Dock", false),
+        ];
         order_toggle_section("gnomeext", &mut before);
         order_toggle_section("gnomeext", &mut after);
         assert_eq!(names(&before), ["appindicator", "Caffeine", "Dash to Dock"]);
-        assert_eq!(names(&before), names(&after), "переключение не двигает карточки");
+        assert_eq!(
+            names(&before),
+            names(&after),
+            "переключение не двигает карточки"
+        );
         // Equal names — by id, stably.
         let mut twins = vec![tile("z", "Same", true), tile("b", "Same", false)];
         order_toggle_section("gnomeext", &mut twins);
@@ -3838,7 +4134,11 @@ mod tests {
         std::fs::create_dir_all(home.join(".themes")).unwrap();
         let h = home.to_string_lossy().to_string();
         let before = roots_stamp(&h, "/nonexistent-usr");
-        assert_eq!(before, roots_stamp(&h, "/nonexistent-usr"), "без изменений — та же");
+        assert_eq!(
+            before,
+            roots_stamp(&h, "/nonexistent-usr"),
+            "без изменений — та же"
+        );
         std::thread::sleep(std::time::Duration::from_millis(20));
         std::fs::create_dir_all(home.join(".themes/Fresh/gtk-3.0")).unwrap();
         assert_ne!(before, roots_stamp(&h, "/nonexistent-usr"));
@@ -3856,8 +4156,7 @@ mod tests {
             super::available_widget_styles(&live),
             vec!["Windows", "Fusion", "Breeze", "qt6ct-style"]
         );
-        let fallback: Vec<String> =
-            super::WIDGET_STYLES.iter().map(|s| s.to_string()).collect();
+        let fallback: Vec<String> = super::WIDGET_STYLES.iter().map(|s| s.to_string()).collect();
         assert_eq!(super::available_widget_styles(&[]), fallback);
         assert_eq!(super::available_widget_styles(&[" ".to_string()]), fallback);
     }
@@ -3905,7 +4204,8 @@ mod tests {
         write(&xdg.join("junk/readme.txt"), "x");
         write(&home.join(".themes/Taken/gtk-3.0/gtk.css"), "свой");
         std::fs::create_dir_all(home.join(".themes")).unwrap();
-        std::os::unix::fs::symlink("../.local/share/themes/Gone", home.join(".themes/Gone")).unwrap();
+        std::os::unix::fs::symlink("../.local/share/themes/Gone", home.join(".themes/Gone"))
+            .unwrap();
 
         let log = sync_theme_links(&h);
         assert_eq!(log.len(), 3, "{log:?}");
@@ -3916,12 +4216,31 @@ mod tests {
                 std::fs::read_link(legacy.join(name)).unwrap(),
                 std::path::Path::new("../.local/share/themes").join(name)
             );
-            assert!(legacy.join(name).join(if name == "Nord" { "gtk-3.0" } else { "metacity-1" }).is_dir());
+            assert!(legacy
+                .join(name)
+                .join(if name == "Nord" {
+                    "gtk-3.0"
+                } else {
+                    "metacity-1"
+                })
+                .is_dir());
         }
-        assert!(legacy.join("Taken").is_dir() && !is_theme_link(&h, "Taken"), "своя тема не тронута");
-        assert!(std::fs::symlink_metadata(legacy.join("junk")).is_err(), "не тема — без ссылки");
-        assert!(std::fs::symlink_metadata(legacy.join("Gone")).is_err(), "ссылка в пустоту снята");
-        assert!(sync_theme_links(&h).is_empty(), "второй прогон ничего не меняет");
+        assert!(
+            legacy.join("Taken").is_dir() && !is_theme_link(&h, "Taken"),
+            "своя тема не тронута"
+        );
+        assert!(
+            std::fs::symlink_metadata(legacy.join("junk")).is_err(),
+            "не тема — без ссылки"
+        );
+        assert!(
+            std::fs::symlink_metadata(legacy.join("Gone")).is_err(),
+            "ссылка в пустоту снята"
+        );
+        assert!(
+            sync_theme_links(&h).is_empty(),
+            "второй прогон ничего не меняет"
+        );
 
         let snap = live_snapshot(&[s(&legacy), s(&xdg)], &[]);
         assert_eq!(snap.scandir(&s(&legacy)), &["Taken".to_string()]);
@@ -3930,7 +4249,10 @@ mod tests {
         std::fs::remove_dir_all(xdg.join("Nord")).unwrap();
         assert!(drop_theme_link(&h, &s(&xdg.join("Nord"))));
         assert!(std::fs::symlink_metadata(legacy.join("Nord")).is_err());
-        assert!(!drop_theme_link(&h, &s(&legacy.join("Taken"))), "чужой путь — ничего");
+        assert!(
+            !drop_theme_link(&h, &s(&legacy.join("Taken"))),
+            "чужой путь — ничего"
+        );
         assert!(legacy.join("Taken").is_dir());
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -3964,7 +4286,10 @@ mod tests {
         assert!(snap.is_dir(&s(&theme.join("contents"))));
         assert!(snap.scandir(&s(&theme.join("contents"))).is_empty());
         // metadata — as text, an ordinary file — only as a fact of existence
-        assert_eq!(snap.read_text(&s(&theme.join("metadata.desktop"))), Some(meta));
+        assert_eq!(
+            snap.read_text(&s(&theme.join("metadata.desktop"))),
+            Some(meta)
+        );
         assert!(snap.is_file(&s(&theme.join("big.svg"))));
         assert_eq!(snap.read_text(&s(&theme.join("big.svg"))), Some(""));
         // the `Preview=` target is looked up relative to contents/ — and found
@@ -4003,13 +4328,19 @@ mod tests {
     #[test]
     fn from_parts_answers_like_from_json() {
         let dirs = HashMap::from([
-            ("/t/themes".to_string(), vec!["A".to_string(), "note.txt".to_string()]),
+            (
+                "/t/themes".to_string(),
+                vec!["A".to_string(), "note.txt".to_string()],
+            ),
             ("/t/themes/A".to_string(), vec!["metadata.json".to_string()]),
             ("/t/themes/A/contents".to_string(), Vec::new()),
         ]);
         let files = HashMap::from([
             ("/t/themes/note.txt".to_string(), String::new()),
-            ("/t/themes/A/metadata.json".to_string(), "{\"x\":1}".to_string()),
+            (
+                "/t/themes/A/metadata.json".to_string(),
+                "{\"x\":1}".to_string(),
+            ),
         ]);
         let from_parts = FsSnapshot::from_parts(dirs.clone(), files.clone());
         let json = serde_json::json!({"dirs": dirs, "files": files});
@@ -4023,14 +4354,26 @@ mod tests {
             "/t/themes/A/metadata.json",
             "/t/нет",
         ] {
-            assert_eq!(from_parts.is_dir(path), from_json.is_dir(path), "is_dir {path}");
-            assert_eq!(from_parts.is_file(path), from_json.is_file(path), "is_file {path}");
+            assert_eq!(
+                from_parts.is_dir(path),
+                from_json.is_dir(path),
+                "is_dir {path}"
+            );
+            assert_eq!(
+                from_parts.is_file(path),
+                from_json.is_file(path),
+                "is_file {path}"
+            );
             assert_eq!(
                 from_parts.read_text(path),
                 from_json.read_text(path),
                 "read_text {path}"
             );
-            assert_eq!(from_parts.scandir(path), from_json.scandir(path), "scandir {path}");
+            assert_eq!(
+                from_parts.scandir(path),
+                from_json.scandir(path),
+                "scandir {path}"
+            );
         }
     }
 
@@ -4074,7 +4417,12 @@ mod tests {
         assert_eq!(splash[0].name, "My Theme");
         assert_eq!(splash[0].id, "local:splash:MyTheme");
         // The active one is recognised by the sign, not the label: the label is translated.
-        assert_eq!(splash[0].local_kind.as_deref(), Some("active"), "автор: {}", splash[0].author);
+        assert_eq!(
+            splash[0].local_kind.as_deref(),
+            Some("active"),
+            "автор: {}",
+            splash[0].author
+        );
         assert_eq!(splash[0].install_path, s(&theme));
 
         // the theme has no lockscreen directory — and it must not be in the list
@@ -4108,13 +4456,25 @@ mod tests {
     fn description_comes_from_metadata_or_index_theme() {
         let fs = snap_of(
             "/t/ocean",
-            &[("index.theme", "[Sound Theme]\nName=Ocean\nComment=Sounds of the sea\nComment[ru]=Звуки моря\n")],
+            &[(
+                "index.theme",
+                "[Sound Theme]\nName=Ocean\nComment=Sounds of the sea\nComment[ru]=Звуки моря\n",
+            )],
         );
-        assert_eq!(theme_description(&fs, "/t/ocean", "ru_RU.UTF-8"), "Звуки моря");
-        assert_eq!(theme_description(&fs, "/t/ocean", "de_DE.UTF-8"), "Sounds of the sea");
+        assert_eq!(
+            theme_description(&fs, "/t/ocean", "ru_RU.UTF-8"),
+            "Звуки моря"
+        );
+        assert_eq!(
+            theme_description(&fs, "/t/ocean", "de_DE.UTF-8"),
+            "Sounds of the sea"
+        );
         let fs = snap_of(
             "/t/lnf",
-            &[("metadata.json", r#"{"KPlugin":{"Name":"A","Description":"Dark look"}}"#)],
+            &[(
+                "metadata.json",
+                r#"{"KPlugin":{"Name":"A","Description":"Dark look"}}"#,
+            )],
         );
         assert_eq!(theme_description(&fs, "/t/lnf", "ru_RU.UTF-8"), "Dark look");
         let fs = snap_of("/t/bare", &[("index.theme", "[Icon Theme]\nName=Bare\n")]);
@@ -4163,7 +4523,10 @@ mod tests {
         let fs = snap_of("/t/a", &[("metadata.json", json)]);
         assert_eq!(theme_display_name(&fs, "/t/a", "a", "ru_RU.UTF-8"), "Бриз");
         // a different language → the generic name
-        assert_eq!(theme_display_name(&fs, "/t/a", "a", "de_DE.UTF-8"), "Breeze");
+        assert_eq!(
+            theme_display_name(&fs, "/t/a", "a", "de_DE.UTF-8"),
+            "Breeze"
+        );
         // in the desktop file the translation comes AFTER the generic name and still
         // wins: keys are tried by language, not by file lines
         let fs = snap_of("/t/b", &[("metadata.desktop", desktop)]);
@@ -4173,7 +4536,8 @@ mod tests {
     #[test]
     fn display_name_reads_lowercase_name_of_shell_addons() {
         // metadata.json of a GNOME extension and a Cinnamon applet: the name is `name`.
-        let json = "{\"uuid\": \"rexon-wallpaper@rexon.app\", \"name\": \"Rexon Wallpaper Engine\"}";
+        let json =
+            "{\"uuid\": \"rexon-wallpaper@rexon.app\", \"name\": \"Rexon Wallpaper Engine\"}";
         let fs = snap_of("/t/x", &[("metadata.json", json)]);
         assert_eq!(
             theme_display_name(&fs, "/t/x", "rexon-wallpaper@rexon.app", "ru_RU.UTF-8"),
@@ -4187,7 +4551,10 @@ mod tests {
         let fs = snap_of("/t/x", &[("metadata.json", "{not json")]);
         assert_eq!(theme_display_name(&fs, "/t/x", "x", "ru_RU.UTF-8"), "x");
         // the name is there but empty (spaces) — both json and desktop
-        let fs = snap_of("/t/y", &[("metadata.json", "{\"KPlugin\": {\"Name\": \"   \"}}")]);
+        let fs = snap_of(
+            "/t/y",
+            &[("metadata.json", "{\"KPlugin\": {\"Name\": \"   \"}}")],
+        );
         assert_eq!(theme_display_name(&fs, "/t/y", "y", "ru_RU.UTF-8"), "y");
         let fs = snap_of("/t/z", &[("metadata.desktop", "[Desktop Entry]\nName=\n")]);
         assert_eq!(theme_display_name(&fs, "/t/z", "z", "ru_RU.UTF-8"), "z");
@@ -4199,7 +4566,10 @@ mod tests {
                 ("metadata.desktop", "[Desktop Entry]\nName=Запасное\n"),
             ],
         );
-        assert_eq!(theme_display_name(&fs, "/t/w", "w", "ru_RU.UTF-8"), "Запасное");
+        assert_eq!(
+            theme_display_name(&fs, "/t/w", "w", "ru_RU.UTF-8"),
+            "Запасное"
+        );
         // no metadata at all — neither KDE nor index.theme
         let fs = snap_of("/t/v", &[("cursors", "")]);
         assert_eq!(theme_display_name(&fs, "/t/v", "v", "ru_RU.UTF-8"), "v");
@@ -4212,7 +4582,10 @@ mod tests {
         assert_eq!(theme_display_name(&fs, "/t/u", "u", "ru_RU.UTF-8"), "u");
         // there is no theme directory (color schemes are a file, not a folder)
         let fs = snap_of("/t/none", &[]);
-        assert_eq!(theme_display_name(&fs, "", "BreezeDark", "ru_RU.UTF-8"), "BreezeDark");
+        assert_eq!(
+            theme_display_name(&fs, "", "BreezeDark", "ru_RU.UTF-8"),
+            "BreezeDark"
+        );
     }
 
     // ── Icons, cursors, GTK themes: the name from index.theme ──────────
@@ -4296,7 +4669,10 @@ mod tests {
                 ("index.theme", "[Icon Theme]\nName=Из index\n"),
             ],
         );
-        assert_eq!(theme_display_name(&fs, "/t/both", "both", "ru_RU.UTF-8"), "Из KDE");
+        assert_eq!(
+            theme_display_name(&fs, "/t/both", "both", "ru_RU.UTF-8"),
+            "Из KDE"
+        );
         // metadata.desktop without a name → move on to index.theme
         let fs = snap_of(
             "/t/next",
@@ -4305,7 +4681,10 @@ mod tests {
                 ("index.theme", "[Icon Theme]\nName=Из index\n"),
             ],
         );
-        assert_eq!(theme_display_name(&fs, "/t/next", "next", "ru_RU.UTF-8"), "Из index");
+        assert_eq!(
+            theme_display_name(&fs, "/t/next", "next", "ru_RU.UTF-8"),
+            "Из index"
+        );
     }
 
     // ── Color schemes: the name from the *.colors file itself ─────────
@@ -4320,8 +4699,14 @@ mod tests {
                     [General]\nName=Breeze Dark\nName[de]=Breeze Dunkel\n\
                     Name[ru]=Breeze, тёмный вариант\nColorScheme=BreezeDark\n";
         let mut files = HashMap::new();
-        files.insert("/sb/usr/share/color-schemes/BreezeDark.colors".to_string(), text.to_string());
-        let fs = FsSnapshot { dirs: HashMap::new(), files };
+        files.insert(
+            "/sb/usr/share/color-schemes/BreezeDark.colors".to_string(),
+            text.to_string(),
+        );
+        let fs = FsSnapshot {
+            dirs: HashMap::new(),
+            files,
+        };
         let path = "/sb/usr/share/color-schemes/BreezeDark.colors";
         assert_eq!(
             file_display_name(&fs, path, "BreezeDark", "en_US.UTF-8"),
@@ -4340,9 +4725,18 @@ mod tests {
         assert_eq!(file_display_name(&fs, "", "Нет", "ru"), "Нет");
         // the file is there but has no name (a truncated scheme) → the file name
         let mut files = HashMap::new();
-        files.insert("/c/Пустая.colors".to_string(), "[General]\nColorScheme=X\n".to_string());
-        let fs = FsSnapshot { dirs: HashMap::new(), files };
-        assert_eq!(file_display_name(&fs, "/c/Пустая.colors", "Пустая", "ru"), "Пустая");
+        files.insert(
+            "/c/Пустая.colors".to_string(),
+            "[General]\nColorScheme=X\n".to_string(),
+        );
+        let fs = FsSnapshot {
+            dirs: HashMap::new(),
+            files,
+        };
+        assert_eq!(
+            file_display_name(&fs, "/c/Пустая.colors", "Пустая", "ru"),
+            "Пустая"
+        );
     }
 
     #[test]
@@ -4352,7 +4746,10 @@ mod tests {
             vec!["Name[ru_RU]", "Name[ru]", "Name"]
         );
         // the hyphen is normalised to an underscore — KDE keys use only that
-        assert_eq!(locale_name_keys("pt-BR"), vec!["Name[pt_BR]", "Name[pt]", "Name"]);
+        assert_eq!(
+            locale_name_keys("pt-BR"),
+            vec!["Name[pt_BR]", "Name[pt]", "Name"]
+        );
         assert_eq!(locale_name_keys("ru"), vec!["Name[ru]", "Name"]);
         // the modifier is dropped
         assert_eq!(locale_name_keys("ca@valencia"), vec!["Name[ca]", "Name"]);
@@ -4416,7 +4813,10 @@ mod tests {
         };
         let active = HashMap::from([
             ("xfwm4".to_string(), "Nord".to_string()),
-            ("nemoactions".to_string(), "a.nemo_action\nb.nemo_action".to_string()),
+            (
+                "nemoactions".to_string(),
+                "a.nemo_action\nb.nemo_action".to_string(),
+            ),
         ]);
         let got: Vec<(String, Option<String>)> = scan
             .section("xfwm4", &active)
@@ -4431,12 +4831,29 @@ mod tests {
                 ("local:xfwm4:Default".to_string(), None),
             ]
         );
-        let nemo: Vec<String> = scan.section("nemoactions", &active).into_iter().map(|it| it.id).collect();
-        assert_eq!(nemo, vec!["local:nemoactions:a.nemo_action", "local:nemoactions:b.nemo_action"]);
+        let nemo: Vec<String> = scan
+            .section("nemoactions", &active)
+            .into_iter()
+            .map(|it| it.id)
+            .collect();
+        assert_eq!(
+            nemo,
+            vec![
+                "local:nemoactions:a.nemo_action",
+                "local:nemoactions:b.nemo_action"
+            ]
+        );
         // XFCE «Downloaded» sees borders but not Nemo actions (those are Cinnamon's).
-        let dl: Vec<String> = scan.downloaded(&active).into_iter().map(|it| it.id).collect();
+        let dl: Vec<String> = scan
+            .downloaded(&active)
+            .into_iter()
+            .map(|it| it.id)
+            .collect();
         assert!(dl.contains(&"local:xfwm4:Arc".to_string()), "{dl:?}");
-        assert!(!dl.iter().any(|i| i.starts_with("local:nemoactions")), "{dl:?}");
+        assert!(
+            !dl.iter().any(|i| i.starts_with("local:nemoactions")),
+            "{dl:?}"
+        );
     }
 
     /// An LXQt theme is a directory with `lxqt-panel.qss`, as in LXQt's own theme
@@ -4447,10 +4864,19 @@ mod tests {
         let base = tmp_dir("lxqt-themes");
         let home = base.join("home");
         let usr = base.join("usr");
-        write(&home.join(".local/share/lxqt/themes/Frost/lxqt-panel.qss"), "LXQtPanel {}");
-        write(&home.join(".local/share/lxqt/themes/Frost/preview.png"), "x");
+        write(
+            &home.join(".local/share/lxqt/themes/Frost/lxqt-panel.qss"),
+            "LXQtPanel {}",
+        );
+        write(
+            &home.join(".local/share/lxqt/themes/Frost/preview.png"),
+            "x",
+        );
         write(&home.join(".local/share/lxqt/themes/Junk/readme.txt"), "x");
-        write(&home.join(".local/share/lxqt/themes/Junk/openbox/themerc"), "x");
+        write(
+            &home.join(".local/share/lxqt/themes/Junk/openbox/themerc"),
+            "x",
+        );
         write(&usr.join("share/lxqt/themes/ambiance/lxqt-panel.qss"), "x");
         write(&usr.join("share/lxqt/themes/wallpapers/a.png"), "x");
         let scan = LiveScan {
@@ -4464,10 +4890,19 @@ mod tests {
             migrate: false,
             standard_icons: None,
         };
-        let mut ids: Vec<String> =
-            scan.section("lxqttheme", &HashMap::new()).into_iter().map(|it| it.id).collect();
+        let mut ids: Vec<String> = scan
+            .section("lxqttheme", &HashMap::new())
+            .into_iter()
+            .map(|it| it.id)
+            .collect();
         ids.sort();
-        assert_eq!(ids, vec!["local:lxqttheme:Frost".to_string(), "local:lxqttheme:ambiance".to_string()]);
+        assert_eq!(
+            ids,
+            vec![
+                "local:lxqttheme:Frost".to_string(),
+                "local:lxqttheme:ambiance".to_string()
+            ]
+        );
     }
 
     /// The «Conky Widgets» section also shows widgets outside the Rexon directory —
@@ -4477,8 +4912,14 @@ mod tests {
         let base = tmp_dir("conky-found");
         let home = base.join("home");
         let usr = base.join("usr");
-        write(&home.join(".config/conky/Jhalak/Jhalak.conf"), "conky.text = [[x]]");
-        write(&home.join(".conky/Gotham/Gotham"), "# Gotham\nTEXT\n${time}\n");
+        write(
+            &home.join(".config/conky/Jhalak/Jhalak.conf"),
+            "conky.text = [[x]]",
+        );
+        write(
+            &home.join(".conky/Gotham/Gotham"),
+            "# Gotham\nTEXT\n${time}\n",
+        );
         write(&home.join(".conky/Gotham/rings.lua"), "x");
         write(&home.join(".conkyrc"), "conky.config = {}\n");
         write(&home.join(".conky/notes/readme.txt"), "просто текст");
@@ -4498,7 +4939,10 @@ mod tests {
         // and the source from source.txt — for both our own and a found widget.
         write(&home.join(".config/conky/Jhalak/Jhalak.png"), "png");
         write(&home.join(".conky/Gotham/Gotham.jpg"), "jpg");
-        write(&home.join(".conky/Gotham/source.txt"), "http://psyjunta.deviantart.com/art/Gotham-Conky-config-205465419\n");
+        write(
+            &home.join(".conky/Gotham/source.txt"),
+            "http://psyjunta.deviantart.com/art/Gotham-Conky-config-205465419\n",
+        );
         write(&home.join(".conky/Gotham/credits.txt"), "psyjunta <3");
         let h = s(&home);
         let items = scan.section("conky", &HashMap::new());
@@ -4511,10 +4955,21 @@ mod tests {
                 format!("local:conky:{h}/.conky/Gotham"),
             ]
         );
-        assert_eq!(items[0].preview_local, format!("{h}/.config/conky/Jhalak/Jhalak.png"));
-        assert_eq!(items[2].preview_local, format!("{h}/.conky/Gotham/Gotham.jpg"));
+        assert_eq!(
+            items[0].preview_local,
+            format!("{h}/.config/conky/Jhalak/Jhalak.png")
+        );
+        assert_eq!(
+            items[2].preview_local,
+            format!("{h}/.conky/Gotham/Gotham.jpg")
+        );
         let d = &items[2].description;
-        assert!(d.contains("<a href=\"http://psyjunta.deviantart.com/art/Gotham-Conky-config-205465419\">"), "{d}");
+        assert!(
+            d.contains(
+                "<a href=\"http://psyjunta.deviantart.com/art/Gotham-Conky-config-205465419\">"
+            ),
+            "{d}"
+        );
         assert!(d.contains("psyjunta &lt;3"), "{d}");
         assert!(items[1].description.is_empty());
     }
@@ -4527,9 +4982,18 @@ mod tests {
         let home = base.join("home");
         let usr = base.join("usr");
         let snd = home.join(".local/share/sounds");
-        write(&snd.join("Ocean/index.theme"), "[Sound Theme]\nName=Ocean\n");
-        write(&snd.join("Zorin/index.theme"), "[Sound Theme]\nName=Zorin\n");
-        write(&snd.join("zorinos2/sounds/Zorin2/index.theme"), "[Sound Theme]\nName=Z2\n");
+        write(
+            &snd.join("Ocean/index.theme"),
+            "[Sound Theme]\nName=Ocean\n",
+        );
+        write(
+            &snd.join("Zorin/index.theme"),
+            "[Sound Theme]\nName=Zorin\n",
+        );
+        write(
+            &snd.join("zorinos2/sounds/Zorin2/index.theme"),
+            "[Sound Theme]\nName=Z2\n",
+        );
         write(&snd.join("gnome/default/alerts/bark.ogg"), "x");
         let scan = LiveScan {
             home: s(&home),
@@ -4555,7 +5019,6 @@ mod tests {
         assert_eq!(ids(scan.downloaded(&active)), ["Ocean"]);
         assert_eq!(ids(scan.active(&active)), ["Zorin"]);
     }
-
 
     // ── KDE sections with an installed grid (T3a) ─────────────────────
     //
@@ -4628,14 +5091,19 @@ mod tests {
 
     #[test]
     fn kde_section_global_themes() {
-        let got = kde_section("kde-global", "global", "org.kde.breezedark.desktop", |home, usr| {
-            let user = home.join(".local/share/plasma/look-and-feel");
-            lnf(&user.join("com.example.Mine"), "Mine");
-            std::fs::create_dir_all(user.join("junk-without-metadata")).unwrap();
-            let sys = usr.join("share/plasma/look-and-feel");
-            lnf(&sys.join("org.kde.breezedark.desktop"), "Breeze Dark");
-            lnf(&sys.join("org.kde.breeze.desktop"), "Breeze");
-        });
+        let got = kde_section(
+            "kde-global",
+            "global",
+            "org.kde.breezedark.desktop",
+            |home, usr| {
+                let user = home.join(".local/share/plasma/look-and-feel");
+                lnf(&user.join("com.example.Mine"), "Mine");
+                std::fs::create_dir_all(user.join("junk-without-metadata")).unwrap();
+                let sys = usr.join("share/plasma/look-and-feel");
+                lnf(&sys.join("org.kde.breezedark.desktop"), "Breeze Dark");
+                lnf(&sys.join("org.kde.breeze.desktop"), "Breeze");
+            },
+        );
         assert_eq!(
             got,
             vec![
@@ -4650,10 +5118,19 @@ mod tests {
     fn kde_section_plasma_styles() {
         let got = kde_section("kde-plasma", "plasma", "Mine", |home, usr| {
             let user = home.join(".local/share/plasma/desktoptheme");
-            write(&user.join("Mine/metadata.json"), "{\"KPlugin\": {\"Name\": \"Mine\"}}");
+            write(
+                &user.join("Mine/metadata.json"),
+                "{\"KPlugin\": {\"Name\": \"Mine\"}}",
+            );
             let sys = usr.join("share/plasma/desktoptheme");
-            write(&sys.join("default/metadata.json"), "{\"KPlugin\": {\"Name\": \"Breeze\"}}");
-            write(&sys.join("oxygen/metadata.json"), "{\"KPlugin\": {\"Name\": \"Oxygen\"}}");
+            write(
+                &sys.join("default/metadata.json"),
+                "{\"KPlugin\": {\"Name\": \"Breeze\"}}",
+            );
+            write(
+                &sys.join("oxygen/metadata.json"),
+                "{\"KPlugin\": {\"Name\": \"Oxygen\"}}",
+            );
         });
         assert_eq!(
             got,
@@ -4672,8 +5149,14 @@ mod tests {
             write(&user.join("Nord.colors"), "[General]\nName=Nord\n");
             write(&user.join("notes.txt"), "x");
             let sys = usr.join("share/color-schemes");
-            write(&sys.join("BreezeDark.colors"), "[General]\nName=Breeze Dark\n");
-            write(&sys.join("BreezeLight.colors"), "[General]\nName=Breeze Light\n");
+            write(
+                &sys.join("BreezeDark.colors"),
+                "[General]\nName=Breeze Dark\n",
+            );
+            write(
+                &sys.join("BreezeLight.colors"),
+                "[General]\nName=Breeze Light\n",
+            );
         });
         assert_eq!(
             got,
@@ -4689,9 +5172,18 @@ mod tests {
     fn kde_section_aurorae_decorations() {
         let got = kde_section("kde-aurorae", "aurorae", "Sweet", |home, usr| {
             let user = home.join(".local/share/aurorae/themes");
-            write(&user.join("Sweet/metadata.desktop"), "[Desktop Entry]\nName=Sweet\n");
-            write(&user.join("Layan/metadata.desktop"), "[Desktop Entry]\nName=Layan\n");
-            write(&usr.join("share/aurorae/themes/Plastik/metadata.desktop"), "[Desktop Entry]\nName=Plastik\n");
+            write(
+                &user.join("Sweet/metadata.desktop"),
+                "[Desktop Entry]\nName=Sweet\n",
+            );
+            write(
+                &user.join("Layan/metadata.desktop"),
+                "[Desktop Entry]\nName=Layan\n",
+            );
+            write(
+                &usr.join("share/aurorae/themes/Plastik/metadata.desktop"),
+                "[Desktop Entry]\nName=Plastik\n",
+            );
         });
         assert_eq!(
             got,
@@ -4710,15 +5202,30 @@ mod tests {
     fn kde_section_icons() {
         let got = kde_section("kde-icons", "icons", "Papirus", |home, usr| {
             write(&home.join(".icons/Papirus/index.theme"), ICON_INDEX);
-            write(&home.join(".local/share/icons/Tela/index.theme"), ICON_INDEX);
+            write(
+                &home.join(".local/share/icons/Tela/index.theme"),
+                ICON_INDEX,
+            );
             write(&home.join(".icons/Tela/index.theme"), ICON_INDEX);
-            write(&home.join(".local/share/icons/Bibata/cursors/left_ptr"), "x");
+            write(
+                &home.join(".local/share/icons/Bibata/cursors/left_ptr"),
+                "x",
+            );
             let sys = usr.join("share/icons");
             write(&sys.join("breeze/index.theme"), ICON_INDEX);
-            write(&sys.join("hicolor/index.theme"), "[Icon Theme]\nName=Hicolor\nHidden=true\nDirectories=48x48/apps\n");
-            write(&sys.join("default/index.theme"), "[Icon Theme]\nInherits=breeze_cursors\n");
+            write(
+                &sys.join("hicolor/index.theme"),
+                "[Icon Theme]\nName=Hicolor\nHidden=true\nDirectories=48x48/apps\n",
+            );
+            write(
+                &sys.join("default/index.theme"),
+                "[Icon Theme]\nInherits=breeze_cursors\n",
+            );
             write(&sys.join("breeze_cursors/cursors/left_ptr"), "x");
-            write(&sys.join("breeze_cursors/index.theme"), "[Icon Theme]\nName=Breeze\n");
+            write(
+                &sys.join("breeze_cursors/index.theme"),
+                "[Icon Theme]\nName=Breeze\n",
+            );
         });
         assert_eq!(
             got,
@@ -4745,9 +5252,15 @@ mod tests {
         write(&sys.join("Adwaita/cursors/left_ptr"), "x");
         write(&sys.join("elementary/index.theme"), ICON_INDEX);
         write(&sys.join("elementary/cursors/left_ptr"), "x");
-        write(&sys.join("hicolor/index.theme"), "[Icon Theme]\nName=Hicolor\nHidden=true\nDirectories=48x48/apps\n");
+        write(
+            &sys.join("hicolor/index.theme"),
+            "[Icon Theme]\nName=Hicolor\nHidden=true\nDirectories=48x48/apps\n",
+        );
         write(&sys.join("breeze_cursors/cursors/left_ptr"), "x");
-        write(&sys.join("breeze_cursors/index.theme"), "[Icon Theme]\nName=Breeze\n");
+        write(
+            &sys.join("breeze_cursors/index.theme"),
+            "[Icon Theme]\nName=Breeze\n",
+        );
         let ids = |standard: Option<&str>, key: &str, current: &str| {
             let scan = LiveScan {
                 home: s(&home),
@@ -4761,18 +5274,33 @@ mod tests {
                 standard_icons: standard.map(str::to_string),
             };
             let active = HashMap::from([(key.to_string(), current.to_string())]);
-            let mut v: Vec<String> = scan.section(key, &active).into_iter().map(|it| it.id).collect();
+            let mut v: Vec<String> = scan
+                .section(key, &active)
+                .into_iter()
+                .map(|it| it.id)
+                .collect();
             v.sort();
             v
         };
         assert_eq!(
             ids(Some("Adwaita"), "icons", "Papirus"),
-            ["local:icons:Adwaita", "local:icons:Papirus", "local:icons:elementary"]
+            [
+                "local:icons:Adwaita",
+                "local:icons:Papirus",
+                "local:icons:elementary"
+            ]
         );
-        assert_eq!(ids(None, "icons", "Papirus"), ["local:icons:Papirus", "local:icons:elementary"]);
+        assert_eq!(
+            ids(None, "icons", "Papirus"),
+            ["local:icons:Papirus", "local:icons:elementary"]
+        );
         assert_eq!(
             ids(None, "cursor", "breeze_cursors"),
-            ["local:cursor:Adwaita", "local:cursor:breeze_cursors", "local:cursor:elementary"]
+            [
+                "local:cursor:Adwaita",
+                "local:cursor:breeze_cursors",
+                "local:cursor:elementary"
+            ]
         );
         let fs = live_snapshot(&[s(&sys)], &[]);
         assert!(is_cursor_only(&fs, &s(&sys.join("breeze_cursors"))));
@@ -4783,9 +5311,15 @@ mod tests {
     #[test]
     fn kde_section_cursors() {
         let got = kde_section("kde-cursor", "cursor", "breeze_cursors", |home, usr| {
-            write(&home.join(".local/share/icons/Bibata/cursors/left_ptr"), "x");
+            write(
+                &home.join(".local/share/icons/Bibata/cursors/left_ptr"),
+                "x",
+            );
             write(&home.join(".icons/Capitaine/cursors/left_ptr"), "x");
-            write(&home.join(".local/share/icons/Tela/index.theme"), ICON_INDEX);
+            write(
+                &home.join(".local/share/icons/Tela/index.theme"),
+                ICON_INDEX,
+            );
             let sys = usr.join("share/icons");
             write(&sys.join("breeze_cursors/cursors/left_ptr"), "x");
             write(&sys.join("Adwaita/cursors/left_ptr"), "x");
@@ -4844,12 +5378,24 @@ mod tests {
         write(&sys.join("Atlanta/metacity-1/metacity-theme-1.xml"), "x");
         write(&sys.join("Both/gtk-3.0/gtk.css"), "x");
         write(&sys.join("Both/xfwm4/themerc"), "x");
-        write(&home.join(".local/share/icons/Tela/index.theme"), ICON_INDEX);
-        write(&home.join(".local/share/icons/hicolor/48x48/apps/x.png"), "x");
+        write(
+            &home.join(".local/share/icons/Tela/index.theme"),
+            ICON_INDEX,
+        );
+        write(
+            &home.join(".local/share/icons/hicolor/48x48/apps/x.png"),
+            "x",
+        );
         let icons = usr.join("share/icons");
         write(&icons.join("breeze/index.theme"), ICON_INDEX);
-        write(&icons.join("hicolor/index.theme"), "[Icon Theme]\nName=Hicolor\nHidden=true\nDirectories=48x48/apps\n");
-        write(&icons.join("default/index.theme"), "[Icon Theme]\nInherits=breeze_cursors\n");
+        write(
+            &icons.join("hicolor/index.theme"),
+            "[Icon Theme]\nName=Hicolor\nHidden=true\nDirectories=48x48/apps\n",
+        );
+        write(
+            &icons.join("default/index.theme"),
+            "[Icon Theme]\nInherits=breeze_cursors\n",
+        );
 
         let (home_s, usr_s) = (s(&home), s(&usr));
         let mut types = types_for(&home_s, &usr_s);
@@ -4886,17 +5432,36 @@ mod tests {
             ["local:gtk:Arc", "local:icons:Tela", "local:xfwm4:Frames"]
         );
         // «System»: the owner of each path is a package from the repositories.
-        let first = scan_system_in(&env, &types, &nothing_active, &HashSet::new(), &HashMap::new()).unwrap();
-        let owners: HashMap<String, String> =
-            first.qo_paths.iter().map(|p| (p.clone(), "pkg".to_string())).collect();
-        let system = scan_system_in(&env, &types, &nothing_active, &HashSet::new(), &owners).unwrap();
+        let first = scan_system_in(
+            &env,
+            &types,
+            &nothing_active,
+            &HashSet::new(),
+            &HashMap::new(),
+        )
+        .unwrap();
+        let owners: HashMap<String, String> = first
+            .qo_paths
+            .iter()
+            .map(|p| (p.clone(), "pkg".to_string()))
+            .collect();
+        let system =
+            scan_system_in(&env, &types, &nothing_active, &HashSet::new(), &owners).unwrap();
         assert_eq!(
             ids(system.items),
-            ["local:gtk:Adwaita", "local:gtk:Both", "local:icons:breeze", "local:xfwm4:Both"]
+            [
+                "local:gtk:Adwaita",
+                "local:gtk:Both",
+                "local:icons:breeze",
+                "local:xfwm4:Both"
+            ]
         );
         // The theme enabled now is always visible, even without GTK 3/4 stylesheets.
         let active = HashMap::from([("gtk".to_string(), "Old".to_string())]);
-        assert_eq!(ids(scan_active_in(&env, &types, &active)), ["local:gtk:Old"]);
+        assert_eq!(
+            ids(scan_active_in(&env, &types, &active)),
+            ["local:gtk:Old"]
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -4904,11 +5469,20 @@ mod tests {
     fn kde_section_sound_themes() {
         let got = kde_section("kde-sounds", "sounds", "ocean", |home, usr| {
             let user = home.join(".local/share/sounds");
-            write(&user.join("Zorin/index.theme"), "[Sound Theme]\nName=Zorin\n");
+            write(
+                &user.join("Zorin/index.theme"),
+                "[Sound Theme]\nName=Zorin\n",
+            );
             write(&user.join("gnome/default/alerts/bark.ogg"), "x");
             let sys = usr.join("share/sounds");
-            write(&sys.join("ocean/index.theme"), "[Sound Theme]\nName=Ocean\n");
-            write(&sys.join("freedesktop/index.theme"), "[Sound Theme]\nName=Freedesktop\n");
+            write(
+                &sys.join("ocean/index.theme"),
+                "[Sound Theme]\nName=Ocean\n",
+            );
+            write(
+                &sys.join("freedesktop/index.theme"),
+                "[Sound Theme]\nName=Freedesktop\n",
+            );
             write(&sys.join("alsa/Front_Center.wav"), "x");
         });
         assert_eq!(
@@ -4928,7 +5502,10 @@ mod tests {
     fn kde_section_without_current_and_other_sections() {
         let base = tmp_dir("kde-nocur");
         let home = base.join("home");
-        write(&home.join(".local/share/color-schemes/Nord.colors"), "[General]\nName=Nord\n");
+        write(
+            &home.join(".local/share/color-schemes/Nord.colors"),
+            "[General]\nName=Nord\n",
+        );
         let scan = LiveScan {
             home: s(&home),
             usr_root: s(&base.join("usr")),
@@ -4961,7 +5538,10 @@ mod tests {
         let got = kde_section("kde-sddm", "sddm", "maldives", |_home, usr| {
             let sys = usr.join("share/sddm/themes");
             for t in ["breeze", "maldives", "maya"] {
-                write(&sys.join(t).join("metadata.desktop"), &format!("[SddmGreeterTheme]\nName={t}-shown\nMainScript=Main.qml\n"));
+                write(
+                    &sys.join(t).join("metadata.desktop"),
+                    &format!("[SddmGreeterTheme]\nName={t}-shown\nMainScript=Main.qml\n"),
+                );
             }
             write(&sys.join("leftover/Main.qml"), "x");
         });
@@ -4983,7 +5563,10 @@ mod tests {
         let got = kde_section("kde-ply", "plymouth", "bgrt", |_home, usr| {
             let sys = usr.join("share/plymouth/themes");
             for t in ["bgrt", "spinner", "details"] {
-                write(&sys.join(t).join(format!("{t}.plymouth")), "[Plymouth Theme]\nName=X\nModuleName=two-step\n");
+                write(
+                    &sys.join(t).join(format!("{t}.plymouth")),
+                    "[Plymouth Theme]\nName=X\nModuleName=two-step\n",
+                );
             }
             std::fs::create_dir_all(sys.join("removed-package")).unwrap();
         });
@@ -5005,8 +5588,14 @@ mod tests {
         );
         let d = s(&dir);
         let snap = live_snapshot(&[s(dir.parent().unwrap())], &[]);
-        assert_eq!(theme_display_name(&snap, &d, "cachyos-bootanimation", "ru_RU"), "Загрузка CachyOS");
-        assert_eq!(theme_display_name(&snap, &d, "cachyos-bootanimation", ""), "CachyOS Boot");
+        assert_eq!(
+            theme_display_name(&snap, &d, "cachyos-bootanimation", "ru_RU"),
+            "Загрузка CachyOS"
+        );
+        assert_eq!(
+            theme_display_name(&snap, &d, "cachyos-bootanimation", ""),
+            "CachyOS Boot"
+        );
         assert_eq!(theme_description(&snap, &d, "ru"), "Живой логотип");
         assert_eq!(theme_description(&snap, &d, "de"), "Animated logo");
     }
@@ -5016,23 +5605,55 @@ mod tests {
     /// `/usr/share/plymouth/plymouthd.conf` doesn't override `/etc`.
     #[test]
     fn plymouth_current_follows_plymouthd_weight() {
-        let cur = |defaults: Option<&str>, alt: Option<&str>, legacy: Option<&str>, etc: Option<&str>| {
-            let confs = plymouth_confs_by_weight(
-                defaults.map(str::to_string),
-                alt,
-                legacy.map(str::to_string),
-                etc.map(str::to_string),
-            );
-            plymouth_current_from(&confs.iter().map(String::as_str).collect::<Vec<_>>())
-        };
+        let cur =
+            |defaults: Option<&str>, alt: Option<&str>, legacy: Option<&str>, etc: Option<&str>| {
+                let confs = plymouth_confs_by_weight(
+                    defaults.map(str::to_string),
+                    alt,
+                    legacy.map(str::to_string),
+                    etc.map(str::to_string),
+                );
+                plymouth_current_from(&confs.iter().map(String::as_str).collect::<Vec<_>>())
+            };
         let defaults = Some("[Daemon]\nTheme=bgrt\nShowDelay=0\n");
         // The theme wasn't changed: `/etc` has only a delay — the current one comes from the package default.
-        assert_eq!(cur(defaults, None, None, Some("[Daemon]\nShowDelay=5\n")).as_deref(), Some("bgrt"));
-        assert_eq!(cur(defaults, None, None, Some("[Daemon]\nTheme=spinner\n")).as_deref(), Some("spinner"));
-        assert_eq!(cur(defaults, Some("ubuntu-logo"), None, None).as_deref(), Some("ubuntu-logo"));
-        assert_eq!(cur(defaults, Some(" "), None, None).as_deref(), Some("bgrt"), "пустая ссылка не в счёт");
-        assert_eq!(cur(defaults, Some("ubuntu-logo"), None, Some("[Daemon]\nTheme=glow\n")).as_deref(), Some("glow"));
-        assert_eq!(cur(None, None, Some("[Daemon]\nTheme=old\n"), Some("[Daemon]\nTheme=new\n")).as_deref(), Some("new"));
+        assert_eq!(
+            cur(defaults, None, None, Some("[Daemon]\nShowDelay=5\n")).as_deref(),
+            Some("bgrt")
+        );
+        assert_eq!(
+            cur(defaults, None, None, Some("[Daemon]\nTheme=spinner\n")).as_deref(),
+            Some("spinner")
+        );
+        assert_eq!(
+            cur(defaults, Some("ubuntu-logo"), None, None).as_deref(),
+            Some("ubuntu-logo")
+        );
+        assert_eq!(
+            cur(defaults, Some(" "), None, None).as_deref(),
+            Some("bgrt"),
+            "пустая ссылка не в счёт"
+        );
+        assert_eq!(
+            cur(
+                defaults,
+                Some("ubuntu-logo"),
+                None,
+                Some("[Daemon]\nTheme=glow\n")
+            )
+            .as_deref(),
+            Some("glow")
+        );
+        assert_eq!(
+            cur(
+                None,
+                None,
+                Some("[Daemon]\nTheme=old\n"),
+                Some("[Daemon]\nTheme=new\n")
+            )
+            .as_deref(),
+            Some("new")
+        );
         assert_eq!(cur(None, None, None, None), None);
     }
 
@@ -5049,9 +5670,18 @@ mod tests {
         assert_eq!(
             parse_kns_registry(xml),
             vec![
-                ("/h/.local/share/plasma/desktoptheme/Nordic".to_string(), "https://x/a.png?x=1&y=2".to_string()),
-                ("/h/.local/share/plasma/desktoptheme/Nordic-dark".to_string(), "https://x/a.png?x=1&y=2".to_string()),
-                ("/h/.local/share/color-schemes/Sweet.colors".to_string(), "https://x/sweet.png".to_string()),
+                (
+                    "/h/.local/share/plasma/desktoptheme/Nordic".to_string(),
+                    "https://x/a.png?x=1&y=2".to_string()
+                ),
+                (
+                    "/h/.local/share/plasma/desktoptheme/Nordic-dark".to_string(),
+                    "https://x/a.png?x=1&y=2".to_string()
+                ),
+                (
+                    "/h/.local/share/color-schemes/Sweet.colors".to_string(),
+                    "https://x/sweet.png".to_string()
+                ),
             ]
         );
         assert!(parse_kns_registry("<hotnewstuffregistry/>").is_empty());
@@ -5085,7 +5715,10 @@ mod tests {
         };
         let ocs = vec![
             ("win7-icon-theme".to_string(), "u-icons".to_string()),
-            ("Glassy GTK - [ Orange ]".to_string(), "u-orange".to_string()),
+            (
+                "Glassy GTK - [ Orange ]".to_string(),
+                "u-orange".to_string(),
+            ),
         ];
         let env = ScanEnv {
             home: "/h",
@@ -5097,12 +5730,26 @@ mod tests {
             locale: "ru",
             standard_icons: None,
         };
-        assert_eq!(resolve_preview_in(&env, "plasma", "Nordic", "/h/themes/Nordic", "/h/themes/Nordic", None, &[]), "/c/nordic.png");
+        assert_eq!(
+            resolve_preview_in(
+                &env,
+                "plasma",
+                "Nordic",
+                "/h/themes/Nordic",
+                "/h/themes/Nordic",
+                None,
+                &[]
+            ),
+            "/c/nordic.png"
+        );
         // The Kvantum theme "Win7" doesn't take the icon set's picture…
         assert_eq!(backfill_preview_for(&env, "kvantum", "Win7"), "");
         // …and within its own section a similar name isn't enough: "Orang" is not "…Orange".
         assert_eq!(backfill_preview_for(&env, "gtk", "Orang"), "");
-        assert_eq!(backfill_preview_for(&env, "icons", "Win7 Icon Theme"), "/c/icons.png");
+        assert_eq!(
+            backfill_preview_for(&env, "icons", "Win7 Icon Theme"),
+            "/c/icons.png"
+        );
         // Without a section — the old substring rule.
         assert_eq!(backfill_preview(&env, "Win7"), "/c/icons.png");
     }
@@ -5119,9 +5766,15 @@ mod tests {
         ];
         let mut dirs: HashMap<String, Vec<String>> = HashMap::new();
         let mut files: HashMap<String, String> = HashMap::new();
-        dirs.insert("/h/.icons".into(), themes.iter().map(|(n, _)| n.to_string()).collect());
+        dirs.insert(
+            "/h/.icons".into(),
+            themes.iter().map(|(n, _)| n.to_string()).collect(),
+        );
         for (name, index) in themes {
-            dirs.insert(format!("/h/.icons/{name}"), vec!["cursors".into(), "index.theme".into()]);
+            dirs.insert(
+                format!("/h/.icons/{name}"),
+                vec!["cursors".into(), "index.theme".into()],
+            );
             dirs.insert(format!("/h/.icons/{name}/cursors"), Vec::new());
             files.insert(format!("/h/.icons/{name}/index.theme"), index.to_string());
         }
@@ -5144,18 +5797,36 @@ mod tests {
             locale: "ru",
             standard_icons: None,
         };
-        let cursor = types_for("/h", "/usr").into_iter().find(|t| t.apply_kind == "cursor").unwrap();
+        let cursor = types_for("/h", "/usr")
+            .into_iter()
+            .find(|t| t.apply_kind == "cursor")
+            .unwrap();
         let badge = tr(FROM_WINDOWS_LABEL);
         for name in ["Neu", "Alt"] {
             let item = mk_item(&env, &cursor, name, "/h/.icons", false, DOWNLOADED_LABEL);
-            assert!(item.author.ends_with(&format!(" · {badge}")), "{name}: {}", item.author);
+            assert!(
+                item.author.ends_with(&format!(" · {badge}")),
+                "{name}: {}",
+                item.author
+            );
             assert_eq!(item.description, tr("Imported from Windows"), "{name}");
             // Active theme: the source mark stays next to "✅".
             let active = mk_item(&env, &cursor, name, "/h/.icons", true, "");
-            assert!(active.author.contains(&local_active_badge()), "{}", active.author);
+            assert!(
+                active.author.contains(&local_active_badge()),
+                "{}",
+                active.author
+            );
             assert!(active.author.ends_with(&badge), "{}", active.author);
         }
-        let plain = mk_item(&env, &cursor, "Bibata", "/h/.icons", false, DOWNLOADED_LABEL);
+        let plain = mk_item(
+            &env,
+            &cursor,
+            "Bibata",
+            "/h/.icons",
+            false,
+            DOWNLOADED_LABEL,
+        );
         assert!(!plain.author.contains(&badge), "{}", plain.author);
         assert_eq!(plain.description, "Material cursors");
     }
@@ -5169,15 +5840,31 @@ mod tests {
         write(&themes.join("XP/gtk-3.0/thumbnail.png"), "");
         write(&themes.join("XP/gtk-3.0/gtk.css"), "");
         write(&themes.join("XP/cinnamon/thumbnail.png"), "");
-        write(&themes.join("Login/metadata.desktop"), "[SddmGreeterTheme]\nName=Login\nScreenshot=shots/login.jpg\n");
+        write(
+            &themes.join("Login/metadata.desktop"),
+            "[SddmGreeterTheme]\nName=Login\nScreenshot=shots/login.jpg\n",
+        );
         write(&themes.join("Login/shots/login.jpg"), "");
         let snap = live_snapshot(&[s(&themes)], &[]);
         let xp = s(&themes.join("XP"));
-        assert_eq!(find_preview_in(&snap, &xp, None, &["gtk-3.0", "gtk-2.0"]), format!("{xp}/gtk-3.0/thumbnail.png"));
-        assert_eq!(find_preview_in(&snap, &xp, None, &["cinnamon"]), format!("{xp}/cinnamon/thumbnail.png"));
-        assert_eq!(find_preview_in(&snap, &xp, None, &["xfwm4"]), "", "чужая миниатюра виду не подходит");
+        assert_eq!(
+            find_preview_in(&snap, &xp, None, &["gtk-3.0", "gtk-2.0"]),
+            format!("{xp}/gtk-3.0/thumbnail.png")
+        );
+        assert_eq!(
+            find_preview_in(&snap, &xp, None, &["cinnamon"]),
+            format!("{xp}/cinnamon/thumbnail.png")
+        );
+        assert_eq!(
+            find_preview_in(&snap, &xp, None, &["xfwm4"]),
+            "",
+            "чужая миниатюра виду не подходит"
+        );
         let login = s(&themes.join("Login"));
-        assert_eq!(find_preview(&snap, &login, None), format!("{login}/shots/login.jpg"));
+        assert_eq!(
+            find_preview(&snap, &login, None),
+            format!("{login}/shots/login.jpg")
+        );
         let _ = std::fs::remove_dir_all(&home);
     }
 
@@ -5190,8 +5877,14 @@ mod tests {
         let home = tmp_dir("big-preview");
         let lnf = home.join("look-and-feel");
         write(&lnf.join("org.kde.oxygenlight/metadata.json"), "{}");
-        write(&lnf.join("org.kde.oxygenlight/contents/previews/preview.png"), "");
-        write(&lnf.join("org.kde.oxygenlight/contents/previews/fullscreenpreview.jpg"), "");
+        write(
+            &lnf.join("org.kde.oxygenlight/contents/previews/preview.png"),
+            "",
+        );
+        write(
+            &lnf.join("org.kde.oxygenlight/contents/previews/fullscreenpreview.jpg"),
+            "",
+        );
         write(&lnf.join("Png/contents/previews/preview.png"), "");
         write(&lnf.join("Png/contents/previews/fullscreenpreview.png"), "");
         write(&lnf.join("Root/preview.png"), "");
@@ -5200,15 +5893,31 @@ mod tests {
         let snap = live_snapshot(&[s(&lnf)], &[]);
         let oxy = s(&lnf.join("org.kde.oxygenlight"));
         let small = find_preview(&snap, &oxy, None);
-        assert_eq!(small, format!("{oxy}/contents/previews/preview.png"), "the tile stays small");
-        assert_eq!(find_big_preview(&snap, &oxy, &small), format!("{oxy}/contents/previews/fullscreenpreview.jpg"));
+        assert_eq!(
+            small,
+            format!("{oxy}/contents/previews/preview.png"),
+            "the tile stays small"
+        );
+        assert_eq!(
+            find_big_preview(&snap, &oxy, &small),
+            format!("{oxy}/contents/previews/fullscreenpreview.jpg")
+        );
         let png = s(&lnf.join("Png"));
         let small = find_preview(&snap, &png, None);
-        assert_eq!(find_big_preview(&snap, &png, &small), format!("{png}/contents/previews/fullscreenpreview.png"));
+        assert_eq!(
+            find_big_preview(&snap, &png, &small),
+            format!("{png}/contents/previews/fullscreenpreview.png")
+        );
         let root = s(&lnf.join("Root"));
-        assert_eq!(find_big_preview(&snap, &root, &find_preview(&snap, &root, None)), format!("{root}/fullscreenpreview.webp"));
+        assert_eq!(
+            find_big_preview(&snap, &root, &find_preview(&snap, &root, None)),
+            format!("{root}/fullscreenpreview.webp")
+        );
         let plain = s(&lnf.join("Small"));
-        assert_eq!(find_big_preview(&snap, &plain, &find_preview(&snap, &plain, None)), "");
+        assert_eq!(
+            find_big_preview(&snap, &plain, &find_preview(&snap, &plain, None)),
+            ""
+        );
         // The tile picture itself is never offered as the "big" one.
         let only = format!("{png}/contents/previews/fullscreenpreview.png");
         assert_eq!(find_big_preview(&snap, &png, &only), "");
@@ -5247,11 +5956,29 @@ mod tests {
         });
         assert_eq!(
             got,
-            [Some("Menta".into()), Some("Papirus".into()), Some("Bibata-Modern-Ice".into())]
+            [
+                Some("Menta".into()),
+                Some("Papirus".into()),
+                Some("Bibata-Modern-Ice".into())
+            ]
         );
-        assert_eq!(asked[0], ["gsettings", "get", "org.mate.interface", "gtk-theme"]);
-        assert_eq!(asked[1], ["gsettings", "get", "org.mate.interface", "icon-theme"]);
-        assert_eq!(asked[2], ["gsettings", "get", "org.mate.peripherals-mouse", "cursor-theme"]);
+        assert_eq!(
+            asked[0],
+            ["gsettings", "get", "org.mate.interface", "gtk-theme"]
+        );
+        assert_eq!(
+            asked[1],
+            ["gsettings", "get", "org.mate.interface", "icon-theme"]
+        );
+        assert_eq!(
+            asked[2],
+            [
+                "gsettings",
+                "get",
+                "org.mate.peripherals-mouse",
+                "cursor-theme"
+            ]
+        );
 
         for (de, schema) in [
             ("gnome", "org.gnome.desktop.interface"),
@@ -5285,7 +6012,10 @@ mod tests {
             assert_eq!(got, [None, None, None], "{de}");
         }
         // An empty answer and "—" don't count as a value.
-        assert_eq!(native_role_values("mate", |_| Some("''\n".into())), [None, None, None]);
+        assert_eq!(
+            native_role_values("mate", |_| Some("''\n".into())),
+            [None, None, None]
+        );
     }
 
     /// The native storage value wins over kdeglobals and `settings.ini`;
@@ -5300,7 +6030,11 @@ mod tests {
             ..ActiveMapSources::default()
         };
         let key = |src: &ActiveMapSources, k: &str| {
-            active_map_from_sources(src).get(k).and_then(|v| v.as_str()).unwrap_or("").to_string()
+            active_map_from_sources(src)
+                .get(k)
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string()
         };
         let mate = ActiveMapSources {
             native_gtk: Some("Menta"),
@@ -5315,7 +6049,11 @@ mod tests {
         assert_eq!(key(&old, "gtk"), "Adwaita");
         assert_eq!(key(&old, "icons"), "breeze");
         assert_eq!(key(&old, "cursor"), "breeze_cursors");
-        let blank = ActiveMapSources { native_icons: Some(" "), native_cursor: Some("—"), ..base() };
+        let blank = ActiveMapSources {
+            native_icons: Some(" "),
+            native_cursor: Some("—"),
+            ..base()
+        };
         assert_eq!(key(&blank, "icons"), "breeze");
         assert_eq!(key(&blank, "cursor"), "breeze_cursors");
     }
@@ -5329,26 +6067,59 @@ mod tests {
             rexon_paths: Some(vec!["/h/.local/share/themes/FromRexon/".to_string()]),
             ..StoreRecords::default()
         };
-        assert_eq!(store.origin_label("/h/.local/share/themes/FromRexon"), DOWNLOADED_LABEL);
-        assert_eq!(store.origin_label("/h/.local/share/themes/FromKns"), DOWNLOADED_LABEL);
-        assert_eq!(store.origin_label("/h/.local/share/themes/Windows XP Luna"), MANUAL_LABEL);
+        assert_eq!(
+            store.origin_label("/h/.local/share/themes/FromRexon"),
+            DOWNLOADED_LABEL
+        );
+        assert_eq!(
+            store.origin_label("/h/.local/share/themes/FromKns"),
+            DOWNLOADED_LABEL
+        );
+        assert_eq!(
+            store.origin_label("/h/.local/share/themes/Windows XP Luna"),
+            MANUAL_LABEL
+        );
         // The journal wasn't read — the old label.
-        assert_eq!(StoreRecords::default().origin_label("/h/x"), DOWNLOADED_LABEL);
+        assert_eq!(
+            StoreRecords::default().origin_label("/h/x"),
+            DOWNLOADED_LABEL
+        );
     }
 
     /// The "theme's icons/cursor missing" note — by the theme's request plan.
     #[test]
     fn missing_deps_note_names_what_is_missing() {
         use crate::themes::{DepItem, DepRole, DepState};
-        let item = |role, state| DepItem { role, wanted: "X".into(), state };
-        let both = [item(DepRole::Icons, DepState::Missing), item(DepRole::Cursor, DepState::Installable("p".into()))];
+        let item = |role, state| DepItem {
+            role,
+            wanted: "X".into(),
+            state,
+        };
+        let both = [
+            item(DepRole::Icons, DepState::Missing),
+            item(DepRole::Cursor, DepState::Installable("p".into())),
+        ];
         assert!(missing_deps_note(&both).is_some_and(|n| n.contains("icons and cursor")));
-        let icons = [item(DepRole::Icons, DepState::Missing), item(DepRole::Cursor, DepState::Installed("C".into()))];
+        let icons = [
+            item(DepRole::Icons, DepState::Missing),
+            item(DepRole::Cursor, DepState::Installed("C".into())),
+        ];
         assert!(missing_deps_note(&icons).is_some_and(|n| n.contains("icons are")));
-        assert_eq!(missing_deps_note(&[item(DepRole::Icons, DepState::Installed("I".into()))]), None);
+        assert_eq!(
+            missing_deps_note(&[item(DepRole::Icons, DepState::Installed("I".into()))]),
+            None
+        );
         let mut items = vec![
-            ThemeItem { id: "local:gtk:WhiteSur-Dark-nord".into(), author: "a".into(), ..Default::default() },
-            ThemeItem { id: "local:marco:WhiteSur-Dark-nord".into(), author: "b".into(), ..Default::default() },
+            ThemeItem {
+                id: "local:gtk:WhiteSur-Dark-nord".into(),
+                author: "a".into(),
+                ..Default::default()
+            },
+            ThemeItem {
+                id: "local:marco:WhiteSur-Dark-nord".into(),
+                author: "b".into(),
+                ..Default::default()
+            },
         ];
         stamp_missing_deps(&mut items, &|_| both.to_vec());
         assert!(items[0].author.starts_with("a · ⚠️"));

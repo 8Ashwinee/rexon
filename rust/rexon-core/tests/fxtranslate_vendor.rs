@@ -186,7 +186,10 @@ fn single_phrase_translation() {
     let translation = engine_file.translate(source);
     println!("ядро умножения : {}", fxtranslate::gemm::backend());
     println!("источник       : {source}");
-    println!("перевод ({:.3} с): {translation}", start.elapsed().as_secs_f64());
+    println!(
+        "перевод ({:.3} с): {translation}",
+        start.elapsed().as_secs_f64()
+    );
 
     assert!(!translation.trim().is_empty(), "перевод пустой");
     assert!(

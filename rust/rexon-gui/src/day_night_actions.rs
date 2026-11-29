@@ -42,7 +42,9 @@ pub struct DayNightActionsRust;
 
 impl qobject::DayNightActions {
     fn state(&self) -> cxx_qt_lib::QString {
-        cxx_qt_lib::QString::from(&serde_json::to_string(&day_night::live_state()).unwrap_or_default())
+        cxx_qt_lib::QString::from(
+            &serde_json::to_string(&day_night::live_state()).unwrap_or_default(),
+        )
     }
 
     fn save(&self, config: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {

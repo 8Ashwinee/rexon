@@ -36,7 +36,6 @@
 //! `theme-kvantum` were added to the fixture: for these two types the order in the label table and in
 //! `valid_types()` is DIFFERENT, and without them the order check caught nothing.
 
-
 mod i18n_pin;
 
 use std::collections::BTreeMap;
@@ -179,7 +178,10 @@ fn discovery_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn extension_fields_match_python() {
     // Type labels are English `msgid`s; the golden remembers Russian (`po/ru.po`).
     let _lang = i18n_pin::ru();
@@ -221,7 +223,11 @@ fn extension_fields_match_python() {
             .map(|t| t.as_str().unwrap().to_string())
             .collect();
         assert_eq!(v.de_support, de, "рабочие столы «{id}»");
-        assert_eq!(fx.norm(&v.dir), e["dir"].as_str().unwrap(), "каталог «{id}»");
+        assert_eq!(
+            fx.norm(&v.dir),
+            e["dir"].as_str().unwrap(),
+            "каталог «{id}»"
+        );
         assert_eq!(
             fx.norm(&v.preview_path),
             e["preview_path"].as_str().unwrap(),
@@ -240,7 +246,10 @@ fn extension_fields_match_python() {
 // ── permanent tabs ──────────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn constants_match_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     let g = golden();
@@ -274,7 +283,10 @@ fn drop_check_is_case_insensitive() {
 // ── statistics, headers, filters ────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn stats_line_matches_python() {
     // Type labels are English `msgid`s; the golden remembers Russian (`po/ru.po`).
     let _lang = i18n_pin::ru();
@@ -286,7 +298,10 @@ fn stats_line_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn filters_match_python() {
     // Type labels are English `msgid`s; the golden remembers Russian (`po/ru.po`).
     let _lang = i18n_pin::ru();
@@ -323,7 +338,10 @@ fn filter_resets_when_its_button_is_gone() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn my_header_matches_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     let g = golden();
@@ -342,7 +360,10 @@ fn my_header_matches_python() {
 // ── card ────────────────────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn cards_match_python() {
     // Type labels are English `msgid`s; the golden remembers Russian (`po/ru.po`).
     let _lang = i18n_pin::ru();
@@ -390,10 +411,7 @@ fn cards_match_python() {
         if c.has_toggle {
             expected.push((c.toggle_text.clone(), String::new()));
         }
-        expected.push((
-            qe::UNINSTALL_ICON.to_string(),
-            qe::uninstall_tooltip(),
-        ));
+        expected.push((qe::UNINSTALL_ICON.to_string(), qe::uninstall_tooltip()));
         assert_eq!(buttons, expected, "кнопки карточки «{id}»");
     }
 }
@@ -409,7 +427,10 @@ fn toggle_only_for_scripted_types() {
 // ── «list» mode ─────────────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn list_groups_and_rows_match_python() {
     // Type labels are English `msgid`s; the golden remembers Russian (`po/ru.po`).
     let _lang = i18n_pin::ru();
@@ -491,7 +512,10 @@ fn list_group_order_follows_label_table() {
 // ── detailed view ───────────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn details_match_python() {
     // Type labels are English `msgid`s; the golden remembers Russian (`po/ru.po`).
     let _lang = i18n_pin::ru();
@@ -520,10 +544,7 @@ fn details_match_python() {
                 .replace("&#39;", "'")
                 .replace("&amp;", "&")
         };
-        let mut mine = vec![
-            unescape(&d.heading_html),
-            d.meta_line.clone(),
-        ];
+        let mut mine = vec![unescape(&d.heading_html), d.meta_line.clone()];
         if !d.tags_line.is_empty() {
             mine.push(d.tags_line.clone());
         }
@@ -551,7 +572,10 @@ fn details_match_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn detail_body_falls_back_like_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     let g = golden();
@@ -562,7 +586,11 @@ fn detail_body_falls_back_like_python() {
     let d = qe::detail(v, qe::read_readme(v).as_deref(), "");
     assert!(d.body_html.starts_with("<pre"), "README обязан идти <pre>");
     // Long README lines wrap rather than going past the window edge.
-    assert!(d.body_html.contains("white-space: pre-wrap"), "{}", d.body_html);
+    assert!(
+        d.body_html.contains("white-space: pre-wrap"),
+        "{}",
+        d.body_html
+    );
     assert!(
         d.body_html.contains("&lt;изменений&gt;"),
         "слово в угловых скобках обязано уцелеть: {}",
@@ -595,7 +623,10 @@ fn detail_tags_are_capped_like_python() {
 // ── the «Create your own» help ──────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn create_dialog_matches_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     let g = golden();
@@ -642,7 +673,10 @@ fn create_dialog_matches_python() {
 // ── status line ─────────────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn status_texts_match_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     let g = golden();
@@ -679,7 +713,10 @@ fn status_texts_match_python() {
         qe::status_uninstalling("Утилита X"),
         s["uninstalling"].as_str().unwrap()
     );
-    assert_eq!(qe::status_install_busy(), s["install_busy"].as_str().unwrap());
+    assert_eq!(
+        qe::status_install_busy(),
+        s["install_busy"].as_str().unwrap()
+    );
     assert_eq!(
         qe::status_uninstall_busy(),
         s["uninstall_busy"].as_str().unwrap()
@@ -695,11 +732,14 @@ fn status_texts_match_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn long_error_is_clipped_by_characters() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
-    // ⚠️ 200 CHARACTERS, not bytes: the original's slice `msg[:200]` is
-    // per character, while a byte slice of Russian text would cut a character in half.
+                                // ⚠️ 200 CHARACTERS, not bytes: the original's slice `msg[:200]` is
+                                // per character, while a byte slice of Russian text would cut a character in half.
     let text = qe::status_install_error(&"я".repeat(300));
     let tail: String = text.chars().skip("⚠️ Ошибка: ".chars().count()).collect();
     assert_eq!(tail.chars().count(), 200);
@@ -733,7 +773,10 @@ fn search_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn filter_by_type_matches_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     let g = golden();
@@ -752,7 +795,10 @@ fn filter_by_type_matches_python() {
 // ── empty states ────────────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn empty_states_match_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     let g = golden();
@@ -771,7 +817,10 @@ fn empty_states_match_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn empty_catalog_has_only_all_filter() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     let g = golden();
@@ -783,7 +832,10 @@ fn empty_catalog_has_only_all_filter() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn empty_catalog_stats_match_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     let g = golden();
@@ -797,7 +849,10 @@ fn empty_catalog_stats_match_python() {
 // ── the «Install» block ─────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn install_sources_match_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     let g = golden();
@@ -822,7 +877,10 @@ fn install_sources_match_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn page_chrome_matches_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     let g = golden();
@@ -851,17 +909,11 @@ fn page_chrome_matches_python() {
         .collect();
     assert_eq!(
         tool_buttons[0],
-        (
-            qe::VIEW_GRID_TEXT.to_string(),
-            qe::view_grid_tooltip()
-        )
+        (qe::VIEW_GRID_TEXT.to_string(), qe::view_grid_tooltip())
     );
     assert_eq!(
         tool_buttons[1],
-        (
-            qe::VIEW_LIST_TEXT.to_string(),
-            qe::view_list_tooltip()
-        )
+        (qe::VIEW_LIST_TEXT.to_string(), qe::view_list_tooltip())
     );
 
     let plain_buttons: Vec<String> = tree
@@ -878,7 +930,10 @@ fn page_chrome_matches_python() {
 // ── confirmations ───────────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn confirmations_match_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     assert_eq!(qe::confirm_title(), "Удалить?");
@@ -972,7 +1027,8 @@ fn page_colors_come_from_core() {
 // ── translation: English without Russian letters ────────────────────────
 
 fn cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// An extension with English data: everything Russian in its labels is ours.
@@ -1049,7 +1105,9 @@ fn english_extensions_tab_has_no_russian() {
     for s in qe::install_sources() {
         all.extend([s.text(), s.tooltip]);
     }
-    let types: Vec<String> = ["plugin", "theme-gtk", "wallpaper-pack"].map(String::from).to_vec();
+    let types: Vec<String> = ["plugin", "theme-gtk", "wallpaper-pack"]
+        .map(String::from)
+        .to_vec();
     for item in qe::filter_items(&types) {
         all.push(item.label);
     }
@@ -1061,7 +1119,13 @@ fn english_extensions_tab_has_no_russian() {
         let r = qe::list_row(v);
         all.extend([r.subtitle, r.toggle_tooltip]);
         let d = qe::detail(v, None, "/home/u");
-        all.extend([d.window_title, d.meta_line, d.body_html, d.tech_html, d.path_html]);
+        all.extend([
+            d.window_title,
+            d.meta_line,
+            d.body_html,
+            d.tech_html,
+            d.path_html,
+        ]);
     }
     let refs: Vec<&qe::ExtView> = views.iter().collect();
     for g in qe::list_groups(&refs) {
@@ -1083,18 +1147,37 @@ fn english_phrases_read_naturally() {
     assert_eq!(qe::my_header(1, 3).unwrap(), "My Extensions (1/3)");
     let d = qe::detail(&sample("plugin", true), None, "/home/u");
     // The package format version and its internal number are not shown to a person.
-    assert!(!d.tech_html.contains("Format") && !d.tech_html.contains("ID:"), "{}", d.tech_html);
-    assert!(d.tech_html.contains("<b>Minimum Rexon:</b> 5.0"), "{}", d.tech_html);
-    assert!(d.tech_html.contains("<b>Website:</b> <a href='https://example.org'>"), "{}", d.tech_html);
+    assert!(
+        !d.tech_html.contains("Format") && !d.tech_html.contains("ID:"),
+        "{}",
+        d.tech_html
+    );
+    assert!(
+        d.tech_html.contains("<b>Minimum Rexon:</b> 5.0"),
+        "{}",
+        d.tech_html
+    );
+    assert!(
+        d.tech_html
+            .contains("<b>Website:</b> <a href='https://example.org'>"),
+        "{}",
+        d.tech_html
+    );
     let mut v = sample("plugin", true);
     v.author_known = false;
-    assert!(!v.has_author(), "автора нет в манифесте — строки автора нет");
+    assert!(
+        !v.has_author(),
+        "автора нет в манифесте — строки автора нет"
+    );
     assert!(qe::card(&v).author_line.is_empty());
 }
 
 /// In Russian, labels without a Python golden are as they were (taken from HEAD on 29.09).
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn russian_catalog_keeps_old_texts() {
     let _lang = i18n_pin::ru();
     assert_eq!(qe::view_grid_tooltip(), "Сетка");
@@ -1116,9 +1199,19 @@ fn russian_catalog_keeps_old_texts() {
     assert_eq!(qe::detail_close_text(), "Закрыть");
     assert_eq!(qe::detail_no_description(), "<i>Нет описания</i>");
     let d = qe::detail(&sample("plugin", true), None, "/home/u");
-    assert!(!d.tech_html.contains("Формат") && !d.tech_html.contains("ID:"), "{}", d.tech_html);
-    assert!(d.tech_html.contains("<b>Rexon мин.:</b> 5.0"), "{}", d.tech_html);
-    assert!(d.tech_html.contains("<b>Сайт:</b> <a href='https://example.org'>https://example.org</a>"));
+    assert!(
+        !d.tech_html.contains("Формат") && !d.tech_html.contains("ID:"),
+        "{}",
+        d.tech_html
+    );
+    assert!(
+        d.tech_html.contains("<b>Rexon мин.:</b> 5.0"),
+        "{}",
+        d.tech_html
+    );
+    assert!(d
+        .tech_html
+        .contains("<b>Сайт:</b> <a href='https://example.org'>https://example.org</a>"));
     assert!(d.tech_html.contains("<b>Лицензия:</b> MIT"));
     // The help is word for word the former one (without the leading newline: in
     // HTML it is not visible, and xgettext strips it from the catalog key).

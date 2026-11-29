@@ -105,9 +105,7 @@ fn escape_dialog_after_python_str() {
     let g = fx();
     let want = g["escape_nonstr"].as_array().unwrap();
     // Exactly what Python's `str()` gives on None / 42 / 3.5 / a list.
-    for (stringified, expect) in
-        ["None", "42", "3.5", "['a', '<b>']"].iter().zip(want)
-    {
+    for (stringified, expect) in ["None", "42", "3.5", "['a', '<b>']"].iter().zip(want) {
         assert_eq!(ui::escape_dialog_text(stringified), s(expect));
     }
 }
@@ -115,7 +113,10 @@ fn escape_dialog_after_python_str() {
 #[test]
 fn scrollbar() {
     let g = fx();
-    assert_eq!(ui::scrollbar_qss("transparent", true), s(&g["scrollbar_dark"]));
+    assert_eq!(
+        ui::scrollbar_qss("transparent", true),
+        s(&g["scrollbar_dark"])
+    );
     assert_eq!(
         ui::scrollbar_qss("#1b2838", true),
         s(&g["scrollbar_dark_track"])
@@ -157,7 +158,10 @@ fn tokens() {
             .unwrap_or_else(|| panic!("нет токена {key}"));
         assert_eq!(got.1, s(want), "токен {key}");
     }
-    assert_eq!(ui::SW_TOKENS.len(), g["sw_tokens"].as_object().unwrap().len());
+    assert_eq!(
+        ui::SW_TOKENS.len(),
+        g["sw_tokens"].as_object().unwrap().len()
+    );
 
     for (key, want) in g["appearance_steam_colors"].as_object().unwrap() {
         let got = ui::APPEARANCE_STEAM_COLORS
@@ -194,7 +198,11 @@ fn skins_table() {
         assert_eq!(ui::skin_description(id), s(desc), "описание {id}");
     }
     for (id, valid) in g["is_valid"].as_object().unwrap() {
-        assert_eq!(ui::is_valid_skin(id), valid.as_bool().unwrap(), "валидность {id}");
+        assert_eq!(
+            ui::is_valid_skin(id),
+            valid.as_bool().unwrap(),
+            "валидность {id}"
+        );
     }
     for (id, colors) in g["skin_colors"].as_object().unwrap() {
         let got = ui::skin_colors(id);
@@ -259,7 +267,11 @@ fn toast_qss_both_themes() {
 /// blue for a buyer who had chosen «Light».
 #[test]
 fn active_skin_falls_back_and_follows_choice() {
-    assert_eq!(ui::active_skin_id_from(None), ui::DEFAULT_SKIN, "нет настройки");
+    assert_eq!(
+        ui::active_skin_id_from(None),
+        ui::DEFAULT_SKIN,
+        "нет настройки"
+    );
     assert_eq!(ui::active_skin_id_from(Some("")), ui::DEFAULT_SKIN, "пусто");
     assert_eq!(
         ui::active_skin_id_from(Some("нет-такого")),
@@ -296,7 +308,8 @@ fn skins_differ_in_colors() {
 fn qml_pages_take_the_active_skin() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../rexon-gui/src");
     let mut checked = 0;
-    for entry in std::fs::read_dir(dir).expect("нет каталога исходников rexon-gui") {
+    for entry in std::fs::read_dir(dir).expect("нет каталога исходников rexon-gui")
+    {
         let path = entry.expect("запись каталога").path();
         let name = path.file_name().unwrap().to_string_lossy().to_string();
         if !name.ends_with("_page.rs") {
@@ -322,7 +335,10 @@ fn qml_pages_take_the_active_skin() {
             "{name}: палитра собрана мимо общего ответа active_qml_palette"
         );
     }
-    assert!(checked >= 4, "проверено страниц: {checked} — сторож смотрит мимо");
+    assert!(
+        checked >= 4,
+        "проверено страниц: {checked} — сторож смотрит мимо"
+    );
 }
 
 /// Lightening the accent is the shared hover technique: skins have no «hovered»
@@ -332,11 +348,27 @@ fn qml_pages_take_the_active_skin() {
 fn lighten_mixes_with_white() {
     assert_eq!(ui::lighten_hex("#000000", 0.0), "#000000", "нулевая доля");
     assert_eq!(ui::lighten_hex("#000000", 1.0), "#ffffff", "полная доля");
-    assert_eq!(ui::lighten_hex("#66c0f4", 0.25), "#8cd0f7", "акцент steam_dark");
-    assert_eq!(ui::lighten_hex("#ffffff", 0.5), "#ffffff", "белее белого нет");
+    assert_eq!(
+        ui::lighten_hex("#66c0f4", 0.25),
+        "#8cd0f7",
+        "акцент steam_dark"
+    );
+    assert_eq!(
+        ui::lighten_hex("#ffffff", 0.5),
+        "#ffffff",
+        "белее белого нет"
+    );
     // A fraction outside 0..1 does not push the colour beyond the channel bounds.
-    assert_eq!(ui::lighten_hex("#66c0f4", 5.0), "#ffffff", "доля выше единицы");
-    assert_eq!(ui::lighten_hex("#66c0f4", -1.0), "#66c0f4", "доля ниже нуля");
+    assert_eq!(
+        ui::lighten_hex("#66c0f4", 5.0),
+        "#ffffff",
+        "доля выше единицы"
+    );
+    assert_eq!(
+        ui::lighten_hex("#66c0f4", -1.0),
+        "#66c0f4",
+        "доля ниже нуля"
+    );
     // An unparsed colour is returned as is — hover does not kill the button.
     assert_eq!(ui::lighten_hex("transparent", 0.25), "transparent");
 }
@@ -359,7 +391,8 @@ fn lighten_mixes_with_white() {
 fn qml_pages_repaint_on_skin_change() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../rexon-gui/src");
     let mut checked = 0;
-    for entry in std::fs::read_dir(dir).expect("нет каталога исходников rexon-gui") {
+    for entry in std::fs::read_dir(dir).expect("нет каталога исходников rexon-gui")
+    {
         let path = entry.expect("запись каталога").path();
         let name = path.file_name().unwrap().to_string_lossy().to_string();
         if !name.ends_with("_page.rs") {
@@ -387,7 +420,10 @@ fn qml_pages_repaint_on_skin_change() {
             "{name}: подписка на смену скина не снимается при закрытии вкладки"
         );
     }
-    assert!(checked >= 4, "проверено страниц: {checked} — сторож смотрит мимо");
+    assert!(
+        checked >= 4,
+        "проверено страниц: {checked} — сторож смотрит мимо"
+    );
 }
 
 /// Translating a paint from QSS notation into one QML understands.
@@ -519,10 +555,19 @@ fn overlay_blended_as_on_screen() {
     // Measurement of 04.09: a white overlay on `#1b2838` gives for widgets
     // (36,48,64) at fraction 0.04, (54,65,79) at 0.12 and (58,70,83) at 0.14.
     assert_eq!(blend_css_over("#1b2838", CARD_FILL_DARK), "#243040");
-    assert_eq!(blend_css_over("#1b2838", "rgba(255,255,255,0.12)"), "#36414f");
-    assert_eq!(blend_css_over("#1b2838", "rgba(255,255,255,0.14)"), "#3a4653");
+    assert_eq!(
+        blend_css_over("#1b2838", "rgba(255,255,255,0.12)"),
+        "#36414f"
+    );
+    assert_eq!(
+        blend_css_over("#1b2838", "rgba(255,255,255,0.14)"),
+        "#3a4653"
+    );
     // An opaque overlay covers the base entirely.
-    assert_eq!(blend_css_over("#1b2838", "rgba(102,192,244,1.0)"), "#66c0f4");
+    assert_eq!(
+        blend_css_over("#1b2838", "rgba(102,192,244,1.0)"),
+        "#66c0f4"
+    );
     // Nothing to parse — the notation is returned as is.
     assert_eq!(blend_css_over("#1b2838", "white"), "white");
 }
@@ -581,14 +626,18 @@ fn field_surface_equals_base_role() {
             continue; // system skin: roles stay system ones
         };
         assert_eq!(
-            skin_surface_colors(skin.id).get("surface_field").map(String::as_str),
+            skin_surface_colors(skin.id)
+                .get("surface_field")
+                .map(String::as_str),
             Some(base),
             "поверхность поля скина {} разошлась с ролью Base",
             skin.id
         );
     }
     assert_eq!(
-        skin_surface_colors("steam_dark").get("surface_field").map(String::as_str),
+        skin_surface_colors("steam_dark")
+            .get("surface_field")
+            .map(String::as_str),
         Some("#16202d")
     );
     // A button and a non-editable drop-down list — another role, `Button`.
@@ -597,14 +646,18 @@ fn field_surface_equals_base_role() {
             continue;
         };
         assert_eq!(
-            skin_surface_colors(skin.id).get("surface_button").map(String::as_str),
+            skin_surface_colors(skin.id)
+                .get("surface_button")
+                .map(String::as_str),
             Some(button),
             "поверхность кнопки скина {} разошлась с ролью Button",
             skin.id
         );
     }
     assert_eq!(
-        skin_surface_colors("steam_dark").get("surface_button").map(String::as_str),
+        skin_surface_colors("steam_dark")
+            .get("surface_button")
+            .map(String::as_str),
         Some("#2a4055")
     );
 }
@@ -688,13 +741,17 @@ fn card_surface_equals_widget_overlay() {
     // Standard skin: a 0.04 overlay on `#1b2838` is (36,48,64), exactly what the
     // stand captured from the widget card of «Compare».
     assert_eq!(
-        skin_surface_colors("steam_dark").get("surface_card").map(String::as_str),
+        skin_surface_colors("steam_dark")
+            .get("surface_card")
+            .map(String::as_str),
         Some("#243040")
     );
     // The light skin takes the light overlay — otherwise the card is «lighter than white».
     let light_page = skin_colors("light")["bg_primary"].clone();
     assert_eq!(
-        skin_surface_colors("light").get("surface_card").map(String::as_str),
+        skin_surface_colors("light")
+            .get("surface_card")
+            .map(String::as_str),
         Some(blend_css_over(&light_page, CARD_FILL_LIGHT).as_str())
     );
 }
@@ -789,7 +846,10 @@ fn english_skins_have_no_russian() {
     for raw in NETWORK_SAMPLES {
         for source in ["AUR", ""] {
             let text = ui::humanize_network_error(raw, source);
-            assert!(text.starts_with("⚠️ ") && !has_cyrillic(&text), "{raw} / {source}: {text}");
+            assert!(
+                text.starts_with("⚠️ ") && !has_cyrillic(&text),
+                "{raw} / {source}: {text}"
+            );
             assert_eq!(text.contains("AUR"), !source.is_empty(), "{text}");
         }
     }
@@ -870,19 +930,34 @@ fn slider_keys_are_in_every_skin_palette() {
     let slider = include_str!("../../rexon-gui/qml/RexonSlider.qml");
     let mut keys: Vec<String> = Vec::new();
     for part in slider.split("control.pal.").skip(1) {
-        let key: String = part.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        let key: String = part
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
         if !key.is_empty() && !keys.contains(&key) {
             keys.push(key);
         }
     }
-    assert!(keys.contains(&"track".to_string()), "сторож не нашёл чтение pal.track: {keys:?}");
+    assert!(
+        keys.contains(&"track".to_string()),
+        "сторож не нашёл чтение pal.track: {keys:?}"
+    );
     for skin in ui::SKINS {
         let pal = ui::qml_palette(skin.id);
         for key in &keys {
-            let value = pal.get(key).unwrap_or_else(|| panic!("скин {}: в палитре нет «{key}»", skin.id));
-            assert!(!value.starts_with("rgba("), "скин {}: «{key}» записан по-QSS: {value}", skin.id);
+            let value = pal
+                .get(key)
+                .unwrap_or_else(|| panic!("скин {}: в палитре нет «{key}»", skin.id));
+            assert!(
+                !value.starts_with("rgba("),
+                "скин {}: «{key}» записан по-QSS: {value}",
+                skin.id
+            );
         }
-        assert_eq!(pal["track"], ui::css_color_to_qml(&ui::neutral_rgba(ui::SLIDER_TRACK_ALPHA)));
+        assert_eq!(
+            pal["track"],
+            ui::css_color_to_qml(&ui::neutral_rgba(ui::SLIDER_TRACK_ALPHA))
+        );
     }
 }
 
@@ -919,5 +994,8 @@ fn qml_ensure_visible_ignores_window_activation() {
             );
         }
     }
-    assert!(checked >= 4, "проверено подкруток: {checked} — сторож смотрит мимо");
+    assert!(
+        checked >= 4,
+        "проверено подкруток: {checked} — сторож смотрит мимо"
+    );
 }

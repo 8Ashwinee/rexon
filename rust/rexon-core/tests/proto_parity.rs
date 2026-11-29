@@ -16,9 +16,9 @@
 //! the structural check (map contents by key), the byte check is NOT applied.
 
 use prost::Message;
-use rexon_core::proto::control::{self as pb, FillMode, Rotation, Align, Status, ErrorCode};
-use rexon_core::proto::control::{PlaylistMode};
 use rexon_core::proto::control as filt; // filter.proto is in the control.v1 package too
+use rexon_core::proto::control::PlaylistMode;
+use rexon_core::proto::control::{self as pb, Align, ErrorCode, FillMode, Rotation, Status};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -40,7 +40,10 @@ fn hex_bytes(s: &str) -> Vec<u8> {
 }
 
 fn bytes(name: &str) -> Vec<u8> {
-    golden().get(name).unwrap_or_else(|| panic!("нет кейса {name}")).clone()
+    golden()
+        .get(name)
+        .unwrap_or_else(|| panic!("нет кейса {name}"))
+        .clone()
 }
 
 /// Check: decode → the fields are correct AND re-encoding gives the same bytes (round-trip).
@@ -48,14 +51,21 @@ fn assert_roundtrip<M: Message + Default + PartialEq>(name: &str, expect: &M) {
     let raw = bytes(name);
     let decoded = M::decode(&raw[..]).expect("prost декодирует эталонные байты");
     assert_eq!(&decoded, expect, "поля декода расходятся: {name}");
-    assert_eq!(decoded.encode_to_vec(), raw, "перекодирование не байт-в-байт: {name}");
+    assert_eq!(
+        decoded.encode_to_vec(),
+        raw,
+        "перекодирование не байт-в-байт: {name}"
+    );
 }
 
 #[test]
 fn renderer_fps_scalar() {
     assert_roundtrip(
         "renderer_fps",
-        &pb::RendererFpsRequest { renderer_id: "mon0".into(), fps: 60 },
+        &pb::RendererFpsRequest {
+            renderer_id: "mon0".into(),
+            fps: 60,
+        },
     );
 }
 
@@ -233,9 +243,10 @@ fn assert_live_frame(name: &str, case: &Value) {
     let expect_re = hex_bytes(case["reserialized_hex"].as_str().unwrap());
     let frame = pb::ServerFrame::decode(&raw[..])
         .unwrap_or_else(|e| panic!("prost не разобрал живой кадр {name}: {e}"));
-    let kind = frame.kind.as_ref().unwrap_or_else(|| {
-        panic!("живой кадр {name}: пустой oneof kind")
-    });
+    let kind = frame
+        .kind
+        .as_ref()
+        .unwrap_or_else(|| panic!("живой кадр {name}: пустой oneof kind"));
     match (case["kind"].as_str().unwrap(), kind) {
         ("response", pb::server_frame::Kind::Response(r)) => {
             assert_eq!(

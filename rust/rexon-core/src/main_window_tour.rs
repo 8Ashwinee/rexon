@@ -102,7 +102,8 @@ impl TourConfig {
 
 /// Whether a tour was requested at all (before parsing the other options).
 pub fn wants_tour(args: &[String]) -> bool {
-    args.iter().any(|a| a == TOUR_FLAG || a.starts_with(&format!("{TOUR_FLAG}=")))
+    args.iter()
+        .any(|a| a == TOUR_FLAG || a.starts_with(&format!("{TOUR_FLAG}=")))
 }
 
 /// Value of the option `--flag v` / `--flag=v`.
@@ -197,7 +198,10 @@ pub fn qt_env() -> Vec<(&'static str, &'static str)> {
     vec![
         ("QT_QPA_PLATFORM", "offscreen"),
         ("QT_FORCE_STDERR_LOGGING", "1"),
-        ("QT_MESSAGE_PATTERN", "%{type}: %{if-category}%{category}: %{endif}%{message}"),
+        (
+            "QT_MESSAGE_PATTERN",
+            "%{type}: %{if-category}%{category}: %{endif}%{message}",
+        ),
     ]
 }
 
@@ -209,7 +213,11 @@ pub fn is_tour_artifact(name: &str) -> bool {
         return true;
     }
     let b = name.as_bytes();
-    name.ends_with(".png") && b.len() > 3 && b[0].is_ascii_digit() && b[1].is_ascii_digit() && b[2] == b'-'
+    name.ends_with(".png")
+        && b.len() > 3
+        && b[0].is_ascii_digit()
+        && b[1].is_ascii_digit()
+        && b[2] == b'-'
 }
 
 // ============================================================================
@@ -228,9 +236,27 @@ pub const ALLOWED_CALLS: &[&str] = &[
 /// Words that can never under any circumstances be in the name of a tour call:
 /// behind them are changes to the system (install, apply, remove…).
 pub const FORBIDDEN_WORDS: &[&str] = &[
-    "install", "apply", "uninstall", "remove", "delete", "enable", "disable",
-    "toggle", "save", "write", "restore", "reset", "switch", "set_default",
-    "setdefault", "play", "launch", "run", "update", "upgrade", "download",
+    "install",
+    "apply",
+    "uninstall",
+    "remove",
+    "delete",
+    "enable",
+    "disable",
+    "toggle",
+    "save",
+    "write",
+    "restore",
+    "reset",
+    "switch",
+    "set_default",
+    "setdefault",
+    "play",
+    "launch",
+    "run",
+    "update",
+    "upgrade",
+    "download",
 ];
 
 /// Whether the tour may call method `method`. The executor asks this before
@@ -241,7 +267,10 @@ pub fn call_allowed(method: &str) -> bool {
     }
     // The name without the `tour` prefix: otherwise "tourSetSource" would slip past
     // the word check on the match "set".
-    let bare = method.strip_prefix("tour").unwrap_or(method).to_ascii_lowercase();
+    let bare = method
+        .strip_prefix("tour")
+        .unwrap_or(method)
+        .to_ascii_lowercase();
     !FORBIDDEN_WORDS.iter().any(|w| bare.contains(w))
 }
 
@@ -255,7 +284,11 @@ pub fn call_allowed(method: &str) -> bool {
 #[serde(tag = "cmd", rename_all = "camelCase")]
 pub enum Command {
     /// Open a window section and wait for its page.
-    OpenSection { method: String, section: String, timeout_ms: u64 },
+    OpenSection {
+        method: String,
+        section: String,
+        timeout_ms: u64,
+    },
     /// Open a section of the "Appearance" sidebar.
     SelectCategory { method: String, key: String },
     /// Choose a store (the "Store:" chip).
@@ -279,19 +312,34 @@ pub enum Command {
 
 impl Command {
     fn open_section(section: &str) -> Self {
-        Self::OpenSection { method: "openSection".into(), section: section.into(), timeout_ms: PAGE_TIMEOUT_MS }
+        Self::OpenSection {
+            method: "openSection".into(),
+            section: section.into(),
+            timeout_ms: PAGE_TIMEOUT_MS,
+        }
     }
     fn select_category(key: &str) -> Self {
-        Self::SelectCategory { method: "tourSelectCategory".into(), key: key.into() }
+        Self::SelectCategory {
+            method: "tourSelectCategory".into(),
+            key: key.into(),
+        }
     }
     fn set_source(key: &str) -> Self {
-        Self::SetSource { method: "tourSetSource".into(), key: key.into() }
+        Self::SetSource {
+            method: "tourSetSource".into(),
+            key: key.into(),
+        }
     }
     fn type_query(text: &str) -> Self {
-        Self::TypeQuery { method: "tourTypeQuery".into(), text: text.into() }
+        Self::TypeQuery {
+            method: "tourTypeQuery".into(),
+            text: text.into(),
+        }
     }
     fn clear_query() -> Self {
-        Self::ClearQuery { method: "tourClearQuery".into() }
+        Self::ClearQuery {
+            method: "tourClearQuery".into(),
+        }
     }
 
     /// The page call behind a command.
@@ -307,7 +355,8 @@ impl Command {
     }
 
     pub fn to_json(&self) -> String {
-        serde_json::to_string(self).unwrap_or_else(|_| "{\"cmd\":\"finish\",\"exit_code\":1}".to_string())
+        serde_json::to_string(self)
+            .unwrap_or_else(|_| "{\"cmd\":\"finish\",\"exit_code\":1}".to_string())
     }
 }
 
@@ -424,7 +473,11 @@ pub fn wait_verdict(s: &WaitSample) -> WaitVerdict {
         }
         _ => {
             if s.busy || status_says_busy(&s.status) || s.elapsed_ms < MIN_LOAD_MS {
-                if timed_out { WaitVerdict::Timeout } else { WaitVerdict::Wait }
+                if timed_out {
+                    WaitVerdict::Timeout
+                } else {
+                    WaitVerdict::Wait
+                }
             } else {
                 WaitVerdict::Ready
             }
@@ -465,7 +518,13 @@ pub enum Planned {
 /// Plan of an "Appearance" section: each store in turn, then — if there is a
 /// search — a word in the first store and again each store, checking that the
 /// word stayed in the field. At the end the search is cleared.
-pub fn plan_category(section: &str, category: &str, sources: &[String], search: bool, query: &str) -> Vec<Planned> {
+pub fn plan_category(
+    section: &str,
+    category: &str,
+    sources: &[String],
+    search: bool,
+    query: &str,
+) -> Vec<Planned> {
     let shot = |store: &str, step: &str, expect: Option<&str>| {
         Planned::Shot(ShotMeta {
             section: section.to_string(),
@@ -515,10 +574,20 @@ pub fn shot_file_name(n: u32, place: &str, store: &str, step: &str) -> String {
 fn slug(s: &str) -> String {
     let out: String = s
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '_'
+            }
+        })
         .collect();
     let out = out.trim_matches('_').to_string();
-    if out.is_empty() { "main".to_string() } else { out }
+    if out.is_empty() {
+        "main".to_string()
+    } else {
+        out
+    }
 }
 
 /// A captured screen: whose it is and what was seen on it.
@@ -557,9 +626,15 @@ impl Tour {
     pub fn new(cfg: TourConfig) -> Self {
         let sections: Vec<String> = match &cfg.section {
             Some(s) => vec![s.clone()],
-            None => crate::qt_main::SECTIONS.iter().map(|s| s.to_string()).collect(),
+            None => crate::qt_main::SECTIONS
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
         };
-        let queue = sections.iter().map(|s| Planned::Do(Command::open_section(s))).collect();
+        let queue = sections
+            .iter()
+            .map(|s| Planned::Do(Command::open_section(s)))
+            .collect();
         Self {
             cfg,
             queue,
@@ -582,7 +657,10 @@ impl Tour {
     }
 
     fn note(&mut self, place: impl Into<String>, text: impl Into<String>) {
-        self.notes.push(Finding { place: place.into(), text: text.into() });
+        self.notes.push(Finding {
+            place: place.into(),
+            text: text.into(),
+        });
     }
 
     /// Accept the answer to the previous command and issue the next one. The first
@@ -597,13 +675,20 @@ impl Tour {
             let Some(planned) = self.queue.pop_front() else {
                 self.finished = true;
                 let (text, code) = self.report(journal, None);
-                return Command::Finish { exit_code: code, report: text };
+                return Command::Finish {
+                    exit_code: code,
+                    report: text,
+                };
             };
             let (cmd, meta) = match planned {
                 Planned::Do(cmd) => (cmd, None),
                 Planned::Shot(meta) => {
                     self.shots += 1;
-                    let place = if meta.category.is_empty() { &meta.section } else { &meta.category };
+                    let place = if meta.category.is_empty() {
+                        &meta.section
+                    } else {
+                        &meta.category
+                    };
                     let file = shot_file_name(self.shots, place, &meta.store, &meta.step);
                     let path = self.cfg.out_dir.join(&file).to_string_lossy().into_owned();
                     let cmd = Command::Capture {
@@ -643,7 +728,10 @@ impl Tour {
                 self.section = section.clone();
                 self.category.clear();
                 if !rep.built {
-                    self.note(format!("section {section}"), "the section page was not built");
+                    self.note(
+                        format!("section {section}"),
+                        "the section page was not built",
+                    );
                     return;
                 }
                 if rep.kind == "appearance" {
@@ -665,7 +753,8 @@ impl Tour {
                         self.note(format!("section {section}"), "the sidebar is empty");
                     }
                     for key in cats.iter().rev() {
-                        self.queue.push_front(Planned::Do(Command::select_category(key)));
+                        self.queue
+                            .push_front(Planned::Do(Command::select_category(key)));
                     }
                 } else {
                     self.queue.push_front(Planned::Shot(ShotMeta {
@@ -684,7 +773,13 @@ impl Tour {
                     self.note(self.place(), "the sidebar section did not open");
                     return;
                 }
-                let plan = plan_category(&self.section, &key, &rep.sources, rep.search, &self.cfg.query);
+                let plan = plan_category(
+                    &self.section,
+                    &key,
+                    &rep.sources,
+                    rep.search,
+                    &self.cfg.query,
+                );
                 for p in plan.into_iter().rev() {
                     self.queue.push_front(p);
                 }
@@ -693,7 +788,13 @@ impl Tour {
                 if !rep.ok {
                     self.note(self.place(), format!("store \"{key}\" was not selected"));
                 } else if !rep.source.is_empty() && rep.source != key {
-                    self.note(self.place(), format!("asked for store \"{key}\", but \"{}\" is active", rep.source));
+                    self.note(
+                        self.place(),
+                        format!(
+                            "asked for store \"{key}\", but \"{}\" is active",
+                            rep.source
+                        ),
+                    );
                 }
             }
             Command::TypeQuery { .. } | Command::ClearQuery { .. } => {
@@ -703,7 +804,11 @@ impl Tour {
             }
             Command::Capture { file, .. } => {
                 if let Some(meta) = meta {
-                    self.screens.push(Screen { file, meta, seen: rep });
+                    self.screens.push(Screen {
+                        file,
+                        meta,
+                        seen: rep,
+                    });
                 }
             }
             Command::Finish { .. } => {}
@@ -727,13 +832,21 @@ impl Tour {
         for scr in &self.screens {
             let to = line_end(journal, scr.seen.log_offset as usize).max(from);
             let piece = journal.get(from..to).unwrap_or("");
-            let place = if from == 0 { "startup and ".to_string() + &scr.file } else { scr.file.clone() };
+            let place = if from == 0 {
+                "startup and ".to_string() + &scr.file
+            } else {
+                scr.file.clone()
+            };
             journal_findings(&place, piece, &mut out);
             from = to;
             screen_findings(scr, &mut out);
         }
         if from < journal.len() {
-            journal_findings("after the last screenshot", journal.get(from..).unwrap_or(""), &mut out);
+            journal_findings(
+                "after the last screenshot",
+                journal.get(from..).unwrap_or(""),
+                &mut out,
+            );
         }
         layout_findings(&self.screens, &mut out);
         out
@@ -748,7 +861,13 @@ impl Tour {
                 Some((cmd, _)) => format!("at command {}", cmd_label(cmd)),
                 None => "between commands".to_string(),
             };
-            findings.insert(0, Finding { place: "tour".into(), text: format!("INTERRUPTED: {why} ({at})") });
+            findings.insert(
+                0,
+                Finding {
+                    place: "tour".into(),
+                    text: format!("INTERRUPTED: {why} ({at})"),
+                },
+            );
         }
         let code = if interrupted.is_some() {
             EXIT_TIMEOUT
@@ -783,35 +902,61 @@ fn secs(ms: u64) -> String {
 
 fn screen_findings(scr: &Screen, out: &mut Vec<Finding>) {
     let s = &scr.seen;
-    let mut add = |text: String| out.push(Finding { place: scr.file.clone(), text });
+    let mut add = |text: String| {
+        out.push(Finding {
+            place: scr.file.clone(),
+            text,
+        })
+    };
     if !s.saved {
         add("the screenshot was not saved".into());
     }
     if s.load_timed_out {
-        add(format!("the results did not load within {}", secs(LOAD_TIMEOUT_MS)));
+        add(format!(
+            "the results did not load within {}",
+            secs(LOAD_TIMEOUT_MS)
+        ));
     } else if s.load_ms > SLOW_LOAD_MS {
-        add(format!("load took {} (longer than {})", secs(s.load_ms), secs(SLOW_LOAD_MS)));
+        add(format!(
+            "load took {} (longer than {})",
+            secs(s.load_ms),
+            secs(SLOW_LOAD_MS)
+        ));
     }
     if scr.meta.grid && s.screen == "grid" {
         if s.tiles == 0 && !s.load_timed_out {
             add("empty results (0 tiles)".into());
         } else if s.no_preview > 0 {
-            add(format!("tiles without a preview: {} of {}", s.no_preview, s.tiles));
+            add(format!(
+                "tiles without a preview: {} of {}",
+                s.no_preview, s.tiles
+            ));
         }
     }
     if let Some(q) = &scr.meta.expect_query {
         if !s.search_visible {
-            add(format!("no search field — nowhere to check the word \"{q}\""));
+            add(format!(
+                "no search field — nowhere to check the word \"{q}\""
+            ));
         } else if s.search_text.trim() != q {
-            add(format!("the search text is lost: the field has \"{}\", expected \"{q}\"", s.search_text));
+            add(format!(
+                "the search text is lost: the field has \"{}\", expected \"{q}\"",
+                s.search_text
+            ));
         } else if s.model_query.trim() != q {
-            add(format!("the field shows \"{q}\", but the page searches for \"{}\"", s.model_query));
+            add(format!(
+                "the field shows \"{q}\", but the page searches for \"{}\"",
+                s.model_query
+            ));
         }
     }
     if s.status_warn && !s.status.trim().is_empty() {
         add(format!("status line: \"{}\"", s.status.trim()));
     } else if is_network_error(&s.status) {
-        add(format!("network error in the status line: \"{}\"", s.status.trim()));
+        add(format!(
+            "network error in the status line: \"{}\"",
+            s.status.trim()
+        ));
     }
 }
 
@@ -819,8 +964,14 @@ fn screen_findings(scr: &Screen, out: &mut Vec<Finding>) {
 /// field and where.
 fn layout_findings(screens: &[Screen], out: &mut Vec<Finding>) {
     let mut by_cat: BTreeMap<(String, String), Vec<&Screen>> = BTreeMap::new();
-    for s in screens.iter().filter(|s| !s.meta.category.is_empty() && s.seen.screen == "grid") {
-        by_cat.entry((s.meta.section.clone(), s.meta.category.clone())).or_default().push(s);
+    for s in screens
+        .iter()
+        .filter(|s| !s.meta.category.is_empty() && s.seen.screen == "grid")
+    {
+        by_cat
+            .entry((s.meta.section.clone(), s.meta.category.clone()))
+            .or_default()
+            .push(s);
     }
     for ((section, cat), list) in by_cat {
         let header = |s: &Screen| {
@@ -844,7 +995,10 @@ fn layout_findings(screens: &[Screen], out: &mut Vec<Finding>) {
             }
         }
         if variants.len() > 1 {
-            let desc: Vec<String> = variants.iter().map(|(h, st)| format!("{}: {h}", st.join(", "))).collect();
+            let desc: Vec<String> = variants
+                .iter()
+                .map(|(h, st)| format!("{}: {h}", st.join(", ")))
+                .collect();
             out.push(Finding {
                 place: format!("{section}/{cat}"),
                 text: format!("the header differs between stores — {}", desc.join("; ")),
@@ -863,19 +1017,35 @@ fn line_end(journal: &str, offset: usize) -> usize {
     if journal.as_bytes()[offset - 1] == b'\n' {
         return offset;
     }
-    journal[offset..].find('\n').map_or(journal.len(), |i| offset + i + 1)
+    journal[offset..]
+        .find('\n')
+        .map_or(journal.len(), |i| offset + i + 1)
 }
 
 /// A log line is a network error.
 pub fn is_network_error(line: &str) -> bool {
     let l = line.to_lowercase();
     const MARKS: &[&str] = &[
-        "urlopen error", "http error", "error sending request", "dns error", "failed to lookup",
-        "connection refused", "connection reset", "timed out", "network is unreachable",
-        "temporary failure in name resolution", "certificate", "ssl", "tls handshake",
-        "http 4", "http 5",
+        "urlopen error",
+        "http error",
+        "error sending request",
+        "dns error",
+        "failed to lookup",
+        "connection refused",
+        "connection reset",
+        "timed out",
+        "network is unreachable",
+        "temporary failure in name resolution",
+        "certificate",
+        "ssl",
+        "tls handshake",
+        "http 4",
+        "http 5",
         // i18n-exempt-begin: Russian network error words looked for in older Russian log lines
-        "ошибка сети", "нет сети", "нет соединения", "сервер не ответил",
+        "ошибка сети",
+        "нет сети",
+        "нет соединения",
+        "сервер не ответил",
         // i18n-exempt-end
     ];
     MARKS.iter().any(|m| l.contains(m))
@@ -884,8 +1054,13 @@ pub fn is_network_error(line: &str) -> bool {
 /// A log line is a QML warning (the line type is set by [`qt_env`]).
 pub fn is_qml_warning(line: &str) -> bool {
     let l = line.trim_start();
-    let typed = l.starts_with("warning: ") || l.starts_with("critical: ") || l.starts_with("fatal: ");
-    typed && (l.contains(".qml:") || l.contains(": qml:") || l.contains(": js:") || l.contains("qt.qml"))
+    let typed =
+        l.starts_with("warning: ") || l.starts_with("critical: ") || l.starts_with("fatal: ");
+    typed
+        && (l.contains(".qml:")
+            || l.contains(": qml:")
+            || l.contains(": js:")
+            || l.contains("qt.qml"))
 }
 
 /// How many lines of one kind to show per place; the rest as a count.
@@ -905,12 +1080,18 @@ fn journal_findings(place: &str, piece: &str, out: &mut Vec<Finding>) {
     }
     for (kind, list) in [("network error", net), ("QML warning", qml)] {
         for line in list.iter().take(LINES_PER_PLACE) {
-            out.push(Finding { place: place.to_string(), text: format!("{kind}: {line}") });
+            out.push(Finding {
+                place: place.to_string(),
+                text: format!("{kind}: {line}"),
+            });
         }
         if list.len() > LINES_PER_PLACE {
             out.push(Finding {
                 place: place.to_string(),
-                text: format!("{kind}: and {} more distinct lines (journal.log)", list.len() - LINES_PER_PLACE),
+                text: format!(
+                    "{kind}: and {} more distinct lines (journal.log)",
+                    list.len() - LINES_PER_PLACE
+                ),
             });
         }
     }
@@ -945,13 +1126,30 @@ pub fn format_report(cfg: &TourConfig, screens: &[Screen], findings: &[Finding])
         let r = &s.seen;
         let mut parts = vec![
             s.file.clone(),
-            format!("view {}", if r.screen.is_empty() { "—" } else { &r.screen }),
-            if r.load_timed_out { "load: NOT finished in time".to_string() } else { format!("load {}", secs(r.load_ms)) },
+            format!(
+                "view {}",
+                if r.screen.is_empty() {
+                    "—"
+                } else {
+                    &r.screen
+                }
+            ),
+            if r.load_timed_out {
+                "load: NOT finished in time".to_string()
+            } else {
+                format!("load {}", secs(r.load_ms))
+            },
         ];
         if s.meta.grid {
-            parts.push(format!("tiles {}, without a preview {}", r.tiles, r.no_preview));
+            parts.push(format!(
+                "tiles {}, without a preview {}",
+                r.tiles, r.no_preview
+            ));
             parts.push(if r.search_visible {
-                format!("search ({}, {}) \"{}\"", r.search_x, r.search_y, r.search_text)
+                format!(
+                    "search ({}, {}) \"{}\"",
+                    r.search_x, r.search_y, r.search_text
+                )
             } else {
                 "no search".to_string()
             });
@@ -985,9 +1183,19 @@ mod tests {
 
     #[test]
     fn parses_flags() {
-        assert_eq!(parse_args(&args(&["--section=steam"]), || PathBuf::from("x")), Ok(None));
+        assert_eq!(
+            parse_args(&args(&["--section=steam"]), || PathBuf::from("x")),
+            Ok(None)
+        );
         let c = parse_args(
-            &args(&["--tour=appearance/wallpapers", "--tour-out", "/o", "--tour-query=cat", "--tour-timeout", "30"]),
+            &args(&[
+                "--tour=appearance/wallpapers",
+                "--tour-out",
+                "/o",
+                "--tour-query=cat",
+                "--tour-timeout",
+                "30",
+            ]),
             || unreachable!(),
         )
         .unwrap()
@@ -997,8 +1205,13 @@ mod tests {
         assert_eq!(c.query, "cat");
         assert_eq!(c.out_dir, PathBuf::from("/o"));
         assert_eq!(c.timeout_secs, 30);
-        let all = parse_args(&args(&["--tour"]), || PathBuf::from("/d")).unwrap().unwrap();
-        assert_eq!((all.section, all.sub, all.query.as_str()), (None, None, DEFAULT_QUERY));
+        let all = parse_args(&args(&["--tour"]), || PathBuf::from("/d"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (all.section, all.sub, all.query.as_str()),
+            (None, None, DEFAULT_QUERY)
+        );
         assert_eq!(all.out_dir, PathBuf::from("/d"));
     }
 
@@ -1020,7 +1233,10 @@ mod tests {
         };
         assert_eq!(default_out_dir(&env), PathBuf::from("/c/rexon/tour"));
         let home = |k: &str| (k == "HOME").then(|| "/h".to_string());
-        assert_eq!(default_out_dir(&home), PathBuf::from("/h/.cache/rexon/tour"));
+        assert_eq!(
+            default_out_dir(&home),
+            PathBuf::from("/h/.cache/rexon/tour")
+        );
     }
 
     #[test]
@@ -1028,14 +1244,28 @@ mod tests {
         for m in ALLOWED_CALLS {
             assert!(call_allowed(m), "{m}");
         }
-        for m in ["install", "applyTheme", "tourApply", "uninstall", "removeItem", "openSectionAndInstall", "setSource"] {
+        for m in [
+            "install",
+            "applyTheme",
+            "tourApply",
+            "uninstall",
+            "removeItem",
+            "openSectionAndInstall",
+            "setSource",
+        ] {
             assert!(!call_allowed(m), "{m} must be forbidden");
         }
     }
 
     #[test]
     fn every_planned_command_is_allowed() {
-        let plan = plan_category("appearance", "wallpapers", &args(&["ocs", "wallhaven", "axon"]), true, "girl");
+        let plan = plan_category(
+            "appearance",
+            "wallpapers",
+            &args(&["ocs", "wallhaven", "axon"]),
+            true,
+            "girl",
+        );
         for p in plan {
             if let Planned::Do(cmd) = p {
                 let m = cmd.method().expect("a step command has a call");
@@ -1046,7 +1276,13 @@ mod tests {
 
     #[test]
     fn category_plan_browses_then_searches_each_store() {
-        let plan = plan_category("appearance", "icons", &args(&["ocs", "aur", "both"]), true, "girl");
+        let plan = plan_category(
+            "appearance",
+            "icons",
+            &args(&["ocs", "aur", "both"]),
+            true,
+            "girl",
+        );
         let shots: Vec<(String, String, Option<String>)> = plan
             .iter()
             .filter_map(|p| match p {
@@ -1067,9 +1303,14 @@ mod tests {
             ]
         );
         // The word is typed once — in the first store; after that only switching.
-        let typed = plan.iter().filter(|p| matches!(p, Planned::Do(Command::TypeQuery { .. }))).count();
+        let typed = plan
+            .iter()
+            .filter(|p| matches!(p, Planned::Do(Command::TypeQuery { .. })))
+            .count();
         assert_eq!(typed, 1);
-        assert!(plan.iter().any(|p| matches!(p, Planned::Do(Command::ClearQuery { .. }))));
+        assert!(plan
+            .iter()
+            .any(|p| matches!(p, Planned::Do(Command::ClearQuery { .. }))));
     }
 
     #[test]
@@ -1081,8 +1322,14 @@ mod tests {
 
     #[test]
     fn file_names() {
-        assert_eq!(shot_file_name(3, "wallpapers", "ocs", "browse"), "03-wallpapers-ocs-browse.png");
-        assert_eq!(shot_file_name(12, "wallpaper_engine", "-", "browse"), "12-wallpaper_engine-main-browse.png");
+        assert_eq!(
+            shot_file_name(3, "wallpapers", "ocs", "browse"),
+            "03-wallpapers-ocs-browse.png"
+        );
+        assert_eq!(
+            shot_file_name(12, "wallpaper_engine", "-", "browse"),
+            "12-wallpaper_engine-main-browse.png"
+        );
         assert!(is_tour_artifact("03-wallpapers-ocs-browse.png"));
         assert!(is_tour_artifact(REPORT_FILE));
         assert!(!is_tour_artifact("photo.png"));
@@ -1090,8 +1337,18 @@ mod tests {
 
     #[test]
     fn wait_rules() {
-        let load = |elapsed, busy| WaitSample { phase: "load".into(), elapsed_ms: elapsed, timeout_ms: 1000, busy, ..Default::default() };
-        assert_eq!(wait_verdict(&load(100, false)), WaitVerdict::Wait, "before the typing pause — too early");
+        let load = |elapsed, busy| WaitSample {
+            phase: "load".into(),
+            elapsed_ms: elapsed,
+            timeout_ms: 1000,
+            busy,
+            ..Default::default()
+        };
+        assert_eq!(
+            wait_verdict(&load(100, false)),
+            WaitVerdict::Wait,
+            "before the typing pause — too early"
+        );
         assert_eq!(wait_verdict(&load(500, false)), WaitVerdict::Ready);
         assert_eq!(wait_verdict(&load(500, true)), WaitVerdict::Wait);
         assert_eq!(wait_verdict(&load(1000, true)), WaitVerdict::Timeout);
@@ -1099,15 +1356,27 @@ mod tests {
         busy_status.status = "⏳ something".into();
         assert_eq!(wait_verdict(&busy_status), WaitVerdict::Wait);
         let pv = |no, pending, stable| WaitSample {
-            phase: "preview".into(), elapsed_ms: 100, timeout_ms: 1000, no_preview: no,
-            previews_pending: pending, stable_ms: stable, settle_ms: 500, ..Default::default()
+            phase: "preview".into(),
+            elapsed_ms: 100,
+            timeout_ms: 1000,
+            no_preview: no,
+            previews_pending: pending,
+            stable_ms: stable,
+            settle_ms: 500,
+            ..Default::default()
         };
         assert_eq!(wait_verdict(&pv(0, 3, 0)), WaitVerdict::Ready);
         assert_eq!(wait_verdict(&pv(2, 3, 900)), WaitVerdict::Wait);
         assert_eq!(wait_verdict(&pv(2, 0, 600)), WaitVerdict::Ready);
     }
 
-    fn capture_report(tiles: i64, no_preview: i64, search_x: i64, text: &str, offset: u64) -> Report {
+    fn capture_report(
+        tiles: i64,
+        no_preview: i64,
+        search_x: i64,
+        text: &str,
+        offset: u64,
+    ) -> Report {
         Report {
             ok: true,
             saved: true,
@@ -1130,17 +1399,26 @@ mod tests {
     #[test]
     fn walk_one_category_and_report() {
         let mut t = Tour::new(cfg(Some("appearance"), Some("wallpapers")));
-        let journal = "debug: qml: REXON-TOUR\nwarning: qrc:/x/AppearancePage.qml:10:5: TypeError: oops\n\
+        let journal =
+            "debug: qml: REXON-TOUR\nwarning: qrc:/x/AppearancePage.qml:10:5: TypeError: oops\n\
                        info: rexon: <urlopen error timed out>\n";
         let first = t.next(None, journal);
         assert!(matches!(&first, Command::OpenSection { section, .. } if section == "appearance"));
         let open = Report {
-            ok: true, built: true, kind: "appearance".into(),
-            categories: args(&["active", "wallpapers"]), ..Default::default()
+            ok: true,
+            built: true,
+            kind: "appearance".into(),
+            categories: args(&["active", "wallpapers"]),
+            ..Default::default()
         };
         let cmd = t.next(Some(open), journal);
         assert!(matches!(&cmd, Command::SelectCategory { key, .. } if key == "wallpapers"));
-        let sel = Report { ok: true, sources: args(&["ocs", "wallhaven"]), search: true, ..Default::default() };
+        let sel = Report {
+            ok: true,
+            sources: args(&["ocs", "wallhaven"]),
+            search: true,
+            ..Default::default()
+        };
         let mut cmd = t.next(Some(sel), journal);
         let mut files = Vec::new();
         let mut n = 0;
@@ -1158,8 +1436,15 @@ mod tests {
                         _ => capture_report(10, 0, 650, "", journal.len() as u64),
                     }
                 }
-                Command::SetSource { key, .. } => Report { ok: true, source: key.clone(), ..Default::default() },
-                _ => Report { ok: true, ..Default::default() },
+                Command::SetSource { key, .. } => Report {
+                    ok: true,
+                    source: key.clone(),
+                    ..Default::default()
+                },
+                _ => Report {
+                    ok: true,
+                    ..Default::default()
+                },
             };
             cmd = t.next(Some(rep), journal);
         }
@@ -1172,29 +1457,62 @@ mod tests {
                 "04-wallpapers-wallhaven-search.png",
             ]
         );
-        let Command::Finish { exit_code, report } = cmd else { unreachable!() };
+        let Command::Finish { exit_code, report } = cmd else {
+            unreachable!()
+        };
         assert_eq!(exit_code, EXIT_SUSPICIOUS);
-        assert!(report.contains("01-wallpapers-ocs-browse.png: tiles without a preview: 3 of 24"), "{report}");
-        assert!(report.contains("04-wallpapers-wallhaven-search.png: the search text is lost"), "{report}");
-        assert!(report.contains("the header differs between stores"), "{report}");
-        assert!(report.contains("QML warning: warning: qrc:/x/AppearancePage.qml"), "{report}");
-        assert!(report.contains("network error: info: rexon: <urlopen error timed out>"), "{report}");
-        assert!(!report.contains("REXON-TOUR"), "console.log is not a warning: {report}");
+        assert!(
+            report.contains("01-wallpapers-ocs-browse.png: tiles without a preview: 3 of 24"),
+            "{report}"
+        );
+        assert!(
+            report.contains("04-wallpapers-wallhaven-search.png: the search text is lost"),
+            "{report}"
+        );
+        assert!(
+            report.contains("the header differs between stores"),
+            "{report}"
+        );
+        assert!(
+            report.contains("QML warning: warning: qrc:/x/AppearancePage.qml"),
+            "{report}"
+        );
+        assert!(
+            report.contains("network error: info: rexon: <urlopen error timed out>"),
+            "{report}"
+        );
+        assert!(
+            !report.contains("REXON-TOUR"),
+            "console.log is not a warning: {report}"
+        );
     }
 
     #[test]
     fn missing_sub_and_unbuilt_page_are_reported() {
         let mut t = Tour::new(cfg(Some("appearance"), Some("nope")));
         t.next(None, "");
-        let open = Report { ok: true, built: true, kind: "appearance".into(), categories: args(&["icons"]), ..Default::default() };
-        let Command::Finish { report, exit_code } = t.next(Some(open), "") else { panic!("the tour must finish") };
+        let open = Report {
+            ok: true,
+            built: true,
+            kind: "appearance".into(),
+            categories: args(&["icons"]),
+            ..Default::default()
+        };
+        let Command::Finish { report, exit_code } = t.next(Some(open), "") else {
+            panic!("the tour must finish")
+        };
         assert_eq!(exit_code, EXIT_SUSPICIOUS);
         assert!(report.contains("subsection \"nope\" is not"), "{report}");
 
         let mut t = Tour::new(cfg(Some("steam"), None));
         t.next(None, "");
-        let Command::Finish { report, .. } = t.next(Some(Report::default()), "") else { panic!() };
-        assert!(report.contains("the section page was not built"), "{report}");
+        let Command::Finish { report, .. } = t.next(Some(Report::default()), "") else {
+            panic!()
+        };
+        assert!(
+            report.contains("the section page was not built"),
+            "{report}"
+        );
     }
 
     #[test]
@@ -1207,16 +1525,31 @@ mod tests {
                 Command::Finish { .. } => break,
                 Command::OpenSection { section, .. } => {
                     opened.push(section.clone());
-                    Report { built: true, ..Default::default() }
+                    Report {
+                        built: true,
+                        ..Default::default()
+                    }
                 }
-                Command::Capture { .. } => Report { saved: true, load_ms: 7000, ..Default::default() },
-                _ => Report { ok: true, ..Default::default() },
+                Command::Capture { .. } => Report {
+                    saved: true,
+                    load_ms: 7000,
+                    ..Default::default()
+                },
+                _ => Report {
+                    ok: true,
+                    ..Default::default()
+                },
             };
             cmd = t.next(Some(rep), "");
         }
         assert_eq!(opened, crate::qt_main::SECTIONS.to_vec());
-        let Command::Finish { report, .. } = cmd else { unreachable!() };
-        assert!(report.contains("load took 7.0 s (longer than 5.0 s)"), "{report}");
+        let Command::Finish { report, .. } = cmd else {
+            unreachable!()
+        };
+        assert!(
+            report.contains("load took 7.0 s (longer than 5.0 s)"),
+            "{report}"
+        );
         // Other window sections have no tiles — there are no "empty results" there.
         assert!(!report.contains("empty results"), "{report}");
     }
@@ -1225,13 +1558,34 @@ mod tests {
     fn empty_grid_and_interrupt() {
         let mut t = Tour::new(cfg(Some("appearance"), Some("icons")));
         t.next(None, "");
-        t.next(Some(Report { built: true, kind: "appearance".into(), categories: args(&["icons"]), ..Default::default() }), "");
-        let cmd = t.next(Some(Report { ok: true, ..Default::default() }), "");
+        t.next(
+            Some(Report {
+                built: true,
+                kind: "appearance".into(),
+                categories: args(&["icons"]),
+                ..Default::default()
+            }),
+            "",
+        );
+        let cmd = t.next(
+            Some(Report {
+                ok: true,
+                ..Default::default()
+            }),
+            "",
+        );
         assert!(matches!(cmd, Command::Capture { .. }));
         let (report, code) = t.report("", Some("overall timeout 60 s"));
         assert_eq!(code, EXIT_TIMEOUT);
         assert!(report.contains("INTERRUPTED: overall timeout 60 s (at command \"screenshot 01-icons-main-browse.png\")"), "{report}");
-        t.next(Some(Report { saved: true, screen: "grid".into(), ..Default::default() }), "");
+        t.next(
+            Some(Report {
+                saved: true,
+                screen: "grid".into(),
+                ..Default::default()
+            }),
+            "",
+        );
         let (report, _) = t.report("", None);
         assert!(report.contains("empty results"), "{report}");
     }
@@ -1239,7 +1593,10 @@ mod tests {
     #[test]
     fn commands_serialize_for_qml() {
         let j = Command::set_source("aur").to_json();
-        assert_eq!(j, r#"{"cmd":"setSource","method":"tourSetSource","key":"aur"}"#);
+        assert_eq!(
+            j,
+            r#"{"cmd":"setSource","method":"tourSetSource","key":"aur"}"#
+        );
         let r = Report::from_json(r#"{"ok":true,"sources":["ocs"],"search":true,"unknown":1}"#);
         assert!(r.ok && r.search && r.sources == vec!["ocs".to_string()]);
         assert!(!Report::from_json("not json").error.is_empty());

@@ -149,7 +149,10 @@ impl Order {
 
     /// An unfamiliar value is the default, not a parse error.
     pub fn from_key(key: &str) -> Order {
-        Order::ALL.into_iter().find(|o| o.key() == key).unwrap_or_default()
+        Order::ALL
+            .into_iter()
+            .find(|o| o.key() == key)
+            .unwrap_or_default()
     }
 
     pub fn label(self) -> String {
@@ -185,7 +188,9 @@ impl Target {
 
     fn from_value(v: Option<&Value>) -> Target {
         match v.and_then(Value::as_str) {
-            Some(s) if s.starts_with("screen:") && s.len() > 7 => Target::Screen { key: s[7..].to_string() },
+            Some(s) if s.starts_with("screen:") && s.len() > 7 => Target::Screen {
+                key: s[7..].to_string(),
+            },
             _ => Target::All,
         }
     }
@@ -250,7 +255,9 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { playlists: vec![Playlist::default()] }
+        Config {
+            playlists: vec![Playlist::default()],
+        }
     }
 }
 
@@ -278,7 +285,10 @@ fn item_from_value(v: &Value) -> Option<Item> {
         }
         _ => return None,
     };
-    Some(Item { source, name: loose_str(v.get("name")) })
+    Some(Item {
+        source,
+        name: loose_str(v.get("name")),
+    })
 }
 
 fn item_to_value(i: &Item) -> Value {
@@ -293,18 +303,33 @@ impl Playlist {
     fn from_value(v: &Value) -> Playlist {
         let d = Playlist::default();
         let mut pl = Playlist {
-            enabled: v.get("enabled").and_then(Value::as_bool).unwrap_or(d.enabled),
+            enabled: v
+                .get("enabled")
+                .and_then(Value::as_bool)
+                .unwrap_or(d.enabled),
             items: Vec::new(),
-            order: v.get("order").and_then(Value::as_str).map(Order::from_key).unwrap_or(d.order),
+            order: v
+                .get("order")
+                .and_then(Value::as_str)
+                .map(Order::from_key)
+                .unwrap_or(d.order),
             interval_min: v
                 .get("interval_min")
                 .and_then(Value::as_u64)
                 .map(|m| m.min(10 * 24 * 60) as u32)
                 .unwrap_or(d.interval_min),
-            on_login: v.get("on_login").and_then(Value::as_bool).unwrap_or(d.on_login),
+            on_login: v
+                .get("on_login")
+                .and_then(Value::as_bool)
+                .unwrap_or(d.on_login),
             target: Target::from_value(v.get("target")),
         };
-        for it in v.get("items").and_then(Value::as_array).into_iter().flatten() {
+        for it in v
+            .get("items")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
             if let Some(item) = item_from_value(it) {
                 pl.add(item);
             }
@@ -331,7 +356,12 @@ impl Config {
             return Config::default();
         };
         let mut playlists: Vec<Playlist> = Vec::new();
-        for p in v.get("playlists").and_then(Value::as_array).into_iter().flatten() {
+        for p in v
+            .get("playlists")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
             let pl = Playlist::from_value(p);
             // One target — one playlist: a repeated target is dropped.
             if !playlists.iter().any(|x| x.target == pl.target) {
@@ -353,14 +383,20 @@ impl Config {
 
     /// The «on all screens» playlist (it always exists).
     pub fn main(&self) -> &Playlist {
-        self.playlists.iter().find(|p| p.target == Target::All).expect("плейлист «все экраны» есть всегда")
+        self.playlists
+            .iter()
+            .find(|p| p.target == Target::All)
+            .expect("плейлист «все экраны» есть всегда")
     }
 
     pub fn main_mut(&mut self) -> &mut Playlist {
         if !self.playlists.iter().any(|p| p.target == Target::All) {
             self.playlists.insert(0, Playlist::default());
         }
-        self.playlists.iter_mut().find(|p| p.target == Target::All).expect("только что добавлен")
+        self.playlists
+            .iter_mut()
+            .find(|p| p.target == Target::All)
+            .expect("только что добавлен")
     }
 }
 
@@ -388,7 +424,12 @@ pub fn file_format(path: &Path) -> Option<&'static str> {
     if let Some(f) = crate::axon_library::apply_format(path) {
         return Some(f);
     }
-    match path.extension()?.to_string_lossy().to_ascii_lowercase().as_str() {
+    match path
+        .extension()?
+        .to_string_lossy()
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "swf" => Some("swf"),
         "html" | "htm" => Some("web"),
         _ => None,
@@ -557,7 +598,11 @@ pub fn choose(pl: &Playlist, st: &mut TargetState, step: Step) -> Option<String>
 /// A timer tick. `held` — the wallpaper is auto-paused by a condition (then
 /// the timer stands still too). The answer is the key of the wallpaper due to be set.
 pub fn tick(pl: &Playlist, st: &mut TargetState, now: i64, held: bool) -> Option<String> {
-    let gap = if st.last_tick == 0 { 0 } else { (now - st.last_tick).clamp(0, MAX_TICK_GAP) };
+    let gap = if st.last_tick == 0 {
+        0
+    } else {
+        (now - st.last_tick).clamp(0, MAX_TICK_GAP)
+    };
     st.last_tick = now;
     if !pl.active() || st.paused || held || pl.interval_min == 0 {
         return None;
@@ -624,7 +669,12 @@ pub fn import_axon(
         .playlists
         .iter()
         .find(|p| p.selected && !p.wallpaper_ids.is_empty())
-        .or_else(|| setting.playlists.iter().find(|p| !p.wallpaper_ids.is_empty()));
+        .or_else(|| {
+            setting
+                .playlists
+                .iter()
+                .find(|p| !p.wallpaper_ids.is_empty())
+        });
     let Some(queue) = queue else { return 0 };
     let was_empty = pl.items.is_empty();
     let mut added = 0;
@@ -632,7 +682,10 @@ pub fn import_axon(
         // Only what is in the library: wallpapers deleted in Axon would leave an
         // eternal showing error in the playlist.
         let Some(name) = title_of(id) else { continue };
-        if pl.add(Item { source: Source::Axon { id: id.clone() }, name }) {
+        if pl.add(Item {
+            source: Source::Axon { id: id.clone() },
+            name,
+        }) {
             added += 1;
         }
     }
@@ -668,7 +721,10 @@ pub trait Applier {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     Nothing,
-    Applied { key: String, path: String },
+    Applied {
+        key: String,
+        path: String,
+    },
     /// Not a single wallpaper from the list got set (each attempt is a line).
     Failed(Vec<String>),
     /// Another wallpaper took the screen — the playlist paused.
@@ -701,7 +757,9 @@ fn apply_from(pl: &Playlist, st: &mut TargetState, first: String, ap: &mut dyn A
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
     /// A timer tick (`held` — auto-pause by a condition).
-    Tick { held: bool },
+    Tick {
+        held: bool,
+    },
     /// The first tick of the process: check "on login" in session `session`.
     Start,
     Next,
@@ -783,9 +841,15 @@ pub struct LiveApplier;
 
 fn screen_size_live() -> (u64, u64) {
     let env = |k: &str| std::env::var(k).unwrap_or_default();
-    let session = crate::wallpaper_engine::detect_session_type(&env("XDG_SESSION_TYPE"), &env("WAYLAND_DISPLAY"), &env("DISPLAY"));
+    let session = crate::wallpaper_engine::detect_session_type(
+        &env("XDG_SESSION_TYPE"),
+        &env("WAYLAND_DISPLAY"),
+        &env("DISPLAY"),
+    );
     let outputs = crate::wallpaper_exec::live_screen_outputs(&session);
-    crate::wallpaper_exec::largest_output(&outputs).and_then(|o| o.size()).unwrap_or((0, 0))
+    crate::wallpaper_exec::largest_output(&outputs)
+        .and_then(|o| o.size())
+        .unwrap_or((0, 0))
 }
 
 fn run_exec(path: String, format: String, name: String, audio: bool) -> Result<String, String> {
@@ -829,17 +893,29 @@ impl Applier for LiveApplier {
             Source::Axon { id } => {
                 let env = crate::axon_prepare::live_env().0;
                 let lib = crate::axon_library::load_library(&env);
-                let w = lib.get(id).cloned().ok_or_else(|| crate::axon_library::prepare_failed_text(id))?;
+                let w = lib
+                    .get(id)
+                    .cloned()
+                    .ok_or_else(|| crate::axon_library::prepare_failed_text(id))?;
                 let extractor = crate::axon_library::default_extractor();
-                let ready = crate::axon_prepare::prepare_for_apply(&w, Some(extractor.as_ref()), &env)?;
-                run_exec(ready.path.to_string_lossy().into_owned(), ready.format.to_string(), ready.name, ready.audio)
+                let ready =
+                    crate::axon_prepare::prepare_for_apply(&w, Some(extractor.as_ref()), &env)?;
+                run_exec(
+                    ready.path.to_string_lossy().into_owned(),
+                    ready.format.to_string(),
+                    ready.name,
+                    ready.audio,
+                )
             }
         }
     }
 
     fn on_screen(&mut self) -> Option<String> {
         use crate::wallpaper_exec::{live_slot, try_with_slot, LiveSys, WallpaperExec};
-        try_with_slot(&live_slot(), |exec: &mut WallpaperExec<LiveSys>| exec.current_path().map(str::to_string)).flatten()
+        try_with_slot(&live_slot(), |exec: &mut WallpaperExec<LiveSys>| {
+            exec.current_path().map(str::to_string)
+        })
+        .flatten()
     }
 
     fn we_running(&mut self) -> bool {
@@ -854,8 +930,12 @@ fn settings_path() -> std::path::PathBuf {
 
 fn state_path() -> std::path::PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
-    let xdg = std::env::var("XDG_STATE_HOME").ok().filter(|v| !v.is_empty());
-    Path::new(&crate::utils::state_home(xdg.as_deref(), &home)).join("rexon").join(STATE_FILE)
+    let xdg = std::env::var("XDG_STATE_HOME")
+        .ok()
+        .filter(|v| !v.is_empty());
+    Path::new(&crate::utils::state_home(xdg.as_deref(), &home))
+        .join("rexon")
+        .join(STATE_FILE)
 }
 
 pub fn load_config() -> Config {
@@ -863,7 +943,10 @@ pub fn load_config() -> Config {
 }
 
 pub fn load_state() -> State {
-    std::fs::read_to_string(state_path()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    std::fs::read_to_string(state_path())
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
 }
 
 fn save_state(st: &State) {
@@ -881,7 +964,8 @@ fn save_state(st: &State) {
 /// Write the setting (the window).
 pub fn save_config(cfg: &Config) -> Result<(), String> {
     let mut m = crate::settings::SettingsManager::new().map_err(|e| e.to_string())?;
-    m.set(SETTINGS_KEY, cfg.to_value()).map_err(|e| e.to_string())
+    m.set(SETTINGS_KEY, cfg.to_value())
+        .map_err(|e| e.to_string())
 }
 
 /// The login session: boot ID + logind session (a restarted window in the
@@ -893,7 +977,10 @@ pub fn live_session() -> String {
 }
 
 fn now_secs() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
 }
 
 /// One executor per process: the timer and the buttons must not apply at
@@ -940,15 +1027,21 @@ pub fn live_command(cmd: Command) -> Outcome {
         Command::Tick { .. } => {
             let st = state.target(&pl.target);
             let counting = pl.active() && !st.paused && pl.interval_min > 0;
-            Command::Tick { held: held_now(counting) }
+            Command::Tick {
+                held: held_now(counting),
+            }
         }
         other => other,
     };
     let st = state.target_mut(&pl.target);
     let out = step(pl, st, cmd, now_secs(), &live_session(), &mut LiveApplier);
     match &out {
-        Outcome::Applied { key, path } => crate::log_info!("wallpaper", "плейлист: поставлены {key} ({path})"),
-        Outcome::Failed(errs) => crate::log_warn!("wallpaper", "плейлист: обои не встали: {}", errs.join("; ")),
+        Outcome::Applied { key, path } => {
+            crate::log_info!("wallpaper", "плейлист: поставлены {key} ({path})")
+        }
+        Outcome::Failed(errs) => {
+            crate::log_warn!("wallpaper", "плейлист: обои не встали: {}", errs.join("; "))
+        }
         Outcome::Yielded => {
             crate::log_info!("wallpaper", "плейлист: экран заняли другие обои — пауза");
             crate::utils::notify_live(&notice_title(), &yielded_text());
@@ -975,13 +1068,15 @@ pub fn live_command(cmd: Command) -> Outcome {
 pub fn spawn_runner() {
     static STARTED: std::sync::Once = std::sync::Once::new();
     STARTED.call_once(|| {
-        let spawned = std::thread::Builder::new().name("wallpaper-playlist".into()).spawn(|| {
-            live_command(Command::Start);
-            loop {
-                std::thread::sleep(std::time::Duration::from_secs(TICK_SECS));
-                live_command(Command::Tick { held: false });
-            }
-        });
+        let spawned = std::thread::Builder::new()
+            .name("wallpaper-playlist".into())
+            .spawn(|| {
+                live_command(Command::Start);
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(TICK_SECS));
+                    live_command(Command::Tick { held: false });
+                }
+            });
         if let Err(e) = spawned {
             crate::log_warn!("wallpaper", "таймер плейлиста не запущен: {e}");
         }
@@ -1065,7 +1160,11 @@ fn status_line(pl: &Playlist, st: &TargetState) -> String {
         return String::new();
     }
     if !pl.enabled {
-        return ntr("%n wallpaper in the list. The playlist is off.", "%n wallpapers in the list. The playlist is off.", pl.items.len() as u64);
+        return ntr(
+            "%n wallpaper in the list. The playlist is off.",
+            "%n wallpapers in the list. The playlist is off.",
+            pl.items.len() as u64,
+        );
     }
     if st.yielded {
         return tr("Paused: other wallpapers were set.");
@@ -1074,7 +1173,9 @@ fn status_line(pl: &Playlist, st: &TargetState) -> String {
         return tr("Paused.");
     }
     let now = pl.find(&st.current).map(Item::title);
-    let left = (u64::from(pl.interval_min) * 60).saturating_sub(st.elapsed).div_ceil(60);
+    let left = (u64::from(pl.interval_min) * 60)
+        .saturating_sub(st.elapsed)
+        .div_ceil(60);
     match (now, pl.interval_min) {
         (Some(name), 0) => trf("Now: %1.", &[&name]),
         (Some(name), _) => trf("Now: %1. Next in about %2 min.", &[&name, &left.max(1)]),
@@ -1111,21 +1212,43 @@ pub fn view(cfg: &Config, state: &State, axon_queue: bool, day_night_pair: bool)
 pub fn live_view() -> Value {
     let env = crate::axon_prepare::live_env().0;
     let lib = crate::axon_library::load_library(&env);
-    let axon_queue = lib.play_setting.as_ref().is_some_and(|s| s.playlists.iter().any(|p| !p.wallpaper_ids.is_empty()));
-    let dn = crate::day_night::read_config(&crate::day_night::SystemDayNightIo, &crate::day_night::Paths::live());
+    let axon_queue = lib
+        .play_setting
+        .as_ref()
+        .is_some_and(|s| s.playlists.iter().any(|p| !p.wallpaper_ids.is_empty()));
+    let dn = crate::day_night::read_config(
+        &crate::day_night::SystemDayNightIo,
+        &crate::day_night::Paths::live(),
+    );
     let pair = dn.mode != crate::day_night::Mode::Off && dn.wallpaper.on;
     view(&load_config(), &load_state(), axon_queue, pair)
 }
 
 /// A setting edit from the window. `op` — `{"op": …}`; the answer is a string
 /// for the person (empty — silently).
-pub fn edit(cfg: &mut Config, op: &Value, axon: Option<&crate::axon_library::AxonLibrary>, hd_files: &[String]) -> String {
+pub fn edit(
+    cfg: &mut Config,
+    op: &Value,
+    axon: Option<&crate::axon_library::AxonLibrary>,
+    hd_files: &[String],
+) -> String {
     let pl = cfg.main_mut();
-    let s = |k: &str| op.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    let s = |k: &str| {
+        op.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
     match op.get("op").and_then(Value::as_str).unwrap_or_default() {
         "enabled" => pl.enabled = op.get("on").and_then(Value::as_bool).unwrap_or(false),
         "order" => pl.order = Order::from_key(&s("value")),
-        "interval" => pl.interval_min = op.get("value").and_then(Value::as_u64).unwrap_or(0).min(10 * 24 * 60) as u32,
+        "interval" => {
+            pl.interval_min = op
+                .get("value")
+                .and_then(Value::as_u64)
+                .unwrap_or(0)
+                .min(10 * 24 * 60) as u32
+        }
         "onLogin" => pl.on_login = op.get("on").and_then(Value::as_bool).unwrap_or(false),
         "remove" => pl.items.retain(|i| i.key() != s("key")),
         "clear" => pl.items.clear(),
@@ -1152,7 +1275,13 @@ pub fn edit(cfg: &mut Config, op: &Value, axon: Option<&crate::axon_library::Axo
             for path in paths {
                 match file_format(Path::new(&path)) {
                     Some(fmt) => {
-                        if pl.add(Item { source: Source::File { path, format: fmt.into() }, name: String::new() }) {
+                        if pl.add(Item {
+                            source: Source::File {
+                                path,
+                                format: fmt.into(),
+                            },
+                            name: String::new(),
+                        }) {
                             added += 1;
                         }
                     }
@@ -1162,24 +1291,39 @@ pub fn edit(cfg: &mut Config, op: &Value, axon: Option<&crate::axon_library::Axo
             let mut msg = trf("Added to the playlist: %1.", &[&added]);
             if skipped > 0 {
                 msg.push(' ');
-                msg.push_str(&ntr("%n file is not a wallpaper and was skipped.", "%n files are not wallpapers and were skipped.", skipped as u64));
+                msg.push_str(&ntr(
+                    "%n file is not a wallpaper and was skipped.",
+                    "%n files are not wallpapers and were skipped.",
+                    skipped as u64,
+                ));
             }
             return msg;
         }
         "addAxon" => {
             let id = s("id");
-            let Some(w) = axon.and_then(|l| l.get(&id)) else { return crate::axon_library::prepare_failed_text(&id) };
+            let Some(w) = axon.and_then(|l| l.get(&id)) else {
+                return crate::axon_library::prepare_failed_text(&id);
+            };
             let name = crate::axon_library::display_title(w);
-            return if pl.add(Item { source: Source::Axon { id }, name: name.clone() }) {
+            return if pl.add(Item {
+                source: Source::Axon { id },
+                name: name.clone(),
+            }) {
                 trf("“%1” added to the playlist.", &[&name])
             } else {
                 trf("“%1” is already in the playlist.", &[&name])
             };
         }
         "importAxon" => {
-            let Some(lib) = axon else { return tr("Razer Axon was not found.") };
-            let Some(setting) = lib.play_setting.as_ref() else { return tr("The Razer Axon queue is empty.") };
-            let added = import_axon(pl, setting, &|id| lib.get(id).map(crate::axon_library::display_title));
+            let Some(lib) = axon else {
+                return tr("Razer Axon was not found.");
+            };
+            let Some(setting) = lib.play_setting.as_ref() else {
+                return tr("The Razer Axon queue is empty.");
+            };
+            let added = import_axon(pl, setting, &|id| {
+                lib.get(id).map(crate::axon_library::display_title)
+            });
             return if added == 0 {
                 tr("Nothing new in the Razer Axon queue.")
             } else {
@@ -1212,13 +1356,25 @@ pub fn live_edit(op_json: &str) -> Value {
     let Ok(op) = serde_json::from_str::<Value>(op_json) else {
         return json!({"ok": false, "message": ""});
     };
-    let kind = op.get("op").and_then(Value::as_str).unwrap_or_default().to_string();
+    let kind = op
+        .get("op")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
     let axon = matches!(kind.as_str(), "addAxon" | "importAxon").then(|| {
         let env = crate::axon_prepare::live_env().0;
         crate::axon_library::load_library(&env)
     });
-    let hd = if kind == "addHd" { hd_files_live() } else { Vec::new() };
-    let op = if kind == "addHd" { json!({"op": "addFiles", "paths": []}) } else { op };
+    let hd = if kind == "addHd" {
+        hd_files_live()
+    } else {
+        Vec::new()
+    };
+    let op = if kind == "addHd" {
+        json!({"op": "addFiles", "paths": []})
+    } else {
+        op
+    };
     let _guard = run_lock().lock().unwrap_or_else(|e| e.into_inner());
     let mut cfg = load_config();
     let message = edit(&mut cfg, &op, axon.as_ref().filter(|l| l.found), &hd);
@@ -1237,7 +1393,13 @@ mod tests {
     use super::*;
 
     fn file(n: &str) -> Item {
-        Item { source: Source::File { path: format!("/w/{n}.mp4"), format: "video".into() }, name: n.into() }
+        Item {
+            source: Source::File {
+                path: format!("/w/{n}.mp4"),
+                format: "video".into(),
+            },
+            name: n.into(),
+        }
     }
 
     fn pl(n: usize, order: Order) -> Playlist {
@@ -1265,7 +1427,9 @@ mod tests {
                 return Err("нет файла".into());
             }
             self.applied.push(item.key());
-            let Source::File { path, .. } = &item.source else { return Ok(item.key()) };
+            let Source::File { path, .. } = &item.source else {
+                return Ok(item.key());
+            };
             self.screen = Some(path.clone());
             Ok(path.clone())
         }
@@ -1281,8 +1445,18 @@ mod tests {
     fn in_order_cycles_and_goes_back() {
         let p = pl(3, Order::InOrder);
         let mut st = TargetState::default();
-        let got: Vec<String> = (0..4).map(|_| choose(&p, &mut st, Step::Next).unwrap()).collect();
-        assert_eq!(got, ["file:/w/v0.mp4", "file:/w/v1.mp4", "file:/w/v2.mp4", "file:/w/v0.mp4"]);
+        let got: Vec<String> = (0..4)
+            .map(|_| choose(&p, &mut st, Step::Next).unwrap())
+            .collect();
+        assert_eq!(
+            got,
+            [
+                "file:/w/v0.mp4",
+                "file:/w/v1.mp4",
+                "file:/w/v2.mp4",
+                "file:/w/v0.mp4"
+            ]
+        );
         assert_eq!(choose(&p, &mut st, Step::Prev).unwrap(), "file:/w/v2.mp4");
     }
 
@@ -1292,7 +1466,9 @@ mod tests {
         let run = |seed_v: u64| {
             let mut st = TargetState::default();
             seed(&mut st, seed_v);
-            (0..70).map(|_| choose(&p, &mut st, Step::Next).unwrap()).collect::<Vec<_>>()
+            (0..70)
+                .map(|_| choose(&p, &mut st, Step::Next).unwrap())
+                .collect::<Vec<_>>()
         };
         let a = run(42);
         assert_eq!(a, run(42), "одно зерно — один порядок");
@@ -1317,7 +1493,11 @@ mod tests {
         let a = choose(&p, &mut st, Step::Next).unwrap();
         let b = choose(&p, &mut st, Step::Next).unwrap();
         assert_eq!(choose(&p, &mut st, Step::Prev).unwrap(), a);
-        assert_eq!(choose(&p, &mut st, Step::Next).unwrap(), b, "«Следующие» вернули те же");
+        assert_eq!(
+            choose(&p, &mut st, Step::Next).unwrap(),
+            b,
+            "«Следующие» вернули те же"
+        );
     }
 
     #[test]
@@ -1363,7 +1543,12 @@ mod tests {
         }
         // Machine sleep: a time jump counts for no more than MAX_TICK_GAP.
         t += 3600;
-        assert_eq!(tick(&p, &mut st, t, false), None, "сон засчитан за показ: {}", st.elapsed);
+        assert_eq!(
+            tick(&p, &mut st, t, false),
+            None,
+            "сон засчитан за показ: {}",
+            st.elapsed
+        );
         // Made up the fifth minute (2 + 2 for the sleep + 1).
         let mut got = None;
         for _ in 0..4 {
@@ -1377,7 +1562,11 @@ mod tests {
     #[test]
     fn pause_and_zero_interval_hold_timer() {
         let mut p = pl(2, Order::InOrder);
-        let mut st = TargetState { paused: true, last_tick: 1, ..Default::default() };
+        let mut st = TargetState {
+            paused: true,
+            last_tick: 1,
+            ..Default::default()
+        };
         assert_eq!(tick(&p, &mut st, 100_000, false), None);
         assert_eq!(st.elapsed, 0);
         st.paused = false;
@@ -1395,7 +1584,10 @@ mod tests {
     #[test]
     fn manual_change_resets_countdown() {
         let p = pl(3, Order::InOrder);
-        let mut st = TargetState { elapsed: 290, ..Default::default() };
+        let mut st = TargetState {
+            elapsed: 290,
+            ..Default::default()
+        };
         let mut ap = Fake::default();
         step(&p, &mut st, Command::Next, 10, "s", &mut ap);
         assert_eq!(st.elapsed, 0);
@@ -1407,12 +1599,24 @@ mod tests {
         let p = pl(3, Order::InOrder);
         let mut st = TargetState::default();
         let mut ap = Fake::default();
-        assert!(matches!(step(&p, &mut st, Command::Start, 10, "boot/1", &mut ap), Outcome::Applied { .. }));
-        assert!(matches!(step(&p, &mut st, Command::Start, 20, "boot/1", &mut ap), Outcome::Nothing));
-        assert!(matches!(step(&p, &mut st, Command::Start, 30, "boot/2", &mut ap), Outcome::Applied { .. }));
+        assert!(matches!(
+            step(&p, &mut st, Command::Start, 10, "boot/1", &mut ap),
+            Outcome::Applied { .. }
+        ));
+        assert!(matches!(
+            step(&p, &mut st, Command::Start, 20, "boot/1", &mut ap),
+            Outcome::Nothing
+        ));
+        assert!(matches!(
+            step(&p, &mut st, Command::Start, 30, "boot/2", &mut ap),
+            Outcome::Applied { .. }
+        ));
         let mut off = p.clone();
         off.on_login = false;
-        assert!(matches!(step(&off, &mut st, Command::Start, 40, "boot/3", &mut ap), Outcome::Nothing));
+        assert!(matches!(
+            step(&off, &mut st, Command::Start, 40, "boot/3", &mut ap),
+            Outcome::Nothing
+        ));
         assert_eq!(st.session, "boot/3", "сеанс помнится и без смены");
     }
 
@@ -1420,11 +1624,25 @@ mod tests {
     fn broken_wallpapers_skipped_but_not_forever() {
         let p = pl(3, Order::InOrder);
         let mut st = TargetState::default();
-        let mut ap = Fake { fail: vec!["file:/w/v0.mp4".into()], ..Default::default() };
+        let mut ap = Fake {
+            fail: vec!["file:/w/v0.mp4".into()],
+            ..Default::default()
+        };
         let out = step(&p, &mut st, Command::Next, 1, "s", &mut ap);
-        assert_eq!(out, Outcome::Applied { key: "file:/w/v1.mp4".into(), path: "/w/v1.mp4".into() });
-        let mut ap = Fake { fail: p.keys(), ..Default::default() };
-        assert!(matches!(step(&p, &mut st, Command::Next, 2, "s", &mut ap), Outcome::Failed(e) if e.len() == 3));
+        assert_eq!(
+            out,
+            Outcome::Applied {
+                key: "file:/w/v1.mp4".into(),
+                path: "/w/v1.mp4".into()
+            }
+        );
+        let mut ap = Fake {
+            fail: p.keys(),
+            ..Default::default()
+        };
+        assert!(
+            matches!(step(&p, &mut st, Command::Next, 2, "s", &mut ap), Outcome::Failed(e) if e.len() == 3)
+        );
     }
 
     #[test]
@@ -1435,18 +1653,44 @@ mod tests {
         step(&p, &mut st, Command::Next, 1, "s", &mut ap);
         // The person set another wallpaper with the same «Apply» button.
         ap.screen = Some("/home/u/своя.png".into());
-        assert_eq!(step(&p, &mut st, Command::Tick { held: false }, 16, "s", &mut ap), Outcome::Yielded);
+        assert_eq!(
+            step(&p, &mut st, Command::Tick { held: false }, 16, "s", &mut ap),
+            Outcome::Yielded
+        );
         assert!(st.paused && st.yielded);
         // The timer no longer overrides the person's choice.
         for i in 0..100 {
-            assert_eq!(step(&p, &mut st, Command::Tick { held: false }, 31 + i * 15, "s", &mut ap), Outcome::Nothing);
+            assert_eq!(
+                step(
+                    &p,
+                    &mut st,
+                    Command::Tick { held: false },
+                    31 + i * 15,
+                    "s",
+                    &mut ap
+                ),
+                Outcome::Nothing
+            );
         }
         // «Resume» sets the next one right away.
-        assert!(matches!(step(&p, &mut st, Command::TogglePause, 9_000, "s", &mut ap), Outcome::Applied { .. }));
+        assert!(matches!(
+            step(&p, &mut st, Command::TogglePause, 9_000, "s", &mut ap),
+            Outcome::Applied { .. }
+        ));
         assert!(!st.paused && !st.yielded);
         // A Wallpaper Engine wallpaper on top — also a yield.
         ap.we = true;
-        assert_eq!(step(&p, &mut st, Command::Tick { held: false }, 9_015, "s", &mut ap), Outcome::Yielded);
+        assert_eq!(
+            step(
+                &p,
+                &mut st,
+                Command::Tick { held: false },
+                9_015,
+                "s",
+                &mut ap
+            ),
+            Outcome::Yielded
+        );
     }
 
     #[test]
@@ -1454,9 +1698,15 @@ mod tests {
         let p = pl(3, Order::InOrder);
         let mut st = TargetState::default();
         let mut ap = Fake::default();
-        assert_eq!(step(&p, &mut st, Command::TogglePause, 1, "s", &mut ap), Outcome::Nothing);
+        assert_eq!(
+            step(&p, &mut st, Command::TogglePause, 1, "s", &mut ap),
+            Outcome::Nothing
+        );
         assert!(st.paused);
-        assert_eq!(step(&p, &mut st, Command::TogglePause, 2, "s", &mut ap), Outcome::Nothing);
+        assert_eq!(
+            step(&p, &mut st, Command::TogglePause, 2, "s", &mut ap),
+            Outcome::Nothing
+        );
         assert!(!st.paused);
         assert!(ap.applied.is_empty());
     }
@@ -1475,21 +1725,25 @@ mod tests {
         m.insert(
             SETTINGS_KEY.into(),
             json!({"version": 9, "новое": 1, "playlists": [{
-                "enabled": true, "order": "по-новому", "interval_min": 15, "target": "all",
-                "items": [
-                    {"source": {"kind": "file", "path": "/w/a.mp4", "format": "video"}, "name": "A"},
-                    {"source": {"kind": "голограмма", "id": "x"}},
-                    {"source": {"kind": "file", "path": "/w/s.pkg", "format": "scene"}},
-                    {"source": {"kind": "axon", "id": "123"}, "name": "Axon"},
-                    {"source": {"kind": "file", "path": "/w/a.mp4", "format": "video"}}
-                ]}]}),
+            "enabled": true, "order": "по-новому", "interval_min": 15, "target": "all",
+            "items": [
+                {"source": {"kind": "file", "path": "/w/a.mp4", "format": "video"}, "name": "A"},
+                {"source": {"kind": "голограмма", "id": "x"}},
+                {"source": {"kind": "file", "path": "/w/s.pkg", "format": "scene"}},
+                {"source": {"kind": "axon", "id": "123"}, "name": "Axon"},
+                {"source": {"kind": "file", "path": "/w/a.mp4", "format": "video"}}
+            ]}]}),
         );
         let cfg = Config::from_settings(&m);
         let p = cfg.main();
         assert!(p.enabled);
         assert_eq!(p.order, Order::Shuffle);
         assert_eq!(p.interval_min, 15);
-        assert_eq!(p.keys(), ["file:/w/a.mp4", "axon:123"], "сцены WE и повторы не берутся");
+        assert_eq!(
+            p.keys(),
+            ["file:/w/a.mp4", "axon:123"],
+            "сцены WE и повторы не берутся"
+        );
         // There and back — without losses.
         let mut back = Map::new();
         back.insert(SETTINGS_KEY.into(), cfg.to_value());
@@ -1500,13 +1754,21 @@ mod tests {
     #[test]
     fn monitor_target_stored_next_to_shared() {
         let mut cfg = Config::default();
-        cfg.playlists.push(Playlist { target: Target::Screen { key: "DEL-U2720-123".into() }, ..pl(1, Order::InOrder) });
+        cfg.playlists.push(Playlist {
+            target: Target::Screen {
+                key: "DEL-U2720-123".into(),
+            },
+            ..pl(1, Order::InOrder)
+        });
         let mut m = Map::new();
         m.insert(SETTINGS_KEY.into(), cfg.to_value());
         let back = Config::from_settings(&m);
         assert_eq!(back.playlists.len(), 2);
         assert_eq!(back.playlists[1].target.key(), "screen:DEL-U2720-123");
-        assert!(!back.main().active(), "плейлист монитора не делает общий активным");
+        assert!(
+            !back.main().active(),
+            "плейлист монитора не делает общий активным"
+        );
         let mut st = State::default();
         st.target_mut(&back.playlists[1].target).current = "x".into();
         assert_eq!(st.target(&Target::All).current, "");
@@ -1519,8 +1781,17 @@ mod tests {
             switch_interval_seconds: 600,
             play_order: PlayOrder::Random,
             playlists: vec![
-                AxQ { monitor: "1".into(), wallpaper_ids: vec!["9".into()], ..Default::default() },
-                AxQ { monitor: "2".into(), wallpaper_ids: vec!["1".into(), "2".into(), "удалён".into()], selected: true, ..Default::default() },
+                AxQ {
+                    monitor: "1".into(),
+                    wallpaper_ids: vec!["9".into()],
+                    ..Default::default()
+                },
+                AxQ {
+                    monitor: "2".into(),
+                    wallpaper_ids: vec!["1".into(), "2".into(), "удалён".into()],
+                    selected: true,
+                    ..Default::default()
+                },
             ],
             ..Default::default()
         };
@@ -1539,15 +1810,30 @@ mod tests {
     fn edits_from_window() {
         let mut cfg = Config::default();
         edit(&mut cfg, &json!({"op": "enabled", "on": true}), None, &[]);
-        edit(&mut cfg, &json!({"op": "order", "value": "random"}), None, &[]);
+        edit(
+            &mut cfg,
+            &json!({"op": "order", "value": "random"}),
+            None,
+            &[],
+        );
         edit(&mut cfg, &json!({"op": "interval", "value": 60}), None, &[]);
         let p = cfg.main();
         assert!(p.enabled);
         assert_eq!((p.order, p.interval_min), (Order::Random, 60));
         cfg.main_mut().items = vec![file("a"), file("b"), file("c")];
-        edit(&mut cfg, &json!({"op": "move", "key": "file:/w/c.mp4", "delta": -5}), None, &[]);
+        edit(
+            &mut cfg,
+            &json!({"op": "move", "key": "file:/w/c.mp4", "delta": -5}),
+            None,
+            &[],
+        );
         assert_eq!(cfg.main().keys()[0], "file:/w/c.mp4");
-        edit(&mut cfg, &json!({"op": "remove", "key": "file:/w/a.mp4"}), None, &[]);
+        edit(
+            &mut cfg,
+            &json!({"op": "remove", "key": "file:/w/a.mp4"}),
+            None,
+            &[],
+        );
         assert_eq!(cfg.main().items.len(), 2);
     }
 

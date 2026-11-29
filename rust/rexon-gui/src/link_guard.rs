@@ -62,15 +62,27 @@ impl qobject::LinkGuard {
         let action = lp::decide(&url, &lp::live_trusted());
         let (kind, site, card) = match &action {
             LinkAction::Page => ("page", String::new(), serde_json::Value::Null),
-            LinkAction::Card(r) => ("card", String::new(), serde_json::to_value(r).unwrap_or_default()),
-            LinkAction::Open => ("open", lp::site_of(&url).unwrap_or_default(), serde_json::Value::Null),
+            LinkAction::Card(r) => (
+                "card",
+                String::new(),
+                serde_json::to_value(r).unwrap_or_default(),
+            ),
+            LinkAction::Open => (
+                "open",
+                lp::site_of(&url).unwrap_or_default(),
+                serde_json::Value::Null,
+            ),
             LinkAction::Ask { site } => ("ask", site.clone(), serde_json::Value::Null),
             LinkAction::Refuse => ("refuse", String::new(), serde_json::Value::Null),
         };
         match &action {
             LinkAction::Refuse => rexon_core::log_warn!("link", "ссылка не открыта (схема): {url}"),
-            LinkAction::Card(r) => rexon_core::log_info!("link", "ссылка на товар → карточка: {r:?}"),
-            LinkAction::Ask { .. } => rexon_core::log_info!("link", "вопрос перед внешней ссылкой: {url}"),
+            LinkAction::Card(r) => {
+                rexon_core::log_info!("link", "ссылка на товар → карточка: {r:?}")
+            }
+            LinkAction::Ask { .. } => {
+                rexon_core::log_info!("link", "вопрос перед внешней ссылкой: {url}")
+            }
             _ => {}
         }
         // The question is always about the site; for a card too: if it cannot be

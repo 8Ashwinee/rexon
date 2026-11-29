@@ -313,7 +313,10 @@ const SESSION_SANCTION: &[(&str, &str, &str)] = &[
 fn session_now(de_id: &str, original: &str) -> String {
     match SESSION_SANCTION.iter().find(|(id, _, _)| *id == de_id) {
         Some((_, old, new)) => {
-            assert_eq!(original, *old, "санкция сеанса стола {de_id} не совпала с эталоном");
+            assert_eq!(
+                original, *old,
+                "санкция сеанса стола {de_id} не совпала с эталоном"
+            );
             new.to_string()
         }
         None => original.to_string(),
@@ -354,7 +357,11 @@ fn sanction_pair_session(html: &str, a: &str, b: &str) -> String {
                     .strip_suffix("</td></tr>")
                     .and_then(|r| r.split_once("</td><td>"))
                     .expect("строка сеанса пары");
-                format!("{HEAD}{}</td><td>{}</td></tr>", session_now(a, va), session_now(b, vb))
+                format!(
+                    "{HEAD}{}</td><td>{}</td></tr>",
+                    session_now(a, va),
+                    session_now(b, vb)
+                )
             }
             None => row.to_string(),
         })
@@ -368,12 +375,21 @@ fn session_sanction_is_current() {
     let _lang = i18n_pin::ru();
     let g = golden();
     for (de_id, _, new) in SESSION_SANCTION {
-        assert!(g["cards"].get(*de_id).is_some(), "стола {de_id} нет в эталоне — запись лишняя");
-        let m = DE_META.iter().find(|m| m.id == *de_id).expect("стол в DE_META");
+        assert!(
+            g["cards"].get(*de_id).is_some(),
+            "стола {de_id} нет в эталоне — запись лишняя"
+        );
+        let m = DE_META
+            .iter()
+            .find(|m| m.id == *de_id)
+            .expect("стол в DE_META");
         assert_eq!(m.session_text(), *new, "сеанс {de_id}");
     }
     for de_id in ["kde", "gnome", "budgie", "pantheon", "cosmic", "deepin"] {
-        let m = DE_META.iter().find(|m| m.id == de_id).expect("стол в DE_META");
+        let m = DE_META
+            .iter()
+            .find(|m| m.id == de_id)
+            .expect("стол в DE_META");
         assert_eq!(m.session_text(), "Wayland", "сеанс {de_id}");
     }
 }
@@ -400,7 +416,9 @@ const SPEC_SANCTION: &[(&str, &str, &str)] = &[
 
 /// Sanction 7 in any golden text: the header, the card body, the pair table.
 fn sanction_specs(original: &str) -> String {
-    SPEC_SANCTION.iter().fold(original.to_string(), |t, (_, old, new)| t.replace(old, new))
+    SPEC_SANCTION
+        .iter()
+        .fold(original.to_string(), |t, (_, old, new)| t.replace(old, new))
 }
 
 /// Sanction 7 is alive: the old value is in the golden (in the header and body of its
@@ -409,9 +427,18 @@ fn sanction_specs(original: &str) -> String {
 fn spec_sanction_is_current() {
     let g = golden();
     for (de_id, old, new) in SPEC_SANCTION {
-        let card = g["cards"].get(*de_id).expect("стол санкции есть в эталоне").to_string();
-        assert!(card.contains(old), "в эталоне карточки {de_id} нет «{old}» — санкция устарела");
-        let m = DE_META.iter().find(|m| m.id == *de_id).expect("стол в DE_META");
+        let card = g["cards"]
+            .get(*de_id)
+            .expect("стол санкции есть в эталоне")
+            .to_string();
+        assert!(
+            card.contains(old),
+            "в эталоне карточки {de_id} нет «{old}» — санкция устарела"
+        );
+        let m = DE_META
+            .iter()
+            .find(|m| m.id == *de_id)
+            .expect("стол в DE_META");
         assert!(
             m.toolkit == *new || m.compositor == *new || m.terminal == *new,
             "у стола {de_id} в мете нет «{new}»"
@@ -434,7 +461,10 @@ const FM_SANCTION: &[(&str, &str, &str)] = &[("budgie", "Nautilus", "Nemo")];
 fn fm_now(de_id: &str, original: &str) -> String {
     match FM_SANCTION.iter().find(|(id, _, _)| *id == de_id) {
         Some((_, old, new)) => {
-            assert_eq!(original, *old, "санкция файлового менеджера {de_id} не совпала с эталоном");
+            assert_eq!(
+                original, *old,
+                "санкция файлового менеджера {de_id} не совпала с эталоном"
+            );
             new.to_string()
         }
         None => original.to_string(),
@@ -457,11 +487,17 @@ fn sanction_fms(labels: Vec<String>, order: &[&str]) -> Vec<String> {
             continue;
         }
         if text == "📁 Файловый менеджер" {
-            pending = Some(des.next().expect("строк файлового менеджера больше, чем карточек"));
+            pending = Some(
+                des.next()
+                    .expect("строк файлового менеджера больше, чем карточек"),
+            );
         }
         out.push(text);
     }
-    assert!(des.next().is_none(), "у карточки потерялась строка файлового менеджера");
+    assert!(
+        des.next().is_none(),
+        "у карточки потерялась строка файлового менеджера"
+    );
     out
 }
 
@@ -475,7 +511,11 @@ fn sanction_pair_fm(html: &str, a: &str, b: &str) -> String {
                     .strip_suffix("</td></tr>")
                     .and_then(|r| r.split_once("</td><td>"))
                     .expect("строка «Файлы» пары");
-                format!("{HEAD}{}</td><td>{}</td></tr>", fm_now(a, va), fm_now(b, vb))
+                format!(
+                    "{HEAD}{}</td><td>{}</td></tr>",
+                    fm_now(a, va),
+                    fm_now(b, vb)
+                )
             }
             None => row.to_string(),
         })
@@ -488,9 +528,18 @@ fn sanction_pair_fm(html: &str, a: &str, b: &str) -> String {
 fn fm_sanction_is_current() {
     let g = golden();
     for (de_id, old, new) in FM_SANCTION {
-        let card = g["cards"].get(*de_id).expect("стол санкции есть в эталоне").to_string();
-        assert!(card.contains(old), "в эталоне карточки {de_id} нет «{old}» — санкция устарела");
-        let m = DE_META.iter().find(|m| m.id == *de_id).expect("стол в DE_META");
+        let card = g["cards"]
+            .get(*de_id)
+            .expect("стол санкции есть в эталоне")
+            .to_string();
+        assert!(
+            card.contains(old),
+            "в эталоне карточки {de_id} нет «{old}» — санкция устарела"
+        );
+        let m = DE_META
+            .iter()
+            .find(|m| m.id == *de_id)
+            .expect("стол в DE_META");
         assert_eq!(m.file_manager, *new, "файловый менеджер {de_id} в мете");
     }
 }
@@ -506,13 +555,22 @@ fn fm_sanction_is_current() {
 fn sanctioned_divergences(original: &str) -> String {
     let text = sanction_specs(original)
         .replace("📊 Сравнение DE", "📊 Сравнение рабочих столов")
-        .replace("Wayland-native DE от System76", "Wayland-native рабочий стол от System76");
+        .replace(
+            "Wayland-native DE от System76",
+            "Wayland-native рабочий стол от System76",
+        );
     // Sanction 4: ratings in the pair table are icons, as in the legend and
     // the cards; gamepads in the «Gaming» row, stars in the others.
     text.split_inclusive("</tr>")
         .map(|row| {
-            let emoji = if row.contains("<td><b>Гейминг</b></td>") { "🎮" } else { "⭐" };
-            (0..=5u8).fold(row.to_string(), |r, n| r.replace(&legacy_bar5(n), &qc::stars(n, emoji)))
+            let emoji = if row.contains("<td><b>Гейминг</b></td>") {
+                "🎮"
+            } else {
+                "⭐"
+            };
+            (0..=5u8).fold(row.to_string(), |r, n| {
+                r.replace(&legacy_bar5(n), &qc::stars(n, emoji))
+            })
         })
         .collect::<String>()
         // Sanction 5: words as everywhere in Rexon — «Игры», not «Гейминг»;
@@ -524,13 +582,19 @@ fn sanctioned_divergences(original: &str) -> String {
 #[test]
 fn sanctioned_divergences_are_exactly_the_de_word() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
-    assert_eq!(qc::header_title(), sanctioned_divergences("📊 Сравнение DE"));
+    assert_eq!(
+        qc::header_title(),
+        sanctioned_divergences("📊 Сравнение DE")
+    );
     let g = golden();
     let text = g.to_string();
     // The golden is still the original: the sanction is in place, not stale.
     assert_eq!(text.matches("📊 Сравнение DE").count(), 1);
     assert_eq!(text.matches("Wayland-native DE от System76").count(), 3);
-    assert!(text.contains("<td><b>Гейминг</b></td><td>█"), "полоски оригинала в эталоне пары");
+    assert!(
+        text.contains("<td><b>Гейминг</b></td><td>█"),
+        "полоски оригинала в эталоне пары"
+    );
     assert!(!sanctioned_divergences(&text)
         .split(|c: char| !c.is_alphanumeric())
         .any(|w| w == "DE"));
@@ -581,7 +645,11 @@ fn window_texts_match_python() {
     let tree = g["window_tree"].as_array().expect("window_tree");
     let py: Vec<String> = tree
         .iter()
-        .filter_map(|e| e.get("text").and_then(|t| t.as_str()).map(sanctioned_divergences))
+        .filter_map(|e| {
+            e.get("text")
+                .and_then(|t| t.as_str())
+                .map(sanctioned_divergences)
+        })
         .collect();
     let order: Vec<&str> = order.iter().map(String::as_str).collect();
     let py = sanction_sessions(py, &order);
@@ -674,12 +742,17 @@ fn wayland_wip_is_not_green() {
 fn hover_and_track_follow_theme() {
     let light = qc::card_header_qss(false);
     let dark = qc::card_header_qss(true);
-    assert!(light.contains("rgba(0,0,0,0.04)"), "светлая тема как раньше");
+    assert!(
+        light.contains("rgba(0,0,0,0.04)"),
+        "светлая тема как раньше"
+    );
     assert!(dark.contains("rgba(255,255,255,0.06)"), "тёмная — светлее");
     assert_ne!(light, dark);
 
     assert!(qc::ram_bar(300, false).qss.contains("rgba(0,0,0,0.1)"));
-    assert!(qc::ram_bar(300, true).qss.contains("rgba(255,255,255,0.10)"));
+    assert!(qc::ram_bar(300, true)
+        .qss
+        .contains("rgba(255,255,255,0.10)"));
     // the fill colour does NOT depend on the theme — it carries meaning
     assert_eq!(qc::ram_bar(300, false).color, qc::ram_bar(300, true).color);
 }
@@ -705,7 +778,11 @@ fn rec_rows_mark_installed_and_offer_install() {
     let rows = qc::rec_rows(&["kde".to_string()]);
     assert_eq!(rows.len(), qc::RECOMMENDATIONS.len());
     for row in &rows {
-        let want = if row.de_id == "kde" { "badge" } else { "install" };
+        let want = if row.de_id == "kde" {
+            "badge"
+        } else {
+            "install"
+        };
         assert_eq!(row.mark, want, "отметка строки «{}»", row.label);
     }
     let kde = rows.iter().find(|r| r.de_id == "kde").unwrap();
@@ -718,7 +795,10 @@ fn rec_rows_mark_installed_and_offer_install() {
 /// and it would be noticed not at build time but by the buyer's eyes.
 #[test]
 fn widget_qss_and_qml_colors_agree() {
-    assert_eq!(qc::REC_BADGE_QSS, format!("color: {};", qc::REC_BADGE_COLOR));
+    assert_eq!(
+        qc::REC_BADGE_QSS,
+        format!("color: {};", qc::REC_BADGE_COLOR)
+    );
     for m in rexon_core::system::DE_META {
         for value in [
             m.toolkit,
@@ -736,7 +816,13 @@ fn widget_qss_and_qml_colors_agree() {
         }
         // Card lines carry colour and style as one decision.
         for row in qc::specs(m.id) {
-            assert_eq!(row.qss, qc::color_qss(row.color), "{} / {}", m.id, row.label);
+            assert_eq!(
+                row.qss,
+                qc::color_qss(row.color),
+                "{} / {}",
+                m.id,
+                row.label
+            );
         }
     }
 
@@ -763,7 +849,9 @@ fn widget_qss_and_qml_colors_agree() {
         .skip(1)
         .map(|t| t.split(';').next().expect("подложка кнопки без «;»"));
     let plain = backgrounds.next().expect("в QSS кнопки нет подложки");
-    let hover = backgrounds.next().expect("в QSS кнопки нет подложки под курсором");
+    let hover = backgrounds
+        .next()
+        .expect("в QSS кнопки нет подложки под курсором");
     assert_eq!(rgba_css_to_argb_hex(plain), qc::INSTALL_BUTTON_COLOR);
     assert_eq!(rgba_css_to_argb_hex(hover), qc::INSTALL_BUTTON_HOVER_COLOR);
     assert!(
@@ -774,10 +862,7 @@ fn widget_qss_and_qml_colors_agree() {
 
 /// `rgba(r,g,b,a)` from QSS → `#AARRGGBB`, as the same colour is written in QML.
 fn rgba_css_to_argb_hex(css: &str) -> String {
-    let inner = css
-        .trim()
-        .trim_start_matches("rgba(")
-        .trim_end_matches(')');
+    let inner = css.trim().trim_start_matches("rgba(").trim_end_matches(')');
     let parts: Vec<&str> = inner.split(',').map(str::trim).collect();
     assert_eq!(parts.len(), 4, "не rgba(): {css}");
     let r: u8 = parts[0].parse().expect("красный");
@@ -843,7 +928,10 @@ fn install_and_switch_texts_are_intact() {
 /// are compared with the former literals word for word (taken from HEAD on 28.09);
 /// the rest is guarded by the golden checks above, which run on `po/ru.po`.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn russian_catalog_keeps_old_texts() {
     let _lang = i18n_pin::ru();
     assert_eq!(qc::window_title(), "Rexon — Сравнение рабочих столов");
@@ -868,7 +956,8 @@ Rexon сохранит копию настроек текущего рабоче
 }
 
 fn cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// All texts of the tab for all desktops — as the buyer sees them.
@@ -940,7 +1029,11 @@ fn english_phrases_read_naturally() {
     let cpu = body.specs.last().unwrap();
     assert_eq!(cpu.label, "⚡ CPU load");
     assert_eq!(cpu.value, "Low");
-    assert_eq!(cpu.color, qc::GOOD_COLOR, "низкая нагрузка по-английски тоже зелёная");
+    assert_eq!(
+        cpu.color,
+        qc::GOOD_COLOR,
+        "низкая нагрузка по-английски тоже зелёная"
+    );
     let gnome = qc::specs("gnome");
     assert_eq!(gnome.last().unwrap().color, qc::BAD_COLOR);
     let lxqt = qc::specs("lxqt");
@@ -954,15 +1047,23 @@ fn english_phrases_read_naturally() {
     let v = qc::pair_view("xfce", "kde", false, false).unwrap();
     assert_eq!(v.buttons[0].text, "📦 Install XFCE");
     assert!(v.html.contains("<th align='left'>Feature</th>"));
-    assert!(v.html.contains("<td><b>CPU load</b></td><td>Low</td><td>Medium</td>"));
+    assert!(v
+        .html
+        .contains("<td><b>CPU load</b></td><td>Low</td><td>Medium</td>"));
 }
 
 /// The load colour is the same in any language: the feature decides, not the label.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn cpu_color_does_not_depend_on_language() {
     let colors = |_: ()| -> Vec<&'static str> {
-        DE_META.iter().map(|m| qc::specs(m.id).last().unwrap().color).collect()
+        DE_META
+            .iter()
+            .map(|m| qc::specs(m.id).last().unwrap().color)
+            .collect()
     };
     let en = {
         let _lang = i18n_pin::en();

@@ -180,7 +180,10 @@ fn read_log(path: &Path) -> Vec<String> {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn live_completeness_on_fake_pkexec_and_pacman() {
     // The golden values are the original's Russian texts: checked through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -189,10 +192,8 @@ fn live_completeness_on_fake_pkexec_and_pacman() {
         return;
     }
 
-    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
-        "completeness_stand_{}",
-        std::process::id()
-    ));
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("completeness_stand_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let bin = root.join("bin");
     let home = root.join("home");
@@ -233,7 +234,10 @@ fn live_completeness_on_fake_pkexec_and_pacman() {
     let path = format!("{}:/usr/bin:/bin", bin.display());
     set_env("PATH", &path);
     set_env("HOME", &home.display().to_string());
-    set_env("XDG_CONFIG_HOME", &home.join(".config").display().to_string());
+    set_env(
+        "XDG_CONFIG_HOME",
+        &home.join(".config").display().to_string(),
+    );
     set_env("XDG_CURRENT_DESKTOP", "COSMIC");
     set_env("LANG", "ru_RU.UTF-8");
 
@@ -261,7 +265,12 @@ fn live_completeness_on_fake_pkexec_and_pacman() {
     let denied = dx::complete_de_with(&io, sink, dx::CancelToken::new(), &survey.fixes);
     assert!(!denied.outcome.ok, "{denied:?}");
     assert_eq!(denied.outcome.message, dx::completeness_denied_message());
-    assert_eq!(read_log(&pkexec_log).len(), 1, "{:?}", read_log(&pkexec_log));
+    assert_eq!(
+        read_log(&pkexec_log).len(),
+        1,
+        "{:?}",
+        read_log(&pkexec_log)
+    );
 
     // ── Step 3: password accepted — everything completed ───────────────
     std::fs::write(&pkexec_log, "").unwrap();
@@ -284,7 +293,10 @@ fn live_completeness_on_fake_pkexec_and_pacman() {
         .collect();
     assert_eq!(
         steps,
-        ["📦 Устанавливаю: cosmic-wallpapers", "📦 Устанавливаю: cosmic-icon-theme"]
+        [
+            "📦 Устанавливаю: cosmic-wallpapers",
+            "📦 Устанавливаю: cosmic-icon-theme"
+        ]
     );
 
     // ── Step 4: the stand does not read the system lock ────────────────
@@ -293,7 +305,10 @@ fn live_completeness_on_fake_pkexec_and_pacman() {
     // and never asked the FS about the system one.
     let system_locks = plan::lock_paths(PkgFamily::Arch);
     let asked = io.exists_calls.lock().unwrap().clone();
-    assert!(asked.contains(&lock_str), "замок стенда не проверялся: {asked:?}");
+    assert!(
+        asked.contains(&lock_str),
+        "замок стенда не проверялся: {asked:?}"
+    );
     for path in &asked {
         assert!(
             !system_locks.contains(&path.as_str()),
@@ -331,13 +346,24 @@ fn live_completeness_on_fake_pkexec_and_pacman() {
         "починка не дождалась замка: {:?}",
         started.elapsed()
     );
-    let stages: Vec<String> = rec.events.lock().unwrap().iter().map(|(s, _)| s.clone()).collect();
+    let stages: Vec<String> = rec
+        .events
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(s, _)| s.clone())
+        .collect();
     assert!(
         stages.iter().any(|s| s == plan::PKG_LOCK_WAIT_STAGE),
         "человеку не сказали про ожидание замка: {stages:?}"
     );
     // Having got the lock, both repairs went through.
-    assert_eq!(read_log(&pkexec_log).len(), 2, "{:?}", read_log(&pkexec_log));
+    assert_eq!(
+        read_log(&pkexec_log).len(),
+        2,
+        "{:?}",
+        read_log(&pkexec_log)
+    );
 
     let _ = std::fs::remove_dir_all(&root);
 }

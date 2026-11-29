@@ -270,7 +270,9 @@ impl qobject::AxonActions {
     fn texts(&self) -> QString {
         use rexon_core::i18n::tr;
         let pairs = |list: Vec<(&str, String)>| -> Vec<Value> {
-            list.into_iter().map(|(key, label)| json!({"key": key, "label": label})).collect()
+            list.into_iter()
+                .map(|(key, label)| json!({"key": key, "label": label}))
+                .collect()
         };
         QString::from(
             &json!({
@@ -412,14 +414,24 @@ impl qobject::AxonActions {
             // the cache.
             let status = match ap::prepare_for_apply(&w, Some(extractor.as_ref()), &env) {
                 Ok(ready) => {
-                    rexon_core::log_info!("axon", "wallpaper {} ready: {}", w.id, ready.path.display());
+                    rexon_core::log_info!(
+                        "axon",
+                        "wallpaper {} ready: {}",
+                        w.id,
+                        ready.path.display()
+                    );
                     let path = ready.path.to_string_lossy().into_owned();
                     // The same core door as "Apply" of a wallpaper set: one executor per
                     // process, and it decides the output for the environment.
                     wallpaper_exec::run_in_slot(
                         &wallpaper_exec::live_slot(),
                         move |exec: &mut wallpaper_exec::WallpaperExec<wallpaper_exec::LiveSys>| {
-                            let res = exec.apply_with_audio(&path, ready.format, &ready.name, ready.audio);
+                            let res = exec.apply_with_audio(
+                                &path,
+                                ready.format,
+                                &ready.name,
+                                ready.audio,
+                            );
                             qs::wallpaper_done_warned(res.ok, &res.message, res.warning.as_deref())
                         },
                     )
@@ -432,10 +444,17 @@ impl qobject::AxonActions {
     }
 
     fn open_location(&self, id: &QString) -> bool {
-        let Some(dir) = self.rust().lib.get(&id.to_string()).and_then(|w| w.resource_dir.clone()) else {
+        let Some(dir) = self
+            .rust()
+            .lib
+            .get(&id.to_string())
+            .and_then(|w| w.resource_dir.clone())
+        else {
             return false;
         };
-        crate::extensions_actions::qobject::open_folder_url(&QString::from(&dir.to_string_lossy().into_owned()))
+        crate::extensions_actions::qobject::open_folder_url(&QString::from(
+            &dir.to_string_lossy().into_owned(),
+        ))
     }
 
     fn open_folder(&self, path: &QString) -> bool {
@@ -462,7 +481,9 @@ impl qobject::AxonActions {
     fn add_folder(mut self: Pin<&mut Self>, url: &QString) -> QString {
         let raw = url.to_string();
         let path = std::path::PathBuf::from(rexon_core::local_install::file_url_to_path(&raw));
-        let answer = |ok: bool, message: String| QString::from(&json!({"ok": ok, "message": message}).to_string());
+        let answer = |ok: bool, message: String| {
+            QString::from(&json!({"ok": ok, "message": message}).to_string())
+        };
         let dir = match ax::check_source_dir(&path) {
             Ok(d) => d,
             Err(why) => return answer(false, why),
@@ -476,7 +497,11 @@ impl qobject::AxonActions {
             Err(e) => Err(e.to_string()),
         };
         if let Err(e) = saved {
-            rexon_core::log_warn!("axon", "folder {} not saved in the settings: {e}", dir.display());
+            rexon_core::log_warn!(
+                "axon",
+                "folder {} not saved in the settings: {e}",
+                dir.display()
+            );
         }
         // A new folder — prepare its wallpapers in advance too (when off, the
         // thread exits at once).
@@ -495,7 +520,11 @@ impl qobject::AxonActions {
         } else {
             ap::status_text(counts, running)
         };
-        let dirs: Vec<String> = lib.source_dirs.iter().map(|d| d.to_string_lossy().into_owned()).collect();
+        let dirs: Vec<String> = lib
+            .source_dirs
+            .iter()
+            .map(|d| d.to_string_lossy().into_owned())
+            .collect();
         QString::from(
             &json!({"line": line, "running": running, "enabled": ap::enabled(&settings), "dirs": dirs}).to_string(),
         )

@@ -69,6 +69,10 @@ the core (`SystemIo` and friends) instead.
 - Before opening a pull request: `cargo test-core-isolated` passes, the window
   builds with `cargo build-app`, and for interface strings
   `scripts/i18n-update.sh --check` passes.
+- Rust code is formatted with `cargo fmt` (run it in `rust/`, without `--all`:
+  `--all` would also reformat the vendored translation engine). CI checks it with
+  `cargo fmt --check`. If your branch started before the formatting commit, run
+  `cargo fmt` once on your branch and push the result.
 - Changes to the privileged helpers (`rust/rexon-core/src/privilege/`,
   `system_plan.rs`, `installer.rs`) get extra review: describe what the helper is
   now allowed to do that it could not do before.

@@ -71,26 +71,40 @@ fn type_classification() {
 /// the expectations in the body do not change because of this.
 #[test]
 fn install_paths() {
-    let saved: Vec<(&str, Option<String>)> =
-        ["HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"]
-            .iter()
-            .map(|k| (*k, std::env::var(k).ok()))
-            .collect();
+    let saved: Vec<(&str, Option<String>)> = [
+        "HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+        "XDG_CACHE_HOME",
+        "XDG_STATE_HOME",
+    ]
+    .iter()
+    .map(|k| (*k, std::env::var(k).ok()))
+    .collect();
     std::env::set_var("HOME", "/home/tester");
     std::env::set_var("XDG_CONFIG_HOME", "/home/tester/.config");
     std::env::set_var("XDG_DATA_HOME", "/home/tester/.local/share");
     std::env::set_var("XDG_CACHE_HOME", "/home/tester/.cache");
     std::env::set_var("XDG_STATE_HOME", "/home/tester/.local/state");
     assert_eq!(
-        constants::install_path("theme-gtk").unwrap().to_str().unwrap(),
+        constants::install_path("theme-gtk")
+            .unwrap()
+            .to_str()
+            .unwrap(),
         "/home/tester/.themes"
     );
     assert_eq!(
-        constants::install_path("theme-kvantum").unwrap().to_str().unwrap(),
+        constants::install_path("theme-kvantum")
+            .unwrap()
+            .to_str()
+            .unwrap(),
         "/home/tester/.config/Kvantum"
     );
     assert_eq!(
-        constants::install_path("font-pack").unwrap().to_str().unwrap(),
+        constants::install_path("font-pack")
+            .unwrap()
+            .to_str()
+            .unwrap(),
         "/home/tester/.local/share/fonts"
     );
     // wallpaper-pack and script types are not in INSTALL_PATHS.
@@ -101,11 +115,17 @@ fn install_paths() {
     std::env::set_var("XDG_CONFIG_HOME", "/run/cfg");
     std::env::set_var("XDG_DATA_HOME", "/run/data");
     assert_eq!(
-        constants::install_path("theme-kvantum").unwrap().to_str().unwrap(),
+        constants::install_path("theme-kvantum")
+            .unwrap()
+            .to_str()
+            .unwrap(),
         "/run/cfg/Kvantum"
     );
     assert_eq!(
-        constants::install_path("font-pack").unwrap().to_str().unwrap(),
+        constants::install_path("font-pack")
+            .unwrap()
+            .to_str()
+            .unwrap(),
         "/run/data/fonts"
     );
 
@@ -119,17 +139,26 @@ fn install_paths() {
 
 /// Labels, icons, KDE commands, gradients.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn labels_icons_commands() {
     // Captions are English `msgid`s; the Russian in `po/ru.po` is word for word the old one.
     {
         let _lang = i18n_pin::ru();
-        assert_eq!(constants::type_label("theme-gtk").as_deref(), Some("Тема GTK"));
+        assert_eq!(
+            constants::type_label("theme-gtk").as_deref(),
+            Some("Тема GTK")
+        );
         assert_eq!(constants::type_label("plugin").as_deref(), Some("Плагин"));
     }
     {
         let _lang = i18n_pin::en();
-        assert_eq!(constants::type_label("theme-gtk").as_deref(), Some("GTK Theme"));
+        assert_eq!(
+            constants::type_label("theme-gtk").as_deref(),
+            Some("GTK Theme")
+        );
         assert_eq!(constants::type_label("plugin").as_deref(), Some("Plugin"));
     }
     assert_eq!(constants::type_label("nope"), None);
@@ -150,7 +179,10 @@ fn labels_icons_commands() {
 
 /// Wallpaper formats and supported file extensions.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn wallpaper_and_file_formats() {
     {
         let _lang = i18n_pin::ru();

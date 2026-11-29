@@ -64,8 +64,10 @@ const WF_SWEET: &str = "[]";
 const WF_IX: &str = include_str!("golden/aur_trust_gh_workflows_ixnewton_quicklaunch.json");
 const COMMIT_IX: &str = include_str!("golden/aur_trust_gh_commit_ixnewton_quicklaunch.json");
 const IX_SHA: &str = "847cb698aecd8ec90cc84534e6aad3f1cec5aee5";
-const WF_IX_REMOVED: &str = include_str!("golden/aur_trust_gh_workflows_ixnewton_quicklaunch_removed.json");
-const COMMIT_IX_REMOVAL: &str = include_str!("golden/aur_trust_gh_commit_ixnewton_quicklaunch_removal.json");
+const WF_IX_REMOVED: &str =
+    include_str!("golden/aur_trust_gh_workflows_ixnewton_quicklaunch_removed.json");
+const COMMIT_IX_REMOVAL: &str =
+    include_str!("golden/aur_trust_gh_commit_ixnewton_quicklaunch_removal.json");
 const IX_REMOVAL_SHA: &str = "4eb5620b007322749b7a50c42514a710a109f03c";
 const IX_REPO: &str = "ixnewton/org.kde.plasma.quicklaunch";
 const PAGE_YAY: &str = include_str!("golden/aur_trust_pkg_yay-bin.html");
@@ -146,7 +148,9 @@ impl FakeNet {
 }
 
 fn offline() -> NetError {
-    NetError::Transport { detail: "<urlopen error offline>".into() }
+    NetError::Transport {
+        detail: "<urlopen error offline>".into(),
+    }
 }
 
 impl NetIo for FakeNet {
@@ -193,7 +197,10 @@ fn yay_nets() -> (FakeNet, FakeNet) {
         .ok(&srcinfo_url("yay-bin"), SRC_YAY);
     let gh = FakeNet::default()
         .ok(&github_repo_url("Jguer/yay"), GH_YAY)
-        .ok(&github_workflows_url("Jguer/yay", now() - WORKFLOW_SECS), WF_YAY);
+        .ok(
+            &github_workflows_url("Jguer/yay", now() - WORKFLOW_SECS),
+            WF_YAY,
+        );
     (aur, gh)
 }
 
@@ -205,7 +212,10 @@ fn sweet_nets() -> (FakeNet, FakeNet) {
         .ok(&srcinfo_url("sweet-kvantum-git"), SRC_SWEET);
     let gh = FakeNet::default()
         .ok(&github_repo_url("Gigas002/Sweet-kde"), GH_SWEET)
-        .ok(&github_workflows_url("Gigas002/Sweet-kde", now() - WORKFLOW_SECS), WF_SWEET);
+        .ok(
+            &github_workflows_url("Gigas002/Sweet-kde", now() - WORKFLOW_SECS),
+            WF_SWEET,
+        );
     (aur, gh)
 }
 
@@ -229,8 +239,14 @@ fn ql_removed_nets() -> (FakeNet, FakeNet) {
     let (aur, _) = ql_nets();
     let gh = FakeNet::default()
         .ok(&github_repo_url(IX_REPO), GH_IX)
-        .ok(&github_workflows_url(IX_REPO, now() - WORKFLOW_SECS), WF_IX_REMOVED)
-        .ok(&github_commit_url(IX_REPO, IX_REMOVAL_SHA), COMMIT_IX_REMOVAL)
+        .ok(
+            &github_workflows_url(IX_REPO, now() - WORKFLOW_SECS),
+            WF_IX_REMOVED,
+        )
+        .ok(
+            &github_commit_url(IX_REPO, IX_REMOVAL_SHA),
+            COMMIT_IX_REMOVAL,
+        )
         .ok(&github_commit_url(IX_REPO, IX_SHA), COMMIT_IX);
     (aur, gh)
 }
@@ -253,17 +269,28 @@ fn ql_listing_nets(listing: Result<&str, NetError>) -> (FakeNet, FakeNet) {
 
 fn ql_signals(facts: TrustFacts) -> Vec<Signal> {
     let info = parse_info(&json(QL_INFO), "plasma6-applet-quicklaunch").unwrap();
-    let entry = CacheEntry { facts: Some(facts), maintainers: Vec::new() };
+    let entry = CacheEntry {
+        facts: Some(facts),
+        maintainers: Vec::new(),
+    };
     signals(&RpcView::from(&info), Some(&entry), now())
 }
 
-fn collect(info_json: &str, name: &str, nets: (FakeNet, FakeNet)) -> (TrustFacts, FakeNet, FakeNet, usize) {
+fn collect(
+    info_json: &str,
+    name: &str,
+    nets: (FakeNet, FakeNet),
+) -> (TrustFacts, FakeNet, FakeNet, usize) {
     let info = parse_info(&json(info_json), name).unwrap();
     let (mut aur, mut gh) = nets;
     let mut pauses = 0usize;
     let mut pause = || pauses += 1;
     let facts = {
-        let mut f = Fetchers { aur: &mut aur, github: &mut gh, pause: &mut pause };
+        let mut f = Fetchers {
+            aur: &mut aur,
+            github: &mut gh,
+            pause: &mut pause,
+        };
         collect_facts(&mut f, &info, now())
     };
     (facts, aur, gh, pauses)
@@ -283,7 +310,10 @@ fn time_parsing_handles_both_forms_and_zones() {
         parse_time("2026-10-08 22:08:55 +0200")
     );
     assert_eq!(parse_time("2026-06-19 21:25:48 +0000"), Some(1_781_904_348));
-    assert_eq!(iso_utc(parse_time("2026-10-08T20:08:55Z").unwrap()), "2026-10-08T20:08:55Z");
+    assert_eq!(
+        iso_utc(parse_time("2026-10-08T20:08:55Z").unwrap()),
+        "2026-10-08T20:08:55Z"
+    );
     assert_eq!(parse_time("вчера"), None);
     assert_eq!(parse_time("2024-02-29"), Some(1_709_164_800));
 }
@@ -295,7 +325,10 @@ fn cgit_log_yay_same_people_no_newcomer() {
     let log = parse_cgit_log(LOG_YAY).unwrap();
     assert_eq!(log.len(), 50);
     assert_eq!(log[0].author, "Jo Garnier");
-    assert_eq!(log[0].date, parse_time("2026-06-19 21:25:48 +0000").unwrap());
+    assert_eq!(
+        log[0].date,
+        parse_time("2026-06-19 21:25:48 +0000").unwrap()
+    );
     assert_eq!(new_author(&log, now()), None);
 }
 
@@ -313,7 +346,10 @@ fn cgit_log_sweet_changed_hands() {
 
 #[test]
 fn cgit_log_blocked_page_is_none() {
-    assert_eq!(parse_cgit_log("<html><title>Making sure you're not a bot!</title></html>"), None);
+    assert_eq!(
+        parse_cgit_log("<html><title>Making sure you're not a bot!</title></html>"),
+        None
+    );
     // A package of one fresh commit — nothing to judge.
     let log = parse_cgit_log(QL_LOG).unwrap();
     assert_eq!(log.len(), 2);
@@ -328,10 +364,16 @@ fn srcinfo_yay_release_files_with_checksums() {
     assert_eq!(s.pkgbase, "yay-bin");
     assert_eq!(s.url, "https://github.com/Jguer/yay");
     assert_eq!(s.sources.len(), 3);
-    assert!(s.sources.iter().all(|x| x.verified && x.vcs.is_empty() && x.remote()));
+    assert!(s
+        .sources
+        .iter()
+        .all(|x| x.verified && x.vcs.is_empty() && x.remote()));
     assert!(unverified_sources(&s).is_empty());
     assert!(branch_sources(&s).is_empty());
-    assert_eq!(github_repos(Some(&s), "https://github.com/Jguer/yay"), vec!["Jguer/yay"]);
+    assert_eq!(
+        github_repos(Some(&s), "https://github.com/Jguer/yay"),
+        vec!["Jguer/yay"]
+    );
 }
 
 #[test]
@@ -360,7 +402,10 @@ fn srcinfo_unpinned_sources_of_release_package() {
         "pkgbase = foo\n\tsource = git+https://example.org/foo.git#branch=main\n\tsource = git+https://example.org/bar.git#commit=abc\n\tsource = local.patch\n\tsha256sums = SKIP\n\tsha256sums = SKIP\n\tsha256sums = SKIP\n",
     )
     .unwrap();
-    assert_eq!(branch_sources(&branchy), vec!["git+https://example.org/foo.git#branch=main"]);
+    assert_eq!(
+        branch_sources(&branchy),
+        vec!["git+https://example.org/foo.git#branch=main"]
+    );
     // A file next to the PKGBUILD lies in AUR's own git — no checksum is no problem.
     assert!(unverified_sources(&branchy).is_empty());
     // A per-architecture checksum counts for its own architecture.
@@ -374,14 +419,26 @@ fn srcinfo_unpinned_sources_of_release_package() {
 
 #[test]
 fn github_repo_from_various_addresses() {
-    assert_eq!(github_repo_of("https://github.com/Jguer/yay").as_deref(), Some("Jguer/yay"));
+    assert_eq!(
+        github_repo_of("https://github.com/Jguer/yay").as_deref(),
+        Some("Jguer/yay")
+    );
     assert_eq!(
         github_repo_of("https://github.com/a/b/releases/download/v1/x.tar.gz").as_deref(),
         Some("a/b")
     );
-    assert_eq!(github_repo_of("https://github.com/a/b.git").as_deref(), Some("a/b"));
-    assert_eq!(github_repo_of("https://raw.githubusercontent.com/a/b/main/x").as_deref(), Some("a/b"));
-    assert_eq!(github_repo_of("https://codeload.github.com/a/b/tar.gz/v1").as_deref(), Some("a/b"));
+    assert_eq!(
+        github_repo_of("https://github.com/a/b.git").as_deref(),
+        Some("a/b")
+    );
+    assert_eq!(
+        github_repo_of("https://raw.githubusercontent.com/a/b/main/x").as_deref(),
+        Some("a/b")
+    );
+    assert_eq!(
+        github_repo_of("https://codeload.github.com/a/b/tar.gz/v1").as_deref(),
+        Some("a/b")
+    );
     assert_eq!(github_repo_of("https://gitlab.com/a/b"), None);
     assert_eq!(github_repo_of("https://github.com/a"), None);
     // Case-insensitive repeat and the limit.
@@ -389,7 +446,10 @@ fn github_repo_from_various_addresses() {
         "pkgbase = x\n\tsource = https://github.com/A/B/archive/1.tar.gz\n\tsource = https://github.com/c/d/archive/1.tar.gz\n\tsource = https://github.com/e/f/archive/1.tar.gz\n",
     )
     .unwrap();
-    assert_eq!(github_repos(Some(&s), "https://github.com/a/b"), vec!["A/B", "c/d"]);
+    assert_eq!(
+        github_repos(Some(&s), "https://github.com/a/b"),
+        vec!["A/B", "c/d"]
+    );
 }
 
 // ── GitHub ───────────────────────────────────────────────────────────────
@@ -417,16 +477,25 @@ fn workflow_commits_skip_bots_and_old() {
     assert_eq!(ix.len(), 1);
     assert_eq!(ix[0].author, "ixnewton");
     assert_eq!(ix[0].message, "Add security audit workflow");
-    assert_eq!(parse_added_workflows(&json(COMMIT_IX)), vec![".github/workflows/security-audit.yml"]);
+    assert_eq!(
+        parse_added_workflows(&json(COMMIT_IX)),
+        vec![".github/workflows/security-audit.yml"]
+    );
 }
 
 #[test]
 fn maintainer_packages_count_and_first() {
-    assert_eq!(parse_maintainer_packages(&json(MAINT_JGUER)).map(|p| p.0), Some(6));
+    assert_eq!(
+        parse_maintainer_packages(&json(MAINT_JGUER)).map(|p| p.0),
+        Some(6)
+    );
     let (n, first) = parse_maintainer_packages(&json(MAINT_GIGAS)).unwrap();
     assert_eq!(n, 33);
     assert_eq!(first, 1_363_097_489);
-    assert_eq!(parse_maintainer_packages(&json(r#"{"type":"error","error":"x"}"#)), None);
+    assert_eq!(
+        parse_maintainer_packages(&json(r#"{"type":"error","error":"x"}"#)),
+        None
+    );
 }
 
 // ── Whole: three packages ────────────────────────────────────────────────
@@ -445,10 +514,16 @@ fn reliable_package_has_no_signs() {
     // Uploaded by the maintainer themselves — the Arch staff list is not needed.
     assert!(facts.page_checked && !facts.staff_packager);
     assert_eq!(facts.last_packager, "jguer");
-    assert!(aur.asked.iter().all(|u| !u.contains("archlinux.org/people")));
+    assert!(aur
+        .asked
+        .iter()
+        .all(|u| !u.contains("archlinux.org/people")));
     assert_eq!(gh.asked.len(), 2);
     let info = parse_info(&json(INFO), "yay-bin").unwrap();
-    let entry = CacheEntry { facts: Some(facts), maintainers: Vec::new() };
+    let entry = CacheEntry {
+        facts: Some(facts),
+        maintainers: Vec::new(),
+    };
     let s = signals(&RpcView::from(&info), Some(&entry), now());
     assert!(s.is_empty(), "{:?}", keys(&s));
     assert_eq!(level(&s), None);
@@ -461,7 +536,10 @@ fn fork_that_changed_hands_is_yellow() {
     let (facts, _, _, _) = collect(INFO, "sweet-kvantum-git", sweet_nets());
     assert!(!facts.partial);
     let info = parse_info(&json(INFO), "sweet-kvantum-git").unwrap();
-    let entry = CacheEntry { facts: Some(facts), maintainers: Vec::new() };
+    let entry = CacheEntry {
+        facts: Some(facts),
+        maintainers: Vec::new(),
+    };
     let s = signals(&RpcView::from(&info), Some(&entry), now());
     assert_eq!(keys(&s), vec!["new_author", "fork", "few_votes"]);
     assert_eq!(level(&s), Some(Level::Warn));
@@ -474,12 +552,22 @@ fn fork_that_changed_hands_is_yellow() {
 fn attack_pattern_is_red() {
     let (facts, _, gh, _) = collect(QL_INFO, "plasma6-applet-quicklaunch", ql_nets());
     assert!(!facts.partial, "{facts:?}");
-    assert_eq!(gh.asked.len(), 4, "паспорт, правки сценариев, одна правка подробно, каталог сценариев");
+    assert_eq!(
+        gh.asked.len(),
+        4,
+        "паспорт, правки сценариев, одна правка подробно, каталог сценариев"
+    );
     assert_eq!(gh.asked[3], "https://api.github.com/repos/ixnewton/org.kde.plasma.quicklaunch/contents/.github/workflows?ref=main");
     assert!(facts.github[0].workflow_changes[0].gone.is_empty());
-    assert_eq!(facts.github[0].workflow_changes[0].added, vec![".github/workflows/security-audit.yml"]);
+    assert_eq!(
+        facts.github[0].workflow_changes[0].added,
+        vec![".github/workflows/security-audit.yml"]
+    );
     let info = parse_info(&json(QL_INFO), "plasma6-applet-quicklaunch").unwrap();
-    let entry = CacheEntry { facts: Some(facts), maintainers: Vec::new() };
+    let entry = CacheEntry {
+        facts: Some(facts),
+        maintainers: Vec::new(),
+    };
     let s = signals(&RpcView::from(&info), Some(&entry), now());
     assert_eq!(s[0].key, "workflow_added");
     assert_eq!(s[0].level, Level::Danger);
@@ -499,12 +587,25 @@ fn added_then_removed_workflow_is_yellow() {
     assert_eq!(gh.asked.len(), 4, "{:?}", gh.asked);
     assert!(gh.asked.iter().all(|u| !u.contains("/contents/")));
     let changes = &facts.github[0].workflow_changes;
-    assert_eq!(changes[0].removed, vec![".github/workflows/security-audit.yml"]);
-    assert_eq!(changes[1].gone, vec![".github/workflows/security-audit.yml"]);
+    assert_eq!(
+        changes[0].removed,
+        vec![".github/workflows/security-audit.yml"]
+    );
+    assert_eq!(
+        changes[1].gone,
+        vec![".github/workflows/security-audit.yml"]
+    );
     let s = ql_signals(facts);
-    let wf = s.iter().find(|x| x.key == "workflow_added_removed").unwrap();
+    let wf = s
+        .iter()
+        .find(|x| x.key == "workflow_added_removed")
+        .unwrap();
     assert_eq!(wf.level, Level::Warn);
-    assert!(wf.text.contains("security-audit.yml") && wf.text.contains("2026-10-08"), "{}", wf.text);
+    assert!(
+        wf.text.contains("security-audit.yml") && wf.text.contains("2026-10-08"),
+        "{}",
+        wf.text
+    );
     assert!(!wf.why.is_empty());
     assert!(!keys(&s).contains(&"workflow_added") && !keys(&s).contains(&"workflow_changed"));
     // There is a new maintainer, but the combination does not raise it to red.
@@ -517,8 +618,15 @@ fn added_then_removed_workflow_is_yellow() {
 fn workflow_gone_from_current_version_is_yellow() {
     // The removal commit did not get into the sample, but the workflows directory in `main`
     // no longer exists (the live response of the evening of 09.10 — 404).
-    let nf = NetError::Status { code: 404, reason: "Not Found".into() };
-    let (facts, _, gh, _) = collect(QL_INFO, "plasma6-applet-quicklaunch", ql_listing_nets(Err(nf)));
+    let nf = NetError::Status {
+        code: 404,
+        reason: "Not Found".into(),
+    };
+    let (facts, _, gh, _) = collect(
+        QL_INFO,
+        "plasma6-applet-quicklaunch",
+        ql_listing_nets(Err(nf)),
+    );
     assert!(!facts.partial);
     assert_eq!(gh.asked.len(), 4);
     let s = ql_signals(facts);
@@ -526,15 +634,26 @@ fn workflow_gone_from_current_version_is_yellow() {
     assert_eq!(level(&s), Some(Level::Warn));
     // The directory exists, but the file is not in it — removed too.
     let other = r#"[{"name":"build.yml","path":".github/workflows/build.yml","type":"file"}]"#;
-    let (facts, _, _, _) = collect(QL_INFO, "plasma6-applet-quicklaunch", ql_listing_nets(Ok(other)));
+    let (facts, _, _, _) = collect(
+        QL_INFO,
+        "plasma6-applet-quicklaunch",
+        ql_listing_nets(Ok(other)),
+    );
     assert_eq!(level(&ql_signals(facts)), Some(Level::Warn));
 }
 
 #[test]
 fn unverified_presence_stays_red() {
-    let limit = NetError::Status { code: 403, reason: "rate limit exceeded".into() };
+    let limit = NetError::Status {
+        code: 403,
+        reason: "rate limit exceeded".into(),
+    };
     for e in [offline(), limit] {
-        let (facts, _, _, _) = collect(QL_INFO, "plasma6-applet-quicklaunch", ql_listing_nets(Err(e)));
+        let (facts, _, _, _) = collect(
+            QL_INFO,
+            "plasma6-applet-quicklaunch",
+            ql_listing_nets(Err(e)),
+        );
         assert!(facts.partial);
         assert!(facts.github[0].workflow_changes[0].gone.is_empty());
         let s = ql_signals(facts);
@@ -542,11 +661,17 @@ fn unverified_presence_stays_red() {
         assert_eq!(level(&s), Some(Level::Danger));
     }
     // The limit on expanding the removal commit: nothing is known about the file.
-    let limit = NetError::Status { code: 429, reason: "Too Many Requests".into() };
+    let limit = NetError::Status {
+        code: 429,
+        reason: "Too Many Requests".into(),
+    };
     let (aur, _) = ql_nets();
     let gh = FakeNet::default()
         .ok(&github_repo_url(IX_REPO), GH_IX)
-        .ok(&github_workflows_url(IX_REPO, now() - WORKFLOW_SECS), WF_IX_REMOVED)
+        .ok(
+            &github_workflows_url(IX_REPO, now() - WORKFLOW_SECS),
+            WF_IX_REMOVED,
+        )
         .fail(&github_commit_url(IX_REPO, IX_REMOVAL_SHA), limit);
     let (facts, _, gh, _) = collect(QL_INFO, "plasma6-applet-quicklaunch", (aur, gh));
     assert_eq!(gh.asked.len(), 3, "после 429 к GitHub больше не ходим");
@@ -557,8 +682,16 @@ fn unverified_presence_stays_red() {
 #[test]
 fn removal_by_commits_needs_unbroken_newer_history() {
     let wf = ".github/workflows/x.yml".to_string();
-    let add = WorkflowChange { added: vec![wf.clone()], detailed: true, ..Default::default() };
-    let rm = WorkflowChange { removed: vec![wf.clone()], detailed: true, ..Default::default() };
+    let add = WorkflowChange {
+        added: vec![wf.clone()],
+        detailed: true,
+        ..Default::default()
+    };
+    let rm = WorkflowChange {
+        removed: vec![wf.clone()],
+        detailed: true,
+        ..Default::default()
+    };
     // Removed, then brought back — in place.
     let mut v = vec![add.clone(), rm.clone(), add.clone()];
     assert!(resolve_gone_by_commits(&mut v));
@@ -582,13 +715,25 @@ fn changed_workflow_turns_red_with_suspicious_owner() {
             checked: true,
             fork: true,
             workflows_checked: true,
-            workflow_changes: vec![WorkflowChange { date: now() - 3600, author: "x".into(), ..Default::default() }],
+            workflow_changes: vec![WorkflowChange {
+                date: now() - 3600,
+                author: "x".into(),
+                ..Default::default()
+            }],
             ..Default::default()
         }],
         ..Default::default()
     };
-    let entry = CacheEntry { facts: Some(facts), maintainers: Vec::new() };
-    let rpc = RpcView { maintainer: "m".into(), votes: 100, popularity: 3.0, out_of_date: 0 };
+    let entry = CacheEntry {
+        facts: Some(facts),
+        maintainers: Vec::new(),
+    };
+    let rpc = RpcView {
+        maintainer: "m".into(),
+        votes: 100,
+        popularity: 3.0,
+        out_of_date: 0,
+    };
     let s = signals(&rpc, Some(&entry), now());
     let wf = s.iter().find(|x| x.key == "workflow_changed").unwrap();
     assert_eq!(wf.level, Level::Danger);
@@ -620,7 +765,11 @@ fn collect_xsp(aur: FakeNet, staff: &mut StaffList) -> (TrustFacts, FakeNet) {
     let (mut aur, mut gh) = (aur, FakeNet::default());
     let mut pause = || {};
     let facts = {
-        let mut f = Fetchers { aur: &mut aur, github: &mut gh, pause: &mut pause };
+        let mut f = Fetchers {
+            aur: &mut aur,
+            github: &mut gh,
+            pause: &mut pause,
+        };
         collect_facts_with(&mut f, &info, now_xsp(), staff)
     };
     (facts, aur)
@@ -634,7 +783,10 @@ fn package_page_last_packager() {
     assert_eq!(xsp.last_packager, "tippfehlr");
     assert!(packager_is_outsider(&xsp, "fennekuiper"));
     let yay = parse_package_page(PAGE_YAY).unwrap();
-    assert_eq!((yay.maintainer.as_str(), yay.last_packager.as_str()), ("jguer", "jguer"));
+    assert_eq!(
+        (yay.maintainer.as_str(), yay.last_packager.as_str()),
+        ("jguer", "jguer")
+    );
     assert!(!packager_is_outsider(&yay, "jguer"));
     // A co-maintainer is one of our own; a deleted account is "None".
     let co = parse_package_page(
@@ -646,8 +798,14 @@ fn package_page_last_packager() {
     let gone = parse_package_page("<div id=\"pkgdetails\"><th>Maintainer:</th><td>None</td><th>Last Packager:</th><td>None</td>").unwrap();
     assert_eq!(gone.last_packager, "");
     assert!(!packager_is_outsider(&gone, ""));
-    assert_eq!(parse_package_page("<html><title>Making sure you're not a bot!</title></html>"), None);
-    assert_eq!(package_page_url("a+b"), "https://aur.archlinux.org/packages/a%2Bb");
+    assert_eq!(
+        parse_package_page("<html><title>Making sure you're not a bot!</title></html>"),
+        None
+    );
+    assert_eq!(
+        package_page_url("a+b"),
+        "https://aur.archlinux.org/packages/a%2Bb"
+    );
 }
 
 #[test]
@@ -657,7 +815,10 @@ fn staff_pages_list_usernames() {
     let dev = parse_staff_page(STAFF_DEV).unwrap();
     assert!(dev.contains(&"allan".to_string()), "{dev:?}");
     assert_eq!(parse_staff_page("<html>Anubis</html>"), None);
-    let list = StaffList { names: pm, checked_at: now_xsp() };
+    let list = StaffList {
+        names: pm,
+        checked_at: now_xsp(),
+    };
     assert!(list.contains("Tippfehlr") && !list.contains("fennekuiper"));
     assert!(list.fresh(now_xsp()) && !list.fresh(now_xsp() + STAFF_TTL_SECS));
 }
@@ -669,17 +830,32 @@ fn cleaned_by_staff_is_a_sign() {
     assert!(facts.page_checked && facts.staff_packager, "{facts:?}");
     assert_eq!(facts.last_packager, "tippfehlr");
     assert!(staff.fresh(now_xsp()) && staff.contains("tippfehlr"));
-    assert_eq!(aur.asked.iter().filter(|u| u.contains("archlinux.org/people")).count(), 2);
+    assert_eq!(
+        aur.asked
+            .iter()
+            .filter(|u| u.contains("archlinux.org/people"))
+            .count(),
+        2
+    );
     // On its own (history not rewritten) — yellow.
-    let only_staff = TrustFacts { tip_date: None, ..facts.clone() };
+    let only_staff = TrustFacts {
+        tip_date: None,
+        ..facts.clone()
+    };
     let s = deep_signals(&only_staff, None, now_xsp());
-    let sig = s.iter().find(|x| x.key == "staff_packager").expect("признак вычистки");
+    let sig = s
+        .iter()
+        .find(|x| x.key == "staff_packager")
+        .expect("признак вычистки");
     assert_eq!(sig.level, Level::Warn);
     assert!(sig.text.contains("tippfehlr") && !sig.why.is_empty());
     // A fresh staff list is not downloaded a second time.
     let (again, aur) = collect_xsp(xsp_nets(), &mut staff);
     assert!(again.staff_packager);
-    assert!(aur.asked.iter().all(|u| !u.contains("archlinux.org/people")));
+    assert!(aur
+        .asked
+        .iter()
+        .all(|u| !u.contains("archlinux.org/people")));
 }
 
 #[test]
@@ -705,7 +881,11 @@ fn staff_list_lives_in_disk_cache() {
     let mut aur = xsp_nets();
     let mut gh = FakeNet::default();
     {
-        let mut f = Fetchers { aur: &mut aur, github: &mut gh, pause: &mut pause };
+        let mut f = Fetchers {
+            aur: &mut aur,
+            github: &mut gh,
+            pause: &mut pause,
+        };
         check_cached(&path, &mut f, &info, now_xsp());
     }
     assert!(load_cache(&path).staff.contains("tippfehlr"));
@@ -726,10 +906,17 @@ fn xsp_history_rewritten_and_cleaned_is_red() {
     let k = keys(&s);
     // Arch staff + rewritten history — one red "hacked and cleaned up".
     assert!(k.contains(&"compromised_cleaned"), "{k:?}");
-    assert!(!k.contains(&"staff_packager") && !k.contains(&"history_rewritten"), "{k:?}");
+    assert!(
+        !k.contains(&"staff_packager") && !k.contains(&"history_rewritten"),
+        "{k:?}"
+    );
     let sig = s.iter().find(|x| x.key == "compromised_cleaned").unwrap();
     assert_eq!(sig.level, Level::Danger);
-    assert!(sig.text.contains("tippfehlr") && sig.text.contains("2026-06-12"), "{}", sig.text);
+    assert!(
+        sig.text.contains("tippfehlr") && sig.text.contains("2026-06-12"),
+        "{}",
+        sig.text
+    );
 }
 
 #[test]
@@ -747,14 +934,26 @@ fn history_gap_alone_is_yellow() {
     assert_eq!(s[0].level, Level::Warn);
     assert!(!s[0].why.is_empty());
     // Uploaded a few days after the commit — an ordinary thing.
-    let late_push = TrustFacts { tip_date: Some(lm - 3 * 86_400), ..base.clone() };
+    let late_push = TrustFacts {
+        tip_date: Some(lm - 3 * 86_400),
+        ..base.clone()
+    };
     assert!(!history_rewritten(&late_push));
     // Just updated: the log page may lag behind (the site's cache).
-    let fresh = TrustFacts { checked_at: lm + CGIT_LAG_SECS - 1, ..base.clone() };
+    let fresh = TrustFacts {
+        checked_at: lm + CGIT_LAG_SECS - 1,
+        ..base.clone()
+    };
     assert!(!history_rewritten(&fresh));
     // The log was not read or is empty — nothing to judge.
-    assert!(!history_rewritten(&TrustFacts { tip_date: None, ..base.clone() }));
-    assert!(!history_rewritten(&TrustFacts { last_modified: 0, ..base }));
+    assert!(!history_rewritten(&TrustFacts {
+        tip_date: None,
+        ..base.clone()
+    }));
+    assert!(!history_rewritten(&TrustFacts {
+        last_modified: 0,
+        ..base
+    }));
 }
 
 #[test]
@@ -773,14 +972,22 @@ fn new_upload_refreshes_cached_check() {
     let mut pause = || {};
     let (mut aur, mut gh) = yay_nets();
     {
-        let mut f = Fetchers { aur: &mut aur, github: &mut gh, pause: &mut pause };
+        let mut f = Fetchers {
+            aur: &mut aur,
+            github: &mut gh,
+            pause: &mut pause,
+        };
         check_cached(&path, &mut f, &info, now());
     }
     // A new version came out: the check from disk is no longer valid.
     info.last_modified += 3600;
     let (mut aur2, mut gh2) = yay_nets();
     let e = {
-        let mut f = Fetchers { aur: &mut aur2, github: &mut gh2, pause: &mut pause };
+        let mut f = Fetchers {
+            aur: &mut aur2,
+            github: &mut gh2,
+            pause: &mut pause,
+        };
         check_cached(&path, &mut f, &info, now() + 7200)
     };
     assert!(!aur2.asked.is_empty());
@@ -820,14 +1027,24 @@ fn xsp_all_three_signs_red() {
     assert!(aur.asked.contains(&fenne_info_url()));
     assert_eq!(facts.mass_adoption.as_ref().map(|m| m.count), Some(13));
     let info = parse_info(&json(INFO_XSP), "xsp").unwrap();
-    let entry = CacheEntry { facts: Some(facts), maintainers: Vec::new() };
+    let entry = CacheEntry {
+        facts: Some(facts),
+        maintainers: Vec::new(),
+    };
     let s = signals(&RpcView::from(&info), Some(&entry), now_xsp());
     let k = keys(&s);
-    assert!(k.contains(&"compromised_cleaned") && k.contains(&"mass_adoption"), "{k:?}");
+    assert!(
+        k.contains(&"compromised_cleaned") && k.contains(&"mass_adoption"),
+        "{k:?}"
+    );
     let m = s.iter().find(|x| x.key == "mass_adoption").unwrap();
     // Together with the cleanup — red.
     assert_eq!(m.level, Level::Danger);
-    assert!(m.text.contains("fennekuiper") && m.text.contains("13"), "{}", m.text);
+    assert!(
+        m.text.contains("fennekuiper") && m.text.contains("13"),
+        "{}",
+        m.text
+    );
     assert!(!m.why.is_empty());
 }
 
@@ -838,14 +1055,31 @@ fn mass_adoption_thresholds() {
     let old = now - 3000 * day;
     let burst = now - 30 * day;
     let adopted = |n: usize| -> Vec<MaintPkg> {
-        (0..n).map(|i| pkg(&format!("p{i}"), Some("someone"), old, burst + i as i64 * 3600)).collect()
+        (0..n)
+            .map(|i| {
+                pkg(
+                    &format!("p{i}"),
+                    Some("someone"),
+                    old,
+                    burst + i as i64 * 3600,
+                )
+            })
+            .collect()
     };
     // The threshold: MASS_ADOPT packages in a week.
     assert!(mass_adoption("m", &adopted(MASS_ADOPT), now).is_some());
     assert!(mass_adoption("m", &adopted(MASS_ADOPT - 1), now).is_none());
     // Spread over months — not "in a short time".
-    let spread: Vec<MaintPkg> =
-        (0..12).map(|i| pkg(&format!("s{i}"), Some("x"), old, burst - i as i64 * 10 * day)).collect();
+    let spread: Vec<MaintPkg> = (0..12)
+        .map(|i| {
+            pkg(
+                &format!("s{i}"),
+                Some("x"),
+                old,
+                burst - i as i64 * 10 * day,
+            )
+        })
+        .collect();
     assert!(mass_adoption("m", &spread, now).is_none());
     // The account has its own package uploaded long before — the account is not new.
     let mut veteran = adopted(10);
@@ -856,9 +1090,13 @@ fn mass_adoption_thresholds() {
     fresh.push(pkg("own", Some("m"), burst - 5 * day, burst));
     assert!(mass_adoption("m", &fresh, now).is_some());
     // Its own packages and unknown ones (record not received) are not "adopted".
-    let own: Vec<MaintPkg> = (0..10).map(|i| pkg(&format!("o{i}"), Some("m"), old, burst)).collect();
+    let own: Vec<MaintPkg> = (0..10)
+        .map(|i| pkg(&format!("o{i}"), Some("m"), old, burst))
+        .collect();
     assert!(mass_adoption("m", &own, now).is_none());
-    let unknown: Vec<MaintPkg> = (0..10).map(|i| pkg(&format!("u{i}"), None, old, burst)).collect();
+    let unknown: Vec<MaintPkg> = (0..10)
+        .map(|i| pkg(&format!("u{i}"), None, old, burst))
+        .collect();
     assert!(mass_adoption("m", &unknown, now).is_none());
     // Long ago — no longer a sign.
     assert!(mass_adoption("m", &adopted(10), now + RECENT_OWNER_SECS).is_none());
@@ -897,24 +1135,55 @@ fn account_age_needs_info_only_when_in_doubt() {
     let list = parse_maintainer_list(&json(MAINT_FENNE)).unwrap();
     assert_eq!(account_age_info_names(&list, now_xsp()).len(), 13);
     // Both signs ask with one request.
-    assert_eq!(trust_info_names(&list, now_xsp()), adoption_info_names(&list, now_xsp()));
+    assert_eq!(
+        trust_info_names(&list, now_xsp()),
+        adoption_info_names(&list, now_xsp())
+    );
 }
 
 #[test]
 fn fennekuiper_is_new_by_own_packages() {
     let mut list = parse_maintainer_list(&json(MAINT_FENNE)).unwrap();
     // Without records — as before, by the oldest package (2008).
-    assert_eq!(account_since("fennekuiper", &list).map(rexon_core::aur::epoch_day).as_deref(), Some("2008-02-01"));
+    assert_eq!(
+        account_since("fennekuiper", &list)
+            .map(rexon_core::aur::epoch_day)
+            .as_deref(),
+        Some("2008-02-01")
+    );
     fill_submitters(&mut list, &json(INFO_FENNE));
     // No own packages — the account showed up when it updated the adopted ones.
-    assert_eq!(account_since("fennekuiper", &list).map(rexon_core::aur::epoch_day).as_deref(), Some("2026-06-12"));
+    assert_eq!(
+        account_since("fennekuiper", &list)
+            .map(rexon_core::aur::epoch_day)
+            .as_deref(),
+        Some("2026-06-12")
+    );
     // Whole: one records request, the "new maintainer" sign.
     let (facts, aur) = collect_xsp(xsp_nets(), &mut StaffList::default());
-    assert_eq!(aur.asked.iter().filter(|u| u.contains("/info?")).count(), 1, "{:?}", aur.asked);
-    assert_eq!(facts.maintainer_since.map(rexon_core::aur::epoch_day).as_deref(), Some("2026-06-12"));
+    assert_eq!(
+        aur.asked.iter().filter(|u| u.contains("/info?")).count(),
+        1,
+        "{:?}",
+        aur.asked
+    );
+    assert_eq!(
+        facts
+            .maintainer_since
+            .map(rexon_core::aur::epoch_day)
+            .as_deref(),
+        Some("2026-06-12")
+    );
     let s = deep_signals(&facts, None, now_xsp());
-    let m = s.iter().find(|x| x.key == "new_maintainer").expect("новый сопровождающий");
-    assert!(m.text.contains("13") && m.text.contains("2026-06-12"), "{}", m.text);
+    let m = s
+        .iter()
+        .find(|x| x.key == "new_maintainer")
+        .expect("новый сопровождающий");
+    assert!(
+        m.text.contains("13") && m.text.contains("2026-06-12"),
+        "{}",
+        m.text
+    );
 }
 
 #[test]
@@ -932,7 +1201,11 @@ fn honest_adopter_with_old_own_packages_is_not_new() {
     let names = account_age_info_names(&list, now);
     assert_eq!(names, vec!["a1", "a2", "a3", "own"]);
     for p in list.iter_mut() {
-        p.submitter = Some(if p.name == "own" { "Honest".into() } else { "someone".into() });
+        p.submitter = Some(if p.name == "own" {
+            "Honest".into()
+        } else {
+            "someone".into()
+        });
     }
     let since = account_since("honest", &list).unwrap();
     assert_eq!(since, now - 3 * 365 * day);
@@ -966,14 +1239,20 @@ fn offline_check_is_partial_and_silent() {
     // Without sources the project page remains — but GitHub did not give that either.
     assert!(facts.github.is_empty());
     let info = parse_info(&json(INFO), "yay-bin").unwrap();
-    let entry = CacheEntry { facts: Some(facts.clone()), maintainers: Vec::new() };
+    let entry = CacheEntry {
+        facts: Some(facts.clone()),
+        maintainers: Vec::new(),
+    };
     assert!(signals(&RpcView::from(&info), Some(&entry), now()).is_empty());
     assert!(facts.fresh(now()) && !facts.fresh(now() + PARTIAL_TTL_SECS));
 }
 
 #[test]
 fn github_limit_stops_further_github_calls() {
-    let limit = NetError::Status { code: 403, reason: "rate limit exceeded".into() };
+    let limit = NetError::Status {
+        code: 403,
+        reason: "rate limit exceeded".into(),
+    };
     let (aur, _) = yay_nets();
     let gh = FakeNet::default().fail(&github_repo_url("Jguer/yay"), limit);
     let (facts, _, gh, _) = collect(INFO, "yay-bin", (aur, gh));
@@ -985,8 +1264,13 @@ fn github_limit_stops_further_github_calls() {
 #[test]
 fn missing_repo_is_a_sign() {
     let (aur, _) = yay_nets();
-    let gh = FakeNet::default()
-        .fail(&github_repo_url("Jguer/yay"), NetError::Status { code: 404, reason: "Not Found".into() });
+    let gh = FakeNet::default().fail(
+        &github_repo_url("Jguer/yay"),
+        NetError::Status {
+            code: 404,
+            reason: "Not Found".into(),
+        },
+    );
     let (facts, _, _, _) = collect(INFO, "yay-bin", (aur, gh));
     assert!(facts.github[0].missing);
     let s = deep_signals(&facts, None, now());
@@ -1026,7 +1310,16 @@ fn maintainer_snapshots_notice_change() {
     e.record_maintainer("mallory", now());
     let c = e.maintainer_change(now()).unwrap();
     assert_eq!((c.from.as_str(), c.to.as_str()), ("alice", "mallory"));
-    let s = signals(&RpcView { maintainer: "mallory".into(), votes: 99, popularity: 5.0, out_of_date: 0 }, Some(&e), now());
+    let s = signals(
+        &RpcView {
+            maintainer: "mallory".into(),
+            votes: 99,
+            popularity: 5.0,
+            out_of_date: 0,
+        },
+        Some(&e),
+        now(),
+    );
     assert_eq!(keys(&s), vec!["maintainer_changed"]);
     assert_eq!(s[0].level, Level::Danger);
     // Orphaned is not a change; adopted is a change.
@@ -1044,13 +1337,21 @@ fn maintainer_snapshots_notice_change() {
 fn disk_cache_serves_second_open_without_network() {
     let dir = std::env::temp_dir().join(format!("rexon-aur-trust-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let path = dir.join("rexon").join(CACHE_FILE).to_string_lossy().into_owned();
+    let path = dir
+        .join("rexon")
+        .join(CACHE_FILE)
+        .to_string_lossy()
+        .into_owned();
     let info = parse_info(&json(INFO), "yay-bin").unwrap();
 
     let (mut aur, mut gh) = yay_nets();
     let mut pause = || {};
     let first = {
-        let mut f = Fetchers { aur: &mut aur, github: &mut gh, pause: &mut pause };
+        let mut f = Fetchers {
+            aur: &mut aur,
+            github: &mut gh,
+            pause: &mut pause,
+        };
         check_cached(&path, &mut f, &info, now())
     };
     assert!(first.facts.is_some());
@@ -1062,16 +1363,27 @@ fn disk_cache_serves_second_open_without_network() {
 
     let (mut aur2, mut gh2) = (FakeNet::default(), FakeNet::default());
     let second = {
-        let mut f = Fetchers { aur: &mut aur2, github: &mut gh2, pause: &mut pause };
+        let mut f = Fetchers {
+            aur: &mut aur2,
+            github: &mut gh2,
+            pause: &mut pause,
+        };
         check_cached(&path, &mut f, &info, now() + 3600)
     };
-    assert!(aur2.asked.is_empty() && gh2.asked.is_empty(), "сутки не прошли — сеть не нужна");
+    assert!(
+        aur2.asked.is_empty() && gh2.asked.is_empty(),
+        "сутки не прошли — сеть не нужна"
+    );
     assert_eq!(second.facts, first.facts);
 
     // A day later — back to the network.
     let (mut aur3, mut gh3) = yay_nets();
     {
-        let mut f = Fetchers { aur: &mut aur3, github: &mut gh3, pause: &mut pause };
+        let mut f = Fetchers {
+            aur: &mut aur3,
+            github: &mut gh3,
+            pause: &mut pause,
+        };
         check_cached(&path, &mut f, &info, now() + CACHE_TTL_SECS + 1);
     }
     assert!(!aur3.asked.is_empty());
@@ -1081,18 +1393,33 @@ fn disk_cache_serves_second_open_without_network() {
 #[test]
 fn pkgbuild_fetch_and_bot_page() {
     let mut net = FakeNet::default().ok(&pkgbuild_url("yay-bin"), "pkgname=yay-bin\n");
-    assert_eq!(fetch_pkgbuild(&mut net, "yay-bin").unwrap(), "pkgname=yay-bin\n");
-    let mut blocked = FakeNet::default().ok(&pkgbuild_url("x"), "<!doctype html><html>Anubis</html>");
+    assert_eq!(
+        fetch_pkgbuild(&mut net, "yay-bin").unwrap(),
+        "pkgname=yay-bin\n"
+    );
+    let mut blocked =
+        FakeNet::default().ok(&pkgbuild_url("x"), "<!doctype html><html>Anubis</html>");
     assert!(fetch_pkgbuild(&mut blocked, "x").is_err());
     assert!(fetch_pkgbuild(&mut FakeNet::default(), "x").is_err());
-    assert_eq!(pkgbuild_url("a+b"), "https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=a%2Bb");
+    assert_eq!(
+        pkgbuild_url("a+b"),
+        "https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=a%2Bb"
+    );
 }
 
 #[test]
 fn desktop_notice_lists_only_risky() {
     let rows = vec![
         ("ok-pkg".to_string(), Vec::new()),
-        ("mate-menu".to_string(), rpc_signals(&RpcView { maintainer: String::new(), votes: 50, popularity: 1.0, out_of_date: 0 })),
+        (
+            "mate-menu".to_string(),
+            rpc_signals(&RpcView {
+                maintainer: String::new(),
+                votes: 50,
+                popularity: 1.0,
+                out_of_date: 0,
+            }),
+        ),
     ];
     let n = desktop_notice(&rows);
     assert!(n.contains("mate-menu") && !n.contains("ok-pkg"));
@@ -1113,9 +1440,15 @@ fn desktop_rpc_views_one_request_then_memory() {
     // Without a network an old response will do.
     assert_eq!(rpc_views(None, &names, now() + 10 * 3600).len(), 2);
     let path = std::env::temp_dir()
-        .join(format!("rexon-aur-trust-none-{}/x.json", std::process::id()))
+        .join(format!(
+            "rexon-aur-trust-none-{}/x.json",
+            std::process::id()
+        ))
         .to_string_lossy()
         .into_owned();
     let n = desktop_notice_for(&names, &v, &path, now());
-    assert!(n.contains("sweet-kvantum-git") && !n.contains("yay-bin"), "{n}");
+    assert!(
+        n.contains("sweet-kvantum-git") && !n.contains("yay-bin"),
+        "{n}"
+    );
 }

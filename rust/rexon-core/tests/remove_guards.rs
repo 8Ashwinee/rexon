@@ -9,14 +9,26 @@ fn s(list: &[&str]) -> Vec<String> {
 }
 
 const FAMILIES: &[PkgFamily] = &[
-    PkgFamily::Arch, PkgFamily::Debian, PkgFamily::Fedora, PkgFamily::Suse,
-    PkgFamily::Gentoo, PkgFamily::Alpine, PkgFamily::Void, PkgFamily::Solus,
-    PkgFamily::Clear, PkgFamily::Alt,
+    PkgFamily::Arch,
+    PkgFamily::Debian,
+    PkgFamily::Fedora,
+    PkgFamily::Suse,
+    PkgFamily::Gentoo,
+    PkgFamily::Alpine,
+    PkgFamily::Void,
+    PkgFamily::Solus,
+    PkgFamily::Clear,
+    PkgFamily::Alt,
 ];
 
 fn removal(family: PkgFamily, de: &str, current: &str, dm: Option<&str>) -> Vec<String> {
     let keep = system::current_desktop_keep(family, current, dm);
-    system::without_current_desktop(family, &system::desktop_packages(de, family), &keep, &|_| None)
+    system::without_current_desktop(
+        family,
+        &system::desktop_packages(de, family),
+        &keep,
+        &|_| None,
+    )
 }
 
 /// Sitting in Xfce — removing Cinnamon does not touch lightdm and the greeter.
@@ -25,7 +37,11 @@ fn removing_cinnamon_from_xfce_leaves_lightdm() {
     let arch = PkgFamily::Arch;
     let set = removal(arch, "cinnamon-mint", "xfce", Some("lightdm"));
     assert!(!set.is_empty());
-    assert!(set.iter().all(|p| p != "lightdm" && !system::is_lightdm_greeter(p)), "{set:?}");
+    assert!(
+        set.iter()
+            .all(|p| p != "lightdm" && !system::is_lightdm_greeter(p)),
+        "{set:?}"
+    );
     assert!(set.iter().any(|p| p.starts_with("cinnamon")), "{set:?}");
     // and without an answer about the login screen — lightdm is in the Xfce table
     let set = removal(arch, "cinnamon-mint", "xfce", None);
@@ -40,8 +56,10 @@ fn no_desktop_pair_removes_current_packages() {
     let ids = system::list_de_ids();
     for fam in FAMILIES {
         for cur in &ids {
-            let cur_pkgs: Vec<String> =
-                system::desktop_packages(cur, *fam).iter().map(|p| base(p)).collect();
+            let cur_pkgs: Vec<String> = system::desktop_packages(cur, *fam)
+                .iter()
+                .map(|p| base(p))
+                .collect();
             for other in ids.iter().filter(|o| *o != cur) {
                 for p in removal(*fam, other, cur, None) {
                     assert!(
@@ -67,7 +85,11 @@ fn active_login_screen_not_removed() {
     let left = system::without_current_desktop(PkgFamily::Debian, &all, &keep, &|_| None);
     assert_eq!(left, s(&["plasma-login-manager", "sddm", "foo"]));
     // Gentoo: the lightdm unit keeps the x11-misc/lightdm atom and the greeter
-    let all = s(&["x11-misc/lightdm", "x11-misc/lightdm-gtk-greeter", "gnome-extra/nemo"]);
+    let all = s(&[
+        "x11-misc/lightdm",
+        "x11-misc/lightdm-gtk-greeter",
+        "gnome-extra/nemo",
+    ]);
     let keep = system::current_desktop_keep(PkgFamily::Gentoo, "", Some("lightdm"));
     let left = system::without_current_desktop(PkgFamily::Gentoo, &all, &keep, &|_| None);
     assert_eq!(left, s(&["gnome-extra/nemo"]));
@@ -112,7 +134,8 @@ mod helper {
     /// the unit, the unit's owner is `FAKE_OWNER`), one graphical session with
     /// `Desktop=$FAKE_DESKTOP`; the group `xfce4` = `xfce4-panel thunar`.
     pub fn stand(tag: &str) -> Stand {
-        let root = std::env::temp_dir().join(format!("rexon-pkg-guards-{tag}-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("rexon-pkg-guards-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let stub = root.join("stub");
         std::fs::create_dir_all(&stub).unwrap();
@@ -140,7 +163,10 @@ mod helper {
                  esac ;;\n\
              esac\nexit 0\n",
         );
-        exec(&stub.join("systemctl"), "#!/bin/bash\necho disabled\nexit 1\n");
+        exec(
+            &stub.join("systemctl"),
+            "#!/bin/bash\necho disabled\nexit 1\n",
+        );
         let units = root.join("units");
         std::fs::create_dir_all(&units).unwrap();
         std::fs::write(units.join("lightdm.service"), "[Unit]\n").unwrap();
@@ -150,8 +176,14 @@ mod helper {
         std::fs::write(&osr, "ID=arch\n").unwrap();
         let mut text = plan::pkg_helper_script();
         for (from, to) in [
-            ("export PATH=/usr/sbin:/usr/bin:/sbin:/bin", format!("export PATH={}:/usr/bin:/bin", stub.display())),
-            ("for f in /etc/os-release /usr/lib/os-release; do", format!("for f in {}; do", osr.display())),
+            (
+                "export PATH=/usr/sbin:/usr/bin:/sbin:/bin",
+                format!("export PATH={}:/usr/bin:/bin", stub.display()),
+            ),
+            (
+                "for f in /etc/os-release /usr/lib/os-release; do",
+                format!("for f in {}; do", osr.display()),
+            ),
         ] {
             assert!(text.contains(from), "строка помощника изменилась: {from}");
             text = text.replacen(from, &to, 1);
@@ -192,8 +224,16 @@ mod helper {
 fn helper_keeps_permanent_packages_by_family() {
     let st = helper::stand("vital");
     for v in [
-        "linux-cachyos", "linux-image-amd64", "nvidia-utils", "mesa", "amd-ucode",
-        "vulkan-radeon", "sof-firmware", "mkinitcpio", "systemd-libs", "linux",
+        "linux-cachyos",
+        "linux-image-amd64",
+        "nvidia-utils",
+        "mesa",
+        "amd-ucode",
+        "vulkan-radeon",
+        "sof-firmware",
+        "mkinitcpio",
+        "systemd-libs",
+        "linux",
     ] {
         let (code, out, _) = st.run(&["arch", "remove", v], &[]);
         assert_eq!(code, 2, "{v} снят");
@@ -201,7 +241,10 @@ fn helper_keeps_permanent_packages_by_family() {
     }
     let (code, out, err) = st.run(&["arch", "remove", "some-app"], &[]);
     assert_eq!(code, 0, "{err}");
-    assert!(out.contains("STUB pacman -Rns --noconfirm some-app"), "{out}");
+    assert!(
+        out.contains("STUB pacman -Rns --noconfirm some-app"),
+        "{out}"
+    );
 }
 
 /// The helper knows the current desktop by itself: the login screen by the
@@ -212,7 +255,13 @@ fn helper_keeps_permanent_packages_by_family() {
 fn helper_keeps_current_desktop_and_login_screen() {
     let st = helper::stand("current");
     let xfce = [("FAKE_DESKTOP", "XFCE"), ("FAKE_OWNER", "lightdm-owner")];
-    for held in ["lightdm", "lightdm-owner", "lightdm-slick-greeter", "xfce4-panel", "xfce4-goodies"] {
+    for held in [
+        "lightdm",
+        "lightdm-owner",
+        "lightdm-slick-greeter",
+        "xfce4-panel",
+        "xfce4-goodies",
+    ] {
         let (code, out, err) = st.run(&["arch", "remove", held], &xfce);
         assert_eq!(code, 2, "{held} снят: {out}");
         assert!(err.contains(held), "{err}");
@@ -222,12 +271,21 @@ fn helper_keeps_current_desktop_and_login_screen() {
     // Desktop cinnamon) does not count.
     let (code, out, err) = st.run(&["arch", "remove", "cinnamon", "nemo"], &xfce);
     assert_eq!(code, 0, "{err}");
-    assert!(out.contains("STUB pacman -Rns --noconfirm cinnamon nemo"), "{out}");
+    assert!(
+        out.contains("STUB pacman -Rns --noconfirm cinnamon nemo"),
+        "{out}"
+    );
     // A Cinnamon session: the X-Cinnamon token is recognized by the same table as the core's.
-    let (code, _, _) = st.run(&["arch", "remove", "cinnamon"], &[("FAKE_DESKTOP", "X-Cinnamon")]);
+    let (code, _, _) = st.run(
+        &["arch", "remove", "cinnamon"],
+        &[("FAKE_DESKTOP", "X-Cinnamon")],
+    );
     assert_eq!(code, 2);
     // A non-graphical session does not hold a desktop.
-    let (code, _, _) = st.run(&["arch", "remove", "xfce4-panel"], &[("FAKE_DESKTOP", "XFCE"), ("FAKE_TYPE", "tty")]);
+    let (code, _, _) = st.run(
+        &["arch", "remove", "xfce4-panel"],
+        &[("FAKE_DESKTOP", "XFCE"), ("FAKE_TYPE", "tty")],
+    );
     assert_eq!(code, 0);
 }
 
@@ -242,9 +300,17 @@ fn helper_installs_only_from_tables() {
     assert!(!out.contains("STUB pacman"), "{out}");
     let (code, out, _) = st.run(&["arch", "install", "mpv", "evil-tool"], &[]);
     assert_eq!(code, 2, "{out}");
-    let (code, out, err) = st.run(&["arch", "install", "mpv", "yt-dlp", "sddm", "conky", "cinnamon"], &[]);
+    let (code, out, err) = st.run(
+        &[
+            "arch", "install", "mpv", "yt-dlp", "sddm", "conky", "cinnamon",
+        ],
+        &[],
+    );
     assert_eq!(code, 0, "{err}");
-    assert!(out.contains("STUB pacman -S --needed --noconfirm mpv yt-dlp sddm conky cinnamon"), "{out}");
+    assert!(
+        out.contains("STUB pacman -S --needed --noconfirm mpv yt-dlp sddm conky cinnamon"),
+        "{out}"
+    );
 }
 
 /// The helper's install allow-list holds every table by which
@@ -261,15 +327,41 @@ fn allowlist_covers_all_tables() {
         for id in system::list_de_ids() {
             want.extend(system::desktop_packages(id, *fam));
         }
-        want.extend(rexon_core::themes::known_set_packages(f).iter().map(|s| s.to_string()));
-        want.extend(rexon_core::mate_panel::all_part_packages(f).iter().map(|s| s.to_string()));
-        want.extend(rexon_core::shell_bundle::all_packages(*fam).iter().map(|s| s.to_string()));
-        want.extend(rexon_core::utils::tool_packages_for(f).iter().map(|s| s.to_string()));
+        want.extend(
+            rexon_core::themes::known_set_packages(f)
+                .iter()
+                .map(|s| s.to_string()),
+        );
+        want.extend(
+            rexon_core::mate_panel::all_part_packages(f)
+                .iter()
+                .map(|s| s.to_string()),
+        );
+        want.extend(
+            rexon_core::shell_bundle::all_packages(*fam)
+                .iter()
+                .map(|s| s.to_string()),
+        );
+        want.extend(
+            rexon_core::utils::tool_packages_for(f)
+                .iter()
+                .map(|s| s.to_string()),
+        );
         want.extend(rexon_core::distro_looks::builtin_package_names(*fam));
-        want.extend(rexon_core::compliance::FIX_PACKAGES.iter().map(|s| s.to_string()));
-        want.extend(rexon_core::compliance::AYATANA_PACKAGES.iter().map(|s| s.to_string()));
+        want.extend(
+            rexon_core::compliance::FIX_PACKAGES
+                .iter()
+                .map(|s| s.to_string()),
+        );
+        want.extend(
+            rexon_core::compliance::AYATANA_PACKAGES
+                .iter()
+                .map(|s| s.to_string()),
+        );
         for session in ["wayland", "x11"] {
-            want.extend(rexon_core::wallpaper_engine::install_deps_packages(f, session));
+            want.extend(rexon_core::wallpaper_engine::install_deps_packages(
+                f, session,
+            ));
         }
         want.push(rexon_core::youtube_wallpaper::YTDLP_PACKAGE.to_string());
         if let Some(p) = rexon_core::de_apply::conky_package(f) {
@@ -280,7 +372,14 @@ fn allowlist_covers_all_tables() {
         }
     }
     // Permanent things are a core rule: exact names and families.
-    for v in ["linux-cachyos", "nvidia-utils", "mesa", "amd-ucode", "linux-image-amd64", "sys-kernel/gentoo-kernel"] {
+    for v in [
+        "linux-cachyos",
+        "nvidia-utils",
+        "mesa",
+        "amd-ucode",
+        "linux-image-amd64",
+        "sys-kernel/gentoo-kernel",
+    ] {
         assert!(plan::is_vital_package(v), "{v}");
     }
     for ok in ["lightdm", "xfce4-panel", "polkit-gnome", "mpv"] {

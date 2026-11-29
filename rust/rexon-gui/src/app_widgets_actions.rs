@@ -79,11 +79,15 @@ impl qobject::AppWidgetsActions {
     }
 
     fn set_toolbar(&self, id: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
-        toolbar(id).map(|t| apply(WidgetsChange::Toolbar(t))).unwrap_or_default()
+        toolbar(id)
+            .map(|t| apply(WidgetsChange::Toolbar(t)))
+            .unwrap_or_default()
     }
 
     fn set_other_toolbars(&self, id: &cxx_qt_lib::QString) -> cxx_qt_lib::QString {
-        toolbar(id).map(|t| apply(WidgetsChange::OtherToolbars(t))).unwrap_or_default()
+        toolbar(id)
+            .map(|t| apply(WidgetsChange::OtherToolbars(t)))
+            .unwrap_or_default()
     }
 
     fn defaults(&self) -> cxx_qt_lib::QString {

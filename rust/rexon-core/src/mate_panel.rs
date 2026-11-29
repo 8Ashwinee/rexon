@@ -121,7 +121,13 @@ const SHOW_DESKTOP_IID: &str = "WnckletFactory::ShowDesktopApplet";
 /// The caption next to the MATE Menu icon on the panel: `gsettings set
 /// org.mate.mate-menu applet-text <text>` (a word, not a logo).
 pub fn mate_menu_label_argv(text: &str) -> Vec<String> {
-    argv(&["gsettings", "set", "org.mate.mate-menu", "applet-text", text])
+    argv(&[
+        "gsettings",
+        "set",
+        "org.mate.mate-menu",
+        "applet-text",
+        text,
+    ])
 }
 
 /// The Brisk menu. Rexon no longer installs it (Wehrwolfmann's decision of
@@ -149,20 +155,47 @@ const INDICATOR_IIDS: &[&str] = &[
 const APPLET_LABELS: &[(&str, &str)] = &[
     (BRISK_MENU_IID, n_("Brisk menu")),
     ("MintMenuAppletFactory::MintMenuApplet", n_("Mint menu")),
-    ("MateMenuAppletFactory::MateMenuApplet", n_("MATE Menu applet")),
-    ("IndicatorAppletCompleteFactory::IndicatorAppletComplete", n_("indicators")),
+    (
+        "MateMenuAppletFactory::MateMenuApplet",
+        n_("MATE Menu applet"),
+    ),
+    (
+        "IndicatorAppletCompleteFactory::IndicatorAppletComplete",
+        n_("indicators"),
+    ),
     ("IndicatorAppletFactory::IndicatorApplet", n_("indicators")),
     ("AppmenuAppletFactory::AppmenuApplet", n_("global app menu")),
-    ("WindowButtonsAppletFactory::WindowButtonsApplet", n_("window buttons on the panel")),
-    ("MateWindowPickerFactory::MateWindowPicker", n_("window picker")),
-    ("StickyNotesAppletFactory::StickyNotesApplet", n_("sticky notes")),
+    (
+        "WindowButtonsAppletFactory::WindowButtonsApplet",
+        n_("window buttons on the panel"),
+    ),
+    (
+        "MateWindowPickerFactory::MateWindowPicker",
+        n_("window picker"),
+    ),
+    (
+        "StickyNotesAppletFactory::StickyNotesApplet",
+        n_("sticky notes"),
+    ),
     ("GvcAppletFactory::GvcApplet", n_("volume control")),
     ("TrashAppletFactory::TrashApplet", n_("trash")),
-    ("DriveMountAppletFactory::DriveMountApplet", n_("drive mounter")),
-    ("WnckletFactory::WorkspaceSwitcherApplet", n_("workspace switcher")),
+    (
+        "DriveMountAppletFactory::DriveMountApplet",
+        n_("drive mounter"),
+    ),
+    (
+        "WnckletFactory::WorkspaceSwitcherApplet",
+        n_("workspace switcher"),
+    ),
     ("WnckletFactory::WindowListApplet", n_("window list")),
-    ("WnckletFactory::ShowDesktopApplet", n_("show desktop button")),
-    ("NotificationAreaAppletFactory::NotificationArea", n_("notification area")),
+    (
+        "WnckletFactory::ShowDesktopApplet",
+        n_("show desktop button"),
+    ),
+    (
+        "NotificationAreaAppletFactory::NotificationArea",
+        n_("notification area"),
+    ),
     (CLOCK_IID, n_("clock")),
 ];
 
@@ -174,86 +207,114 @@ const KNOWN_LAYOUTS: &[(&str, &str, &str)] = &[
     (
         "redmond",
         n_("Like Windows"),
-        n_("One panel at the bottom: menu on the left, open windows in the middle, \
-            notification area and clock on the right."),
+        n_(
+            "One panel at the bottom: menu on the left, open windows in the middle, \
+            notification area and clock on the right.",
+        ),
     ),
     (
         "default",
         n_("Classic MATE"),
-        n_("Two panels, as in GNOME 2: Applications, Places and System menus and the clock at \
-            the top; open windows and workspaces at the bottom."),
+        n_(
+            "Two panels, as in GNOME 2: Applications, Places and System menus and the clock at \
+            the top; open windows and workspaces at the bottom.",
+        ),
     ),
     (
         "linuxmint",
         n_("Like Linux Mint"),
-        n_("One panel at the bottom: Mint menu on the left, open windows in the middle, clock \
-            on the right."),
+        n_(
+            "One panel at the bottom: Mint menu on the left, open windows in the middle, clock \
+            on the right.",
+        ),
     ),
     (
         "opensuse",
         n_("Like openSUSE"),
-        n_("One panel at the bottom: menu and sticky notes on the left, open windows in the \
-            middle, workspaces and clock on the right."),
+        n_(
+            "One panel at the bottom: menu and sticky notes on the left, open windows in the \
+            middle, workspaces and clock on the right.",
+        ),
     ),
     (
         "familiar",
         n_("Familiar"),
-        n_("Two panels: menu, Firefox and indicators at the top; open windows, workspaces and \
-            trash at the bottom."),
+        n_(
+            "Two panels: menu, Firefox and indicators at the top; open windows, workspaces and \
+            trash at the bottom.",
+        ),
     ),
     (
         "ubuntu-mate",
         n_("Traditional Ubuntu MATE"),
-        n_("Two panels: Applications, Places and System menus and indicators at the top; open \
-            windows, workspaces and trash at the bottom."),
+        n_(
+            "Two panels: Applications, Places and System menus and indicators at the top; open \
+            windows, workspaces and trash at the bottom.",
+        ),
     ),
     (
         "ubuntu",
         n_("Like old Ubuntu"),
-        n_("Two panels: menus, Firefox, clock and a shutdown button at the top; open windows, \
-            workspaces and trash at the bottom."),
+        n_(
+            "Two panels: menus, Firefox, clock and a shutdown button at the top; open windows, \
+            workspaces and trash at the bottom.",
+        ),
     ),
     (
         "fedora",
         n_("Like Fedora"),
-        n_("Two panels: menus, file manager, terminal and Firefox buttons, volume and clock at \
-            the top; open windows and workspaces at the bottom."),
+        n_(
+            "Two panels: menus, file manager, terminal and Firefox buttons, volume and clock at \
+            the top; open windows and workspaces at the bottom.",
+        ),
     ),
     (
         "mageia",
         n_("Like Mageia"),
-        n_("Two panels: menus, Mageia Control Center, terminal and Firefox at the top; open \
-            windows and workspaces at the bottom."),
+        n_(
+            "Two panels: menus, Mageia Control Center, terminal and Firefox at the top; open \
+            windows and workspaces at the bottom.",
+        ),
     ),
     (
         "contemporary",
         n_("Contemporary"),
-        n_("Two panels: menu, the menu of the active app and indicators at the top; open \
-            windows, workspaces and trash at the bottom."),
+        n_(
+            "Two panels: menu, the menu of the active app and indicators at the top; open \
+            windows, workspaces and trash at the bottom.",
+        ),
     ),
     (
         "eleven",
         n_("Like macOS"),
-        n_("One panel at the top with the menu and the menu of the active app; apps are \
-            launched from a dock at the bottom."),
+        n_(
+            "One panel at the top with the menu and the menu of the active app; apps are \
+            launched from a dock at the bottom.",
+        ),
     ),
     (
         "pantheon",
         n_("Like elementary OS"),
-        n_("A thin panel at the top with the menu and indicators; apps are launched from a dock \
-            at the bottom."),
+        n_(
+            "A thin panel at the top with the menu and indicators; apps are launched from a dock \
+            at the bottom.",
+        ),
     ),
     (
         "mutiny",
         n_("Like Unity"),
-        n_("A panel at the top with the menu and indicators; apps are launched from a dock on \
-            the left."),
+        n_(
+            "A panel at the top with the menu and indicators; apps are launched from a dock on \
+            the left.",
+        ),
     ),
     (
         "netbook",
         n_("Netbook"),
-        n_("One panel at the top for small screens: menu, window picker, indicators and \
-            window buttons."),
+        n_(
+            "One panel at the top for small screens: menu, window picker, indicators and \
+            window buttons.",
+        ),
     ),
 ];
 
@@ -297,42 +358,60 @@ pub const PANEL_PARTS: &[PanelPart] = {
     &[
         PanelPart {
             iid: "MintMenuAppletFactory::MintMenuApplet",
-            arch: Aur { package: "mintmenu", orphan: false },
+            arch: Aur {
+                package: "mintmenu",
+                orphan: false,
+            },
             debian: Missing,
             fedora: Missing,
             suse: Missing,
         },
         PanelPart {
             iid: "MateMenuAppletFactory::MateMenuApplet",
-            arch: Aur { package: "mate-menu", orphan: false },
+            arch: Aur {
+                package: "mate-menu",
+                orphan: false,
+            },
             debian: Repo("mate-menu"),
             fedora: Repo("mate-menu"),
             suse: Repo("mate-menu"),
         },
         PanelPart {
             iid: "IndicatorAppletCompleteFactory::IndicatorAppletComplete",
-            arch: Aur { package: "mate-indicator-applet", orphan: true },
+            arch: Aur {
+                package: "mate-indicator-applet",
+                orphan: true,
+            },
             debian: Repo("mate-indicator-applet"),
             fedora: Missing,
             suse: Repo("mate-applet-indicator"),
         },
         PanelPart {
             iid: "IndicatorAppletFactory::IndicatorApplet",
-            arch: Aur { package: "mate-indicator-applet", orphan: true },
+            arch: Aur {
+                package: "mate-indicator-applet",
+                orphan: true,
+            },
             debian: Repo("mate-indicator-applet"),
             fedora: Missing,
             suse: Repo("mate-applet-indicator"),
         },
         PanelPart {
             iid: "AppmenuAppletFactory::AppmenuApplet",
-            arch: Aur { package: "vala-panel-appmenu-mate", orphan: false },
+            arch: Aur {
+                package: "vala-panel-appmenu-mate",
+                orphan: false,
+            },
             debian: Repo("mate-applet-appmenu"),
             fedora: Missing,
             suse: Missing,
         },
         PanelPart {
             iid: "WindowButtonsAppletFactory::WindowButtonsApplet",
-            arch: Aur { package: "mate-window-buttons-applet", orphan: true },
+            arch: Aur {
+                package: "mate-window-buttons-applet",
+                orphan: true,
+            },
             debian: Repo("mate-window-buttons-applet"),
             fedora: Missing,
             suse: Missing,
@@ -486,8 +565,18 @@ impl PartsOffer {
     /// official repositories. Building from AUR without a question is not allowed —
     /// that stays with [`parts_question`].
     pub fn repo_only(&self) -> PartsOffer {
-        let labels = self.labels.iter().filter(|l| !self.aur_labels.contains(l)).cloned().collect();
-        PartsOffer { repo: self.repo.clone(), aur: Vec::new(), labels, aur_labels: Vec::new() }
+        let labels = self
+            .labels
+            .iter()
+            .filter(|l| !self.aur_labels.contains(l))
+            .cloned()
+            .collect();
+        PartsOffer {
+            repo: self.repo.clone(),
+            aur: Vec::new(),
+            labels,
+            aur_labels: Vec::new(),
+        }
     }
 }
 
@@ -514,7 +603,12 @@ pub fn parts_question(id: &str, offer: &PartsOffer) -> Option<(String, String)> 
             "Built from AUR: %1 — this takes a few minutes.",
             &[&names.join(", ")],
         ));
-        let orphans: Vec<&str> = offer.aur.iter().filter(|(_, o)| *o).map(|(n, _)| n.as_str()).collect();
+        let orphans: Vec<&str> = offer
+            .aur
+            .iter()
+            .filter(|(_, o)| *o)
+            .map(|(n, _)| n.as_str())
+            .collect();
         if !orphans.is_empty() {
             parts.push(trf(
                 "%1 has no maintainer in AUR: nobody keeps the package up to date, and it may fail to build.",
@@ -522,14 +616,19 @@ pub fn parts_question(id: &str, offer: &PartsOffer) -> Option<(String, String)> 
             ));
         }
     }
-    parts.push(tr("“No” — the parts from AUR are replaced, as described under the layout."));
+    parts.push(tr(
+        "“No” — the parts from AUR are replaced, as described under the layout.",
+    ));
     Some((tr("Install the missing parts?"), parts.join("\n\n")))
 }
 
 /// An offer for the live system: the family and the prohibitions — as for the
 /// Conky package (`de_apply::live_conky_package`).
 pub fn live_parts_offer(io: &dyn LookIo, ctx: &PanelCtx, id: &str) -> PartsOffer {
-    let Some((_, path)) = list_layouts(io, ctx).into_iter().find(|(name, _)| name == id) else {
+    let Some((_, path)) = list_layouts(io, ctx)
+        .into_iter()
+        .find(|(name, _)| name == id)
+    else {
         return PartsOffer::default();
     };
     let Some(text) = io.read(&path) else {
@@ -548,7 +647,10 @@ pub fn live_parts_offer(io: &dyn LookIo, ctx: &PanelCtx, id: &str) -> PartsOffer
 /// Install part packages from the official repositories (password dialog) — the
 /// same way as GTK theme icons and cursors; this path does not build from AUR.
 pub fn live_install_repo_parts(packages: &[String]) -> Result<(), String> {
-    crate::appearance_installer::live_install_repo_packages(packages, crate::privilege::op::PkgSource::MatePanel)
+    crate::appearance_installer::live_install_repo_packages(
+        packages,
+        crate::privilege::op::PkgSource::MatePanel,
+    )
 }
 
 /// Apply refusal: the parts being installed did not install ("all or nothing").
@@ -600,7 +702,8 @@ pub struct PartsApplied {
 /// The reason means the person closed the password dialog: "changed my mind".
 fn password_declined(why: &str) -> bool {
     why == crate::appearance_installer::password_not_confirmed()
-        || why == crate::aur_install::failure_text(&crate::aur_install::AurFailure::PasswordDismissed)
+        || why
+            == crate::aur_install::failure_text(&crate::aur_install::AurFailure::PasswordDismissed)
 }
 
 /// Install the parts (`install` — each package on its own, the failed ones
@@ -621,23 +724,48 @@ pub fn apply_with_parts(
     offer: &PartsOffer,
     install: &mut dyn FnMut(&PartsOffer) -> Vec<PartFailure>,
 ) -> PartsApplied {
-    let failures = if offer.is_empty() { Vec::new() } else { install(offer) };
-    let log = failures.iter().find(|f| !f.log.is_empty()).map(|f| f.log.clone()).unwrap_or_default();
+    let failures = if offer.is_empty() {
+        Vec::new()
+    } else {
+        install(offer)
+    };
+    let log = failures
+        .iter()
+        .find(|f| !f.log.is_empty())
+        .map(|f| f.log.clone())
+        .unwrap_or_default();
     if let Some(f) = failures.iter().find(|f| password_declined(&f.why)) {
-        return PartsApplied { text: parts_refusal(id, offer, &f.why), retry: true, log };
+        return PartsApplied {
+            text: parts_refusal(id, offer, &f.why),
+            retry: true,
+            log,
+        };
     }
     let text = apply(io, ctx, id);
     let applied = !text.starts_with('⚠');
     if failures.is_empty() {
-        return PartsApplied { text, retry: !applied, log };
+        return PartsApplied {
+            text,
+            retry: !applied,
+            log,
+        };
     }
     for f in &failures {
-        crate::log_warn!("mate_panel", "layout {id}: part {} not installed: {} (log: {})", f.package, f.why, f.log);
+        crate::log_warn!(
+            "mate_panel",
+            "layout {id}: part {} not installed: {} (log: {})",
+            f.package,
+            f.why,
+            f.log
+        );
     }
     // The layout is on the panel, but not all of it: a warning, not a tick.
     let head = if applied {
-        // TRANSLATORS: %1 is the layout title; the parts that did not install follow.
-        trf("⚠️ MATE panel: layout “%1” applied, but not all of its parts were installed.", &[&title_of(id)])
+        trf(
+            // TRANSLATORS: %1 is the layout title; the parts that did not install follow.
+            "⚠️ MATE panel: layout “%1” applied, but not all of its parts were installed.",
+            &[&title_of(id)],
+        )
     } else {
         text
     };
@@ -652,11 +780,20 @@ pub fn apply_with_parts(
             .into_iter()
             .find(|(name, _)| name == id)
             .and_then(|(_, p)| io.read(&p))
-            .map(|t| prepare(&t, &installed_applets(io, &ctx.applet_dirs), &|p: &str| io.read(p).is_some()).notes)
+            .map(|t| {
+                prepare(&t, &installed_applets(io, &ctx.applet_dirs), &|p: &str| {
+                    io.read(p).is_some()
+                })
+                .notes
+            })
             .unwrap_or_default();
         lines.extend(notes.into_iter().map(|n| format!("• {n}")));
     }
-    PartsApplied { text: lines.join("\n"), retry: true, log }
+    PartsApplied {
+        text: lines.join("\n"),
+        retry: true,
+        log,
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -679,13 +816,23 @@ pub struct PanelCtx {
 impl PanelCtx {
     /// `xdg_data_dirs` and `applets_env` — the values of `XDG_DATA_DIRS` and
     /// `MATE_PANEL_APPLETS_DIR` (empty — not set).
-    pub fn new(de: &str, home: &str, xdg_data_home: Option<&str>, xdg_data_dirs: &str, applets_env: &str) -> Self {
+    pub fn new(
+        de: &str,
+        home: &str,
+        xdg_data_home: Option<&str>,
+        xdg_data_dirs: &str,
+        applets_env: &str,
+    ) -> Self {
         let data_home = crate::utils::data_home(xdg_data_home, home);
         // mate-panel's own directory — first: by name the panel looks only
         // there. The other system data directories are for builds with a
         // different prefix (/usr/local, NixOS); their layouts are applied by path.
         let mut layout_dirs = vec![SYSTEM_LAYOUTS_DIR.to_string()];
-        let data_dirs = if xdg_data_dirs.trim().is_empty() { "/usr/local/share:/usr/share" } else { xdg_data_dirs };
+        let data_dirs = if xdg_data_dirs.trim().is_empty() {
+            "/usr/local/share:/usr/share"
+        } else {
+            xdg_data_dirs
+        };
         for dir in data_dirs.split(':').filter(|d| !d.is_empty()) {
             let candidate = format!("{}/mate-panel/layouts", dir.trim_end_matches('/'));
             if !layout_dirs.contains(&candidate) {
@@ -698,9 +845,22 @@ impl PanelCtx {
         if !layout_dirs.contains(&own) {
             layout_dirs.push(own);
         }
-        let applet_dirs: Vec<String> = applets_env.split(':').filter(|d| !d.is_empty()).map(str::to_string).collect();
-        let applet_dirs = if applet_dirs.is_empty() { vec![SYSTEM_APPLETS_DIR.to_string()] } else { applet_dirs };
-        PanelCtx { de: de.to_string(), data_home, layout_dirs, applet_dirs }
+        let applet_dirs: Vec<String> = applets_env
+            .split(':')
+            .filter(|d| !d.is_empty())
+            .map(str::to_string)
+            .collect();
+        let applet_dirs = if applet_dirs.is_empty() {
+            vec![SYSTEM_APPLETS_DIR.to_string()]
+        } else {
+            applet_dirs
+        };
+        PanelCtx {
+            de: de.to_string(),
+            data_home,
+            layout_dirs,
+            applet_dirs,
+        }
     }
 
     /// The "Panel layout" section of the "Appearance" tab: the desktop is the one
@@ -732,7 +892,10 @@ impl PanelCtx {
 
     /// Snapshot of the panel before the last apply.
     pub fn backup_path(&self) -> String {
-        format!("{}/rexon/backups/mate-panel.dconf", self.data_home.trim_end_matches('/'))
+        format!(
+            "{}/rexon/backups/mate-panel.dconf",
+            self.data_home.trim_end_matches('/')
+        )
     }
 }
 
@@ -753,7 +916,10 @@ pub struct Group {
 
 impl Group {
     pub fn get(&self, key: &str) -> Option<&str> {
-        self.keys.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+        self.keys
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.as_str())
     }
 
     fn set(&mut self, key: &str, value: &str) {
@@ -793,13 +959,18 @@ pub fn parse_keyfile(text: &str) -> Vec<Group> {
             continue;
         }
         if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
-            groups.push(Group { name: name.trim().to_string(), keys: Vec::new() });
+            groups.push(Group {
+                name: name.trim().to_string(),
+                keys: Vec::new(),
+            });
             continue;
         }
         let (Some(group), Some((key, value))) = (groups.last_mut(), line.split_once('=')) else {
             continue;
         };
-        group.keys.push((key.trim().to_string(), value.trim().to_string()));
+        group
+            .keys
+            .push((key.trim().to_string(), value.trim().to_string()));
     }
     groups
 }
@@ -844,10 +1015,18 @@ pub fn installed_applets(io: &dyn LookIo, dirs: &[String]) -> BTreeSet<String> {
 /// The applets (`Factory::Applet`) one `*.mate-panel-applet` file describes.
 pub fn applets_in_description(text: &str) -> Vec<String> {
     let groups = parse_keyfile(text);
-    let Some(factory) = groups.iter().find(|g| g.name == "Applet Factory").and_then(|g| g.get("Id")) else {
+    let Some(factory) = groups
+        .iter()
+        .find(|g| g.name == "Applet Factory")
+        .and_then(|g| g.get("Id"))
+    else {
         return Vec::new();
     };
-    groups.iter().filter(|g| g.name != "Applet Factory").map(|g| format!("{factory}::{}", g.name)).collect()
+    groups
+        .iter()
+        .filter(|g| g.name != "Applet Factory")
+        .map(|g| format!("{factory}::{}", g.name))
+        .collect()
 }
 
 /// Human-readable applet name.
@@ -878,13 +1057,19 @@ pub struct Prepared {
 /// Prepare a layout for applying on THIS system (see the module description):
 /// `installed` — applets on the system ([`installed_applets`]), `file_exists` —
 /// whether a launcher's file exists.
-pub fn prepare(text: &str, installed: &BTreeSet<String>, file_exists: &dyn Fn(&str) -> bool) -> Prepared {
+pub fn prepare(
+    text: &str,
+    installed: &BTreeSet<String>,
+    file_exists: &dyn Fn(&str) -> bool,
+) -> Prepared {
     let groups = parse_keyfile(text);
     let mut changed = false;
     let mut notes = Vec::new();
     let mut dropped: Vec<String> = Vec::new();
     let clock_available = installed.contains(CLOCK_IID);
-    let mut has_clock = groups.iter().any(|g| g.is_object() && g.get("applet-iid") == Some(CLOCK_IID));
+    let mut has_clock = groups
+        .iter()
+        .any(|g| g.is_object() && g.get("applet-iid") == Some(CLOCK_IID));
     let mut out: Vec<Group> = Vec::new();
 
     for mut group in groups {
@@ -930,10 +1115,15 @@ pub fn prepare(text: &str, installed: &BTreeSet<String>, file_exists: &dyn Fn(&s
                                 "%1 is not installed — the standard MATE menu button will be used instead.",
                                 &[&capitalize(&applet_label(&iid))],
                             ));
-                        } else if INDICATOR_IIDS.contains(&iid.as_str()) && clock_available && !has_clock {
+                        } else if INDICATOR_IIDS.contains(&iid.as_str())
+                            && clock_available
+                            && !has_clock
+                        {
                             group.set("applet-iid", CLOCK_IID);
                             has_clock = true;
-                            notes.push(tr("Indicators are not installed — a clock will be shown instead."));
+                            notes.push(tr(
+                                "Indicators are not installed — a clock will be shown instead.",
+                            ));
                         } else {
                             let label = applet_label(&iid);
                             if !dropped.contains(&label) {
@@ -958,10 +1148,18 @@ pub fn prepare(text: &str, installed: &BTreeSet<String>, file_exists: &dyn Fn(&s
         out.push(group);
     }
     if !dropped.is_empty() {
-        notes.push(trf("Not installed and will be left out: %1.", &[&dropped.join(", ")]));
+        notes.push(trf(
+            "Not installed and will be left out: %1.",
+            &[&dropped.join(", ")],
+        ));
     }
     let panels = out.iter().filter(|g| g.is_toplevel()).count();
-    Prepared { text: write_keyfile(&out), changed, panels, notes }
+    Prepared {
+        text: write_keyfile(&out),
+        changed,
+        panels,
+        notes,
+    }
 }
 
 /// Turn the Brisk menu object `group` into the MATE Menu applet (`mate_menu` —
@@ -1061,10 +1259,18 @@ pub fn list_layouts(io: &dyn LookIo, ctx: &PanelCtx) -> Vec<(String, String)> {
             if id.is_empty() || id.starts_with(COPY_PREFIX) || found.iter().any(|(f, _)| f == id) {
                 continue;
             }
-            found.push((id.to_string(), format!("{}/{name}", dir.trim_end_matches('/'))));
+            found.push((
+                id.to_string(),
+                format!("{}/{name}", dir.trim_end_matches('/')),
+            ));
         }
     }
-    let rank = |id: &str| KNOWN_LAYOUTS.iter().position(|(n, _, _)| *n == id).unwrap_or(usize::MAX);
+    let rank = |id: &str| {
+        KNOWN_LAYOUTS
+            .iter()
+            .position(|(n, _, _)| *n == id)
+            .unwrap_or(usize::MAX)
+    };
     found.sort_by(|a, b| rank(&a.0).cmp(&rank(&b.0)).then_with(|| a.0.cmp(&b.0)));
     found
 }
@@ -1095,7 +1301,12 @@ pub type PanelComposition = Vec<String>;
 
 fn composition_of(
     toplevels: &[(String, Option<String>)],
-    objects: &[(Option<String>, Option<String>, Option<String>, Option<String>)],
+    objects: &[(
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    )],
 ) -> PanelComposition {
     let orientation = |id: &Option<String>| -> String {
         toplevels
@@ -1112,10 +1323,17 @@ fn composition_of(
         let kind = kind.clone().unwrap_or_default();
         let what = match kind.as_str() {
             "applet" => iid.clone().unwrap_or_default(),
-            "launcher" => launcher.as_deref().map(|l| l.rsplit('/').next().unwrap_or(l).to_string()).unwrap_or_default(),
+            "launcher" => launcher
+                .as_deref()
+                .map(|l| l.rsplit('/').next().unwrap_or(l).to_string())
+                .unwrap_or_default(),
             _ => String::new(),
         };
-        out.push(format!("{} {kind} {what}", orientation(toplevel)).trim_end().to_string());
+        out.push(
+            format!("{} {kind} {what}", orientation(toplevel))
+                .trim_end()
+                .to_string(),
+        );
     }
     out.sort();
     out
@@ -1127,14 +1345,24 @@ pub fn layout_composition(text: &str) -> PanelComposition {
     let toplevels: Vec<(String, Option<String>)> = groups
         .iter()
         .filter(|g| g.is_toplevel())
-        .map(|g| (g.suffix("Toplevel").unwrap_or("").to_string(), g.get("orientation").map(str::to_string)))
+        .map(|g| {
+            (
+                g.suffix("Toplevel").unwrap_or("").to_string(),
+                g.get("orientation").map(str::to_string),
+            )
+        })
         .collect();
     let objects: Vec<_> = groups
         .iter()
         .filter(|g| g.is_object())
         .map(|g| {
             let v = |k: &str| g.get(k).map(str::to_string);
-            (v("toplevel-id"), v("object-type"), v("applet-iid"), v("launcher-location"))
+            (
+                v("toplevel-id"),
+                v("object-type"),
+                v("applet-iid"),
+                v("launcher-location"),
+            )
         })
         .collect();
     composition_of(&toplevels, &objects)
@@ -1148,12 +1376,18 @@ pub fn dump_composition(dump: &str) -> Option<PanelComposition> {
     let unquote = |v: &str| v.trim().trim_matches('\'').to_string();
     let general = groups.iter().find(|g| g.name == "general")?;
     let toplevel_ids = gvariant_strings(general.get("toplevel-id-list")?);
-    let object_ids = general.get("object-id-list").map(gvariant_strings).unwrap_or_default();
+    let object_ids = general
+        .get("object-id-list")
+        .map(gvariant_strings)
+        .unwrap_or_default();
     let toplevels: Vec<(String, Option<String>)> = toplevel_ids
         .iter()
         .map(|id| {
             let g = groups.iter().find(|g| g.name == format!("toplevels/{id}"));
-            (id.clone(), g.and_then(|g| g.get("orientation")).map(unquote))
+            (
+                id.clone(),
+                g.and_then(|g| g.get("orientation")).map(unquote),
+            )
         })
         .collect();
     let objects: Vec<_> = object_ids
@@ -1161,7 +1395,12 @@ pub fn dump_composition(dump: &str) -> Option<PanelComposition> {
         .map(|id| {
             let g = groups.iter().find(|g| g.name == format!("objects/{id}"));
             let v = |k: &str| g.and_then(|g| g.get(k)).map(unquote);
-            (v("toplevel-id"), v("object-type"), v("applet-iid"), v("launcher-location"))
+            (
+                v("toplevel-id"),
+                v("object-type"),
+                v("applet-iid"),
+                v("launcher-location"),
+            )
         })
         .collect();
     Some(composition_of(&toplevels, &objects))
@@ -1184,12 +1423,20 @@ pub fn current_layout(
         .filter(|(_, original, prepared)| original == live || prepared == live)
         .map(|(id, _, _)| id.as_str())
         .collect();
-    fits.iter().find(|id| **id == default_layout).or(fits.first()).map(|id| id.to_string())
+    fits.iter()
+        .find(|id| **id == default_layout)
+        .or(fits.first())
+        .map(|id| id.to_string())
 }
 
 /// Section snapshot.
 pub fn read_state(io: &dyn LookIo, ctx: &PanelCtx) -> PanelState {
-    let mut st = PanelState { available: false, layouts: Vec::new(), current_title: String::new(), can_restore: false };
+    let mut st = PanelState {
+        available: false,
+        layouts: Vec::new(),
+        current_title: String::new(),
+        can_restore: false,
+    };
     if !is_available(io, ctx) {
         return st;
     }
@@ -1214,7 +1461,11 @@ pub fn read_state(io: &dyn LookIo, ctx: &PanelCtx) -> PanelState {
                 .iter()
                 .map(|(id, _, text)| {
                     let prepared = prepare(text, &installed, &exists).text;
-                    (id.clone(), layout_composition(text), layout_composition(&prepared))
+                    (
+                        id.clone(),
+                        layout_composition(text),
+                        layout_composition(&prepared),
+                    )
                 })
                 .collect();
             current_layout(&live, &compositions, &setting)
@@ -1226,14 +1477,26 @@ pub fn read_state(io: &dyn LookIo, ctx: &PanelCtx) -> PanelState {
             None => auto_description(&text),
         };
         let mut notes = prepare(&text, &installed, &exists).notes;
-        let dock = path.strip_suffix(".layout").map(|p| format!("{p}.dock")).unwrap_or_default();
+        let dock = path
+            .strip_suffix(".layout")
+            .map(|p| format!("{p}.dock"))
+            .unwrap_or_default();
         if io.read(&dock).is_some() {
-            notes.push(tr("Designed together with the Plank dock — Rexon doesn't turn the dock on."));
+            notes.push(tr(
+                "Designed together with the Plank dock — Rexon doesn't turn the dock on.",
+            ));
         }
         if id == current {
             st.current_title = title_of(&id);
         }
-        st.layouts.push(LayoutEntry { title: title_of(&id), current: id == current, description, notes, path, id });
+        st.layouts.push(LayoutEntry {
+            title: title_of(&id),
+            current: id == current,
+            description,
+            notes,
+            path,
+            id,
+        });
     }
     st.can_restore = io.read(&ctx.backup_path()).is_some();
     st
@@ -1256,8 +1519,10 @@ pub fn confirm_texts(id: &str) -> (String, String) {
 pub fn restore_confirm_texts() -> (String, String) {
     (
         tr("Restore the previous MATE panel?"),
-        tr("The panel will go back to how it was before Rexon first changed its layout. \
-            Changes made to the panel since then will be lost."),
+        tr(
+            "The panel will go back to how it was before Rexon first changed its layout. \
+            Changes made to the panel since then will be lost.",
+        ),
     )
 }
 
@@ -1271,7 +1536,10 @@ pub fn apply(io: &dyn LookIo, ctx: &PanelCtx, id: &str) -> String {
         return tr("⚠️ The MATE panel is not available in this session.");
     }
     let title = title_of(id);
-    let Some((_, path)) = list_layouts(io, ctx).into_iter().find(|(name, _)| name == id) else {
+    let Some((_, path)) = list_layouts(io, ctx)
+        .into_iter()
+        .find(|(name, _)| name == id)
+    else {
         return trf("⚠️ Panel layout “%1” was not found.", &[&title]);
     };
     let Some(text) = io.read(&path) else {
@@ -1289,7 +1557,8 @@ pub fn apply(io: &dyn LookIo, ctx: &PanelCtx, id: &str) -> String {
     // lies next to it.
     let backup = ctx.backup_path();
     let mark = crate::backup::panel_original_returned_mark(&backup);
-    let slot = crate::backup::panel_snapshot_slot(io.read(&backup).is_some(), io.read(&mark).as_deref());
+    let slot =
+        crate::backup::panel_snapshot_slot(io.read(&backup).is_some(), io.read(&mark).as_deref());
     let snapshot = match slot {
         crate::backup::PanelSnapshotSlot::Original => backup.clone(),
         crate::backup::PanelSnapshotSlot::Last => crate::backup::panel_last_snapshot_path(&backup),
@@ -1297,7 +1566,10 @@ pub fn apply(io: &dyn LookIo, ctx: &PanelCtx, id: &str) -> String {
     let (ok, dump) = io.run(&argv(&["dconf", "dump", PANEL_DCONF_DIR]));
     if !ok || !io.write(&snapshot, &dump) {
         let why = if ok { snapshot } else { dump };
-        return trf("⚠️ Could not save the current panel, so nothing was changed: %1", &[&why]);
+        return trf(
+            "⚠️ Could not save the current panel, so nothing was changed: %1",
+            &[&why],
+        );
     }
     if slot == crate::backup::PanelSnapshotSlot::Original && io.read(&mark).is_some() {
         io.write(&mark, "");
@@ -1368,7 +1640,10 @@ pub fn restore_from(io: &dyn LookIo, ctx: &PanelCtx, backup: &str) -> String {
     let (ok, now) = io.run(&argv(&["dconf", "dump", PANEL_DCONF_DIR]));
     if !ok || !io.write(&undo, &now) {
         let why = if ok { undo } else { now };
-        return trf("⚠️ Could not save the current panel, so nothing was changed: %1", &[&why]);
+        return trf(
+            "⚠️ Could not save the current panel, so nothing was changed: %1",
+            &[&why],
+        );
     }
     // First — an empty object list: the running panel removes all applets and
     // erases their branches. Without this, an object with the same name in
@@ -1405,7 +1680,10 @@ pub fn restore_from(io: &dyn LookIo, ctx: &PanelCtx, backup: &str) -> String {
     // The original came back: the next apply takes it again. If the mark was
     // not written, the original simply stays the same (that is the safe side).
     if backup == ctx.backup_path() {
-        io.write(&crate::backup::panel_original_returned_mark(&backup), crate::backup::PANEL_ORIGINAL_RETURNED);
+        io.write(
+            &crate::backup::panel_original_returned_mark(&backup),
+            crate::backup::PANEL_ORIGINAL_RETURNED,
+        );
     }
     tr("✅ MATE panel restored to how it was before.")
 }
@@ -1413,7 +1691,12 @@ pub fn restore_from(io: &dyn LookIo, ctx: &PanelCtx, backup: &str) -> String {
 /// The first step of a restore on a live panel: an empty object list, so the
 /// running panel drops all applets (see [`restore_from`] for why).
 pub fn empty_objects_argv() -> Vec<String> {
-    argv(&["dconf", "write", "/org/mate/panel/general/object-id-list", "@as []"])
+    argv(&[
+        "dconf",
+        "write",
+        "/org/mate/panel/general/object-id-list",
+        "@as []",
+    ])
 }
 
 /// Panels and objects wiped clean, then dump `file` loaded: one list for both
@@ -1423,7 +1706,13 @@ pub fn load_steps(file: &str) -> Vec<Vec<String>> {
         argv(&["dconf", "reset", "-f", "/org/mate/panel/toplevels/"]),
         argv(&["dconf", "reset", "-f", "/org/mate/panel/objects/"]),
         argv(&["dconf", "reset", "/org/mate/panel/general/default-layout"]),
-        argv(&["sh", "-c", "dconf load /org/mate/panel/ < \"$1\"", "sh", file]),
+        argv(&[
+            "sh",
+            "-c",
+            "dconf load /org/mate/panel/ < \"$1\"",
+            "sh",
+            file,
+        ]),
     ]
 }
 
@@ -1432,7 +1721,13 @@ pub fn rollback_steps(undo: &str) -> Vec<Vec<String>> {
     vec![
         argv(&["dconf", "reset", "-f", "/org/mate/panel/toplevels/"]),
         argv(&["dconf", "reset", "-f", "/org/mate/panel/objects/"]),
-        argv(&["sh", "-c", "dconf load /org/mate/panel/ < \"$1\"", "sh", undo]),
+        argv(&[
+            "sh",
+            "-c",
+            "dconf load /org/mate/panel/ < \"$1\"",
+            "sh",
+            undo,
+        ]),
     ]
 }
 
@@ -1465,10 +1760,17 @@ pub struct BriskMigration {
 /// Parse a GVariant string array as `dconf` prints it (`['a', 'b']`, `@as []`).
 fn gvariant_strings(value: &str) -> Vec<String> {
     let v = value.trim().trim_start_matches("@as").trim();
-    let inner = v.strip_prefix('[').and_then(|v| v.strip_suffix(']')).unwrap_or("");
+    let inner = v
+        .strip_prefix('[')
+        .and_then(|v| v.strip_suffix(']'))
+        .unwrap_or("");
     inner
         .split(',')
-        .map(|item| item.trim().trim_matches(|c| c == '\'' || c == '"').to_string())
+        .map(|item| {
+            item.trim()
+                .trim_matches(|c| c == '\'' || c == '"')
+                .to_string()
+        })
         .filter(|item| !item.is_empty())
         .collect()
 }
@@ -1487,7 +1789,12 @@ fn gvariant_string_array(items: &[String]) -> String {
 /// the panel.
 pub fn brisk_migration(dump: &str, mate_menu: bool) -> Option<BriskMigration> {
     let groups = parse_keyfile(dump);
-    let object_id = |g: &Group| g.name.strip_prefix("objects/").filter(|id| !id.is_empty() && !id.contains('/')).map(str::to_string);
+    let object_id = |g: &Group| {
+        g.name
+            .strip_prefix("objects/")
+            .filter(|id| !id.is_empty() && !id.contains('/'))
+            .map(str::to_string)
+    };
     let brisk: Vec<(String, &Group)> = groups
         .iter()
         .filter(|g| g.get("applet-iid").map(|v| v.trim_matches('\'')) == Some(BRISK_MENU_IID))
@@ -1515,7 +1822,12 @@ pub fn brisk_migration(dump: &str, mate_menu: bool) -> Option<BriskMigration> {
         let key = |k: &str| format!("/org/mate/panel/objects/{new}/{k}");
         if mate_menu {
             commands.push(argv(&["dconf", "write", &key("object-type"), "'applet'"]));
-            commands.push(argv(&["dconf", "write", &key("applet-iid"), &format!("'{MATE_MENU_IID}'")]));
+            commands.push(argv(&[
+                "dconf",
+                "write",
+                &key("applet-iid"),
+                &format!("'{MATE_MENU_IID}'"),
+            ]));
         } else {
             commands.push(argv(&["dconf", "write", &key("object-type"), "'menu'"]));
         }
@@ -1535,10 +1847,20 @@ pub fn brisk_migration(dump: &str, mate_menu: bool) -> Option<BriskMigration> {
     // `object-id-list` missing from the dump is its schema default, which has no
     // Brisk menu: then the Brisk objects are not on the panel and are only erased.
     if let Some(ids) = &list {
-        commands.push(argv(&["dconf", "write", "/org/mate/panel/general/object-id-list", &gvariant_string_array(ids)]));
+        commands.push(argv(&[
+            "dconf",
+            "write",
+            "/org/mate/panel/general/object-id-list",
+            &gvariant_string_array(ids),
+        ]));
     }
     for old in &replaced {
-        commands.push(argv(&["dconf", "reset", "-f", &format!("/org/mate/panel/objects/{old}/")]));
+        commands.push(argv(&[
+            "dconf",
+            "reset",
+            "-f",
+            &format!("/org/mate/panel/objects/{old}/"),
+        ]));
     }
     Some(BriskMigration { replaced, commands })
 }
@@ -1597,7 +1919,10 @@ pub fn own_layout_text(panels: &[OwnPanel]) -> String {
     for p in panels {
         let mut keys = vec![
             ("expand".to_string(), p.expand.to_string()),
-            ("orientation".to_string(), if p.top { "top" } else { "bottom" }.to_string()),
+            (
+                "orientation".to_string(),
+                if p.top { "top" } else { "bottom" }.to_string(),
+            ),
             ("size".to_string(), p.size.to_string()),
         ];
         if p.centered {
@@ -1607,34 +1932,58 @@ pub fn own_layout_text(panels: &[OwnPanel]) -> String {
         // the edge from them too: without `y-bottom` the dock moved to the top (Xvfb
         // stand 31.10.2026, mate-panel 1.28.7: `orientation='top'` after applying).
         if !p.expand {
-            keys.push((if p.top { "y" } else { "y-bottom" }.to_string(), "0".to_string()));
+            keys.push((
+                if p.top { "y" } else { "y-bottom" }.to_string(),
+                "0".to_string(),
+            ));
         }
-        groups.push(Group { name: format!("Toplevel {}", p.id), keys });
+        groups.push(Group {
+            name: format!("Toplevel {}", p.id),
+            keys,
+        });
         for (stick, list) in [(false, &p.start), (true, &p.end)] {
             for (i, o) in list.iter().enumerate() {
                 let (name, mut keys) = match o {
-                    OwnObject::MainMenu => ("menu".to_string(), vec![("object-type", "menu".to_string())]),
+                    OwnObject::MainMenu => (
+                        "menu".to_string(),
+                        vec![("object-type", "menu".to_string())],
+                    ),
                     OwnObject::MateMenu => (
                         "mate-menu".to_string(),
-                        vec![("object-type", "applet".to_string()), ("applet-iid", MATE_MENU_IID.to_string())],
+                        vec![
+                            ("object-type", "applet".to_string()),
+                            ("applet-iid", MATE_MENU_IID.to_string()),
+                        ],
                     ),
                     OwnObject::ShowDesktop => (
                         "show-desktop".to_string(),
-                        vec![("object-type", "applet".to_string()), ("applet-iid", SHOW_DESKTOP_IID.to_string())],
+                        vec![
+                            ("object-type", "applet".to_string()),
+                            ("applet-iid", SHOW_DESKTOP_IID.to_string()),
+                        ],
                     ),
                     OwnObject::WindowList => (
                         "window-list".to_string(),
-                        vec![("object-type", "applet".to_string()), ("applet-iid", "WnckletFactory::WindowListApplet".to_string())],
+                        vec![
+                            ("object-type", "applet".to_string()),
+                            ("applet-iid", "WnckletFactory::WindowListApplet".to_string()),
+                        ],
                     ),
                     OwnObject::Clock => (
                         "clock".to_string(),
-                        vec![("object-type", "applet".to_string()), ("applet-iid", CLOCK_IID.to_string())],
+                        vec![
+                            ("object-type", "applet".to_string()),
+                            ("applet-iid", CLOCK_IID.to_string()),
+                        ],
                     ),
                     OwnObject::NotificationArea => (
                         "notification-area".to_string(),
                         vec![
                             ("object-type", "applet".to_string()),
-                            ("applet-iid", "NotificationAreaAppletFactory::NotificationArea".to_string()),
+                            (
+                                "applet-iid",
+                                "NotificationAreaAppletFactory::NotificationArea".to_string(),
+                            ),
                         ],
                     ),
                     OwnObject::Launcher(path) => {
@@ -1644,7 +1993,10 @@ pub fn own_layout_text(panels: &[OwnPanel]) -> String {
                             .unwrap_or_default();
                         (
                             format!("launcher-{stem}"),
-                            vec![("object-type", "launcher".to_string()), ("launcher-location", path.clone())],
+                            vec![
+                                ("object-type", "launcher".to_string()),
+                                ("launcher-location", path.clone()),
+                            ],
                         )
                     }
                 };
@@ -1918,7 +2270,10 @@ Name=Show Desktop
         assert_eq!(groups.len(), 9);
         assert_eq!(groups[0].name, "Toplevel bottom");
         assert_eq!(groups[0].get("orientation"), Some("bottom"));
-        assert_eq!(groups[2].keys[0], ("locked".to_string(), "true".to_string()));
+        assert_eq!(
+            groups[2].keys[0],
+            ("locked".to_string(), "true".to_string())
+        );
         // Building and parsing agree.
         assert_eq!(parse_keyfile(&write_keyfile(&groups)), groups);
     }
@@ -1941,7 +2296,10 @@ Name=Show Desktop
             }
             fn list_dir(&self, path: &str) -> Vec<String> {
                 if path == "/a" {
-                    vec!["org.mate.panel.Wncklet.mate-panel-applet".into(), "README".into()]
+                    vec![
+                        "org.mate.panel.Wncklet.mate-panel-applet".into(),
+                        "README".into(),
+                    ]
                 } else {
                     Vec::new()
                 }
@@ -1965,7 +2323,12 @@ Name=Show Desktop
         // The right edge is preserved in meaning.
         let tray = object(&groups, "notification-area").expect("область уведомлений осталась");
         assert_eq!(tray.get("panel-right-stick"), Some("true"));
-        assert_eq!(object(&groups, "drivemountapplet").unwrap().get("panel-right-stick"), Some("true"));
+        assert_eq!(
+            object(&groups, "drivemountapplet")
+                .unwrap()
+                .get("panel-right-stick"),
+            Some("true")
+        );
 
         // Brisk menu without mate-menu on the system → the built-in menu button.
         let menu = object(&groups, "briskmenu").expect("меню осталось");
@@ -1994,7 +2357,12 @@ Name=Show Desktop
         all.insert("IndicatorAppletCompleteFactory::IndicatorAppletComplete".into());
         let p = prepare(REDMOND, &all, &|_: &str| true);
         assert!(p.changed);
-        assert_eq!(p.notes, [tr("The Brisk menu is no longer supported — the MATE Menu will be used instead.")]);
+        assert_eq!(
+            p.notes,
+            [tr(
+                "The Brisk menu is no longer supported — the MATE Menu will be used instead."
+            )]
+        );
         let groups = parse_keyfile(&p.text);
         let menu = object(&groups, "briskmenu").unwrap();
         assert_eq!(menu.get("applet-iid"), Some(MATE_MENU_IID));
@@ -2011,7 +2379,10 @@ Name=Show Desktop
         all.insert(BRISK_MENU_IID.into());
         let p = prepare(REDMOND, &all, &|_: &str| true);
         let groups = parse_keyfile(&p.text);
-        assert_eq!(object(&groups, "briskmenu").unwrap().get("object-type"), Some("menu"));
+        assert_eq!(
+            object(&groups, "briskmenu").unwrap().get("object-type"),
+            Some("menu")
+        );
         assert!(!p.text.contains("Brisk"), "{}", p.text);
     }
 
@@ -2027,8 +2398,17 @@ Name=Show Desktop
     fn linuxmint_without_mintmenu_gets_the_menu_button_and_keeps_its_clock() {
         let p = prepare(LINUXMINT, &plain_mate(), &|_: &str| true);
         let groups = parse_keyfile(&p.text);
-        assert_eq!(object(&groups, "menu-bar").unwrap().get("object-type"), Some("menu"));
-        assert_eq!(groups.iter().filter(|g| g.get("applet-iid") == Some(CLOCK_IID)).count(), 1);
+        assert_eq!(
+            object(&groups, "menu-bar").unwrap().get("object-type"),
+            Some("menu")
+        );
+        assert_eq!(
+            groups
+                .iter()
+                .filter(|g| g.get("applet-iid") == Some(CLOCK_IID))
+                .count(),
+            1
+        );
     }
 
     #[test]
@@ -2040,20 +2420,35 @@ Name=Show Desktop
         let groups = parse_keyfile(&p.text);
         assert!(object(&groups, "ind").is_none());
         assert!(!p.text.contains("Customsetting"));
-        assert_eq!(groups.iter().filter(|g| g.get("applet-iid") == Some(CLOCK_IID)).count(), 1);
+        assert_eq!(
+            groups
+                .iter()
+                .filter(|g| g.get("applet-iid") == Some(CLOCK_IID))
+                .count(),
+            1
+        );
     }
 
     #[test]
     fn setting_value_maps_back_to_the_layout_name() {
         assert_eq!(layout_id_from_setting("redmond"), "redmond");
-        assert_eq!(layout_id_from_setting("/usr/share/mate-panel/layouts/fedora.layout"), "fedora");
-        assert_eq!(layout_id_from_setting("/home/w/.local/share/mate-panel/layouts/rexon-redmond.layout"), "redmond");
+        assert_eq!(
+            layout_id_from_setting("/usr/share/mate-panel/layouts/fedora.layout"),
+            "fedora"
+        );
+        assert_eq!(
+            layout_id_from_setting("/home/w/.local/share/mate-panel/layouts/rexon-redmond.layout"),
+            "redmond"
+        );
     }
 
     #[test]
     fn auto_description_names_panel_sides() {
         assert!(auto_description(DEFAULT).contains(", "));
-        assert_eq!(auto_description("[Object x]\nobject-type=menu\n"), tr("A panel layout without panels."));
+        assert_eq!(
+            auto_description("[Object x]\nobject-type=menu\n"),
+            tr("A panel layout without panels.")
+        );
     }
 
     // ── Snapshot, apply, restore on a substitute machine ────────────────
@@ -2118,7 +2513,10 @@ Name=Show Desktop
     fn as_dump(layout: &str) -> String {
         let groups = parse_keyfile(layout);
         let ids = |prefix: &str| -> Vec<String> {
-            groups.iter().filter_map(|g| g.suffix(prefix).map(|s| format!("'{s}'"))).collect()
+            groups
+                .iter()
+                .filter_map(|g| g.suffix(prefix).map(|s| format!("'{s}'")))
+                .collect()
         };
         let mut out = format!(
             "[general]\ndefault-layout='default'\nobject-id-list=[{}]\ntoplevel-id-list=[{}]\n",
@@ -2133,7 +2531,11 @@ Name=Show Desktop
             };
             out.push_str(&format!("\n[{name}]\n"));
             for (k, v) in &g.keys {
-                let v = if v == "true" || v == "false" || v.parse::<i64>().is_ok() { v.clone() } else { format!("'{v}'") };
+                let v = if v == "true" || v == "false" || v.parse::<i64>().is_ok() {
+                    v.clone()
+                } else {
+                    format!("'{v}'")
+                };
                 out.push_str(&format!("{k}={v}\n"));
             }
         }
@@ -2142,10 +2544,17 @@ Name=Show Desktop
 
     fn machine() -> (Machine, PanelCtx) {
         let m = Machine::default();
-        for (name, text) in [("redmond.layout", REDMOND), ("default.layout", DEFAULT), ("zeta.layout", DEFAULT)] {
+        for (name, text) in [
+            ("redmond.layout", REDMOND),
+            ("default.layout", DEFAULT),
+            ("zeta.layout", DEFAULT),
+        ] {
             m.write(&format!("{SYSTEM_LAYOUTS_DIR}/{name}"), text);
         }
-        m.write(&format!("{SYSTEM_APPLETS_DIR}/org.mate.panel.Wncklet.mate-panel-applet"), WNCKLET);
+        m.write(
+            &format!("{SYSTEM_APPLETS_DIR}/org.mate.panel.Wncklet.mate-panel-applet"),
+            WNCKLET,
+        );
         m.write(
             &format!("{SYSTEM_APPLETS_DIR}/org.mate.panel.ClockApplet.mate-panel-applet"),
             "[Applet Factory]\nId=ClockAppletFactory\n\n[ClockApplet]\nName=Clock\n",
@@ -2156,7 +2565,10 @@ Name=Show Desktop
         );
         let ctx = PanelCtx::new("mate", "/home/w", None, "/usr/share", "");
         // Our previous copy must not get into the list a second time.
-        m.write(&format!("{}/rexon-redmond.layout", ctx.copies_dir()), "[Toplevel x]\n");
+        m.write(
+            &format!("{}/rexon-redmond.layout", ctx.copies_dir()),
+            "[Toplevel x]\n",
+        );
         (m, ctx)
     }
 
@@ -2173,7 +2585,10 @@ Name=Show Desktop
         assert!(st.layouts[1].current);
         assert_eq!(st.current_title, tr("Classic MATE"));
         assert_eq!(st.layouts[0].title, tr("Like Windows"));
-        assert!(!st.layouts[0].notes.is_empty(), "without mate-menu and the indicators the layout must explain what is missing");
+        assert!(
+            !st.layouts[0].notes.is_empty(),
+            "without mate-menu and the indicators the layout must explain what is missing"
+        );
         assert!(!st.can_restore);
     }
 
@@ -2184,8 +2599,10 @@ Name=Show Desktop
     fn current_layout_follows_the_panel_not_the_setting() {
         let (mut m, ctx) = machine();
         // The person's own panel: nothing is marked.
-        m.panel_dump = Some(as_dump("[Toplevel top]\norientation=top\n\n[Object clock]\nobject-type=applet\n\
-                                     applet-iid=ClockAppletFactory::ClockApplet\ntoplevel-id=top\n"));
+        m.panel_dump = Some(as_dump(
+            "[Toplevel top]\norientation=top\n\n[Object clock]\nobject-type=applet\n\
+                                     applet-iid=ClockAppletFactory::ClockApplet\ntoplevel-id=top\n",
+        ));
         let st = read_state(&m, &ctx);
         assert!(st.layouts.iter().all(|l| !l.current), "{:?}", st.layouts);
         assert_eq!(st.current_title, "");
@@ -2195,7 +2612,12 @@ Name=Show Desktop
         let prepared = prepare(REDMOND, &installed, &|p: &str| m.read(p).is_some()).text;
         m.panel_dump = Some(as_dump(&prepared));
         let st = read_state(&m, &ctx);
-        let marked: Vec<&str> = st.layouts.iter().filter(|l| l.current).map(|l| l.id.as_str()).collect();
+        let marked: Vec<&str> = st
+            .layouts
+            .iter()
+            .filter(|l| l.current)
+            .map(|l| l.id.as_str())
+            .collect();
         assert_eq!(marked, ["redmond"]);
         assert_eq!(st.current_title, tr("Like Windows"));
         // Without dconf there is no telling — no mark rather than a wrong one.
@@ -2210,15 +2632,31 @@ Name=Show Desktop
         let mut dump = as_dump(DEFAULT);
         assert_eq!(dump_composition(&dump), Some(layout_composition(DEFAULT)));
         // A stale object branch that is not in `object-id-list` is not on the panel.
-        dump.push_str("\n[objects/old]\nobject-type='applet'\napplet-iid='X::Y'\ntoplevel-id='top'\n");
+        dump.push_str(
+            "\n[objects/old]\nobject-type='applet'\napplet-iid='X::Y'\ntoplevel-id='top'\n",
+        );
         assert_eq!(dump_composition(&dump), Some(layout_composition(DEFAULT)));
         assert_eq!(dump_composition("[objects/a]\nobject-type='menu'\n"), None);
         let two = vec![
-            ("a".to_string(), vec!["x".to_string()], vec!["x".to_string()]),
-            ("b".to_string(), vec!["x".to_string()], vec!["x".to_string()]),
+            (
+                "a".to_string(),
+                vec!["x".to_string()],
+                vec!["x".to_string()],
+            ),
+            (
+                "b".to_string(),
+                vec!["x".to_string()],
+                vec!["x".to_string()],
+            ),
         ];
-        assert_eq!(current_layout(&vec!["x".into()], &two, "b").as_deref(), Some("b"));
-        assert_eq!(current_layout(&vec!["x".into()], &two, "zzz").as_deref(), Some("a"));
+        assert_eq!(
+            current_layout(&vec!["x".into()], &two, "b").as_deref(),
+            Some("b")
+        );
+        assert_eq!(
+            current_layout(&vec!["x".into()], &two, "zzz").as_deref(),
+            Some("a")
+        );
         assert_eq!(current_layout(&vec!["y".into()], &two, "a"), None);
     }
 
@@ -2234,11 +2672,17 @@ Name=Show Desktop
         let (m, ctx) = machine();
         let msg = apply(&m, &ctx, "redmond");
         assert!(msg.starts_with('✅'), "{msg}");
-        assert!(m.read(&ctx.backup_path()).unwrap().contains("toplevel-id-list"));
+        assert!(m
+            .read(&ctx.backup_path())
+            .unwrap()
+            .contains("toplevel-id-list"));
         let copy = format!("{}/rexon-redmond.layout", ctx.copies_dir());
         assert!(!m.read(&copy).unwrap().contains("relative-to-edge"));
         let runs = m.runs.borrow();
-        assert_eq!(runs.last().unwrap(), &argv(&["mate-panel", "--layout", &copy, "--reset"]));
+        assert_eq!(
+            runs.last().unwrap(),
+            &argv(&["mate-panel", "--layout", &copy, "--reset"])
+        );
         // The snapshot comes before applying.
         let dump = runs.iter().position(|r| r[0] == "dconf").unwrap();
         assert!(dump < runs.len() - 1);
@@ -2250,7 +2694,10 @@ Name=Show Desktop
     fn apply_of_a_clean_system_layout_goes_by_name() {
         let (m, ctx) = machine();
         apply(&m, &ctx, "default");
-        assert_eq!(m.runs.borrow().last().unwrap(), &argv(&["mate-panel", "--layout", "default", "--reset"]));
+        assert_eq!(
+            m.runs.borrow().last().unwrap(),
+            &argv(&["mate-panel", "--layout", "default", "--reset"])
+        );
     }
 
     #[test]
@@ -2275,7 +2722,12 @@ Name=Show Desktop
         let pos = |want: Vec<String>| runs.iter().position(|r| *r == want).expect("шаг есть");
         // First the panel removes the applets, then the branches are erased and the
         // snapshot is loaded.
-        let emptied = pos(argv(&["dconf", "write", "/org/mate/panel/general/object-id-list", "@as []"]));
+        let emptied = pos(argv(&[
+            "dconf",
+            "write",
+            "/org/mate/panel/general/object-id-list",
+            "@as []",
+        ]));
         let reset = pos(argv(&["dconf", "reset", "-f", "/org/mate/panel/objects/"]));
         assert!(emptied < reset);
     }
@@ -2290,11 +2742,18 @@ Name=Show Desktop
         assert!(restore(&m, &ctx).starts_with("⚠️"));
         let runs = m.runs.borrow();
         let loads: Vec<&Vec<String>> = runs.iter().filter(|r| r[0] == "sh").collect();
-        assert_eq!(loads.len(), 2, "после неудачи нужна загрузка страховки: {runs:?}");
+        assert_eq!(
+            loads.len(),
+            2,
+            "после неудачи нужна загрузка страховки: {runs:?}"
+        );
         let undo = loads[1].last().unwrap();
         assert_ne!(undo, &ctx.backup_path());
         // The insurance is what was there before the click (the `dconf dump` output).
-        assert_eq!(m.read(undo).as_deref(), Some("[general]\ntoplevel-id-list=['top']\n"));
+        assert_eq!(
+            m.read(undo).as_deref(),
+            Some("[general]\ntoplevel-id-list=['top']\n")
+        );
     }
 
     // ── Missing layout parts ──────────────────────────────────────────────
@@ -2310,21 +2769,48 @@ Name=Show Desktop
         // The Brisk menu is never installed (24.11.2026) — in no family.
         for f in ["arch", "debian", "fedora", "suse"] {
             assert_eq!(part_source(BRISK_MENU_IID, f), Missing, "{f}");
-            assert!(!all_part_packages(f).iter().any(|p| p.contains("brisk")), "{f}");
+            assert!(
+                !all_part_packages(f).iter().any(|p| p.contains("brisk")),
+                "{f}"
+            );
         }
-        assert_eq!(part_source(MATE_MENU_IID, "arch"), Aur { package: "mate-menu", orphan: false });
+        assert_eq!(
+            part_source(MATE_MENU_IID, "arch"),
+            Aur {
+                package: "mate-menu",
+                orphan: false
+            }
+        );
         for f in ["debian", "fedora", "suse"] {
             assert_eq!(part_source(MATE_MENU_IID, f), Repo("mate-menu"), "{f}");
         }
-        assert_eq!(part_source(ind, "arch"), Aur { package: "mate-indicator-applet", orphan: true });
+        assert_eq!(
+            part_source(ind, "arch"),
+            Aur {
+                package: "mate-indicator-applet",
+                orphan: true
+            }
+        );
         assert_eq!(part_source(ind, "debian"), Repo("mate-indicator-applet"));
         assert_eq!(part_source(ind, "suse"), Repo("mate-applet-indicator"));
-        assert_eq!(part_source(mint, "arch"), Aur { package: "mintmenu", orphan: false });
+        assert_eq!(
+            part_source(mint, "arch"),
+            Aur {
+                package: "mintmenu",
+                orphan: false
+            }
+        );
         for f in ["debian", "fedora", "suse"] {
             assert_eq!(part_source(mint, f), Missing, "{f}");
         }
-        assert_eq!(part_source("DriveMountAppletFactory::DriveMountApplet", "arch"), Repo("mate-applets"));
-        assert_eq!(part_source("MateWindowPickerFactory::MateWindowPicker", "arch"), Repo("mate-netbook"));
+        assert_eq!(
+            part_source("DriveMountAppletFactory::DriveMountApplet", "arch"),
+            Repo("mate-applets")
+        );
+        assert_eq!(
+            part_source("MateWindowPickerFactory::MateWindowPicker", "arch"),
+            Repo("mate-netbook")
+        );
         assert_eq!(part_source("Unknown::Thing", "arch"), Missing);
         // Every part that `prepare` replaces or drops is in the table.
         for iid in MENU_IIDS.iter().chain(INDICATOR_IIDS) {
@@ -2340,38 +2826,66 @@ Name=Show Desktop
         // The layout's Brisk menu asks for the MATE Menu, not for Brisk.
         assert!(missing.contains(&MATE_MENU_IID.to_string()), "{missing:?}");
         assert!(!missing.iter().any(|i| i == BRISK_MENU_IID), "{missing:?}");
-        assert!(missing.contains(&"IndicatorAppletCompleteFactory::IndicatorAppletComplete".to_string()));
-        assert!(!missing.iter().any(|i| i.starts_with("Wncklet")), "стоящее не просится: {missing:?}");
+        assert!(missing
+            .contains(&"IndicatorAppletCompleteFactory::IndicatorAppletComplete".to_string()));
+        assert!(
+            !missing.iter().any(|i| i.starts_with("Wncklet")),
+            "стоящее не просится: {missing:?}"
+        );
 
         let arch = parts_offer(&missing, "arch");
-        assert!(arch.aur.contains(&("mate-menu".to_string(), false)), "{arch:?}");
-        assert!(!arch.aur.iter().any(|(p, _)| p.contains("brisk")), "{arch:?}");
-        assert!(arch.aur.contains(&("mate-indicator-applet".to_string(), true)));
+        assert!(
+            arch.aur.contains(&("mate-menu".to_string(), false)),
+            "{arch:?}"
+        );
+        assert!(
+            !arch.aur.iter().any(|(p, _)| p.contains("brisk")),
+            "{arch:?}"
+        );
+        assert!(arch
+            .aur
+            .contains(&("mate-indicator-applet".to_string(), true)));
         assert!(arch.repo.contains(&"mate-applets".to_string()), "{arch:?}");
         let (title, text) = parts_question("redmond", &arch).expect("есть что собирать из AUR");
         assert!(!title.is_empty());
         assert!(text.contains("AUR"), "{text}");
-        assert!(text.contains("mate-indicator-applet"), "сирота названа: {text}");
+        assert!(
+            text.contains("mate-indicator-applet"),
+            "сирота названа: {text}"
+        );
         // Only what comes from the repositories is installed by itself, without a question.
         let auto = arch.repo_only();
         assert!(auto.aur.is_empty() && auto.repo == arch.repo, "{auto:?}");
-        assert!(!auto.labels.is_empty() && auto.labels.iter().all(|l| !arch.aur_labels.contains(l)), "{auto:?}");
+        assert!(
+            !auto.labels.is_empty() && auto.labels.iter().all(|l| !arch.aur_labels.contains(l)),
+            "{auto:?}"
+        );
 
         let debian = parts_offer(&missing, "debian");
-        assert!(debian.aur.is_empty() && debian.repo.contains(&"mate-menu".to_string()), "{debian:?}");
+        assert!(
+            debian.aur.is_empty() && debian.repo.contains(&"mate-menu".to_string()),
+            "{debian:?}"
+        );
         // Everything is in the repositories — there is no question, the parts install
         // themselves.
         assert!(parts_question("redmond", &debian).is_none());
         // Fedora: there are no indicators and no Mint menu — the question is only
         // about what exists.
-        let fedora = parts_offer(&["MintMenuAppletFactory::MintMenuApplet".to_string()], "fedora");
+        let fedora = parts_offer(
+            &["MintMenuAppletFactory::MintMenuApplet".to_string()],
+            "fedora",
+        );
         assert!(fedora.is_empty() && parts_question("redmond", &fedora).is_none());
         // An immutable system / an unknown package manager — do not offer.
         assert!(parts_offer(&missing, "").is_empty());
     }
 
     fn failed(package: &str, why: &str) -> PartFailure {
-        PartFailure { package: package.into(), why: why.into(), log: format!("/l/{package}.log") }
+        PartFailure {
+            package: package.into(),
+            why: why.into(),
+            log: format!("/l/{package}.log"),
+        }
     }
 
     /// The parts are installed BEFORE applying, and the layout comes up with them.
@@ -2385,18 +2899,35 @@ Name=Show Desktop
             Vec::new()
         });
         assert_eq!(calls, [vec!["mate-menu".to_string()]]);
-        assert!(out.text.starts_with('✅') && !out.retry && out.log.is_empty(), "{out:?}");
+        assert!(
+            out.text.starts_with('✅') && !out.retry && out.log.is_empty(),
+            "{out:?}"
+        );
         // The password dialog was closed — "changed my mind": nothing applied,
         // advice to repeat, the reason is not repeated.
         let (files, runs) = (m.files.borrow().clone(), m.runs.borrow().len());
         let pw = crate::appearance_installer::password_not_confirmed();
-        let out = apply_with_parts(&m, &ctx, "redmond", &offer, &mut |_| vec![failed("mate-menu", &pw)]);
-        assert!(!out.text.contains(&pw) && !out.text.contains('✅') && out.text.contains(&offer.labels[0]), "{out:?}");
+        let out = apply_with_parts(&m, &ctx, "redmond", &offer, &mut |_| {
+            vec![failed("mate-menu", &pw)]
+        });
+        assert!(
+            !out.text.contains(&pw)
+                && !out.text.contains('✅')
+                && out.text.contains(&offer.labels[0]),
+            "{out:?}"
+        );
         assert!(out.retry);
-        assert_eq!((m.files.borrow().clone(), m.runs.borrow().len()), (files, runs), "the layout was not applied");
+        assert_eq!(
+            (m.files.borrow().clone(), m.runs.borrow().len()),
+            (files, runs),
+            "the layout was not applied"
+        );
         // The same for a closed password window of an AUR build.
-        let closed = crate::aur_install::failure_text(&crate::aur_install::AurFailure::PasswordDismissed);
-        let out = apply_with_parts(&m, &ctx, "redmond", &offer, &mut |_| vec![failed("mate-menu", &closed)]);
+        let closed =
+            crate::aur_install::failure_text(&crate::aur_install::AurFailure::PasswordDismissed);
+        let out = apply_with_parts(&m, &ctx, "redmond", &offer, &mut |_| {
+            vec![failed("mate-menu", &closed)]
+        });
         assert!(!out.text.contains('✅'), "{out:?}");
         // Nothing to install — the installer is not called.
         let mut called = false;
@@ -2414,31 +2945,70 @@ Name=Show Desktop
     #[test]
     fn failed_parts_do_not_cost_the_layout() {
         let (m, ctx) = machine();
-        let missing = [MATE_MENU_IID.to_string(), "IndicatorAppletCompleteFactory::IndicatorAppletComplete".to_string()];
+        let missing = [
+            MATE_MENU_IID.to_string(),
+            "IndicatorAppletCompleteFactory::IndicatorAppletComplete".to_string(),
+        ];
         let offer = parts_offer(&missing, "arch");
         assert_eq!(offer.aur.len(), 2, "{offer:?}");
         let mut asked = Vec::new();
         let out = apply_with_parts(&m, &ctx, "redmond", &offer, &mut |o: &PartsOffer| {
             asked.extend(o.aur.iter().map(|(n, _)| n.clone()));
-            vec![failed("mate-menu", "a file of the package is already on the system")]
+            vec![failed(
+                "mate-menu",
+                "a file of the package is already on the system",
+            )]
         });
         assert_eq!(asked, ["mate-menu", "mate-indicator-applet"]);
         // Applied, but not all of it: a warning, not a tick.
         assert!(out.text.starts_with('⚠'), "{out:?}");
-        assert!(out.text.contains(&trf("⚠️ MATE panel: layout “%1” applied, but not all of its parts were installed.", &[&title_of("redmond")])), "{out:?}");
-        assert!(out.text.contains(&trf("%1 wasn't installed: %2.", &[&"mate-menu", &"a file of the package is already on the system"])), "{out:?}");
+        assert!(
+            out.text.contains(&trf(
+                "⚠️ MATE panel: layout “%1” applied, but not all of its parts were installed.",
+                &[&title_of("redmond")]
+            )),
+            "{out:?}"
+        );
+        assert!(
+            out.text.contains(&trf(
+                "%1 wasn't installed: %2.",
+                &[
+                    &"mate-menu",
+                    &"a file of the package is already on the system"
+                ]
+            )),
+            "{out:?}"
+        );
         // The stand-ins, as under the layout.
-        assert!(out.text.contains(&tr("Indicators are not installed — a clock will be shown instead.")), "{out:?}");
+        assert!(
+            out.text.contains(&tr(
+                "Indicators are not installed — a clock will be shown instead."
+            )),
+            "{out:?}"
+        );
         assert!(out.retry && out.log == "/l/mate-menu.log", "{out:?}");
         assert!(!out.text.contains("terminal"), "{out:?}");
-        let copy = m.read(&format!("{}/rexon-redmond.layout", ctx.copies_dir())).unwrap();
+        let copy = m
+            .read(&format!("{}/rexon-redmond.layout", ctx.copies_dir()))
+            .unwrap();
         let groups = parse_keyfile(&copy);
-        assert_eq!(object(&groups, "briskmenu").unwrap().get("object-type"), Some("menu"));
+        assert_eq!(
+            object(&groups, "briskmenu").unwrap().get("object-type"),
+            Some("menu")
+        );
         // A repository part that failed (no stand-in needed: it is left out).
         let (m, ctx) = machine();
-        let indicators = parts_offer(&["IndicatorAppletCompleteFactory::IndicatorAppletComplete".to_string()], "debian");
-        let out = apply_with_parts(&m, &ctx, "redmond", &indicators, &mut |_| vec![failed("mate-indicator-applet", "no network")]);
-        assert!(out.text.starts_with('⚠') && out.text.contains("no network"), "{out:?}");
+        let indicators = parts_offer(
+            &["IndicatorAppletCompleteFactory::IndicatorAppletComplete".to_string()],
+            "debian",
+        );
+        let out = apply_with_parts(&m, &ctx, "redmond", &indicators, &mut |_| {
+            vec![failed("mate-indicator-applet", "no network")]
+        });
+        assert!(
+            out.text.starts_with('⚠') && out.text.contains("no network"),
+            "{out:?}"
+        );
         assert!(m.runs.borrow().iter().any(|r| r[0] == "mate-panel"));
     }
 
@@ -2453,18 +3023,31 @@ Name=Show Desktop
         m.write(&backup, "[general]\nисходная\n");
         assert!(apply(&m, &ctx, "redmond").starts_with('✅'));
         assert!(apply(&m, &ctx, "default").starts_with('✅'));
-        assert_eq!(m.read(&backup).as_deref(), Some("[general]\nисходная\n"), "исходная цела");
-        assert_eq!(m.read(&last).as_deref(), Some("[general]\ntoplevel-id-list=['top']\n"));
+        assert_eq!(
+            m.read(&backup).as_deref(),
+            Some("[general]\nисходная\n"),
+            "исходная цела"
+        );
+        assert_eq!(
+            m.read(&last).as_deref(),
+            Some("[general]\ntoplevel-id-list=['top']\n")
+        );
         // "Restore the previous panel" loads the original.
         assert!(restore(&m, &ctx).starts_with('✅'));
         assert_eq!(m.runs.borrow().last().unwrap().last().unwrap(), &backup);
         // After a restore the first apply takes the original again…
         assert!(apply(&m, &ctx, "redmond").starts_with('✅'));
-        assert_eq!(m.read(&backup).as_deref(), Some("[general]\ntoplevel-id-list=['top']\n"));
+        assert_eq!(
+            m.read(&backup).as_deref(),
+            Some("[general]\ntoplevel-id-list=['top']\n")
+        );
         // …and the next one no longer touches it.
         m.write(&backup, "[general]\nвторая исходная\n");
         assert!(apply(&m, &ctx, "default").starts_with('✅'));
-        assert_eq!(m.read(&backup).as_deref(), Some("[general]\nвторая исходная\n"));
+        assert_eq!(
+            m.read(&backup).as_deref(),
+            Some("[general]\nвторая исходная\n")
+        );
     }
 
     /// After a restore the "Save panel" copy is protected from applies again.
@@ -2487,7 +3070,10 @@ Name=Show Desktop
         let (ok, path) = save_snapshot(&m, &ctx);
         assert!(ok);
         assert_eq!(path, ctx.backup_path());
-        assert_eq!(m.read(&path).as_deref(), Some("[general]\ntoplevel-id-list=['top']\n"));
+        assert_eq!(
+            m.read(&path).as_deref(),
+            Some("[general]\ntoplevel-id-list=['top']\n")
+        );
         assert!(read_state(&m, &ctx).can_restore);
     }
 
@@ -2518,7 +3104,14 @@ toplevel-id='bottom'
     fn brisk_on_the_panel_moves_to_mate_menu_in_place() {
         let m = brisk_migration(PANEL_WITH_BRISK, true).expect("the panel has Brisk");
         assert_eq!(m.replaced, ["briskmenu"]);
-        let w = |k: &str, v: &str| argv(&["dconf", "write", &format!("/org/mate/panel/objects/briskmenu-menu/{k}"), v]);
+        let w = |k: &str, v: &str| {
+            argv(&[
+                "dconf",
+                "write",
+                &format!("/org/mate/panel/objects/briskmenu-menu/{k}"),
+                v,
+            ])
+        };
         assert_eq!(
             m.commands,
             [
@@ -2541,8 +3134,22 @@ toplevel-id='bottom'
     #[test]
     fn brisk_without_mate_menu_becomes_the_builtin_button_on_the_panel() {
         let m = brisk_migration(PANEL_WITH_BRISK, false).unwrap();
-        assert_eq!(m.commands[0], argv(&["dconf", "write", "/org/mate/panel/objects/briskmenu-menu/object-type", "'menu'"]));
-        assert!(!m.commands.iter().any(|c| c.iter().any(|a| a.contains("applet-iid"))), "{:?}", m.commands);
+        assert_eq!(
+            m.commands[0],
+            argv(&[
+                "dconf",
+                "write",
+                "/org/mate/panel/objects/briskmenu-menu/object-type",
+                "'menu'"
+            ])
+        );
+        assert!(
+            !m.commands
+                .iter()
+                .any(|c| c.iter().any(|a| a.contains("applet-iid"))),
+            "{:?}",
+            m.commands
+        );
     }
 
     #[test]
@@ -2554,10 +3161,23 @@ toplevel-id='bottom'
         let dump = "[general]\nobject-id-list=['a']\n\n[objects/a]\napplet-iid='BriskMenuFactory::BriskMenu'\n\n[objects/a-menu]\nobject-type='menu'\n\n[objects/b]\napplet-iid='BriskMenuFactory::BriskMenu'\n";
         let m = brisk_migration(dump, true).unwrap();
         assert_eq!(m.replaced, ["a", "b"]);
-        assert!(m.commands.contains(&argv(&["dconf", "write", "/org/mate/panel/general/object-id-list", "['a-menu-2']"])), "{:?}", m.commands);
-        assert!(m.commands.contains(&argv(&["dconf", "reset", "-f", "/org/mate/panel/objects/b/"])));
+        assert!(
+            m.commands.contains(&argv(&[
+                "dconf",
+                "write",
+                "/org/mate/panel/general/object-id-list",
+                "['a-menu-2']"
+            ])),
+            "{:?}",
+            m.commands
+        );
+        assert!(m.commands.contains(&argv(&[
+            "dconf",
+            "reset",
+            "-f",
+            "/org/mate/panel/objects/b/"
+        ])));
         assert_eq!(gvariant_strings("@as []"), Vec::<String>::new());
         assert_eq!(gvariant_string_array(&[]), "@as []");
     }
-
 }
