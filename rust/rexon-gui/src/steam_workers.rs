@@ -130,6 +130,9 @@ pub enum SteamEvent {
     /// Adding (or keeping a copy of the old selection) ended: the line for the
     /// status, `ok` — the showcase must be re-read.
     MovieImportDone { ok: bool, message: String },
+    /// Owned Points Shop clips Steam had not downloaded landed in Rexon's
+    /// folder: the showcase must be re-read.
+    ShopMoviesReady,
 }
 
 // ============================================================================
@@ -642,6 +645,46 @@ impl SteamTasks {
             }
             if !token.is_cancelled() {
                 let _ = tx.send(SteamEvent::Full { id, still, movie });
+            }
+        });
+    }
+
+    /// Download the owned Points Shop clips Steam has not downloaded
+    /// (`jobs` — address and destination pairs from
+    /// `Splash::shop_movie_downloads`). One by one: a clip is a few
+    /// megabytes, and the showcase is re-read once, after the batch, if at
+    /// least one clip arrived. A failed clip is only logged — the next
+    /// opening of the tab tries again.
+    pub fn start_shop_movies(&self, jobs: Vec<(String, String)>) {
+        if jobs.is_empty() {
+            return;
+        }
+        let token = self.root.child_token();
+        let tx = self.tx.clone();
+        self.spawn(async move {
+            let mut any = false;
+            for (url, dest) in jobs {
+                if token.is_cancelled() {
+                    return;
+                }
+                let u = url.clone();
+                let out = blocking_cancellable(&token, move |cancel| {
+                    download_cached(&u, &dest, qs::BG_DOWNLOAD_TIMEOUT_S, cancel)
+                })
+                .await;
+                match out {
+                    Some(Ok(path)) => {
+                        rexon_core::log_info!("steam", "startup movie: Points Shop clip downloaded to {path}");
+                        any = true;
+                    }
+                    Some(Err(e)) if !e.is_empty() => {
+                        rexon_core::log_warn!("steam", "startup movie: Points Shop clip {url} not downloaded: {e}");
+                    }
+                    _ => {}
+                }
+            }
+            if any && !token.is_cancelled() {
+                let _ = tx.send(SteamEvent::ShopMoviesReady);
             }
         });
     }

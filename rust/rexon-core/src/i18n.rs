@@ -959,6 +959,28 @@ fn current_code(active: &Active) -> String {
     }
 }
 
+/// Translation of `msgid` into the language a setting gives (`None`/`"system"` —
+/// as in the system, `"en"` — the source), without switching the language of
+/// the whole program. Untranslated, or no catalog — `msgid` itself.
+///
+/// WHY. The Wallpaper Engine tab has its own language switch: it changes the
+/// vendored pages at once, while Rexon's own catalog stays until a restart.
+/// The few Rexon labels inside that tab have to follow the tab, not the process.
+pub fn tr_in_setting(setting: Option<&str>, msgid: &str) -> String {
+    // The usual case — the tab's language is the program's: the loaded catalog
+    // answers, nothing is read from disk.
+    if language_for_setting(setting) == current_language() {
+        return tr(msgid);
+    }
+    let active = activate(setting);
+    active
+        .catalog
+        .as_ref()
+        .and_then(|c| c.get(None, msgid))
+        .unwrap_or(msgid)
+        .to_string()
+}
+
 /// Code of the current language (`"en"` — the source, no catalog).
 pub fn current_language() -> String {
     state().read().map(|a| current_code(&a)).unwrap_or_else(|_| SOURCE_LANGUAGE.into())

@@ -94,6 +94,29 @@ fn to_run_result(v: &Value) -> Option<RunResult> {
 
 impl ComplianceIo for MockIo {
     fn run(&mut self, argv: &[String], timeout: Option<u64>) -> Option<RunResult> {
+        // ⛔ Deliberate deviation (27.11.2026): the original wrote the root
+        // script to a `mkstemp` file and ran `pkexec bash <file>` — swappable
+        // after the password prompt. The port hands the SAME text in argv. The
+        // golden `mkstemp → write_text → chmod → run → remove_file` is matched
+        // as one run with the written text.
+        if argv.len() >= 4 && argv[0] == "pkexec" && argv[2] == "-c" {
+            assert_eq!(argv[1], rexon_core::system_plan::root_shell(), "{}", self.case);
+            let tmp = self.next("mkstemp");
+            let path = tmp["result"].as_str().unwrap().to_string();
+            let w = self.next("write_text");
+            self.eq_field(&w, "path", &Value::from(path.as_str()));
+            self.eq_field(&w, "content", &Value::from(argv[3].as_str()));
+            let c = self.next("chmod");
+            self.eq_field(&c, "path", &Value::from(path.as_str()));
+            let e = self.next("run");
+            self.eq_field(&e, "argv", &serde_json::json!(["pkexec", "bash", path]));
+            let t = timeout.map_or(Value::Null, Value::from);
+            self.eq_field(&e, "timeout", &t);
+            if self.journal.get(self.pos).is_some_and(|n| n["op"] == "remove_file" && n["path"] == path.as_str()) {
+                self.pos += 1;
+            }
+            return to_run_result(&e["result"]);
+        }
         let e = self.next("run");
         let argv_json: Value = argv.iter().cloned().collect();
         self.eq_field(&e, "argv", &argv_json);

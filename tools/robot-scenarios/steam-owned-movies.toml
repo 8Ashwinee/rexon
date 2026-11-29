@@ -1,0 +1,40 @@
+# Live check: owned Points Shop startup movies Steam has not downloaded
+# (branch fix/owned-startup-movies).
+name = "steam-owned-movies"
+description = """
+Steam → Startup Movie lists the clips bought in the Points Shop even when
+Steam never downloaded them: 9 movies, among them Days Gone and Special
+Delivery. Read-only: nothing is applied."""
+branch = "fix/owned-startup-movies"
+language = "en"
+allow = []
+
+[stand]
+# The Steam folders of the live HOME, read-only in the stand HOME: the
+# account's localconfig.vdf lists the owned clips. Downloads go to the
+# stand's own data folder.
+share = ["~/.local/share/Steam", "~/.steam"]
+
+[[step]]
+do = "open"
+section = "Steam"
+sub = "Startup Movie"
+timeout = 60
+
+[[step]]
+do = "wait"
+label = "Startup movies available: 9"
+contains = "Startup movies available: 9"
+timeout = 60
+
+[[step]]
+do = "assert"
+label = "the Days Gone card"
+name = "Days Gone"
+role = "list item"
+
+[[step]]
+do = "assert"
+label = "the Special Delivery card"
+name = ["Special Delivery", "Специальная доставка"]
+role = "list item"

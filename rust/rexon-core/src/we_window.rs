@@ -268,7 +268,11 @@ pub fn qml_page_specs() -> Vec<RailItem> {
         // is visible, but there is nothing to install or update with (see `header`).
         RailItem::vendor_headed("plugins_qml", "🧩", n_("Plugins"), "PluginManagePage.qml"),
         RailItem::vendor("settings_qml", "⚙️", n_("Settings"), "SettingsPage.qml"),
-        RailItem::vendor("about_qml", "ℹ️", n_("About"), "AboutPage.qml"),
+        // The label names waywallen on purpose (not the vendor «About»): the
+        // page is about the engine of this tab, not about Rexon, whose own
+        // «About» lives in the window menu. The rail of `PageHost.qml` takes
+        // this label instead of the vendor `Window` one.
+        RailItem::vendor("about_qml", "ℹ️", n_("About waywallen"), "AboutPage.qml"),
     ]
 }
 

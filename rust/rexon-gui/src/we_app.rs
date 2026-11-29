@@ -161,6 +161,23 @@ pub mod qobject {
         /// (X11) — patch 0010; empty means not our case.
         #[qproperty(QString, no_displays_hint, cxx_name = "noDisplaysHint",
                     READ = no_displays_hint, CONSTANT)]
+        /// The original has no such members: the tab says that it is waywallen
+        /// built into Rexon — the line under the logo in the rail
+        /// (`qml_ui/PageHost.qml`) and the frame around the vendor «About» page
+        /// (`qml_ui/AboutWaywallenPage.qml`): the note, the «Report a Rexon bug»
+        /// button and its address (empty — no tracker, no button). Translated
+        /// by the Rexon catalogue (`rexon_core::we_util`).
+        // They follow the tab's own language switch (`setUiLanguage`), which
+        // changes the vendored pages at once while Rexon's catalog stays until
+        // a restart — hence NOTIFY on the language signal, not CONSTANT.
+        #[qproperty(QString, host_badge, cxx_name = "hostBadge", READ = host_badge,
+                    NOTIFY = ui_language_changed)]
+        #[qproperty(QString, host_about_note, cxx_name = "hostAboutNote",
+                    READ = host_about_note, NOTIFY = ui_language_changed)]
+        #[qproperty(QString, rexon_issues_label, cxx_name = "rexonIssuesLabel",
+                    READ = rexon_issues_label, NOTIFY = ui_language_changed)]
+        #[qproperty(QString, rexon_issues_url, cxx_name = "rexonIssuesUrl",
+                    READ = rexon_issues_url, CONSTANT)]
         type App = super::AppRust;
     }
 
@@ -219,6 +236,14 @@ pub mod qobject {
         fn play_without_displays(self: &App) -> bool;
         #[cxx_name = "noDisplaysHint"]
         fn no_displays_hint(self: &App) -> QString;
+        #[cxx_name = "hostBadge"]
+        fn host_badge(self: &App) -> QString;
+        #[cxx_name = "hostAboutNote"]
+        fn host_about_note(self: &App) -> QString;
+        #[cxx_name = "rexonIssuesLabel"]
+        fn rexon_issues_label(self: &App) -> QString;
+        #[cxx_name = "rexonIssuesUrl"]
+        fn rexon_issues_url(self: &App) -> QString;
         #[cxx_name = "availableUiLanguages"]
         fn available_ui_languages(self: &App) -> QList_QVariant;
 
@@ -726,6 +751,25 @@ impl qobject::App {
             we_socket::display_setup(),
             we_socket::session_backend(),
         ))
+    }
+
+    fn host_badge(&self) -> QString {
+        let [badge, _, _] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        QString::from(&badge)
+    }
+
+    fn host_about_note(&self) -> QString {
+        let [_, note, _] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        QString::from(&note)
+    }
+
+    fn rexon_issues_label(&self) -> QString {
+        let [_, _, label] = rexon_core::we_util::host_labels_in(&self.rust().ui_language);
+        QString::from(&label)
+    }
+
+    fn rexon_issues_url(&self) -> QString {
+        QString::from(&rexon_core::we_util::rexon_issues_url())
     }
 
     fn ui_language(&self) -> QString {

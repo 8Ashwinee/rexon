@@ -26,7 +26,6 @@
 //! (`qt_extensions::FILE_DIALOG_FILTER` offers Windows themes in so many
 //! words).
 
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -509,7 +508,8 @@ pub(crate) fn mkdtemp(dir: &Path, prefix: &str) -> ExecResult<PathBuf> {
     for attempt in 0..64u64 {
         let n = SEQ.fetch_add(1, Ordering::Relaxed);
         let path = dir.join(format!("{prefix}{}_{}_{}", std::process::id(), stamp, n + attempt));
-        match std::fs::create_dir(&path) {
+        // 0700: a folder others can't even look into (the umask would leave 0755).
+        match std::os::unix::fs::DirBuilderExt::mode(&mut std::fs::DirBuilder::new(), 0o700).create(&path) {
             Ok(()) => return Ok(path),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return err(trf("couldn't create a temporary folder: %1", &[&e])),
@@ -858,9 +858,8 @@ fn priv_outcome_of(out: &crate::system_exec::RunOut) -> PrivOutcome {
 }
 
 /// The live executor of a privileged step: the wrapper script —
-/// `pkexec bash <file>` (timeout 60 s, as in the original), the helper — its argv.
+/// `pkexec <bash> -c <text>` (timeout 60 s, as in the original), the helper — its argv.
 fn run_privileged_step_live(step: &ExtStep) -> PrivOutcome {
-    use std::os::unix::fs::PermissionsExt;
     // The window's privilege session (one password); if there is none or the step is beyond it —
     // the old path. A helper refusal is not repeated via the old path (Z5).
     if let Some((op, files)) = step_priv_op(step) {
@@ -878,21 +877,14 @@ fn run_privileged_step_live(step: &ExtStep) -> PrivOutcome {
         return PrivOutcome::NotStarted;
     };
     let outcome = match step {
-        ExtStep::PkexecScript { script, .. } => {
-            let path = holder.join("script.sh");
-            let written = (|| -> std::io::Result<()> {
-                let mut f = std::fs::File::create(&path)?;
-                f.write_all(script.as_bytes())?;
-                f.flush()?;
-                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
-            })();
-            match written {
-                Ok(()) => run_privileged(
-                    &["pkexec".to_string(), "bash".to_string(), s(&path)],
-                    60,
-                    &holder,
-                ),
-                Err(e) => PrivOutcome::Failed { code: -1, stderr: e.to_string() },
+        // The text goes in argv, not into a file in the person's temporary
+        // folder: a file there could be swapped after the password prompt (TOCTOU,
+        // see `system_plan::pkexec_script_argv`).
+        ExtStep::PkexecScript { script, prefix } => {
+            let argv = crate::system_plan::pkexec_script_argv(script, prefix, &[]);
+            match crate::system_plan::argv_fits(&argv) {
+                Ok(()) => run_privileged(&argv, 60, &holder),
+                Err(e) => PrivOutcome::Failed { code: -1, stderr: e },
             }
         }
         ExtStep::Run { argv, timeout_secs } => {

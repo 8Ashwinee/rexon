@@ -2421,6 +2421,16 @@ impl qobject::SteamModel {
             self.as_mut().set_bg_notice(&qs::bg_no_steam());
             return;
         }
+        // Owned Points Shop clips Steam has not downloaded (a fresh Steam
+        // install keeps none on disk): fetched into Rexon's folder, then the
+        // showcase is re-read. Needs only the Steam root, not the account.
+        let shop_jobs = {
+            let mut io = LiveSplashIo::new(&env.home, rexon_core::installer::PYTHON_FALLBACK_EXE);
+            Splash::new(&mut io, &env.home).shop_movie_downloads()
+        };
+        if let Some(tasks) = self.rust().tasks.clone() {
+            tasks.start_shop_movies(shop_jobs);
+        }
         let Some(sid) = steam_workers::detect_account(&root) else {
             self.rust().request_posters();
             self.as_mut().set_bg_notice(&qs::bg_no_account());
@@ -2555,6 +2565,7 @@ impl qobject::SteamModel {
                     self.as_mut().movies_on_disk_changed();
                 }
             }
+            SteamEvent::ShopMoviesReady => self.as_mut().movies_on_disk_changed(),
         }
     }
 

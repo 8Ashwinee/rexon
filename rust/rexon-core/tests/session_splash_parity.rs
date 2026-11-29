@@ -2185,6 +2185,130 @@ fn flow_scan_reads_steam_tree() {
     assert_eq!(movies[1]["origin"], "shop");
 }
 
+/// A fresh Steam install: the owned Points Shop clips are listed in
+/// `GetStartupMovies`, but Steam has not downloaded them
+/// (`config/communityitemscache` does not exist, `movie_webm_local_path` is
+/// empty). They must not vanish from the showcase: the tab downloads them
+/// into Rexon's folder, and from there the scan shows them as Points Shop
+/// clips. Regression of 27.11.2026 (7 built-in clips, the two owned missing).
+#[test]
+fn flow_scan_keeps_owned_movies_steam_has_not_downloaded() {
+    let root = "/HOME/.local/share/Steam";
+    let shop = "/HOME/.local/share/rexon/steam-shop-movies";
+    let cfg = format!("{root}/userdata/89291590/config/localconfig.vdf");
+    let owned = json!([
+        {"communityitemid": "34806265960",
+         "image_large": "items/2861720/eca5871ca45838af8c953be846ab495d198dad19.png",
+         "name": "Special Delivery", "item_title": "Специальная доставка",
+         "appid": 2861720, "item_type": 47, "item_class": 17,
+         "movie_webm": "items/2861720/3d2d86bc3fc5928f4a6bfdd061c8107e6be1faa9.webm",
+         "movie_mp4": "items/2861720/beda041b3317da5950dda5aa4319f2dce1feee8f.mp4",
+         "profile_colors": [], "movie_webm_local_path": ""},
+        {"communityitemid": "35846018303",
+         "image_large": "items/1259420/239f5a9031dc5f30b39fda8abd86b5a4f76d1295.png",
+         "name": "Days Gone", "item_title": "Days Gone",
+         "appid": 1259420, "item_type": 28, "item_class": 17,
+         // Steam really serves this one with an upper-case extension.
+         "movie_webm": "items/1259420/4dc52bddf8fd8aa0304fc6bf84e61b0666a62cf3.webM",
+         "profile_colors": [], "movie_webm_local_path": ""}
+    ])
+    .to_string()
+    .replace('"', "\\\"");
+    let base = || {
+        let mut io = FakeIo::new()
+            .with_dir(root)
+            .with_dir(&format!("{root}/config"))
+            .with_dir(&format!("{root}/steamui/movies"))
+            .with_file(&format!("{root}/steamui/movies/deck_startup.webm"))
+            .with_file(&format!("{root}/steamui/movies/oled_startup.webm"))
+            .with_dir(&format!("{root}/userdata"))
+            .with_dir(&format!("{root}/userdata/89291590"))
+            .with_file(&cfg);
+        io.texts.insert(
+            cfg.clone(),
+            format!("\"UserLocalConfigStore\"\n{{\n\t\"GetStartupMovies\"\t\t\"{owned}\"\n}}\n"),
+        );
+        io
+    };
+
+    // Nothing on disk yet: both owned clips are ordered for download.
+    let mut io = base();
+    let jobs = Splash::new(&mut io, HOME).shop_movie_downloads();
+    assert_eq!(
+        jobs,
+        vec![
+            (
+                "https://shared.fastly.steamstatic.com/community_assets/images/items/2861720/3d2d86bc3fc5928f4a6bfdd061c8107e6be1faa9.webm".to_string(),
+                format!("{shop}/34806265960_3d2d86bc3fc5928f4a6bfdd061c8107e6be1faa9.webm"),
+            ),
+            (
+                "https://shared.fastly.steamstatic.com/community_assets/images/items/1259420/4dc52bddf8fd8aa0304fc6bf84e61b0666a62cf3.webM".to_string(),
+                format!("{shop}/35846018303_4dc52bddf8fd8aa0304fc6bf84e61b0666a62cf3.webm"),
+            ),
+        ]
+    );
+
+    // Downloaded: both are in the showcase, as Points Shop clips with the
+    // localized title and the CDN cover, after the built-in ones.
+    let mut io = base().with_dir(shop);
+    for (_, dest) in &jobs {
+        io.files.insert(dest.clone());
+    }
+    let movies = Splash::new(&mut io, HOME).scan_startup_movies();
+    let ids: Vec<&str> = movies.iter().map(|m| m["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, vec!["deck_startup", "oled_startup", "34806265960", "35846018303"]);
+    assert_eq!(movies[2]["origin"], "shop");
+    assert_eq!(movies[2]["title"], "Специальная доставка");
+    assert_eq!(movies[2]["appid"], 2861720);
+    assert_eq!(movies[2]["path"], jobs[0].1.as_str());
+    assert_eq!(
+        movies[2]["image"],
+        "items/2861720/eca5871ca45838af8c953be846ab495d198dad19.png"
+    );
+    assert_eq!(movies[3]["title"], "Days Gone");
+    // Not the person's own clips: no delete button.
+    assert!(movies.iter().all(|m| m["deletable"] == false), "{movies:#?}");
+    // Nothing is left to download.
+    assert!(Splash::new(&mut io, HOME).shop_movie_downloads().is_empty());
+
+    // Steam downloaded one clip itself: it is neither ordered nor shown twice.
+    let sm = format!("{root}/config/communityitemscache/startupmovies");
+    let mut io = base()
+        .with_dir(&sm)
+        .with_file(&format!("{sm}/34806265960_3d2d86bc3fc5928f4a6bfdd061c8107e6be1faa9.webm"))
+        .with_dir(shop)
+        .with_file(&jobs[0].1);
+    let jobs2 = Splash::new(&mut io, HOME).shop_movie_downloads();
+    assert_eq!(jobs2, vec![jobs[1].clone()]);
+    let movies = Splash::new(&mut io, HOME).scan_startup_movies();
+    let shop_ids: Vec<&str> = movies
+        .iter()
+        .filter(|m| m["origin"] == "shop")
+        .map(|m| m["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(shop_ids, vec!["34806265960"]);
+    assert!(movies.iter().any(|m| m["path"].as_str().unwrap().starts_with(&sm)));
+
+    // A copy of an item the Steam profiles no longer list is not shown.
+    let mut io = base().with_dir(shop).with_file(&format!("{shop}/999_abc.webm"));
+    let movies = Splash::new(&mut io, HOME).scan_startup_movies();
+    assert!(movies.iter().all(|m| m["id"] != "999"), "{movies:#?}");
+}
+
+#[test]
+fn shop_movie_file_name_is_safe() {
+    assert_eq!(
+        ss::shop_movie_file_name("1", "items/2/abc.webM").as_deref(),
+        Some("1_abc.webm")
+    );
+    assert_eq!(ss::shop_movie_file_name("1", "items/2/abc.mp4?x=1").as_deref(), Some("1_abc.mp4"));
+    assert_eq!(ss::shop_movie_file_name("", "items/2/abc.webm"), None);
+    assert_eq!(ss::shop_movie_file_name("1/..", "items/2/abc.webm"), None);
+    assert_eq!(ss::shop_movie_file_name("1", "items/2/abc.png"), None);
+    assert_eq!(ss::shop_movie_file_name("1", "items/2/..webm"), None);
+    assert_eq!(ss::shop_movie_file_name("1", ""), None);
+}
+
 #[test]
 #[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
 fn flow_preview_frame_retries_first_frame_and_caches() {

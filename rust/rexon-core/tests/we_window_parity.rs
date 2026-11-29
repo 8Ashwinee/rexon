@@ -72,7 +72,7 @@ fn qml_specs_match_the_vendor_pages() {
             ("status_qml", "📈", "Состояние", "StatusPage.qml", false),
             ("plugins_qml", "🧩", "Плагины", "PluginManagePage.qml", true),
             ("settings_qml", "⚙️", "Настройки", "SettingsPage.qml", false),
-            ("about_qml", "ℹ️", "О программе", "AboutPage.qml", false),
+            ("about_qml", "ℹ️", "О waywallen", "AboutPage.qml", false),
         ]
     );
 }
@@ -880,7 +880,7 @@ fn english_phrases_read_naturally() {
     let labels: Vec<String> = w::build_rail(true, true).items.into_iter().map(|i| i.label).collect();
     assert_eq!(
         labels,
-        ["Wallpapers", "Discover", "Displays", "Status", "Plugins", "Settings", "About", "Dev"]
+        ["Wallpapers", "Discover", "Displays", "Status", "Plugins", "Settings", "About waywallen", "Dev"]
     );
     assert_eq!(w::version_label_initial(), "waywallen version: —");
     assert_eq!(w::version_label("0.4.2"), "waywallen version: 0.4.2");
@@ -905,13 +905,15 @@ fn english_phrases_read_naturally() {
 
 /// «In Russian as it was»: rail and dev page labels from `po/ru.po` are
 /// verbatim the former literals (snapshot before moving to the catalog).
+/// The one deliberate change: «About» became «About waywallen» (27.11.2026,
+/// the page is about the engine of the tab, not about Rexon).
 #[test]
 fn russian_reads_as_before() {
     let _lang = i18n_pin::ru();
     let labels: Vec<String> = w::build_rail(true, true).items.into_iter().map(|i| i.label).collect();
     assert_eq!(
         labels,
-        ["Обои", "Обзор", "Мониторы", "Состояние", "Плагины", "Настройки", "О программе", "Разраб."]
+        ["Обои", "Обзор", "Мониторы", "Состояние", "Плагины", "Настройки", "О waywallen", "Разраб."]
     );
     assert_eq!(w::no_qml_rail_item().label, "Обои");
     let before = [

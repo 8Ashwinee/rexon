@@ -105,13 +105,20 @@ Item {
     }
 
     // Port of the vendor's `Window.showAbout`.
+    //
+    // REXON: the popup shows the vendor «About» page inside OUR frame
+    // (`AboutWaywallenPage.qml`, next to this file): a line on top says that
+    // the tab is waywallen by hypengw built into Rexon, and Rexon bugs have
+    // their own button. Without it «waywallen», «hypengw» and «Donate» read as
+    // a part of Rexon. The vendor page itself is not edited. `PagePopup`
+    // takes a module type or a URL; ours is a file, so it goes by URL.
     property var _aboutPresentation: null
 
     function showAbout() {
         if (root._aboutPresentation?.active)
             return;
         root._aboutPresentation = root.presentPopup('waywallen.ui/PagePopup', {
-            source: 'waywallen.ui/AboutPage'
+            source: Qt.resolvedUrl("AboutWaywallenPage.qml").toString()
         });
     }
 
@@ -717,13 +724,33 @@ Item {
                 }
 
                 MD.Label {
+                    id: m_logo_name
                     visible: opacity > 0
                     opacity: m_rail.expansionProgress
                     anchors.left: m_logo.right
                     anchors.leftMargin: 12
+                    // REXON: the name moves up by half the line below it, so the
+                    // pair stays centred on the logo.
                     anchors.verticalCenter: m_logo.verticalCenter
+                    anchors.verticalCenterOffset: m_host_badge.visible ? -m_host_badge.height / 2 : 0
                     text: "waywallen"
                     typescale: MD.Token.typescale.title_large
+                }
+
+                // REXON: the vendor has no such line. The tab is the waywallen
+                // interface, and the name alone reads as «a part of Rexon»;
+                // the line keeps the waywallen name and says where it lives
+                // (`W.App.hostBadge`, the Rexon catalogue; the «About
+                // waywallen» page explains the rest, `AboutWaywallenPage.qml`).
+                MD.Label {
+                    id: m_host_badge
+                    visible: opacity > 0 && text.length > 0
+                    opacity: m_rail.expansionProgress
+                    anchors.left: m_logo_name.left
+                    anchors.top: m_logo_name.bottom
+                    text: W.App.hostBadge
+                    typescale: MD.Token.typescale.label_small
+                    color: MD.Token.color.on_surface_variant
                 }
             }
 
@@ -822,7 +849,11 @@ Item {
                     expand: true
                     selected: false
                     icon.name: MD.Token.icon.info
-                    text: qsTranslate("Window", "About")
+                    // REXON: the core label «About waywallen», not the vendor
+                    // «About» — the page is about the engine of the tab, not
+                    // about Rexon (`we_window::qml_page_specs`).
+                    text: root._railIndex("about_qml") >= 0
+                        ? root.railItems[root._railIndex("about_qml")].label : qsTranslate("Window", "About")
                     height: implicitHeight * m_rail.expansionProgress
                     enabled: m_rail.expansionProgress === 1
                     onSelectionRequested: root.showAbout()

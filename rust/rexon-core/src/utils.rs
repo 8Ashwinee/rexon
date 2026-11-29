@@ -477,11 +477,19 @@ pub const DOWNLOAD_TOOLS: &[(&str, &[&str])] = &[
     ("wget", &[]),
 ];
 
-/// Path fragments of our privileged wrappers: behind `pkexec bash
-/// /tmp/rexon_install_*.sh` hides the installation of a whole desktop, and by
-/// argv it could not be told apart from any other script otherwise.
-pub const REXON_INSTALL_MARKERS: &[&str] =
-    &["rexon-de-helper", "rexon_install_", "rexon_steamos_", "rexon-stage-helper"];
+/// Fragments of our privileged wrappers: behind `pkexec bash -c <text>
+/// rexon-pkg-install` hides the installation of a whole desktop, and by argv it
+/// could not be told apart from any other script otherwise. Since 27.11.2026
+/// the root scripts go as text (`system_plan::pkexec_script_argv`), and `$0`
+/// names them; the former file names stay for the old path's leftovers.
+pub const REXON_INSTALL_MARKERS: &[&str] = &[
+    "rexon-de-helper",
+    "rexon_install_",
+    "rexon_steamos_",
+    "rexon-stage-helper",
+    "rexon-pkg-install",
+    "rexon-install",
+];
 
 /// Strip wrappers (`pkexec`, `sudo`, `env VAR=VAL`, …) — return the index of
 /// the first argument of the real command.

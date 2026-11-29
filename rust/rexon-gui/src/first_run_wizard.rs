@@ -738,7 +738,12 @@ impl SystemIo for DryRunIo {
     // ── Side actions: only the log ───────────────────────────────────────
 
     fn run(&self, argv: &[String], _timeout_secs: Option<u64>, _lang_c: bool) -> RunOut {
-        self.note(format!("would run: {}", argv.join(" ")));
+        // A root script goes as text in argv: the journal names its size, not the whole text.
+        let shown: Vec<String> = argv
+            .iter()
+            .map(|a| if a.contains('\n') { format!("<{} bytes of text>", a.len()) } else { a.clone() })
+            .collect();
+        self.note(format!("would run: {}", shown.join(" ")));
         // The root script "laid out" the files of an installation for everyone:
         // then the core checks that Rexon is in place.
         if argv.first().is_some_and(|p| p.ends_with("pkexec")) {
@@ -770,6 +775,26 @@ impl SystemIo for DryRunIo {
 }
 
 impl InstallIo for DryRunIo {
+    fn staged_entries(&self, path: &str) -> Result<Vec<iexec::StagedEntry>, String> {
+        // Nothing was copied for real: the sum of a "would be" file is the sum of its path.
+        let sum = |p: &str| iexec::sha256_hex(p.as_bytes());
+        if self.files.borrow().contains(path) {
+            self.note(format!("would take the sha256 of {path}"));
+            return Ok(vec![iexec::StagedEntry::File { rel: String::new(), mode: 0o644, sha256: sum(path) }]);
+        }
+        let prefix = format!("{}/", path.trim_end_matches('/'));
+        let mut out: Vec<iexec::StagedEntry> = self
+            .files
+            .borrow()
+            .iter()
+            .filter_map(|f| f.strip_prefix(&prefix).map(|rel| (rel.to_string(), f.clone())))
+            .map(|(rel, f)| iexec::StagedEntry::File { rel, mode: 0o644, sha256: sum(&f) })
+            .collect();
+        out.sort_by(|a, b| a.list_line().cmp(&b.list_line()));
+        self.note(format!("would take the sha256 of {} files in {path}", out.len()));
+        Ok(out)
+    }
+
     fn temp_dir(&self, prefix: &str, parent: Option<&str>) -> Result<String, String> {
         let base = parent.unwrap_or("/tmp").trim_end_matches('/').to_string();
         let path = format!("{base}/{prefix}dry-run");
