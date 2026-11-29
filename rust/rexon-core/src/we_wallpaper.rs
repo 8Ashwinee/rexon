@@ -120,15 +120,13 @@ pub fn entry_to_map(e: &pb::WallpaperEntry) -> VMap {
     // `layout_to_map` deliberately does not put it: the original's
     // `settings_query.cpp` also carries the settings layout without mirroring.
     let mut layout = s::layout_to_map(
-        e.wallpaper_layout_override.as_ref().unwrap_or(&DEFAULT_LAYOUT),
+        e.wallpaper_layout_override
+            .as_ref()
+            .unwrap_or(&DEFAULT_LAYOUT),
     );
     layout.insert(
         "flip".into(),
-        Value::from(
-            e.wallpaper_layout_override
-                .as_ref()
-                .map_or(0, |l| l.flip),
-        ),
+        Value::from(e.wallpaper_layout_override.as_ref().map_or(0, |l| l.flip)),
     );
     m.insert("wallpaperLayoutOverride".into(), Value::Object(layout));
     m.insert(
@@ -233,7 +231,9 @@ pub fn library_ids(value: &Value) -> Vec<i64> {
     let mut ids: Vec<i64> = match value {
         Value::Array(items) => items
             .iter()
-            .filter(|v| v.is_number() || v.as_str().is_some_and(|t| t.trim().parse::<i64>().is_ok()))
+            .filter(|v| {
+                v.is_number() || v.as_str().is_some_and(|t| t.trim().parse::<i64>().is_ok())
+            })
             .map(s::value_i64)
             .collect(),
         _ => Vec::new(),
@@ -352,7 +352,12 @@ pub fn set_property(
         // lists above: the property signal, then `hasActiveFilters`.
         "hiddenFilter" => {
             let had = d.has_active_filters();
-            q::assign(&mut d.hidden_filter, s::value_i32(value), "hiddenFilter", &mut out);
+            q::assign(
+                &mut d.hidden_filter,
+                s::value_i32(value),
+                "hiddenFilter",
+                &mut out,
+            );
             if !out.is_empty() {
                 push_other_flip(d, had_other, &mut out);
             }
@@ -510,10 +515,18 @@ pub fn restore_selection(d: &mut WallpaperListData, bytes: &[u8]) -> Vec<QuerySi
     let maps = |items: Vec<VMap>| Value::Array(items.into_iter().map(Value::Object).collect());
     let texts = |items: &[String]| Value::Array(items.iter().cloned().map(Value::String).collect());
     let filters = maps(sel.filters.iter().map(s::filter_rule_to_map).collect());
-    let logics = maps(sel.filter_logics.iter().map(s::filter_logic_to_map).collect());
+    let logics = maps(
+        sel.filter_logics
+            .iter()
+            .map(s::filter_logic_to_map)
+            .collect(),
+    );
     let (_, mut out) = replace_filter_state(d, &filters, &logics);
     let steps: [(&str, Value); 8] = [
-        ("sorts", maps(sel.sorts.iter().map(s::sort_rule_to_map).collect())),
+        (
+            "sorts",
+            maps(sel.sorts.iter().map(s::sort_rule_to_map).collect()),
+        ),
         ("searchText", Value::String(sel.search_text.clone())),
         ("wpType", Value::String(sel.wp_type.clone())),
         ("skipTypes", texts(&sel.skip_types)),
@@ -522,7 +535,13 @@ pub fn restore_selection(d: &mut WallpaperListData, bytes: &[u8]) -> Vec<QuerySi
         ("hiddenFilter", Value::from(sel.hidden_filter)),
         (
             "hiddenLibraryIds",
-            Value::Array(sel.hidden_library_ids.iter().copied().map(Value::from).collect()),
+            Value::Array(
+                sel.hidden_library_ids
+                    .iter()
+                    .copied()
+                    .map(Value::from)
+                    .collect(),
+            ),
         ),
     ];
     for (name, value) in steps {
@@ -558,11 +577,7 @@ pub fn invalidate_list(d: &mut WallpaperListData) -> Vec<QuerySignal> {
 /// is only remembered and emits `selectionChanged`, and afterwards it behaves
 /// like the original: the list is already shown, and the new page must arrive with
 /// the new size.
-pub fn set_limit(
-    d: &mut WallpaperListData,
-    value: i32,
-    status: i32,
-) -> (Vec<QuerySignal>, bool) {
+pub fn set_limit(d: &mut WallpaperListData, value: i32, status: i32) -> (Vec<QuerySignal>, bool) {
     let mut out = Vec::new();
     q::assign(&mut d.limit, value, "limit", &mut out);
     if out.is_empty() {
@@ -763,7 +778,7 @@ pub fn apply_wallpaper_get_checked(
     let foreign = match frame.kind {
         Some(pb::server_frame::Kind::Response(ref rsp)) if rsp.status == pb::Status::Ok as i32 => {
             match rsp.payload {
-            Some(pb::response::Payload::WallpaperGet(ref wg)) => {
+                Some(pb::response::Payload::WallpaperGet(ref wg)) => {
                     wg.entry.as_ref().map(|e| e.id.as_str()).unwrap_or("") != wanted
                 }
                 _ => true,
@@ -851,12 +866,7 @@ pub fn set_layout_property(
 ) -> Option<Vec<QuerySignal>> {
     let mut out = Vec::new();
     match name {
-        "wallpaperId" => q::assign(
-            &mut d.wallpaper_id,
-            s::value_str(value),
-            "params",
-            &mut out,
-        ),
+        "wallpaperId" => q::assign(&mut d.wallpaper_id, s::value_str(value), "params", &mut out),
         "clear" => q::assign(&mut d.clear, s::value_bool(value), "params", &mut out),
         "fillmode" => q::assign(&mut d.fillmode, s::value_i32(value), "params", &mut out),
         "locationX" => q::assign(&mut d.location_x, s::value_i32(value), "params", &mut out),
@@ -907,7 +917,6 @@ pub fn encode_layout_set(d: &LayoutSetData) -> Option<Vec<u8>> {
         .encode_to_vec(),
     )
 }
-
 
 // ── WallpaperHideQuery (hide wallpapers, waywallen 0.4.4) ───────────────
 

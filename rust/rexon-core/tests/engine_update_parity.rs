@@ -85,7 +85,11 @@ fn paths_and_constants() {
     );
     assert_eq!(
         eu::owe_manifest_path(&eu::plugins_dir(None, HOME)),
-        format!("{}/{}/plugin.toml", s(&g["plugins_dir_default"]), eu::OWE_PLUGIN_ID)
+        format!(
+            "{}/{}/plugin.toml",
+            s(&g["plugins_dir_default"]),
+            eu::OWE_PLUGIN_ID
+        )
     );
     assert_eq!(
         eu::state_tmp_path(&eu::state_path(HOME)),
@@ -191,7 +195,10 @@ fn current_version_priority() {
         eu::current_version(None, None, Some("s \"0.2.5\""), "0.2.1"),
         "0.2.5"
     );
-    assert_eq!(eu::current_version(None, None, Some("мусор"), "0.2.1"), "0.2.1");
+    assert_eq!(
+        eu::current_version(None, None, Some("мусор"), "0.2.1"),
+        "0.2.1"
+    );
     assert_eq!(eu::current_version(None, None, None, ""), "");
 }
 
@@ -357,7 +364,10 @@ fn api_urls_and_headers() {
     assert_eq!(
         eu::api_headers(),
         vec![
-            ("Accept".to_string(), "application/vnd.github+json".to_string()),
+            (
+                "Accept".to_string(),
+                "application/vnd.github+json".to_string()
+            ),
             ("User-Agent".to_string(), "Rexon-dev".to_string()),
         ]
     );
@@ -425,7 +435,13 @@ fn older_installed_against_v_prefixed_tag_is_an_update() {
 // check_target
 // ============================================================================
 
-fn extra_target(key: &str, title: &str, repo: &str, suffix: &str, installable: bool) -> eu::UpstreamTarget {
+fn extra_target(
+    key: &str,
+    title: &str,
+    repo: &str,
+    suffix: &str,
+    installable: bool,
+) -> eu::UpstreamTarget {
     eu::UpstreamTarget {
         key: key.into(),
         title: title.into(),
@@ -547,8 +563,14 @@ fn check_target_all_branches() {
     assert!(!st.ok);
 
     // the "copy everything" report text — by the same statuses and in the same order
-    assert_eq!(eu::render_changelog_text(&ordered), s(&g["render_changelog"]));
-    assert_eq!(eu::render_changelog_text(&[]), s(&g["render_changelog_empty"]));
+    assert_eq!(
+        eu::render_changelog_text(&ordered),
+        s(&g["render_changelog"])
+    );
+    assert_eq!(
+        eu::render_changelog_text(&[]),
+        s(&g["render_changelog_empty"])
+    );
 }
 
 /// Release asset choice must not break because of extra files in a release.
@@ -594,7 +616,11 @@ fn asset_choice_survives_extra_files() {
         .copied()
         .filter(|n| eu::asset_matches(n, &owe.asset_prefix, &owe.asset_suffix))
         .collect();
-    assert_eq!(picked, ["open-wallpaper-engine-0.4.1-linux-x86_64.zip"], "OWE v0.4.1: выбран не плагин");
+    assert_eq!(
+        picked,
+        ["open-wallpaper-engine-0.4.1-linux-x86_64.zip"],
+        "OWE v0.4.1: выбран не плагин"
+    );
 
     let ww_v037 = [
         "waywallen-0.3.7-aarch64.AppImage",
@@ -673,7 +699,10 @@ fn asset_choice_survives_extra_files() {
         "https://example/org.waywallen.open-wallpaper-engine-0.2.8-linux-x86_64.zip"
     );
     let st = eu::check_target(ww, "0.3.5", &release("v0.3.7", &ww_v037));
-    assert_eq!(st.asset_url, "https://example/waywallen-0.3.7-x86_64.AppImage");
+    assert_eq!(
+        st.asset_url,
+        "https://example/waywallen-0.3.7-x86_64.AppImage"
+    );
 
     // not a single own file in the release — the former addition to note
     let st = eu::check_target(ww, "0.3.5", &release("v0.3.7", &["notes.txt"]));
@@ -774,8 +803,14 @@ fn appimage_validation_verdicts() {
         assert_eq!(got.0, want[0].as_bool().unwrap(), "{key} ok");
         assert_eq!(got.1, s(&want[1]), "{key} msg");
     };
-    check("missing", eu::validate_appimage_verdict(false, false, None, ""));
-    check("not_exec", eu::validate_appimage_verdict(true, false, None, ""));
+    check(
+        "missing",
+        eu::validate_appimage_verdict(false, false, None, ""),
+    );
+    check(
+        "not_exec",
+        eu::validate_appimage_verdict(true, false, None, ""),
+    );
     check(
         "ok_stdout",
         eu::validate_appimage_verdict(true, true, None, "usage: waywallen [OPTIONS]"),
@@ -841,7 +876,12 @@ fn appimage_install_plan_and_messages() {
 
     // the state after installation — the state with the same version
     let mut state = eu::load_state(None);
-    eu::mark_installed(&mut state, "waywallen", &plan.state_version, "2026-07-27T12:34:56Z");
+    eu::mark_installed(
+        &mut state,
+        "waywallen",
+        &plan.state_version,
+        "2026-07-27T12:34:56Z",
+    );
     assert_eq!(eu::serialize_state(&state), s(&fresh["state"]));
 }
 
@@ -866,7 +906,11 @@ fn owe_min_gate() {
 }
 
 /// Build a zip with the same entries the golden generator captured.
-fn build_zip(dir: &std::path::Path, name: &str, entries: &[(String, String)]) -> std::path::PathBuf {
+fn build_zip(
+    dir: &std::path::Path,
+    name: &str,
+    entries: &[(String, String)],
+) -> std::path::PathBuf {
     let path = dir.join(format!("{name}.zip"));
     let file = std::fs::File::create(&path).unwrap();
     let mut zw = zip::ZipWriter::new(file);
@@ -935,7 +979,10 @@ fn plugin_zip_validation() {
         );
         assert_eq!(
             got.info.version,
-            want_info.get("version").and_then(Value::as_str).unwrap_or(""),
+            want_info
+                .get("version")
+                .and_then(Value::as_str)
+                .unwrap_or(""),
             "{name} version"
         );
     }
@@ -1011,7 +1058,10 @@ fn zip_modes_and_rollback() {
         eu::zip_entry_mode(0o755 << 16),
         modes["0o755"].as_u64().unwrap() as u32
     );
-    assert_eq!(eu::zip_entry_mode(0), modes["zero"].as_u64().unwrap() as u32);
+    assert_eq!(
+        eu::zip_entry_mode(0),
+        modes["zero"].as_u64().unwrap() as u32
+    );
 
     // ⚠️ fix: target is removed only if we created it ourselves —
     // otherwise an unpack failure wiped a working installed plugin
@@ -1079,7 +1129,10 @@ fn one_release(tag: &str, asset: &str) -> eu::FetchOutcome {
         name: tag.into(),
         published_at: "2026-08-30T10:00:00Z".into(),
         body: String::new(),
-        assets: vec![eu::Asset { name: asset.into(), url: format!("https://example/{asset}") }],
+        assets: vec![eu::Asset {
+            name: asset.into(),
+            url: format!("https://example/{asset}"),
+        }],
     }])
 }
 
@@ -1096,12 +1149,24 @@ fn english_engine_update_texts_have_no_russian() {
         all.push(t.note.clone());
     }
     let statuses = vec![
-        eu::check_target(ww, "0.3.5", &eu::FetchOutcome::ReleasesFailed("timeout".into())),
-        eu::check_target(ww, "0.3.5", &eu::FetchOutcome::CommitsFailed("timeout".into())),
+        eu::check_target(
+            ww,
+            "0.3.5",
+            &eu::FetchOutcome::ReleasesFailed("timeout".into()),
+        ),
+        eu::check_target(
+            ww,
+            "0.3.5",
+            &eu::FetchOutcome::CommitsFailed("timeout".into()),
+        ),
         eu::check_target(ww, "0.3.5", &eu::FetchOutcome::Commits(vec![])),
         eu::check_target(ww, "", &one_release("v0.3.7", "notes.txt")),
         eu::check_target(ww, "0.3.5", &one_release("v0.3.7", "notes.txt")),
-        eu::check_target(ww, "0.3.7", &one_release("v0.3.7", "waywallen-0.3.7-x86_64.AppImage")),
+        eu::check_target(
+            ww,
+            "0.3.7",
+            &one_release("v0.3.7", "waywallen-0.3.7-x86_64.AppImage"),
+        ),
     ];
     for st in &statuses {
         all.push(st.note.clone());
@@ -1120,16 +1185,26 @@ fn english_engine_update_texts_have_no_russian() {
     let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     all.push(eu::validate_plugin_entries(&names(&["../x"]), None).msg);
     all.push(eu::validate_plugin_entries(&names(&["a"]), None).msg);
-    all.push(eu::validate_plugin_entries(&names(&["plugin.toml"]), Some("[plugin]\nid = \"a\"\n")).msg);
-    all.push(eu::validate_plugin_entries(&names(&["plugin.toml"]), Some("[plugin]\nid = \"\"\n")).msg);
+    all.push(
+        eu::validate_plugin_entries(&names(&["plugin.toml"]), Some("[plugin]\nid = \"a\"\n")).msg,
+    );
+    all.push(
+        eu::validate_plugin_entries(&names(&["plugin.toml"]), Some("[plugin]\nid = \"\"\n")).msg,
+    );
     all.push(eu::validate_plugin_zip(std::path::Path::new("/nonexistent.zip")).msg);
     for m in &all {
         assert!(!m.is_empty());
         assert!(!has_cyrillic(m), "русский в английском: {m}");
     }
-    assert_eq!(statuses[4].note, "v0.3.7 available (we have 0.3.5); the release has no matching asset");
+    assert_eq!(
+        statuses[4].note,
+        "v0.3.7 available (we have 0.3.5); the release has no matching asset"
+    );
     assert_eq!(statuses[5].note, "up to date (0.3.7)");
-    assert_eq!(eu::waywallen_meets_owe_min("9.9.9").1, "waywallen 9.9.9 is compatible");
+    assert_eq!(
+        eu::waywallen_meets_owe_min("9.9.9").1,
+        "waywallen 9.9.9 is compatible"
+    );
 }
 
 /// In Russian — verbatim as before the translation (a snapshot of the former strings).
@@ -1145,16 +1220,27 @@ fn russian_engine_update_texts_read_as_before() {
     );
     let ww = &targets[0];
     let st = eu::check_target(ww, "0.3.5", &one_release("v0.3.7", "notes.txt"));
-    assert_eq!(st.note, "доступна v0.3.7 (у нас 0.3.5); в релизе нет подходящего ассета");
+    assert_eq!(
+        st.note,
+        "доступна v0.3.7 (у нас 0.3.5); в релизе нет подходящего ассета"
+    );
     let st = eu::check_target(ww, "", &one_release("v0.3.7", "notes.txt"));
-    assert!(st.note.starts_with("наша версия неизвестна — показано последних выпусков: 1, самый свежий — v0.3.7"));
+    assert!(st.note.starts_with(
+        "наша версия неизвестна — показано последних выпусков: 1, самый свежий — v0.3.7"
+    ));
     assert_eq!(
         eu::check_target(ww, "1", &eu::FetchOutcome::Commits(vec![])).note,
         "релизов нет, новых коммитов нет"
     );
     let text = eu::render_changelog_text(&[st]);
-    assert!(text.contains("═══ waywallen (приложение-интерфейс) — (неизвестна) → v0.3.7 ═══"), "{text}");
-    assert!(text.contains("Статус: ") && text.contains("(без описания)"), "{text}");
+    assert!(
+        text.contains("═══ waywallen (приложение-интерфейс) — (неизвестна) → v0.3.7 ═══"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Статус: ") && text.contains("(без описания)"),
+        "{text}"
+    );
     assert_eq!(
         eu::appimage_install_ok_message("/d"),
         "установлено в /d; работающий демон доигрывает старую версию — перезапустите движок обоев, чтобы подхватилась новая"
@@ -1165,7 +1251,11 @@ fn russian_engine_update_texts_read_as_before() {
     );
     let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     assert_eq!(
-        eu::validate_plugin_entries(&names(&["plugin.toml"]), Some("[plugin]\nid = \"a\"\nname = \"N\"\nversion = \"1\"\n")).msg,
+        eu::validate_plugin_entries(
+            &names(&["plugin.toml"]),
+            Some("[plugin]\nid = \"a\"\nname = \"N\"\nversion = \"1\"\n")
+        )
+        .msg,
         "плагин «N» 1 (id a), файлов: 1; ⚠️ нет files.txt (демон выдаст warning)"
     );
     assert_eq!(
@@ -1183,7 +1273,11 @@ fn system_package_targets_are_not_downloaded() {
     assert_eq!(eu::system_update_refusal("owe", false, false), None);
     let engine = eu::system_update_refusal("waywallen", true, false).expect("движок пакета");
     assert!(engine.contains("waywallen"), "{engine}");
-    assert_eq!(eu::system_update_refusal("owe", true, false), None, "плагин не из пакета — можно");
+    assert_eq!(
+        eu::system_update_refusal("owe", true, false),
+        None,
+        "плагин не из пакета — можно"
+    );
     let owe = eu::system_update_refusal("owe", false, true).expect("плагин пакета");
     assert!(owe.contains("open-wallpaper-engine"), "{owe}");
     assert_ne!(engine, owe);

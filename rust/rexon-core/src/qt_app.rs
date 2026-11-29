@@ -393,13 +393,21 @@ pub struct CrashHeaderEnv<'a> {
 /// between `Time:` and `OS:` (for the Python host these are Python and PySide6,
 /// for the Rust window the Rexon and Qt versions). Everything else is one for
 /// both entry points (rule #12).
-pub fn crash_header_with(now: &Timestamp, runtime: &[(&str, &str)], env: &CrashHeaderEnv) -> String {
+pub fn crash_header_with(
+    now: &Timestamp,
+    runtime: &[(&str, &str)],
+    env: &CrashHeaderEnv,
+) -> String {
     let de = first_nonempty(&[env.xdg_current_desktop, env.desktop_session]).unwrap_or("?");
     let sess = env.xdg_session_type.unwrap_or("?");
     let lang = env.lang.unwrap_or("?");
     let rule: String = "─".repeat(CRASH_HEADER_RULE_WIDTH);
     let field = |label: &str, value: &str| {
-        format!("{:<w$}{value}\n", format!("{label}:"), w = CRASH_HEADER_LABEL_WIDTH)
+        format!(
+            "{:<w$}{value}\n",
+            format!("{label}:"),
+            w = CRASH_HEADER_LABEL_WIDTH
+        )
     };
     let mut out = String::from("Rexon crash report\n");
     out.push_str(&field("Time", &now.isoformat()));
@@ -450,7 +458,12 @@ pub fn rust_crash_header(input: &RustCrashHeaderInput) -> String {
 ///
 /// `libc` — `(name, version)`, for example `("glibc", "2.44")`; `None` — there
 /// is no `-with-…` tail (musl and others, as in Python).
-pub fn os_platform(system: &str, release: &str, machine: &str, libc: Option<(&str, &str)>) -> String {
+pub fn os_platform(
+    system: &str,
+    release: &str,
+    machine: &str,
+    libc: Option<(&str, &str)>,
+) -> String {
     let mut parts: Vec<String> = [system, release, machine]
         .iter()
         .map(|s| s.trim().replace(' ', "_"))
@@ -465,9 +478,7 @@ pub fn os_platform(system: &str, release: &str, machine: &str, libc: Option<(&st
 
 /// The first non-empty value — port of the `a or b` chain.
 fn first_nonempty<'a>(values: &[Option<&'a str>]) -> Option<&'a str> {
-    values
-        .iter()
-        .find_map(|v| v.filter(|s| !s.is_empty()))
+    values.iter().find_map(|v| v.filter(|s| !s.is_empty()))
 }
 
 // ============================================================================
@@ -636,9 +647,11 @@ pub fn crash_lead(fatal: bool) -> String {
     if fatal {
         tr("Rexon quit unexpectedly.")
     } else {
-        tr("An error occurred in Rexon. The program is still running, but the last \
+        tr(
+            "An error occurred in Rexon. The program is still running, but the last \
             action may not have completed. If something stops responding, close Rexon \
-            and open it again.")
+            and open it again.",
+        )
     }
 }
 
@@ -698,8 +711,12 @@ pub fn issue_tracker_url(url: Option<&str>) -> Option<&str> {
 /// The Rust window opens the address itself (`QDesktopServices` via
 /// `Qt.openUrlExternally`), the Python window needs a command — hence the argv.
 pub fn crash_report_issue_button_for(url: Option<&str>) -> Option<(String, Vec<String>)> {
-    issue_tracker_url(url)
-        .map(|u| (crash_button_report(), vec!["xdg-open".to_string(), u.to_string()]))
+    issue_tracker_url(url).map(|u| {
+        (
+            crash_button_report(),
+            vec!["xdg-open".to_string(), u.to_string()],
+        )
+    })
 }
 
 /// The same for the product's address ([`ISSUE_TRACKER_URL`]).
@@ -754,7 +771,10 @@ impl CrashButton {
 
 /// Window buttons in the order of adding: identifier, label, role.
 pub fn crash_buttons() -> Vec<(CrashButton, String, ButtonRole)> {
-    CRASH_BUTTON_ORDER.iter().map(|&(b, role)| (b, b.label(), role)).collect()
+    CRASH_BUTTON_ORDER
+        .iter()
+        .map(|&(b, role)| (b, b.label(), role))
+        .collect()
 }
 
 /// Contents of the crash window.
@@ -960,7 +980,12 @@ pub fn panic_decision(main_thread: bool, already_reported: bool) -> PanicDecisio
 }
 
 /// Body of a panic report — what the traceback takes for the Python host.
-pub fn panic_crash_text(message: &str, thread: &str, location: Option<&str>, backtrace: &str) -> String {
+pub fn panic_crash_text(
+    message: &str,
+    thread: &str,
+    location: Option<&str>,
+    backtrace: &str,
+) -> String {
     let location = location.unwrap_or("?");
     let backtrace = backtrace.trim_end();
     format!(
@@ -977,7 +1002,12 @@ pub fn panic_crash_text(message: &str, thread: &str, location: Option<&str>, bac
 /// if saving there failed, the report travels to the window via a temporary file
 /// ([`crash_transport_path`]), and naming it to the person as saved would be
 /// untrue — it will disappear when the session ends.
-pub fn crash_dialog_for_report(report: &str, report_path: &str, crash_dir: &str, fatal: bool) -> CrashDialog {
+pub fn crash_dialog_for_report(
+    report: &str,
+    report_path: &str,
+    crash_dir: &str,
+    fatal: bool,
+) -> CrashDialog {
     let saved = dirname(report_path) == crash_dir.trim_end_matches('/');
     CrashDialog {
         title: crash_dialog_title(),
@@ -991,7 +1021,10 @@ pub fn crash_dialog_for_report(report: &str, report_path: &str, crash_dir: &str,
 /// Where to put the report for the window if writing into the report directory
 /// failed. `runtime_dir` — `$XDG_RUNTIME_DIR` (or a temporary directory).
 pub fn crash_transport_path(runtime_dir: &str, pid: u32) -> String {
-    format!("{}/rexon-crash-{pid}.log", runtime_dir.trim_end_matches('/'))
+    format!(
+        "{}/rexon-crash-{pid}.log",
+        runtime_dir.trim_end_matches('/')
+    )
 }
 
 /// Whether there is anywhere to show the crash window. Without a display (session
@@ -1015,7 +1048,11 @@ pub fn crash_dialog_can_show(wayland_display: Option<&str>, display: Option<&str
 /// One answer for the same class as the crash window: "Qt without a display dies
 /// with abort" — any entry point that creates a `QGuiApplication` and may be
 /// started from a console must ask it.
-pub fn qt_can_start(wayland_display: Option<&str>, display: Option<&str>, qpa_platform: Option<&str>) -> bool {
+pub fn qt_can_start(
+    wayland_display: Option<&str>,
+    display: Option<&str>,
+    qpa_platform: Option<&str>,
+) -> bool {
     if crash_dialog_can_show(wayland_display, display) {
         return true;
     }
@@ -1031,8 +1068,10 @@ pub fn qt_can_start(wayland_display: Option<&str>, display: Option<&str>, qpa_pl
 pub fn crash_fallback_file_hint() -> String {
     format!(
         "\n\n{}",
-        tr("If you contact the developer, attach the report file to your message — its \
-            path is below.")
+        tr(
+            "If you contact the developer, attach the report file to your message — its \
+            path is below."
+        )
     )
 }
 
@@ -1153,7 +1192,15 @@ mod tests {
         ────────────────────────────────────────────────────────────\n\n";
 
     fn sample_now() -> Timestamp {
-        Timestamp { year: 2026, month: 9, day: 7, hour: 22, minute: 6, second: 8, microsecond: 454403 }
+        Timestamp {
+            year: 2026,
+            month: 9,
+            day: 7,
+            hour: 22,
+            minute: 6,
+            second: 8,
+            microsecond: 454403,
+        }
     }
 
     fn sample_env(os: &str) -> CrashHeaderEnv<'_> {
@@ -1182,7 +1229,12 @@ mod tests {
 
     #[test]
     fn python_header_still_matches_real_sample() {
-        let os = os_platform("Linux", "7.2.3-1-cachyos", "x86_64", Some(("glibc", "2.44")));
+        let os = os_platform(
+            "Linux",
+            "7.2.3-1-cachyos",
+            "x86_64",
+            Some(("glibc", "2.44")),
+        );
         let e = sample_env(&os);
         let got = crash_header(&CrashHeaderInput {
             now: sample_now(),
@@ -1199,7 +1251,12 @@ mod tests {
 
     #[test]
     fn rust_header_has_python_layout() {
-        let os = os_platform("Linux", "7.2.3-1-cachyos", "x86_64", Some(("glibc", "2.44")));
+        let os = os_platform(
+            "Linux",
+            "7.2.3-1-cachyos",
+            "x86_64",
+            Some(("glibc", "2.44")),
+        );
         let got = rust_crash_header(&RustCrashHeaderInput {
             now: sample_now(),
             rexon_version: "0.0.1",
@@ -1208,7 +1265,10 @@ mod tests {
             env: sample_env(&os),
         });
         let expected = PY_SAMPLE_HEADER
-            .replace("Python:   3.14.7\n", "Rexon:    0.0.1 (rexon-main-window)\n")
+            .replace(
+                "Python:   3.14.7\n",
+                "Rexon:    0.0.1 (rexon-main-window)\n",
+            )
             .replace("PySide6:  6.11.2\n", "Qt:       6.11.2\n");
         assert_eq!(got, expected);
     }
@@ -1224,10 +1284,18 @@ mod tests {
     #[test]
     fn os_platform_like_python() {
         assert_eq!(
-            os_platform("Linux", "7.2.3-1-cachyos", "x86_64", Some(("glibc", "2.44"))),
+            os_platform(
+                "Linux",
+                "7.2.3-1-cachyos",
+                "x86_64",
+                Some(("glibc", "2.44"))
+            ),
             "Linux-7.2.3-1-cachyos-x86_64-with-glibc2.44"
         );
-        assert_eq!(os_platform("Linux", "6.1", "aarch64", None), "Linux-6.1-aarch64");
+        assert_eq!(
+            os_platform("Linux", "6.1", "aarch64", None),
+            "Linux-6.1-aarch64"
+        );
         assert_eq!(os_platform("Linux", "", "x86_64", None), "Linux-x86_64");
     }
 
@@ -1235,7 +1303,11 @@ mod tests {
     fn panic_reported_once_and_fatal_only_on_main() {
         assert_eq!(
             panic_decision(true, false),
-            PanicDecision { save_log: true, show_dialog: true, fatal: true }
+            PanicDecision {
+                save_log: true,
+                show_dialog: true,
+                fatal: true
+            }
         );
         let worker = panic_decision(false, false);
         assert!(worker.save_log && worker.show_dialog && !worker.fatal);
@@ -1262,17 +1334,28 @@ mod tests {
         assert_eq!(saved.title, crash_dialog_title());
         assert_eq!(saved.text, crash_dialog_text(true));
         assert!(saved.fatal);
-        assert_eq!(saved.informative.as_deref(), Some("Report saved:\n/home/u/.config/rexon/crashes/crash_1.log"));
+        assert_eq!(
+            saved.informative.as_deref(),
+            Some("Report saved:\n/home/u/.config/rexon/crashes/crash_1.log")
+        );
         assert_eq!(saved.detailed, "R");
         // The same look as the Python host's window for the same header+text pair.
         let py = crash_dialog("", "R", Some(&format!("{dir}/crash_1.log")));
         assert_eq!(saved, py);
 
-        let moved = crash_dialog_for_report("R", &crash_transport_path("/run/user/1000/", 42), dir, false);
+        let moved = crash_dialog_for_report(
+            "R",
+            &crash_transport_path("/run/user/1000/", 42),
+            dir,
+            false,
+        );
         assert_eq!(moved.informative, None);
         assert_eq!(moved.text, crash_dialog_text(false));
         assert!(!moved.fatal);
-        assert_eq!(crash_transport_path("/run/user/1000/", 42), "/run/user/1000/rexon-crash-42.log");
+        assert_eq!(
+            crash_transport_path("/run/user/1000/", 42),
+            "/run/user/1000/rexon-crash-42.log"
+        );
     }
 
     #[test]
@@ -1316,10 +1399,22 @@ mod tests {
                 "хвост текста не найден — подмена в системном окне молча отключилась"
             );
             let hint = crash_fallback_file_hint();
-            let saved = crash_fallback_argvs_for(&crash_dialog_for_report("D", "/c/crash_1.log", "/c", fatal), None);
+            let saved = crash_fallback_argvs_for(
+                &crash_dialog_for_report("D", "/c/crash_1.log", "/c", fatal),
+                None,
+            );
             assert!(!saved[0][4].contains(&tail) && saved[0][4].contains(&hint));
-            assert!(saved[0][4].starts_with(&crash_lead(fatal)), "{}", saved[0][4]);
-            let unsaved = crash_fallback_argvs(&crash_dialog_for_report("D", "/run/rexon-crash-1.log", "/c", fatal));
+            assert!(
+                saved[0][4].starts_with(&crash_lead(fatal)),
+                "{}",
+                saved[0][4]
+            );
+            let unsaved = crash_fallback_argvs(&crash_dialog_for_report(
+                "D",
+                "/run/rexon-crash-1.log",
+                "/c",
+                fatal,
+            ));
             assert!(!unsaved[1][7].contains(&tail) && !unsaved[1][7].contains(&hint));
         }
         for a in &argvs {
@@ -1371,13 +1466,22 @@ mod tests {
         let with = crash_fallback_argvs_for(&d, Some(URL));
         assert!(with[0][4].contains(URL) && !with[0][4].contains(&copy));
         let without = crash_fallback_argvs_for(&d, None);
-        assert!(!without[0][4].contains("GitHub") && without[0][4].contains(&crash_fallback_file_hint()));
+        assert!(
+            !without[0][4].contains("GitHub")
+                && without[0][4].contains(&crash_fallback_file_hint())
+        );
         let moved = crash_dialog_for_report("D", "/run/rexon-crash-1.log", "/c", false);
         assert!(crash_fallback_argvs_for(&moved, Some(URL))[1][7].contains(URL));
 
         // The product wrappers take exactly this constant.
-        assert_eq!(crash_dialog_text(true), crash_dialog_text_for(true, ISSUE_TRACKER_URL));
-        assert_eq!(crash_report_issue_button(), crash_report_issue_button_for(ISSUE_TRACKER_URL));
+        assert_eq!(
+            crash_dialog_text(true),
+            crash_dialog_text_for(true, ISSUE_TRACKER_URL)
+        );
+        assert_eq!(
+            crash_report_issue_button(),
+            crash_report_issue_button_for(ISSUE_TRACKER_URL)
+        );
     }
 
     fn part_files(dir: &std::path::Path) -> Vec<String> {
@@ -1393,7 +1497,11 @@ mod tests {
     fn atomic_write_replaces_whole_file_and_leaves_no_part() {
         let dir = home_tmp("atomic");
         let path = dir.join("crash_x.log");
-        std::fs::write(&path, "старый длинный-длинный текст, который обязан исчезнуть целиком").unwrap();
+        std::fs::write(
+            &path,
+            "старый длинный-длинный текст, который обязан исчезнуть целиком",
+        )
+        .unwrap();
         atomic_write(path.to_str().unwrap(), "новый").unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "новый");
         assert!(part_files(&dir).is_empty());
@@ -1421,18 +1529,34 @@ mod tests {
         let dir = root.join("rexon/crashes");
         std::fs::create_dir_all(&dir).unwrap();
         for i in 0..22 {
-            std::fs::write(dir.join(format!("crash_2000010{}_0000{:02}.log", i / 10, i)), "old").unwrap();
+            std::fs::write(
+                dir.join(format!("crash_2000010{}_0000{:02}.log", i / 10, i)),
+                "old",
+            )
+            .unwrap();
         }
         std::fs::write(dir.join("README"), "чужой").unwrap();
-        let ts = Timestamp { year: 2026, month: 9, day: 11, hour: 12, minute: 0, second: 1, microsecond: 0 };
-        let path = save_crash_log(&mut AtomicCrashIo, dir.to_str().unwrap(), &ts, "H\n", "T\n").unwrap();
+        let ts = Timestamp {
+            year: 2026,
+            month: 9,
+            day: 11,
+            hour: 12,
+            minute: 0,
+            second: 1,
+            microsecond: 0,
+        };
+        let path =
+            save_crash_log(&mut AtomicCrashIo, dir.to_str().unwrap(), &ts, "H\n", "T\n").unwrap();
         assert!(path.ends_with("/crash_20260911_120001.log"));
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "H\nT\n");
         let names: Vec<String> = std::fs::read_dir(&dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(names.iter().filter(|n| n.starts_with(CRASH_PREFIX)).count(), CRASH_KEEP);
+        assert_eq!(
+            names.iter().filter(|n| n.starts_with(CRASH_PREFIX)).count(),
+            CRASH_KEEP
+        );
         assert!(names.contains(&"README".to_string()));
         assert!(part_files(&dir).is_empty());
         std::fs::remove_dir_all(&root).unwrap();

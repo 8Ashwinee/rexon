@@ -10,7 +10,6 @@
 //! `kcminputrc`, font helpers, resolving the install package, "current
 //! themes", KDE apply plans, history.
 
-
 mod i18n_pin;
 use std::collections::BTreeMap;
 
@@ -46,7 +45,11 @@ fn catalog_merge_parity() {
 fn resolve_schemas_parity() {
     for c in fx()["resolve"].as_array().unwrap() {
         let de = c["de"].as_str().unwrap();
-        assert_eq!(TH::is_generic_wm(de), c["generic"].as_bool().unwrap(), "generic {de}");
+        assert_eq!(
+            TH::is_generic_wm(de),
+            c["generic"].as_bool().unwrap(),
+            "generic {de}"
+        );
 
         let schemas = TH::resolve_schemas(de);
         match c["schemas"].as_object() {
@@ -64,7 +67,13 @@ fn resolve_schemas_parity() {
                     .iter()
                     .map(|(r, v)| {
                         let a = v.as_array().unwrap();
-                        (r.clone(), vec![a[0].as_str().unwrap().to_string(), a[1].as_str().unwrap().to_string()])
+                        (
+                            r.clone(),
+                            vec![
+                                a[0].as_str().unwrap().to_string(),
+                                a[1].as_str().unwrap().to_string(),
+                            ],
+                        )
                     })
                     .collect();
                 assert_eq!(got, want_pairs, "schemas {de}");
@@ -134,7 +143,10 @@ fn run_plan(plan: &Plan, fail_mode: bool) -> (Vec<Vec<String>>, BTreeMap<String,
             ApplyStep::GtkIni { path, key, value } => {
                 fallback_run = None;
                 let cur = vfs.get(path).cloned();
-                vfs.insert(path.clone(), TH::update_gtk_settings_ini(cur.as_deref(), key, value));
+                vfs.insert(
+                    path.clone(),
+                    TH::update_gtk_settings_ini(cur.as_deref(), key, value),
+                );
             }
             ApplyStep::HyprctlCursor { theme, size } => {
                 fallback_run = None;
@@ -169,7 +181,12 @@ fn run_plan(plan: &Plan, fail_mode: bool) -> (Vec<Vec<String>>, BTreeMap<String,
                     vfs.insert(path.clone(), content.clone());
                 }
             }
-            ApplyStep::IniSetIfOk { path, section, key, value } => {
+            ApplyStep::IniSetIfOk {
+                path,
+                section,
+                key,
+                value,
+            } => {
                 fallback_run = None;
                 if ok {
                     let cur = vfs.get(path).cloned();
@@ -179,13 +196,25 @@ fn run_plan(plan: &Plan, fail_mode: bool) -> (Vec<Vec<String>>, BTreeMap<String,
                     );
                 }
             }
-            ApplyStep::IniSetGuarded { path, section, key, value, only_if_file, keep_existing } => {
+            ApplyStep::IniSetGuarded {
+                path,
+                section,
+                key,
+                value,
+                only_if_file,
+                keep_existing,
+            } => {
                 fallback_run = None;
                 if ok {
                     let cur = vfs.get(path).cloned();
-                    if let Some(t) =
-                        TH::ini_guarded_text(cur.as_deref(), section, key, value, *only_if_file, *keep_existing)
-                    {
+                    if let Some(t) = TH::ini_guarded_text(
+                        cur.as_deref(),
+                        section,
+                        key,
+                        value,
+                        *only_if_file,
+                        *keep_existing,
+                    ) {
                         vfs.insert(path.clone(), t);
                     }
                 }
@@ -193,7 +222,10 @@ fn run_plan(plan: &Plan, fail_mode: bool) -> (Vec<Vec<String>>, BTreeMap<String,
             ApplyStep::GtkIniUnsetIfOk { path, key } => {
                 fallback_run = None;
                 if ok {
-                    if let Some(t) = vfs.get(path).and_then(|cur| TH::remove_gtk_settings_key(cur, key)) {
+                    if let Some(t) = vfs
+                        .get(path)
+                        .and_then(|cur| TH::remove_gtk_settings_key(cur, key))
+                    {
                         vfs.insert(path.clone(), t);
                     }
                 }
@@ -241,7 +273,13 @@ fn apply_plans_parity() {
             .as_array()
             .unwrap()
             .iter()
-            .map(|a| a.as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect())
+            .map(|a| {
+                a.as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|s| s.as_str().unwrap().to_string())
+                    .collect()
+            })
             .collect();
         assert_eq!(calls, want_calls, "apply calls {kind}/{de} fail={fail}");
 
@@ -266,7 +304,10 @@ fn apply_plans_parity() {
         // Intentional divergence from Python (24.10): outside KDE icons also reach
         // KDE programs (KIconThemes reads `kdeglobals [Icons] Theme`).
         if kind == "icons" && de != "kde" {
-            want_files.insert(".config/kdeglobals".to_string(), format!("\n[Icons]\nTheme={theme}\n"));
+            want_files.insert(
+                ".config/kdeglobals".to_string(),
+                format!("\n[Icons]\nTheme={theme}\n"),
+            );
         }
         if de == "lxqt" && kind == "gtk" {
             for v in ["gtk-3.0", "gtk-4.0"] {
@@ -300,7 +341,12 @@ fn is_valid_icon_theme_parity() {
     for c in fx()["is_valid_icon"].as_array().unwrap() {
         let fs = fs_with_index(c["index"].as_str());
         let got = TH::is_valid_icon_theme(&fs, "TestTheme", &dirs);
-        assert_eq!(got, c["result"].as_bool().unwrap(), "is_valid_icon {}", c["label"]);
+        assert_eq!(
+            got,
+            c["result"].as_bool().unwrap(),
+            "is_valid_icon {}",
+            c["label"]
+        );
     }
     // empty name
     let fs = fs_with_index(None);
@@ -316,7 +362,12 @@ fn is_valid_icon_theme_parity() {
 fn kde_kcminput_cursor_parity() {
     for c in fx()["kcminput"].as_array().unwrap() {
         let got = TH::kde_kcminput_cursor(c["content"].as_str());
-        assert_eq!(got, c["result"].as_str().unwrap(), "kcminput {}", c["label"]);
+        assert_eq!(
+            got,
+            c["result"].as_str().unwrap(),
+            "kcminput {}",
+            c["label"]
+        );
     }
 }
 
@@ -331,8 +382,14 @@ fn kde_font_to_display_parity() {
 #[test]
 fn system_font_fallback_parity() {
     for c in fx()["font_fallback"].as_array().unwrap() {
-        let got = TH::system_font_fallback(c["gtk4"].as_str(), c["gtk3"].as_str(), c["fc"].as_str());
-        assert_eq!(got, c["result"].as_str().unwrap(), "font_fallback {}", c["label"]);
+        let got =
+            TH::system_font_fallback(c["gtk4"].as_str(), c["gtk3"].as_str(), c["fc"].as_str());
+        assert_eq!(
+            got,
+            c["result"].as_str().unwrap(),
+            "font_fallback {}",
+            c["label"]
+        );
     }
 }
 
@@ -404,9 +461,21 @@ fn kde_apply_parity() {
         }
     };
 
-    assert_eq!(json!([single(&TH::apply_kde_global_plan("Breeze"))]), ka["global"], "kde global");
-    assert_eq!(json!([single(&TH::apply_kde_plasma_plan("default"))]), ka["plasma"], "kde plasma");
-    assert_eq!(json!([single(&TH::apply_kde_color_plan("BreezeDark"))]), ka["colors"], "kde colors");
+    assert_eq!(
+        json!([single(&TH::apply_kde_global_plan("Breeze"))]),
+        ka["global"],
+        "kde global"
+    );
+    assert_eq!(
+        json!([single(&TH::apply_kde_plasma_plan("default"))]),
+        ka["plasma"],
+        "kde plasma"
+    );
+    assert_eq!(
+        json!([single(&TH::apply_kde_color_plan("BreezeDark"))]),
+        ka["colors"],
+        "kde colors"
+    );
 
     // kvantum on KDE: set → widget_style → notify (the golden data was taken from the KDE path,
     // which stayed untouched; outside KDE the second step is different — see the unit
@@ -438,9 +507,18 @@ fn kde_apply_parity() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|a| a.as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect())
+        .map(|a| {
+            a.as_array()
+                .unwrap()
+                .iter()
+                .map(|s| s.as_str().unwrap().to_string())
+                .collect()
+        })
         .collect();
-    let got_current: Vec<Vec<String>> = TH::get_current_kde_cmds().iter().map(|c| c.argv.clone()).collect();
+    let got_current: Vec<Vec<String>> = TH::get_current_kde_cmds()
+        .iter()
+        .map(|c| c.argv.clone())
+        .collect();
     assert_eq!(got_current, want_current, "current kde cmds");
 }
 
@@ -451,7 +529,11 @@ fn scanners_fx() -> Value {
 }
 
 fn want_list(v: &Value) -> Vec<String> {
-    v.as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect()
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s.as_str().unwrap().to_string())
+        .collect()
 }
 
 #[test]
@@ -461,12 +543,36 @@ fn list_scanners_parity() {
     let home = f["home"].as_str().unwrap();
     let e = &f["expect"];
 
-    assert_eq!(TH::list_gtk_themes(&fs, home), want_list(&e["gtk"]), "list_gtk_themes");
-    assert_eq!(TH::list_icon_themes(&fs, home), want_list(&e["icons"]), "list_icon_themes");
-    assert_eq!(TH::list_cursor_themes(&fs, home), want_list(&e["cursors"]), "list_cursor_themes");
-    assert_eq!(TH::list_kde_global_themes(&fs, home), want_list(&e["kde_global"]), "list_kde_global");
-    assert_eq!(TH::list_kde_plasma_styles(&fs, home), want_list(&e["kde_plasma"]), "list_kde_plasma");
-    assert_eq!(TH::list_kde_color_schemes(&fs, home), want_list(&e["kde_colors"]), "list_kde_colors");
+    assert_eq!(
+        TH::list_gtk_themes(&fs, home),
+        want_list(&e["gtk"]),
+        "list_gtk_themes"
+    );
+    assert_eq!(
+        TH::list_icon_themes(&fs, home),
+        want_list(&e["icons"]),
+        "list_icon_themes"
+    );
+    assert_eq!(
+        TH::list_cursor_themes(&fs, home),
+        want_list(&e["cursors"]),
+        "list_cursor_themes"
+    );
+    assert_eq!(
+        TH::list_kde_global_themes(&fs, home),
+        want_list(&e["kde_global"]),
+        "list_kde_global"
+    );
+    assert_eq!(
+        TH::list_kde_plasma_styles(&fs, home),
+        want_list(&e["kde_plasma"]),
+        "list_kde_plasma"
+    );
+    assert_eq!(
+        TH::list_kde_color_schemes(&fs, home),
+        want_list(&e["kde_colors"]),
+        "list_kde_colors"
+    );
 
     // kvantum: dir_files — only files inside the theme directory.
     let dir_files = |base: &str| -> Vec<String> {
@@ -608,13 +714,7 @@ fn kdeglobals_read_matches_python() {
             c["section"].as_str().unwrap(),
             c["key"].as_str().unwrap(),
         );
-        assert_eq!(
-            json!(got),
-            c["want"],
-            "[{}] {}",
-            c["section"],
-            c["key"]
-        );
+        assert_eq!(json!(got), c["want"], "[{}] {}", c["section"], c["key"]);
     }
 }
 
@@ -642,7 +742,15 @@ fn kv_plan(de: &str, platform_theme: &str) -> Plan {
 /// The first step is the same everywhere: choosing the Kvantum theme itself.
 #[test]
 fn kvantum_sets_theme_in_every_desktop() {
-    for de in ["kde", "lxqt", "gnome", "xfce", "sway", "", "какой-то-новый-wm"] {
+    for de in [
+        "kde",
+        "lxqt",
+        "gnome",
+        "xfce",
+        "sway",
+        "",
+        "какой-то-новый-wm",
+    ] {
         let p = kv_plan(de, "");
         match &p.steps[0] {
             ApplyStep::Primary(c) => {
@@ -670,7 +778,12 @@ fn kvantum_uses_native_switch_on_kde_and_lxqt() {
 
     let lxqt = kv_plan("lxqt", "qt6ct");
     match &lxqt.steps[1] {
-        ApplyStep::IniSetIfOk { path, section, key, value } => {
+        ApplyStep::IniSetIfOk {
+            path,
+            section,
+            key,
+            value,
+        } => {
             assert_eq!(path, "/home/t/.config/lxqt/lxqt.conf");
             assert_eq!(
                 (section.as_str(), key.as_str(), value.as_str()),
@@ -731,7 +844,10 @@ fn kvantum_falls_back_to_env_variable() {
         assert_eq!(env.1, "/home/t/.config/environment.d/rexon-qt-style.conf");
         assert_eq!(env.2, "QT_STYLE_OVERRIDE=kvantum\n");
         // Without qt6ct other configs are not touched at all.
-        assert!(!p.steps.iter().any(|s| matches!(s, ApplyStep::IniSetIfOk { .. })));
+        assert!(!p
+            .steps
+            .iter()
+            .any(|s| matches!(s, ApplyStep::IniSetIfOk { .. })));
     }
 }
 
@@ -760,7 +876,9 @@ fn kvantum_respects_xdg_config_home() {
 #[test]
 fn qt_style_helper_package_is_per_family() {
     let pkg = |f: &str| TH::qt_style_helper_pkg(f);
-    for family in ["arch", "debian", "fedora", "suse", "alpine", "void", "solus", "alt"] {
+    for family in [
+        "arch", "debian", "fedora", "suse", "alpine", "void", "solus", "alt",
+    ] {
         assert_eq!(pkg(family).as_deref(), Some("qt6ct"), "{family}");
     }
     // Gentoo keeps names with the category.
@@ -787,7 +905,14 @@ fn qt_style_helper_package_is_per_family() {
 fn ws_plan(de: &str, platform_theme: &str) -> Plan {
     TH::apply_qt_style_plan(
         "Fusion",
-        &TH::KvantumEnv { de_id: de, home: "/home/t", xdg_config_home: "", platform_theme, icon_theme: String::new(), qt_desktop_installed: false },
+        &TH::KvantumEnv {
+            de_id: de,
+            home: "/home/t",
+            xdg_config_home: "",
+            platform_theme,
+            icon_theme: String::new(),
+            qt_desktop_installed: false,
+        },
     )
 }
 
@@ -802,7 +927,12 @@ fn widget_style_table_by_desktop() {
                 ApplyStep::Primary(c) => format!("primary:{}", c.argv.join(" ")),
                 ApplyStep::IfOk(c) => format!("ifok:{}", c.argv[0]),
                 ApplyStep::ForceOk => "forceok".to_string(),
-                ApplyStep::IniSetIfOk { path, section, key, value } => {
+                ApplyStep::IniSetIfOk {
+                    path,
+                    section,
+                    key,
+                    value,
+                } => {
                     format!("ini:{path}|{section}|{key}={value}")
                 }
                 ApplyStep::WriteIfOk { path, content, .. } => {
@@ -822,11 +952,24 @@ fn widget_style_table_by_desktop() {
     );
     assert_eq!(
         describe(&ws_plan("lxqt", "qt6ct")),
-        ["forceok", "ini:/home/t/.config/lxqt/lxqt.conf|[Qt]|style=Fusion"]
+        [
+            "forceok",
+            "ini:/home/t/.config/lxqt/lxqt.conf|[Qt]|style=Fusion"
+        ]
     );
     for de in [
-        "gnome", "cinnamon-mint", "cinnamon", "xfce", "mate", "budgie", "cosmic", "sway",
-        "hyprland", "niri", "", "какой-то-новый-wm",
+        "gnome",
+        "cinnamon-mint",
+        "cinnamon",
+        "xfce",
+        "mate",
+        "budgie",
+        "cosmic",
+        "sway",
+        "hyprland",
+        "niri",
+        "",
+        "какой-то-новый-wm",
     ] {
         assert_eq!(
             describe(&ws_plan(de, "qt6ct")),
@@ -848,7 +991,12 @@ fn widget_style_table_by_desktop() {
             "{de} без qt6ct"
         );
         // kdeglobals is no longer written outside KDE.
-        assert!(!describe(&ws_plan(de, "")).iter().any(|s| s.contains("kdeglobals")), "{de}");
+        assert!(
+            !describe(&ws_plan(de, ""))
+                .iter()
+                .any(|s| s.contains("kdeglobals")),
+            "{de}"
+        );
     }
 }
 
@@ -861,7 +1009,14 @@ fn widget_style_and_kvantum_share_one_switch() {
             let kv = kv_plan(de, tool);
             let ws = TH::apply_qt_style_plan(
                 "kvantum",
-                &TH::KvantumEnv { de_id: de, home: "/home/t", xdg_config_home: "", platform_theme: tool, icon_theme: String::new(), qt_desktop_installed: false },
+                &TH::KvantumEnv {
+                    de_id: de,
+                    home: "/home/t",
+                    xdg_config_home: "",
+                    platform_theme: tool,
+                    icon_theme: String::new(),
+                    qt_desktop_installed: false,
+                },
             );
             let norm = |s: &ApplyStep| match s {
                 ApplyStep::Primary(c) => ApplyStep::IfOk(c.clone()),
@@ -888,23 +1043,49 @@ fn widget_style_and_kvantum_share_one_switch() {
 #[test]
 fn lxqt_gets_native_theme_keys() {
     let (_, gtk) = run_plan(&TH::apply_gtk_plan("Dracula", "lxqt", HOME), false);
-    assert_eq!(gtk[".config/gtk-3.0/settings.ini"], "[Settings]\ngtk-theme-name=Dracula\n");
-    assert_eq!(gtk[".config/gtk-4.0/settings.ini"], "[Settings]\ngtk-theme-name=Dracula\n");
+    assert_eq!(
+        gtk[".config/gtk-3.0/settings.ini"],
+        "[Settings]\ngtk-theme-name=Dracula\n"
+    );
+    assert_eq!(
+        gtk[".config/gtk-4.0/settings.ini"],
+        "[Settings]\ngtk-theme-name=Dracula\n"
+    );
 
     // Icons: gsettings (for GTK) + our own lxqt.conf; ForceOk before it —
     // a failed gsettings (no dconf) must not take the native key away from LXQt.
     let icons = TH::apply_icon_plan("Papirus", "lxqt", HOME, true).unwrap();
-    let force_at = icons.steps.iter().position(|s| matches!(s, ApplyStep::ForceOk)).unwrap();
-    let ini_at = icons.steps.iter().position(|s| matches!(s, ApplyStep::IniSetIfOk { .. })).unwrap();
+    let force_at = icons
+        .steps
+        .iter()
+        .position(|s| matches!(s, ApplyStep::ForceOk))
+        .unwrap();
+    let ini_at = icons
+        .steps
+        .iter()
+        .position(|s| matches!(s, ApplyStep::IniSetIfOk { .. }))
+        .unwrap();
     assert!(force_at < ini_at);
     let (calls, files) = run_plan(&icons, true);
-    assert_eq!(calls[0][..3], ["gsettings", "set", "org.gnome.desktop.interface"]);
-    assert_eq!(files[".config/lxqt/lxqt.conf"], "\n[General]\nicon_theme=Papirus\n");
+    assert_eq!(
+        calls[0][..3],
+        ["gsettings", "set", "org.gnome.desktop.interface"]
+    );
+    assert_eq!(
+        files[".config/lxqt/lxqt.conf"],
+        "\n[General]\nicon_theme=Papirus\n"
+    );
 
     let cursor = TH::apply_cursor_plan("Bibata", "lxqt", HOME, true).unwrap();
     let (_, files) = run_plan(&cursor, true);
-    assert_eq!(files[".config/lxqt/session.conf"], "\n[Mouse]\ncursor_theme=Bibata\n");
-    assert_eq!(files[".icons/default/index.theme"], "[Icon Theme]\nInherits=Bibata\n");
+    assert_eq!(
+        files[".config/lxqt/session.conf"],
+        "\n[Mouse]\ncursor_theme=Bibata\n"
+    );
+    assert_eq!(
+        files[".icons/default/index.theme"],
+        "[Icon Theme]\nInherits=Bibata\n"
+    );
 
     // Other keys in lxqt.conf are kept, the value is edited in its own section.
     let before = "[General]\ntheme=Clearlooks\nicon_theme=breeze\n\n[Qt]\nstyle=Fusion\n";
@@ -933,9 +1114,18 @@ fn lxqt_gets_native_theme_keys() {
 fn cosmic_icons_write_cosmic_tk_key() {
     let icons = TH::apply_icon_plan("Papirus-Dark", "cosmic", HOME, true).unwrap();
     let (calls, files) = run_plan(&icons, true);
-    assert_eq!(calls[0][..3], ["gsettings", "set", "org.gnome.desktop.interface"]);
-    assert_eq!(files[".config/cosmic/com.system76.CosmicTk/v1/icon_theme"], "\"Papirus-Dark\"");
-    assert!(icons.steps.iter().any(|s| matches!(s, ApplyStep::WriteSetsOk { dir, .. }
+    assert_eq!(
+        calls[0][..3],
+        ["gsettings", "set", "org.gnome.desktop.interface"]
+    );
+    assert_eq!(
+        files[".config/cosmic/com.system76.CosmicTk/v1/icon_theme"],
+        "\"Papirus-Dark\""
+    );
+    assert!(icons
+        .steps
+        .iter()
+        .any(|s| matches!(s, ApplyStep::WriteSetsOk { dir, .. }
         if dir == "/H/.config/cosmic/com.system76.CosmicTk/v1")));
     let xdg = TH::apply_icon_plan_xdg("A\\B\"C", "cosmic", HOME, Some("/X"), true).unwrap();
     let written: Vec<(&str, &str)> = xdg
@@ -946,11 +1136,22 @@ fn cosmic_icons_write_cosmic_tk_key() {
             _ => None,
         })
         .collect();
-    assert_eq!(written, vec![("/X/cosmic/com.system76.CosmicTk/v1/icon_theme", "\"A\\\\B\\\"C\"")]);
+    assert_eq!(
+        written,
+        vec![(
+            "/X/cosmic/com.system76.CosmicTk/v1/icon_theme",
+            "\"A\\\\B\\\"C\""
+        )]
+    );
     assert!(TH::cosmic_ron_string("a\nb").is_none());
     for de in ["gnome", "kde", "xfce", "sway", "lxqt", "cinnamon-mint"] {
         let p = TH::apply_icon_plan("Papirus", de, HOME, true).unwrap();
-        assert!(!p.steps.iter().any(|s| matches!(s, ApplyStep::WriteSetsOk { path, .. } if path.contains("cosmic"))), "{de}");
+        assert!(
+            !p.steps.iter().any(
+                |s| matches!(s, ApplyStep::WriteSetsOk { path, .. } if path.contains("cosmic"))
+            ),
+            "{de}"
+        );
     }
 }
 
@@ -961,8 +1162,17 @@ fn qt_style_way_matches_desktop() {
     assert_eq!(TH::qt_style_way("kde"), QtStyleWay::Kdeglobals);
     assert_eq!(TH::qt_style_way("lxqt"), QtStyleWay::LxqtConf);
     for de in [
-        "gnome", "cinnamon-mint", "xfce", "mate", "budgie", "cosmic", "sway",
-        "hyprland", "niri", "", "чего-то-новое",
+        "gnome",
+        "cinnamon-mint",
+        "xfce",
+        "mate",
+        "budgie",
+        "cosmic",
+        "sway",
+        "hyprland",
+        "niri",
+        "",
+        "чего-то-новое",
     ] {
         assert_eq!(TH::qt_style_way(de), QtStyleWay::PlatformTheme, "{de}");
     }
@@ -984,12 +1194,22 @@ fn deepin_keeps_chameleon_no_session_qt_variable() {
         icon_theme: "Papirus".into(),
         qt_desktop_installed: false,
     };
-    for plan in [TH::apply_kvantum_plan("KvArc", &env), TH::apply_qt_style_plan("Fusion", &env)] {
+    for plan in [
+        TH::apply_kvantum_plan("KvArc", &env),
+        TH::apply_qt_style_plan("Fusion", &env),
+    ] {
         assert!(plan.steps.is_empty(), "{:?}", plan.steps);
     }
-    assert!(!rexon_core::categories::category_available("kvantum", "deepin"));
-    assert!(!rexon_core::categories::category_available("widgetstyle", "deepin"));
-    assert!(rexon_core::categories::category_available("kvantum", "gnome"));
+    assert!(!rexon_core::categories::category_available(
+        "kvantum", "deepin"
+    ));
+    assert!(!rexon_core::categories::category_available(
+        "widgetstyle",
+        "deepin"
+    ));
+    assert!(rexon_core::categories::category_available(
+        "kvantum", "gnome"
+    ));
     let _lang = i18n_pin::en();
     let why = rexon_core::de_customization::unavailable_note(
         "theme-kvantum",
@@ -1008,7 +1228,10 @@ fn texts_in_english() {
     let _lang = i18n_pin::en();
     assert_eq!(TH::msg_archive_no_dirs(), "The archive contains no folders");
     assert_eq!(TH::msg_extract_failed_prefix(), "Unpacking error: ");
-    assert_eq!(TH::msg_install_failed_prefix(), "Couldn't install. Try it manually: ");
+    assert_eq!(
+        TH::msg_install_failed_prefix(),
+        "Couldn't install. Try it manually: "
+    );
 }
 
 // ── 15. Cursor in all desktops: theme + size (30.09) ──────────────────
@@ -1027,30 +1250,57 @@ fn sized(de: &str) -> Plan {
 #[test]
 fn cursor_size_reaches_every_desktop() {
     let cases: &[(&str, &[&str])] = &[
-        ("kde", &[
-            "plasma-apply-cursortheme --size 32 Bibata",
-            "kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize 32",
-        ]),
-        ("gnome", &[
-            "gsettings set org.gnome.desktop.interface cursor-theme Bibata",
-            "gsettings set org.gnome.desktop.interface cursor-size 32",
-        ]),
-        ("budgie", &["gsettings set org.gnome.desktop.interface cursor-size 32"]),
-        ("cosmic", &["gsettings set org.gnome.desktop.interface cursor-size 32"]),
-        ("cinnamon", &[
-            "gsettings set org.cinnamon.desktop.interface cursor-theme Bibata",
-            "gsettings set org.cinnamon.desktop.interface cursor-size 32",
-        ]),
-        ("mate", &[
-            "gsettings set org.mate.peripherals-mouse cursor-theme Bibata",
-            "gsettings set org.mate.peripherals-mouse cursor-size 32",
-        ]),
-        ("xfce", &[
-            "xfconf-query -c xsettings -p /Gtk/CursorThemeName -s Bibata",
-            "xfconf-query -c xsettings -p /Gtk/CursorThemeSize -n -t int -s 32",
-        ]),
+        (
+            "kde",
+            &[
+                "plasma-apply-cursortheme --size 32 Bibata",
+                "kwriteconfig6 --file kcminputrc --group Mouse --key cursorSize 32",
+            ],
+        ),
+        (
+            "gnome",
+            &[
+                "gsettings set org.gnome.desktop.interface cursor-theme Bibata",
+                "gsettings set org.gnome.desktop.interface cursor-size 32",
+            ],
+        ),
+        (
+            "budgie",
+            &["gsettings set org.gnome.desktop.interface cursor-size 32"],
+        ),
+        (
+            "cosmic",
+            &["gsettings set org.gnome.desktop.interface cursor-size 32"],
+        ),
+        (
+            "cinnamon",
+            &[
+                "gsettings set org.cinnamon.desktop.interface cursor-theme Bibata",
+                "gsettings set org.cinnamon.desktop.interface cursor-size 32",
+            ],
+        ),
+        (
+            "mate",
+            &[
+                "gsettings set org.mate.peripherals-mouse cursor-theme Bibata",
+                "gsettings set org.mate.peripherals-mouse cursor-size 32",
+            ],
+        ),
+        (
+            "xfce",
+            &[
+                "xfconf-query -c xsettings -p /Gtk/CursorThemeName -s Bibata",
+                "xfconf-query -c xsettings -p /Gtk/CursorThemeSize -n -t int -s 32",
+            ],
+        ),
         ("sway", &["swaymsg seat * xcursor_theme Bibata 32"]),
-        ("hyprland", &["hyprctl setcursor Bibata 32", "hyprctl keyword env XCURSOR_THEME,Bibata"]),
+        (
+            "hyprland",
+            &[
+                "hyprctl setcursor Bibata 32",
+                "hyprctl keyword env XCURSOR_THEME,Bibata",
+            ],
+        ),
     ];
     for (de, want) in cases {
         let (calls, files) = run_plan(&sized(de), false);
@@ -1065,19 +1315,32 @@ fn cursor_size_reaches_every_desktop() {
                 "{de}"
             );
         }
-        assert_eq!(files[".icons/default/index.theme"], "[Icon Theme]\nInherits=Bibata\n", "{de}");
+        assert_eq!(
+            files[".icons/default/index.theme"], "[Icon Theme]\nInherits=Bibata\n",
+            "{de}"
+        );
         let env = files.get(".config/environment.d/rexon-cursor.conf");
         if *de == "kde" {
             // Plasma sets XCURSOR_* from kcminputrc itself at login.
             assert!(env.is_none(), "kde: лишний environment.d");
         } else {
-            assert_eq!(env.map(String::as_str), Some("XCURSOR_THEME=Bibata\nXCURSOR_SIZE=32\n"), "{de}");
+            assert_eq!(
+                env.map(String::as_str),
+                Some("XCURSOR_THEME=Bibata\nXCURSOR_SIZE=32\n"),
+                "{de}"
+            );
         }
     }
     let (_, lxqt) = run_plan(&sized("lxqt"), false);
-    assert_eq!(lxqt[".config/lxqt/session.conf"], "\n[Mouse]\ncursor_theme=Bibata\ncursor_size=32\n");
+    assert_eq!(
+        lxqt[".config/lxqt/session.conf"],
+        "\n[Mouse]\ncursor_theme=Bibata\ncursor_size=32\n"
+    );
     // Without a size the size is touched nowhere.
-    let (calls, files) = run_plan(&TH::apply_cursor_plan("Bibata", "gnome", HOME, true).unwrap(), false);
+    let (calls, files) = run_plan(
+        &TH::apply_cursor_plan("Bibata", "gnome", HOME, true).unwrap(),
+        false,
+    );
     assert!(!calls.iter().any(|c| c.contains(&"cursor-size".to_string())));
     assert!(!files[".config/gtk-3.0/settings.ini"].contains("size"));
 }
@@ -1088,12 +1351,20 @@ fn cursor_size_reaches_every_desktop() {
 fn tiling_cursor_status_is_true() {
     for de in ["sway", "niri", "hyprland", "river", "labwc"] {
         let p = sized(de);
-        assert!(!p.steps.iter().any(|s| matches!(s, ApplyStep::ForceOk)), "{de}: ForceOk");
+        assert!(
+            !p.steps.iter().any(|s| matches!(s, ApplyStep::ForceOk)),
+            "{de}: ForceOk"
+        );
         assert!(
             !p.steps.iter().any(|s| matches!(s, ApplyStep::Primary(_))),
             "{de}: gsettings не должен решать за композитор"
         );
-        assert!(p.steps.iter().any(|s| matches!(s, ApplyStep::WriteSetsOk { .. })), "{de}");
+        assert!(
+            p.steps
+                .iter()
+                .any(|s| matches!(s, ApplyStep::WriteSetsOk { .. })),
+            "{de}"
+        );
         let wm = p.steps.iter().find_map(|s| match s {
             ApplyStep::WmConfig(w) => Some(w.clone()),
             _ => None,
@@ -1110,49 +1381,101 @@ fn tiling_cursor_status_is_true() {
 #[test]
 fn river_and_wayfire_cursor_native_way() {
     let (calls, _) = run_plan(&sized("river"), false);
-    assert!(calls.iter().any(|c| c.join(" ") == "riverctl xcursor-theme Bibata 32"), "{calls:?}");
+    assert!(
+        calls
+            .iter()
+            .any(|c| c.join(" ") == "riverctl xcursor-theme Bibata 32"),
+        "{calls:?}"
+    );
     let plain = TH::apply_cursor_plan("Bibata", "river", HOME, true).unwrap();
-    assert!(plain.steps.iter().any(|s| matches!(s, ApplyStep::Live(c) if c.argv == ["riverctl", "xcursor-theme", "Bibata"])));
+    assert!(plain.steps.iter().any(
+        |s| matches!(s, ApplyStep::Live(c) if c.argv == ["riverctl", "xcursor-theme", "Bibata"])
+    ));
 
     let wf = sized("wayfire");
     let guarded: Vec<(String, String, String, bool)> = wf
         .steps
         .iter()
         .filter_map(|s| match s {
-            ApplyStep::IniSetGuarded { path, section, key, value, only_if_file, .. } if section == "[input]" => {
+            ApplyStep::IniSetGuarded {
+                path,
+                section,
+                key,
+                value,
+                only_if_file,
+                ..
+            } if section == "[input]" => {
                 Some((path.clone(), key.clone(), value.clone(), *only_if_file))
             }
             _ => None,
         })
         .collect();
-    let want: Vec<(String, String, String, bool)> = ["/H/.config/wayfire/wayfire.ini", "/H/.config/wayfire.ini"]
-        .iter()
-        .flat_map(|p| {
-            [
-                (p.to_string(), "cursor_theme".to_string(), "Bibata".to_string(), true),
-                (p.to_string(), "cursor_size".to_string(), "32".to_string(), true),
-            ]
-        })
-        .collect();
+    let want: Vec<(String, String, String, bool)> =
+        ["/H/.config/wayfire/wayfire.ini", "/H/.config/wayfire.ini"]
+            .iter()
+            .flat_map(|p| {
+                [
+                    (
+                        p.to_string(),
+                        "cursor_theme".to_string(),
+                        "Bibata".to_string(),
+                        true,
+                    ),
+                    (
+                        p.to_string(),
+                        "cursor_size".to_string(),
+                        "32".to_string(),
+                        true,
+                    ),
+                ]
+            })
+            .collect();
     assert_eq!(guarded, want);
     // A key in wayfire.ini style (`key = value`) is edited in place, not
     // appended as a second one.
-    let before = "[core]\nplugins = autostart\n\n[input]\ncursor_theme = default\nxkb_layout = us,ru\n";
+    let before =
+        "[core]\nplugins = autostart\n\n[input]\ncursor_theme = default\nxkb_layout = us,ru\n";
     assert_eq!(
-        TH::ini_guarded_text(Some(before), "[input]", "cursor_theme", "Bibata", true, false).as_deref(),
+        TH::ini_guarded_text(
+            Some(before),
+            "[input]",
+            "cursor_theme",
+            "Bibata",
+            true,
+            false
+        )
+        .as_deref(),
         Some("[core]\nplugins = autostart\n\n[input]\ncursor_theme=Bibata\nxkb_layout = us,ru\n")
     );
-    assert_eq!(TH::ini_guarded_text(None, "[input]", "cursor_theme", "Bibata", true, false), None);
+    assert_eq!(
+        TH::ini_guarded_text(None, "[input]", "cursor_theme", "Bibata", true, false),
+        None
+    );
     // A similar key is not the same one.
     assert_eq!(
-        crate_defaults::set_ini_value(Some("[input]\ncursor_theme_x = a\n"), "[input]", "cursor_theme", "B"),
+        crate_defaults::set_ini_value(
+            Some("[input]\ncursor_theme_x = a\n"),
+            "[input]",
+            "cursor_theme",
+            "B"
+        ),
         "[input]\ncursor_theme_x = a\ncursor_theme=B\n"
     );
     // Other desktops do not get these steps.
     for de in ["sway", "niri", "hyprland", "gnome", "kde"] {
         let p = sized(de);
-        assert!(!p.steps.iter().any(|s| matches!(s, ApplyStep::Live(c) if c.argv[0] == "riverctl")), "{de}");
-        assert!(!p.steps.iter().any(|s| matches!(s, ApplyStep::IniSetGuarded { section, .. } if section == "[input]")), "{de}");
+        assert!(
+            !p.steps
+                .iter()
+                .any(|s| matches!(s, ApplyStep::Live(c) if c.argv[0] == "riverctl")),
+            "{de}"
+        );
+        assert!(
+            !p.steps.iter().any(
+                |s| matches!(s, ApplyStep::IniSetGuarded { section, .. } if section == "[input]")
+            ),
+            "{de}"
+        );
     }
 }
 
@@ -1164,7 +1487,12 @@ fn wm_config_plans_per_compositor() {
     assert_eq!(sway.foreign, ["/H/.i3/config", "/H/.config/i3/config"]);
     assert_eq!(sway.seed.as_ref().unwrap().from, "/etc/sway/config");
     let f = &sway.candidates[1];
-    assert!(f.own_content.ends_with("seat * xcursor_theme \"Bibata Modern\" 48\n"), "{}", f.own_content);
+    assert!(
+        f.own_content
+            .ends_with("seat * xcursor_theme \"Bibata Modern\" 48\n"),
+        "{}",
+        f.own_content
+    );
     assert_eq!(f.include_line, "include /H/.config/sway/rexon-cursor.conf");
     // sway strips ALL unescaped quotes from the `include` argument, and
     // then splits the path on spaces with wordexp: quotes reach wordexp
@@ -1177,20 +1505,36 @@ fn wm_config_plans_per_compositor() {
 
     let niri = TH::wm_cursor_config_plan(TH::CursorWm::Niri, "Bibata", Some(48), HOME, None);
     assert_eq!(niri.candidates[0].path, "/H/.config/niri/config.kdl");
-    assert!(niri.candidates[0].own_content.ends_with(
-        "cursor {\n    xcursor-theme \"Bibata\"\n    xcursor-size 48\n}\n"
-    ));
-    assert_eq!(niri.candidates[0].include_line, "include \"rexon-cursor.kdl\"");
+    assert!(niri.candidates[0]
+        .own_content
+        .ends_with("cursor {\n    xcursor-theme \"Bibata\"\n    xcursor-size 48\n}\n"));
+    assert_eq!(
+        niri.candidates[0].include_line,
+        "include \"rexon-cursor.kdl\""
+    );
     assert_eq!(niri.min_version.as_ref().unwrap().min, (25, 11));
 
-    let hypr = TH::wm_cursor_config_plan(TH::CursorWm::Hyprland, "Bibata", Some(48), HOME, Some("/X"));
+    let hypr =
+        TH::wm_cursor_config_plan(TH::CursorWm::Hyprland, "Bibata", Some(48), HOME, Some("/X"));
     assert_eq!(hypr.candidates[0].path, "/X/hypr/hyprland.lua");
-    assert_eq!(hypr.candidates[0].include_line, "pcall(require, \"rexon-cursor\")");
-    assert!(hypr.candidates[0].own_content.contains("hl.env(\"XCURSOR_SIZE\", \"48\")"));
-    assert!(hypr.candidates[0].own_content.contains("hl.env(\"HYPRCURSOR_THEME\", \"Bibata\")"));
+    assert_eq!(
+        hypr.candidates[0].include_line,
+        "pcall(require, \"rexon-cursor\")"
+    );
+    assert!(hypr.candidates[0]
+        .own_content
+        .contains("hl.env(\"XCURSOR_SIZE\", \"48\")"));
+    assert!(hypr.candidates[0]
+        .own_content
+        .contains("hl.env(\"HYPRCURSOR_THEME\", \"Bibata\")"));
     assert_eq!(hypr.candidates[1].path, "/X/hypr/hyprland.conf");
-    assert_eq!(hypr.candidates[1].include_line, "source = /X/hypr/rexon-cursor.conf");
-    assert!(hypr.candidates[1].own_content.contains("env = XCURSOR_THEME,Bibata\n"));
+    assert_eq!(
+        hypr.candidates[1].include_line,
+        "source = /X/hypr/rexon-cursor.conf"
+    );
+    assert!(hypr.candidates[1]
+        .own_content
+        .contains("env = XCURSOR_THEME,Bibata\n"));
 
     assert_eq!(TH::parse_wm_version("niri 26.04 (8ed0da4)"), Some((26, 4)));
     assert_eq!(TH::parse_wm_version("niri 25.11"), Some((25, 11)));
@@ -1207,7 +1551,10 @@ fn managed_block_keeps_foreign_config() {
         "\n# >>> Rexon: cursor (managed by Rexon, do not edit inside) >>>\ninclude /a\n# <<< Rexon: cursor <<<\n"
     ));
     // A repeat gives the same text; a new body takes the place of the old one.
-    assert_eq!(TH::upsert_managed_block(&once, "#", "cursor", "include /a"), once);
+    assert_eq!(
+        TH::upsert_managed_block(&once, "#", "cursor", "include /a"),
+        once
+    );
     let twice = TH::upsert_managed_block(&once, "#", "cursor", "include /b");
     assert_eq!(twice.matches(">>> Rexon").count(), 1);
     assert!(twice.contains("include /b") && !twice.contains("include /a"));
@@ -1220,19 +1567,39 @@ fn managed_block_keeps_foreign_config() {
     let bare = "a = 1";
     let b = TH::upsert_managed_block(bare, "//", "cursor", "include \"x\"");
     assert_eq!(TH::remove_managed_block(&b, "//", "cursor"), "a = 1\n");
-    assert_eq!(TH::upsert_managed_block("", "--", "cursor", "x").lines().count(), 3);
+    assert_eq!(
+        TH::upsert_managed_block("", "--", "cursor", "x")
+            .lines()
+            .count(),
+        3
+    );
 }
 
 #[test]
 fn cursor_queries_and_values() {
     use TH::CursorQuery as Q;
     let kde = TH::cursor_queries("kde", HOME, None, true);
-    assert_eq!(kde[0], Q::Ini { path: "/H/.config/kcminputrc".into(), section: "Mouse".into(), key: "cursorSize".into() });
+    assert_eq!(
+        kde[0],
+        Q::Ini {
+            path: "/H/.config/kcminputrc".into(),
+            section: "Mouse".into(),
+            key: "cursorSize".into()
+        }
+    );
     let sway = TH::cursor_queries("sway", HOME, None, false);
-    assert_eq!(sway[0], Q::EnvFile { path: "/H/.config/environment.d/rexon-cursor.conf".into(), key: "XCURSOR_THEME".into() });
+    assert_eq!(
+        sway[0],
+        Q::EnvFile {
+            path: "/H/.config/environment.d/rexon-cursor.conf".into(),
+            key: "XCURSOR_THEME".into()
+        }
+    );
     assert!(matches!(&sway[1], Q::Cmd(c) if c.argv[2] == "org.gnome.desktop.interface"));
     let mate = TH::cursor_queries("mate", HOME, None, true);
-    assert!(matches!(&mate[0], Q::Cmd(c) if c.argv[2..] == ["org.mate.peripherals-mouse", "cursor-size"]));
+    assert!(
+        matches!(&mate[0], Q::Cmd(c) if c.argv[2..] == ["org.mate.peripherals-mouse", "cursor-size"])
+    );
     let lxqt = TH::cursor_queries("lxqt", HOME, None, false);
     assert!(matches!(&lxqt[0], Q::Ini { key, .. } if key == "cursor_theme"));
     let xfce = TH::cursor_queries("xfce", HOME, None, true);
@@ -1241,8 +1608,14 @@ fn cursor_queries_and_values() {
     assert_eq!(TH::clean_cursor_value("'Bibata'\n"), Some("Bibata".into()));
     assert_eq!(TH::parse_cursor_size("int32 48\n"), Some(48));
     assert_eq!(TH::parse_cursor_size("0"), None);
-    assert_eq!(TH::ini_key_value("[Mouse]\ncursorSize=36\n", "Mouse", "cursorSize"), Some("36".into()));
-    assert_eq!(TH::env_file_key_value("XCURSOR_THEME=A\nXCURSOR_SIZE=40\n", "XCURSOR_SIZE"), Some("40".into()));
+    assert_eq!(
+        TH::ini_key_value("[Mouse]\ncursorSize=36\n", "Mouse", "cursorSize"),
+        Some("36".into())
+    );
+    assert_eq!(
+        TH::env_file_key_value("XCURSOR_THEME=A\nXCURSOR_SIZE=40\n", "XCURSOR_SIZE"),
+        Some("40".into())
+    );
 }
 
 /// The message tells the truth about where and when the cursor will change.
@@ -1250,26 +1623,45 @@ fn cursor_queries_and_values() {
 fn cursor_messages_in_english() {
     use TH::{CursorReport as R, CursorWm as W, WmConfigOutcome as O};
     let _lang = i18n_pin::en();
-    let wm = |w, o| R { ok: true, live: Some(true), wm: Some((w, o, "/H/.config/sway/config".into())), reason: None };
+    let wm = |w, o| R {
+        ok: true,
+        live: Some(true),
+        wm: Some((w, o, "/H/.config/sway/config".into())),
+        reason: None,
+    };
     assert_eq!(
         TH::cursor_apply_message("sway", &wm(W::Sway, O::Written)),
         "Cursor applied and saved in the sway config."
     );
-    let not_live = R { live: Some(false), ..wm(W::Hyprland, O::Written) };
+    let not_live = R {
+        live: Some(false),
+        ..wm(W::Hyprland, O::Written)
+    };
     assert_eq!(
         TH::cursor_apply_message("hyprland", &not_live),
         "Cursor saved in the Hyprland config. It shows up the next time you start Hyprland."
     );
-    assert!(TH::cursor_apply_message("niri", &wm(W::Niri, O::Written)).contains("picks it up on its own"));
-    assert!(TH::cursor_apply_message("sway", &wm(W::Sway, O::RolledBack)).contains("/H/.config/sway/config"));
+    assert!(TH::cursor_apply_message("niri", &wm(W::Niri, O::Written))
+        .contains("picks it up on its own"));
+    assert!(
+        TH::cursor_apply_message("sway", &wm(W::Sway, O::RolledBack))
+            .contains("/H/.config/sway/config")
+    );
     assert!(TH::cursor_apply_message("niri", &wm(W::Niri, O::TooOld)).contains("update niri"));
-    let plain = R { ok: true, ..R::default() };
+    let plain = R {
+        ok: true,
+        ..R::default()
+    };
     assert_eq!(TH::cursor_apply_message("kde", &plain), "Cursor applied");
     assert!(TH::cursor_apply_message("gnome", &plain).contains("after you log in again"));
     assert!(TH::cursor_apply_message("lxqt", &plain).contains("LXQt"));
     // cosmic-comp takes XCURSOR_THEME at login, otherwise the `default` theme.
     assert!(TH::cursor_apply_message("cosmic", &plain).contains("compositor's own pointer"));
-    let river_live = R { ok: true, live: Some(true), ..R::default() };
+    let river_live = R {
+        ok: true,
+        live: Some(true),
+        ..R::default()
+    };
     assert_eq!(
         TH::cursor_apply_message("river", &river_live),
         "Cursor applied. Some Qt and Electron apps pick it up after you log in again."
@@ -1320,7 +1712,10 @@ fn wm_config_executor_sway() {
     let r = run_wm_steps("Bibata", "sway", &home);
     assert!(r.ok, "environment.d записан — статус правдив");
     assert_eq!(r.wm.as_ref().unwrap().1, O::Foreign);
-    assert_eq!(std::fs::read_to_string(format!("{home}/.config/i3/config")).unwrap(), "bindsym Mod4+q kill\n");
+    assert_eq!(
+        std::fs::read_to_string(format!("{home}/.config/i3/config")).unwrap(),
+        "bindsym Mod4+q kill\n"
+    );
     assert!(!std::path::Path::new(&cfg).exists());
     std::fs::remove_dir_all(format!("{home}/.config/i3")).unwrap();
 
@@ -1333,10 +1728,15 @@ fn wm_config_executor_sway() {
     let now = std::fs::read_to_string(&cfg).unwrap();
     assert!(now.starts_with(user));
     assert!(now.contains(&format!("include {home}/.config/sway/rexon-cursor.conf")));
-    assert_eq!(std::fs::read_to_string(format!("{cfg}.rexon-bak")).unwrap(), user);
-    assert!(std::fs::read_to_string(format!("{home}/.config/sway/rexon-cursor.conf"))
-        .unwrap()
-        .ends_with("seat * xcursor_theme Bibata 48\n"));
+    assert_eq!(
+        std::fs::read_to_string(format!("{cfg}.rexon-bak")).unwrap(),
+        user
+    );
+    assert!(
+        std::fs::read_to_string(format!("{home}/.config/sway/rexon-cursor.conf"))
+            .unwrap()
+            .ends_with("seat * xcursor_theme Bibata 48\n")
+    );
     assert_eq!(
         std::fs::read_to_string(format!("{home}/.config/environment.d/rexon-cursor.conf")).unwrap(),
         "XCURSOR_THEME=Bibata\nXCURSOR_SIZE=48\n"
@@ -1353,8 +1753,15 @@ fn wm_config_executor_sway() {
         .any(|k| std::env::var_os(k).is_some_and(|v| !v.is_empty()));
     if have_bin("sway") && has_display {
         // The result is accepted by sway itself.
-        let st = std::process::Command::new("sway").args(["--validate", "--config", &cfg]).output().unwrap();
-        assert!(st.status.success(), "{}", String::from_utf8_lossy(&st.stderr));
+        let st = std::process::Command::new("sway")
+            .args(["--validate", "--config", &cfg])
+            .output()
+            .unwrap();
+        assert!(
+            st.status.success(),
+            "{}",
+            String::from_utf8_lossy(&st.stderr)
+        );
     }
     let _ = std::fs::remove_dir_all(&home);
 }
@@ -1369,7 +1776,8 @@ fn wm_config_executor_niri_and_hyprland() {
     assert_eq!(r.wm.as_ref().unwrap().1, O::NoConfig);
     assert!(!std::path::Path::new(&format!("{home}/.config/niri/config.kdl")).exists());
 
-    if have_bin("niri") && std::path::Path::new("/usr/share/doc/niri/default-config.kdl").is_file() {
+    if have_bin("niri") && std::path::Path::new("/usr/share/doc/niri/default-config.kdl").is_file()
+    {
         let cfg = format!("{home}/.config/niri/config.kdl");
         std::fs::create_dir_all(format!("{home}/.config/niri")).unwrap();
         let user = std::fs::read_to_string("/usr/share/doc/niri/default-config.kdl").unwrap();
@@ -1378,7 +1786,10 @@ fn wm_config_executor_niri_and_hyprland() {
         assert_eq!(r.wm.as_ref().unwrap().1, O::Written);
         let now = std::fs::read_to_string(&cfg).unwrap();
         assert!(now.starts_with(&user) && now.contains("include \"rexon-cursor.kdl\""));
-        let st = std::process::Command::new("niri").args(["validate", "--config", &cfg]).output().unwrap();
+        let st = std::process::Command::new("niri")
+            .args(["validate", "--config", &cfg])
+            .output()
+            .unwrap();
         assert!(st.status.success());
 
         // The niri check rejected the result (our file broken) — the person's config
@@ -1388,7 +1799,9 @@ fn wm_config_executor_niri_and_hyprland() {
         let plan = TH::wm_cursor_config_plan(TH::CursorWm::Niri, "Bibata", Some(48), &home, None);
         let mut broken = plan.clone();
         broken.candidates[0].own_content = "cursor { xcursor-size \"x\" }\n".into();
-        let r = rexon_core::appearance_installer::exec_apply_plan_report(&[ApplyStep::WmConfig(broken)]);
+        let r = rexon_core::appearance_installer::exec_apply_plan_report(&[ApplyStep::WmConfig(
+            broken,
+        )]);
         assert_eq!(r.wm.as_ref().unwrap().1, O::RolledBack);
         assert_eq!(std::fs::read_to_string(&cfg).unwrap(), user);
     }
@@ -1400,9 +1813,9 @@ fn wm_config_executor_niri_and_hyprland() {
         std::fs::write(&cfg, &user).unwrap();
         let r = run_wm_steps("Bibata", "hyprland", &home);
         assert_eq!(r.wm.as_ref().unwrap().1, O::Written);
-        assert!(std::fs::read_to_string(&cfg).unwrap().ends_with(
-            "pcall(require, \"rexon-cursor\")\n-- <<< Rexon: cursor <<<\n"
-        ));
+        assert!(std::fs::read_to_string(&cfg)
+            .unwrap()
+            .ends_with("pcall(require, \"rexon-cursor\")\n-- <<< Rexon: cursor <<<\n"));
         assert!(std::path::Path::new(&format!("{home}/.config/hypr/rexon-cursor.lua")).is_file());
     }
     let _ = std::fs::remove_dir_all(&home);
@@ -1424,9 +1837,20 @@ fn cursor_size_chips_match_core() {
 fn cursor_messages_in_russian() {
     use TH::{CursorReport as R, CursorWm as W, WmConfigOutcome as O};
     let _lang = i18n_pin::ru();
-    let r = R { ok: true, live: Some(true), wm: Some((W::Sway, O::Written, String::new())), reason: None };
-    assert_eq!(TH::cursor_apply_message("sway", &r), "Курсор применён и сохранён в конфиге sway.");
-    let plain = R { ok: true, ..R::default() };
+    let r = R {
+        ok: true,
+        live: Some(true),
+        wm: Some((W::Sway, O::Written, String::new())),
+        reason: None,
+    };
+    assert_eq!(
+        TH::cursor_apply_message("sway", &r),
+        "Курсор применён и сохранён в конфиге sway."
+    );
+    let plain = R {
+        ok: true,
+        ..R::default()
+    };
     assert_eq!(
         TH::cursor_apply_message("gnome", &plain),
         "Курсор применён. Часть программ на Qt и Electron подхватит его после повторного входа."
@@ -1447,8 +1871,14 @@ fn cursor_stand() {
         return;
     };
     let home = std::env::var("HOME").unwrap();
-    assert!(home.contains("rexon-stand"), "стенд только в приватном HOME, не в {home}");
-    let mut inst = rexon_core::appearance_installer::LiveInstaller::new(&de, Box::new(|t: &str| eprintln!("лог: {t}")));
+    assert!(
+        home.contains("rexon-stand"),
+        "стенд только в приватном HOME, не в {home}"
+    );
+    let mut inst = rexon_core::appearance_installer::LiveInstaller::new(
+        &de,
+        Box::new(|t: &str| eprintln!("лог: {t}")),
+    );
     let (ok, msg) = inst.apply_cursor_size(48);
     eprintln!("{de}: ok={ok} msg={msg}");
     eprintln!("{de}: размер теперь {:?}", inst.cursor_size());
@@ -1472,8 +1902,12 @@ fn kde_style_change_sends_style_changed() {
         assert_eq!(
             notify(&plan),
             [
-                "dbus-send", "--type=signal", "/KGlobalSettings",
-                "org.kde.KGlobalSettings.notifyChange", "int32:2", "int32:0",
+                "dbus-send",
+                "--type=signal",
+                "/KGlobalSettings",
+                "org.kde.KGlobalSettings.notifyChange",
+                "int32:2",
+                "int32:0",
             ]
         );
     }
@@ -1492,25 +1926,43 @@ fn kde_icons_and_gtk_reach_gtkconfig() {
         p.steps
             .iter()
             .filter_map(|s| match s {
-                ApplyStep::Primary(c) | ApplyStep::BestEffort(c) | ApplyStep::IfOk(c) => Some(c.argv.clone()),
+                ApplyStep::Primary(c) | ApplyStep::BestEffort(c) | ApplyStep::IfOk(c) => {
+                    Some(c.argv.clone())
+                }
                 _ => None,
             })
             .collect()
     };
     let icons = TH::apply_icon_plan("Papirus", "kde", HOME, true).unwrap();
     assert!(argvs(&icons).contains(&svec(&[
-        "kwriteconfig6", "--file", "kdeglobals", "--group", "Icons", "--key", "Theme", "--notify", "Papirus",
+        "kwriteconfig6",
+        "--file",
+        "kdeglobals",
+        "--group",
+        "Icons",
+        "--key",
+        "Theme",
+        "--notify",
+        "Papirus",
     ])));
     let gtk = TH::apply_gtk_plan("Materia-dark", "kde", HOME);
     assert!(argvs(&gtk).contains(&svec(&[
-        "dbus-send", "--session", "--print-reply", "--dest=org.kde.GtkConfig", "/GtkConfig",
-        "org.kde.GtkConfig.setGtkTheme", "string:Materia-dark",
+        "dbus-send",
+        "--session",
+        "--print-reply",
+        "--dest=org.kde.GtkConfig",
+        "/GtkConfig",
+        "org.kde.GtkConfig.setGtkTheme",
+        "string:Materia-dark",
     ])));
     // Outside KDE there is no Plasma module — and no call.
     for de in ["gnome", "xfce", "lxqt", "sway"] {
-        assert!(!argvs(&TH::apply_gtk_plan("Materia-dark", de, HOME))
-            .iter()
-            .any(|a| a.iter().any(|x| x.contains("GtkConfig"))), "{de}");
+        assert!(
+            !argvs(&TH::apply_gtk_plan("Materia-dark", de, HOME))
+                .iter()
+                .any(|a| a.iter().any(|x| x.contains("GtkConfig"))),
+            "{de}"
+        );
     }
 }
 
@@ -1527,25 +1979,64 @@ fn qt6ct_keeps_icon_theme() {
         .steps
         .iter()
         .filter_map(|s| match s {
-            ApplyStep::IniSetGuarded { path, key, value, only_if_file, keep_existing, .. } => {
-                Some((path.clone(), key.clone(), value.clone(), *only_if_file, *keep_existing))
-            }
+            ApplyStep::IniSetGuarded {
+                path,
+                key,
+                value,
+                only_if_file,
+                keep_existing,
+                ..
+            } => Some((
+                path.clone(),
+                key.clone(),
+                value.clone(),
+                *only_if_file,
+                *keep_existing,
+            )),
             _ => None,
         })
         .collect();
     assert_eq!(
         guarded,
         [
-            ("/H/.config/kdeglobals".to_string(), "Theme".to_string(), "Papirus".to_string(), false, false),
-            ("/H/.config/qt6ct/qt6ct.conf".to_string(), "icon_theme".to_string(), "Papirus".to_string(), true, false),
-            ("/H/.config/qt5ct/qt5ct.conf".to_string(), "icon_theme".to_string(), "Papirus".to_string(), true, false),
+            (
+                "/H/.config/kdeglobals".to_string(),
+                "Theme".to_string(),
+                "Papirus".to_string(),
+                false,
+                false
+            ),
+            (
+                "/H/.config/qt6ct/qt6ct.conf".to_string(),
+                "icon_theme".to_string(),
+                "Papirus".to_string(),
+                true,
+                false
+            ),
+            (
+                "/H/.config/qt5ct/qt5ct.conf".to_string(),
+                "icon_theme".to_string(),
+                "Papirus".to_string(),
+                true,
+                false
+            ),
         ]
     );
     // No file — we do not create one; there is one — we edit it, the rest is untouched.
-    assert_eq!(TH::ini_guarded_text(None, "[Appearance]", "icon_theme", "Papirus", true, false), None);
     assert_eq!(
-        TH::ini_guarded_text(Some("[Appearance]\nstyle=Fusion\nicon_theme=breeze\n"), "[Appearance]", "icon_theme", "Papirus", true, false)
-            .as_deref(),
+        TH::ini_guarded_text(None, "[Appearance]", "icon_theme", "Papirus", true, false),
+        None
+    );
+    assert_eq!(
+        TH::ini_guarded_text(
+            Some("[Appearance]\nstyle=Fusion\nicon_theme=breeze\n"),
+            "[Appearance]",
+            "icon_theme",
+            "Papirus",
+            true,
+            false
+        )
+        .as_deref(),
         Some("[Appearance]\nstyle=Fusion\nicon_theme=Papirus\n")
     );
 
@@ -1573,13 +2064,33 @@ fn qt6ct_keeps_icon_theme() {
     );
     // The person has already made their own choice in qt6ct — we do not override it.
     assert_eq!(
-        TH::ini_guarded_text(Some("[Appearance]\nicon_theme=breeze\n"), "[Appearance]", "icon_theme", "Papirus", false, true),
+        TH::ini_guarded_text(
+            Some("[Appearance]\nicon_theme=breeze\n"),
+            "[Appearance]",
+            "icon_theme",
+            "Papirus",
+            false,
+            true
+        ),
         None
     );
     // On KDE and LXQt qt6ct is irrelevant — no step.
     for de in ["kde", "lxqt"] {
-        let env = TH::KvantumEnv { de_id: de, home: "/home/t", xdg_config_home: "", platform_theme: "qt6ct", icon_theme: "Papirus".into(), qt_desktop_installed: false };
-        assert!(!TH::apply_qt_style_plan("Fusion", &env).steps.iter().any(|s| matches!(s, ApplyStep::IniSetGuarded { .. })), "{de}");
+        let env = TH::KvantumEnv {
+            de_id: de,
+            home: "/home/t",
+            xdg_config_home: "",
+            platform_theme: "qt6ct",
+            icon_theme: "Papirus".into(),
+            qt_desktop_installed: false,
+        };
+        assert!(
+            !TH::apply_qt_style_plan("Fusion", &env)
+                .steps
+                .iter()
+                .any(|s| matches!(s, ApplyStep::IniSetGuarded { .. })),
+            "{de}"
+        );
     }
     // The source of the current icons is the same keys the icons plan writes.
     assert_eq!(TH::parse_icon_theme_output("'Papirus'\n"), "Papirus");
@@ -1595,7 +2106,10 @@ fn qt6ct_keeps_icon_theme() {
 /// directory, and the shared file is removed. Without such a desktop — as before.
 #[test]
 fn qt_style_variables_do_not_leak_into_plasma() {
-    for (tool, var) in [("qt6ct", "QT_QPA_PLATFORMTHEME=qt6ct\n"), ("", "QT_STYLE_OVERRIDE=kvantum\n")] {
+    for (tool, var) in [
+        ("qt6ct", "QT_QPA_PLATFORMTHEME=qt6ct\n"),
+        ("", "QT_STYLE_OVERRIDE=kvantum\n"),
+    ] {
         let env = TH::KvantumEnv {
             de_id: "gnome",
             home: "/home/t",
@@ -1609,16 +2123,25 @@ fn qt_style_variables_do_not_leak_into_plasma() {
             .steps
             .iter()
             .filter_map(|s| match s {
-                ApplyStep::WriteIfOk { path, content, .. } => Some((path.as_str(), content.as_str())),
+                ApplyStep::WriteIfOk { path, content, .. } => {
+                    Some((path.as_str(), content.as_str()))
+                }
                 _ => None,
             })
             .collect();
-        assert_eq!(writes, [("/home/t/.config/rexon/session-env/rexon-qt-style.conf", var)], "{tool}");
+        assert_eq!(
+            writes,
+            [("/home/t/.config/rexon/session-env/rexon-qt-style.conf", var)],
+            "{tool}"
+        );
         assert!(plan.steps.contains(&ApplyStep::RemoveIfOk {
             path: "/home/t/.config/environment.d/rexon-qt-style.conf".into()
         }));
         // Without such a desktop the shared file is right: GNOME and COSMIC read only it.
-        let env = TH::KvantumEnv { qt_desktop_installed: false, ..env };
+        let env = TH::KvantumEnv {
+            qt_desktop_installed: false,
+            ..env
+        };
         let plan = TH::apply_kvantum_plan("KvArc", &env);
         assert!(plan.steps.iter().any(|s| matches!(s,
             ApplyStep::WriteIfOk { path, .. } if path == "/home/t/.config/environment.d/rexon-qt-style.conf")));
@@ -1627,7 +2150,9 @@ fn qt_style_variables_do_not_leak_into_plasma() {
     assert!(TH::own_qt_desktop_installed(&|b| b == "plasmashell"));
     assert!(TH::own_qt_desktop_installed(&|b| b == "lxqt-session"));
     assert!(TH::own_qt_desktop_installed(&|b| b == "dde-session"));
-    assert!(!TH::own_qt_desktop_installed(&|b| b == "gnome-shell" || b == "cosmic-session"));
+    assert!(!TH::own_qt_desktop_installed(
+        &|b| b == "gnome-shell" || b == "cosmic-session"
+    ));
 }
 
 /// Icons in all desktops: without dconf (`gsettings` fails) tiling desktops and LXQt
@@ -1638,31 +2163,75 @@ fn icons_reach_qt_apps_without_dconf() {
     let qt6ct = "/H/.config/qt6ct/qt6ct.conf";
     for de in ["sway", "hyprland", "niri", "river", "wayfire", "lxqt"] {
         let plan = TH::apply_icon_plan("Papirus", de, HOME, true).unwrap();
-        let force = plan.steps.iter().position(|s| matches!(s, ApplyStep::ForceOk)).expect(de);
-        let guarded = plan.steps.iter().position(|s| matches!(s, ApplyStep::IniSetGuarded { .. })).expect(de);
+        let force = plan
+            .steps
+            .iter()
+            .position(|s| matches!(s, ApplyStep::ForceOk))
+            .expect(de);
+        let guarded = plan
+            .steps
+            .iter()
+            .position(|s| matches!(s, ApplyStep::IniSetGuarded { .. }))
+            .expect(de);
         assert!(force < guarded, "{de}: ForceOk после записей «если ok»");
         // Execution with a failed gsettings and an already configured qt6ct.
         let mut ok = false;
-        let mut files: BTreeMap<String, String> = BTreeMap::from([(qt6ct.to_string(), "[Appearance]\nstyle=Fusion\n".to_string())]);
+        let mut files: BTreeMap<String, String> = BTreeMap::from([(
+            qt6ct.to_string(),
+            "[Appearance]\nstyle=Fusion\n".to_string(),
+        )]);
         for step in &plan.steps {
             match step {
                 ApplyStep::Primary(c) => ok = c.argv[0] != "gsettings",
                 ApplyStep::ForceOk => ok = true,
-                ApplyStep::IniSetGuarded { path, section, key, value, only_if_file, keep_existing } if ok => {
-                    if let Some(t) = TH::ini_guarded_text(files.get(path).map(String::as_str), section, key, value, *only_if_file, *keep_existing) {
+                ApplyStep::IniSetGuarded {
+                    path,
+                    section,
+                    key,
+                    value,
+                    only_if_file,
+                    keep_existing,
+                } if ok => {
+                    if let Some(t) = TH::ini_guarded_text(
+                        files.get(path).map(String::as_str),
+                        section,
+                        key,
+                        value,
+                        *only_if_file,
+                        *keep_existing,
+                    ) {
                         files.insert(path.clone(), t);
                     }
                 }
                 _ => {}
             }
         }
-        assert_eq!(files[qt6ct], "[Appearance]\nstyle=Fusion\nicon_theme=Papirus\n", "{de}");
-        assert_eq!(files["/H/.config/kdeglobals"], "\n[Icons]\nTheme=Papirus\n", "{de}");
+        assert_eq!(
+            files[qt6ct], "[Appearance]\nstyle=Fusion\nicon_theme=Papirus\n",
+            "{de}"
+        );
+        assert_eq!(
+            files["/H/.config/kdeglobals"], "\n[Icons]\nTheme=Papirus\n",
+            "{de}"
+        );
     }
-    for de in ["gnome", "cinnamon-mint", "mate", "xfce", "budgie", "pantheon", "cosmic"] {
+    for de in [
+        "gnome",
+        "cinnamon-mint",
+        "mate",
+        "xfce",
+        "budgie",
+        "pantheon",
+        "cosmic",
+    ] {
         let plan = TH::apply_icon_plan("Papirus", de, HOME, true).unwrap();
-        assert!(plan.steps.iter().any(|s| matches!(s, ApplyStep::IniSetGuarded { path, key, .. }
-            if path == "/H/.config/kdeglobals" && key == "Theme")), "{de}: нет kdeglobals");
+        assert!(
+            plan.steps
+                .iter()
+                .any(|s| matches!(s, ApplyStep::IniSetGuarded { path, key, .. }
+            if path == "/H/.config/kdeglobals" && key == "Theme")),
+            "{de}: нет kdeglobals"
+        );
     }
     for de in ["kde", "deepin"] {
         let plan = TH::apply_icon_plan("Papirus", de, HOME, true).unwrap();
@@ -1670,7 +2239,15 @@ fn icons_reach_qt_apps_without_dconf() {
     }
     // The rest of kdeglobals is kept, only our own key is edited.
     assert_eq!(
-        TH::ini_guarded_text(Some("[General]\nColorScheme=BreezeDark\n\n[Icons]\nTheme=breeze\n"), "[Icons]", "Theme", "Papirus", false, false).as_deref(),
+        TH::ini_guarded_text(
+            Some("[General]\nColorScheme=BreezeDark\n\n[Icons]\nTheme=breeze\n"),
+            "[Icons]",
+            "Theme",
+            "Papirus",
+            false,
+            false
+        )
+        .as_deref(),
         Some("[General]\nColorScheme=BreezeDark\n\n[Icons]\nTheme=Papirus\n")
     );
 }
@@ -1684,16 +2261,35 @@ fn standard_theme_read_cmd_asks_schema_default() {
     let argv = |de: &str, role: &str| TH::standard_theme_read_cmd(de, role).map(|c| c.argv);
     let mem = |schema: &str, key: &str| {
         Some(
-            ["env", "GSETTINGS_BACKEND=memory", "gsettings", "get", schema, key]
-                .iter()
-                .map(|s| s.to_string())
-                .collect::<Vec<_>>(),
+            [
+                "env",
+                "GSETTINGS_BACKEND=memory",
+                "gsettings",
+                "get",
+                schema,
+                key,
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect::<Vec<_>>(),
         )
     };
-    assert_eq!(argv("gnome", "cursor"), mem("org.gnome.desktop.interface", "cursor-theme"));
-    assert_eq!(argv("gnome", "icons"), mem("org.gnome.desktop.interface", "icon-theme"));
-    assert_eq!(argv("cinnamon-mint", "cursor"), mem("org.cinnamon.desktop.interface", "cursor-theme"));
-    assert_eq!(argv("mate", "cursor"), mem("org.mate.peripherals-mouse", "cursor-theme"));
+    assert_eq!(
+        argv("gnome", "cursor"),
+        mem("org.gnome.desktop.interface", "cursor-theme")
+    );
+    assert_eq!(
+        argv("gnome", "icons"),
+        mem("org.gnome.desktop.interface", "icon-theme")
+    );
+    assert_eq!(
+        argv("cinnamon-mint", "cursor"),
+        mem("org.cinnamon.desktop.interface", "cursor-theme")
+    );
+    assert_eq!(
+        argv("mate", "cursor"),
+        mem("org.mate.peripherals-mouse", "cursor-theme")
+    );
     for de in ["kde", "xfce", "deepin", "lxqt", "sway"] {
         assert_eq!(argv(de, "cursor"), None, "{de}");
     }
@@ -1705,9 +2301,14 @@ fn standard_theme_read_cmd_asks_schema_default() {
 /// with its own schema.
 #[test]
 fn standard_cursor_plan_resets_instead_of_writing_unsafe_name() {
-    for (de, schema) in [("gnome", "org.gnome.desktop.interface"), ("cinnamon-mint", "org.cinnamon.desktop.interface")] {
+    for (de, schema) in [
+        ("gnome", "org.gnome.desktop.interface"),
+        ("cinnamon-mint", "org.cinnamon.desktop.interface"),
+    ] {
         let plan = TH::standard_cursor_plan(de, Some(32), HOME, None).expect(de);
-        let ApplyStep::Primary(c) = &plan.steps[0] else { panic!("{:?}", plan.steps) };
+        let ApplyStep::Primary(c) = &plan.steps[0] else {
+            panic!("{:?}", plan.steps)
+        };
         assert_eq!(c.argv, ["gsettings", "reset", schema, "cursor-theme"]);
         assert!(plan.steps.iter().any(|s| matches!(s, ApplyStep::BestEffort(c) if c.argv == ["gsettings", "set", schema, "cursor-size", "32"])));
         for v in ["gtk-3.0", "gtk-4.0"] {
@@ -1719,7 +2320,10 @@ fn standard_cursor_plan_resets_instead_of_writing_unsafe_name() {
         assert!(!format!("{:?}", plan.steps).contains("Adwaita"), "{de}");
     }
     for de in ["kde", "xfce", "sway", "hyprland-unknown"] {
-        assert!(TH::standard_cursor_plan(de, None, HOME, None).is_none(), "{de}");
+        assert!(
+            TH::standard_cursor_plan(de, None, HOME, None).is_none(),
+            "{de}"
+        );
     }
     // The protection is in place: a normal plan for an unsafe theme is still not built.
     assert!(TH::apply_cursor_plan_sized("Adwaita", None, "gnome", HOME, None, false).is_none());
@@ -1732,7 +2336,10 @@ fn remove_gtk_settings_key_keeps_the_rest() {
         TH::remove_gtk_settings_key(ini, "gtk-cursor-theme-name").as_deref(),
         Some("[Settings]\ngtk-theme-name=Dracula\ngtk-cursor-theme-size=32\n")
     );
-    assert_eq!(TH::remove_gtk_settings_key("[Settings]\n", "gtk-cursor-theme-name"), None);
+    assert_eq!(
+        TH::remove_gtk_settings_key("[Settings]\n", "gtk-cursor-theme-name"),
+        None
+    );
 }
 
 // ── Program mode (color-scheme) following the GTK theme ───────────────────────
@@ -1747,27 +2354,44 @@ fn gtk_css_local_imports_names_the_theme_files() {
     let css = "@import url(\"gtk-main.css\");\n@import 'gtk-widgets.css';\n\
                @import url(\"resource:///com/ubuntu/themes/Yaru/3.0/gtk.css\");\n\
                @import url(\"/usr/share/x.css\");\n@import url(\"../up.css\");\n";
-    assert_eq!(TH::gtk_css_local_imports(css), vec!["gtk-main.css".to_string(), "gtk-widgets.css".to_string()]);
+    assert_eq!(
+        TH::gtk_css_local_imports(css),
+        vec!["gtk-main.css".to_string(), "gtk-widgets.css".to_string()]
+    );
     let main = "@define-color bg_color #3b3b3e;\n@define-color theme_bg_color @bg_color;\n";
-    assert!(TH::gtk_theme_is_dark("BlackMATE", Some(&format!("@import url(\"gtk-main.css\");\n{main}"))));
+    assert!(TH::gtk_theme_is_dark(
+        "BlackMATE",
+        Some(&format!("@import url(\"gtk-main.css\");\n{main}"))
+    ));
 }
 
 #[test]
 fn gtk_theme_is_dark_by_css_then_name() {
     let dracula = "@define-color bg_color #1e1f29;\n@define-color theme_bg_color @bg_color;\n";
     assert!(TH::gtk_theme_is_dark("Dracula", Some(dracula)));
-    let adw = "@define-color window_bg_color #222226;\n@define-color theme_bg_color @window_bg_color;\n";
+    let adw =
+        "@define-color window_bg_color #222226;\n@define-color theme_bg_color @window_bg_color;\n";
     assert!(TH::gtk_theme_is_dark("adw-gtk3-dark", Some(adw)));
-    assert!(!TH::gtk_theme_is_dark("Materia", Some("@define-color theme_bg_color #f9f9f9;\n")));
+    assert!(!TH::gtk_theme_is_dark(
+        "Materia",
+        Some("@define-color theme_bg_color #f9f9f9;\n")
+    ));
     // The name says "Dark" but the window background is light — the color decides.
     let royale = "@define-color bg_color #ebe9ed;\n@define-color theme_bg_color @bg_color;\n";
-    assert!(!TH::gtk_theme_is_dark("Windows XP Royale Dark", Some(royale)));
+    assert!(!TH::gtk_theme_is_dark(
+        "Windows XP Royale Dark",
+        Some(royale)
+    ));
     // Styles in a GTK resource — by name.
-    let import = "@import url(\"resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css\");\n";
+    let import =
+        "@import url(\"resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css\");\n";
     assert!(TH::gtk_theme_is_dark("Adwaita-dark", Some(import)));
     assert!(!TH::gtk_theme_is_dark("Adwaita", None));
     // A reference loop does not hang the parsing — the name decides.
-    assert!(!TH::gtk_theme_is_dark("Loop", Some("@define-color theme_bg_color @a;\n@define-color a @theme_bg_color;\n")));
+    assert!(!TH::gtk_theme_is_dark(
+        "Loop",
+        Some("@define-color theme_bg_color @a;\n@define-color a @theme_bg_color;\n")
+    ));
 }
 
 /// A dark GTK theme sets `prefer-dark` for programs, a light one `default`;
@@ -1780,18 +2404,30 @@ fn gtk_plan_sets_color_scheme_where_gnome_schema() {
             .steps
             .iter()
             .filter_map(|s| match s {
-                ApplyStep::IfOk(c) if c.argv.iter().any(|a| a == "color-scheme") => Some(c.argv.clone()),
-                ApplyStep::Primary(c) | ApplyStep::BestEffort(c) if c.argv.iter().any(|a| a == "color-scheme") => {
+                ApplyStep::IfOk(c) if c.argv.iter().any(|a| a == "color-scheme") => {
+                    Some(c.argv.clone())
+                }
+                ApplyStep::Primary(c) | ApplyStep::BestEffort(c)
+                    if c.argv.iter().any(|a| a == "color-scheme") =>
+                {
                     panic!("{de}: режим не должен решать ok: {c:?}")
                 }
                 _ => None,
             })
             .collect()
     };
-    let set = |v: &str| vec![vec!["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", v]
+    let set = |v: &str| {
+        vec![vec![
+            "gsettings",
+            "set",
+            "org.gnome.desktop.interface",
+            "color-scheme",
+            v,
+        ]
         .into_iter()
         .map(String::from)
-        .collect::<Vec<_>>()];
+        .collect::<Vec<_>>()]
+    };
     // Pantheon also writes its service's key —
     // `pantheon_dark_mode_goes_to_elementary_settings_daemon`.
     for de in ["gnome", "budgie", "cosmic", "sway"] {
@@ -1803,7 +2439,10 @@ fn gtk_plan_sets_color_scheme_where_gnome_schema() {
         assert!(scheme(de, Some(true)).is_empty(), "{de}");
     }
     // The old plan without a mode did not change.
-    assert_eq!(TH::apply_gtk_plan_xdg("T", "gnome", HOME, None), TH::apply_gtk_plan_scheme("T", "gnome", HOME, None, None));
+    assert_eq!(
+        TH::apply_gtk_plan_xdg("T", "gnome", HOME, None),
+        TH::apply_gtk_plan_scheme("T", "gnome", HOME, None, None)
+    );
 }
 
 /// Pantheon: the light/dark mode is managed by the io.elementary.settings-daemon service
@@ -1826,16 +2465,31 @@ fn pantheon_dark_mode_goes_to_elementary_settings_daemon() {
     };
     let v = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     let elementary = |val: &str| {
-        v(&["gsettings", "set", "io.elementary.settings-daemon.prefers-color-scheme", "color-scheme", val])
+        v(&[
+            "gsettings",
+            "set",
+            "io.elementary.settings-daemon.prefers-color-scheme",
+            "color-scheme",
+            val,
+        ])
     };
     let dark = ifok(true);
     assert!(dark.contains(&elementary("prefer-dark")), "{dark:?}");
-    assert!(dark.contains(&v(&["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-dark"])));
+    assert!(dark.contains(&v(&[
+        "gsettings",
+        "set",
+        "org.gnome.desktop.interface",
+        "color-scheme",
+        "prefer-dark"
+    ])));
     // "Light" for elementary is `no-preference` (the «Default» button).
     assert!(ifok(false).contains(&elementary("no-preference")));
     // Other desktops do not get the elementary key.
     for de in ["gnome", "budgie", "cosmic"] {
         let plan = TH::apply_gtk_plan_scheme("T", de, HOME, None, Some(true));
-        assert!(!format!("{:?}", plan.steps).contains("io.elementary"), "{de}");
+        assert!(
+            !format!("{:?}", plan.steps).contains("io.elementary"),
+            "{de}"
+        );
     }
 }

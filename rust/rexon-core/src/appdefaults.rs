@@ -199,9 +199,7 @@ fn wm_app_set(wm_id: &str) -> Vec<(&'static str, String)> {
 /// Legacy / fallback `.desktop` names — port of `_FALLBACKS` (order matters).
 fn fallbacks(desktop_id: &str) -> &'static [&'static str] {
     match desktop_id {
-        "org.gnome.Console.desktop" => {
-            &["org.gnome.Terminal.desktop", "gnome-terminal.desktop"]
-        }
+        "org.gnome.Console.desktop" => &["org.gnome.Terminal.desktop", "gnome-terminal.desktop"],
         "org.gnome.TextEditor.desktop" => &["org.gnome.gedit.desktop", "gedit.desktop"],
         "org.gnome.Loupe.desktop" => &["org.gnome.eog.desktop", "eog.desktop"],
         "org.gnome.Showtime.desktop" => &["org.gnome.Totem.desktop", "totem.desktop"],
@@ -220,35 +218,75 @@ fn mime_group(category: &str) -> &'static [&'static str] {
     match category {
         "file_manager" => &["inode/directory"],
         "text_editor" => &[
-            "text/plain", "text/x-csrc", "text/x-python", "text/x-shellscript",
-            "text/markdown", "text/css", "text/csv", "text/xml",
-            "application/json", "application/xml", "application/x-yaml",
-            "application/toml", "application/javascript",
+            "text/plain",
+            "text/x-csrc",
+            "text/x-python",
+            "text/x-shellscript",
+            "text/markdown",
+            "text/css",
+            "text/csv",
+            "text/xml",
+            "application/json",
+            "application/xml",
+            "application/x-yaml",
+            "application/toml",
+            "application/javascript",
         ],
         "image_viewer" => &[
-            "image/jpeg", "image/png", "image/gif", "image/bmp", "image/svg+xml",
-            "image/tiff", "image/webp", "image/avif", "image/heif", "image/jxl",
-            "image/x-icon", "image/vnd.microsoft.icon",
+            "image/jpeg",
+            "image/png",
+            "image/gif",
+            "image/bmp",
+            "image/svg+xml",
+            "image/tiff",
+            "image/webp",
+            "image/avif",
+            "image/heif",
+            "image/jxl",
+            "image/x-icon",
+            "image/vnd.microsoft.icon",
         ],
         "video_player" => &[
-            "video/mp4", "video/x-matroska", "video/webm", "video/x-msvideo",
-            "video/mpeg", "video/quicktime", "video/ogg", "video/x-flv",
-            "video/3gpp", "video/mp2t", "video/x-ms-wmv",
+            "video/mp4",
+            "video/x-matroska",
+            "video/webm",
+            "video/x-msvideo",
+            "video/mpeg",
+            "video/quicktime",
+            "video/ogg",
+            "video/x-flv",
+            "video/3gpp",
+            "video/mp2t",
+            "video/x-ms-wmv",
         ],
         "pdf_viewer" => &["application/pdf", "application/x-pdf"],
         "archive_manager" => &[
-            "application/zip", "application/gzip", "application/x-tar",
-            "application/x-compressed-tar", "application/x-bzip-compressed-tar",
-            "application/x-xz-compressed-tar", "application/x-zstd-compressed-tar",
-            "application/x-7z-compressed", "application/vnd.rar",
+            "application/zip",
+            "application/gzip",
+            "application/x-tar",
+            "application/x-compressed-tar",
+            "application/x-bzip-compressed-tar",
+            "application/x-xz-compressed-tar",
+            "application/x-zstd-compressed-tar",
+            "application/x-7z-compressed",
+            "application/vnd.rar",
         ],
         "music_player" => &[
-            "audio/mpeg", "audio/ogg", "audio/flac", "audio/x-wav", "audio/mp4",
-            "audio/aac", "audio/opus", "audio/x-vorbis+ogg",
+            "audio/mpeg",
+            "audio/ogg",
+            "audio/flac",
+            "audio/x-wav",
+            "audio/mp4",
+            "audio/aac",
+            "audio/opus",
+            "audio/x-vorbis+ogg",
         ],
         "browser" => &[
-            "x-scheme-handler/http", "x-scheme-handler/https", "text/html",
-            "application/xhtml+xml", "x-scheme-handler/about",
+            "x-scheme-handler/http",
+            "x-scheme-handler/https",
+            "text/html",
+            "application/xhtml+xml",
+            "x-scheme-handler/about",
             "x-scheme-handler/unknown",
         ],
         _ => &[],
@@ -263,8 +301,21 @@ fn mime_group(category: &str) -> &'static [&'static str] {
 /// hyprland/niri/sway via `setdefault`; River and Wayfire — since 24.10). Matters
 /// for `get_installed_des` and the substring search in `detect_current_de`.
 const DE_ORDER: &[&str] = &[
-    "kde", "gnome", "mate", "cosmic", "cinnamon-mint", "xfce", "budgie",
-    "pantheon", "deepin", "lxqt", "hyprland", "niri", "sway", "river", "wayfire",
+    "kde",
+    "gnome",
+    "mate",
+    "cosmic",
+    "cinnamon-mint",
+    "xfce",
+    "budgie",
+    "pantheon",
+    "deepin",
+    "lxqt",
+    "hyprland",
+    "niri",
+    "sway",
+    "river",
+    "wayfire",
 ];
 
 /// The set of "known" (non-generic) DEs — port of `_KNOWN_DE_IDS`.
@@ -305,7 +356,9 @@ pub fn resolve_de_apps(de_id: &str) -> Vec<(&'static str, String)> {
 
 /// A category's value in the set (like `apps.get(category)`).
 fn app_get<'a>(apps: &'a [(&'static str, String)], category: &str) -> Option<&'a str> {
-    apps.iter().find(|(k, _)| *k == category).map(|(_, v)| v.as_str())
+    apps.iter()
+        .find(|(k, _)| *k == category)
+        .map(|(_, v)| v.as_str())
 }
 
 /// Per-DE mimeapps.list name — port of `_resolve_mimeapps_filename`.
@@ -331,7 +384,9 @@ pub fn resolve_mimeapps_filename(de_id: &str) -> String {
         _ => None,
     };
     // lxqt and an unknown WM: `{de_id}-mimeapps.list` (dict.get(...) or default).
-    known.map(str::to_string).unwrap_or_else(|| format!("{de_id}-mimeapps.list"))
+    known
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("{de_id}-mimeapps.list"))
 }
 
 // ── A desktop's foreign autostart — only in that desktop ─────────────────
@@ -412,7 +467,9 @@ pub fn confined_copy_action(
         return ConfinedCopy::Keep;
     }
     let restricted = |t: &str| {
-        t.lines().any(|l| l.trim_start().starts_with("OnlyShowIn=") || l.trim_start().starts_with("NotShowIn="))
+        t.lines().any(|l| {
+            l.trim_start().starts_with("OnlyShowIn=") || l.trim_start().starts_with("NotShowIn=")
+        })
     };
     match system_text {
         None => {
@@ -459,7 +516,9 @@ pub fn confined_autostart_text(system_text: &str, only_show_in: &str) -> String 
         out.push_str(line);
         out.push('\n');
     }
-    out.push_str(&format!("OnlyShowIn={only_show_in}\n{CONFINED_AUTOSTART_MARK}\n"));
+    out.push_str(&format!(
+        "OnlyShowIn={only_show_in}\n{CONFINED_AUTOSTART_MARK}\n"
+    ));
     out
 }
 
@@ -540,11 +599,16 @@ pub fn labwc_portals_action(
     let wildcard = system.is_some_and(|s| {
         s.lines().any(|l| {
             let l = l.trim();
-            l.strip_prefix("default=").is_some_and(|v| v.split(';').any(|b| b.trim() == "*"))
+            l.strip_prefix("default=")
+                .is_some_and(|v| v.split(';').any(|b| b.trim() == "*"))
         })
     });
     let (Some(system), true, true, true) = (system, labwc, gtk_portal, wildcard) else {
-        return if ours == Some(true) { ConfinedCopy::Remove } else { ConfinedCopy::Keep };
+        return if ours == Some(true) {
+            ConfinedCopy::Remove
+        } else {
+            ConfinedCopy::Keep
+        };
     };
     let mut out = format!(
         "{PORTALS_MARK}\n# labwc's own file has default=wlr;* and \"*\" picks the first backend by\n\
@@ -563,7 +627,8 @@ pub fn labwc_portals_action(
             }
             in_preferred = t == "[preferred]";
         } else if in_preferred
-            && t.split_once('=').is_some_and(|(k, _)| LABWC_GTK_INTERFACES.contains(&k.trim()))
+            && t.split_once('=')
+                .is_some_and(|(k, _)| LABWC_GTK_INTERFACES.contains(&k.trim()))
         {
             continue;
         }
@@ -593,7 +658,12 @@ pub fn labwc_portals_action(
 /// `dde-…`) — by the same naming rule as `<desktop>-mimeapps.list`.
 /// `None` — the desktop is unknown (empty environment): only the shared list remains.
 pub fn terminals_list_filename(desktop: &str) -> Option<String> {
-    let token = desktop.split(':').next().unwrap_or("").trim().to_lowercase();
+    let token = desktop
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_lowercase();
     if token.is_empty() {
         return None;
     }
@@ -610,7 +680,11 @@ pub fn terminals_list_filename(desktop: &str) -> Option<String> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TerminalsListPlan {
     /// Write the desktop's native terminal (`content` — the whole file text).
-    Write { filename: String, terminal: String, content: String },
+    Write {
+        filename: String,
+        terminal: String,
+        content: String,
+    },
     /// The person chose a terminal for this desktop in Rexon — do not touch.
     KeepChosen { filename: String, terminal: String },
     /// The native terminal is already written — do nothing.
@@ -658,7 +732,11 @@ pub fn native_terminals_list_plan(
     if existing == Some(content.as_str()) {
         return TerminalsListPlan::UpToDate { filename };
     }
-    TerminalsListPlan::Write { filename, terminal, content }
+    TerminalsListPlan::Write {
+        filename,
+        terminal,
+        content,
+    }
 }
 
 /// Detect the current DE — port of `_detect_current_de`. The input is environment
@@ -724,9 +802,7 @@ fn fm_desktop_candidates(short: &str) -> Option<&'static [&'static str]> {
         "caja" => Some(&["caja.desktop", "caja-browser.desktop"]),
         "pcmanfm" => Some(&["pcmanfm.desktop"]),
         "pcmanfm-qt" => Some(&["pcmanfm-qt.desktop"]),
-        "cosmic-files" => {
-            Some(&["com.system76.CosmicFiles.desktop", "cosmic-files.desktop"])
-        }
+        "cosmic-files" => Some(&["com.system76.CosmicFiles.desktop", "cosmic-files.desktop"]),
         "io.elementary.files" => Some(&["io.elementary.files.desktop"]),
         "dde-file-manager" => Some(&["dde-file-manager.desktop"]),
         _ => None,
@@ -761,7 +837,15 @@ pub fn default_file_manager_for_de(de: Option<&str>, which: &dyn Fn(&str) -> boo
     if let Some(desktop) = app_get(&apps, "file_manager") {
         return fm_short_name(desktop, desktop);
     }
-    for cand in ["dolphin", "thunar", "nautilus", "nemo", "caja", "pcmanfm-qt", "pcmanfm"] {
+    for cand in [
+        "dolphin",
+        "thunar",
+        "nautilus",
+        "nemo",
+        "caja",
+        "pcmanfm-qt",
+        "pcmanfm",
+    ] {
         if which(cand) {
             return cand.to_string();
         }
@@ -785,7 +869,11 @@ pub enum ProfileOutcome {
     /// (file_manager gives at least one association), kept for parity.
     NoApps { message: String },
     /// Write `content` to `~/.config/{filename}`; `count` associations.
-    Write { filename: String, content: String, count: usize },
+    Write {
+        filename: String,
+        content: String,
+        count: usize,
+    },
 }
 
 /// Port of `DEAppSwitcher.generate_profile`. `exists` — `_desktop_exists`.
@@ -847,7 +935,11 @@ pub fn generate_profile(de_id: &str, exists: &dyn Fn(&str) -> bool) -> ProfileOu
         lines.push(format!("{mime}={desktop}"));
     }
     let content = lines.join("\n") + "\n";
-    ProfileOutcome::Write { filename, content, count }
+    ProfileOutcome::Write {
+        filename,
+        content,
+        count,
+    }
 }
 
 // ============================================================================
@@ -879,7 +971,6 @@ fn terminal_commands(home: TerminalHome, term: &str) -> Vec<Vec<String>> {
         })
         .collect()
 }
-
 
 /// Port of `apply_de_specific`. `exists`/`which` — `_desktop_exists`/
 /// `shutil.which`; `xfce_helpers_existing` — the existing `helpers.rc` as read
@@ -922,7 +1013,10 @@ pub fn apply_de_specific_with_terminal(
     let chosen = match chosen_terminal {
         Some(c) if exists(c) => Some(c.to_string()),
         Some(c) => {
-            let native_name = native.as_deref().map(terminal_exec_name).unwrap_or_default();
+            let native_name = native
+                .as_deref()
+                .map(terminal_exec_name)
+                .unwrap_or_default();
             notes.push(trf(
                 "ℹ️ Terminal: %1 (%2 isn't installed)",
                 &[&native_name, &terminal_exec_name(c)],
@@ -941,12 +1035,13 @@ pub fn apply_de_specific_with_terminal(
     // XFCE: the helper name in `helpers.rc` is written by `apply_xfce`, but a program without
     // a system helper needs its own — the same steps as in the "Settings" tab.
     if let (Some(c), "xfce") = (&chosen, de_id) {
-        out.file_steps.extend(crate::defaults::terminal_home_steps_with(
-            TerminalHome::Xfce,
-            c,
-            "~/.config",
-            xfce_helper_exists,
-        ));
+        out.file_steps
+            .extend(crate::defaults::terminal_home_steps_with(
+                TerminalHome::Xfce,
+                c,
+                "~/.config",
+                xfce_helper_exists,
+            ));
     }
     notes.append(&mut out.logs);
     out.logs = notes;
@@ -1003,7 +1098,8 @@ fn apply_kde(terminal: Option<&str>, which: &dyn Fn(&str) -> bool) -> ApplyDeSpe
     }
     if let Some(term) = terminal {
         out.commands = terminal_commands(TerminalHome::Kde, term);
-        out.logs.push(trf("✅ KDE terminal: %1", &[&terminal_exec_name(term)]));
+        out.logs
+            .push(trf("✅ KDE terminal: %1", &[&terminal_exec_name(term)]));
     }
     out
 }
@@ -1016,7 +1112,8 @@ fn apply_gnome(terminal: Option<&str>, which: &dyn Fn(&str) -> bool) -> ApplyDeS
     }
     if let Some(term) = terminal {
         out.commands = terminal_commands(TerminalHome::Gnome, term);
-        out.logs.push(trf("✅ GNOME terminal: %1", &[&terminal_exec_name(term)]));
+        out.logs
+            .push(trf("✅ GNOME terminal: %1", &[&terminal_exec_name(term)]));
     }
     out
 }
@@ -1030,7 +1127,8 @@ fn apply_deepin(terminal: Option<&str>, which: &dyn Fn(&str) -> bool) -> ApplyDe
     }
     if let Some(term) = terminal {
         out.commands = terminal_commands(TerminalHome::Deepin, term);
-        out.logs.push(trf("✅ Deepin terminal: %1", &[&terminal_exec_name(term)]));
+        out.logs
+            .push(trf("✅ Deepin terminal: %1", &[&terminal_exec_name(term)]));
     }
     out
 }
@@ -1043,7 +1141,8 @@ fn apply_mate(terminal: Option<&str>, which: &dyn Fn(&str) -> bool) -> ApplyDeSp
     }
     if let Some(term) = terminal {
         out.commands = terminal_commands(TerminalHome::Mate, term);
-        out.logs.push(trf("✅ MATE terminal: %1", &[&terminal_exec_name(term)]));
+        out.logs
+            .push(trf("✅ MATE terminal: %1", &[&terminal_exec_name(term)]));
     }
     out
 }
@@ -1056,7 +1155,10 @@ fn apply_cinnamon(terminal: Option<&str>, which: &dyn Fn(&str) -> bool) -> Apply
     }
     if let Some(term) = terminal {
         out.commands = terminal_commands(TerminalHome::Cinnamon, term);
-        out.logs.push(trf("✅ Cinnamon terminal: %1", &[&terminal_exec_name(term)]));
+        out.logs.push(trf(
+            "✅ Cinnamon terminal: %1",
+            &[&terminal_exec_name(term)],
+        ));
     }
     out
 }
@@ -1066,8 +1168,10 @@ fn apply_cinnamon(terminal: Option<&str>, which: &dyn Fn(&str) -> bool) -> Apply
 fn apply_lxqt(terminal: Option<&str>) -> ApplyDeSpecific {
     let mut out = ApplyDeSpecific::default();
     if let Some(term) = terminal {
-        out.file_steps = crate::defaults::terminal_home_steps(TerminalHome::Lxqt, term, "~/.config");
-        out.logs.push(trf("✅ LXQt terminal: %1", &[&terminal_exec_name(term)]));
+        out.file_steps =
+            crate::defaults::terminal_home_steps(TerminalHome::Lxqt, term, "~/.config");
+        out.logs
+            .push(trf("✅ LXQt terminal: %1", &[&terminal_exec_name(term)]));
     }
     out
 }
@@ -1126,7 +1230,10 @@ fn apply_xfce(apps: &[(&'static str, String)], existing: Option<&str>) -> ApplyD
         }
     }
     // Category → helper key (Python dict order).
-    for (cat, helper_key) in [("terminal", "TerminalEmulator"), ("file_manager", "FileManager")] {
+    for (cat, helper_key) in [
+        ("terminal", "TerminalEmulator"),
+        ("file_manager", "FileManager"),
+    ] {
         if let Some(desktop_id) = app_get(apps, cat) {
             // The terminal helper name — from the shared table (the same one the
             // "Settings" tab writes): exo helper names are lowercase.
@@ -1159,8 +1266,9 @@ fn apply_generic_wm(de_id: &str, terminal: Option<&str>) -> ApplyDeSpecific {
             &[&de_id, &term_bin],
         ));
     }
-    // TRANSLATORS: %1 is a window manager id (sway, hyprland…).
-    out.logs.push(trf("ℹ️ %1: default apps via XDG MIME", &[&de_id]));
+    out.logs
+        // TRANSLATORS: %1 is a window manager id (sway, hyprland…).
+        .push(trf("ℹ️ %1: default apps via XDG MIME", &[&de_id]));
     out
 }
 
@@ -1184,10 +1292,7 @@ pub fn installed_des(exists: &dyn Fn(&str) -> bool) -> Vec<String> {
 }
 
 /// The table `category → resolved_desktop_id | None` — port of `get_de_apps_info`.
-pub fn de_apps_info(
-    de_id: &str,
-    exists: &dyn Fn(&str) -> bool,
-) -> Vec<(String, Option<String>)> {
+pub fn de_apps_info(de_id: &str, exists: &dyn Fn(&str) -> bool) -> Vec<(String, Option<String>)> {
     let apps = resolve_de_apps(de_id);
     apps.iter()
         .map(|(cat, desktop)| ((*cat).to_string(), resolve_desktop(desktop, exists)))
@@ -1229,8 +1334,9 @@ pub fn autostart_exec_for(
     })
 }
 
-// TRANSLATORS: Description of the autostart entry that applies Rexon's default applications at login (shown in the desktop's autostart settings).
-const AUTOSTART_COMMENT: &str = crate::i18n::n_("Switches default applications for the current desktop environment");
+const AUTOSTART_COMMENT: &str =
+    // TRANSLATORS: Description of the autostart entry that applies Rexon's default applications at login (shown in the desktop's autostart settings).
+    crate::i18n::n_("Switches default applications for the current desktop environment");
 
 /// The autostart `.desktop` template — port of `_AUTOSTART_DESKTOP`.
 ///
@@ -1285,7 +1391,11 @@ pub fn heal_autostart_text(text: &str) -> Option<String> {
     if !text.lines().any(is_phase) {
         return None;
     }
-    Some(text.split_inclusive('\n').filter(|l| !is_phase(l)).collect())
+    Some(
+        text.split_inclusive('\n')
+            .filter(|l| !is_phase(l))
+            .collect(),
+    )
 }
 
 // ============================================================================
@@ -1311,7 +1421,9 @@ pub fn fm_default_target(fm_id: &str, exists: &dyn Fn(&str) -> bool) -> Option<S
 /// argv `xdg-mime default <desktop> inode/directory`.
 pub fn xdg_mime_default_cmd(desktop: &str) -> Vec<String> {
     vec![
-        "xdg-mime".into(), "default".into(), desktop.into(),
+        "xdg-mime".into(),
+        "default".into(),
+        desktop.into(),
         "inode/directory".into(),
     ]
 }
@@ -1319,7 +1431,9 @@ pub fn xdg_mime_default_cmd(desktop: &str) -> Vec<String> {
 /// argv `xdg-mime query default inode/directory`.
 pub fn xdg_mime_query_cmd() -> Vec<String> {
     vec![
-        "xdg-mime".into(), "query".into(), "default".into(),
+        "xdg-mime".into(),
+        "query".into(),
+        "default".into(),
         "inode/directory".into(),
     ]
 }
@@ -1343,8 +1457,7 @@ pub fn fm1_exec_basename(txt: &str) -> Option<String> {
 /// The condition for installing the FileManager1 override: `Name=<FM1>` in the text AND
 /// basename(Exec) == binary — port of the condition in `_override_filemanager1`.
 pub fn fm1_matches(txt: &str, binary: &str) -> bool {
-    txt.contains(&format!("Name={FM1_NAME}"))
-        && fm1_exec_basename(txt).as_deref() == Some(binary)
+    txt.contains(&format!("Name={FM1_NAME}")) && fm1_exec_basename(txt).as_deref() == Some(binary)
 }
 
 /// `re.search(r"^PID=(\d+)", stdout, re.M)` → int. Port of the busctl parsing.
@@ -1363,7 +1476,10 @@ pub fn busctl_pid(stdout: &str) -> Option<i64> {
 /// argv `busctl --user --no-pager status <name>`.
 pub fn busctl_status_cmd(name: &str) -> Vec<String> {
     vec![
-        "busctl".into(), "--user".into(), "--no-pager".into(), "status".into(),
+        "busctl".into(),
+        "--user".into(),
+        "--no-pager".into(),
+        "status".into(),
         name.into(),
     ]
 }
@@ -1371,9 +1487,13 @@ pub fn busctl_status_cmd(name: &str) -> Vec<String> {
 /// argv for reloading the bus configuration (`busctl ... ReloadConfig`).
 pub fn busctl_reload_cmd() -> Vec<String> {
     vec![
-        "busctl".into(), "--user".into(), "call".into(),
-        "org.freedesktop.DBus".into(), "/org/freedesktop/DBus".into(),
-        "org.freedesktop.DBus".into(), "ReloadConfig".into(),
+        "busctl".into(),
+        "--user".into(),
+        "call".into(),
+        "org.freedesktop.DBus".into(),
+        "/org/freedesktop/DBus".into(),
+        "org.freedesktop.DBus".into(),
+        "ReloadConfig".into(),
     ]
 }
 
@@ -1414,7 +1534,11 @@ pub struct FmDaemonInfo {
 
 /// The "manager → how it is stopped the standard way → what reveals service mode" table.
 pub const FM_DAEMONS: &[FmDaemonInfo] = &[
-    FmDaemonInfo { short: "dolphin", quit_flag: "", daemon_flags: &["--daemon"] },
+    FmDaemonInfo {
+        short: "dolphin",
+        quit_flag: "",
+        daemon_flags: &["--daemon"],
+    },
     FmDaemonInfo {
         short: "nautilus",
         quit_flag: "--quit",
@@ -1435,13 +1559,21 @@ pub const FM_DAEMONS: &[FmDaemonInfo] = &[
         quit_flag: "--quit",
         daemon_flags: &["--gapplication-service", "--no-default-window"],
     },
-    FmDaemonInfo { short: "pcmanfm", quit_flag: "--quit", daemon_flags: &["--daemon-mode"] },
+    FmDaemonInfo {
+        short: "pcmanfm",
+        quit_flag: "--quit",
+        daemon_flags: &["--daemon-mode"],
+    },
     FmDaemonInfo {
         short: "pcmanfm-qt",
         quit_flag: "--quit",
         daemon_flags: &["--daemon-mode"],
     },
-    FmDaemonInfo { short: "cosmic-files", quit_flag: "", daemon_flags: &["--daemon"] },
+    FmDaemonInfo {
+        short: "cosmic-files",
+        quit_flag: "",
+        daemon_flags: &["--daemon"],
+    },
     // Pantheon Files: short name = binary name (the process is recognized by it);
     // `--quit` is the program's own switch (src/Application.vala), D-Bus brings it up
     // as a service with `--gapplication-service`.
@@ -1452,7 +1584,11 @@ pub const FM_DAEMONS: &[FmDaemonInfo] = &[
     },
     // Deepin File Manager: no quit switch of its own; the windowless service is `-d`
     // (`backendOption`, src/apps/dde-file-manager/commandparser.cpp).
-    FmDaemonInfo { short: "dde-file-manager", quit_flag: "", daemon_flags: &["-d"] },
+    FmDaemonInfo {
+        short: "dde-file-manager",
+        quit_flag: "",
+        daemon_flags: &["-d"],
+    },
 ];
 
 /// A table record by short name.
@@ -1525,8 +1661,7 @@ pub fn busctl_owner(stdout: &str) -> Option<Fm1OwnerFacts> {
         let value = value.trim();
         match key.trim() {
             "PID" => {
-                let digits: String =
-                    value.chars().take_while(|c| c.is_ascii_digit()).collect();
+                let digits: String = value.chars().take_while(|c| c.is_ascii_digit()).collect();
                 facts.pid = digits.parse().unwrap_or(0);
             }
             "Comm" => facts.comm = value.to_string(),
@@ -1606,7 +1741,10 @@ pub fn fm1_verdict(owner: Option<&Fm1Owner>, desired_short: &str) -> Fm1Verdict 
     };
     let pid = owner.facts.pid;
     let Some(short) = fm_short_from_process(&owner.facts.comm, &owner.facts.exe) else {
-        return Fm1Verdict::Unknown { process: owner.facts.display(), pid };
+        return Fm1Verdict::Unknown {
+            process: owner.facts.display(),
+            pid,
+        };
     };
     if short == desired_short.trim().to_lowercase() {
         return Fm1Verdict::Owned { short, pid };
@@ -1740,7 +1878,11 @@ pub fn ksmserver_forget(text: &str, short: &str) -> Option<String> {
     }
 
     if !has_general {
-        let mut head = vec!["[General]".to_string(), format!("excludeApps={short_l}"), String::new()];
+        let mut head = vec![
+            "[General]".to_string(),
+            format!("excludeApps={short_l}"),
+            String::new(),
+        ];
         head.extend(out);
         out = head;
         changed = true;

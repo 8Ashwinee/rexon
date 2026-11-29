@@ -377,108 +377,108 @@ fn main() {
     // SAFETY (`cc_builder`): the callback only ADDS Qt header directories and
     // does not touch the flags and paths that cxx-qt-build itself sets.
     unsafe {
-    CxxQtBuilder::new_qml_module(
-        QmlModule::new("org.rexon.gui")
-            .version(1, 0)
-            .qml_files(QML_FILES.iter().copied()),
-    )
-    .qt_module("Quick")
-    // The tray icon: QSystemTrayIcon, QMenu, QAction and finding the main
-    // window live in QtWidgets. The PRODUCT gets no new dependency from this —
-    // the Rexon process is a PySide6 QApplication anyway, that is, libQt6Widgets
-    // is already loaded in it; here we only stop pretending it is not there.
-    .qt_module("Widgets")
-    .qt_module("DBus")
-    .qt_module("Network")
-    // Batch 7: the WE tab transport (QWebSocket) moved here from client.py —
-    // without this module the socket does not link.
-    .qt_module("WebSockets")
-    // QtWebEngineQuick is NOT linked here: the wallpaper host opens it with
-    // `dlopen` only in web mode (src/web_host.rs). A direct reference would
-    // pull Chromium into every video wallpaper start of the same binary.
-    // The video wallpaper frame stream takes the frame from QVideoSink
-    // (cpp/rexon_wallpaper_host.cpp): on the offscreen platform VideoOutput
-    // does not draw, and a window snapshot is black.
-    // The product gets no new dependency — the video wallpaper QML loads
-    // QtMultimedia anyway.
-    .qt_module("Multimedia")
-    // Theme samples on the "Appearance" tiles are drawn from the themes' own
-    // artwork (Plasma style frames and Aurorae — SVG parts by name):
-    // cpp/rexon_local_preview.cpp calls QSvgRenderer. The qt6-svg package is
-    // in the dependencies anyway: Qt reads SVG icons with it.
-    .qt_module("Svg")
-    .include_dir("cpp")
-    // waywallen's logo and release notes at the address of their markup
-    // (`qrc:/waywallen/ui/assets/…`): without this their pages look for files
-    // in the resources of someone else's binary and do not find them. The
-    // analysis is in the .qrc itself.
-    .qrc("waywallen_assets.qrc")
-    // The "Screen effects" tile shader: next to the module's markup, QML takes
-    // it by the relative address `shaders/screen-effects.frag.qsb`.
-    .qrc(&preview_shader)
-    // The Flash mode of the wallpaper host takes the window's wl_surface
-    // through `qpa/qplatformnativeinterface.h` (cpp/rexon_wallpaper_host.cpp):
-    // this header lies in directories with the Qt version number, which are
-    // not among cxx-qt-build's public paths.
-    .cc_builder(|cc| {
-        for dir in qt_private_include_dirs() {
-            cc.include(dir);
-        }
-    })
-    // The gadget shim is ONE per project: the source lives in rexon-qt-filter,
-    // where the filter editor model put it, and here it is included as the
-    // same file. There is no second copy of the shim in the project.
-    .include_dir("../rexon-qt-filter/cpp")
-    .cpp_files([
-        "cpp/rexon_gui_factory.cpp",
-        "cpp/rexon_layer_shell.cpp",
-        // The video wallpaper host: the X11 window identifier and the frame stream
-        // in mmap — neither can be reached from Rust (no QImage in cxx-qt-lib
-        // 0.9).
-        "cpp/rexon_wallpaper_host.cpp",
-        // The local theme preview placeholder: QPainter over a QPixmap, drawText
-        // with a rectangle and QFontMetrics — none of this is in cxx-qt-lib 0.9.
-        // The plan of operations is built by the core and executed by
-        // src/local_preview_render.rs.
-        "cpp/rexon_local_preview.cpp",
-        // A snapshot of a form from real widgets in a Qt style (the
-        // rexon-theme-shot helper): QApplication, QStyleFactory, QWidget, grab() —
-        // cxx-qt-lib has no widgets.
-        "cpp/rexon_theme_shot.cpp",
-        // Registration of the types in `waywallen.ui` for the live Rexon: included
-        // here because the name of the generated cxx-qt header is known only after
-        // the bridges below are processed.
-        "cpp/rexon_register_we.cpp",
-        // The system tray icon: QSystemTrayIcon + QMenu + intercepting the main
-        // window's close. Neither is in cxx-qt-lib 0.9.
-        "cpp/rexon_tray.cpp",
-        // The "do not blank the screen" bridge: the service on the bus is a
-        // QDBusVirtualObject subclass, and cxx-qt-lib has no QtDBus. The decisions
-        // are in the core (rexon_core::screensaver_bridge).
-        "cpp/rexon_screensaver_bridge.cpp",
-        // Dialogs of the "Extensions" tab: choosing a .rxn and a yes/no question.
-        // There are no widget QFileDialog/QMessageBox in the QML process, and the
-        // QML types are asynchronous — the analysis of the decision is in the
-        // header's preamble.
-        "cpp/rexon_ext_dialogs.cpp",
-        // The return address of queries: number → a QPointer to the query and a
-        // call of its `deliverResponse` through the metaobject (the reason for
-        // C++ is in the .h header).
-        "cpp/rexon_we_transport.cpp",
-        // Batch 7: the transport itself — what cxx-qt-lib lacks entirely
-        // (creating a QObject, QtDBus, QTimer, QProcess, a nested QEventLoop).
-        "cpp/rexon_we_socket.cpp",
-        // Batch 5: Qt services of the singletons (D-Bus, network cache,
-        // clipboard) and the live models of App.
-        "cpp/rexon_we_singletons.cpp",
-        "cpp/rexon_we_objmodel.cpp",
-        // Base of the Action singleton: a signal with default arguments. A header
-        // rather than a .cpp — cxx-qt-build runs moc precisely over headers.
-        "cpp/rexon_we_action_base.h",
-        "../rexon-qt-filter/cpp/rexon_gadget_shim.cpp",
-    ])
-    .files(BRIDGE_FILES.iter().copied())
-    .build();
+        CxxQtBuilder::new_qml_module(
+            QmlModule::new("org.rexon.gui")
+                .version(1, 0)
+                .qml_files(QML_FILES.iter().copied()),
+        )
+        .qt_module("Quick")
+        // The tray icon: QSystemTrayIcon, QMenu, QAction and finding the main
+        // window live in QtWidgets. The PRODUCT gets no new dependency from this —
+        // the Rexon process is a PySide6 QApplication anyway, that is, libQt6Widgets
+        // is already loaded in it; here we only stop pretending it is not there.
+        .qt_module("Widgets")
+        .qt_module("DBus")
+        .qt_module("Network")
+        // Batch 7: the WE tab transport (QWebSocket) moved here from client.py —
+        // without this module the socket does not link.
+        .qt_module("WebSockets")
+        // QtWebEngineQuick is NOT linked here: the wallpaper host opens it with
+        // `dlopen` only in web mode (src/web_host.rs). A direct reference would
+        // pull Chromium into every video wallpaper start of the same binary.
+        // The video wallpaper frame stream takes the frame from QVideoSink
+        // (cpp/rexon_wallpaper_host.cpp): on the offscreen platform VideoOutput
+        // does not draw, and a window snapshot is black.
+        // The product gets no new dependency — the video wallpaper QML loads
+        // QtMultimedia anyway.
+        .qt_module("Multimedia")
+        // Theme samples on the "Appearance" tiles are drawn from the themes' own
+        // artwork (Plasma style frames and Aurorae — SVG parts by name):
+        // cpp/rexon_local_preview.cpp calls QSvgRenderer. The qt6-svg package is
+        // in the dependencies anyway: Qt reads SVG icons with it.
+        .qt_module("Svg")
+        .include_dir("cpp")
+        // waywallen's logo and release notes at the address of their markup
+        // (`qrc:/waywallen/ui/assets/…`): without this their pages look for files
+        // in the resources of someone else's binary and do not find them. The
+        // analysis is in the .qrc itself.
+        .qrc("waywallen_assets.qrc")
+        // The "Screen effects" tile shader: next to the module's markup, QML takes
+        // it by the relative address `shaders/screen-effects.frag.qsb`.
+        .qrc(&preview_shader)
+        // The Flash mode of the wallpaper host takes the window's wl_surface
+        // through `qpa/qplatformnativeinterface.h` (cpp/rexon_wallpaper_host.cpp):
+        // this header lies in directories with the Qt version number, which are
+        // not among cxx-qt-build's public paths.
+        .cc_builder(|cc| {
+            for dir in qt_private_include_dirs() {
+                cc.include(dir);
+            }
+        })
+        // The gadget shim is ONE per project: the source lives in rexon-qt-filter,
+        // where the filter editor model put it, and here it is included as the
+        // same file. There is no second copy of the shim in the project.
+        .include_dir("../rexon-qt-filter/cpp")
+        .cpp_files([
+            "cpp/rexon_gui_factory.cpp",
+            "cpp/rexon_layer_shell.cpp",
+            // The video wallpaper host: the X11 window identifier and the frame stream
+            // in mmap — neither can be reached from Rust (no QImage in cxx-qt-lib
+            // 0.9).
+            "cpp/rexon_wallpaper_host.cpp",
+            // The local theme preview placeholder: QPainter over a QPixmap, drawText
+            // with a rectangle and QFontMetrics — none of this is in cxx-qt-lib 0.9.
+            // The plan of operations is built by the core and executed by
+            // src/local_preview_render.rs.
+            "cpp/rexon_local_preview.cpp",
+            // A snapshot of a form from real widgets in a Qt style (the
+            // rexon-theme-shot helper): QApplication, QStyleFactory, QWidget, grab() —
+            // cxx-qt-lib has no widgets.
+            "cpp/rexon_theme_shot.cpp",
+            // Registration of the types in `waywallen.ui` for the live Rexon: included
+            // here because the name of the generated cxx-qt header is known only after
+            // the bridges below are processed.
+            "cpp/rexon_register_we.cpp",
+            // The system tray icon: QSystemTrayIcon + QMenu + intercepting the main
+            // window's close. Neither is in cxx-qt-lib 0.9.
+            "cpp/rexon_tray.cpp",
+            // The "do not blank the screen" bridge: the service on the bus is a
+            // QDBusVirtualObject subclass, and cxx-qt-lib has no QtDBus. The decisions
+            // are in the core (rexon_core::screensaver_bridge).
+            "cpp/rexon_screensaver_bridge.cpp",
+            // Dialogs of the "Extensions" tab: choosing a .rxn and a yes/no question.
+            // There are no widget QFileDialog/QMessageBox in the QML process, and the
+            // QML types are asynchronous — the analysis of the decision is in the
+            // header's preamble.
+            "cpp/rexon_ext_dialogs.cpp",
+            // The return address of queries: number → a QPointer to the query and a
+            // call of its `deliverResponse` through the metaobject (the reason for
+            // C++ is in the .h header).
+            "cpp/rexon_we_transport.cpp",
+            // Batch 7: the transport itself — what cxx-qt-lib lacks entirely
+            // (creating a QObject, QtDBus, QTimer, QProcess, a nested QEventLoop).
+            "cpp/rexon_we_socket.cpp",
+            // Batch 5: Qt services of the singletons (D-Bus, network cache,
+            // clipboard) and the live models of App.
+            "cpp/rexon_we_singletons.cpp",
+            "cpp/rexon_we_objmodel.cpp",
+            // Base of the Action singleton: a signal with default arguments. A header
+            // rather than a .cpp — cxx-qt-build runs moc precisely over headers.
+            "cpp/rexon_we_action_base.h",
+            "../rexon-qt-filter/cpp/rexon_gadget_shim.cpp",
+        ])
+        .files(BRIDGE_FILES.iter().copied())
+        .build();
     }
 }
 
@@ -532,22 +532,27 @@ fn bake_preview_shader() -> std::path::PathBuf {
     let manifest = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let src = manifest.join("qml/shaders/screen-effects.frag");
     println!("cargo:rerun-if-changed={}", src.display());
-    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("screen-effects.frag.qsb");
+    let out =
+        std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("screen-effects.frag.qsb");
     // qsb lies next to the other Qt tools: we ask qmake, then the usual places.
     let mut cands: Vec<std::path::PathBuf> = Vec::new();
     for qmake in ["/usr/bin/qmake6", "/usr/lib/qt6/bin/qmake"] {
-        if let Ok(o) = std::process::Command::new(qmake).args(["-query", "QT_HOST_BINS"]).output() {
+        if let Ok(o) = std::process::Command::new(qmake)
+            .args(["-query", "QT_HOST_BINS"])
+            .output()
+        {
             let dir = String::from_utf8_lossy(&o.stdout).trim().to_string();
             if !dir.is_empty() {
                 cands.push(std::path::Path::new(&dir).join("qsb"));
             }
         }
     }
-    cands.extend(["/usr/lib/qt6/bin/qsb", "/usr/bin/qsb6", "/usr/bin/qsb"].map(std::path::PathBuf::from));
-    let qsb = cands
-        .into_iter()
-        .find(|p| p.is_file())
-        .expect("не найден qsb (пакет qt6-shadertools): без него не собрать плитки «Эффектов экрана»");
+    cands.extend(
+        ["/usr/lib/qt6/bin/qsb", "/usr/bin/qsb6", "/usr/bin/qsb"].map(std::path::PathBuf::from),
+    );
+    let qsb = cands.into_iter().find(|p| p.is_file()).expect(
+        "не найден qsb (пакет qt6-shadertools): без него не собрать плитки «Эффектов экрана»",
+    );
     // cxx-qt-build watches every file listed in a .qrc, this `.qsb` included:
     // rewriting it on each run made its mtime newer than the run itself, so
     // cargo reran this whole build script (~75 s of C++ and QML) on every
@@ -555,7 +560,15 @@ fn bake_preview_shader() -> std::path::PathBuf {
     // when its content changed, like the `.qrc` below.
     let fresh = out.with_extension("qsb.new");
     let status = std::process::Command::new(&qsb)
-        .args(["--glsl", "100 es,120,150", "--hlsl", "50", "--msl", "12", "-o"])
+        .args([
+            "--glsl",
+            "100 es,120,150",
+            "--hlsl",
+            "50",
+            "--msl",
+            "12",
+            "-o",
+        ])
         .arg(&fresh)
         .arg(&src)
         .status()

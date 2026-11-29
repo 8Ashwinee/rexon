@@ -83,8 +83,7 @@ pub const UNRATED_SCORE: i64 = 50;
 
 /// The order matters: `_link_score` takes the FIRST match (`.tar.gz` before `.tar`).
 pub const ARCHIVE_EXTS: &[&str] = &[
-    ".tar.xz", ".tar.zst", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.lz",
-    ".tar", ".zip", ".7z",
+    ".tar.xz", ".tar.zst", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.lz", ".tar", ".zip", ".7z",
 ];
 
 /// Ready KPackage packages: a zip inside, the unpacker takes them by contents.
@@ -101,9 +100,21 @@ pub const KPACKAGE_EXTS: &[&str] = &[".plasmoid", ".kpackage", ".kwinscript"];
 /// instead of the ready KPackage `com.github.catsout.wallpaperEngineKde.tar.gz`
 /// lying next to it.
 pub const DISTRO_PACKAGE_EXTS: &[&str] = &[
-    ".pkg.tar.zst", ".pkg.tar.xz", ".pkg.tar.gz", ".pkg.tar", ".deb", ".rpm",
-    ".appimage", ".snap", ".flatpak", ".flatpakref", ".apk", ".exe", ".msi",
-    ".dmg", ".pkg",
+    ".pkg.tar.zst",
+    ".pkg.tar.xz",
+    ".pkg.tar.gz",
+    ".pkg.tar",
+    ".deb",
+    ".rpm",
+    ".appimage",
+    ".snap",
+    ".flatpak",
+    ".flatpakref",
+    ".apk",
+    ".exe",
+    ".msi",
+    ".dmg",
+    ".pkg",
 ];
 
 /// Text attached to a product (description, license, change log) — nothing to install.
@@ -146,8 +157,8 @@ const TITLE_CONTAINED_BONUS: i64 = 5;
 
 /// Markers of files NOT for Linux (Windows/macOS builds) — `_NON_LINUX_MARKERS`.
 pub const NON_LINUX_MARKERS: &[&str] = &[
-    "windows", "win64", "win32", "-win", "win-", "_win", ".ani", ".cur",
-    ".exe", ".msi", ".dmg", "macos", "-mac", "mac-", "osx",
+    "windows", "win64", "win32", "-win", "win-", "_win", ".ani", ".cur", ".exe", ".msi", ".dmg",
+    "macos", "-mac", "mac-", "osx",
 ];
 
 /// Result of parsing one `<content>` — a `ThemeItem` plus the total number of
@@ -188,7 +199,11 @@ struct Node {
 
 impl Node {
     fn new(tag: &str) -> Self {
-        Node { tag: tag.to_string(), text: String::new(), children: Vec::new() }
+        Node {
+            tag: tag.to_string(),
+            text: String::new(),
+            children: Vec::new(),
+        }
     }
 
     /// The first direct child with the given tag (`Element.find`).
@@ -335,7 +350,10 @@ pub fn link_score_for(link: &Value, kpackage_kind: bool) -> i64 {
     if DOC_EXTS.iter().any(|e| hay.ends_with(e)) || file.starts_with("readme") {
         score -= DOC_PENALTY;
     }
-    if file.split(|c: char| !c.is_alphanumeric()).any(|w| SECONDARY_FILE_WORDS.contains(&w)) {
+    if file
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|w| SECONDARY_FILE_WORDS.contains(&w))
+    {
         score -= SECONDARY_FILE_PENALTY;
     }
     score
@@ -344,7 +362,10 @@ pub fn link_score_for(link: &Value, kpackage_kind: bool) -> i64 {
 /// Only letters and digits, in lower case: "Rage cursor" and "Rage-Cursor" are
 /// compared as one.
 fn alnum_lower(text: &str) -> String {
-    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+    text.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 /// Bonus for a file name matching the product title ([`TITLE_EXACT_BONUS`],
@@ -357,7 +378,11 @@ pub fn title_bonus(link: &Value, title: &str) -> i64 {
     }
     let name = link.get("name").and_then(Value::as_str).unwrap_or("");
     let url = link.get("url").and_then(Value::as_str).unwrap_or("");
-    let file = if name.is_empty() { url } else { name }.rsplit('/').next().unwrap_or("").to_lowercase();
+    let file = if name.is_empty() { url } else { name }
+        .rsplit('/')
+        .next()
+        .unwrap_or("")
+        .to_lowercase();
     let stem = KPACKAGE_EXTS
         .iter()
         .chain(ARCHIVE_EXTS)
@@ -434,7 +459,11 @@ fn link_file_name(link: &Value) -> String {
 /// the list was updated) — the automatic one ([`auto_file_index`]).
 pub fn file_index_for(item: &ThemeItem, wanted: &str) -> isize {
     if !wanted.is_empty() {
-        if let Some(i) = item.download_links.iter().position(|l| link_file_name(l) == wanted) {
+        if let Some(i) = item
+            .download_links
+            .iter()
+            .position(|l| link_file_name(l) == wanted)
+        {
             return i as isize;
         }
     }
@@ -444,7 +473,11 @@ pub fn file_index_for(item: &ThemeItem, wanted: &str) -> isize {
 /// Name of file `idx` of the product; `None` — no such number or the file has no
 /// name.
 pub fn file_name_at(item: &ThemeItem, idx: isize) -> Option<String> {
-    let name = item.download_links.get(usize::try_from(idx).ok()?)?.get("name").and_then(Value::as_str)?;
+    let name = item
+        .download_links
+        .get(usize::try_from(idx).ok()?)?
+        .get("name")
+        .and_then(Value::as_str)?;
     (!name.is_empty()).then(|| name.to_string())
 }
 
@@ -649,8 +682,14 @@ fn parse_content(content: &Node) -> Option<OcsContent> {
         if best >= 0 {
             let l = &links[best as usize];
             (
-                l.get("url").and_then(Value::as_str).unwrap_or("").to_string(),
-                l.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
+                l.get("url")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+                l.get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
                 l.get("size").and_then(Value::as_i64).unwrap_or(0),
             )
         } else {
@@ -685,7 +724,10 @@ fn parse_content(content: &Node) -> Option<OcsContent> {
         download_links: links,
         ..ThemeItem::default()
     };
-    Some(OcsContent { item, comment_count: num(content, "comments") })
+    Some(OcsContent {
+        item,
+        comment_count: num(content, "comments"),
+    })
 }
 
 /// Diagnostics of an unsuccessful OCS response parse — for log parity of the
@@ -723,7 +765,10 @@ pub enum StoreFailure {
 fn meta_refusal(meta: &Node) -> Option<OcsDiag> {
     let code = txt(meta, "statuscode", "");
     if txt(meta, "status", "") != "ok" || !(code.is_empty() || code == "100") {
-        return Some(OcsDiag::Status { code, message: txt(meta, "message", "") });
+        return Some(OcsDiag::Status {
+            code,
+            message: txt(meta, "message", ""),
+        });
     }
     None
 }
@@ -742,7 +787,12 @@ fn json_refusal(text: &str) -> Option<OcsDiag> {
     if status == "ok" && (code.is_empty() || code == "100") {
         return Some(OcsDiag::Xml);
     }
-    let message = v.get("message").and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let message = v
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
     Some(OcsDiag::Status { code, message })
 }
 
@@ -760,7 +810,11 @@ pub fn parse_list_checked(xml: &[u8]) -> (Vec<OcsContent>, i64, Option<OcsDiag>)
         return (Vec::new(), 0, Some(OcsDiag::Xml));
     };
     if text.trim_start().starts_with('{') {
-        return (Vec::new(), 0, Some(json_refusal(text).unwrap_or(OcsDiag::Xml)));
+        return (
+            Vec::new(),
+            0,
+            Some(json_refusal(text).unwrap_or(OcsDiag::Xml)),
+        );
     }
     let Ok(dom) = parse_dom(text) else {
         return (Vec::new(), 0, Some(OcsDiag::Xml));
@@ -778,7 +832,10 @@ pub fn parse_list_checked(xml: &[u8]) -> (Vec<OcsContent>, i64, Option<OcsDiag>)
     let Some(data) = ocs.child("data") else {
         return (Vec::new(), total, None);
     };
-    let items = data.children_named("content").filter_map(parse_content).collect();
+    let items = data
+        .children_named("content")
+        .filter_map(parse_content)
+        .collect();
     (items, total, None)
 }
 
@@ -878,9 +935,9 @@ fn flatten_comments(parent: &Node, depth: i64, out: &mut Vec<OcsComment>) {
 // Schemes for which urlunsplit restores `//netloc` (a subset of urllib's
 // `uses_netloc` covering real OCS links).
 const USES_NETLOC: &[&str] = &[
-    "", "ftp", "http", "gopher", "nntp", "telnet", "imap", "wais", "file",
-    "mms", "https", "shttp", "snews", "prospero", "rtsp", "rtspu", "rsync",
-    "svn", "svn+ssh", "sftp", "nfs", "git", "git+ssh", "ws", "wss",
+    "", "ftp", "http", "gopher", "nntp", "telnet", "imap", "wais", "file", "mms", "https", "shttp",
+    "snews", "prospero", "rtsp", "rtspu", "rsync", "svn", "svn+ssh", "sftp", "nfs", "git",
+    "git+ssh", "ws", "wss",
 ];
 
 /// Percent-encode like `urllib.parse.quote(s, safe)`: always safe = ALPHA/DIGIT/
@@ -1041,7 +1098,11 @@ pub fn full_preview_url(url: &str) -> String {
 /// An unknown value (including an empty one) → `"new"`, like `dict.get` with a
 /// default.
 pub fn sort_mode(sort: &str) -> &'static str {
-    SORT_MODES.iter().copied().find(|m| *m == sort).unwrap_or("new")
+    SORT_MODES
+        .iter()
+        .copied()
+        .find(|m| *m == sort)
+        .unwrap_or("new")
 }
 
 /// Cache key of a catalog page — port of `OCSClient.list_key`
@@ -1080,7 +1141,13 @@ fn quote_plus(s: &str) -> String {
 /// `category_id` as a string: aggregate categories go as a list "716,488"
 /// (Python substitutes `str(category_id)`, where the id may also be a string
 /// from `store_cats`).
-pub fn search_url(category_id: &str, page: i64, pagesize: i64, sortmode: &str, search: &str) -> String {
+pub fn search_url(
+    category_id: &str,
+    page: i64,
+    pagesize: i64,
+    sortmode: &str,
+    search: &str,
+) -> String {
     let mut q = format!(
         "categories={}&page={}&pagesize={}&sortmode={}",
         quote_plus(category_id),
@@ -1123,7 +1190,11 @@ pub fn preview_cache_name(url: &str) -> String {
     let (_, _, path, _, _) = urlsplit(url);
     let ext = splitext(&path);
     // len(ext) > 5 — Python counts CHARACTERS, not bytes (important for Cyrillic).
-    let ext = if ext.is_empty() || ext.chars().count() > 5 { ".jpg" } else { &ext };
+    let ext = if ext.is_empty() || ext.chars().count() > 5 {
+        ".jpg"
+    } else {
+        &ext
+    };
     format!("{}{}", crate::translator::sha1_hex(url.as_bytes()), ext)
 }
 
@@ -1231,7 +1302,10 @@ pub fn http_get_result<IO: NetIo + ?Sized>(
 /// `_http_download`: a message in the log and deleting the partially downloaded
 /// file.
 fn download_failed<IO: NetIo + ?Sized>(io: &mut IO, url: &str, dest: &str, e: &NetError) -> bool {
-    io.log(LogLevel::Error, &format!("OCS download failed: {url} — {e}"));
+    io.log(
+        LogLevel::Error,
+        &format!("OCS download failed: {url} — {e}"),
+    );
     if io.exists(dest) {
         io.remove(dest);
     }
@@ -1352,7 +1426,10 @@ fn download_once<IO: NetIo + ?Sized>(
 /// what the interface sees today through the PyO3 bridge
 /// (`d.get("_comment_count", 0)`).
 fn from_cache(item: ThemeItem) -> OcsContent {
-    OcsContent { item, comment_count: 0 }
+    OcsContent {
+        item,
+        comment_count: 0,
+    }
 }
 
 /// The synchronous catalog client — port of the `OCSClient` class.
@@ -1370,7 +1447,10 @@ impl<IO: OcsIo> OcsClient<IO> {
     /// `preview_dir` — the preview cache directory (`PREVIEW_DIR`, see
     /// [`crate::appearance_cache::preview_dir`]).
     pub fn new(io: IO, preview_dir: &str) -> Self {
-        OcsClient { io, preview_dir: preview_dir.to_string() }
+        OcsClient {
+            io,
+            preview_dir: preview_dir.to_string(),
+        }
     }
 
     /// Take the executor back (for parity tests — for the final checks).
@@ -1440,12 +1520,15 @@ impl<IO: OcsIo> OcsClient<IO> {
         let (mut items, total, diag) = parse_list_checked(&raw);
         match diag {
             Some(OcsDiag::Xml) => {
-                self.io
-                    .log(LogLevel::Error, "OCS XML parse error: некорректный XML-ответ");
+                self.io.log(
+                    LogLevel::Error,
+                    "OCS XML parse error: некорректный XML-ответ",
+                );
                 return self.cached_or(&key, StoreFailure::Malformed);
             }
             Some(OcsDiag::Status { code, message }) => {
-                self.io.log(LogLevel::Warning, &format!("OCS status not ok: {code}"));
+                self.io
+                    .log(LogLevel::Warning, &format!("OCS status not ok: {code}"));
                 return self.cached_or(&key, StoreFailure::Refused { code, message });
             }
             None => {}
@@ -1555,9 +1638,10 @@ impl<IO: OcsIo> OcsClient<IO> {
                 LogLevel::Warning,
                 "OCS comments XML parse error: некорректный XML-ответ",
             ),
-            Some(OcsDiag::Status { code, .. }) => self
-                .io
-                .log(LogLevel::Warning, &format!("OCS comments status not ok: {code}")),
+            Some(OcsDiag::Status { code, .. }) => self.io.log(
+                LogLevel::Warning,
+                &format!("OCS comments status not ok: {code}"),
+            ),
             None => {}
         }
         out
@@ -1665,7 +1749,10 @@ impl LiveOcsIo {
     /// ([`crate::net::UreqNet::with_cancel`]) or one counting download progress
     /// ([`crate::net::UreqNet::with_progress`]).
     pub fn with_net(net: crate::net::UreqNet, home: &str) -> Self {
-        LiveOcsIo { net, cache: crate::appearance_cache::LiveCache::open(home) }
+        LiveOcsIo {
+            net,
+            cache: crate::appearance_cache::LiveCache::open(home),
+        }
     }
 
     /// The preview cache directory — the second argument of [`OcsClient::new`].
@@ -1764,7 +1851,10 @@ mod license_tag_tests {
             license_from_tags("original-product,unix,gplv3,linux,kwin,mouse-trail"),
             "GPL-3.0"
         );
-        assert_eq!(license_from_tags("GPLv2-later, CC-BY-SA"), "GPL-2.0-or-later, CC-BY-SA");
+        assert_eq!(
+            license_from_tags("GPLv2-later, CC-BY-SA"),
+            "GPL-2.0-or-later, CC-BY-SA"
+        );
         assert_eq!(license_from_tags("mit-license,mit"), "MIT");
     }
 
@@ -1800,17 +1890,29 @@ mod file_choice_tests {
     #[test]
     fn choices_list_all_files_and_mark_the_automatic_one() {
         let item = item_with(
-            &["Extra 1.4.tar.xz", "McOS-MJV-Gnome-3.30-20230519162903.tar.xz", "McOS-MJV-Gnome-3.30-1.1.tar.xz"],
+            &[
+                "Extra 1.4.tar.xz",
+                "McOS-MJV-Gnome-3.30-20230519162903.tar.xz",
+                "McOS-MJV-Gnome-3.30-1.1.tar.xz",
+            ],
             "McOS-MJV-Gnome-3.30",
         );
         let got = file_choices(&item);
         let names: Vec<&str> = got.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(
             names,
-            ["Extra 1.4.tar.xz", "McOS-MJV-Gnome-3.30-20230519162903.tar.xz", "McOS-MJV-Gnome-3.30-1.1.tar.xz"]
+            [
+                "Extra 1.4.tar.xz",
+                "McOS-MJV-Gnome-3.30-20230519162903.tar.xz",
+                "McOS-MJV-Gnome-3.30-1.1.tar.xz"
+            ]
         );
         let chosen: Vec<bool> = got.iter().map(|c| c.chosen).collect();
-        assert_eq!(chosen, [false, true, false], "автоматически — тот же, что у плитки");
+        assert_eq!(
+            chosen,
+            [false, true, false],
+            "автоматически — тот же, что у плитки"
+        );
         assert_eq!(got.iter().filter(|c| c.chosen).count(), 1);
         assert_eq!(got[2].size_kib, 300);
         // The date comes only from the store's timestamp in the name; without
@@ -1842,7 +1944,10 @@ mod file_choice_tests {
     }
 
     fn links(names: &[&str]) -> Vec<Value> {
-        names.iter().map(|n| json!({ "url": format!("https://f/{n}"), "name": n, "size": 1 })).collect()
+        names
+            .iter()
+            .map(|n| json!({ "url": format!("https://f/{n}"), "name": n, "size": 1 }))
+            .collect()
     }
 
     fn chosen<'a>(names: &[&'a str], title: &str) -> &'a str {
@@ -1856,39 +1961,78 @@ mod file_choice_tests {
     fn extras_archive_is_not_the_theme() {
         assert_eq!(
             chosen(
-                &["Extra 1.4.tar.xz", "McOS-MJV-Cinnamon-Edition-2.0.tar.gz", "McOS-Mint-Cinnamon-Edition-master.tar.xz"],
+                &[
+                    "Extra 1.4.tar.xz",
+                    "McOS-MJV-Cinnamon-Edition-2.0.tar.gz",
+                    "McOS-Mint-Cinnamon-Edition-master.tar.xz"
+                ],
                 "McOS-Mint-Cinnamon-Edition",
             ),
             "McOS-Mint-Cinnamon-Edition-master.tar.xz"
         );
         assert_eq!(
             chosen(
-                &["Extra 1.4.tar.xz", "McOS-MJV-Dark-mode-Gnome-3.30-1.1.tar.xz", "McOS-MJV-Gnome-3.30-1.1.tar.xz"],
+                &[
+                    "Extra 1.4.tar.xz",
+                    "McOS-MJV-Dark-mode-Gnome-3.30-1.1.tar.xz",
+                    "McOS-MJV-Gnome-3.30-1.1.tar.xz"
+                ],
                 "McOS-MJV-Gnome-3.30",
             ),
             "McOS-MJV-Gnome-3.30-1.1.tar.xz"
         );
-        assert_eq!(chosen(&["Extra's.tar.xz", "U8.DARK.tar.xz", "U8.tar.xz"], "UNITY8 - RE-DESIGNED"), "U8.DARK.tar.xz");
+        assert_eq!(
+            chosen(
+                &["Extra's.tar.xz", "U8.DARK.tar.xz", "U8.tar.xz"],
+                "UNITY8 - RE-DESIGNED"
+            ),
+            "U8.DARK.tar.xz"
+        );
         assert_eq!(chosen(&["extra-Icons.zip", "Theme.zip"], ""), "Theme.zip");
         // There are no other archives — the add-on is taken too (better than nothing).
-        assert_eq!(chosen(&["Extra 1.4.tar.xz", "preview.png"], ""), "Extra 1.4.tar.xz");
+        assert_eq!(
+            chosen(&["Extra 1.4.tar.xz", "preview.png"], ""),
+            "Extra 1.4.tar.xz"
+        );
         // A word, not part of a word: "Extravaganza" is not an add-on.
-        assert_eq!(chosen(&["Extravaganza.tar.xz", "B.tar.xz"], ""), "Extravaganza.tar.xz");
+        assert_eq!(
+            chosen(&["Extravaganza.tar.xz", "B.tar.xz"], ""),
+            "Extravaganza.tar.xz"
+        );
     }
 
     /// Among equivalent archives — the one whose name matches the product
     /// title; an exact match comes before containment.
     #[test]
     fn file_named_like_the_item_wins_ties() {
-        assert_eq!(chosen(&["Rage-Blue-Cursor.tar.gz", "Rage-Cursor.tar.gz"], "Rage cursor"), "Rage-Cursor.tar.gz");
         assert_eq!(
-            chosen(&["Redmond-firefox.tar.gz", "Redmond97-icons.tar.gz", "Redmond97.tar.gz"], "Redmond97"),
+            chosen(
+                &["Rage-Blue-Cursor.tar.gz", "Rage-Cursor.tar.gz"],
+                "Rage cursor"
+            ),
+            "Rage-Cursor.tar.gz"
+        );
+        assert_eq!(
+            chosen(
+                &[
+                    "Redmond-firefox.tar.gz",
+                    "Redmond97-icons.tar.gz",
+                    "Redmond97.tar.gz"
+                ],
+                "Redmond97"
+            ),
             "Redmond97.tar.gz"
         );
         // A name match does not override the file class: a Windows build and a
         // distribution package stay below an archive.
-        assert_eq!(chosen(&["Rage-Cursor-windows.zip", "Other.tar.gz"], "Rage cursor"), "Other.tar.gz");
-        assert_eq!(chosen(&["Rage-Cursor.deb", "Other.tar.gz"], "Rage cursor"), "Other.tar.gz");
+        assert_eq!(
+            chosen(&["Rage-Cursor-windows.zip", "Other.tar.gz"], "Rage cursor"),
+            "Other.tar.gz"
+        );
+        assert_eq!(
+            chosen(&["Rage-Cursor.deb", "Other.tar.gz"], "Rage cursor"),
+            "Other.tar.gz"
+        );
         // The store's timestamp does not belong to the name: of two uploads of
         // the same file the first in response order stays.
         assert_eq!(
@@ -1896,7 +2040,13 @@ mod file_choice_tests {
             "Nilium-20200426034630.tar.gz"
         );
         assert_eq!(
-            chosen(&["BeautyFolders-20230519162903.tar.gz", "BeautyLine-20230918134713.tar.gz"], "BeautyLine"),
+            chosen(
+                &[
+                    "BeautyFolders-20230519162903.tar.gz",
+                    "BeautyLine-20230918134713.tar.gz"
+                ],
+                "BeautyLine"
+            ),
             "BeautyLine-20230918134713.tar.gz"
         );
         // Without a title — the former order: the first of equals.

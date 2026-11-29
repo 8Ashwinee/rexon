@@ -43,12 +43,22 @@ struct Args {
 }
 
 fn parse(argv: &[String]) -> Result<Args, String> {
-    let mut args = Args { socket: String::new(), windowed: false };
+    let mut args = Args {
+        socket: String::new(),
+        windowed: false,
+    };
     let mut it = argv.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
-            "--socket" => args.socket = it.next().ok_or("после --socket нужен путь к сокету вывода")?.clone(),
-            other if other.starts_with("--socket=") => args.socket = other["--socket=".len()..].to_string(),
+            "--socket" => {
+                args.socket = it
+                    .next()
+                    .ok_or("после --socket нужен путь к сокету вывода")?
+                    .clone()
+            }
+            other if other.starts_with("--socket=") => {
+                args.socket = other["--socket=".len()..].to_string()
+            }
             "-w" | "--windowed" => args.windowed = true,
             "-v" | "--verbose" => {}
             "-h" | "--help" => return Err(USAGE.to_string()),
@@ -65,7 +75,8 @@ fn parse(argv: &[String]) -> Result<Args, String> {
 fn find_display_item() -> Option<String> {
     let is_file = |p: &str| Path::new(p).is_file();
     let env = |name: &str| std::env::var(name).unwrap_or_default();
-    let data_dir = rexon_core::installer::pick_package_data_dir(&rexon_core::cli::repo_root(), &is_file);
+    let data_dir =
+        rexon_core::installer::pick_package_data_dir(&rexon_core::cli::repo_root(), &is_file);
     let home = env("HOME");
     let plasmoids = wkp::plasmoid_display_wrappers(data_dir.as_deref(), &home);
     let import_dirs = wkp::qml_import_dirs(&env("QML_IMPORT_PATH"), &env("QML2_IMPORT_PATH"));
@@ -76,14 +87,23 @@ fn find_display_item() -> Option<String> {
             .parent()
             .map_or(Ok(()), std::fs::create_dir_all)
             .map_err(|e| e.to_string())
-            .and_then(|()| rexon_core::utils::atomic_write(wrapper, wkp::SYSTEM_DISPLAY_WRAPPER_QML).map_err(|e| e.to_string()));
+            .and_then(|()| {
+                rexon_core::utils::atomic_write(wrapper, wkp::SYSTEM_DISPLAY_WRAPPER_QML)
+                    .map_err(|e| e.to_string())
+            });
         if let Err(e) = written {
             // The packaged module is there, but the wrapper could not be written —
             // fall back to a plasmoid rather than lose the output.
-            rexon_core::log_warn!("wallpaper-host", "{TAG}-WARN wrapper {wrapper} not written: {e}");
+            rexon_core::log_warn!(
+                "wallpaper-host",
+                "{TAG}-WARN wrapper {wrapper} not written: {e}"
+            );
             return plasmoids.into_iter().find(|qml| is_file(qml));
         }
-        rexon_core::log_info!("wallpaper-host", "{TAG} output element: packaged Waywallen.Display module");
+        rexon_core::log_info!(
+            "wallpaper-host",
+            "{TAG} output element: packaged Waywallen.Display module"
+        );
     }
     Some(choice.qml().to_string())
 }
@@ -99,7 +119,13 @@ fn idle_forever() -> ! {
 pub fn plan(argv: &[String]) -> Result<QmlPlan, String> {
     let args = parse(argv)?;
     let env = |name: &str| std::env::var(name).unwrap_or_default();
-    if !args.windowed && wb::rexon_host_should_idle(&env("XDG_SESSION_TYPE"), &env("WAYLAND_DISPLAY"), &env("DISPLAY")) {
+    if !args.windowed
+        && wb::rexon_host_should_idle(
+            &env("XDG_SESSION_TYPE"),
+            &env("WAYLAND_DISPLAY"),
+            &env("DISPLAY"),
+        )
+    {
         if wb::is_wayland_session(&env("XDG_SESSION_TYPE"), &env("WAYLAND_DISPLAY")) {
             if let wb::WaylandHostRole::Delegate(client) = wayland_role(&args.socket) {
                 supervise_layer_shell_client(client);
@@ -135,18 +161,35 @@ fn take_display_lock() {
     let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_default();
     if !runtime.is_empty() {
         let path = wb::rexon_host_lock_path(&runtime);
-        match std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path) {
+        match std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(&path)
+        {
             Ok(file) => {
                 if file.try_lock().is_err() {
-                    rexon_core::log_info!("wallpaper-host", "{TAG} вывод уже показывает другой экземпляр — жду его ухода");
+                    rexon_core::log_info!(
+                        "wallpaper-host",
+                        "{TAG} вывод уже показывает другой экземпляр — жду его ухода"
+                    );
                     if let Err(e) = file.lock() {
-                        rexon_core::log_warn!("wallpaper-host", "{TAG}-WARN блокировка {path}: {e}");
+                        rexon_core::log_warn!(
+                            "wallpaper-host",
+                            "{TAG}-WARN блокировка {path}: {e}"
+                        );
                     }
-                    rexon_core::log_info!("wallpaper-host", "{TAG} прежний экземпляр ушёл — вывод мой");
+                    rexon_core::log_info!(
+                        "wallpaper-host",
+                        "{TAG} прежний экземпляр ушёл — вывод мой"
+                    );
                 }
                 std::mem::forget(file);
             }
-            Err(e) => rexon_core::log_warn!("wallpaper-host", "{TAG}-WARN блокировка {path} не открылась: {e}"),
+            Err(e) => rexon_core::log_warn!(
+                "wallpaper-host",
+                "{TAG}-WARN блокировка {path} не открылась: {e}"
+            ),
         }
     }
 }
@@ -163,7 +206,11 @@ fn plan_display(args: &Args, item: String) -> Result<QmlPlan, String> {
     rexon_core::log_info!(
         "wallpaper-host",
         "{TAG}-START элемент={item} сокет={}",
-        if args.socket.is_empty() { "сам найдёт" } else { args.socket.as_str() }
+        if args.socket.is_empty() {
+            "сам найдёт"
+        } else {
+            args.socket.as_str()
+        }
     );
     Ok(QmlPlan {
         entry_module: ENTRY_MODULE,
@@ -181,7 +228,9 @@ fn plan_display(args: &Args, item: String) -> Result<QmlPlan, String> {
 /// output client (next to the daemon that started us, next to the
 /// package's daemon, in `PATH`).
 fn wayland_role(socket: &str) -> wb::WaylandHostRole {
-    let globals = rexon_gui::screensaver_bridge::wayland_idle::probe().map(|f| f.globals).unwrap_or_default();
+    let globals = rexon_gui::screensaver_bridge::wayland_idle::probe()
+        .map(|f| f.globals)
+        .unwrap_or_default();
     let parent = std::fs::read_link(format!("/proc/{}/exe", std::os::unix::process::parent_id()))
         .ok()
         .map(|p| p.to_string_lossy().into_owned());
@@ -212,7 +261,11 @@ fn which(name: &str) -> Option<String> {
 fn supervise_layer_shell_client(client: Vec<String>) -> ! {
     use std::time::{Duration, Instant};
     take_display_lock();
-    rexon_core::log_info!("wallpaper-host", "{TAG}-LAYER композитор умеет layer-shell — вывод сцен: {}", client.join(" "));
+    rexon_core::log_info!(
+        "wallpaper-host",
+        "{TAG}-LAYER композитор умеет layer-shell — вывод сцен: {}",
+        client.join(" ")
+    );
     let marker = wb::display_off_marker_live();
     let mut child: Option<(std::process::Child, Instant)> = None;
     let mut crashes: u32 = 0;
@@ -225,7 +278,10 @@ fn supervise_layer_shell_client(client: Vec<String>) -> ! {
                 let _ = c.wait();
             }
             if !released {
-                rexon_core::log_info!("wallpaper-host", "{TAG}-LAYER вывод сцен отпущен ради своих обоев");
+                rexon_core::log_info!(
+                    "wallpaper-host",
+                    "{TAG}-LAYER вывод сцен отпущен ради своих обоев"
+                );
                 released = true;
             }
             crashes = 0;
@@ -250,16 +306,25 @@ fn supervise_layer_shell_client(client: Vec<String>) -> ! {
             } else if Instant::now() >= next_start {
                 match spawn_tied_to_us(&client) {
                     Ok(c) => {
-                        rexon_core::log_info!("wallpaper-host", "{TAG}-LAYER клиент вывода поднят: pid {}", c.id());
+                        rexon_core::log_info!(
+                            "wallpaper-host",
+                            "{TAG}-LAYER клиент вывода поднят: pid {}",
+                            c.id()
+                        );
                         child = Some((c, Instant::now()));
                         // The client surface is newer than the Cinnamon background service and
                         // went under it — put the service under us.
-                        rexon_gui::wallpaper_host::cinnamon_layer::surface_up("вывод сцен Wallpaper Engine");
+                        rexon_gui::wallpaper_host::cinnamon_layer::surface_up(
+                            "вывод сцен Wallpaper Engine",
+                        );
                     }
                     Err(e) => {
                         let delay = wb::layer_shell_restart_delay_ms(crashes);
                         crashes = crashes.saturating_add(1);
-                        rexon_core::log_warn!("wallpaper-host", "{TAG}-LAYER клиент вывода не запустился: {e}");
+                        rexon_core::log_warn!(
+                            "wallpaper-host",
+                            "{TAG}-LAYER клиент вывода не запустился: {e}"
+                        );
                         next_start = Instant::now() + Duration::from_millis(delay);
                     }
                 }

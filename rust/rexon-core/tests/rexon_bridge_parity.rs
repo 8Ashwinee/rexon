@@ -29,8 +29,7 @@ const EPOCH_MS: u64 = 1_753_185_600_000;
 const EPOCH: f64 = 1_753_185_600.0;
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("golden/rexon_bridge_cases.json"))
-        .expect("golden парсится")
+    serde_json::from_str(include_str!("golden/rexon_bridge_cases.json")).expect("golden парсится")
 }
 
 /// A fresh bridge in a unique temporary directory.
@@ -139,8 +138,15 @@ fn event_reactions_lookup_matches_golden() {
     let _lang = i18n_pin::ru();
     let g = golden();
     for (input, expected) in g["event_reactions_lookup"].as_object().unwrap() {
-        let got: Vec<Value> = event_reactions(input).into_iter().map(Value::from).collect();
-        assert_eq!(Value::Array(got), *expected, "get_event_reactions({input:?})");
+        let got: Vec<Value> = event_reactions(input)
+            .into_iter()
+            .map(Value::from)
+            .collect();
+        assert_eq!(
+            Value::Array(got),
+            *expected,
+            "get_event_reactions({input:?})"
+        );
     }
 }
 
@@ -160,10 +166,7 @@ fn rexon_writes_scenario_byte_identical() {
     let mut updates = Map::new();
     updates.insert("current_de".into(), Value::from("kde"));
     updates.insert("current_de_display".into(), Value::from("KDE Plasma 6"));
-    updates.insert(
-        "installed_des".into(),
-        serde_json::json!(["kde", "gnome"]),
-    );
+    updates.insert("installed_des".into(), serde_json::json!(["kde", "gnome"]));
     updates.insert("current_theme".into(), Value::from("Dracula"));
     updates.insert("current_icons".into(), Value::from("Papirus-Dark"));
     updates.insert("rexon_version".into(), Value::from("0.0.1"));
@@ -171,16 +174,20 @@ fn rexon_writes_scenario_byte_identical() {
     b.update_rexon_state(updates, NOW_ISO).unwrap();
     assert_eq!(snap(&b), golden_snap(&steps[0]), "update_rexon_state");
 
-    b.notify_de_switch("kde", "gnome", NOW_ISO, EPOCH_MS).unwrap();
+    b.notify_de_switch("kde", "gnome", NOW_ISO, EPOCH_MS)
+        .unwrap();
     assert_eq!(snap(&b), golden_snap(&steps[1]), "notify_de_switch");
 
     b.notify_theme_changed("Nord", NOW_ISO, EPOCH_MS).unwrap();
     b.notify_de_installed("mate", NOW_ISO, EPOCH_MS).unwrap();
     b.notify_de_removed("xfce", NOW_ISO, EPOCH_MS).unwrap();
-    b.notify_extension_installed("clock-widget", NOW_ISO, EPOCH_MS).unwrap();
+    b.notify_extension_installed("clock-widget", NOW_ISO, EPOCH_MS)
+        .unwrap();
     b.notify_backup_created(NOW_ISO, EPOCH_MS).unwrap();
-    b.notify_video_wallpaper(true, "Ночной город", true, NOW_ISO, EPOCH_MS).unwrap();
-    b.notify_video_wallpaper(false, "", true, NOW_ISO, EPOCH_MS).unwrap();
+    b.notify_video_wallpaper(true, "Ночной город", true, NOW_ISO, EPOCH_MS)
+        .unwrap();
+    b.notify_video_wallpaper(false, "", true, NOW_ISO, EPOCH_MS)
+        .unwrap();
     assert_eq!(snap(&b), golden_snap(&steps[2]), "after_all_notifies");
 
     let mut app = Map::new();
@@ -215,7 +222,8 @@ fn video_wallpaper_events_carry_name_and_stop() {
     assert_eq!(started["params"]["name"], "Ночной город");
 
     // Stop: its own event, without a name.
-    b.notify_video_wallpaper(false, "", true, NOW_ISO, EPOCH_MS).unwrap();
+    b.notify_video_wallpaper(false, "", true, NOW_ISO, EPOCH_MS)
+        .unwrap();
     assert!(!is_video_wallpaper_active(&b.read()), "признак погашен");
     let (_, cmds) = snap(&b);
     let stopped: Value =
@@ -231,7 +239,8 @@ fn video_wallpaper_events_carry_name_and_stop() {
     // An empty name and a whitespace-only name are equivalent to no name.
     for name in ["", "   "] {
         let b = fresh_bridge("wallpaper_noname");
-        b.notify_video_wallpaper(true, name, true, NOW_ISO, EPOCH_MS).unwrap();
+        b.notify_video_wallpaper(true, name, true, NOW_ISO, EPOCH_MS)
+            .unwrap();
         let (_, cmds) = snap(&b);
         let ev: Value =
             serde_json::from_str(&cmds[&format!("event_video_wallpaper_started_{EPOCH_MS}.json")])
@@ -247,11 +256,18 @@ fn video_wallpaper_events_carry_name_and_stop() {
     let b = fresh_bridge("wallpaper_silent");
     b.notify_video_wallpaper(true, "Ночной город", false, NOW_ISO, EPOCH_MS)
         .unwrap();
-    assert!(is_video_wallpaper_active(&b.read()), "признак поднят и молча");
+    assert!(
+        is_video_wallpaper_active(&b.read()),
+        "признак поднят и молча"
+    );
     let (_, cmds) = snap(&b);
     assert!(cmds.is_empty(), "подмена обоев событий не шлёт: {cmds:?}");
-    b.notify_video_wallpaper(false, "", false, NOW_ISO, EPOCH_MS).unwrap();
-    assert!(!is_video_wallpaper_active(&b.read()), "признак погашен и молча");
+    b.notify_video_wallpaper(false, "", false, NOW_ISO, EPOCH_MS)
+        .unwrap();
+    assert!(
+        !is_video_wallpaper_active(&b.read()),
+        "признак погашен и молча"
+    );
     assert!(snap(&b).1.is_empty(), "остановка под замену тоже молчит");
 }
 
@@ -292,15 +308,39 @@ fn getters_filled_match_golden() {
     write_bridge(&b.bridge_file, prepared.as_object().unwrap()).unwrap();
     let data = b.read();
 
-    assert_eq!(is_rexon_installed(&data), exp["is_rexon_installed"].as_bool().unwrap());
-    assert_eq!(get_rexon_version(&data), exp["get_rexon_version"].as_str().unwrap());
-    assert_eq!(get_current_de(&data), exp["get_current_de"].as_str().unwrap());
-    assert_eq!(get_de_display(&data), exp["get_de_display"].as_str().unwrap());
-    let des: Vec<Value> = get_installed_des(&data).into_iter().map(Value::from).collect();
+    assert_eq!(
+        is_rexon_installed(&data),
+        exp["is_rexon_installed"].as_bool().unwrap()
+    );
+    assert_eq!(
+        get_rexon_version(&data),
+        exp["get_rexon_version"].as_str().unwrap()
+    );
+    assert_eq!(
+        get_current_de(&data),
+        exp["get_current_de"].as_str().unwrap()
+    );
+    assert_eq!(
+        get_de_display(&data),
+        exp["get_de_display"].as_str().unwrap()
+    );
+    let des: Vec<Value> = get_installed_des(&data)
+        .into_iter()
+        .map(Value::from)
+        .collect();
     assert_eq!(Value::Array(des), exp["get_installed_des"]);
-    assert_eq!(get_current_theme(&data), exp["get_current_theme"].as_str().unwrap());
-    assert_eq!(get_current_icons(&data), exp["get_current_icons"].as_str().unwrap());
-    assert_eq!(get_extensions_count(&data), exp["get_extensions_count"].as_i64().unwrap());
+    assert_eq!(
+        get_current_theme(&data),
+        exp["get_current_theme"].as_str().unwrap()
+    );
+    assert_eq!(
+        get_current_icons(&data),
+        exp["get_current_icons"].as_str().unwrap()
+    );
+    assert_eq!(
+        get_extensions_count(&data),
+        exp["get_extensions_count"].as_i64().unwrap()
+    );
     assert_eq!(
         is_video_wallpaper_active(&data),
         exp["is_video_wallpaper_active"].as_bool().unwrap()
@@ -310,7 +350,10 @@ fn getters_filled_match_golden() {
         Value::Object(get_app_state(&data, "bonzi")),
         exp["get_app_state_bonzi"]
     );
-    assert_eq!(get_bonzi_mood(&data), exp["get_bonzi_mood"].as_str().unwrap());
+    assert_eq!(
+        get_bonzi_mood(&data),
+        exp["get_bonzi_mood"].as_str().unwrap()
+    );
     assert_eq!(get_bonzi_position(&data), exp["get_bonzi_position"]);
     // get_de_reactions() without an argument = reactions for current_de from the file.
     assert_eq!(
@@ -327,14 +370,35 @@ fn getters_empty_match_golden() {
     let exp = &g["getters_empty"];
     let data: Map<String, Value> = Map::new();
 
-    assert_eq!(is_rexon_installed(&data), exp["is_rexon_installed"].as_bool().unwrap());
-    assert_eq!(get_rexon_version(&data), exp["get_rexon_version"].as_str().unwrap());
-    assert_eq!(get_current_de(&data), exp["get_current_de"].as_str().unwrap());
-    assert_eq!(get_de_display(&data), exp["get_de_display"].as_str().unwrap());
+    assert_eq!(
+        is_rexon_installed(&data),
+        exp["is_rexon_installed"].as_bool().unwrap()
+    );
+    assert_eq!(
+        get_rexon_version(&data),
+        exp["get_rexon_version"].as_str().unwrap()
+    );
+    assert_eq!(
+        get_current_de(&data),
+        exp["get_current_de"].as_str().unwrap()
+    );
+    assert_eq!(
+        get_de_display(&data),
+        exp["get_de_display"].as_str().unwrap()
+    );
     assert!(get_installed_des(&data).is_empty());
-    assert_eq!(get_current_theme(&data), exp["get_current_theme"].as_str().unwrap());
-    assert_eq!(get_current_icons(&data), exp["get_current_icons"].as_str().unwrap());
-    assert_eq!(get_extensions_count(&data), exp["get_extensions_count"].as_i64().unwrap());
+    assert_eq!(
+        get_current_theme(&data),
+        exp["get_current_theme"].as_str().unwrap()
+    );
+    assert_eq!(
+        get_current_icons(&data),
+        exp["get_current_icons"].as_str().unwrap()
+    );
+    assert_eq!(
+        get_extensions_count(&data),
+        exp["get_extensions_count"].as_i64().unwrap()
+    );
     assert_eq!(
         is_video_wallpaper_active(&data),
         exp["is_video_wallpaper_active"].as_bool().unwrap()
@@ -342,7 +406,10 @@ fn getters_empty_match_golden() {
     assert!(exp["get_last_switch"].is_null());
     assert!(get_last_switch(&data).is_none());
     assert!(get_app_state(&data, "bonzi").is_empty());
-    assert_eq!(get_bonzi_mood(&data), exp["get_bonzi_mood"].as_str().unwrap());
+    assert_eq!(
+        get_bonzi_mood(&data),
+        exp["get_bonzi_mood"].as_str().unwrap()
+    );
     assert_eq!(get_bonzi_position(&data), exp["get_bonzi_position"]);
 }
 
@@ -383,11 +450,14 @@ fn commands_scenario_matches_golden() {
 
     let mut p = Map::new();
     p.insert("text".into(), Value::from("Привет!"));
-    b.send_command("bonzi", "say", Some(p), NOW_ISO, EPOCH_MS).unwrap();
+    b.send_command("bonzi", "say", Some(p), NOW_ISO, EPOCH_MS)
+        .unwrap();
     let mut p = Map::new();
     p.insert("de".into(), Value::from("kde"));
-    b.send_command("rexon", "switch_de", Some(p), NOW_ISO, EPOCH_MS).unwrap();
-    b.send_command("bonzi", "animate", None, NOW_ISO, EPOCH_MS).unwrap();
+    b.send_command("rexon", "switch_de", Some(p), NOW_ISO, EPOCH_MS)
+        .unwrap();
+    b.send_command("bonzi", "animate", None, NOW_ISO, EPOCH_MS)
+        .unwrap();
     let mut d = Map::new();
     d.insert("theme_name".into(), Value::from("Nord"));
     b.send_event("theme_changed", d, NOW_ISO, EPOCH_MS).unwrap();
@@ -395,15 +465,27 @@ fn commands_scenario_matches_golden() {
 
     let polled = b.poll_commands("bonzi", false);
     assert_eq!(Value::Array(polled), c["poll_keep"], "poll_keep");
-    assert_eq!(snap(&b), golden_snap(&c["after_poll_keep"]), "after_poll_keep");
+    assert_eq!(
+        snap(&b),
+        golden_snap(&c["after_poll_keep"]),
+        "after_poll_keep"
+    );
 
     let polled = b.poll_commands("bonzi", true);
     assert_eq!(Value::Array(polled), c["poll_delete"], "poll_delete");
-    assert_eq!(snap(&b), golden_snap(&c["after_poll_delete"]), "after_poll_delete");
+    assert_eq!(
+        snap(&b),
+        golden_snap(&c["after_poll_delete"]),
+        "after_poll_delete"
+    );
 
     let events = b.poll_events(true);
     assert_eq!(Value::Array(events), c["poll_events"], "poll_events");
-    assert_eq!(snap(&b), golden_snap(&c["after_poll_events"]), "after_poll_events");
+    assert_eq!(
+        snap(&b),
+        golden_snap(&c["after_poll_events"]),
+        "after_poll_events"
+    );
 
     // Garbage: broken JSON, JSON that is not an object, oversize, not .json.
     std::fs::write(b.commands_dir.join("aaa_broken.json"), "{{{").unwrap();
@@ -416,17 +498,23 @@ fn commands_scenario_matches_golden() {
     std::fs::write(b.commands_dir.join("notes.txt"), "hi").unwrap();
     let polled = b.poll_commands("bonzi", false);
     assert_eq!(Value::Array(polled), c["poll_garbage"], "poll_garbage");
-    assert_eq!(snap(&b), golden_snap(&c["after_poll_garbage"]), "after_poll_garbage");
+    assert_eq!(
+        snap(&b),
+        golden_snap(&c["after_poll_garbage"]),
+        "after_poll_garbage"
+    );
 
     // Cleanup by age: the old one (age 400 > 300) is removed, the fresh one and
     // notes.txt (age 10) stay; a file with the real mtime (in the future
     // relative to EPOCH) has a negative age and stays.
-    b.send_command("bonzi", "old", Some(Map::new()), NOW_ISO, EPOCH_MS).unwrap();
+    b.send_command("bonzi", "old", Some(Map::new()), NOW_ISO, EPOCH_MS)
+        .unwrap();
     set_mtime(
         &b.commands_dir.join("bonzi_old_1753185600000.json"),
         EPOCH - 400.0,
     );
-    b.send_command("bonzi", "fresh", Some(Map::new()), NOW_ISO, EPOCH_MS).unwrap();
+    b.send_command("bonzi", "fresh", Some(Map::new()), NOW_ISO, EPOCH_MS)
+        .unwrap();
     set_mtime(
         &b.commands_dir.join("bonzi_fresh_1753185600000.json"),
         EPOCH - 10.0,
@@ -471,9 +559,12 @@ fn builders_match_golden_files() {
     d.insert("theme_name".into(), Value::from("Nord"));
     let msg = build_event("theme_changed", d, NOW_ISO, EPOCH_MS, 0);
     assert_eq!(msg.filename, "event_theme_changed_1753185600000.json");
-    let expected: Value =
-        serde_json::from_str(files["event_theme_changed_1753185600000.json"].as_str().unwrap())
-            .unwrap();
+    let expected: Value = serde_json::from_str(
+        files["event_theme_changed_1753185600000.json"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
     assert_eq!(msg.value, expected);
 }
 
@@ -484,7 +575,12 @@ fn de_switch_updates_keys() {
     let keys: Vec<&str> = m.keys().map(String::as_str).collect();
     assert_eq!(
         keys,
-        ["current_de", "last_de_switch", "switched_from", "switched_to"]
+        [
+            "current_de",
+            "last_de_switch",
+            "switched_from",
+            "switched_to"
+        ]
     );
     assert_eq!(m["current_de"], "gnome");
     assert_eq!(m["switched_from"], "kde");
@@ -520,7 +616,9 @@ fn fixed_app_running_non_int_pid() {
     let mut state = Map::new();
     state.insert("running".into(), Value::Bool(true));
     state.insert("pid".into(), Value::from("123"));
-    assert!(app_running(&state, |_| unreachable!("pid_alive не должен вызываться")));
+    assert!(app_running(&state, |_| unreachable!(
+        "pid_alive не должен вызываться"
+    )));
 }
 
 /// Fix: pid ≤ 0. In the original `os.kill(-1, 0)` sent a signal to a process GROUP
@@ -531,7 +629,9 @@ fn fixed_app_running_non_positive_pid() {
     let mut state = Map::new();
     state.insert("running".into(), Value::Bool(true));
     state.insert("pid".into(), Value::from(-1));
-    assert!(app_running(&state, |_| unreachable!("pid_alive не должен вызываться")));
+    assert!(app_running(&state, |_| unreachable!(
+        "pid_alive не должен вызываться"
+    )));
     // pid=0 is falsy in Python too (`if pid:`) — the branch without a process check.
     state.insert("pid".into(), Value::from(0));
     assert!(app_running(&state, |_| unreachable!()));

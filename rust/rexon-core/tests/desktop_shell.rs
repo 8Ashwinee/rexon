@@ -14,14 +14,12 @@
 
 mod i18n_pin;
 
+use rexon_core::desktop_shell::{give_label, return_label};
 use rexon_core::system::{
     detect_current_de, detect_shell, noctalia_lock_name, noctalia_socket_name, DesktopShell,
     ShellFacts, SHELL_ENV_MARKERS, SHELL_ENV_NAMES,
 };
-use rexon_core::desktop_shell::{give_label, return_label};
-use rexon_core::wallpaper_engine::{
-    shell_owner_message, wallpaper_layer_owner, WallpaperOwner,
-};
+use rexon_core::wallpaper_engine::{shell_owner_message, wallpaper_layer_owner, WallpaperOwner};
 
 fn s(items: &[&str]) -> Vec<String> {
     items.iter().map(|x| (*x).to_string()).collect()
@@ -62,13 +60,9 @@ fn same_compositor_different_bundles() {
 
     // And their background owner is DIFFERENT.
     assert!(wallpaper_layer_owner("niri", "wayland", None, None).is_ours());
-    assert!(!wallpaper_layer_owner(
-        "niri",
-        "wayland",
-        Some(DesktopShell::Noctalia),
-        None
-    )
-    .is_ours());
+    assert!(
+        !wallpaper_layer_owner("niri", "wayland", Some(DesktopShell::Noctalia), None).is_ours()
+    );
 }
 
 // ── Noctalia: each sign separately ─────────────────────────────────────────
@@ -85,7 +79,10 @@ fn noctalia_by_lock_file() {
     };
     let d = detect_shell(&facts).expect("файл блокировки не опознан");
     assert_eq!(d.shell, DesktopShell::Noctalia);
-    assert_eq!(d.evidence, vec!["файл noctalia-wayland-1.lock в каталоге сеанса"]);
+    assert_eq!(
+        d.evidence,
+        vec!["файл noctalia-wayland-1.lock в каталоге сеанса"]
+    );
 }
 
 #[test]
@@ -127,7 +124,10 @@ fn noctalia_by_socket_with_exact_name() {
     };
     let d = detect_shell(&facts).expect("сокет Noctalia не опознан");
     assert_eq!(d.shell, DesktopShell::Noctalia);
-    assert_eq!(d.evidence, vec!["файл noctalia-wayland-1.sock в каталоге сеанса"]);
+    assert_eq!(
+        d.evidence,
+        vec!["файл noctalia-wayland-1.sock в каталоге сеанса"]
+    );
     // The socket name is built by one formula, not rewritten in place.
     assert_eq!(noctalia_socket_name("wayland-1"), "noctalia-wayland-1.sock");
 }
@@ -188,7 +188,10 @@ fn dms_by_each_service_file() {
         };
         let d = detect_shell(&facts).unwrap_or_else(|| panic!("{label_name} не опознан"));
         assert_eq!(d.shell, DesktopShell::DankMaterialShell, "{label_name}");
-        assert_eq!(d.evidence, vec![format!("файл {label_name} в каталоге сеанса")]);
+        assert_eq!(
+            d.evidence,
+            vec![format!("файл {label_name} в каталоге сеанса")]
+        );
     }
 }
 
@@ -215,7 +218,10 @@ fn dms_by_environment_marker() {
         };
         let d = detect_shell(&facts).unwrap_or_else(|| panic!("{label_name} не опознана"));
         assert_eq!(d.shell, DesktopShell::DankMaterialShell, "{label_name}");
-        assert_eq!(d.evidence, vec![format!("переменная {label_name} в окружении")]);
+        assert_eq!(
+            d.evidence,
+            vec![format!("переменная {label_name} в окружении")]
+        );
     }
     // `QS_APP_ID` is an environment VARIABLE of the `qs` process (set by the
     // `dankgo` launch module), and it is a sign only with the EXACT DMS value.
@@ -226,7 +232,10 @@ fn dms_by_environment_marker() {
     };
     let d = detect_shell(&facts).expect("QS_APP_ID=com.danklinux.dms не опознана");
     assert_eq!(d.shell, DesktopShell::DankMaterialShell);
-    assert_eq!(d.evidence, vec!["переменная QS_APP_ID=com.danklinux.dms в окружении"]);
+    assert_eq!(
+        d.evidence,
+        vec!["переменная QS_APP_ID=com.danklinux.dms в окружении"]
+    );
 
     // An empty value is not a sign; foreign DMS_* are not either (they are input
     // settings of the shell itself, set by the user); a `QS_APP_ID`
@@ -274,7 +283,10 @@ fn noctalia_exact_name_before_dmenu() {
     };
     let d = detect_shell(&facts).expect("dmenu-сокет не опознан");
     assert_eq!(d.shell, DesktopShell::Noctalia);
-    assert_eq!(d.evidence, vec!["файл noctalia-dmenu-wayland-1.sock в каталоге сеанса"]);
+    assert_eq!(
+        d.evidence,
+        vec!["файл noctalia-dmenu-wayland-1.sock в каталоге сеанса"]
+    );
 
     // The order in the directory is alphabetical, dmenu comes earlier; the confirmation
     // still names the exact socket of our display.
@@ -376,10 +388,10 @@ fn all_signs_together_add_up_not_mix() {
 fn similar_names_do_not_count() {
     // None of these names is a shell.
     let file_list = s(&[
-        "noctalia.sock",        // without a display name — not our shape
-        "noctalia-wayland-1",   // without an extension
-        "danklinux77.sock",     // without a separator
-        "danklinux-77.log",     // a foreign extension
+        "noctalia.sock",      // without a display name — not our shape
+        "noctalia-wayland-1", // without an extension
+        "danklinux77.sock",   // without a separator
+        "danklinux-77.log",   // a foreign extension
         "dbus-1",
     ]);
     let units = s(&["dms.socket", "noctalia-backup.service", "dms-shell.timer"]);
@@ -432,8 +444,7 @@ fn with_shell_background_is_foreign() {
     assert!(!o.is_ours());
     assert_eq!(o.shell(), Some(DesktopShell::Noctalia));
     // Noctalia lives on Plasma too — the compositor has nothing to do with it.
-    assert!(!wallpaper_layer_owner("kde", "wayland", Some(DesktopShell::Noctalia), None)
-        .is_ours());
+    assert!(!wallpaper_layer_owner("kde", "wayland", Some(DesktopShell::Noctalia), None).is_ours());
 }
 
 #[test]
@@ -450,7 +461,12 @@ fn disabled_shell_wallpaper_returns_background_to_us() {
     );
     // "Did not find out" is NOT "turned off": the cautious side.
     assert_eq!(
-        wallpaper_layer_owner("niri", "wayland", Some(DesktopShell::DankMaterialShell), None),
+        wallpaper_layer_owner(
+            "niri",
+            "wayland",
+            Some(DesktopShell::DankMaterialShell),
+            None
+        ),
         WallpaperOwner::Shell(DesktopShell::DankMaterialShell)
     );
 }
@@ -476,7 +492,10 @@ fn on_x11_and_mutter_background_always_ours() {
 // ── text for the buyer ─────────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn foreign_owner_has_message() {
     // The text is in Russian from the real catalog.
     let _lang = i18n_pin::ru();
@@ -489,7 +508,13 @@ fn foreign_owner_has_message() {
         assert!(t.contains("«Wallpaper Engine»"), "{t}");
         assert!(t.contains("примените обои Rexon ещё раз"), "{t}");
         // Jargon (paths, keys, identifiers) has no place in the text.
-        for jargon in ["~/", "settings.toml", "screenPreferences", "enabled", "noctalia:"] {
+        for jargon in [
+            "~/",
+            "settings.toml",
+            "screenPreferences",
+            "enabled",
+            "noctalia:",
+        ] {
             assert!(!t.contains(jargon), "{jargon} в «{t}»");
         }
     }
@@ -518,10 +543,14 @@ fn english_shell_owner_message_has_no_russian() {
     for shell_name in DesktopShell::all() {
         let t = shell_owner_message(*shell_name);
         assert!(
-            !t.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
+            !t.chars()
+                .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
             "{t}"
         );
-        assert!(t.starts_with("The background is currently drawn by "), "{t}");
+        assert!(
+            t.starts_with("The background is currently drawn by "),
+            "{t}"
+        );
         assert!(t.contains("press “Give Wallpaper to Rexon”"), "{t}");
         assert!(t.ends_with("apply the Rexon wallpaper again."), "{t}");
         assert!(t.contains(shell_name.label()), "{t}");
@@ -542,8 +571,8 @@ fn english_shell_owner_message_has_no_russian() {
 use rexon_core::desktop_shell::{
     backup_path, dms_disable, dms_draws_wallpaper, dms_restore, give_back, hand_over,
     live_runtime_files, noctalia_disable, noctalia_draws_wallpaper, noctalia_restore,
-    read_handover, shell_banner, shell_draws_wallpaper, shell_wallpaper_state, EditError,
-    Previous, Restored, ShellHome,
+    read_handover, shell_banner, shell_draws_wallpaper, shell_wallpaper_state, EditError, Previous,
+    Restored, ShellHome,
 };
 
 /// A round trip on one text: turned off, then exactly the original.
@@ -554,7 +583,10 @@ fn noctalia_round_trip(before: Option<&str>) -> (String, Previous) {
         Some(false),
         "после правки обои Noctalia всё ещё включены:\n{after}"
     );
-    match (noctalia_restore(Some(&after), &prev).expect("возврат отвергнут"), before) {
+    match (
+        noctalia_restore(Some(&after), &prev).expect("возврат отвергнут"),
+        before,
+    ) {
         (Restored::Write(back), Some(b)) => assert_eq!(back, b, "возврат не бит в бит"),
         (Restored::Delete, None) => {}
         (r, b) => panic!("возврат {r:?} при исходнике {b:?}"),
@@ -575,9 +607,18 @@ fn noctalia_edit_in_all_file_forms_and_bitwise_restore() {
                    [wallpaper.default]\npath = \"/home/u/a.png\"\n\n\
                    [wallpaper.last]\npath = \"/home/u/a.png\"\n";
     let (after, prev) = noctalia_round_trip(Some(toml_pp));
-    assert!(after.starts_with(toml_pp), "остальной файл тронут:\n{after}");
+    assert!(
+        after.starts_with(toml_pp),
+        "остальной файл тронут:\n{after}"
+    );
     assert_eq!(&after[toml_pp.len()..], "\n[wallpaper]\nenabled = false\n");
-    assert_eq!(prev, Previous::KeyAbsent { parent_created: true, prefix: "\n".into() });
+    assert_eq!(
+        prev,
+        Previous::KeyAbsent {
+            parent_created: true,
+            prefix: "\n".into()
+        }
+    );
 
     // The table exists, the key does not — the line goes right under the header.
     let hdr = "[wallpaper]\nfill_mode = \"crop\"\n\n[bar.default]\nposition = \"top\"\n";
@@ -586,7 +627,13 @@ fn noctalia_edit_in_all_file_forms_and_bitwise_restore() {
         after,
         "[wallpaper]\nenabled = false\nfill_mode = \"crop\"\n\n[bar.default]\nposition = \"top\"\n"
     );
-    assert_eq!(prev, Previous::KeyAbsent { parent_created: false, prefix: String::new() });
+    assert_eq!(
+        prev,
+        Previous::KeyAbsent {
+            parent_created: false,
+            prefix: String::new()
+        }
+    );
 
     // The key exists — ONLY the value changes, the comment and indentation stay.
     let key = "[wallpaper]\n  enabled   =   true   # из настроек\nfill_mode = \"crop\"\n";
@@ -617,7 +664,11 @@ fn noctalia_unsafe_forms_rejected_without_damage() {
         ("wallpaper = 5\n", EditError::UnsafeForm),
         ("[wallpaper\nenabled = true\n", EditError::Unparsable),
     ] {
-        assert_eq!(noctalia_disable(Some(text_value)).err(), Some(error_text), "{text_value}");
+        assert_eq!(
+            noctalia_disable(Some(text_value)).err(),
+            Some(error_text),
+            "{text_value}"
+        );
     }
 }
 
@@ -625,37 +676,61 @@ fn noctalia_unsafe_forms_rejected_without_damage() {
 fn noctalia_restore_after_shell_rewrote_file() {
     // We set false in an empty table; the shell later rewrote the file in its own
     // format and added keys. The restore removes only our key.
-    let prev = Previous::KeyAbsent { parent_created: true, prefix: "\n".into() };
+    let prev = Previous::KeyAbsent {
+        parent_created: true,
+        prefix: "\n".into(),
+    };
     let rewritten = "[theme]\nmode = \"dark\"\n\n[wallpaper]\nenabled = false\n\n[wallpaper.last]\npath = \"/x.png\"\n";
     let Restored::Write(back) = noctalia_restore(Some(rewritten), &prev).unwrap() else {
         panic!("файл не должен удаляться");
     };
-    assert_eq!(back, "[theme]\nmode = \"dark\"\n\n\n[wallpaper.last]\npath = \"/x.png\"\n");
+    assert_eq!(
+        back,
+        "[theme]\nmode = \"dark\"\n\n\n[wallpaper.last]\npath = \"/x.png\"\n"
+    );
     assert_eq!(noctalia_draws_wallpaper(&[], Some(&back)), Some(true));
 
     // There was a value, but the shell removed the key — we put the value back.
     let prev = Previous::Value { raw: "true".into() };
-    let Restored::Write(back) = noctalia_restore(Some("[theme]\nmode = \"dark\"\n"), &prev).unwrap() else {
+    let Restored::Write(back) =
+        noctalia_restore(Some("[theme]\nmode = \"dark\"\n"), &prev).unwrap()
+    else {
         panic!()
     };
     assert_eq!(noctalia_draws_wallpaper(&[], Some(&back)), Some(true));
     assert!(back.starts_with("[theme]\nmode = \"dark\"\n"), "{back}");
 
     // The file was deleted without us: "there was no file" stays so.
-    assert_eq!(noctalia_restore(None, &Previous::FileAbsent).unwrap(), Restored::Delete);
+    assert_eq!(
+        noctalia_restore(None, &Previous::FileAbsent).unwrap(),
+        Restored::Delete
+    );
 }
 
 #[test]
 fn noctalia_settings_layers_and_who_wins() {
     let on = "[wallpaper]\nenabled = true\n".to_string();
     let off = "[wallpaper]\nenabled = false\n".to_string();
-    assert_eq!(noctalia_draws_wallpaper(&[], None), Some(true), "по умолчанию включены");
+    assert_eq!(
+        noctalia_draws_wallpaper(&[], None),
+        Some(true),
+        "по умолчанию включены"
+    );
     assert_eq!(noctalia_draws_wallpaper(&[off.clone()], None), Some(false));
     // The last configuration layer beats the previous one.
-    assert_eq!(noctalia_draws_wallpaper(&[off.clone(), on.clone()], None), Some(true));
+    assert_eq!(
+        noctalia_draws_wallpaper(&[off.clone(), on.clone()], None),
+        Some(true)
+    );
     // The state file overrides ~/.config — that is exactly why we write to it.
-    assert_eq!(noctalia_draws_wallpaper(&[off.clone()], Some(&on)), Some(true));
-    assert_eq!(noctalia_draws_wallpaper(&[on.clone()], Some(&off)), Some(false));
+    assert_eq!(
+        noctalia_draws_wallpaper(&[off.clone()], Some(&on)),
+        Some(true)
+    );
+    assert_eq!(
+        noctalia_draws_wallpaper(&[on.clone()], Some(&off)),
+        Some(false)
+    );
     // A per-monitor switch does not change the overall answer: on the other
     // outputs the shell draws.
     let per = "[wallpaper.monitor.DP-1]\nenabled = false\n";
@@ -669,8 +744,15 @@ const DMS_PRETTY: &str = "{\n  \"currentThemeName\": \"purple\",\n  \"screenPref
 
 fn dms_round_trip(before: Option<&str>) -> (String, Previous) {
     let (after, prev) = dms_disable(before).expect("правка отвергнута");
-    assert_eq!(dms_draws_wallpaper(Some(&after)), Some(false), "после правки:\n{after}");
-    match (dms_restore(Some(&after), &prev).expect("возврат отвергнут"), before) {
+    assert_eq!(
+        dms_draws_wallpaper(Some(&after)),
+        Some(false),
+        "после правки:\n{after}"
+    );
+    match (
+        dms_restore(Some(&after), &prev).expect("возврат отвергнут"),
+        before,
+    ) {
         (Restored::Write(back), Some(b)) => assert_eq!(back, b, "возврат не бит в бит"),
         (Restored::Delete, None) => {}
         (r, b) => panic!("возврат {r:?} при исходнике {b:?}"),
@@ -682,29 +764,64 @@ fn dms_round_trip(before: Option<&str>) -> (String, Previous) {
 fn dms_edit_in_all_file_forms_and_bitwise_restore() {
     // The key exists — only its value changes, a multi-line one as a whole.
     let (after, prev) = dms_round_trip(Some(DMS_PRETTY));
-    assert_eq!(after, DMS_PRETTY.replace("\"wallpaper\": [\n      \"all\"\n    ]", "\"wallpaper\": []"));
-    assert_eq!(prev, Previous::Value { raw: "[\n      \"all\"\n    ]".into() });
+    assert_eq!(
+        after,
+        DMS_PRETTY.replace(
+            "\"wallpaper\": [\n      \"all\"\n    ]",
+            "\"wallpaper\": []"
+        )
+    );
+    assert_eq!(
+        prev,
+        Previous::Value {
+            raw: "[\n      \"all\"\n    ]".into()
+        }
+    );
 
     // Wallpaper on only one screen — it still draws, we still turn it off and
     // restore exactly that screen.
     let one = "{\"screenPreferences\":{\"wallpaper\":[\"DP-1\"]}}";
     let (_, prev) = dms_round_trip(Some(one));
-    assert_eq!(prev, Previous::Value { raw: "[\"DP-1\"]".into() });
+    assert_eq!(
+        prev,
+        Previous::Value {
+            raw: "[\"DP-1\"]".into()
+        }
+    );
 
     // The object exists, the key does not.
-    let (after, prev) = dms_round_trip(Some("{\n  \"screenPreferences\": {\n    \"dankBar\": []\n  }\n}\n"));
-    assert_eq!(after, "{\n  \"screenPreferences\": {\n    \"wallpaper\": [],\n    \"dankBar\": []\n  }\n}\n");
-    assert_eq!(prev, Previous::KeyAbsent { parent_created: false, prefix: String::new() });
+    let (after, prev) = dms_round_trip(Some(
+        "{\n  \"screenPreferences\": {\n    \"dankBar\": []\n  }\n}\n",
+    ));
+    assert_eq!(
+        after,
+        "{\n  \"screenPreferences\": {\n    \"wallpaper\": [],\n    \"dankBar\": []\n  }\n}\n"
+    );
+    assert_eq!(
+        prev,
+        Previous::KeyAbsent {
+            parent_created: false,
+            prefix: String::new()
+        }
+    );
 
     // No object at all.
     let (_, prev) = dms_round_trip(Some("{\n  \"currentThemeName\": \"purple\"\n}\n"));
-    assert_eq!(prev, Previous::KeyAbsent { parent_created: true, prefix: String::new() });
+    assert_eq!(
+        prev,
+        Previous::KeyAbsent {
+            parent_created: true,
+            prefix: String::new()
+        }
+    );
     // Empty objects.
     dms_round_trip(Some("{}"));
     dms_round_trip(Some("{\"screenPreferences\": {}}\n"));
     // Strings with curly braces and escaped quotes do not confuse
     // the boundary parsing.
-    dms_round_trip(Some("{\"a\": \"}{\\\"]\", \"screenPreferences\": {\"wallpaper\": [\"x}\"]}}"));
+    dms_round_trip(Some(
+        "{\"a\": \"}{\\\"]\", \"screenPreferences\": {\"wallpaper\": [\"x}\"]}}",
+    ));
     // No file — we create it, the restore deletes it.
     let (_, prev) = dms_round_trip(None);
     assert_eq!(prev, Previous::FileAbsent);
@@ -718,18 +835,35 @@ fn dms_unsafe_forms_rejected_without_damage() {
         ("[1, 2]", EditError::UnsafeForm),
         ("{\"screenPreferences\": {", EditError::Unparsable),
     ] {
-        assert_eq!(dms_disable(Some(text_value)).err(), Some(error_text), "{text_value}");
+        assert_eq!(
+            dms_disable(Some(text_value)).err(),
+            Some(error_text),
+            "{text_value}"
+        );
     }
 }
 
 #[test]
 fn dms_who_draws() {
-    assert_eq!(dms_draws_wallpaper(None), Some(true), "без файла — умолчания, обои есть");
+    assert_eq!(
+        dms_draws_wallpaper(None),
+        Some(true),
+        "без файла — умолчания, обои есть"
+    );
     assert_eq!(dms_draws_wallpaper(Some("{}")), Some(true));
     assert_eq!(dms_draws_wallpaper(Some(DMS_PRETTY)), Some(true));
-    assert_eq!(dms_draws_wallpaper(Some("{\"screenPreferences\":{\"wallpaper\":null}}")), Some(true));
-    assert_eq!(dms_draws_wallpaper(Some("{\"screenPreferences\":{\"wallpaper\":[\"DP-1\"]}}")), Some(true));
-    assert_eq!(dms_draws_wallpaper(Some("{\"screenPreferences\":{\"wallpaper\":[]}}")), Some(false));
+    assert_eq!(
+        dms_draws_wallpaper(Some("{\"screenPreferences\":{\"wallpaper\":null}}")),
+        Some(true)
+    );
+    assert_eq!(
+        dms_draws_wallpaper(Some("{\"screenPreferences\":{\"wallpaper\":[\"DP-1\"]}}")),
+        Some(true)
+    );
+    assert_eq!(
+        dms_draws_wallpaper(Some("{\"screenPreferences\":{\"wallpaper\":[]}}")),
+        Some(false)
+    );
     assert_eq!(dms_draws_wallpaper(Some("{")), None);
 }
 
@@ -747,7 +881,10 @@ impl PrivateHome {
         let root = std::env::temp_dir().join(format!("rexon-shell-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
-        let home = ShellHome { home: root.to_string_lossy().into_owned(), ..Default::default() };
+        let home = ShellHome {
+            home: root.to_string_lossy().into_owned(),
+            ..Default::default()
+        };
         PrivateHome { root, home }
     }
 }
@@ -768,21 +905,40 @@ fn on_disk_noctalia_before_after_back_bitwise() {
     let _lang = i18n_pin::en();
     let h = PrivateHome::new("noct");
     let state = h.home.noctalia_state_file();
-    assert!(state.ends_with(".local/state/noctalia/settings.toml"), "{}", state.display());
+    assert!(
+        state.ends_with(".local/state/noctalia/settings.toml"),
+        "{}",
+        state.display()
+    );
     let before = "config_version = 3\n\n[wallpaper.default]\npath = \"/a.png\"\n";
     put(&state, before);
     // The configuration in ~/.config enables wallpapers explicitly — the state will override it.
-    put(&h.home.noctalia_config_dir().join("config.toml"), "[wallpaper]\nenabled = true\n");
+    put(
+        &h.home.noctalia_config_dir().join("config.toml"),
+        "[wallpaper]\nenabled = true\n",
+    );
     std::fs::set_permissions(&state, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
 
-    assert_eq!(shell_draws_wallpaper(DesktopShell::Noctalia, &h.home), Some(true));
+    assert_eq!(
+        shell_draws_wallpaper(DesktopShell::Noctalia, &h.home),
+        Some(true)
+    );
     let msg = hand_over(DesktopShell::Noctalia, &h.home).expect("не отдали");
     assert!(msg.contains("Noctalia"), "{msg}");
-    assert_eq!(shell_draws_wallpaper(DesktopShell::Noctalia, &h.home), Some(false));
+    assert_eq!(
+        shell_draws_wallpaper(DesktopShell::Noctalia, &h.home),
+        Some(false)
+    );
     // The backup copy is the former contents; the file permissions are preserved.
-    assert_eq!(std::fs::read_to_string(backup_path(&state)).unwrap(), before);
+    assert_eq!(
+        std::fs::read_to_string(backup_path(&state)).unwrap(),
+        before
+    );
     use std::os::unix::fs::PermissionsExt;
-    assert_eq!(std::fs::metadata(&state).unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(
+        std::fs::metadata(&state).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
     // ~/.config is untouched.
     assert_eq!(
         std::fs::read_to_string(h.home.noctalia_config_dir().join("config.toml")).unwrap(),
@@ -797,9 +953,19 @@ fn on_disk_noctalia_before_after_back_bitwise() {
 
     let msg = give_back(DesktopShell::Noctalia, &h.home).expect("не вернули");
     assert!(msg.contains("back on"), "{msg}");
-    assert_eq!(std::fs::read_to_string(&state).unwrap(), before, "возврат не бит в бит");
-    assert!(read_handover(&h.home, DesktopShell::Noctalia).is_none(), "памятка осталась после возврата");
-    assert_eq!(shell_draws_wallpaper(DesktopShell::Noctalia, &h.home), Some(true));
+    assert_eq!(
+        std::fs::read_to_string(&state).unwrap(),
+        before,
+        "возврат не бит в бит"
+    );
+    assert!(
+        read_handover(&h.home, DesktopShell::Noctalia).is_none(),
+        "памятка осталась после возврата"
+    );
+    assert_eq!(
+        shell_draws_wallpaper(DesktopShell::Noctalia, &h.home),
+        Some(true)
+    );
     // A second restore — an honest "nothing to restore".
     assert!(give_back(DesktopShell::Noctalia, &h.home).is_err());
 }
@@ -811,14 +977,26 @@ fn on_disk_noctalia_without_state_file_and_xdg_roots() {
     h.home.xdg_state_home = h.root.join("st").to_string_lossy().into_owned();
     h.home.noctalia_state_home = h.root.join("nst").to_string_lossy().into_owned();
     // NOCTALIA_STATE_HOME beats XDG_STATE_HOME — as in the shell itself.
-    assert_eq!(h.home.noctalia_state_file(), h.root.join("nst/noctalia/settings.toml"));
+    assert_eq!(
+        h.home.noctalia_state_file(),
+        h.root.join("nst/noctalia/settings.toml")
+    );
     // While the Rexon note is in XDG_STATE_HOME.
-    assert_eq!(h.home.handover_file(), h.root.join("st/rexon/shell-wallpaper.json"));
+    assert_eq!(
+        h.home.handover_file(),
+        h.root.join("st/rexon/shell-wallpaper.json")
+    );
     hand_over(DesktopShell::Noctalia, &h.home).unwrap();
     assert!(h.home.noctalia_state_file().is_file());
-    assert!(!backup_path(&h.home.noctalia_state_file()).exists(), "копировать было нечего");
+    assert!(
+        !backup_path(&h.home.noctalia_state_file()).exists(),
+        "копировать было нечего"
+    );
     give_back(DesktopShell::Noctalia, &h.home).unwrap();
-    assert!(!h.home.noctalia_state_file().exists(), "заведённый Rexon файл не убран");
+    assert!(
+        !h.home.noctalia_state_file().exists(),
+        "заведённый Rexon файл не убран"
+    );
 }
 
 #[test]
@@ -834,11 +1012,27 @@ fn on_disk_dms_before_after_back_bitwise_and_symlink_intact() {
     std::os::unix::fs::symlink(&real, &file).unwrap();
 
     hand_over(DesktopShell::DankMaterialShell, &h.home).unwrap();
-    assert!(std::fs::symlink_metadata(&file).unwrap().file_type().is_symlink(), "ссылку заменили файлом");
-    assert_eq!(dms_draws_wallpaper(Some(&std::fs::read_to_string(&real).unwrap())), Some(false));
+    assert!(
+        std::fs::symlink_metadata(&file)
+            .unwrap()
+            .file_type()
+            .is_symlink(),
+        "ссылку заменили файлом"
+    );
+    assert_eq!(
+        dms_draws_wallpaper(Some(&std::fs::read_to_string(&real).unwrap())),
+        Some(false)
+    );
     give_back(DesktopShell::DankMaterialShell, &h.home).unwrap();
-    assert_eq!(std::fs::read_to_string(&real).unwrap(), DMS_PRETTY, "возврат не бит в бит");
-    assert!(std::fs::symlink_metadata(&file).unwrap().file_type().is_symlink());
+    assert_eq!(
+        std::fs::read_to_string(&real).unwrap(),
+        DMS_PRETTY,
+        "возврат не бит в бит"
+    );
+    assert!(std::fs::symlink_metadata(&file)
+        .unwrap()
+        .file_type()
+        .is_symlink());
 }
 
 #[test]
@@ -848,11 +1042,15 @@ fn on_disk_read_only_refused_and_nothing_touched() {
     let file = h.home.dms_settings_file();
     put(&file, DMS_PRETTY);
     std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o444)).unwrap();
-    let err = hand_over(DesktopShell::DankMaterialShell, &h.home).expect_err("правка закрытого файла");
+    let err =
+        hand_over(DesktopShell::DankMaterialShell, &h.home).expect_err("правка закрытого файла");
     assert!(err.contains("read-only"), "{err}");
     assert!(err.contains("Nothing was changed"), "{err}");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), DMS_PRETTY);
-    assert!(read_handover(&h.home, DesktopShell::DankMaterialShell).is_none(), "памятка осталась при отказе");
+    assert!(
+        read_handover(&h.home, DesktopShell::DankMaterialShell).is_none(),
+        "памятка осталась при отказе"
+    );
     assert!(!backup_path(&file).exists());
 }
 
@@ -900,7 +1098,11 @@ fn strip_only_with_live_shell() {
     // The shell holds the background — «Отдать».
     let b = shell_banner(Some(n), WallpaperOwner::Shell(n), None);
     assert!(b.visible && b.can_give && !b.can_return, "{b:?}");
-    assert!(b.text.contains("Noctalia") && b.text.contains("Give Wallpaper to Rexon"), "{}", b.text);
+    assert!(
+        b.text.contains("Noctalia") && b.text.contains("Give Wallpaper to Rexon"),
+        "{}",
+        b.text
+    );
     assert_eq!(b.shell, "noctalia");
     // The background is ours because Rexon turned off this shell's wallpapers — «Вернуть».
     let b = shell_banner(Some(n), WallpaperOwner::Rexon, Some(n));
@@ -909,26 +1111,56 @@ fn strip_only_with_live_shell() {
     // The person turned off the shell's wallpapers themselves — nothing to argue about.
     assert!(!shell_banner(Some(n), WallpaperOwner::Rexon, None).visible);
     // A note about ANOTHER shell does not apply to this one.
-    assert!(!shell_banner(Some(n), WallpaperOwner::Rexon, Some(DesktopShell::DankMaterialShell)).visible);
+    assert!(
+        !shell_banner(
+            Some(n),
+            WallpaperOwner::Rexon,
+            Some(DesktopShell::DankMaterialShell)
+        )
+        .visible
+    );
 }
 
 #[test]
 fn session_state_from_files_before_and_after_handover() {
     let _lang = i18n_pin::en();
     let h = PrivateHome::new("state");
-    let det = |shell| Some(rexon_core::system::ShellDetection { shell, evidence: vec![] });
-    let st = shell_wallpaper_state("niri", "wayland", det(DesktopShell::DankMaterialShell), &h.home);
-    assert_eq!(st.owner, WallpaperOwner::Shell(DesktopShell::DankMaterialShell));
+    let det = |shell| {
+        Some(rexon_core::system::ShellDetection {
+            shell,
+            evidence: vec![],
+        })
+    };
+    let st = shell_wallpaper_state(
+        "niri",
+        "wayland",
+        det(DesktopShell::DankMaterialShell),
+        &h.home,
+    );
+    assert_eq!(
+        st.owner,
+        WallpaperOwner::Shell(DesktopShell::DankMaterialShell)
+    );
     assert!(st.banner.can_give);
 
     hand_over(DesktopShell::DankMaterialShell, &h.home).unwrap();
-    let st = shell_wallpaper_state("niri", "wayland", det(DesktopShell::DankMaterialShell), &h.home);
+    let st = shell_wallpaper_state(
+        "niri",
+        "wayland",
+        det(DesktopShell::DankMaterialShell),
+        &h.home,
+    );
     assert!(st.owner.is_ours(), "после передачи фон всё ещё чужой");
     assert_eq!(st.handed_over, Some(DesktopShell::DankMaterialShell));
     assert!(st.banner.can_return && !st.banner.can_give);
 
     give_back(DesktopShell::DankMaterialShell, &h.home).unwrap();
-    let st = shell_wallpaper_state("niri", "wayland", det(DesktopShell::DankMaterialShell), &h.home);
+    let st = shell_wallpaper_state(
+        "niri",
+        "wayland",
+        det(DesktopShell::DankMaterialShell),
+        &h.home,
+    );
     assert!(!st.owner.is_ours());
     // On X11 the same shell does not hold the background — and there is no banner.
     let st = shell_wallpaper_state("niri", "x11", det(DesktopShell::DankMaterialShell), &h.home);
@@ -950,11 +1182,23 @@ fn on_disk_two_shells_notes_do_not_interfere() {
     assert!(read_handover(&h.home, DesktopShell::DankMaterialShell).is_some());
 
     give_back(DesktopShell::DankMaterialShell, &h.home).unwrap();
-    assert_eq!(std::fs::read_to_string(h.home.dms_settings_file()).unwrap(), DMS_PRETTY);
+    assert_eq!(
+        std::fs::read_to_string(h.home.dms_settings_file()).unwrap(),
+        DMS_PRETTY
+    );
     assert!(read_handover(&h.home, DesktopShell::DankMaterialShell).is_none());
     // Noctalia is still turned off by us, and its note is intact.
-    assert_eq!(shell_draws_wallpaper(DesktopShell::Noctalia, &h.home), Some(false));
+    assert_eq!(
+        shell_draws_wallpaper(DesktopShell::Noctalia, &h.home),
+        Some(false)
+    );
     give_back(DesktopShell::Noctalia, &h.home).unwrap();
-    assert_eq!(std::fs::read_to_string(h.home.noctalia_state_file()).unwrap(), noct_before);
-    assert!(!h.home.handover_file().exists(), "пустой файл памяток не убран");
+    assert_eq!(
+        std::fs::read_to_string(h.home.noctalia_state_file()).unwrap(),
+        noct_before
+    );
+    assert!(
+        !h.home.handover_file().exists(),
+        "пустой файл памяток не убран"
+    );
 }

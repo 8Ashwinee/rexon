@@ -76,7 +76,11 @@ fn module_dirs_skips_blank_entries() {
     // The original: `if base.strip()` — empty pieces "a::b" and a trailing ":" are skipped.
     let dirs = qm::module_dirs(None, HOME, ":/opt/share:: ", &[]);
     assert_eq!(dirs[1], "/opt/share/rexon/qml_modules");
-    assert_eq!(dirs.len(), 6, "пустые куски XDG_DATA_DIRS не дают каталогов");
+    assert_eq!(
+        dirs.len(),
+        6,
+        "пустые куски XDG_DATA_DIRS не дают каталогов"
+    );
 }
 
 #[test]
@@ -92,11 +96,16 @@ fn module_dirs_deduplicates_keeping_first() {
     let multi = vec!["/usr/lib/rexon/qml_modules".to_string()];
     let dirs = qm::module_dirs(None, HOME, "/usr/lib", &multi);
     assert_eq!(
-        dirs.iter().filter(|d| *d == "/usr/lib/rexon/qml_modules").count(),
+        dirs.iter()
+            .filter(|d| *d == "/usr/lib/rexon/qml_modules")
+            .count(),
         1,
         "повторов нет"
     );
-    assert_eq!(dirs[1], "/usr/lib/rexon/qml_modules", "первое вхождение на месте");
+    assert_eq!(
+        dirs[1], "/usr/lib/rexon/qml_modules",
+        "первое вхождение на месте"
+    );
 }
 
 #[test]
@@ -128,8 +137,12 @@ fn pochinka_xdg_data_home_empty_is_unset() {
 #[test]
 fn resolve_import_dir_picks_dir_with_material() {
     let dirs = qm::module_dirs(None, HOME, "", &[]);
-    let mut fs = FakeFs::new(&["/usr/lib64/rexon/qml_modules/Qcm/Material/libqml_materialplugin.so"]);
-    assert_eq!(qm::resolve_import_dir(&mut fs, &dirs), "/usr/lib64/rexon/qml_modules");
+    let mut fs =
+        FakeFs::new(&["/usr/lib64/rexon/qml_modules/Qcm/Material/libqml_materialplugin.so"]);
+    assert_eq!(
+        qm::resolve_import_dir(&mut fs, &dirs),
+        "/usr/lib64/rexon/qml_modules"
+    );
 }
 
 #[test]
@@ -146,7 +159,8 @@ fn resolve_import_dir_falls_back_to_first() {
 #[test]
 fn resolve_import_dir_prefers_earlier_dir() {
     let dirs = qm::module_dirs(None, HOME, "", &[]);
-    let user = format!("{HOME}/.local/share/rexon/qml_modules/Qcm/Material/libqml_materialplugin.so");
+    let user =
+        format!("{HOME}/.local/share/rexon/qml_modules/Qcm/Material/libqml_materialplugin.so");
     let mut fs = FakeFs::new(&[
         &user,
         "/usr/lib/rexon/qml_modules/Qcm/Material/libqml_materialplugin.so",
@@ -169,7 +183,10 @@ fn plugins_ready_needs_both() {
     let material = format!("{d}/Qcm/Material/libqml_materialplugin.so");
     let control = format!("{d}/waywallen/control/libwaywallen-controlplugin.so");
 
-    assert!(!qm::qml_plugins_ready(&mut FakeFs::new(&[]), &dirs), "нет ни одного");
+    assert!(
+        !qm::qml_plugins_ready(&mut FakeFs::new(&[]), &dirs),
+        "нет ни одного"
+    );
     assert!(
         !qm::qml_plugins_ready(&mut FakeFs::new(&[&material]), &dirs),
         "только Qcm.Material — страница «Обои» не построится"
@@ -178,7 +195,10 @@ fn plugins_ready_needs_both() {
         !qm::qml_plugins_ready(&mut FakeFs::new(&[&control]), &dirs),
         "только waywallen.control"
     );
-    assert!(qm::qml_plugins_ready(&mut FakeFs::new(&[&material, &control]), &dirs));
+    assert!(qm::qml_plugins_ready(
+        &mut FakeFs::new(&[&material, &control]),
+        &dirs
+    ));
 }
 
 #[test]
@@ -192,7 +212,10 @@ fn pochinka_split_install_now_ready() {
         format!("{HOME}/.local/share/rexon/qml_modules/Qcm/Material/libqml_materialplugin.so");
     let control =
         "/usr/lib/rexon/qml_modules/waywallen/control/libwaywallen-controlplugin.so".to_string();
-    assert!(qm::qml_plugins_ready(&mut FakeFs::new(&[&material, &control]), &dirs));
+    assert!(qm::qml_plugins_ready(
+        &mut FakeFs::new(&[&material, &control]),
+        &dirs
+    ));
     assert_eq!(
         qm::import_dirs(&mut FakeFs::new(&[&material, &control]), &dirs),
         vec![
@@ -242,8 +265,7 @@ fn pochinka_rust_lib_candidates_independent_of_material() {
     // Qcm.Material was found. No Qcm.Material — the directory collapsed to ~/.local/share,
     // and the packaged /usr/lib/.../*.so was not checked AT ALL.
     let dirs = qm::module_dirs(None, HOME, "", &[]);
-    let packaged =
-        "/usr/lib/rexon/qml_modules/waywallen/control/librexon_qt_filter.so".to_string();
+    let packaged = "/usr/lib/rexon/qml_modules/waywallen/control/librexon_qt_filter.so".to_string();
     let mut fs = FakeFs::new(&[&packaged]);
     let got = qm::filter_lib_candidates(REPO, &dirs);
     assert_eq!(qm::pick_existing(&mut fs, &got), Some(packaged));
@@ -254,8 +276,14 @@ fn filter_candidates_order_matches_original_head() {
     // The original: release → debug → module directory(ies).
     let dirs = qm::module_dirs(None, HOME, "", &[]);
     let got = qm::filter_lib_candidates(REPO, &dirs);
-    assert_eq!(got[0], format!("{REPO}/rust/target/release/librexon_qt_filter.so"));
-    assert_eq!(got[1], format!("{REPO}/rust/target/debug/librexon_qt_filter.so"));
+    assert_eq!(
+        got[0],
+        format!("{REPO}/rust/target/release/librexon_qt_filter.so")
+    );
+    assert_eq!(
+        got[1],
+        format!("{REPO}/rust/target/debug/librexon_qt_filter.so")
+    );
     assert_eq!(
         got[2],
         format!("{HOME}/.local/share/rexon/qml_modules/waywallen/control/librexon_qt_filter.so")
@@ -270,7 +298,10 @@ fn pick_existing_takes_first_match() {
         "/есть/второй".to_string(),
     ];
     let mut fs = FakeFs::new(&["/есть/первый", "/есть/второй"]);
-    assert_eq!(qm::pick_existing(&mut fs, &cands), Some("/есть/первый".to_string()));
+    assert_eq!(
+        qm::pick_existing(&mut fs, &cands),
+        Some("/есть/первый".to_string())
+    );
     assert_eq!(qm::pick_existing(&mut FakeFs::new(&[]), &cands), None);
 }
 
@@ -344,7 +375,10 @@ fn ui_version_from_upstream_tag() {
 fn net_cache_matches_original() {
     // The original host.py: os.path.expanduser("~/.cache/rexon/qml_net"),
     // 200 * 1024 * 1024.
-    assert_eq!(qm::net_cache_dir(None, HOME), format!("{HOME}/.cache/rexon/qml_net"));
+    assert_eq!(
+        qm::net_cache_dir(None, HOME),
+        format!("{HOME}/.cache/rexon/qml_net")
+    );
     assert_eq!(qm::NET_CACHE_MAX_BYTES, 200 * 1024 * 1024);
 }
 
@@ -368,7 +402,10 @@ fn pochinka_net_cache_respects_xdg() {
 
 #[test]
 fn plugin_names_match_original() {
-    assert_eq!(qm::QCM_MATERIAL_REL, "Qcm/Material/libqml_materialplugin.so");
+    assert_eq!(
+        qm::QCM_MATERIAL_REL,
+        "Qcm/Material/libqml_materialplugin.so"
+    );
     assert_eq!(
         qm::WAYWALLEN_CONTROL_REL,
         "waywallen/control/libwaywallen-controlplugin.so"
@@ -403,7 +440,10 @@ impl qm::ModuleFs for VersionedFs {
         self.files.iter().any(|(p, _)| p == path)
     }
     fn plugin_qt_version(&mut self, path: &str) -> Option<(u32, u32)> {
-        self.files.iter().find(|(p, _)| p == path).and_then(|(_, v)| *v)
+        self.files
+            .iter()
+            .find(|(p, _)| p == path)
+            .and_then(|(_, v)| *v)
     }
     fn running_qt_version(&mut self) -> Option<(u32, u32)> {
         self.running
@@ -479,7 +519,10 @@ impl qm::ModuleFs for StampedFs {
         self.0.iter().any(|(p, _)| p == path)
     }
     fn read_text(&mut self, path: &str) -> Option<String> {
-        self.0.iter().find(|(p, _)| p == path).and_then(|(_, t)| t.clone())
+        self.0
+            .iter()
+            .find(|(p, _)| p == path)
+            .and_then(|(_, t)| t.clone())
     }
 }
 
@@ -492,7 +535,10 @@ fn module_dir(dir: &str, stamp: Option<&str>) -> Vec<(String, Option<String>)> {
         (qm::plugin_path(dir, qm::WAYWALLEN_CONTROL_REL), None),
     ];
     if let Some(s) = stamp {
-        files.push((qm::plugin_path(dir, qm::CONTROL_STAMP_REL), Some(format!("{s}\n"))));
+        files.push((
+            qm::plugin_path(dir, qm::CONTROL_STAMP_REL),
+            Some(format!("{s}\n")),
+        ));
     }
     files
 }
@@ -509,20 +555,24 @@ fn user_and_sys() -> (Vec<String>, String, String) {
 fn control_stamp_is_sha256_of_both_protos_as_the_build_script_writes_it() {
     let stamp = qm::control_proto_stamp();
     assert_eq!(stamp.len(), 64);
-    assert!(stamp.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
+    assert!(stamp
+        .bytes()
+        .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()));
 
     // The module build script writes the same sum into the same file: the same two
     // files in the same order. If they diverge, any built module will silently
     // become "outdated".
     let script = include_str!("../../../tools/build_qml_control.sh");
-    assert!(script.contains(
-        "cat \"$WORK/proto/control.proto\" \"$WORK/proto/filter.proto\" | sha256sum"
-    ));
+    assert!(script
+        .contains("cat \"$WORK/proto/control.proto\" \"$WORK/proto/filter.proto\" | sha256sum"));
     let name = qm::CONTROL_STAMP_REL.rsplit('/').next().unwrap();
     assert!(script.contains(&format!("\"$DEST/{}\"", qm::CONTROL_STAMP_REL)));
     // A package without a stamp is not built.
     let pkgbuild = include_str!("../../../scripts/package-build");
-    assert!(pkgbuild.contains(&format!(" {} ", qm::CONTROL_STAMP_REL)), "{name}");
+    assert!(
+        pkgbuild.contains(&format!(" {} ", qm::CONTROL_STAMP_REL)),
+        "{name}"
+    );
     assert!(pkgbuild.contains("[[ -s $qmod/$b ]]"), "{name}");
 }
 
@@ -530,8 +580,17 @@ fn control_stamp_is_sha256_of_both_protos_as_the_build_script_writes_it() {
 fn fresh_user_and_fresh_package_keep_user_first() {
     let (dirs, user, sys) = user_and_sys();
     let fresh = qm::control_proto_stamp();
-    let mut fs = StampedFs([module_dir(&user, Some(fresh)), module_dir(&sys, Some(fresh))].concat());
-    assert_eq!(qm::import_dirs(&mut fs, &dirs), vec![user.clone(), sys.clone()]);
+    let mut fs = StampedFs(
+        [
+            module_dir(&user, Some(fresh)),
+            module_dir(&sys, Some(fresh)),
+        ]
+        .concat(),
+    );
+    assert_eq!(
+        qm::import_dirs(&mut fs, &dirs),
+        vec![user.clone(), sys.clone()]
+    );
     assert!(qm::stale_control_dirs(&mut fs, &dirs).is_empty());
     assert_eq!(qm::control_build(&mut fs, &user), qm::ControlBuild::Fresh);
 }
@@ -540,9 +599,21 @@ fn fresh_user_and_fresh_package_keep_user_first() {
 fn stale_user_build_does_not_shadow_fresh_package() {
     let (dirs, user, sys) = user_and_sys();
     let fresh = qm::control_proto_stamp();
-    let mut fs = StampedFs([module_dir(&user, Some(OLD_STAMP)), module_dir(&sys, Some(fresh))].concat());
+    let mut fs = StampedFs(
+        [
+            module_dir(&user, Some(OLD_STAMP)),
+            module_dir(&sys, Some(fresh)),
+        ]
+        .concat(),
+    );
     assert_eq!(qm::import_dirs(&mut fs, &dirs), vec![sys.clone()]);
-    assert_eq!(qm::usable_dirs(&mut fs, &dirs).iter().filter(|d| **d == user).count(), 0);
+    assert_eq!(
+        qm::usable_dirs(&mut fs, &dirs)
+            .iter()
+            .filter(|d| **d == user)
+            .count(),
+        0
+    );
     assert!(qm::qml_plugins_ready(&mut fs, &dirs));
     assert_eq!(
         qm::stale_control_dirs(&mut fs, &dirs),
@@ -551,7 +622,9 @@ fn stale_user_build_does_not_shadow_fresh_package() {
     assert_eq!(qm::fresh_control_dir(&mut fs, &dirs), Some(sys.clone()));
     // Rust builds next to an outdated module are not taken either.
     let usable = qm::usable_dirs(&mut fs, &dirs);
-    assert!(!qm::filter_lib_candidates("", &usable).iter().any(|p| p.starts_with(&user)));
+    assert!(!qm::filter_lib_candidates("", &usable)
+        .iter()
+        .any(|p| p.starts_with(&user)));
 }
 
 #[test]
@@ -586,17 +659,26 @@ fn unmarked_build_yields_only_to_a_fresh_one() {
     // Both without a stamp (a home build and an old-style package) — the order
     // is as before, nobody is discarded.
     let mut fs = StampedFs([module_dir(&user, None), module_dir(&sys, None)].concat());
-    assert_eq!(qm::import_dirs(&mut fs, &dirs), vec![user.clone(), sys.clone()]);
+    assert_eq!(
+        qm::import_dirs(&mut fs, &dirs),
+        vec![user.clone(), sys.clone()]
+    );
 
     // Without a stamp next to an outdated one, no fresh one — nobody is discarded either.
     let mut fs = StampedFs([module_dir(&user, None), module_dir(&sys, Some(OLD_STAMP))].concat());
-    assert_eq!(qm::import_dirs(&mut fs, &dirs), vec![user.clone(), sys.clone()]);
+    assert_eq!(
+        qm::import_dirs(&mut fs, &dirs),
+        vec![user.clone(), sys.clone()]
+    );
 
     // An empty stamp file is the same as no stamp; the raw output of sha256sum
     // and upper-case letters read as fresh.
     let stamp_path = qm::plugin_path(&sys, qm::CONTROL_STAMP_REL);
     let ctl = qm::plugin_path(&sys, qm::WAYWALLEN_CONTROL_REL);
-    let mut fs = StampedFs(vec![(ctl.clone(), None), (stamp_path.clone(), Some(" \n".into()))]);
+    let mut fs = StampedFs(vec![
+        (ctl.clone(), None),
+        (stamp_path.clone(), Some(" \n".into())),
+    ]);
     assert_eq!(qm::control_build(&mut fs, &sys), qm::ControlBuild::Unmarked);
     let raw = format!("{}  -\n", fresh.to_uppercase());
     let mut fs = StampedFs(vec![(ctl, None), (stamp_path.clone(), Some(raw))]);
@@ -615,9 +697,15 @@ fn stale_dir_with_the_only_material_is_demoted_not_dropped() {
     let fresh = qm::control_proto_stamp();
     let mut files = module_dir(&user, None);
     files.push((qm::plugin_path(&sys, qm::WAYWALLEN_CONTROL_REL), None));
-    files.push((qm::plugin_path(&sys, qm::CONTROL_STAMP_REL), Some(fresh.into())));
+    files.push((
+        qm::plugin_path(&sys, qm::CONTROL_STAMP_REL),
+        Some(fresh.into()),
+    ));
     let mut fs = StampedFs(files);
-    assert_eq!(qm::import_dirs(&mut fs, &dirs), vec![sys.clone(), user.clone()]);
+    assert_eq!(
+        qm::import_dirs(&mut fs, &dirs),
+        vec![sys.clone(), user.clone()]
+    );
     assert!(qm::qml_plugins_ready(&mut fs, &dirs));
     let usable = qm::usable_dirs(&mut fs, &dirs);
     assert_eq!(
@@ -643,10 +731,16 @@ impl qm::ModuleFs for QExtraFs {
         self.files.iter().any(|(p, _)| p == path)
     }
     fn read_text(&mut self, path: &str) -> Option<String> {
-        self.files.iter().find(|(p, _)| p == path).and_then(|(_, t)| t.clone())
+        self.files
+            .iter()
+            .find(|(p, _)| p == path)
+            .and_then(|(_, t)| t.clone())
     }
     fn plugin_qt_version(&mut self, path: &str) -> Option<(u32, u32)> {
-        self.plugin_qt.iter().find(|(p, _)| p == path).map(|(_, v)| *v)
+        self.plugin_qt
+            .iter()
+            .find(|(p, _)| p == path)
+            .map(|(_, v)| *v)
     }
     fn running_qt_version(&mut self) -> Option<(u32, u32)> {
         self.running
@@ -657,13 +751,20 @@ impl qm::ModuleFs for QExtraFs {
 fn qextra_dir(dir: &str, stamp: Option<&str>) -> Vec<(String, Option<String>)> {
     let mut files = vec![(qm::plugin_path(dir, qm::QEXTRA_PLUGIN_REL), None)];
     if let Some(s) = stamp {
-        files.push((qm::plugin_path(dir, qm::QEXTRA_QT_STAMP_REL), Some(s.to_string())));
+        files.push((
+            qm::plugin_path(dir, qm::QEXTRA_QT_STAMP_REL),
+            Some(s.to_string()),
+        ));
     }
     files
 }
 
 fn qextra_fs(files: Vec<(String, Option<String>)>) -> QExtraFs {
-    QExtraFs { files, plugin_qt: Vec::new(), running: Some((6, 12)) }
+    QExtraFs {
+        files,
+        plugin_qt: Vec::new(),
+        running: Some((6, 12)),
+    }
 }
 
 #[test]
@@ -700,7 +801,10 @@ fn scene_graph_rhi_by_platform_and_backend() {
     assert!(qm::scene_graph_uses_rhi(Some("xcb"), Some("rhi")));
     // Without RHI: benches and goldens under offscreen, the software graph on request.
     assert!(!qm::scene_graph_uses_rhi(Some("offscreen"), None));
-    assert!(!qm::scene_graph_uses_rhi(Some("offscreen:size=1280x720"), None));
+    assert!(!qm::scene_graph_uses_rhi(
+        Some("offscreen:size=1280x720"),
+        None
+    ));
     assert!(!qm::scene_graph_uses_rhi(Some("minimal"), None));
     assert!(!qm::scene_graph_uses_rhi(Some("vnc:port=5900"), None));
     assert!(!qm::scene_graph_uses_rhi(Some("linuxfb"), None));
@@ -724,11 +828,17 @@ fn qpa_platform_argument_overrides_variable() {
     );
     // The switch overrides the variable; two hyphens are the same switch.
     assert_eq!(
-        qm::requested_qpa_platform(&[bin, "--section=wallpaper_engine", "-platform", "offscreen"], None),
+        qm::requested_qpa_platform(
+            &[bin, "--section=wallpaper_engine", "-platform", "offscreen"],
+            None
+        ),
         Some("offscreen".to_owned())
     );
     assert_eq!(
-        qm::requested_qpa_platform(&[bin, "--platform", "offscreen:size=1280x720"], Some("wayland")),
+        qm::requested_qpa_platform(
+            &[bin, "--platform", "offscreen:size=1280x720"],
+            Some("wayland")
+        ),
         Some("offscreen:size=1280x720".to_owned())
     );
     assert_eq!(
@@ -745,8 +855,14 @@ fn qpa_platform_argument_overrides_variable() {
         Some("xcb".to_owned())
     );
     // The zeroth argument does not count as a switch, the joined form is not a Qt switch.
-    assert_eq!(qm::requested_qpa_platform(&["-platform", "offscreen"], None), None);
-    assert_eq!(qm::requested_qpa_platform(&[bin, "-platform=offscreen"], None), None);
+    assert_eq!(
+        qm::requested_qpa_platform(&["-platform", "offscreen"], None),
+        None
+    );
+    assert_eq!(
+        qm::requested_qpa_platform(&[bin, "-platform=offscreen"], None),
+        None
+    );
     // Together with the RHI flag: a `-platform offscreen` launch without the variable.
     let asked = qm::requested_qpa_platform(&[bin, "-platform", "offscreen"], None);
     assert!(!qm::scene_graph_uses_rhi(asked.as_deref(), None));
@@ -759,10 +875,22 @@ fn qextra_real_needs_plugin_stamp_and_rhi() {
     // Everything matched: the plugin, a stamp of the same minor version, RHI.
     let mut fs = qextra_fs(qextra_dir(&user, Some("6.12.0\n")));
     let choice = qm::choose_qextra(&mut fs, &dirs, true);
-    assert_eq!(choice, qm::QExtraChoice::Real { dir: user.clone(), qt: (6, 12) });
+    assert_eq!(
+        choice,
+        qm::QExtraChoice::Real {
+            dir: user.clone(),
+            qt: (6, 12)
+        }
+    );
     let line = qm::qextra_choice_line(&choice);
-    assert!(line.contains("настоящий плагин") && line.contains("Qt 6.12"), "{line}");
-    assert!(line.contains(&format!("{user}/QExtra/libqextraplugin.so")), "{line}");
+    assert!(
+        line.contains("настоящий плагин") && line.contains("Qt 6.12"),
+        "{line}"
+    );
+    assert!(
+        line.contains(&format!("{user}/QExtra/libqextraplugin.so")),
+        "{line}"
+    );
 
     // The same directory, but the scene graph is software — the substitute.
     let choice = qm::choose_qextra(&mut fs, &dirs, false);
@@ -793,7 +921,10 @@ fn qextra_with_bad_or_missing_stamp_falls_back() {
         })
     );
     let line = qm::qextra_choice_line(&choice);
-    assert!(line.contains("Qt 6.11") && line.contains("Qt 6.12") && line.contains(&path), "{line}");
+    assert!(
+        line.contains("Qt 6.11") && line.contains("Qt 6.12") && line.contains(&path),
+        "{line}"
+    );
 
     // No stamp; the stamp is garbage. Unlike Qcm.Material, an unknown
     // version here is a refusal: there is a substitute.
@@ -836,7 +967,10 @@ fn qextra_bad_build_does_not_hide_a_good_one_further() {
     let mut fs = qextra_fs(files);
     assert_eq!(
         qm::choose_qextra(&mut fs, &dirs, true),
-        qm::QExtraChoice::Real { dir: sys.clone(), qt: (6, 12) }
+        qm::QExtraChoice::Real {
+            dir: sys.clone(),
+            qt: (6, 12)
+        }
     );
     // Both are usable — the user directory comes first.
     let mut files = qextra_dir(&user, Some("6.12.0"));
@@ -844,7 +978,10 @@ fn qextra_bad_build_does_not_hide_a_good_one_further() {
     let mut fs = qextra_fs(files);
     assert_eq!(
         qm::choose_qextra(&mut fs, &dirs, true),
-        qm::QExtraChoice::Real { dir: user, qt: (6, 12) }
+        qm::QExtraChoice::Real {
+            dir: user,
+            qt: (6, 12)
+        }
     );
 }
 
@@ -863,7 +1000,10 @@ fn qextra_is_not_taken_from_a_dir_with_stale_control() {
     ));
     let mut fs = qextra_fs(files);
     // The user directory stayed in use — it went to the tail behind the fresh one.
-    assert_eq!(qm::import_dirs(&mut fs, &dirs), vec![sys.clone(), user.clone()]);
+    assert_eq!(
+        qm::import_dirs(&mut fs, &dirs),
+        vec![sys.clone(), user.clone()]
+    );
     assert_eq!(
         qm::choose_qextra(&mut fs, &dirs, true),
         qm::QExtraChoice::Shim(qm::QExtraFallback::NoPlugin)
@@ -890,15 +1030,30 @@ fn run_material_script(prepared_font: Option<&str>) -> (bool, Option<String>, St
         let ok = Command::new("git")
             .arg("-C")
             .arg(&work)
-            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
             .args(args)
             .output()
             .unwrap();
-        assert!(ok.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&ok.stderr));
+        assert!(
+            ok.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&ok.stderr)
+        );
         String::from_utf8(ok.stdout).unwrap()
     };
     let font = work.join("assets/MaterialSymbolsRounded.test.woff2");
-    std::fs::write(&font, "version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 1\n").unwrap();
+    std::fs::write(
+        &font,
+        "version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 1\n",
+    )
+    .unwrap();
     git(&["init", "-q"]);
     git(&["add", "."]);
     git(&["commit", "-q", "-m", "pin"]);
@@ -925,8 +1080,15 @@ fn run_material_script(prepared_font: Option<&str>) -> (bool, Option<String>, St
             w = work.display()
         ),
     );
-    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/build_qml_material.sh");
-    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
+    let script = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tools/build_qml_material.sh"
+    );
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
     let out = Command::new("bash")
         .arg(script)
         .arg(&dest)
@@ -935,9 +1097,15 @@ fn run_material_script(prepared_font: Option<&str>) -> (bool, Option<String>, St
         .env("QML_MATERIAL_PIN", &pin)
         .output()
         .unwrap();
-    let built = std::fs::read_to_string(dest.join("Qcm/Material/assets/MaterialSymbolsRounded.test.woff2")).ok();
+    let built =
+        std::fs::read_to_string(dest.join("Qcm/Material/assets/MaterialSymbolsRounded.test.woff2"))
+            .ok();
     let _ = std::fs::remove_dir_all(&root);
-    let log = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    let log = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
     (out.status.success(), built, log)
 }
 
@@ -949,15 +1117,28 @@ fn run_material_script(prepared_font: Option<&str>) -> (bool, Option<String>, St
 fn material_script_keeps_prepared_fonts_offline() {
     let (ok, built, log) = run_material_script(Some("REAL-FONT"));
     assert!(ok, "сборка без сети с готовыми шрифтами проходит:\n{log}");
-    assert_eq!(built.as_deref(), Some("REAL-FONT"), "в модуль уходит шрифт, а не указатель");
+    assert_eq!(
+        built.as_deref(),
+        Some("REAL-FONT"),
+        "в модуль уходит шрифт, а не указатель"
+    );
 }
 
 #[test]
 fn material_script_fails_instead_of_shipping_lfs_pointers() {
     let (ok, built, log) = run_material_script(None);
-    assert!(!ok, "указатель вместо шрифта и нет сети — сборка проваливается:\n{log}");
-    assert!(log.contains("указатель git-lfs"), "провал — на проверке шрифтов, а не где-то ещё:\n{log}");
-    assert!(built.is_none(), "модуль с указателями не собирается: {built:?}");
+    assert!(
+        !ok,
+        "указатель вместо шрифта и нет сети — сборка проваливается:\n{log}"
+    );
+    assert!(
+        log.contains("указатель git-lfs"),
+        "провал — на проверке шрифтов, а не где-то ещё:\n{log}"
+    );
+    assert!(
+        built.is_none(),
+        "модуль с указателями не собирается: {built:?}"
+    );
 }
 
 // ============================================================================
@@ -975,7 +1156,10 @@ impl qm::ModuleFs for PkgFs {
         self.files.iter().any(|(p, _)| p == path)
     }
     fn read_text(&mut self, path: &str) -> Option<String> {
-        self.files.iter().find(|(p, _)| p == path).and_then(|(_, t)| t.clone())
+        self.files
+            .iter()
+            .find(|(p, _)| p == path)
+            .and_then(|(_, t)| t.clone())
     }
     fn plugin_qt_version(&mut self, path: &str) -> Option<(u32, u32)> {
         self.qt.iter().find(|(p, _)| p == path).map(|(_, v)| *v)
@@ -992,14 +1176,21 @@ fn full_dir(fs: &mut PkgFs, dir: &str, pin: &str, qt: (u32, u32)) {
         (qm::QCM_MATERIAL_REL, None),
         (qm::QCM_MATERIAL_PIN_REL, Some(format!("{pin}\n"))),
         (qm::WAYWALLEN_CONTROL_REL, None),
-        (qm::CONTROL_STAMP_REL, Some(qm::control_proto_stamp().to_string())),
+        (
+            qm::CONTROL_STAMP_REL,
+            Some(qm::control_proto_stamp().to_string()),
+        ),
         (qm::QEXTRA_PLUGIN_REL, None),
         (qm::QEXTRA_PIN_REL, Some(format!("{pin}\n"))),
         (qm::QEXTRA_QT_STAMP_REL, Some(qt_text)),
     ] {
         fs.files.push((qm::plugin_path(dir, rel), text));
     }
-    for rel in [qm::QCM_MATERIAL_REL, qm::WAYWALLEN_CONTROL_REL, qm::QEXTRA_PLUGIN_REL] {
+    for rel in [
+        qm::QCM_MATERIAL_REL,
+        qm::WAYWALLEN_CONTROL_REL,
+        qm::QEXTRA_PLUGIN_REL,
+    ] {
         fs.qt.push((qm::plugin_path(dir, rel), qt));
     }
 }
@@ -1018,7 +1209,10 @@ fn user_modules_first_only_in_dev_tree_without_package_flag() {
     // $XDG_DATA_HOME and ~/.local/share — both are user ones, without repeats.
     assert_eq!(
         qm::user_module_dirs(Some("/data/xdg"), HOME),
-        vec!["/data/xdg/rexon/qml_modules".to_string(), format!("{HOME}/.local/share/rexon/qml_modules")]
+        vec![
+            "/data/xdg/rexon/qml_modules".to_string(),
+            format!("{HOME}/.local/share/rexon/qml_modules")
+        ]
     );
     assert_eq!(qm::user_module_dirs(None, HOME).len(), 1);
 }
@@ -1026,12 +1220,19 @@ fn user_modules_first_only_in_dev_tree_without_package_flag() {
 #[test]
 fn package_copy_wins_over_same_user_build() {
     let (dirs, user_dirs, user, sys) = layout();
-    let mut fs = PkgFs { files: vec![], qt: vec![] };
+    let mut fs = PkgFs {
+        files: vec![],
+        qt: vec![],
+    };
     full_dir(&mut fs, &user, "aaaa", (6, 12));
     full_dir(&mut fs, &sys, "aaaa", (6, 12));
     let order = qm::order_module_dirs(&mut fs, &dirs, &user_dirs, false);
     assert_eq!(order.dirs.first(), Some(&sys));
-    assert!(!order.dirs.contains(&user), "пользовательский каталог не нужен: {:?}", order.dirs);
+    assert!(
+        !order.dirs.contains(&user),
+        "пользовательский каталог не нужен: {:?}",
+        order.dirs
+    );
     assert_eq!(order.notes.len(), 1);
     assert_eq!(order.notes[0].used, qm::UserCopyUse::Skipped);
     assert!(order.notes[0].diffs.is_empty());
@@ -1049,7 +1250,10 @@ fn package_copy_wins_over_same_user_build() {
 #[test]
 fn dev_tree_keeps_user_build_first() {
     let (dirs, user_dirs, user, sys) = layout();
-    let mut fs = PkgFs { files: vec![], qt: vec![] };
+    let mut fs = PkgFs {
+        files: vec![],
+        qt: vec![],
+    };
     full_dir(&mut fs, &user, "aaaa", (6, 12));
     full_dir(&mut fs, &sys, "aaaa", (6, 12));
     let order = qm::order_module_dirs(&mut fs, &dirs, &user_dirs, true);
@@ -1061,7 +1265,10 @@ fn dev_tree_keeps_user_build_first() {
 #[test]
 fn user_build_used_when_package_has_no_copy() {
     let (dirs, user_dirs, user, _sys) = layout();
-    let mut fs = PkgFs { files: vec![], qt: vec![] };
+    let mut fs = PkgFs {
+        files: vec![],
+        qt: vec![],
+    };
     full_dir(&mut fs, &user, "aaaa", (6, 12));
     let order = qm::order_module_dirs(&mut fs, &dirs, &user_dirs, false);
     assert!(order.dirs.contains(&user));
@@ -1073,7 +1280,10 @@ fn user_build_used_when_package_has_no_copy() {
 #[test]
 fn outdated_user_build_is_skipped_and_named_in_log() {
     let (dirs, user_dirs, user, sys) = layout();
-    let mut fs = PkgFs { files: vec![], qt: vec![] };
+    let mut fs = PkgFs {
+        files: vec![],
+        qt: vec![],
+    };
     full_dir(&mut fs, &user, "old0", (6, 11));
     full_dir(&mut fs, &sys, "new1", (6, 12));
     let order = qm::order_module_dirs(&mut fs, &dirs, &user_dirs, false);
@@ -1088,7 +1298,10 @@ fn outdated_user_build_is_skipped_and_named_in_log() {
     assert!(has("waywallen.control", "Qt сборки") && !has("waywallen.control", "протокол"));
     let (warn, line) = qm::user_copy_note_line(note).unwrap();
     assert!(warn);
-    assert!(line.contains("устарела") && line.contains("old0") && line.contains("new1"), "{line}");
+    assert!(
+        line.contains("устарела") && line.contains("old0") && line.contains("new1"),
+        "{line}"
+    );
 
     // The same in the source tree: our own build is taken, but the difference is named.
     let order = qm::order_module_dirs(&mut fs, &dirs, &user_dirs, true);
@@ -1101,13 +1314,20 @@ fn outdated_user_build_is_skipped_and_named_in_log() {
 fn user_only_module_kept_behind_package() {
     // The package has no QExtra, the user has it — the directory stays, but behind.
     let (dirs, user_dirs, user, sys) = layout();
-    let mut fs = PkgFs { files: vec![], qt: vec![] };
+    let mut fs = PkgFs {
+        files: vec![],
+        qt: vec![],
+    };
     full_dir(&mut fs, &user, "aaaa", (6, 12));
     full_dir(&mut fs, &sys, "aaaa", (6, 12));
-    fs.files.retain(|(p, _)| !p.starts_with(&format!("{sys}/QExtra/")));
+    fs.files
+        .retain(|(p, _)| !p.starts_with(&format!("{sys}/QExtra/")));
     let order = qm::order_module_dirs(&mut fs, &dirs, &user_dirs, false);
     let pos = |d: &str| order.dirs.iter().position(|x| x == d).unwrap();
     assert!(pos(&sys) < pos(&user));
-    assert_eq!(order.notes[0].used, qm::UserCopyUse::OnlyHere(vec!["QExtra"]));
+    assert_eq!(
+        order.notes[0].used,
+        qm::UserCopyUse::OnlyHere(vec!["QExtra"])
+    );
     assert_eq!(qm::import_dirs(&mut fs, &order.dirs).first(), Some(&sys));
 }

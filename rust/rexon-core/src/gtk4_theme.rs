@@ -80,7 +80,10 @@ pub enum ThemeGtk4 {
     /// There is something to put in place: the theme's `gtk-4.0` directory and the
     /// names in it — `*.css` stylesheets and directories (`assets`, `icons`);
     /// `true` — a directory.
-    Files { dir: String, names: Vec<(String, bool)> },
+    Files {
+        dir: String,
+        names: Vec<(String, bool)>,
+    },
 }
 
 impl ThemeGtk4 {
@@ -105,7 +108,11 @@ pub struct Facts {
 
 /// Name of the backup of `name` with number `n` (1 — without a number).
 fn backup_name(name: &str, n: usize) -> String {
-    if n <= 1 { format!("{name}{BACKUP_SUFFIX}") } else { format!("{name}{BACKUP_SUFFIX}-{n}") }
+    if n <= 1 {
+        format!("{name}{BACKUP_SUFFIX}")
+    } else {
+        format!("{name}{BACKUP_SUFFIX}-{n}")
+    }
 }
 
 /// Backup number, if `entry` is a backup of `name`.
@@ -125,7 +132,9 @@ fn is_backup(entry: &str) -> bool {
 /// Whether a link leads into some theme's `gtk-4.0`: `…/themes/<theme>/gtk-4.0/…`
 /// or `…/.themes/<theme>/gtk-4.0/…`.
 pub fn is_theme_link_target(target: &str) -> bool {
-    let Some(at) = target.find("/gtk-4.0/") else { return false };
+    let Some(at) = target.find("/gtk-4.0/") else {
+        return false;
+    };
     let theme_dir = std::path::Path::new(&target[..at]);
     theme_dir
         .parent()
@@ -158,9 +167,18 @@ pub fn steps(facts: &Facts) -> Vec<Step> {
         }
     }
     let entry = |name: &str| facts.entries.iter().find(|e| e.name == name);
-    if let ThemeGtk4::Files { dir: theme_dir, names } = &facts.theme {
+    if let ThemeGtk4::Files {
+        dir: theme_dir,
+        names,
+    } = &facts.theme
+    {
         if !names.is_empty() {
-            out.insert(0, Step::File(ExtStep::MakeDirs { path: dir.to_string() }));
+            out.insert(
+                0,
+                Step::File(ExtStep::MakeDirs {
+                    path: dir.to_string(),
+                }),
+            );
         }
         for (name, _) in names {
             match entry(name).map(|e| e.kind) {
@@ -172,14 +190,26 @@ pub fn steps(facts: &Facts) -> Vec<Step> {
                         .unwrap_or_default();
                     let (src, dest) = (at(name), at(&free));
                     if is_dir {
-                        out.push(Step::File(ExtStep::CopyTree { src: src.clone(), dest }));
-                        out.push(Step::File(ExtStep::RemoveTree { path: src, safe: false, ignore_errors: false }));
+                        out.push(Step::File(ExtStep::CopyTree {
+                            src: src.clone(),
+                            dest,
+                        }));
+                        out.push(Step::File(ExtStep::RemoveTree {
+                            path: src,
+                            safe: false,
+                            ignore_errors: false,
+                        }));
                     } else {
-                        out.push(Step::File(ExtStep::CopyFile { src: src.clone(), dest }));
+                        out.push(Step::File(ExtStep::CopyFile {
+                            src: src.clone(),
+                            dest,
+                        }));
                         out.push(Step::File(ExtStep::RemoveFile { path: src }));
                     }
                 }
-                Some(EntryKind::Dangling) => out.push(Step::File(ExtStep::RemoveFile { path: at(name) })),
+                Some(EntryKind::Dangling) => {
+                    out.push(Step::File(ExtStep::RemoveFile { path: at(name) }))
+                }
                 Some(EntryKind::ThemeLink) | None => {}
             }
             out.push(Step::File(ExtStep::Symlink {
@@ -192,7 +222,9 @@ pub fn steps(facts: &Facts) -> Vec<Step> {
     // from the latest backup.
     let mut restored: Vec<&str> = Vec::new();
     for e in &facts.entries {
-        let Some(base) = e.name.find(BACKUP_SUFFIX).map(|i| &e.name[..i]) else { continue };
+        let Some(base) = e.name.find(BACKUP_SUFFIX).map(|i| &e.name[..i]) else {
+            continue;
+        };
         if restored.contains(&base) || wanted.iter().any(|(n, _)| n == base) {
             continue;
         }
@@ -210,10 +242,20 @@ pub fn steps(facts: &Facts) -> Vec<Step> {
         restored.push(base);
         let (src, dest) = (at(&latest.name), at(base));
         if latest.kind == EntryKind::Dir {
-            out.push(Step::File(ExtStep::CopyTree { src: src.clone(), dest }));
-            out.push(Step::File(ExtStep::RemoveTree { path: src, safe: false, ignore_errors: false }));
+            out.push(Step::File(ExtStep::CopyTree {
+                src: src.clone(),
+                dest,
+            }));
+            out.push(Step::File(ExtStep::RemoveTree {
+                path: src,
+                safe: false,
+                ignore_errors: false,
+            }));
         } else {
-            out.push(Step::File(ExtStep::CopyFile { src: src.clone(), dest }));
+            out.push(Step::File(ExtStep::CopyFile {
+                src: src.clone(),
+                dest,
+            }));
             out.push(Step::File(ExtStep::RemoveFile { path: src }));
         }
     }
@@ -269,9 +311,13 @@ pub fn theme_gtk4(
     if is_builtin(theme) {
         return ThemeGtk4::Builtin;
     }
-    let Some(theme_dir) = theme_dir else { return ThemeGtk4::Missing };
+    let Some(theme_dir) = theme_dir else {
+        return ThemeGtk4::Missing;
+    };
     let dir = format!("{}/gtk-4.0", theme_dir.trim_end_matches('/'));
-    let Some(all) = list(&dir) else { return ThemeGtk4::Missing };
+    let Some(all) = list(&dir) else {
+        return ThemeGtk4::Missing;
+    };
     if !all.iter().any(|(n, d)| n == "gtk.css" && !d) {
         return ThemeGtk4::Missing;
     }
@@ -380,12 +426,16 @@ fn list_live(dir: &str) -> Option<Vec<(String, bool)>> {
 /// The GTK 4 version of a theme on this machine.
 pub fn theme_gtk4_live(theme: &str, home: &str) -> ThemeGtk4 {
     let dir = theme_dir_live(theme, home);
-    theme_gtk4(theme, dir.as_deref(), &list_live, &|p| std::fs::read_to_string(p).ok())
+    theme_gtk4(theme, dir.as_deref(), &list_live, &|p| {
+        std::fs::read_to_string(p).ok()
+    })
 }
 
 /// What is in directory `dir` (`~/.config/gtk-4.0`), apart from `settings.ini`.
 pub fn entries_live(dir: &str) -> Vec<Entry> {
-    let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
     let mut out: Vec<Entry> = rd
         .flatten()
         .filter_map(|e| {
@@ -394,9 +444,15 @@ pub fn entries_live(dir: &str) -> Vec<Entry> {
                 return None;
             }
             let path = e.path();
-            let link = std::fs::symlink_metadata(&path).ok()?.file_type().is_symlink();
+            let link = std::fs::symlink_metadata(&path)
+                .ok()?
+                .file_type()
+                .is_symlink();
             let kind = if link {
-                let target = std::fs::read_link(&path).ok()?.to_string_lossy().into_owned();
+                let target = std::fs::read_link(&path)
+                    .ok()?
+                    .to_string_lossy()
+                    .into_owned();
                 if is_theme_link_target(&target) {
                     EntryKind::ThemeLink
                 } else if !path.exists() {
@@ -433,7 +489,10 @@ pub fn set_enabled_live(on: bool) -> std::io::Result<()> {
 
 /// Gather [`Facts`] for theme `theme`.
 pub fn facts_live(theme: &str, home: &str, xdg_config_home: Option<&str>) -> Facts {
-    let config_dir = format!("{}/gtk-4.0", crate::utils::config_home(xdg_config_home, home));
+    let config_dir = format!(
+        "{}/gtk-4.0",
+        crate::utils::config_home(xdg_config_home, home)
+    );
     Facts {
         entries: entries_live(&config_dir),
         theme: theme_gtk4_live(theme, home),
@@ -449,7 +508,10 @@ mod tests {
     const DIR: &str = "/h/.config/gtk-4.0";
 
     fn e(name: &str, kind: EntryKind) -> Entry {
-        Entry { name: name.into(), kind }
+        Entry {
+            name: name.into(),
+            kind,
+        }
     }
 
     fn files(names: &[(&str, bool)]) -> ThemeGtk4 {
@@ -460,7 +522,12 @@ mod tests {
     }
 
     fn facts(entries: Vec<Entry>, theme: ThemeGtk4) -> Facts {
-        Facts { config_dir: DIR.into(), entries, theme, enabled: true }
+        Facts {
+            config_dir: DIR.into(),
+            entries,
+            theme,
+            enabled: true,
+        }
     }
 
     fn file(s: ExtStep) -> Step {
@@ -475,12 +542,21 @@ mod tests {
     }
 
     fn rm(name: &str) -> Step {
-        file(ExtStep::RemoveFile { path: format!("{DIR}/{name}") })
+        file(ExtStep::RemoveFile {
+            path: format!("{DIR}/{name}"),
+        })
     }
 
     #[test]
     fn links_every_style_and_directory_of_the_theme() {
-        let got = steps(&facts(vec![], files(&[("assets", true), ("gtk-dark.css", false), ("gtk.css", false)])));
+        let got = steps(&facts(
+            vec![],
+            files(&[
+                ("assets", true),
+                ("gtk-dark.css", false),
+                ("gtk.css", false),
+            ]),
+        ));
         assert_eq!(
             got,
             vec![
@@ -495,7 +571,11 @@ mod tests {
     #[test]
     fn own_file_goes_to_backup_and_theme_link_is_replaced_without_one() {
         let got = steps(&facts(
-            vec![e("gtk.css", EntryKind::File), e("assets", EntryKind::ThemeLink), e("colors.css", EntryKind::File)],
+            vec![
+                e("gtk.css", EntryKind::File),
+                e("assets", EntryKind::ThemeLink),
+                e("colors.css", EntryKind::File),
+            ],
             files(&[("assets", true), ("gtk.css", false)]),
         ));
         assert_eq!(
@@ -504,7 +584,10 @@ mod tests {
                 file(ExtStep::MakeDirs { path: DIR.into() }),
                 rm("assets"),
                 link("assets"),
-                file(ExtStep::CopyFile { src: format!("{DIR}/gtk.css"), dest: format!("{DIR}/gtk.css.rexon-backup") }),
+                file(ExtStep::CopyFile {
+                    src: format!("{DIR}/gtk.css"),
+                    dest: format!("{DIR}/gtk.css.rexon-backup")
+                }),
                 rm("gtk.css"),
                 link("gtk.css"),
             ],
@@ -527,8 +610,15 @@ mod tests {
             vec![
                 file(ExtStep::MakeDirs { path: DIR.into() }),
                 rm("gtk.css"),
-                file(ExtStep::CopyTree { src: format!("{DIR}/assets"), dest: format!("{DIR}/assets.rexon-backup-2") }),
-                file(ExtStep::RemoveTree { path: format!("{DIR}/assets"), safe: false, ignore_errors: false }),
+                file(ExtStep::CopyTree {
+                    src: format!("{DIR}/assets"),
+                    dest: format!("{DIR}/assets.rexon-backup-2")
+                }),
+                file(ExtStep::RemoveTree {
+                    path: format!("{DIR}/assets"),
+                    safe: false,
+                    ignore_errors: false
+                }),
                 link("assets"),
                 link("gtk.css"),
             ]
@@ -590,10 +680,16 @@ mod tests {
 
     #[test]
     fn own_files_without_backup_stay_and_switch_off_touches_nothing() {
-        let own = vec![e("gtk.css", EntryKind::File), e("assets", EntryKind::ThemeLink)];
+        let own = vec![
+            e("gtk.css", EntryKind::File),
+            e("assets", EntryKind::ThemeLink),
+        ];
         // A theme without gtk-4.0: remove the previous theme's link, keep the person's
         // own gtk.css.
-        assert_eq!(steps(&facts(own.clone(), ThemeGtk4::Missing)), vec![rm("assets")]);
+        assert_eq!(
+            steps(&facts(own.clone(), ThemeGtk4::Missing)),
+            vec![rm("assets")]
+        );
         let mut off = facts(own, files(&[("gtk.css", false)]));
         off.enabled = false;
         assert!(steps(&off).is_empty());
@@ -601,9 +697,15 @@ mod tests {
 
     #[test]
     fn theme_link_targets() {
-        assert!(is_theme_link_target("/usr/share/themes/Orchis/gtk-4.0/gtk.css"));
-        assert!(is_theme_link_target("/home/u/.themes/Fluent-Dark/gtk-4.0/assets"));
-        assert!(is_theme_link_target("/home/u/.local/share/themes/Colloid/gtk-4.0/gtk-dark.css"));
+        assert!(is_theme_link_target(
+            "/usr/share/themes/Orchis/gtk-4.0/gtk.css"
+        ));
+        assert!(is_theme_link_target(
+            "/home/u/.themes/Fluent-Dark/gtk-4.0/assets"
+        ));
+        assert!(is_theme_link_target(
+            "/home/u/.local/share/themes/Colloid/gtk-4.0/gtk-dark.css"
+        ));
         assert!(!is_theme_link_target("/home/u/css/gtk-4.0/gtk.css"));
         assert!(!is_theme_link_target("/home/u/my.css"));
     }
@@ -611,16 +713,35 @@ mod tests {
     #[test]
     fn theme_version_kinds() {
         let list = |entries: Vec<(&'static str, bool)>| {
-            move |_: &str| Some(entries.iter().map(|(n, d)| (n.to_string(), *d)).collect::<Vec<_>>())
+            move |_: &str| {
+                Some(
+                    entries
+                        .iter()
+                        .map(|(n, d)| (n.to_string(), *d))
+                        .collect::<Vec<_>>(),
+                )
+            }
         };
         let none = |_: &str| None::<Vec<(String, bool)>>;
-        let read = |_: &str| Some("@import url(\"resource:///org/gnome/theme/gtk.css\");".to_string());
+        let read =
+            |_: &str| Some("@import url(\"resource:///org/gnome/theme/gtk.css\");".to_string());
         let plain = |_: &str| Some("window {}".to_string());
-        assert_eq!(theme_gtk4("Adwaita-dark", Some("/t"), &none, &plain), ThemeGtk4::Builtin);
-        assert_eq!(theme_gtk4("Arc", Some("/t/Arc"), &none, &plain), ThemeGtk4::Missing);
+        assert_eq!(
+            theme_gtk4("Adwaita-dark", Some("/t"), &none, &plain),
+            ThemeGtk4::Builtin
+        );
+        assert_eq!(
+            theme_gtk4("Arc", Some("/t/Arc"), &none, &plain),
+            ThemeGtk4::Missing
+        );
         assert_eq!(theme_gtk4("Arc", None, &none, &plain), ThemeGtk4::Missing);
         assert_eq!(
-            theme_gtk4("WhiteSur", Some("/t/W"), &list(vec![("gtk.css", false), ("gtk.gresource", false)]), &read),
+            theme_gtk4(
+                "WhiteSur",
+                Some("/t/W"),
+                &list(vec![("gtk.css", false), ("gtk.gresource", false)]),
+                &read
+            ),
             ThemeGtk4::Packed
         );
         assert_eq!(
@@ -638,7 +759,11 @@ mod tests {
             ),
             ThemeGtk4::Files {
                 dir: "/t/adw-gtk3/gtk-4.0".into(),
-                names: vec![("assets".into(), true), ("gtk.css".into(), false), ("libadwaita.css".into(), false)],
+                names: vec![
+                    ("assets".into(), true),
+                    ("gtk.css".into(), false),
+                    ("libadwaita.css".into(), false)
+                ],
             }
         );
     }
@@ -648,7 +773,9 @@ mod tests {
         let t = toggle("Arc", &ThemeGtk4::Missing, true, true);
         assert!(!t.enabled && !t.checked && t.visible);
         assert!(t.note.contains("Arc") && t.note.contains("light or dark"));
-        assert!(!toggle("Arc", &ThemeGtk4::Missing, true, false).note.contains("light or dark"));
+        assert!(!toggle("Arc", &ThemeGtk4::Missing, true, false)
+            .note
+            .contains("light or dark"));
         let t = toggle("Orchis", &files(&[("gtk.css", false)]), true, false);
         assert!(t.enabled && t.checked);
         assert!(!toggle("Orchis", &files(&[("gtk.css", false)]), false, false).checked);
@@ -667,7 +794,14 @@ mod tests {
         };
         let mut base = Vec::new();
         extend_press(&mut base, "Orchis", "gnome", &f);
-        assert_eq!(base, vec![ini("Orchis"), file(ExtStep::MakeDirs { path: DIR.into() }), link("gtk.css")]);
+        assert_eq!(
+            base,
+            vec![
+                ini("Orchis"),
+                file(ExtStep::MakeDirs { path: DIR.into() }),
+                link("gtk.css")
+            ]
+        );
         let mut base = vec![ini("Orchis")];
         extend_press(&mut base, "Orchis", "kde", &f);
         assert_eq!(base.iter().filter(|s| **s == ini("Orchis")).count(), 1);
@@ -695,7 +829,12 @@ mod tests {
         let cfg_s = cfg.to_string_lossy().into_owned();
         let read = |p: &str| fs::read_to_string(p).ok();
         let run_with = |gtk4: ThemeGtk4| {
-            let f = Facts { config_dir: cfg_s.clone(), entries: entries_live(&cfg_s), theme: gtk4, enabled: true };
+            let f = Facts {
+                config_dir: cfg_s.clone(),
+                entries: entries_live(&cfg_s),
+                theme: gtk4,
+                enabled: true,
+            };
             let no_run = |_: &[String], _: Option<u64>| crate::utils::RunReport::default();
             let ctx = Ctx {
                 install: true,
@@ -709,14 +848,32 @@ mod tests {
             };
             exec(&steps(&f), &mut Vec::new(), &ctx).expect("план исполнился");
         };
-        run_with(theme_gtk4("Orchis", Some(&theme.to_string_lossy()), &list_live, &read));
+        run_with(theme_gtk4(
+            "Orchis",
+            Some(&theme.to_string_lossy()),
+            &list_live,
+            &read,
+        ));
         assert_eq!(fs::read_to_string(cfg.join("gtk.css")).unwrap(), "orchis");
-        assert!(fs::symlink_metadata(cfg.join("gtk.css")).unwrap().file_type().is_symlink());
+        assert!(fs::symlink_metadata(cfg.join("gtk.css"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
         assert!(cfg.join("assets").is_dir());
-        assert_eq!(fs::read_to_string(cfg.join("gtk.css.rexon-backup")).unwrap(), "mine");
-        assert!(entries_live(&cfg_s).iter().any(|e| e.name == "gtk.css" && e.kind == EntryKind::ThemeLink));
+        assert_eq!(
+            fs::read_to_string(cfg.join("gtk.css.rexon-backup")).unwrap(),
+            "mine"
+        );
+        assert!(entries_live(&cfg_s)
+            .iter()
+            .any(|e| e.name == "gtk.css" && e.kind == EntryKind::ThemeLink));
         // Re-applying the same theme does not multiply backups.
-        run_with(theme_gtk4("Orchis", Some(&theme.to_string_lossy()), &list_live, &read));
+        run_with(theme_gtk4(
+            "Orchis",
+            Some(&theme.to_string_lossy()),
+            &list_live,
+            &read,
+        ));
         assert!(!cfg.join("gtk.css.rexon-backup-2").exists());
         run_with(ThemeGtk4::Builtin);
         let left: Vec<String> = entries_live(&cfg_s).into_iter().map(|e| e.name).collect();

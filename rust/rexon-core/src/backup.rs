@@ -43,8 +43,8 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-use crate::system_plan::Cmd;
 use crate::i18n::{ntr, tr, trf};
+use crate::system_plan::Cmd;
 
 /// Suffix of the staging copy in a transactional restore (`dest + _STAGE_SUFFIX`).
 pub const STAGE_SUFFIX: &str = ".rexon-new";
@@ -85,7 +85,10 @@ pub const FULL_CONFIGS: &[&str] = &[
 /// (Plasma 6 keeps them as `.desktop` files next to it). The section's
 /// tooltip has always promised them; before 25.11.2026 a manual copy took only
 /// [`PANEL_CONFIGS`], so the shortcuts were silently missing from it.
-pub const PANEL_SHORTCUT_CONFIGS: &[&str] = &["~/.config/kglobalshortcutsrc", "~/.local/share/kglobalaccel"];
+pub const PANEL_SHORTCUT_CONFIGS: &[&str] = &[
+    "~/.config/kglobalshortcutsrc",
+    "~/.local/share/kglobalaccel",
+];
 
 /// The backup name: `f"{de_name}_{timestamp}"` (`create_backup`).
 pub fn backup_name(de_name: &str, timestamp: &str) -> String {
@@ -103,11 +106,7 @@ pub fn expand_tilde(paths: &[&str], home: &str) -> Vec<String> {
 /// [`crate::utils::expand_user`]), and the other `~` are expanded to
 /// `home` as before. Without the variable the result matches
 /// [`expand_tilde`] byte for byte.
-pub fn expand_tilde_xdg(
-    paths: &[&str],
-    home: &str,
-    xdg_config_home: Option<&str>,
-) -> Vec<String> {
+pub fn expand_tilde_xdg(paths: &[&str], home: &str, xdg_config_home: Option<&str>) -> Vec<String> {
     paths
         .iter()
         .map(|p| {
@@ -280,10 +279,7 @@ fn copy_file_like(src: &Path, dst: &Path) -> io::Result<()> {
         return Ok(());
     }
     fs::copy(src, dst)?;
-    if let (Ok(modified), Ok(f)) = (
-        md.modified(),
-        fs::OpenOptions::new().write(true).open(dst),
-    ) {
+    if let (Ok(modified), Ok(f)) = (md.modified(), fs::OpenOptions::new().write(true).open(dst)) {
         let mut t = fs::FileTimes::new().set_modified(modified);
         if let Ok(accessed) = md.accessed() {
             t = t.set_accessed(accessed);
@@ -338,8 +334,11 @@ pub fn transactional_restore(items: &[(String, String)]) -> RestoreOutcome {
         let stage_p = Path::new(&stage);
         let staged_one = (|| -> io::Result<()> {
             let parent = Path::new(dest).parent().unwrap_or(Path::new(""));
-            let parent =
-                if parent.as_os_str().is_empty() { Path::new(".") } else { parent };
+            let parent = if parent.as_os_str().is_empty() {
+                Path::new(".")
+            } else {
+                parent
+            };
             fs::create_dir_all(parent)?;
             // Remove staging left from a previous failed attempt.
             remove_path(stage_p);
@@ -483,11 +482,7 @@ fn basename(path: &str) -> &str {
 
 /// The DE snapshot layout (`create_backup`): where each config goes.
 /// Returns `(src, dest)`; the name in the snapshot keeps the path structure.
-pub fn snapshot_items(
-    paths: &[String],
-    backup_path: &str,
-    home: &str,
-) -> Vec<(String, String)> {
+pub fn snapshot_items(paths: &[String], backup_path: &str, home: &str) -> Vec<(String, String)> {
     paths
         .iter()
         .map(|p| (p.clone(), join(backup_path, &safe_config_name(p, home))))
@@ -598,8 +593,11 @@ pub fn msg_snapshot_not_found(timestamp: &str) -> String {
     // The timestamp goes at the end, not in the middle of the phrase: an
     // unparsed timestamp stays as is, and "Copy from no-such not found"
     // would read as broken Russian.
-    // TRANSLATORS: %1 is the date and time the copy was made.
-    trf("Copy not found: %1", &[&crate::qt_settings::pretty_backup_ts(timestamp)])
+    trf(
+        // TRANSLATORS: %1 is the date and time the copy was made.
+        "Copy not found: %1",
+        &[&crate::qt_settings::pretty_backup_ts(timestamp)],
+    )
 }
 
 /// `restore_panel`: the snapshot directory has disappeared from disk.
@@ -1178,7 +1176,13 @@ impl ShellOps for LiveShellOps {
                 ) else {
                     return false;
                 };
-                is_session_shell(&exe.to_string_lossy(), meta.uid(), &environ, my_uid, &my_session)
+                is_session_shell(
+                    &exe.to_string_lossy(),
+                    meta.uid(),
+                    &environ,
+                    my_uid,
+                    &my_session,
+                )
             })
             .collect()
     }
@@ -1277,17 +1281,28 @@ pub const XFCE_PANEL_PROFILES: &str = "xfce4-panel-profiles";
 /// The XFCE panel copy file (`data_home` is `$XDG_DATA_HOME` or
 /// `~/.local/share`).
 pub fn xfce_panel_copy_path(data_home: &str) -> String {
-    format!("{}/rexon/backups/xfce4-panel.tar.bz2", data_home.trim_end_matches('/'))
+    format!(
+        "{}/rexon/backups/xfce4-panel.tar.bz2",
+        data_home.trim_end_matches('/')
+    )
 }
 
 /// The command that takes a copy.
 pub fn xfce_panel_save_argv(path: &str) -> Vec<String> {
-    vec![XFCE_PANEL_PROFILES.to_string(), "save".to_string(), path.to_string()]
+    vec![
+        XFCE_PANEL_PROFILES.to_string(),
+        "save".to_string(),
+        path.to_string(),
+    ]
 }
 
 /// The command that restores from a copy.
 pub fn xfce_panel_load_argv(path: &str) -> Vec<String> {
-    vec![XFCE_PANEL_PROFILES.to_string(), "load".to_string(), path.to_string()]
+    vec![
+        XFCE_PANEL_PROFILES.to_string(),
+        "load".to_string(),
+        path.to_string(),
+    ]
 }
 
 // ============================================================================
@@ -1313,7 +1328,10 @@ pub enum PanelPart {
     /// Root keys of a dconf branch whose names start with one of the prefixes
     /// (on restore they are written over, the other keys of the branch are
     /// not touched).
-    DconfKeys { dir: &'static str, prefixes: &'static [&'static str] },
+    DconfKeys {
+        dir: &'static str,
+        prefixes: &'static [&'static str],
+    },
     /// A file or directory relative to HOME (`.config/lxqt/panel.conf`).
     Home(String),
     /// A file or directory relative to the config home (`$XDG_CONFIG_HOME`
@@ -1324,7 +1342,10 @@ pub enum PanelPart {
     /// `~/.local/share`) without its `exclude` subpaths: they are not taken,
     /// and on restore the person's current ones stay as they are (Rexon's own
     /// wallpaper plugin and shell extension are managed apart).
-    DataTree { path: &'static str, exclude: &'static [&'static str] },
+    DataTree {
+        path: &'static str,
+        exclude: &'static [&'static str],
+    },
     /// The MATE panel branch `/org/mate/panel/`, put back with the panel's
     /// own procedure ([`mate_panel_load`]).
     MatePanel,
@@ -1339,12 +1360,18 @@ pub enum PanelPart {
     /// over D-Bus ([`kde_shortcuts_restore`]).
     KdeShortcuts,
     /// Directories in `parent` (relative to HOME) whose names start with `prefix`.
-    HomeMatching { parent: &'static str, prefix: &'static str },
+    HomeMatching {
+        parent: &'static str,
+        prefix: &'static str,
+    },
     /// A whole Deepin DConfig resource: all writable keys of its schema
     /// (`/usr/share/dsg/configs/<appid>/<resource>.json`) through
     /// `dde-dconfig`. A key with the default value is reset on restore rather
     /// than written.
-    DdeDconfig { appid: &'static str, resource: &'static str },
+    DdeDconfig {
+        appid: &'static str,
+        resource: &'static str,
+    },
     /// An inventory of GNOME Shell extensions ([`SavedGnomeExt`]): uuid,
     /// whether enabled, user or system. The settings are restored by the dconf
     /// branches next to it, and missing extensions are delivered separately
@@ -1419,8 +1446,11 @@ pub const DDE_SHELL_DCONFIG_APPID: &str = "org.deepin.dde.shell";
 
 /// The dde-shell dock resources: the dock itself (size, position, hiding,
 /// plugins), the notification area and the task bar (pinned programs).
-pub const DDE_DOCK_RESOURCES: &[&str] =
-    &["org.deepin.ds.dock", "org.deepin.ds.dock.tray", "org.deepin.ds.dock.taskmanager"];
+pub const DDE_DOCK_RESOURCES: &[&str] = &[
+    "org.deepin.ds.dock",
+    "org.deepin.ds.dock.tray",
+    "org.deepin.ds.dock.taskmanager",
+];
 
 /// The DConfig application of the Deepin tray plugins.
 pub const DDE_TRAY_LOADER_APPID: &str = "org.deepin.dde.tray-loader";
@@ -1481,13 +1511,19 @@ pub fn panel_copy_spec(de: &str, probe: &PanelProbe) -> Option<PanelCopySpec> {
                 PanelPart::Config("plasma-localerc"),
                 PanelPart::Config("lattedockrc"),
                 PanelPart::Config("latte"),
-                PanelPart::DataTree { path: "plasma", exclude: PLASMA_DATA_KEEP },
+                PanelPart::DataTree {
+                    path: "plasma",
+                    exclude: PLASMA_DATA_KEEP,
+                },
             ],
             // Global shortcuts and the person's own command shortcuts (Plasma 6
             // keeps them as `.desktop` files); `khotkeysrc` is Plasma 5's.
             shortcuts: vec![
                 PanelPart::KdeShortcuts,
-                PanelPart::DataTree { path: "kglobalaccel", exclude: &[] },
+                PanelPart::DataTree {
+                    path: "kglobalaccel",
+                    exclude: &[],
+                },
                 PanelPart::Config("khotkeysrc"),
             ],
             reload: vec![PanelReload::PlasmaShell],
@@ -1513,13 +1549,18 @@ pub fn panel_copy_spec(de: &str, probe: &PanelProbe) -> Option<PanelCopySpec> {
         // (launchers, plugin settings) in `~/.config/xfce4/panel`; the panel is
         // restarted to read them (`xfce4-panel -r`). No xfce4-panel-profiles
         // needed: the channel is put back through `xfconf-query`.
-        "xfce" if (probe.have)("xfce4-panel") && (probe.have)("xfconf-query") => Some(PanelCopySpec {
-            parts: vec![PanelPart::XfconfChannel("xfce4-panel"), PanelPart::Config("xfce4/panel")],
-            // xfsettingsd and xfwm4 follow their channel themselves.
-            shortcuts: vec![PanelPart::XfconfChannel("xfce4-keyboard-shortcuts")],
-            reload: vec![PanelReload::Run(&["xfce4-panel", "-r"])],
-            ..Default::default()
-        }),
+        "xfce" if (probe.have)("xfce4-panel") && (probe.have)("xfconf-query") => {
+            Some(PanelCopySpec {
+                parts: vec![
+                    PanelPart::XfconfChannel("xfce4-panel"),
+                    PanelPart::Config("xfce4/panel"),
+                ],
+                // xfsettingsd and xfwm4 follow their channel themselves.
+                shortcuts: vec![PanelPart::XfconfChannel("xfce4-keyboard-shortcuts")],
+                reload: vec![PanelReload::Run(&["xfce4-panel", "-r"])],
+                ..Default::default()
+            })
+        }
         // Budgie: everything about the panels is the
         // `com.solus-project.budgie-panel` branch (panels, applet `instance/`,
         // their settings). budgie-panel does not rebuild existing panels from
@@ -1592,7 +1633,12 @@ pub fn panel_copy_spec(de: &str, probe: &PanelProbe) -> Option<PanelCopySpec> {
                 PanelPart::DconfDir("/io/elementary/desktop/wm/keybindings/"),
                 PanelPart::DconfDir(GNOME_MEDIA_KEYS_DIR),
             ];
-            Some(PanelCopySpec { parts, shortcuts, reload: vec![PanelReload::Live], ..Default::default() })
+            Some(PanelCopySpec {
+                parts,
+                shortcuts,
+                reload: vec![PanelReload::Live],
+                ..Default::default()
+            })
         }
         // Wayfire: the wf-panel panel and the wf-background background (wf-shell)
         // are one file, `~/.config/wf-shell.ini`; wf-shell watches it itself
@@ -1610,10 +1656,15 @@ pub fn panel_copy_spec(de: &str, probe: &PanelProbe) -> Option<PanelCopySpec> {
         "cosmic" if (probe.have)("cosmic-panel") => Some(PanelCopySpec {
             // The pinned programs of the dock are the app list applet's own settings.
             parts: vec![
-                PanelPart::HomeMatching { parent: ".config/cosmic", prefix: "com.system76.CosmicPanel" },
+                PanelPart::HomeMatching {
+                    parent: ".config/cosmic",
+                    prefix: "com.system76.CosmicPanel",
+                },
                 PanelPart::Home(".config/cosmic/com.system76.CosmicAppList".to_string()),
             ],
-            shortcuts: vec![PanelPart::Home(".config/cosmic/com.system76.CosmicSettings.Shortcuts".to_string())],
+            shortcuts: vec![PanelPart::Home(
+                ".config/cosmic/com.system76.CosmicSettings.Shortcuts".to_string(),
+            )],
             reload: vec![PanelReload::Live],
             ..Default::default()
         }),
@@ -1658,7 +1709,13 @@ pub fn panel_copy_spec(de: &str, probe: &PanelProbe) -> Option<PanelCopySpec> {
                 reload.push(PanelReload::Live);
             }
             let needs_relogin = de == "river" && !shortcuts.is_empty();
-            Some(PanelCopySpec { parts, shortcuts, reload, needs_relogin, ..Default::default() })
+            Some(PanelCopySpec {
+                parts,
+                shortcuts,
+                reload,
+                needs_relogin,
+                ..Default::default()
+            })
         }
         // Deepin V23/V25: the dock is dde-shell, its settings are three DConfig
         // resources of the `org.deepin.dde.shell` application. The dock watches
@@ -1671,18 +1728,28 @@ pub fn panel_copy_spec(de: &str, probe: &PanelProbe) -> Option<PanelCopySpec> {
             if (probe.have)("dde-dconfig")
                 && (probe.have)("dde-shell")
                 && DDE_DOCK_RESOURCES.iter().all(|r| {
-                    (probe.system_exists)(&crate::dde::dconfig_schema_path(DDE_SHELL_DCONFIG_APPID, r))
+                    (probe.system_exists)(&crate::dde::dconfig_schema_path(
+                        DDE_SHELL_DCONFIG_APPID,
+                        r,
+                    ))
                 }) =>
         {
             let mut parts: Vec<PanelPart> = DDE_DOCK_RESOURCES
                 .iter()
-                .map(|r| PanelPart::DdeDconfig { appid: DDE_SHELL_DCONFIG_APPID, resource: r })
+                .map(|r| PanelPart::DdeDconfig {
+                    appid: DDE_SHELL_DCONFIG_APPID,
+                    resource: r,
+                })
                 .collect();
             // The tray plugins' own settings (seconds in the clock, the charge
             // limit, the shutdown menu), where this release has them.
             for r in DDE_TRAY_PLUGIN_RESOURCES {
-                if (probe.system_exists)(&crate::dde::dconfig_schema_path(DDE_TRAY_LOADER_APPID, r)) {
-                    parts.push(PanelPart::DdeDconfig { appid: DDE_TRAY_LOADER_APPID, resource: r });
+                if (probe.system_exists)(&crate::dde::dconfig_schema_path(DDE_TRAY_LOADER_APPID, r))
+                {
+                    parts.push(PanelPart::DdeDconfig {
+                        appid: DDE_TRAY_LOADER_APPID,
+                        resource: r,
+                    });
                 }
             }
             let mut reload = vec![PanelReload::RestartUserUnit(DDE_DOCK_UNIT)];
@@ -1742,9 +1809,18 @@ pub fn panel_copy_spec(de: &str, probe: &PanelProbe) -> Option<PanelCopySpec> {
                     ],
                 },
                 PanelPart::Home(".config/cinnamon/spices".to_string()),
-                PanelPart::DataTree { path: "cinnamon/applets", exclude: &[] },
-                PanelPart::DataTree { path: "cinnamon/desklets", exclude: &[] },
-                PanelPart::DataTree { path: "cinnamon/extensions", exclude: CINNAMON_EXT_KEEP },
+                PanelPart::DataTree {
+                    path: "cinnamon/applets",
+                    exclude: &[],
+                },
+                PanelPart::DataTree {
+                    path: "cinnamon/desklets",
+                    exclude: &[],
+                },
+                PanelPart::DataTree {
+                    path: "cinnamon/extensions",
+                    exclude: CINNAMON_EXT_KEEP,
+                },
             ],
             shortcuts: vec![PanelPart::DconfDir("/org/cinnamon/desktop/keybindings/")],
             reload: vec![PanelReload::Live],
@@ -1756,7 +1832,10 @@ pub fn panel_copy_spec(de: &str, probe: &PanelProbe) -> Option<PanelCopySpec> {
 
 /// The panel copy directory of desktop `de`.
 pub fn panel_copy_dir(data_home: &str, de: &str) -> String {
-    format!("{}/rexon/backups/panel-{de}", data_home.trim_end_matches('/'))
+    format!(
+        "{}/rexon/backups/panel-{de}",
+        data_home.trim_end_matches('/')
+    )
 }
 
 /// The hands of the panel copy: commands, files, processes. The live ones are [`LivePanelIo`].
@@ -1803,7 +1882,9 @@ fn sv(parts: &[&str]) -> Vec<String> {
 
 /// Whether a copy/manifest path is acceptable: relative, without `..`.
 fn safe_rel(p: &str) -> bool {
-    !p.is_empty() && !p.starts_with('/') && p.split('/').all(|c| !c.is_empty() && c != "." && c != "..")
+    !p.is_empty()
+        && !p.starts_with('/')
+        && p.split('/').all(|c| !c.is_empty() && c != "." && c != "..")
 }
 
 /// Root keys of a dconf dump (the `[/]` group) whose names start with one
@@ -1834,7 +1915,12 @@ pub fn dconf_root_keys(dump: &str, prefixes: &[&str]) -> String {
 }
 
 /// Take a panel copy by `spec` into `copy_dir` -> the copy path or the reason.
-pub fn panel_copy_save(io: &dyn PanelIo, spec: &PanelCopySpec, home: &str, copy_dir: &str) -> Result<String, String> {
+pub fn panel_copy_save(
+    io: &dyn PanelIo,
+    spec: &PanelCopySpec,
+    home: &str,
+    copy_dir: &str,
+) -> Result<String, String> {
     let home = home.trim_end_matches('/');
     let config = io.config_home(home);
     let data = io.data_home(home);
@@ -1849,7 +1935,9 @@ pub fn panel_copy_save(io: &dyn PanelIo, spec: &PanelCopySpec, home: &str, copy_
                     return Err(dump);
                 }
                 let (kind, text) = match part {
-                    PanelPart::DconfKeys { prefixes, .. } => ("dconf_keys", dconf_root_keys(&dump, prefixes)),
+                    PanelPart::DconfKeys { prefixes, .. } => {
+                        ("dconf_keys", dconf_root_keys(&dump, prefixes))
+                    }
                     _ => ("dconf_dir", dump),
                 };
                 let file = format!("dconf-{i}.ini");
@@ -1900,7 +1988,9 @@ pub fn panel_copy_save(io: &dyn PanelIo, spec: &PanelCopySpec, home: &str, copy_
                     if !io.write(&format!("{tmp}/{file}"), &xml) {
                         return Err(format!("{tmp}/{file}"));
                     }
-                    manifest.push(serde_json::json!({ "kind": "xfconf", "channel": channel, "file": file }));
+                    manifest.push(
+                        serde_json::json!({ "kind": "xfconf", "channel": channel, "file": file }),
+                    );
                 }
             }
             PanelPart::KdeShortcuts => {
@@ -1914,16 +2004,27 @@ pub fn panel_copy_save(io: &dyn PanelIo, spec: &PanelCopySpec, home: &str, copy_
             }
             PanelPart::DdeShortcuts => {
                 let body = dde_shortcuts_save(io, &config)?;
-                if !io.write(&format!("{tmp}/{DDE_SHORTCUTS_COPY_FILE}"), &body.to_string()) {
+                if !io.write(
+                    &format!("{tmp}/{DDE_SHORTCUTS_COPY_FILE}"),
+                    &body.to_string(),
+                ) {
                     return Err(format!("{tmp}/{DDE_SHORTCUTS_COPY_FILE}"));
                 }
-                manifest.push(serde_json::json!({ "kind": "dde_shortcuts", "file": DDE_SHORTCUTS_COPY_FILE }));
+                manifest.push(
+                    serde_json::json!({ "kind": "dde_shortcuts", "file": DDE_SHORTCUTS_COPY_FILE }),
+                );
             }
             PanelPart::HomeMatching { parent, prefix } => {
-                let names: Vec<String> =
-                    io.list_dir(&format!("{home}/{parent}")).into_iter().filter(|n| n.starts_with(prefix)).collect();
+                let names: Vec<String> = io
+                    .list_dir(&format!("{home}/{parent}"))
+                    .into_iter()
+                    .filter(|n| n.starts_with(prefix))
+                    .collect();
                 for n in &names {
-                    io.copy_tree(&format!("{home}/{parent}/{n}"), &format!("{tmp}/home/{parent}/{n}"))?;
+                    io.copy_tree(
+                        &format!("{home}/{parent}/{n}"),
+                        &format!("{tmp}/home/{parent}/{n}"),
+                    )?;
                 }
                 manifest.push(serde_json::json!({ "kind": "home_matching", "parent": parent, "prefix": prefix, "names": names }));
             }
@@ -1934,11 +2035,13 @@ pub fn panel_copy_save(io: &dyn PanelIo, spec: &PanelCopySpec, home: &str, copy_
                 };
                 let mut values = serde_json::Map::new();
                 for key in crate::dde::dconfig_schema_writable_keys(&schema) {
-                    let (ok, raw) = io.run(&crate::dde::dconfig_get_key_argv(appid, resource, &key));
+                    let (ok, raw) =
+                        io.run(&crate::dde::dconfig_get_key_argv(appid, resource, &key));
                     if !ok {
                         return Err(raw);
                     }
-                    let (_, default) = io.run(&crate::dde::dconfig_is_default_argv(appid, resource, &key));
+                    let (_, default) =
+                        io.run(&crate::dde::dconfig_is_default_argv(appid, resource, &key));
                     values.insert(
                         key,
                         serde_json::json!({
@@ -1948,7 +2051,8 @@ pub fn panel_copy_save(io: &dyn PanelIo, spec: &PanelCopySpec, home: &str, copy_
                     );
                 }
                 let file = format!("dde-{i}.json");
-                let body = serde_json::json!({ "appid": appid, "resource": resource, "values": values });
+                let body =
+                    serde_json::json!({ "appid": appid, "resource": resource, "values": values });
                 if !io.write(&format!("{tmp}/{file}"), &body.to_string()) {
                     return Err(format!("{tmp}/{file}"));
                 }
@@ -1960,11 +2064,16 @@ pub fn panel_copy_save(io: &dyn PanelIo, spec: &PanelCopySpec, home: &str, copy_
                 if !io.write(&format!("{tmp}/{GNOME_EXT_COPY_FILE}"), &body.to_string()) {
                     return Err(format!("{tmp}/{GNOME_EXT_COPY_FILE}"));
                 }
-                manifest.push(serde_json::json!({ "kind": "gnome_extensions", "file": GNOME_EXT_COPY_FILE }));
+                manifest.push(
+                    serde_json::json!({ "kind": "gnome_extensions", "file": GNOME_EXT_COPY_FILE }),
+                );
             }
         }
     }
-    if !io.write(&format!("{tmp}/manifest.json"), &serde_json::Value::Array(manifest).to_string()) {
+    if !io.write(
+        &format!("{tmp}/manifest.json"),
+        &serde_json::Value::Array(manifest).to_string(),
+    ) {
         return Err(format!("{tmp}/manifest.json"));
     }
     io.remove_tree(copy_dir)?;
@@ -1973,7 +2082,12 @@ pub fn panel_copy_save(io: &dyn PanelIo, spec: &PanelCopySpec, home: &str, copy_
 }
 
 /// Restore the panel from copy `copy_dir` and let the desktop reread it.
-pub fn panel_copy_restore(io: &dyn PanelIo, spec: &PanelCopySpec, home: &str, copy_dir: &str) -> Result<String, String> {
+pub fn panel_copy_restore(
+    io: &dyn PanelIo,
+    spec: &PanelCopySpec,
+    home: &str,
+    copy_dir: &str,
+) -> Result<String, String> {
     panel_copy_restore_in(io, spec, home, copy_dir, true).map(|_| copy_dir.to_string())
 }
 
@@ -1997,7 +2111,12 @@ pub fn panel_copy_restore_in(
         return Err(tr("There is no saved panel copy yet."));
     };
     let entries: Vec<serde_json::Value> = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-    let s = |v: &serde_json::Value, k: &str| v.get(k).and_then(serde_json::Value::as_str).unwrap_or("").to_string();
+    let s = |v: &serde_json::Value, k: &str| {
+        v.get(k)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
     let mut notes: Vec<String> = Vec::new();
     for e in &entries {
         match s(e, "kind").as_str() {
@@ -2008,7 +2127,9 @@ pub fn panel_copy_restore_in(
                 // A branch inside one taken as a whole is ours too: earlier GNOME
                 // copies took the branches of individual extensions.
                 let known = spec.all_parts().any(|p| match p {
-                    PanelPart::DconfDir(d) => *d == dir || (dir.starts_with(d) && d.ends_with('/') && !dir.contains("..")),
+                    PanelPart::DconfDir(d) => {
+                        *d == dir || (dir.starts_with(d) && d.ends_with('/') && !dir.contains(".."))
+                    }
                     PanelPart::DconfKeys { dir: d, .. } => *d == dir,
                     _ => false,
                 });
@@ -2044,11 +2165,18 @@ pub fn panel_copy_restore_in(
             }
             "config" => {
                 let rel = s(e, "path");
-                if !safe_rel(&rel) || !spec.all_parts().any(|p| matches!(p, PanelPart::Config(c) if *c == rel)) {
+                if !safe_rel(&rel)
+                    || !spec
+                        .all_parts()
+                        .any(|p| matches!(p, PanelPart::Config(c) if *c == rel))
+                {
                     continue;
                 }
                 io.remove_tree(&format!("{config}/{rel}"))?;
-                io.copy_tree(&format!("{copy_dir}/config/{rel}"), &format!("{config}/{rel}"))?;
+                io.copy_tree(
+                    &format!("{copy_dir}/config/{rel}"),
+                    &format!("{config}/{rel}"),
+                )?;
             }
             "data" => {
                 let rel = s(e, "path");
@@ -2060,11 +2188,20 @@ pub fn panel_copy_restore_in(
                 if !safe_rel(&rel) {
                     continue;
                 }
-                restore_tree_keeping(io, &format!("{copy_dir}/data/{rel}"), &format!("{data}/{rel}"), exclude)?;
+                restore_tree_keeping(
+                    io,
+                    &format!("{copy_dir}/data/{rel}"),
+                    &format!("{data}/{rel}"),
+                    exclude,
+                )?;
             }
             "xfconf" => {
                 let (channel, file) = (s(e, "channel"), s(e, "file"));
-                if !safe_rel(&file) || !spec.all_parts().any(|p| matches!(p, PanelPart::XfconfChannel(c) if *c == channel)) {
+                if !safe_rel(&file)
+                    || !spec
+                        .all_parts()
+                        .any(|p| matches!(p, PanelPart::XfconfChannel(c) if *c == channel))
+                {
                     continue;
                 }
                 let Some(xml) = io.read(&format!("{copy_dir}/{file}")) else {
@@ -2096,7 +2233,8 @@ pub fn panel_copy_restore_in(
                 let Some(text) = io.read(&format!("{copy_dir}/{file}")) else {
                     return Err(format!("{copy_dir}/{file}"));
                 };
-                let body: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+                let body: serde_json::Value =
+                    serde_json::from_str(&text).map_err(|e| e.to_string())?;
                 dde_shortcuts_restore(io, &config, &body, live)?;
             }
             "home_matching" => {
@@ -2104,16 +2242,30 @@ pub fn panel_copy_restore_in(
                 if !safe_rel(&parent) || prefix.is_empty() || prefix.contains('/') {
                     continue;
                 }
-                for n in io.list_dir(&format!("{home}/{parent}")).into_iter().filter(|n| n.starts_with(&prefix)) {
+                for n in io
+                    .list_dir(&format!("{home}/{parent}"))
+                    .into_iter()
+                    .filter(|n| n.starts_with(&prefix))
+                {
                     io.remove_tree(&format!("{home}/{parent}/{n}"))?;
                 }
                 let names: Vec<String> = e
                     .get("names")
                     .and_then(serde_json::Value::as_array)
-                    .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|v| v.as_str().map(str::to_string))
+                            .collect()
+                    })
                     .unwrap_or_default();
-                for n in names.iter().filter(|n| n.starts_with(&prefix) && safe_rel(n) && !n.contains('/')) {
-                    io.copy_tree(&format!("{copy_dir}/home/{parent}/{n}"), &format!("{home}/{parent}/{n}"))?;
+                for n in names
+                    .iter()
+                    .filter(|n| n.starts_with(&prefix) && safe_rel(n) && !n.contains('/'))
+                {
+                    io.copy_tree(
+                        &format!("{copy_dir}/home/{parent}/{n}"),
+                        &format!("{home}/{parent}/{n}"),
+                    )?;
                 }
             }
             "dde_dconfig" => {
@@ -2128,7 +2280,8 @@ pub fn panel_copy_restore_in(
                 let Some(text) = io.read(&format!("{copy_dir}/{file}")) else {
                     return Err(format!("{copy_dir}/{file}"));
                 };
-                let body: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+                let body: serde_json::Value =
+                    serde_json::from_str(&text).map_err(|e| e.to_string())?;
                 let Some(values) = body.get("values").and_then(serde_json::Value::as_object) else {
                     continue;
                 };
@@ -2136,11 +2289,12 @@ pub fn panel_copy_restore_in(
                     if !crate::dde::dconfig_key_ok(key) {
                         continue;
                     }
-                    let argv = if v.get("default").and_then(serde_json::Value::as_bool) == Some(true) {
-                        crate::dde::dconfig_reset_key_argv(&appid, &resource, key)
-                    } else {
-                        crate::dde::dconfig_set_key_argv(&appid, &resource, key, &s(v, "value"))
-                    };
+                    let argv =
+                        if v.get("default").and_then(serde_json::Value::as_bool) == Some(true) {
+                            crate::dde::dconfig_reset_key_argv(&appid, &resource, key)
+                        } else {
+                            crate::dde::dconfig_set_key_argv(&appid, &resource, key, &s(v, "value"))
+                        };
                     let (ok, out) = io.run(&argv);
                     if !ok {
                         return Err(out);
@@ -2165,7 +2319,11 @@ pub fn panel_copy_restore_in(
             PanelReload::Run(argv) => {
                 let (ok, out) = io.run(&sv(argv));
                 if !ok {
-                    crate::log_warn!("backup", "panel reread command {argv:?} failed: {}", out.trim());
+                    crate::log_warn!(
+                        "backup",
+                        "panel reread command {argv:?} failed: {}",
+                        out.trim()
+                    );
                 }
             }
             PanelReload::PlasmaShell => {
@@ -2193,7 +2351,13 @@ pub fn panel_copy_restore_in(
                 io.reload_signal(exe);
             }
             PanelReload::RestartUserUnit(unit) => {
-                io.run(&sv(&["systemctl", "--user", "--no-block", "try-restart", unit]));
+                io.run(&sv(&[
+                    "systemctl",
+                    "--user",
+                    "--no-block",
+                    "try-restart",
+                    unit,
+                ]));
             }
         }
     }
@@ -2207,10 +2371,19 @@ pub fn dconf_load_argv(dir: &str, file: &str) -> Vec<String> {
 
 /// Put folder `dest` back from `src`, keeping the person's current `keep`
 /// subpaths (relative to `dest`) as they are: they belong to someone else.
-fn restore_tree_keeping(io: &dyn PanelIo, src: &str, dest: &str, keep: &[&str]) -> Result<(), String> {
+fn restore_tree_keeping(
+    io: &dyn PanelIo,
+    src: &str,
+    dest: &str,
+    keep: &[&str],
+) -> Result<(), String> {
     let stash = format!("{dest}.rexon-keep");
     io.remove_tree(&stash)?;
-    let kept: Vec<&str> = keep.iter().copied().filter(|k| io.exists(&format!("{dest}/{k}"))).collect();
+    let kept: Vec<&str> = keep
+        .iter()
+        .copied()
+        .filter(|k| io.exists(&format!("{dest}/{k}")))
+        .collect();
     for k in &kept {
         io.copy_tree(&format!("{dest}/{k}"), &format!("{stash}/{k}"))?;
     }
@@ -2331,14 +2504,21 @@ pub fn kde_shortcuts_parse(text: &str) -> Vec<KdeShortcut> {
         if t.starts_with('[') && t.ends_with(']') {
             close(&mut out, start, &component_name);
             start = out.len();
-            component = t.rsplit('[').next().unwrap_or("").trim_end_matches(']').to_string();
+            component = t
+                .rsplit('[')
+                .next()
+                .unwrap_or("")
+                .trim_end_matches(']')
+                .to_string();
             component_name = component.clone();
             continue;
         }
         if t.is_empty() || t.starts_with('#') || component.is_empty() {
             continue;
         }
-        let Some((key, value)) = t.split_once('=') else { continue };
+        let Some((key, value)) = t.split_once('=') else {
+            continue;
+        };
         let key = key.trim();
         if key == "_k_friendly_name" {
             component_name = value.to_string();
@@ -2349,7 +2529,11 @@ pub fn kde_shortcuts_parse(text: &str) -> Vec<KdeShortcut> {
         let keys: Vec<String> = if active == "none" || active.is_empty() {
             Vec::new()
         } else {
-            active.split('\t').filter(|k| !k.is_empty() && *k != "none").map(str::to_string).collect()
+            active
+                .split('\t')
+                .filter(|k| !k.is_empty() && *k != "none")
+                .map(str::to_string)
+                .collect()
         };
         out.push(KdeShortcut {
             component: component.clone(),
@@ -2367,26 +2551,64 @@ pub fn kde_shortcuts_parse(text: &str) -> Vec<KdeShortcut> {
 /// use. A name missing here is not guessed: that action is left to the next
 /// login.
 const QT_KEYS: &[(&str, u32)] = &[
-    ("Esc", 0x0100_0000), ("Tab", 0x0100_0001), ("Backtab", 0x0100_0002), ("Backspace", 0x0100_0003),
-    ("Return", 0x0100_0004), ("Enter", 0x0100_0005), ("Ins", 0x0100_0006), ("Del", 0x0100_0007),
-    ("Pause", 0x0100_0008), ("Print", 0x0100_0009), ("SysReq", 0x0100_000a), ("Clear", 0x0100_000b),
-    ("Home", 0x0100_0010), ("End", 0x0100_0011), ("Left", 0x0100_0012), ("Up", 0x0100_0013),
-    ("Right", 0x0100_0014), ("Down", 0x0100_0015), ("PgUp", 0x0100_0016), ("PgDown", 0x0100_0017),
-    ("CapsLock", 0x0100_0024), ("NumLock", 0x0100_0025), ("ScrollLock", 0x0100_0026), ("Menu", 0x0100_0055),
+    ("Esc", 0x0100_0000),
+    ("Tab", 0x0100_0001),
+    ("Backtab", 0x0100_0002),
+    ("Backspace", 0x0100_0003),
+    ("Return", 0x0100_0004),
+    ("Enter", 0x0100_0005),
+    ("Ins", 0x0100_0006),
+    ("Del", 0x0100_0007),
+    ("Pause", 0x0100_0008),
+    ("Print", 0x0100_0009),
+    ("SysReq", 0x0100_000a),
+    ("Clear", 0x0100_000b),
+    ("Home", 0x0100_0010),
+    ("End", 0x0100_0011),
+    ("Left", 0x0100_0012),
+    ("Up", 0x0100_0013),
+    ("Right", 0x0100_0014),
+    ("Down", 0x0100_0015),
+    ("PgUp", 0x0100_0016),
+    ("PgDown", 0x0100_0017),
+    ("CapsLock", 0x0100_0024),
+    ("NumLock", 0x0100_0025),
+    ("ScrollLock", 0x0100_0026),
+    ("Menu", 0x0100_0055),
     ("Space", 0x20),
-    ("Back", 0x0100_0061), ("Forward", 0x0100_0062), ("Stop", 0x0100_0063), ("Refresh", 0x0100_0064),
-    ("Volume Down", 0x0100_0070), ("Volume Mute", 0x0100_0071), ("Volume Up", 0x0100_0072),
-    ("Media Play", 0x0100_0080), ("Media Stop", 0x0100_0081), ("Media Previous", 0x0100_0082),
-    ("Media Next", 0x0100_0083), ("Media Record", 0x0100_0084), ("Media Pause", 0x0100_0085),
+    ("Back", 0x0100_0061),
+    ("Forward", 0x0100_0062),
+    ("Stop", 0x0100_0063),
+    ("Refresh", 0x0100_0064),
+    ("Volume Down", 0x0100_0070),
+    ("Volume Mute", 0x0100_0071),
+    ("Volume Up", 0x0100_0072),
+    ("Media Play", 0x0100_0080),
+    ("Media Stop", 0x0100_0081),
+    ("Media Previous", 0x0100_0082),
+    ("Media Next", 0x0100_0083),
+    ("Media Record", 0x0100_0084),
+    ("Media Pause", 0x0100_0085),
     ("Toggle Media Play/Pause", 0x0100_0086),
-    ("Home Page", 0x0100_0090), ("Favorites", 0x0100_0091), ("Search", 0x0100_0092),
-    ("Launch Mail", 0x0100_00a0), ("Launch Media", 0x0100_00a1),
-    ("Monitor Brightness Up", 0x0100_00b2), ("Monitor Brightness Down", 0x0100_00b3),
-    ("Keyboard Light On/Off", 0x0100_00b4), ("Keyboard Brightness Up", 0x0100_00b5),
-    ("Keyboard Brightness Down", 0x0100_00b6), ("Power Off", 0x0100_00b7), ("Eject", 0x0100_00b9),
-    ("Screensaver", 0x0100_00ba), ("Calculator", 0x0100_00cb),
-    ("Hibernate", 0x0100_0108), ("Suspend", 0x0100_010c),
-    ("Touchpad Toggle", 0x0100_0110), ("Touchpad On", 0x0100_0111), ("Touchpad Off", 0x0100_0112),
+    ("Home Page", 0x0100_0090),
+    ("Favorites", 0x0100_0091),
+    ("Search", 0x0100_0092),
+    ("Launch Mail", 0x0100_00a0),
+    ("Launch Media", 0x0100_00a1),
+    ("Monitor Brightness Up", 0x0100_00b2),
+    ("Monitor Brightness Down", 0x0100_00b3),
+    ("Keyboard Light On/Off", 0x0100_00b4),
+    ("Keyboard Brightness Up", 0x0100_00b5),
+    ("Keyboard Brightness Down", 0x0100_00b6),
+    ("Power Off", 0x0100_00b7),
+    ("Eject", 0x0100_00b9),
+    ("Screensaver", 0x0100_00ba),
+    ("Calculator", 0x0100_00cb),
+    ("Hibernate", 0x0100_0108),
+    ("Suspend", 0x0100_010c),
+    ("Touchpad Toggle", 0x0100_0110),
+    ("Touchpad On", 0x0100_0111),
+    ("Touchpad Off", 0x0100_0112),
     ("Microphone Mute", 0x0100_0113),
 ];
 
@@ -2416,9 +2638,16 @@ fn qt_key_combination(text: &str) -> Option<u32> {
     }
     let code = if let Some((_, c)) = QT_KEYS.iter().find(|(n, _)| *n == key) {
         *c
-    } else if let Some(n) = key.strip_prefix('F').and_then(|n| n.parse::<u32>().ok()).filter(|n| (1..=35).contains(n)) {
+    } else if let Some(n) = key
+        .strip_prefix('F')
+        .and_then(|n| n.parse::<u32>().ok())
+        .filter(|n| (1..=35).contains(n))
+    {
         0x0100_0030 + n - 1
-    } else if let Some(n) = key.strip_prefix("Launch (").and_then(|r| r.strip_suffix(')')) {
+    } else if let Some(n) = key
+        .strip_prefix("Launch (")
+        .and_then(|r| r.strip_suffix(')'))
+    {
         let c = n.chars().next().filter(|_| n.chars().count() == 1)?;
         match c {
             '0'..='9' => 0x0100_00a2 + (c as u32 - '0' as u32),
@@ -2440,7 +2669,11 @@ fn qt_key_combination(text: &str) -> Option<u32> {
 /// ints KGlobalAccel takes; `None` if any part is unknown.
 pub fn qt_key_sequence(text: &str) -> Option<[u32; 4]> {
     let mut out = [0u32; 4];
-    let combos: Vec<&str> = if text.trim() == "," { vec![","] } else { text.split(", ").collect() };
+    let combos: Vec<&str> = if text.trim() == "," {
+        vec![","]
+    } else {
+        text.split(", ").collect()
+    };
     if combos.is_empty() || combos.len() > 4 {
         return None;
     }
@@ -2468,7 +2701,11 @@ pub fn kde_set_shortcut_argv(s: &KdeShortcut) -> Option<Vec<String>> {
         .map(|v| gvariant_str(v))
         .collect::<Vec<_>>()
         .join(", ");
-    let keys = if seqs.is_empty() { "@a(ai) []".to_string() } else { format!("[{}]", seqs.join(", ")) };
+    let keys = if seqs.is_empty() {
+        "@a(ai) []".to_string()
+    } else {
+        format!("[{}]", seqs.join(", "))
+    };
     Some(sv(&[
         "gdbus",
         "call",
@@ -2498,7 +2735,12 @@ pub fn msg_kde_shortcuts_next_login(n: usize) -> String {
 /// `live` (a Plasma session): the actions whose keys differ from the current
 /// file are handed to KWin first; what it does not take is counted for the
 /// note. The file is written in any case, so the next login reads the copy.
-pub fn kde_shortcuts_restore(io: &dyn PanelIo, config: &str, saved: &str, live: bool) -> Result<Vec<String>, String> {
+pub fn kde_shortcuts_restore(
+    io: &dyn PanelIo,
+    config: &str,
+    saved: &str,
+    live: bool,
+) -> Result<Vec<String>, String> {
     let path = format!("{config}/{KDE_SHORTCUTS_FILE}");
     let current = kde_shortcuts_parse(&io.read(&path).unwrap_or_default());
     if !io.write(&path, saved) {
@@ -2509,20 +2751,26 @@ pub fn kde_shortcuts_restore(io: &dyn PanelIo, config: &str, saved: &str, live: 
     }
     let mut later = 0usize;
     for s in kde_shortcuts_parse(saved) {
-        let now = current.iter().find(|c| c.component == s.component && c.action == s.action);
+        let now = current
+            .iter()
+            .find(|c| c.component == s.component && c.action == s.action);
         if now.is_some_and(|c| c.keys == s.keys) {
             continue;
         }
         // An action KWin does not know yet is not registered there: it is
         // read from the file at the next login.
-        let applied = now.is_some() && kde_set_shortcut_argv(&s).is_some_and(|argv| io.run(&argv).0);
+        let applied =
+            now.is_some() && kde_set_shortcut_argv(&s).is_some_and(|argv| io.run(&argv).0);
         if !applied {
             later += 1;
         }
     }
-    Ok(if later > 0 { vec![msg_kde_shortcuts_next_login(later)] } else { Vec::new() })
+    Ok(if later > 0 {
+        vec![msg_kde_shortcuts_next_login(later)]
+    } else {
+        Vec::new()
+    })
 }
-
 
 // ── Deepin: shortcuts and gestures of dde-services ────────────────────────
 //
@@ -2542,10 +2790,15 @@ pub const DDE_SHORTCUTS_COPY_FILE: &str = "dde-shortcuts.json";
 /// The resource of entry `subpath` on this machine: a shortcut or a gesture;
 /// `None` means the release does not know it.
 fn dde_entry_resource(io: &dyn PanelIo, subpath: &str) -> Option<(&'static str, String)> {
-    use crate::dde::{dconfig_subpath_schema_path, GESTURE_RESOURCE, KEYBINDING_APPID, SHORTCUT_RESOURCE};
+    use crate::dde::{
+        dconfig_subpath_schema_path, GESTURE_RESOURCE, KEYBINDING_APPID, SHORTCUT_RESOURCE,
+    };
     [SHORTCUT_RESOURCE, GESTURE_RESOURCE]
         .into_iter()
-        .find_map(|r| io.read(&dconfig_subpath_schema_path(KEYBINDING_APPID, subpath, r)).map(|schema| (r, schema)))
+        .find_map(|r| {
+            io.read(&dconfig_subpath_schema_path(KEYBINDING_APPID, subpath, r))
+                .map(|schema| (r, schema))
+        })
 }
 
 /// The system entries: the registration files' subpaths and the gesture
@@ -2553,14 +2806,25 @@ fn dde_entry_resource(io: &dyn PanelIo, subpath: &str) -> Option<(&'static str, 
 fn dde_system_subpaths(io: &dyn PanelIo) -> Vec<String> {
     use crate::dde::{keybinding_ini_subpaths, KEYBINDING_INI_DIR, KEYBINDING_SCHEMA_DIR};
     let mut out: Vec<String> = Vec::new();
-    for name in io.list_dir(KEYBINDING_INI_DIR).into_iter().filter(|n| n.ends_with(".ini")) {
-        for sub in keybinding_ini_subpaths(&io.read(&format!("{KEYBINDING_INI_DIR}/{name}")).unwrap_or_default()) {
+    for name in io
+        .list_dir(KEYBINDING_INI_DIR)
+        .into_iter()
+        .filter(|n| n.ends_with(".ini"))
+    {
+        for sub in keybinding_ini_subpaths(
+            &io.read(&format!("{KEYBINDING_INI_DIR}/{name}"))
+                .unwrap_or_default(),
+        ) {
             if !out.contains(&sub) {
                 out.push(sub);
             }
         }
     }
-    for name in io.list_dir(KEYBINDING_SCHEMA_DIR).into_iter().filter(|n| n.contains(".gesture.")) {
+    for name in io
+        .list_dir(KEYBINDING_SCHEMA_DIR)
+        .into_iter()
+        .filter(|n| n.contains(".gesture."))
+    {
         let sub = format!("/{name}");
         if crate::dde::dconfig_subpath_ok(&sub) && !out.contains(&sub) {
             out.push(sub);
@@ -2578,7 +2842,8 @@ fn dde_custom_subpaths(text: &str) -> Vec<String> {
 fn dde_custom_keys(io: &dyn PanelIo) -> Vec<String> {
     use crate::dde::{dconfig_schema_path, KEYBINDING_APPID, SHORTCUT_RESOURCE};
     crate::dde::dconfig_schema_writable_keys(
-        &io.read(&dconfig_schema_path(KEYBINDING_APPID, SHORTCUT_RESOURCE)).unwrap_or_default(),
+        &io.read(&dconfig_schema_path(KEYBINDING_APPID, SHORTCUT_RESOURCE))
+            .unwrap_or_default(),
     )
 }
 
@@ -2589,14 +2854,26 @@ fn dde_entry_values(
     subpath: &str,
     keys: &[String],
 ) -> Result<serde_json::Map<String, serde_json::Value>, String> {
-    use crate::dde::{dconfig_cli_value, dconfig_get_sub_argv, dconfig_is_default_sub_argv, KEYBINDING_APPID};
+    use crate::dde::{
+        dconfig_cli_value, dconfig_get_sub_argv, dconfig_is_default_sub_argv, KEYBINDING_APPID,
+    };
     let mut values = serde_json::Map::new();
     for key in keys {
-        let (ok, raw) = io.run(&dconfig_get_sub_argv(KEYBINDING_APPID, resource, subpath, key));
+        let (ok, raw) = io.run(&dconfig_get_sub_argv(
+            KEYBINDING_APPID,
+            resource,
+            subpath,
+            key,
+        ));
         if !ok {
             return Err(raw);
         }
-        let (_, default) = io.run(&dconfig_is_default_sub_argv(KEYBINDING_APPID, resource, subpath, key));
+        let (_, default) = io.run(&dconfig_is_default_sub_argv(
+            KEYBINDING_APPID,
+            resource,
+            subpath,
+            key,
+        ));
         values.insert(
             key.clone(),
             serde_json::json!({ "value": dconfig_cli_value(&raw), "default": default.trim() == "true" }),
@@ -2610,7 +2887,9 @@ fn dde_shortcuts_save(io: &dyn PanelIo, config: &str) -> Result<serde_json::Valu
     let mut system = Vec::new();
     for sub in dde_system_subpaths(io) {
         // An entry this release lists but has no schema for is skipped, not fatal.
-        let Some((resource, schema)) = dde_entry_resource(io, &sub) else { continue };
+        let Some((resource, schema)) = dde_entry_resource(io, &sub) else {
+            continue;
+        };
         let keys = crate::dde::dconfig_schema_writable_keys(&schema);
         if keys.is_empty() {
             continue;
@@ -2645,7 +2924,10 @@ fn dde_entry_restore(
         let argv = if v.get("default").and_then(serde_json::Value::as_bool) == Some(true) {
             dconfig_reset_sub_argv(KEYBINDING_APPID, resource, subpath, key)
         } else {
-            let value = v.get("value").and_then(serde_json::Value::as_str).unwrap_or("");
+            let value = v
+                .get("value")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
             dconfig_set_sub_argv(KEYBINDING_APPID, resource, subpath, key, value)
         };
         let (ok, out) = io.run(&argv);
@@ -2657,9 +2939,24 @@ fn dde_entry_restore(
 }
 
 /// Put the shortcuts and gestures back from `body`.
-fn dde_shortcuts_restore(io: &dyn PanelIo, config: &str, body: &serde_json::Value, live: bool) -> Result<(), String> {
-    let list = |k: &str| body.get(k).and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
-    let sub_of = |e: &serde_json::Value| e.get("subpath").and_then(serde_json::Value::as_str).unwrap_or("").to_string();
+fn dde_shortcuts_restore(
+    io: &dyn PanelIo,
+    config: &str,
+    body: &serde_json::Value,
+    live: bool,
+) -> Result<(), String> {
+    let list = |k: &str| {
+        body.get(k)
+            .and_then(serde_json::Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let sub_of = |e: &serde_json::Value| {
+        e.get("subpath")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
     let empty = serde_json::Map::new();
     for e in list("system") {
         let sub = sub_of(&e);
@@ -2668,11 +2965,17 @@ fn dde_shortcuts_restore(io: &dyn PanelIo, config: &str, body: &serde_json::Valu
         }
         // The copy may come from another release: an entry unknown here is skipped.
         let Some((resource, schema)) = dde_entry_resource(io, &sub) else {
-            crate::log_info!("backup", "Deepin shortcut {sub} from the copy is unknown here, skipped");
+            crate::log_info!(
+                "backup",
+                "Deepin shortcut {sub} from the copy is unknown here, skipped"
+            );
             continue;
         };
         let allowed = crate::dde::dconfig_schema_writable_keys(&schema);
-        let values = e.get("values").and_then(serde_json::Value::as_object).unwrap_or(&empty);
+        let values = e
+            .get("values")
+            .and_then(serde_json::Value::as_object)
+            .unwrap_or(&empty);
         dde_entry_restore(io, resource, &sub, values, &allowed)?;
     }
     let keys = dde_custom_keys(io);
@@ -2685,8 +2988,10 @@ fn dde_shortcuts_restore(io: &dyn PanelIo, config: &str, body: &serde_json::Valu
         if saved_subs.contains(&sub) {
             continue;
         }
-        let defaults: serde_json::Map<String, serde_json::Value> =
-            keys.iter().map(|k| (k.clone(), serde_json::json!({ "default": true }))).collect();
+        let defaults: serde_json::Map<String, serde_json::Value> = keys
+            .iter()
+            .map(|k| (k.clone(), serde_json::json!({ "default": true })))
+            .collect();
         dde_entry_restore(io, crate::dde::SHORTCUT_RESOURCE, &sub, &defaults, &keys)?;
     }
     for e in &saved {
@@ -2694,7 +2999,10 @@ fn dde_shortcuts_restore(io: &dyn PanelIo, config: &str, body: &serde_json::Valu
         if !crate::dde::dconfig_subpath_ok(&sub) {
             continue;
         }
-        let values = e.get("values").and_then(serde_json::Value::as_object).unwrap_or(&empty);
+        let values = e
+            .get("values")
+            .and_then(serde_json::Value::as_object)
+            .unwrap_or(&empty);
         dde_entry_restore(io, crate::dde::SHORTCUT_RESOURCE, &sub, values, &keys)?;
     }
     match body.get("custom_ini").and_then(serde_json::Value::as_str) {
@@ -2708,7 +3016,11 @@ fn dde_shortcuts_restore(io: &dyn PanelIo, config: &str, body: &serde_json::Valu
     if live {
         let (ok, out) = io.run(&crate::dde::keybinding_reload_argv());
         if !ok {
-            crate::log_warn!("backup", "dde-services did not reread its shortcuts: {}", out.trim());
+            crate::log_warn!(
+                "backup",
+                "dde-services did not reread its shortcuts: {}",
+                out.trim()
+            );
         }
     }
     Ok(())
@@ -2723,7 +3035,10 @@ fn dde_shortcuts_restore(io: &dyn PanelIo, config: &str, body: &serde_json::Valu
 
 /// The xfconf file of channel `channel` under config home `config`.
 pub fn xfconf_channel_path(config: &str, channel: &str) -> String {
-    format!("{}/xfce4/xfconf/xfce-perchannel-xml/{channel}.xml", config.trim_end_matches('/'))
+    format!(
+        "{}/xfce4/xfconf/xfce-perchannel-xml/{channel}.xml",
+        config.trim_end_matches('/')
+    )
 }
 
 /// One xfconf property with its value(s): `(type, value)` pairs; an array has
@@ -2737,7 +3052,8 @@ pub struct XfconfProp {
 
 /// xfconf value types `xfconf-query -t` knows.
 const XFCONF_TYPES: &[&str] = &[
-    "string", "int", "uint", "bool", "double", "float", "int64", "uint64", "char", "uchar", "int16", "uint16",
+    "string", "int", "uint", "bool", "double", "float", "int64", "uint64", "char", "uchar",
+    "int16", "uint16",
 ];
 
 /// Parse a channel file: `<channel>` with nested `<property name type value>`;
@@ -2749,7 +3065,10 @@ pub fn xfconf_parse(xml: &str) -> Result<Vec<XfconfProp>, String> {
         let (mut name, mut ty, mut value) = (String::new(), String::new(), String::new());
         for attr in e.attributes() {
             let attr = attr.map_err(|e| e.to_string())?;
-            let v = attr.unescape_value().map_err(|e| e.to_string())?.into_owned();
+            let v = attr
+                .unescape_value()
+                .map_err(|e| e.to_string())?
+                .into_owned();
             match attr.key.as_ref() {
                 b"name" => name = v,
                 b"type" => ty = v,
@@ -2779,7 +3098,9 @@ pub fn xfconf_parse(xml: &str) -> Result<Vec<XfconfProp>, String> {
                         }
                     }
                     b"value" | b"channel" => {}
-                    other => return Err(format!("unexpected </{}>", String::from_utf8_lossy(other))),
+                    other => {
+                        return Err(format!("unexpected </{}>", String::from_utf8_lossy(other)))
+                    }
                 }
                 continue;
             }
@@ -2797,15 +3118,21 @@ pub fn xfconf_parse(xml: &str) -> Result<Vec<XfconfProp>, String> {
                 match ty.as_str() {
                     "empty" => {}
                     "array" => {
-                        let prop = XfconfProp { path: path.clone(), array: true, values: Vec::new() };
+                        let prop = XfconfProp {
+                            path: path.clone(),
+                            array: true,
+                            values: Vec::new(),
+                        };
                         // An empty array has nothing to write.
                         if !empty {
                             arrays.push(prop);
                         }
                     }
-                    t if XFCONF_TYPES.contains(&t) => {
-                        out.push(XfconfProp { path: path.clone(), array: false, values: vec![(ty.clone(), value)] })
-                    }
+                    t if XFCONF_TYPES.contains(&t) => out.push(XfconfProp {
+                        path: path.clone(),
+                        array: false,
+                        values: vec![(ty.clone(), value)],
+                    }),
                     other => return Err(format!("unknown xfconf type “{other}” at {path}")),
                 }
                 if !empty {
@@ -2845,7 +3172,12 @@ pub fn xfconf_restore_argvs(channel: &str, props: &[XfconfProp]) -> Vec<Vec<Stri
             argv.push("-a".to_string());
         }
         for (ty, value) in &p.values {
-            argv.extend(["-t".to_string(), ty.clone(), "-s".to_string(), value.clone()]);
+            argv.extend([
+                "-t".to_string(),
+                ty.clone(),
+                "-s".to_string(),
+                value.clone(),
+            ]);
         }
         out.push(argv);
     }
@@ -2868,8 +3200,10 @@ pub fn xfconf_restore_argvs(channel: &str, props: &[XfconfProp]) -> Vec<Vec<Stri
 pub const GNOME_EXT_COPY_FILE: &str = "gnome-extensions.json";
 
 /// Directories of system GNOME Shell extensions.
-pub const GNOME_EXT_SYSTEM_ROOTS: &[&str] =
-    &["/usr/share/gnome-shell/extensions", "/usr/local/share/gnome-shell/extensions"];
+pub const GNOME_EXT_SYSTEM_ROOTS: &[&str] = &[
+    "/usr/share/gnome-shell/extensions",
+    "/usr/local/share/gnome-shell/extensions",
+];
 
 /// A GNOME extension in the copy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -2886,12 +3220,18 @@ pub struct SavedGnomeExt {
 
 impl SavedGnomeExt {
     fn label(&self) -> &str {
-        if self.name.is_empty() { &self.uuid } else { &self.name }
+        if self.name.is_empty() {
+            &self.uuid
+        } else {
+            &self.name
+        }
     }
 }
 
 /// The inventory from the shell's snapshot (it is the truth).
-pub fn gnome_ext_inventory_from_shell(list: &[crate::gnome_shell_ext::ExtInfo]) -> Vec<SavedGnomeExt> {
+pub fn gnome_ext_inventory_from_shell(
+    list: &[crate::gnome_shell_ext::ExtInfo],
+) -> Vec<SavedGnomeExt> {
     let mut out: Vec<SavedGnomeExt> = list
         .iter()
         .map(|e| SavedGnomeExt {
@@ -2937,13 +3277,28 @@ pub fn gnome_ext_inventory(io: &dyn PanelIo, data_home: &str) -> Vec<SavedGnomeE
     if let Some(list) = io.gnome_shell_list() {
         return gnome_ext_inventory_from_shell(&list);
     }
-    let user = io.list_dir(&format!("{}/gnome-shell/extensions", data_home.trim_end_matches('/')));
-    let system: Vec<String> = GNOME_EXT_SYSTEM_ROOTS.iter().flat_map(|r| io.list_dir(r)).collect();
+    let user = io.list_dir(&format!(
+        "{}/gnome-shell/extensions",
+        data_home.trim_end_matches('/')
+    ));
+    let system: Vec<String> = GNOME_EXT_SYSTEM_ROOTS
+        .iter()
+        .flat_map(|r| io.list_dir(r))
+        .collect();
     let key = |k: &str| {
         let (ok, out) = io.run(&sv(&["gsettings", "get", "org.gnome.shell", k]));
-        if ok { crate::de_apply::parse_gsettings_list(&out) } else { Vec::new() }
+        if ok {
+            crate::de_apply::parse_gsettings_list(&out)
+        } else {
+            Vec::new()
+        }
     };
-    gnome_ext_inventory_from_disk(&user, &system, &key("enabled-extensions"), &key("disabled-extensions"))
+    gnome_ext_inventory_from_disk(
+        &user,
+        &system,
+        &key("enabled-extensions"),
+        &key("disabled-extensions"),
+    )
 }
 
 /// The extension inventory from copy `copy_dir`; none means empty.
@@ -2958,8 +3313,12 @@ pub fn gnome_ext_copy_saved(io: &dyn PanelIo, copy_dir: &str) -> Vec<SavedGnomeE
     };
     let entries: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap_or_default();
     let Some(file) = entries.iter().find_map(|e| {
-        (e.get("kind").and_then(serde_json::Value::as_str) == Some("gnome_extensions"))
-            .then(|| e.get("file").and_then(serde_json::Value::as_str).unwrap_or("").to_string())
+        (e.get("kind").and_then(serde_json::Value::as_str) == Some("gnome_extensions")).then(|| {
+            e.get("file")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        })
     }) else {
         return Vec::new();
     };
@@ -2968,7 +3327,12 @@ pub fn gnome_ext_copy_saved(io: &dyn PanelIo, copy_dir: &str) -> Vec<SavedGnomeE
     }
     io.read(&format!("{copy_dir}/{file}"))
         .and_then(|t| serde_json::from_str::<Body>(&t).ok())
-        .map(|b| b.extensions.into_iter().filter(|e| crate::rxn_manifest::is_extension_uuid(&e.uuid)).collect())
+        .map(|b| {
+            b.extensions
+                .into_iter()
+                .filter(|e| crate::rxn_manifest::is_extension_uuid(&e.uuid))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -3007,12 +3371,18 @@ pub fn msg_gnome_ext_system_missing(name: &str) -> String {
 
 /// Message: the extension is not on extensions.gnome.org.
 pub fn msg_gnome_ext_not_on_site(name: &str) -> String {
-    trf("“%1” isn't on extensions.gnome.org, so Rexon can't install it again.", &[&name])
+    trf(
+        "“%1” isn't on extensions.gnome.org, so Rexon can't install it again.",
+        &[&name],
+    )
 }
 
 /// Message: the extension has no release for this GNOME version.
 pub fn msg_gnome_ext_unsupported(name: &str, shell: &str) -> String {
-    trf("“%1” has no release for GNOME %2, so it wasn't installed.", &[&name, &shell])
+    trf(
+        "“%1” has no release for GNOME %2, so it wasn't installed.",
+        &[&name, &shell],
+    )
 }
 
 /// Message: the installation failed.
@@ -3024,8 +3394,8 @@ pub fn msg_gnome_ext_failed(name: &str, why: &str) -> String {
 pub type GnomeExtReleases<'a> =
     dyn FnMut(&str) -> Result<Vec<crate::gnome_ego::Release>, crate::gnome_ego::FetchError> + 'a;
 /// Download the release zip for the shell version (the fallback path without the shell).
-pub type GnomeExtFetchZip<'a> =
-    dyn FnMut(&str, Option<&crate::gnome_ego::ShellVersion>) -> Result<std::path::PathBuf, String> + 'a;
+pub type GnomeExtFetchZip<'a> = dyn FnMut(&str, Option<&crate::gnome_ego::ShellVersion>) -> Result<std::path::PathBuf, String>
+    + 'a;
 
 /// Deliver the extensions from copy `saved` that are not among `present`.
 /// The network goes only through `releases` and `fetch_zip`, so it is
@@ -3040,8 +3410,10 @@ pub fn gnome_ext_copy_deliver(
 ) -> GnomeExtDelivery {
     use crate::gnome_shell_ext::InstallOutcome;
     let mut report = GnomeExtDelivery::default();
-    let missing: Vec<&SavedGnomeExt> =
-        saved.iter().filter(|s| !present.iter().any(|p| p.uuid == s.uuid)).collect();
+    let missing: Vec<&SavedGnomeExt> = saved
+        .iter()
+        .filter(|s| !present.iter().any(|p| p.uuid == s.uuid))
+        .collect();
     if missing.is_empty() {
         return report;
     }
@@ -3060,7 +3432,9 @@ pub fn gnome_ext_copy_deliver(
                 continue;
             }
             Err(e) => {
-                report.problems.push(msg_gnome_ext_failed(name, &e.message()));
+                report
+                    .problems
+                    .push(msg_gnome_ext_failed(name, &e.message()));
                 continue;
             }
         };
@@ -3070,16 +3444,22 @@ pub fn gnome_ext_copy_deliver(
         }
         if let Some(v) = &version {
             if crate::gnome_ego::release_for(&list, v).is_none() {
-                report.problems.push(msg_gnome_ext_unsupported(name, &crate::gnome_ego::shell_label(v)));
+                report.problems.push(msg_gnome_ext_unsupported(
+                    name,
+                    &crate::gnome_ego::shell_label(v),
+                ));
                 continue;
             }
         }
         let uuid = ext.uuid.clone();
-        let outcome =
-            crate::gnome_ext_section::install(shell, &uuid, data_home, &mut || fetch_zip(&uuid, version.as_ref()));
+        let outcome = crate::gnome_ext_section::install(shell, &uuid, data_home, &mut || {
+            fetch_zip(&uuid, version.as_ref())
+        });
         match outcome {
             Ok(InstallOutcome::Cancelled) => {
-                report.notes.push(crate::gnome_ext_section::install_message(name, InstallOutcome::Cancelled).1);
+                report.notes.push(
+                    crate::gnome_ext_section::install_message(name, InstallOutcome::Cancelled).1,
+                );
             }
             Ok(o) => {
                 // What was installed is enabled (both the shell and the fallback
@@ -3088,10 +3468,14 @@ pub fn gnome_ext_copy_deliver(
                 if !ext.enabled {
                     let _ = crate::gnome_ext_section::set_enabled(shell, &uuid, false, data_home);
                 }
-                report.notes.push(crate::gnome_ext_section::install_message(name, o).1);
+                report
+                    .notes
+                    .push(crate::gnome_ext_section::install_message(name, o).1);
                 report.installed.push(uuid);
             }
-            Err(e) => report.problems.push(msg_gnome_ext_failed(name, &e.message())),
+            Err(e) => report
+                .problems
+                .push(msg_gnome_ext_failed(name, &e.message())),
         }
     }
     report
@@ -3185,7 +3569,10 @@ impl PanelIo for LivePanelIo {
     }
     fn list_dir(&self, path: &str) -> Vec<String> {
         let mut out: Vec<String> = fs::read_dir(path)
-            .map(|rd| rd.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect())
+            .map(|rd| {
+                rd.filter_map(|e| e.ok()?.file_name().into_string().ok())
+                    .collect()
+            })
             .unwrap_or_default();
         out.sort();
         out
@@ -3207,12 +3594,18 @@ impl PanelIo for LivePanelIo {
         fs::rename(from, to).map_err(|e| format!("{to}: {e}"))
     }
     fn spawn(&self, argv: &[String]) -> bool {
-        LiveShellOps.spawn(&Cmd { argv: argv.to_vec(), timeout_secs: None, lang_c: false })
+        LiveShellOps.spawn(&Cmd {
+            argv: argv.to_vec(),
+            timeout_secs: None,
+            lang_c: false,
+        })
     }
     fn reload_signal(&self, exe: &str) -> usize {
         let mut sent = 0;
         for pid in session_pids_named(exe) {
-            let Ok(pid) = libc::pid_t::try_from(pid) else { continue };
+            let Ok(pid) = libc::pid_t::try_from(pid) else {
+                continue;
+            };
             // SAFETY: kill with a specific positive PID is an ordinary call.
             if unsafe { libc::kill(pid, libc::SIGUSR2) } == 0 {
                 sent += 1;
@@ -3224,19 +3617,38 @@ impl PanelIo for LivePanelIo {
         crate::gnome_ext_section::live_snapshot()
     }
     fn data_home(&self, home: &str) -> String {
-        crate::utils::data_home(std::env::var("XDG_DATA_HOME").ok().as_deref().filter(|v| !v.is_empty()), home)
+        crate::utils::data_home(
+            std::env::var("XDG_DATA_HOME")
+                .ok()
+                .as_deref()
+                .filter(|v| !v.is_empty()),
+            home,
+        )
     }
     fn config_home(&self, home: &str) -> String {
-        match std::env::var("XDG_CONFIG_HOME").ok().filter(|v| !v.is_empty()) {
+        match std::env::var("XDG_CONFIG_HOME")
+            .ok()
+            .filter(|v| !v.is_empty())
+        {
             Some(dir) => dir.trim_end_matches('/').to_string(),
             None => format!("{}/.config", home.trim_end_matches('/')),
         }
     }
     fn restart_plasma_shell(&self) -> Option<String> {
-        Some(plasma_restart_message(plasma_restart_shell()).trim_start_matches('\n').to_string())
+        Some(
+            plasma_restart_message(plasma_restart_shell())
+                .trim_start_matches('\n')
+                .to_string(),
+        )
     }
     fn mtime_stamp(&self, path: &str) -> Option<String> {
-        let secs = fs::metadata(path).ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+        let secs = fs::metadata(path)
+            .ok()?
+            .modified()
+            .ok()?
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?
+            .as_secs();
         crate::qt_app::Timestamp::from_epoch_local(secs).map(|t| t.file_stamp())
     }
     fn pause(&self) {
@@ -3249,17 +3661,32 @@ pub fn live_panel_copy_spec(de: &str) -> Option<PanelCopySpec> {
     let home = std::env::var("HOME").unwrap_or_default();
     let path = std::env::var("PATH").ok();
     let have = |tool: &str| crate::utils::which(tool, path.as_deref()).is_some();
-    let home_exists = |rel: &str| Path::new(&format!("{}/{rel}", home.trim_end_matches('/'))).exists();
+    let home_exists =
+        |rel: &str| Path::new(&format!("{}/{rel}", home.trim_end_matches('/'))).exists();
     let gnome_extensions = if de == "gnome" {
-        let (ok, out) = LivePanelIo.run(&sv(&["gsettings", "get", "org.gnome.shell", "enabled-extensions"]));
-        if ok { crate::de_apply::parse_gsettings_list(&out) } else { Vec::new() }
+        let (ok, out) = LivePanelIo.run(&sv(&[
+            "gsettings",
+            "get",
+            "org.gnome.shell",
+            "enabled-extensions",
+        ]));
+        if ok {
+            crate::de_apply::parse_gsettings_list(&out)
+        } else {
+            Vec::new()
+        }
     } else {
         Vec::new()
     };
     let system_exists = |p: &str| Path::new(p).is_file();
     panel_copy_spec(
         de,
-        &PanelProbe { have: &have, home_exists: &home_exists, gnome_extensions: &gnome_extensions, system_exists: &system_exists },
+        &PanelProbe {
+            have: &have,
+            home_exists: &home_exists,
+            gnome_extensions: &gnome_extensions,
+            system_exists: &system_exists,
+        },
     )
 }
 
@@ -3374,7 +3801,10 @@ pub fn panel_meta_raw(io: &dyn PanelIo, root: &str) -> Vec<serde_json::Value> {
             _ => Vec::new(),
         },
         Err(e) => {
-            crate::log_warn!("backup", "panel copies inventory is unreadable, treated as empty: {e}");
+            crate::log_warn!(
+                "backup",
+                "panel copies inventory is unreadable, treated as empty: {e}"
+            );
             Vec::new()
         }
     }
@@ -3382,7 +3812,11 @@ pub fn panel_meta_raw(io: &dyn PanelIo, root: &str) -> Vec<serde_json::Value> {
 
 /// Write the inventory as a whole: next to it first, then in its place, so a
 /// failed write never leaves half a list.
-pub fn panel_meta_store(io: &dyn PanelIo, root: &str, raw: &[serde_json::Value]) -> Result<(), String> {
+pub fn panel_meta_store(
+    io: &dyn PanelIo,
+    root: &str,
+    raw: &[serde_json::Value],
+) -> Result<(), String> {
     let body = serde_json::json!({ "version": PANEL_META_VERSION, "copies": raw });
     let text = serde_json::to_string_pretty(&body).map_err(|e| e.to_string())?;
     let path = format!("{root}/{PANEL_META_FILE}");
@@ -3395,7 +3829,9 @@ pub fn panel_meta_store(io: &dyn PanelIo, root: &str, raw: &[serde_json::Value])
 
 /// Typed entries; an entry of an unknown form is skipped, not fatal.
 pub fn panel_snapshots(raw: &[serde_json::Value]) -> Vec<PanelSnapshot> {
-    raw.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()
+    raw.iter()
+        .filter_map(|v| serde_json::from_value(v.clone()).ok())
+        .collect()
 }
 
 /// Copies of desktop `de`, newest first (the original among them, in its place by time).
@@ -3421,10 +3857,16 @@ pub fn panel_desktops_with_copies(list: &[PanelSnapshot]) -> Vec<String> {
 /// original, the oldest beyond [`MAX_PANEL_COPIES`]. Paths.
 pub fn panel_rotation(list: &[PanelSnapshot], de: &str) -> Vec<String> {
     let de = panel_de_key(de);
-    let mut own: Vec<&PanelSnapshot> = list.iter().filter(|s| s.de == de && !s.original && !s.linked).collect();
+    let mut own: Vec<&PanelSnapshot> = list
+        .iter()
+        .filter(|s| s.de == de && !s.original && !s.linked)
+        .collect();
     own.sort_by(|a, b| a.timestamp.cmp(&b.timestamp));
     let extra = own.len().saturating_sub(MAX_PANEL_COPIES);
-    own.into_iter().take(extra).map(|s| s.path.clone()).collect()
+    own.into_iter()
+        .take(extra)
+        .map(|s| s.path.clone())
+        .collect()
 }
 
 /// The entry with path `path` (the copy's id on the page and in questions).
@@ -3489,7 +3931,10 @@ pub fn panel_snapshot_save(
     raw.push(serde_json::to_value(&entry).map_err(|e| e.to_string())?);
     let dropped = panel_rotation(&panel_snapshots(&raw), de);
     raw.retain(|v| {
-        let path = v.get("path").and_then(serde_json::Value::as_str).unwrap_or_default();
+        let path = v
+            .get("path")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
         !dropped.iter().any(|d| d == path)
     });
     if let Err(e) = panel_meta_store(io, root, &raw) {
@@ -3531,16 +3976,24 @@ pub fn panel_migrate(io: &dyn PanelIo, data_home: &str) -> Result<bool, String> 
     let mut raw = panel_meta_raw(io, &root);
     let before = raw.clone();
     let known = |raw: &[serde_json::Value], path: &str| {
-        raw.iter().position(|v| v.get("path").and_then(serde_json::Value::as_str) == Some(path))
+        raw.iter()
+            .position(|v| v.get("path").and_then(serde_json::Value::as_str) == Some(path))
     };
-    let stamp_of = |path: &str| io.mtime_stamp(path).unwrap_or_else(|| MISSING_STAMP.to_string());
+    let stamp_of = |path: &str| {
+        io.mtime_stamp(path)
+            .unwrap_or_else(|| MISSING_STAMP.to_string())
+    };
 
     // 1. Plasma snapshots: Rexon's own copies, so rotation counts them.
     let plasma_dir = format!("{backups}/plasma-panel");
     let plasma_raw: Vec<serde_json::Value> = io
         .read(&plasma_meta_path(&plasma_dir))
         .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-        .and_then(|v| v.get("backups").and_then(serde_json::Value::as_array).cloned())
+        .and_then(|v| {
+            v.get("backups")
+                .and_then(serde_json::Value::as_array)
+                .cloned()
+        })
         .unwrap_or_default();
     let plasma = plasma_parse_entries(&plasma_raw);
     for b in &plasma {
@@ -3576,19 +4029,54 @@ pub fn panel_migrate(io: &dyn PanelIo, data_home: &str) -> Result<bool, String> 
         .read(&panel_original_returned_mark(&mate))
         .is_some_and(|m| m.trim() == PANEL_ORIGINAL_RETURNED);
     let mut linked: Vec<(String, &str, &str, &str, bool)> = vec![
-        (mate.clone(), "mate", snapshot_format::MATE_DCONF, "migrated", !mate_returned),
-        (panel_last_snapshot_path(&mate), "mate", snapshot_format::MATE_DCONF, "before_layout", false),
-        (xfce_panel_copy_path(data_home), "xfce", snapshot_format::XFCE_PROFILE, "migrated", true),
+        (
+            mate.clone(),
+            "mate",
+            snapshot_format::MATE_DCONF,
+            "migrated",
+            !mate_returned,
+        ),
+        (
+            panel_last_snapshot_path(&mate),
+            "mate",
+            snapshot_format::MATE_DCONF,
+            "before_layout",
+            false,
+        ),
+        (
+            xfce_panel_copy_path(data_home),
+            "xfce",
+            snapshot_format::XFCE_PROFILE,
+            "migrated",
+            true,
+        ),
     ];
-    let old_dirs: Vec<String> = io.list_dir(&backups).into_iter().filter(|n| n.starts_with("panel-")).collect();
+    let old_dirs: Vec<String> = io
+        .list_dir(&backups)
+        .into_iter()
+        .filter(|n| n.starts_with("panel-"))
+        .collect();
     for name in &old_dirs {
         let de = &name["panel-".len()..];
-        if let Some(meta) = crate::system::DE_META.iter().find(|m| m.id == panel_de_key(de) || m.id == de) {
-            linked.push((format!("{backups}/{name}"), meta.id, snapshot_format::MANIFEST, "migrated", true));
+        if let Some(meta) = crate::system::DE_META
+            .iter()
+            .find(|m| m.id == panel_de_key(de) || m.id == de)
+        {
+            linked.push((
+                format!("{backups}/{name}"),
+                meta.id,
+                snapshot_format::MANIFEST,
+                "migrated",
+                true,
+            ));
         }
     }
     for (path, de, format, reason, may_be_original) in linked {
-        let probe = if format == snapshot_format::MANIFEST { format!("{path}/manifest.json") } else { path.clone() };
+        let probe = if format == snapshot_format::MANIFEST {
+            format!("{path}/manifest.json")
+        } else {
+            path.clone()
+        };
         let at = known(&raw, &path);
         if !io.exists(&probe) {
             // The file is gone (the layout section or the person removed it).
@@ -3601,7 +4089,9 @@ pub fn panel_migrate(io: &dyn PanelIo, data_home: &str) -> Result<bool, String> 
         }
         let stamp = stamp_of(&probe);
         let de = panel_de_key(de);
-        let other_original = panel_snapshots(&raw).iter().any(|s| s.de == de && s.original && s.path != path);
+        let other_original = panel_snapshots(&raw)
+            .iter()
+            .any(|s| s.de == de && s.original && s.path != path);
         let original = may_be_original && !other_original;
         match at {
             Some(i) => {
@@ -3639,7 +4129,11 @@ pub fn panel_migrate(io: &dyn PanelIo, data_home: &str) -> Result<bool, String> 
             continue;
         }
         // Only Rexon's own copies: a linked one says itself whether it is the original.
-        let oldest = list.iter().filter(|s| s.de == de && !s.linked).min_by(|a, b| a.timestamp.cmp(&b.timestamp)).map(|s| s.path.clone());
+        let oldest = list
+            .iter()
+            .filter(|s| s.de == de && !s.linked)
+            .min_by(|a, b| a.timestamp.cmp(&b.timestamp))
+            .map(|s| s.path.clone());
         if let Some(i) = oldest.and_then(|p| known(&raw, &p)) {
             if let Some(obj) = raw[i].as_object_mut() {
                 obj.insert("original".into(), true.into());
@@ -3651,7 +4145,11 @@ pub fn panel_migrate(io: &dyn PanelIo, data_home: &str) -> Result<bool, String> 
         return Ok(false);
     }
     panel_meta_store(io, &root, &raw)?;
-    crate::log_info!("backup", "panel copies inventory brought in line with earlier copies ({} entries)", raw.len());
+    crate::log_info!(
+        "backup",
+        "panel copies inventory brought in line with earlier copies ({} entries)",
+        raw.len()
+    );
     Ok(true)
 }
 
@@ -3665,7 +4163,12 @@ pub fn panel_restore_spec(de: &str) -> Option<PanelCopySpec> {
     let some_ext = ["any@rexon.app".to_string()];
     panel_copy_spec(
         panel_de_key(de),
-        &PanelProbe { have: &yes, home_exists: &yes, gnome_extensions: &some_ext, system_exists: &yes },
+        &PanelProbe {
+            have: &yes,
+            home_exists: &yes,
+            gnome_extensions: &some_ext,
+            system_exists: &yes,
+        },
     )
 }
 
@@ -3682,11 +4185,17 @@ pub fn msg_xfce_profile_needed(detail: &str) -> String {
 ///
 /// `live`: `snap.de` is the running session's desktop, so it is told to
 /// reread what came back; otherwise the desktop reads it at its next login.
-pub fn panel_snapshot_restore(io: &dyn PanelIo, home: &str, snap: &PanelSnapshot, live: bool) -> Result<Vec<String>, String> {
+pub fn panel_snapshot_restore(
+    io: &dyn PanelIo,
+    home: &str,
+    snap: &PanelSnapshot,
+    live: bool,
+) -> Result<Vec<String>, String> {
     let home = home.trim_end_matches('/');
     match snap.format.as_str() {
         snapshot_format::MANIFEST => {
-            let spec = panel_restore_spec(&snap.de).ok_or_else(|| tr("There is no saved panel copy yet."))?;
+            let spec = panel_restore_spec(&snap.de)
+                .ok_or_else(|| tr("There is no saved panel copy yet."))?;
             let notes = panel_copy_restore_in(io, &spec, home, &snap.path, live)?;
             Ok(notes)
         }
@@ -3733,7 +4242,10 @@ pub fn panel_snapshot_restore(io: &dyn PanelIo, home: &str, snap: &PanelSnapshot
             // The layout section's original came back: its next layout takes a
             // fresh original (the rule of 20.10.2026, `panel_snapshot_slot`).
             if snap.original && snap.linked && !snap.path.ends_with(".last") {
-                io.write(&panel_original_returned_mark(&snap.path), PANEL_ORIGINAL_RETURNED);
+                io.write(
+                    &panel_original_returned_mark(&snap.path),
+                    PANEL_ORIGINAL_RETURNED,
+                );
             }
             Ok(Vec::new())
         }
@@ -3771,7 +4283,10 @@ pub fn live_session_de() -> Option<String> {
 pub fn panel_inventory_live() -> Vec<PanelSnapshot> {
     let (_, data) = live_home_and_data();
     if let Err(e) = panel_migrate(&LivePanelIo, &data) {
-        crate::log_warn!("backup", "panel copies inventory was not brought in line: {e}");
+        crate::log_warn!(
+            "backup",
+            "panel copies inventory was not brought in line: {e}"
+        );
     }
     panel_snapshots(&panel_meta_raw(&LivePanelIo, &panel_root(&data)))
 }
@@ -3783,7 +4298,9 @@ pub fn panel_supported_live(de: &str) -> bool {
 
 /// The current local time as a copy stamp.
 pub fn panel_stamp_now() -> String {
-    crate::qt_app::Timestamp::now_local().unwrap_or_default().file_stamp()
+    crate::qt_app::Timestamp::now_local()
+        .unwrap_or_default()
+        .file_stamp()
 }
 
 /// Take a copy of desktop `de` now, with reason `reason`.
@@ -3794,10 +4311,25 @@ pub fn panel_save_live(de: &str, reason: &str) -> Result<PanelSnapshot, String> 
     };
     let (home, data) = live_home_and_data();
     if let Err(e) = panel_migrate(&LivePanelIo, &data) {
-        crate::log_warn!("backup", "panel copies inventory was not brought in line: {e}");
+        crate::log_warn!(
+            "backup",
+            "panel copies inventory was not brought in line: {e}"
+        );
     }
-    let snap = panel_snapshot_save(&LivePanelIo, &spec, de, &home, &panel_root(&data), reason, &panel_stamp_now())?;
-    crate::log_info!("backup", "panel copy of {de} taken ({reason}): {}", snap.path);
+    let snap = panel_snapshot_save(
+        &LivePanelIo,
+        &spec,
+        de,
+        &home,
+        &panel_root(&data),
+        reason,
+        &panel_stamp_now(),
+    )?;
+    crate::log_info!(
+        "backup",
+        "panel copy of {de} taken ({reason}): {}",
+        snap.path
+    );
     Ok(snap)
 }
 
@@ -3808,14 +4340,21 @@ pub fn panel_restore_live(path: &str) -> Result<(PanelSnapshot, Vec<String>), St
     };
     let (home, _) = live_home_and_data();
     let live = live_session_de().as_deref() == Some(snap.de.as_str());
-    crate::log_info!("backup", "restoring panel copy {} of {} (running session: {live})", snap.path, snap.de);
+    crate::log_info!(
+        "backup",
+        "restoring panel copy {} of {} (running session: {live})",
+        snap.path,
+        snap.de
+    );
     let notes = panel_snapshot_restore(&LivePanelIo, &home, &snap, live)?;
     Ok((snap, notes))
 }
 
 /// The newest copy of desktop `de`.
 pub fn panel_latest_live(de: &str) -> Option<PanelSnapshot> {
-    panel_copies_of(&panel_inventory_live(), de).into_iter().next()
+    panel_copies_of(&panel_inventory_live(), de)
+        .into_iter()
+        .next()
 }
 
 /// Processes of our own session (uid and `XDG_SESSION_ID`) with executable
@@ -3835,12 +4374,21 @@ fn session_pids_named(name: &str) -> Vec<u32> {
         .filter_map(|e| e.ok()?.file_name().to_str()?.parse::<u32>().ok())
         .filter(|pid| {
             let base = format!("/proc/{pid}");
-            let (Ok(meta), Ok(exe), Ok(environ)) =
-                (fs::metadata(&base), fs::read_link(format!("{base}/exe")), fs::read(format!("{base}/environ")))
-            else {
+            let (Ok(meta), Ok(exe), Ok(environ)) = (
+                fs::metadata(&base),
+                fs::read_link(format!("{base}/exe")),
+                fs::read(format!("{base}/environ")),
+            ) else {
                 return false;
             };
-            is_session_process(&exe.to_string_lossy(), name, meta.uid(), &environ, my_uid, &my_session)
+            is_session_process(
+                &exe.to_string_lossy(),
+                name,
+                meta.uid(),
+                &environ,
+                my_uid,
+                &my_session,
+            )
         })
         .collect()
 }
@@ -3852,15 +4400,24 @@ mod original_panel_tests {
     #[test]
     fn original_copy_is_kept_until_it_is_returned() {
         // No copy: the original is taken.
-        assert_eq!(panel_snapshot_slot(false, None), PanelSnapshotSlot::Original);
+        assert_eq!(
+            panel_snapshot_slot(false, None),
+            PanelSnapshotSlot::Original
+        );
         // The original is in place (including one taken by an earlier release,
         // without a mark): the next snapshots go next to it.
         assert_eq!(panel_snapshot_slot(true, None), PanelSnapshotSlot::Last);
         assert_eq!(panel_snapshot_slot(true, Some("")), PanelSnapshotSlot::Last);
         // The original was restored: the next intervention takes it again.
-        assert_eq!(panel_snapshot_slot(true, Some("returned\n")), PanelSnapshotSlot::Original);
+        assert_eq!(
+            panel_snapshot_slot(true, Some("returned\n")),
+            PanelSnapshotSlot::Original
+        );
         let copy = "/h/.local/share/rexon/backups/mate-panel.dconf";
-        assert_eq!(panel_original_returned_mark(copy), format!("{copy}.returned"));
+        assert_eq!(
+            panel_original_returned_mark(copy),
+            format!("{copy}.returned")
+        );
         assert_eq!(panel_last_snapshot_path(copy), format!("{copy}.last"));
     }
 }
@@ -3872,9 +4429,18 @@ mod xfce_panel_tests {
     #[test]
     fn xfce_panel_copy_goes_through_panel_profiles() {
         let path = xfce_panel_copy_path("/home/w/.local/share/");
-        assert_eq!(path, "/home/w/.local/share/rexon/backups/xfce4-panel.tar.bz2");
-        assert_eq!(xfce_panel_save_argv(&path), ["xfce4-panel-profiles", "save", path.as_str()]);
-        assert_eq!(xfce_panel_load_argv(&path), ["xfce4-panel-profiles", "load", path.as_str()]);
+        assert_eq!(
+            path,
+            "/home/w/.local/share/rexon/backups/xfce4-panel.tar.bz2"
+        );
+        assert_eq!(
+            xfce_panel_save_argv(&path),
+            ["xfce4-panel-profiles", "save", path.as_str()]
+        );
+        assert_eq!(
+            xfce_panel_load_argv(&path),
+            ["xfce4-panel-profiles", "load", path.as_str()]
+        );
     }
 }
 
@@ -4013,7 +4579,10 @@ mod exec_tests {
 
         let entries = plasma_parse_entries(&plasma_meta_entries(&dir));
         assert_eq!(entries.len(), MAX_PLASMA_SNAPSHOTS);
-        assert_eq!(entries[0].timestamp, "20260908_150002", "выброшены не самые старые");
+        assert_eq!(
+            entries[0].timestamp, "20260908_150002",
+            "выброшены не самые старые"
+        );
         assert!(
             !Path::new(&format!("{dir}/20260908_150000")).exists(),
             "каталог выброшенного снимка остался на диске"
@@ -4100,7 +4669,10 @@ mod exec_tests {
 
         let (ok, msg) = plasma_restore_run(&dir, Some("20260908_180000"));
         assert!(!ok);
-        assert!(msg.contains("20260908_180000"), "в отказе нет пути снимка: {msg}");
+        assert!(
+            msg.contains("20260908_180000"),
+            "в отказе нет пути снимка: {msg}"
+        );
 
         let _ = fs::remove_dir_all(&root);
     }
@@ -4132,7 +4704,9 @@ mod exec_tests {
                 }
             }
             fn spawn(&self, cmd: &Cmd) -> bool {
-                self.log.borrow_mut().push(format!("spawn: {}", cmd.argv.join(" ")));
+                self.log
+                    .borrow_mut()
+                    .push(format!("spawn: {}", cmd.argv.join(" ")));
                 true
             }
             fn has(&self, tool: &str) -> bool {
@@ -4159,7 +4733,12 @@ mod exec_tests {
         // The unit did its job: nothing else; a second start would give two panels.
         let f = fake(true, both, true, vec![7]);
         assert_eq!(plasma_restart_shell_with(&f), ShellRestart::Unit);
-        assert_eq!(f.log.borrow().len(), 1, "после юнита сделано лишнее: {:?}", f.log.borrow());
+        assert_eq!(
+            f.log.borrow().len(),
+            1,
+            "после юнита сделано лишнее: {:?}",
+            f.log.borrow()
+        );
 
         // No unit: kquitapp stops it, kstart brings it up detached.
         let f = fake(false, both, true, vec![7]);
@@ -4176,7 +4755,10 @@ mod exec_tests {
         // kquitapp did not help: the shell of OUR OWN session by PID, then a start.
         let f = fake(false, both, false, vec![4242]);
         assert_eq!(plasma_restart_shell_with(&f), ShellRestart::SessionPid);
-        assert_eq!(f.log.borrow()[2..], ["term: 4242", "spawn: kstart plasmashell"]);
+        assert_eq!(
+            f.log.borrow()[2..],
+            ["term: 4242", "spawn: kstart plasmashell"]
+        );
 
         // Without kstart the kquitapp stop does not start at all (stopping
         // without bringing it up is worse than not touching it), and the start
@@ -4188,8 +4770,16 @@ mod exec_tests {
         // No shell of our own was found: NOTHING is touched, and no `killall`.
         let f = fake(false, both, false, vec![]);
         assert_eq!(plasma_restart_shell_with(&f), ShellRestart::NotRestarted);
-        assert!(f.log.borrow().iter().all(|s| !s.contains("killall")), "{:?}", f.log.borrow());
-        assert!(f.log.borrow().iter().all(|s| !s.starts_with("spawn")), "{:?}", f.log.borrow());
+        assert!(
+            f.log.borrow().iter().all(|s| !s.contains("killall")),
+            "{:?}",
+            f.log.borrow()
+        );
+        assert!(
+            f.log.borrow().iter().all(|s| !s.starts_with("spawn")),
+            "{:?}",
+            f.log.borrow()
+        );
         assert_eq!(
             plasma_restart_message(ShellRestart::NotRestarted),
             msg_plasmashell_not_restarted()
@@ -4201,19 +4791,61 @@ mod exec_tests {
     #[test]
     fn own_session_shell_recognized_by_three_signs() {
         let env = b"HOME=/h\0XDG_SESSION_ID=2\0LANG=ru_RU.UTF-8\0";
-        assert!(is_session_shell("/usr/bin/plasmashell", 1000, env, 1000, "2"));
-        assert!(is_session_shell("/usr/bin/plasmashell (deleted)", 1000, env, 1000, "2"));
+        assert!(is_session_shell(
+            "/usr/bin/plasmashell",
+            1000,
+            env,
+            1000,
+            "2"
+        ));
+        assert!(is_session_shell(
+            "/usr/bin/plasmashell (deleted)",
+            1000,
+            env,
+            1000,
+            "2"
+        ));
         // another person
-        assert!(!is_session_shell("/usr/bin/plasmashell", 1001, env, 1000, "2"));
+        assert!(!is_session_shell(
+            "/usr/bin/plasmashell",
+            1001,
+            env,
+            1000,
+            "2"
+        ));
         // another session of the same person
-        assert!(!is_session_shell("/usr/bin/plasmashell", 1000, env, 1000, "3"));
+        assert!(!is_session_shell(
+            "/usr/bin/plasmashell",
+            1000,
+            env,
+            1000,
+            "3"
+        ));
         // a similar name, not the shell
-        assert!(!is_session_shell("/usr/bin/plasmashell-helper", 1000, env, 1000, "2"));
+        assert!(!is_session_shell(
+            "/usr/bin/plasmashell-helper",
+            1000,
+            env,
+            1000,
+            "2"
+        ));
         // XDG_SESSION_ID=22 is not equal to "2"
         let env22 = b"XDG_SESSION_ID=22\0";
-        assert!(!is_session_shell("/usr/bin/plasmashell", 1000, env22, 1000, "2"));
+        assert!(!is_session_shell(
+            "/usr/bin/plasmashell",
+            1000,
+            env22,
+            1000,
+            "2"
+        ));
         // we do not know our own session: touch nobody
-        assert!(!is_session_shell("/usr/bin/plasmashell", 1000, env, 1000, ""));
+        assert!(!is_session_shell(
+            "/usr/bin/plasmashell",
+            1000,
+            env,
+            1000,
+            ""
+        ));
     }
 }
 
@@ -4246,11 +4878,24 @@ mod panel_copy_tests {
     impl PanelIo for Mem {
         fn run(&self, argv: &[String]) -> (bool, String) {
             self.runs.borrow_mut().push(argv.to_vec());
-            match argv.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
-                ["dconf", "dump", dir] => (true, self.dconf.borrow().get(*dir).cloned().unwrap_or_default()),
-                ["gsettings", "get", "org.gnome.shell", key] => {
-                    (true, self.gsettings.borrow().get(*key).cloned().unwrap_or_else(|| "@as []".into()))
-                }
+            match argv
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .as_slice()
+            {
+                ["dconf", "dump", dir] => (
+                    true,
+                    self.dconf.borrow().get(*dir).cloned().unwrap_or_default(),
+                ),
+                ["gsettings", "get", "org.gnome.shell", key] => (
+                    true,
+                    self.gsettings
+                        .borrow()
+                        .get(*key)
+                        .cloned()
+                        .unwrap_or_else(|| "@as []".into()),
+                ),
                 ["dconf", "reset", "-f", dir] => {
                     self.dconf.borrow_mut().remove(*dir);
                     (true, String::new())
@@ -4261,11 +4906,22 @@ mod panel_copy_tests {
                     (true, String::new())
                 }
                 ["dde-dconfig", "get", "-a", a, "-r", r, "-s", s, "-k", k, "-m", "isDefaultValue"] => {
-                    (true, self.dde_default.borrow().contains(&format!("{a}|{r}|{k}@{s}")).to_string())
+                    (
+                        true,
+                        self.dde_default
+                            .borrow()
+                            .contains(&format!("{a}|{r}|{k}@{s}"))
+                            .to_string(),
+                    )
                 }
-                ["dde-dconfig", "get", "-a", a, "-r", r, "-s", s, "-k", k] => {
-                    (true, self.dde.borrow().get(&format!("{a}|{r}|{k}@{s}")).cloned().unwrap_or_default())
-                }
+                ["dde-dconfig", "get", "-a", a, "-r", r, "-s", s, "-k", k] => (
+                    true,
+                    self.dde
+                        .borrow()
+                        .get(&format!("{a}|{r}|{k}@{s}"))
+                        .cloned()
+                        .unwrap_or_default(),
+                ),
                 ["dde-dconfig", "set", "-a", a, "-r", r, "-s", s, "-k", k, "-v", v] => {
                     let id = format!("{a}|{r}|{k}@{s}");
                     self.dde.borrow_mut().insert(id.clone(), format!("\"{v}\""));
@@ -4278,16 +4934,29 @@ mod panel_copy_tests {
                     self.dde_default.borrow_mut().insert(id);
                     (true, String::new())
                 }
-                ["dde-dconfig", "get", "-a", a, "-r", r, "-k", k, "-m", "isDefaultValue"] => {
-                    (true, self.dde_default.borrow().contains(&format!("{a}|{r}|{k}")).to_string())
-                }
-                ["dde-dconfig", "get", "-a", a, "-r", r, "-k", k] => {
-                    (true, self.dde.borrow().get(&format!("{a}|{r}|{k}")).cloned().unwrap_or_default())
-                }
+                ["dde-dconfig", "get", "-a", a, "-r", r, "-k", k, "-m", "isDefaultValue"] => (
+                    true,
+                    self.dde_default
+                        .borrow()
+                        .contains(&format!("{a}|{r}|{k}"))
+                        .to_string(),
+                ),
+                ["dde-dconfig", "get", "-a", a, "-r", r, "-k", k] => (
+                    true,
+                    self.dde
+                        .borrow()
+                        .get(&format!("{a}|{r}|{k}"))
+                        .cloned()
+                        .unwrap_or_default(),
+                ),
                 // As `get` prints after `set`: booleans as is, everything else in quotes.
                 ["dde-dconfig", "set", "-a", a, "-r", r, "-k", k, "-v", v] => {
                     let id = format!("{a}|{r}|{k}");
-                    let shown = if matches!(*v, "true" | "false") { v.to_string() } else { format!("\"{v}\"") };
+                    let shown = if matches!(*v, "true" | "false") {
+                        v.to_string()
+                    } else {
+                        format!("\"{v}\"")
+                    };
                     self.dde.borrow_mut().insert(id.clone(), shown);
                     self.dde_default.borrow_mut().remove(&id);
                     (true, String::new())
@@ -4305,12 +4974,17 @@ mod panel_copy_tests {
             self.files.borrow().get(path).cloned()
         }
         fn write(&self, path: &str, text: &str) -> bool {
-            self.files.borrow_mut().insert(path.to_string(), text.to_string());
+            self.files
+                .borrow_mut()
+                .insert(path.to_string(), text.to_string());
             true
         }
         fn exists(&self, path: &str) -> bool {
             let pre = format!("{path}/");
-            self.files.borrow().keys().any(|k| k == path || k.starts_with(&pre))
+            self.files
+                .borrow()
+                .keys()
+                .any(|k| k == path || k.starts_with(&pre))
         }
         fn list_dir(&self, path: &str) -> Vec<String> {
             let pre = format!("{}/", path.trim_end_matches('/'));
@@ -4318,7 +4992,10 @@ mod panel_copy_tests {
                 .files
                 .borrow()
                 .keys()
-                .filter_map(|k| k.strip_prefix(&pre).map(|r| r.split('/').next().unwrap_or("").to_string()))
+                .filter_map(|k| {
+                    k.strip_prefix(&pre)
+                        .map(|r| r.split('/').next().unwrap_or("").to_string())
+                })
                 .collect();
             out.dedup();
             out
@@ -4333,7 +5010,8 @@ mod panel_copy_tests {
                     if k == src {
                         Some((dest.to_string(), v.clone()))
                     } else {
-                        k.strip_prefix(&pre).map(|r| (format!("{dest}/{r}"), v.clone()))
+                        k.strip_prefix(&pre)
+                            .map(|r| (format!("{dest}/{r}"), v.clone()))
                     }
                 })
                 .collect();
@@ -4342,7 +5020,9 @@ mod panel_copy_tests {
         }
         fn remove_tree(&self, path: &str) -> Result<(), String> {
             let pre = format!("{path}/");
-            self.files.borrow_mut().retain(|k, _| k != path && !k.starts_with(&pre));
+            self.files
+                .borrow_mut()
+                .retain(|k, _| k != path && !k.starts_with(&pre));
             Ok(())
         }
         fn rename(&self, from: &str, to: &str) -> Result<(), String> {
@@ -4363,7 +5043,12 @@ mod panel_copy_tests {
         }
     }
 
-    pub(super) fn spec_for(de: &str, tools: &[&str], home_paths: &[&str], exts: &[&str]) -> Option<PanelCopySpec> {
+    pub(super) fn spec_for(
+        de: &str,
+        tools: &[&str],
+        home_paths: &[&str],
+        exts: &[&str],
+    ) -> Option<PanelCopySpec> {
         let tools: Vec<String> = tools.iter().map(|s| s.to_string()).collect();
         let paths: Vec<String> = home_paths.iter().map(|s| s.to_string()).collect();
         let exts: Vec<String> = exts.iter().map(|s| s.to_string()).collect();
@@ -4372,7 +5057,12 @@ mod panel_copy_tests {
         let system_exists = |p: &str| paths.iter().any(|x| x == p);
         panel_copy_spec(
             de,
-            &PanelProbe { have: &have, home_exists: &home_exists, gnome_extensions: &exts, system_exists: &system_exists },
+            &PanelProbe {
+                have: &have,
+                home_exists: &home_exists,
+                gnome_extensions: &exts,
+                system_exists: &system_exists,
+            },
         )
     }
 
@@ -4399,9 +5089,13 @@ mod panel_copy_tests {
         let m = Mem::default();
         m.dconf.borrow_mut().insert(
             "/org/cinnamon/".into(),
-            "[/]\nenabled-applets=['a']\ngtk-theme='Mint-Y'\npanels-enabled=['1:0:bottom']\n".into(),
+            "[/]\nenabled-applets=['a']\ngtk-theme='Mint-Y'\npanels-enabled=['1:0:bottom']\n"
+                .into(),
         );
-        m.write(&format!("{HOME}/.config/cinnamon/spices/menu@cinnamon.org/0.json"), "{\"a\":1}");
+        m.write(
+            &format!("{HOME}/.config/cinnamon/spices/menu@cinnamon.org/0.json"),
+            "{\"a\":1}",
+        );
         assert_eq!(panel_copy_save(&m, &spec, HOME, COPY).as_deref(), Ok(COPY));
         assert!(!m.exists(&format!("{COPY}.new")), "сборочный каталог убран");
         assert_eq!(
@@ -4409,22 +5103,41 @@ mod panel_copy_tests {
             Some("[/]\nenabled-applets=['a']\npanels-enabled=['1:0:bottom']\n")
         );
         // The person changed the panel and the applet settings.
-        m.write(&format!("{HOME}/.config/cinnamon/spices/menu@cinnamon.org/0.json"), "{\"a\":2}");
-        m.write(&format!("{HOME}/.config/cinnamon/spices/new@x/0.json"), "{}");
+        m.write(
+            &format!("{HOME}/.config/cinnamon/spices/menu@cinnamon.org/0.json"),
+            "{\"a\":2}",
+        );
+        m.write(
+            &format!("{HOME}/.config/cinnamon/spices/new@x/0.json"),
+            "{}",
+        );
         assert!(panel_copy_restore(&m, &spec, HOME, COPY).is_ok());
-        assert_eq!(m.read(&format!("{HOME}/.config/cinnamon/spices/menu@cinnamon.org/0.json")).as_deref(), Some("{\"a\":1}"));
+        assert_eq!(
+            m.read(&format!(
+                "{HOME}/.config/cinnamon/spices/menu@cinnamon.org/0.json"
+            ))
+            .as_deref(),
+            Some("{\"a\":1}")
+        );
         assert!(!m.exists(&format!("{HOME}/.config/cinnamon/spices/new@x")));
         // The whole branch was not reset: only the panel keys were written over
         // (the shortcut branch is a separate one and is reset as a whole).
-        assert!(!m.runs.borrow().iter().any(|r| r.get(1).map(String::as_str) == Some("reset")
-            && r.get(3).map(String::as_str) == Some("/org/cinnamon/")));
+        assert!(!m
+            .runs
+            .borrow()
+            .iter()
+            .any(|r| r.get(1).map(String::as_str) == Some("reset")
+                && r.get(3).map(String::as_str) == Some("/org/cinnamon/")));
     }
 
     #[test]
     fn restore_without_copy_and_hostile_manifest() {
         let spec = spec_for("cinnamon", &[], &[], &[]).unwrap();
         let m = Mem::default();
-        assert!(panel_copy_restore(&m, &spec, HOME, COPY).is_err(), "копии нет");
+        assert!(
+            panel_copy_restore(&m, &spec, HOME, COPY).is_err(),
+            "копии нет"
+        );
         // The manifest is a file on disk: a foreign branch and a path with ".." are not executed.
         m.write(
             &format!("{COPY}/manifest.json"),
@@ -4439,15 +5152,31 @@ mod panel_copy_tests {
     /// `budgie-panel --replace` builds the panels again.
     #[test]
     fn budgie_panel_round_trip() {
-        assert!(spec_for("budgie", &[], &[], &[]).is_none(), "без budgie-panel снимать нечего");
+        assert!(
+            spec_for("budgie", &[], &[], &[]).is_none(),
+            "без budgie-panel снимать нечего"
+        );
         let spec = spec_for("budgie", &["budgie-panel"], &[], &[]).expect("Budgie снимается");
         let m = Mem::default();
-        m.dconf.borrow_mut().insert("/com/solus-project/budgie-panel/".into(), "[/]\npanels=['a']\n".into());
+        m.dconf.borrow_mut().insert(
+            "/com/solus-project/budgie-panel/".into(),
+            "[/]\npanels=['a']\n".into(),
+        );
         panel_copy_save(&m, &spec, HOME, COPY).unwrap();
-        m.dconf.borrow_mut().insert("/com/solus-project/budgie-panel/".into(), "[/]\npanels=['b']\n".into());
+        m.dconf.borrow_mut().insert(
+            "/com/solus-project/budgie-panel/".into(),
+            "[/]\npanels=['b']\n".into(),
+        );
         panel_copy_restore(&m, &spec, HOME, COPY).unwrap();
-        assert_eq!(m.dconf.borrow()["/com/solus-project/budgie-panel/"], "[/]\npanels=['a']\n");
-        assert!(m.runs.borrow().iter().any(|r| r == &sv(&["dconf", "reset", "-f", "/com/solus-project/budgie-panel/"])));
+        assert_eq!(
+            m.dconf.borrow()["/com/solus-project/budgie-panel/"],
+            "[/]\npanels=['a']\n"
+        );
+        assert!(m
+            .runs
+            .borrow()
+            .iter()
+            .any(|r| r == &sv(&["dconf", "reset", "-f", "/com/solus-project/budgie-panel/"])));
         assert_eq!(*m.spawned.borrow(), [sv(&["budgie-panel", "--replace"])]);
     }
 
@@ -4462,9 +5191,16 @@ mod panel_copy_tests {
         panel_copy_save(&m, &spec, HOME, COPY).unwrap();
         m.write(&conf, "[panel1]\nposition=Top\n");
         panel_copy_restore(&m, &spec, HOME, COPY).unwrap();
-        assert_eq!(m.read(&conf).as_deref(), Some("[panel1]\nposition=Bottom\n"));
+        assert_eq!(
+            m.read(&conf).as_deref(),
+            Some("[panel1]\nposition=Bottom\n")
+        );
         let runs = m.runs.borrow();
-        let calls: Vec<&String> = runs.iter().filter(|r| r[0] == "dbus-send").map(|r| &r[5]).collect();
+        let calls: Vec<&String> = runs
+            .iter()
+            .filter(|r| r[0] == "dbus-send")
+            .map(|r| &r[5])
+            .collect();
         // The panel module, then the shortcuts module.
         assert_eq!(
             calls,
@@ -4475,14 +5211,19 @@ mod panel_copy_tests {
                 "org.lxqt.session.startModule"
             ]
         );
-        assert!(runs.iter().any(|r| r.last().map(String::as_str) == Some("string:lxqt-panel.desktop")));
+        assert!(runs
+            .iter()
+            .any(|r| r.last().map(String::as_str) == Some("string:lxqt-panel.desktop")));
     }
 
     /// GNOME: there is no panel, so only the enabled panel extensions (Dash to
     /// Dock, Dash to Panel) and the enabled list are taken.
     #[test]
     fn gnome_copies_all_extensions() {
-        assert!(spec_for("gnome", &[], &[], &[]).is_none(), "ни оболочки, ни расширений — снимать нечего");
+        assert!(
+            spec_for("gnome", &[], &[], &[]).is_none(),
+            "ни оболочки, ни расширений — снимать нечего"
+        );
         let spec = spec_for("gnome", &["gnome-shell"], &[], &[]).expect("GNOME");
         assert_eq!(
             spec.parts,
@@ -4495,8 +5236,16 @@ mod panel_copy_tests {
                 PanelPart::GnomeExtensions,
             ]
         );
-        assert!(spec.shortcuts.contains(&PanelPart::DconfDir(GNOME_WM_KEYS_DIR)));
-        assert!(spec_for("gnome", &[], &[], &["appindicatorsupport@rgcjonas.gmail.com"]).is_some());
+        assert!(spec
+            .shortcuts
+            .contains(&PanelPart::DconfDir(GNOME_WM_KEYS_DIR)));
+        assert!(spec_for(
+            "gnome",
+            &[],
+            &[],
+            &["appindicatorsupport@rgcjonas.gmail.com"]
+        )
+        .is_some());
     }
 
     /// The inventory without the shell: a user one overrides a system one,
@@ -4527,7 +5276,12 @@ mod panel_copy_tests {
         assert_eq!(info.state, ExtState::Active);
         assert_eq!(
             gnome_ext_inventory_from_shell(&[info]),
-            vec![SavedGnomeExt { uuid: "a@x.org".into(), name: "A".into(), enabled: true, system: true }]
+            vec![SavedGnomeExt {
+                uuid: "a@x.org".into(),
+                name: "A".into(),
+                enabled: true,
+                system: true
+            }]
         );
     }
 
@@ -4537,11 +5291,24 @@ mod panel_copy_tests {
     #[test]
     fn gnome_extensions_round_trip() {
         let io = Mem::default();
-        io.files.borrow_mut().insert(format!("{HOME}/.local/share/gnome-shell/extensions/own@x.org/metadata.json"), "{}".into());
-        io.files.borrow_mut().insert("/usr/share/gnome-shell/extensions/sys@gnome.org/metadata.json".into(), "{}".into());
-        io.gsettings.borrow_mut().insert("enabled-extensions".into(), "['own@x.org']".into());
-        io.gsettings.borrow_mut().insert("disabled-extensions".into(), "['sys@gnome.org']".into());
-        io.dconf.borrow_mut().insert("/org/gnome/shell/extensions/".into(), "[own]\nsize=3\n".into());
+        io.files.borrow_mut().insert(
+            format!("{HOME}/.local/share/gnome-shell/extensions/own@x.org/metadata.json"),
+            "{}".into(),
+        );
+        io.files.borrow_mut().insert(
+            "/usr/share/gnome-shell/extensions/sys@gnome.org/metadata.json".into(),
+            "{}".into(),
+        );
+        io.gsettings
+            .borrow_mut()
+            .insert("enabled-extensions".into(), "['own@x.org']".into());
+        io.gsettings
+            .borrow_mut()
+            .insert("disabled-extensions".into(), "['sys@gnome.org']".into());
+        io.dconf.borrow_mut().insert(
+            "/org/gnome/shell/extensions/".into(),
+            "[own]\nsize=3\n".into(),
+        );
         io.dconf.borrow_mut().insert(
             "/org/gnome/shell/".into(),
             "[/]\nenabled-extensions=['own@x.org']\ndisabled-extensions=['sys@gnome.org']\nfavorite-apps=['a.desktop']\n".into(),
@@ -4552,22 +5319,53 @@ mod panel_copy_tests {
         assert_eq!(
             saved,
             vec![
-                SavedGnomeExt { uuid: "own@x.org".into(), name: String::new(), enabled: true, system: false },
-                SavedGnomeExt { uuid: "sys@gnome.org".into(), name: String::new(), enabled: false, system: true },
+                SavedGnomeExt {
+                    uuid: "own@x.org".into(),
+                    name: String::new(),
+                    enabled: true,
+                    system: false
+                },
+                SavedGnomeExt {
+                    uuid: "sys@gnome.org".into(),
+                    name: String::new(),
+                    enabled: false,
+                    system: true
+                },
             ]
         );
-        let keys = io.files.borrow().get(&format!("{COPY}/dconf-1.ini")).cloned().unwrap();
+        let keys = io
+            .files
+            .borrow()
+            .get(&format!("{COPY}/dconf-1.ini"))
+            .cloned()
+            .unwrap();
         assert!(keys.contains("enabled-extensions") && keys.contains("disabled-extensions"));
         // The dock's favourites are taken since 25.11.2026 (they are the dock's icons).
         assert!(!keys.contains("gtk-theme"), "{keys}");
 
-        io.dconf.borrow_mut().insert("/org/gnome/shell/extensions/".into(), "[own]\nsize=9\n[other]\nx=1\n".into());
+        io.dconf.borrow_mut().insert(
+            "/org/gnome/shell/extensions/".into(),
+            "[own]\nsize=9\n[other]\nx=1\n".into(),
+        );
         panel_copy_restore(&io, &spec, HOME, COPY).unwrap();
-        assert_eq!(io.dconf.borrow().get("/org/gnome/shell/extensions/").unwrap(), "[own]\nsize=3\n");
-        assert!(io.runs.borrow().iter().any(|r| r == &sv(&["dconf", "reset", "-f", "/org/gnome/shell/extensions/"])));
+        assert_eq!(
+            io.dconf
+                .borrow()
+                .get("/org/gnome/shell/extensions/")
+                .unwrap(),
+            "[own]\nsize=3\n"
+        );
+        assert!(io
+            .runs
+            .borrow()
+            .iter()
+            .any(|r| r == &sv(&["dconf", "reset", "-f", "/org/gnome/shell/extensions/"])));
 
         // A foreign inventory in the manifest is not read from outside the copy.
-        io.files.borrow_mut().insert(format!("{COPY}/manifest.json"), r#"[{"kind":"gnome_extensions","file":"../x.json"}]"#.into());
+        io.files.borrow_mut().insert(
+            format!("{COPY}/manifest.json"),
+            r#"[{"kind":"gnome_extensions","file":"../x.json"}]"#.into(),
+        );
         assert!(gnome_ext_copy_saved(&io, COPY).is_empty());
     }
 
@@ -4582,15 +5380,25 @@ mod panel_copy_tests {
                 {"kind":"dconf_dir","dir":"/org/gnome/shell/extensions/../../desktop/","file":"dconf-0.ini"}]"#
                 .into(),
         );
-        io.files.borrow_mut().insert(format!("{COPY}/dconf-0.ini"), "[/]\ndock-fixed=true\n".into());
+        io.files.borrow_mut().insert(
+            format!("{COPY}/dconf-0.ini"),
+            "[/]\ndock-fixed=true\n".into(),
+        );
         let spec = spec_for("gnome", &["gnome-shell"], &[], &[]).unwrap();
         panel_copy_restore(&io, &spec, HOME, COPY).unwrap();
         let dconf = io.dconf.borrow();
-        assert_eq!(dconf.get("/org/gnome/shell/extensions/dash-to-dock/").unwrap(), "[/]\ndock-fixed=true\n");
+        assert_eq!(
+            dconf
+                .get("/org/gnome/shell/extensions/dash-to-dock/")
+                .unwrap(),
+            "[/]\ndock-fixed=true\n"
+        );
         assert_eq!(dconf.len(), 1, "ветка с `..` не тронута: {dconf:?}");
-        assert!(gnome_ext_copy_saved(&io, COPY).is_empty(), "в старой копии описи нет");
+        assert!(
+            gnome_ext_copy_saved(&io, COPY).is_empty(),
+            "в старой копии описи нет"
+        );
     }
-
 
     /// Pantheon: the branch of Wingpanel and of the installed dock (Plank or
     /// the new elementary dock).
@@ -4607,8 +5415,16 @@ mod panel_copy_tests {
                 PanelPart::Home(".config/plank".into()),
             ]
         );
-        let spec = spec_for("pantheon", &["io.elementary.wingpanel", "io.elementary.dock"], &[], &[]).unwrap();
-        assert!(spec.parts.contains(&PanelPart::DconfDir("/io/elementary/dock/")));
+        let spec = spec_for(
+            "pantheon",
+            &["io.elementary.wingpanel", "io.elementary.dock"],
+            &[],
+            &[],
+        )
+        .unwrap();
+        assert!(spec
+            .parts
+            .contains(&PanelPart::DconfDir("/io/elementary/dock/")));
     }
 
     /// COSMIC: the `com.system76.CosmicPanel*` directories in `~/.config/cosmic`
@@ -4619,16 +5435,39 @@ mod panel_copy_tests {
         let spec = spec_for("cosmic", &["cosmic-panel"], &[], &[]).expect("COSMIC");
         let m = Mem::default();
         let base = format!("{HOME}/.config/cosmic");
-        m.write(&format!("{base}/com.system76.CosmicPanel/v1/entries"), "[\"Panel\"]");
-        m.write(&format!("{base}/com.system76.CosmicPanel.Dock/v1/anchor"), "Bottom");
-        m.write(&format!("{base}/com.system76.CosmicTheme.Dark/v1/x"), "keep");
+        m.write(
+            &format!("{base}/com.system76.CosmicPanel/v1/entries"),
+            "[\"Panel\"]",
+        );
+        m.write(
+            &format!("{base}/com.system76.CosmicPanel.Dock/v1/anchor"),
+            "Bottom",
+        );
+        m.write(
+            &format!("{base}/com.system76.CosmicTheme.Dark/v1/x"),
+            "keep",
+        );
         panel_copy_save(&m, &spec, HOME, COPY).unwrap();
-        m.write(&format!("{base}/com.system76.CosmicPanel.Dock/v1/anchor"), "Left");
-        m.write(&format!("{base}/com.system76.CosmicPanel.Extra/v1/x"), "new");
+        m.write(
+            &format!("{base}/com.system76.CosmicPanel.Dock/v1/anchor"),
+            "Left",
+        );
+        m.write(
+            &format!("{base}/com.system76.CosmicPanel.Extra/v1/x"),
+            "new",
+        );
         panel_copy_restore(&m, &spec, HOME, COPY).unwrap();
-        assert_eq!(m.read(&format!("{base}/com.system76.CosmicPanel.Dock/v1/anchor")).as_deref(), Some("Bottom"));
+        assert_eq!(
+            m.read(&format!("{base}/com.system76.CosmicPanel.Dock/v1/anchor"))
+                .as_deref(),
+            Some("Bottom")
+        );
         assert!(!m.exists(&format!("{base}/com.system76.CosmicPanel.Extra")));
-        assert_eq!(m.read(&format!("{base}/com.system76.CosmicTheme.Dark/v1/x")).as_deref(), Some("keep"));
+        assert_eq!(
+            m.read(&format!("{base}/com.system76.CosmicTheme.Dark/v1/x"))
+                .as_deref(),
+            Some("keep")
+        );
     }
 
     /// Tiling compositors: the panel is a bar. The config of whatever is
@@ -4637,14 +5476,26 @@ mod panel_copy_tests {
     #[test]
     fn tiling_bars_are_copied() {
         for de in ["hyprland", "niri", "sway", "river"] {
-            assert!(spec_for(de, &[], &[], &[]).is_none(), "{de}: бара нет — кнопок нет");
+            assert!(
+                spec_for(de, &[], &[], &[]).is_none(),
+                "{de}: бара нет — кнопок нет"
+            );
             let spec = spec_for(de, &["waybar"], &[".config/waybar"], &[]).expect(de);
             assert_eq!(spec.parts, [PanelPart::Home(".config/waybar".into())]);
             assert_eq!(spec.reload, [PanelReload::ReloadSignal("waybar")]);
-            let spec = spec_for(de, &[], &[".config/noctalia", ".config/DankMaterialShell"], &[]).unwrap();
+            let spec = spec_for(
+                de,
+                &[],
+                &[".config/noctalia", ".config/DankMaterialShell"],
+                &[],
+            )
+            .unwrap();
             assert_eq!(
                 spec.parts,
-                [PanelPart::Home(".config/noctalia".into()), PanelPart::Home(".config/DankMaterialShell".into())]
+                [
+                    PanelPart::Home(".config/noctalia".into()),
+                    PanelPart::Home(".config/DankMaterialShell".into())
+                ]
             );
         }
         let m = Mem::default();
@@ -4664,8 +5515,12 @@ mod panel_copy_tests {
         let schema = |r: &str| crate::dde::dconfig_schema_path(DDE_SHELL_DCONFIG_APPID, r);
         let schemas: Vec<String> = DDE_DOCK_RESOURCES.iter().map(|r| schema(r)).collect();
         let refs: Vec<&str> = schemas.iter().map(String::as_str).collect();
-        let spec = spec_for("deepin", &["dde-dconfig", "dde-shell"], &refs, &[]).expect("Deepin V23/V25");
-        assert_eq!(spec.reload, [PanelReload::RestartUserUnit("dde-shell@DDE.service")]);
+        let spec =
+            spec_for("deepin", &["dde-dconfig", "dde-shell"], &refs, &[]).expect("Deepin V23/V25");
+        assert_eq!(
+            spec.reload,
+            [PanelReload::RestartUserUnit("dde-shell@DDE.service")]
+        );
         let m = Mem::default();
         let rw = |v: &str| format!("{{\"value\": {v}, \"permissions\": \"readwrite\"}}");
         m.write(
@@ -4689,27 +5544,65 @@ mod panel_copy_tests {
         m.dde.borrow_mut().extend([
             (id(dock, "Dock_Size"), "\"48\"".to_string()),
             (id(dock, "Position"), "\"bottom\"".to_string()),
-            (id(dock, "Plugins_Visible"), "\"{\n    \"datetime\": true\n}\n\"".to_string()),
+            (
+                id(dock, "Plugins_Visible"),
+                "\"{\n    \"datetime\": true\n}\n\"".to_string(),
+            ),
             (id(dock, "Locked"), "false".to_string()),
-            (id(tm, "dockedElements"), "\"[\n    \"desktop/dde-file-manager\"\n]\n\"".to_string()),
+            (
+                id(tm, "dockedElements"),
+                "\"[\n    \"desktop/dde-file-manager\"\n]\n\"".to_string(),
+            ),
         ]);
         m.dde_default.borrow_mut().insert(id(dock, "Locked"));
         panel_copy_save(&m, &spec, HOME, COPY).unwrap();
         // The person changed the dock after the copy.
-        for (k, v) in [("Position", "left"), ("Dock_Size", "70"), ("Locked", "true")] {
-            m.run(&crate::dde::dconfig_set_key_argv(DDE_SHELL_DCONFIG_APPID, dock, k, v));
+        for (k, v) in [
+            ("Position", "left"),
+            ("Dock_Size", "70"),
+            ("Locked", "true"),
+        ] {
+            m.run(&crate::dde::dconfig_set_key_argv(
+                DDE_SHELL_DCONFIG_APPID,
+                dock,
+                k,
+                v,
+            ));
         }
         m.runs.borrow_mut().clear();
         panel_copy_restore(&m, &spec, HOME, COPY).unwrap();
         let runs = m.runs.borrow().clone();
-        let set = |r: &str, k: &str, v: &str| crate::dde::dconfig_set_key_argv(DDE_SHELL_DCONFIG_APPID, r, k, v);
+        let set = |r: &str, k: &str, v: &str| {
+            crate::dde::dconfig_set_key_argv(DDE_SHELL_DCONFIG_APPID, r, k, v)
+        };
         assert!(runs.contains(&set(dock, "Position", "bottom")), "{runs:?}");
         assert!(runs.contains(&set(dock, "Dock_Size", "48")));
-        assert!(runs.contains(&set(dock, "Plugins_Visible", "{\"datetime\":true}")), "словарь — компактным JSON");
+        assert!(
+            runs.contains(&set(dock, "Plugins_Visible", "{\"datetime\":true}")),
+            "словарь — компактным JSON"
+        );
         assert!(runs.contains(&set(tm, "dockedElements", "[\"desktop/dde-file-manager\"]")));
-        assert!(runs.contains(&crate::dde::dconfig_reset_key_argv(DDE_SHELL_DCONFIG_APPID, dock, "Locked")));
-        assert!(!runs.iter().any(|a| a.contains(&"cgroupsBasedGrouping".to_string())), "ключ только для чтения не трогаем");
-        assert_eq!(runs.last().unwrap(), &sv(&["systemctl", "--user", "--no-block", "try-restart", "dde-shell@DDE.service"]));
+        assert!(runs.contains(&crate::dde::dconfig_reset_key_argv(
+            DDE_SHELL_DCONFIG_APPID,
+            dock,
+            "Locked"
+        )));
+        assert!(
+            !runs
+                .iter()
+                .any(|a| a.contains(&"cgroupsBasedGrouping".to_string())),
+            "ключ только для чтения не трогаем"
+        );
+        assert_eq!(
+            runs.last().unwrap(),
+            &sv(&[
+                "systemctl",
+                "--user",
+                "--no-block",
+                "try-restart",
+                "dde-shell@DDE.service"
+            ])
+        );
         assert!(m.dde_default.borrow().contains(&id(dock, "Locked")));
     }
 
@@ -4721,16 +5614,24 @@ mod panel_copy_tests {
         assert!(spec_for("deepin", &["dde-dconfig", "dde-shell"], &[], &[]).is_none());
         let old = crate::dde::dconfig_schema_path("org.deepin.ds.dock", "org.deepin.ds.dock");
         assert!(spec_for("deepin", &["dde-dconfig", "dde-shell"], &[&old], &[]).is_none());
-        let schemas: Vec<String> =
-            DDE_DOCK_RESOURCES.iter().map(|r| crate::dde::dconfig_schema_path(DDE_SHELL_DCONFIG_APPID, r)).collect();
+        let schemas: Vec<String> = DDE_DOCK_RESOURCES
+            .iter()
+            .map(|r| crate::dde::dconfig_schema_path(DDE_SHELL_DCONFIG_APPID, r))
+            .collect();
         let refs: Vec<&str> = schemas.iter().map(String::as_str).collect();
-        assert!(spec_for("deepin", &["dde-shell"], &refs, &[]).is_none(), "без dde-dconfig писать нечем");
+        assert!(
+            spec_for("deepin", &["dde-shell"], &refs, &[]).is_none(),
+            "без dde-dconfig писать нечем"
+        );
     }
 
     /// Wayfire: the panel is wf-shell, one file, reread by itself.
     #[test]
     fn wayfire_panel_is_wf_shell_ini() {
-        assert!(spec_for("wayfire", &[], &[], &[]).is_none(), "без wf-shell кнопок нет");
+        assert!(
+            spec_for("wayfire", &[], &[], &[]).is_none(),
+            "без wf-shell кнопок нет"
+        );
         let spec = spec_for("wayfire", &["wf-panel"], &[], &[]).expect("Wayfire");
         assert_eq!(spec.parts, [PanelPart::Home(".config/wf-shell.ini".into())]);
         assert_eq!(spec.reload, [PanelReload::Live]);
@@ -4739,7 +5640,10 @@ mod panel_copy_tests {
     #[test]
     fn unknown_desktop_has_nothing_to_copy() {
         assert!(spec_for("labwc", &[], &[], &[]).is_none());
-        assert!(spec_for("kde", &[], &[], &[]).is_none(), "KDE снимается своим путём");
+        assert!(
+            spec_for("kde", &[], &[], &[]).is_none(),
+            "KDE снимается своим путём"
+        );
     }
 }
 
@@ -4768,7 +5672,10 @@ mod gnome_ext_delivery_tests {
         }
         fn info(&mut self, uuid: &str) -> Result<RawInfo, BusFailure> {
             let mut m = RawInfo::new();
-            m.insert("uuid".into(), crate::gnome_shell_ext::Field::Str(uuid.into()));
+            m.insert(
+                "uuid".into(),
+                crate::gnome_shell_ext::Field::Str(uuid.into()),
+            );
             m.insert("state".into(), crate::gnome_shell_ext::Field::Num(1.0));
             Ok(m)
         }
@@ -4817,21 +5724,36 @@ mod gnome_ext_delivery_tests {
         fn run(&mut self, argv: &[String]) -> Result<CmdOutput, String> {
             self.calls.push(format!("run {}", argv.join(" ")));
             if argv.first().map(String::as_str) == Some("gnome-shell") {
-                return Ok(CmdOutput { success: true, text: "GNOME Shell 47.2".into() });
+                return Ok(CmdOutput {
+                    success: true,
+                    text: "GNOME Shell 47.2".into(),
+                });
             }
-            Ok(CmdOutput { success: true, text: String::new() })
+            Ok(CmdOutput {
+                success: true,
+                text: String::new(),
+            })
         }
     }
 
     fn ext(uuid: &str, enabled: bool, system: bool) -> SavedGnomeExt {
-        SavedGnomeExt { uuid: uuid.into(), name: String::new(), enabled, system }
+        SavedGnomeExt {
+            uuid: uuid.into(),
+            name: String::new(),
+            enabled,
+            system,
+        }
     }
 
     fn rel(version: i64, major: i64) -> Release {
         Release {
             version,
             status: crate::gnome_ego::STATUS_ACTIVE,
-            shell_versions: vec![ReleaseShell { major, minor: -1, point: -1 }],
+            shell_versions: vec![ReleaseShell {
+                major,
+                minor: -1,
+                point: -1,
+            }],
             ..Default::default()
         }
     }
@@ -4840,17 +5762,29 @@ mod gnome_ext_delivery_tests {
     /// no active release, the others are for 47.
     fn site(uuid: &str) -> Result<Vec<Release>, FetchError> {
         match uuid.split('@').next().unwrap_or("") {
-            "gone" => Err(FetchError::Net(crate::net::NetError::Status { code: 404, reason: "Not Found".into() })),
-            "down" => Err(FetchError::Net(crate::net::NetError::Transport { detail: "no route".into() })),
+            "gone" => Err(FetchError::Net(crate::net::NetError::Status {
+                code: 404,
+                reason: "Not Found".into(),
+            })),
+            "down" => Err(FetchError::Net(crate::net::NetError::Transport {
+                detail: "no route".into(),
+            })),
             "old" => Ok(vec![rel(3, 42)]),
-            "dead" => Ok(vec![Release { status: 1, ..rel(1, 47) }]),
+            "dead" => Ok(vec![Release {
+                status: 1,
+                ..rel(1, 47)
+            }]),
             _ => Ok(vec![rel(5, 46), rel(7, 47)]),
         }
     }
 
     #[test]
     fn missing_extensions_come_back_through_the_shell() {
-        let mut shell = Shell { running: true, install_reply: INSTALL_SUCCESSFUL.into(), calls: Vec::new() };
+        let mut shell = Shell {
+            running: true,
+            install_reply: INSTALL_SUCCESSFUL.into(),
+            calls: Vec::new(),
+        };
         let saved = vec![
             ext("here@x.org", true, false),
             ext("own@x.org", true, false),
@@ -4863,32 +5797,69 @@ mod gnome_ext_delivery_tests {
         ];
         let present = vec![ext("here@x.org", false, false)];
         let mut zips = 0;
-        let r = gnome_ext_copy_deliver(&mut shell, &saved, &present, "/h", &mut site, &mut |_, _| {
-            zips += 1;
-            Err("не нужно".into())
-        });
+        let r = gnome_ext_copy_deliver(
+            &mut shell,
+            &saved,
+            &present,
+            "/h",
+            &mut site,
+            &mut |_, _| {
+                zips += 1;
+                Err("не нужно".into())
+            },
+        );
         assert_eq!(zips, 0, "при оболочке zip не качаем");
-        assert_eq!(r.installed, vec!["own@x.org".to_string(), "off@x.org".to_string()]);
+        assert_eq!(
+            r.installed,
+            vec!["own@x.org".to_string(), "off@x.org".to_string()]
+        );
         assert_eq!(
             shell.calls,
-            vec!["install own@x.org".to_string(), "install off@x.org".into(), "disable off@x.org".into()],
+            vec![
+                "install own@x.org".to_string(),
+                "install off@x.org".into(),
+                "disable off@x.org".into()
+            ],
             "уже стоящее не ставится, выключенное в копии — выключено"
         );
-        assert!(r.problems.contains(&msg_gnome_ext_not_on_site("gone@x.org")));
-        assert!(r.problems.contains(&msg_gnome_ext_not_on_site("dead@x.org")));
-        assert!(r.problems.contains(&msg_gnome_ext_unsupported("old@x.org", "47")));
-        assert!(r.problems.contains(&msg_gnome_ext_system_missing("sys@gnome.org")));
-        assert!(r.problems.iter().any(|p| p.contains("down@x.org") && p.contains("extensions.gnome.org")), "{:?}", r.problems);
+        assert!(r
+            .problems
+            .contains(&msg_gnome_ext_not_on_site("gone@x.org")));
+        assert!(r
+            .problems
+            .contains(&msg_gnome_ext_not_on_site("dead@x.org")));
+        assert!(r
+            .problems
+            .contains(&msg_gnome_ext_unsupported("old@x.org", "47")));
+        assert!(r
+            .problems
+            .contains(&msg_gnome_ext_system_missing("sys@gnome.org")));
+        assert!(
+            r.problems
+                .iter()
+                .any(|p| p.contains("down@x.org") && p.contains("extensions.gnome.org")),
+            "{:?}",
+            r.problems
+        );
         assert_eq!(r.problems.len(), 5);
         assert!(r.message().contains("own@x.org"));
     }
 
     #[test]
     fn cancelled_in_shell_window_is_a_note() {
-        let mut shell = Shell { running: true, install_reply: "cancelled".into(), calls: Vec::new() };
-        let r = gnome_ext_copy_deliver(&mut shell, &[ext("own@x.org", true, false)], &[], "/h", &mut site, &mut |_, _| {
-            Err(String::new())
-        });
+        let mut shell = Shell {
+            running: true,
+            install_reply: "cancelled".into(),
+            calls: Vec::new(),
+        };
+        let r = gnome_ext_copy_deliver(
+            &mut shell,
+            &[ext("own@x.org", true, false)],
+            &[],
+            "/h",
+            &mut site,
+            &mut |_, _| Err(String::new()),
+        );
         assert!(r.installed.is_empty() && r.problems.is_empty());
         assert_eq!(r.notes.len(), 1);
     }
@@ -4897,12 +5868,23 @@ mod gnome_ext_delivery_tests {
     /// `gnome-shell --version`; a download failure is named.
     #[test]
     fn without_shell_zip_is_fetched_for_this_gnome() {
-        let mut shell = Shell { running: false, install_reply: String::new(), calls: Vec::new() };
+        let mut shell = Shell {
+            running: false,
+            install_reply: String::new(),
+            calls: Vec::new(),
+        };
         let mut asked: Vec<(String, Option<ShellVersion>)> = Vec::new();
-        let r = gnome_ext_copy_deliver(&mut shell, &[ext("own@x.org", true, false)], &[], "/h", &mut site, &mut |u, v| {
-            asked.push((u.to_string(), v.cloned()));
-            Err::<PathBuf, _>("нет сети".into())
-        });
+        let r = gnome_ext_copy_deliver(
+            &mut shell,
+            &[ext("own@x.org", true, false)],
+            &[],
+            "/h",
+            &mut site,
+            &mut |u, v| {
+                asked.push((u.to_string(), v.cloned()));
+                Err::<PathBuf, _>("нет сети".into())
+            },
+        );
         assert_eq!(asked.len(), 1);
         assert_eq!(asked[0].1.as_ref().map(|v| v.major), Some(47));
         assert!(!shell.calls.iter().any(|c| c.starts_with("install")));
@@ -4912,11 +5894,20 @@ mod gnome_ext_delivery_tests {
 
     #[test]
     fn nothing_missing_says_nothing() {
-        let mut shell = Shell { running: true, install_reply: String::new(), calls: Vec::new() };
+        let mut shell = Shell {
+            running: true,
+            install_reply: String::new(),
+            calls: Vec::new(),
+        };
         let all = vec![ext("a@x.org", true, false)];
-        let r = gnome_ext_copy_deliver(&mut shell, &all, &all, "/h", &mut |_| panic!("сеть не нужна"), &mut |_, _| {
-            panic!("сеть не нужна")
-        });
+        let r = gnome_ext_copy_deliver(
+            &mut shell,
+            &all,
+            &all,
+            "/h",
+            &mut |_| panic!("сеть не нужна"),
+            &mut |_, _| panic!("сеть не нужна"),
+        );
         assert!(r.is_empty());
         assert!(shell.calls.is_empty());
     }
@@ -4945,14 +5936,27 @@ mod panel_model_tests {
         let spec = lxqt(&m);
         for i in 0..(MAX_PANEL_COPIES + 3) {
             let stamp = format!("20261125_1200{i:02}");
-            let s = panel_snapshot_save(&m, &spec, "lxqt", HOME, ROOT, "manual", &stamp).expect("saved");
+            let s = panel_snapshot_save(&m, &spec, "lxqt", HOME, ROOT, "manual", &stamp)
+                .expect("saved");
             assert_eq!(s.original, i == 0, "copy {i}");
-            assert_eq!(s.parts, vec![snapshot_part::PANEL.to_string(), snapshot_part::SHORTCUTS.to_string()]);
+            assert_eq!(
+                s.parts,
+                vec![
+                    snapshot_part::PANEL.to_string(),
+                    snapshot_part::SHORTCUTS.to_string()
+                ]
+            );
             assert_eq!(s.items, 1);
         }
         let all = list(&m);
-        assert_eq!(all.len(), MAX_PANEL_COPIES + 1, "ten copies plus the original");
-        assert!(all.iter().any(|s| s.original && s.timestamp == "20261125_120000"));
+        assert_eq!(
+            all.len(),
+            MAX_PANEL_COPIES + 1,
+            "ten copies plus the original"
+        );
+        assert!(all
+            .iter()
+            .any(|s| s.original && s.timestamp == "20261125_120000"));
         // The two oldest non-original copies are gone from disk too.
         assert!(!m.exists(&format!("{ROOT}/lxqt/20261125_120001")));
         assert!(!m.exists(&format!("{ROOT}/lxqt/20261125_120002")));
@@ -4960,15 +5964,28 @@ mod panel_model_tests {
         assert!(m.exists(&format!("{ROOT}/lxqt/20261125_120003/manifest.json")));
         // Newest first.
         let mine = panel_copies_of(&all, "lxqt");
-        assert_eq!(mine[0].timestamp, format!("20261125_1200{:02}", MAX_PANEL_COPIES + 2));
+        assert_eq!(
+            mine[0].timestamp,
+            format!("20261125_1200{:02}", MAX_PANEL_COPIES + 2)
+        );
     }
 
     #[test]
     fn copies_of_one_second_get_their_own_folders() {
         let m = Mem::default();
         let spec = lxqt(&m);
-        let a = panel_snapshot_save(&m, &spec, "lxqt", HOME, ROOT, "manual", "20261125_120000").unwrap();
-        let b = panel_snapshot_save(&m, &spec, "lxqt", HOME, ROOT, "before_install", "20261125_120000").unwrap();
+        let a = panel_snapshot_save(&m, &spec, "lxqt", HOME, ROOT, "manual", "20261125_120000")
+            .unwrap();
+        let b = panel_snapshot_save(
+            &m,
+            &spec,
+            "lxqt",
+            HOME,
+            ROOT,
+            "before_install",
+            "20261125_120000",
+        )
+        .unwrap();
         assert_ne!(a.path, b.path);
         assert!(b.path.ends_with("/20261125_120000-2"));
         assert!(!b.original);
@@ -4989,7 +6006,11 @@ mod panel_model_tests {
         assert_eq!(raw[1]["strange"], true);
         let typed = panel_snapshots(&raw);
         assert_eq!(typed.len(), 2);
-        assert_eq!(typed[0].format, snapshot_format::MANIFEST, "a missing format means a manifest copy");
+        assert_eq!(
+            typed[0].format,
+            snapshot_format::MANIFEST,
+            "a missing format means a manifest copy"
+        );
         assert!(!m.exists(&format!("{ROOT}/{PANEL_META_FILE}.tmp")));
     }
 
@@ -5070,54 +6091,146 @@ mod desktop_spec_tests {
     #[test]
     fn xfconf_file_parses_with_types() {
         let props = xfconf_parse(XFCE_PANEL_XML).expect("a real channel file parses");
-        let get = |p: &str| props.iter().find(|x| x.path == p).cloned().unwrap_or_else(|| panic!("{p} missing"));
-        assert_eq!(get("/configver").values, [("int".to_string(), "2".to_string())]);
+        let get = |p: &str| {
+            props
+                .iter()
+                .find(|x| x.path == p)
+                .cloned()
+                .unwrap_or_else(|| panic!("{p} missing"))
+        };
+        assert_eq!(
+            get("/configver").values,
+            [("int".to_string(), "2".to_string())]
+        );
         let panels = get("/panels");
         assert!(panels.array);
-        assert_eq!(panels.values, [("int".into(), "1".into()), ("int".into(), "2".into())]);
-        assert_eq!(get("/panels/dark-mode").values, [("bool".into(), "true".into())]);
-        assert_eq!(get("/panels/panel-1/length").values, [("uint".into(), "100".into())]);
+        assert_eq!(
+            panels.values,
+            [("int".into(), "1".into()), ("int".into(), "2".into())]
+        );
+        assert_eq!(
+            get("/panels/dark-mode").values,
+            [("bool".into(), "true".into())]
+        );
+        assert_eq!(
+            get("/panels/panel-1/length").values,
+            [("uint".into(), "100".into())]
+        );
         assert!(get("/panels/panel-1/plugin-ids").array);
         // A property with a value can have children too.
-        assert_eq!(get("/plugins/plugin-2").values, [("string".into(), "tasklist".into())]);
-        assert_eq!(get("/plugins/plugin-2/label").values[0].1, "Tom & Jerry \"x\"");
-        assert!(!props.iter().any(|p| p.path == "/plugins" || p.path == "/panels/panel-1"), "containers are not written");
+        assert_eq!(
+            get("/plugins/plugin-2").values,
+            [("string".into(), "tasklist".into())]
+        );
+        assert_eq!(
+            get("/plugins/plugin-2/label").values[0].1,
+            "Tom & Jerry \"x\""
+        );
+        assert!(
+            !props
+                .iter()
+                .any(|p| p.path == "/plugins" || p.path == "/panels/panel-1"),
+            "containers are not written"
+        );
         assert_eq!(props.len(), 10);
 
         let argvs = xfconf_restore_argvs("xfce4-panel", &props);
-        assert_eq!(argvs[0], ["xfconf-query", "-c", "xfce4-panel", "-p", "/", "-r", "-R"]);
+        assert_eq!(
+            argvs[0],
+            ["xfconf-query", "-c", "xfce4-panel", "-p", "/", "-r", "-R"]
+        );
         assert!(argvs.contains(&sv(&[
-            "xfconf-query", "-c", "xfce4-panel", "-p", "/panels", "-n", "-a", "-t", "int", "-s", "1", "-t", "int", "-s", "2"
+            "xfconf-query",
+            "-c",
+            "xfce4-panel",
+            "-p",
+            "/panels",
+            "-n",
+            "-a",
+            "-t",
+            "int",
+            "-s",
+            "1",
+            "-t",
+            "int",
+            "-s",
+            "2"
         ])));
-        assert!(argvs.contains(&sv(&["xfconf-query", "-c", "xfce4-panel", "-p", "/configver", "-n", "-t", "int", "-s", "2"])));
+        assert!(argvs.contains(&sv(&[
+            "xfconf-query",
+            "-c",
+            "xfce4-panel",
+            "-p",
+            "/configver",
+            "-n",
+            "-t",
+            "int",
+            "-s",
+            "2"
+        ])));
     }
 
     #[test]
     fn broken_xfconf_files_are_refused() {
-        assert!(xfconf_parse("<channel name=\"x\"><property name=\"a\" type=\"weird\" value=\"1\"/></channel>").is_err());
-        assert!(xfconf_parse("<channel name=\"x\"><property name=\"a/b\" type=\"int\" value=\"1\"/></channel>").is_err());
-        assert!(xfconf_parse("<channel name=\"x\"><value type=\"int\" value=\"1\"/></channel>").is_err());
+        assert!(xfconf_parse(
+            "<channel name=\"x\"><property name=\"a\" type=\"weird\" value=\"1\"/></channel>"
+        )
+        .is_err());
+        assert!(xfconf_parse(
+            "<channel name=\"x\"><property name=\"a/b\" type=\"int\" value=\"1\"/></channel>"
+        )
+        .is_err());
+        assert!(
+            xfconf_parse("<channel name=\"x\"><value type=\"int\" value=\"1\"/></channel>")
+                .is_err()
+        );
         assert!(xfconf_parse("<html></html>").is_err());
-        assert_eq!(xfconf_parse("<channel name=\"x\" version=\"1.0\"/>").map(|p| p.len()), Ok(0));
+        assert_eq!(
+            xfconf_parse("<channel name=\"x\" version=\"1.0\"/>").map(|p| p.len()),
+            Ok(0)
+        );
     }
 
     /// XFCE without xfce4-panel-profiles: the channel goes through its file
     /// and comes back through `xfconf-query`, the panel is restarted.
     #[test]
     fn xfce_round_trip_without_panel_profiles() {
-        assert!(spec_for("xfce", &["xfce4-panel"], &[], &[]).is_none(), "no xfconf-query, nothing to restore with");
-        let spec = spec_for("xfce", &["xfce4-panel", "xfconf-query"], &[], &[]).expect("XFCE is taken");
+        assert!(
+            spec_for("xfce", &["xfce4-panel"], &[], &[]).is_none(),
+            "no xfconf-query, nothing to restore with"
+        );
+        let spec =
+            spec_for("xfce", &["xfce4-panel", "xfconf-query"], &[], &[]).expect("XFCE is taken");
         let m = Mem::default();
-        m.write(&xfconf_channel_path(&format!("{HOME}/.config"), "xfce4-panel"), XFCE_PANEL_XML);
-        m.write(&format!("{HOME}/.config/xfce4/panel/launcher-3/1.desktop"), "[Desktop Entry]\n");
+        m.write(
+            &xfconf_channel_path(&format!("{HOME}/.config"), "xfce4-panel"),
+            XFCE_PANEL_XML,
+        );
+        m.write(
+            &format!("{HOME}/.config/xfce4/panel/launcher-3/1.desktop"),
+            "[Desktop Entry]\n",
+        );
         panel_copy_save(&m, &spec, HOME, COPY).unwrap();
-        m.write(&format!("{HOME}/.config/xfce4/panel/launcher-3/1.desktop"), "broken");
+        m.write(
+            &format!("{HOME}/.config/xfce4/panel/launcher-3/1.desktop"),
+            "broken",
+        );
         let notes = panel_copy_restore_in(&m, &spec, HOME, COPY, true).unwrap();
         assert!(notes.is_empty());
-        assert_eq!(m.read(&format!("{HOME}/.config/xfce4/panel/launcher-3/1.desktop")).as_deref(), Some("[Desktop Entry]\n"));
+        assert_eq!(
+            m.read(&format!("{HOME}/.config/xfce4/panel/launcher-3/1.desktop"))
+                .as_deref(),
+            Some("[Desktop Entry]\n")
+        );
         let runs = m.runs.borrow();
-        let reset = runs.iter().position(|r| r.contains(&"-R".to_string())).expect("channel reset");
-        let restart = runs.iter().position(|r| r == &sv(&["xfce4-panel", "-r"])).expect("panel restarted");
+        let reset = runs
+            .iter()
+            .position(|r| r.contains(&"-R".to_string()))
+            .expect("channel reset");
+        let restart = runs
+            .iter()
+            .position(|r| r == &sv(&["xfce4-panel", "-r"]))
+            .expect("panel restarted");
         assert!(reset < restart);
         assert_eq!(runs.iter().filter(|r| r[0] == "xfconf-query").count(), 11);
     }
@@ -5127,7 +6240,10 @@ mod desktop_spec_tests {
     fn restore_outside_the_desktop_rereads_nothing() {
         let spec = spec_for("xfce", &["xfce4-panel", "xfconf-query"], &[], &[]).unwrap();
         let m = Mem::default();
-        m.write(&xfconf_channel_path(&format!("{HOME}/.config"), "xfce4-panel"), XFCE_PANEL_XML);
+        m.write(
+            &xfconf_channel_path(&format!("{HOME}/.config"), "xfce4-panel"),
+            XFCE_PANEL_XML,
+        );
         panel_copy_save(&m, &spec, HOME, COPY).unwrap();
         panel_copy_restore_in(&m, &spec, HOME, COPY, false).unwrap();
         assert!(!m.runs.borrow().iter().any(|r| r[0] == "xfce4-panel"));
@@ -5137,28 +6253,59 @@ mod desktop_spec_tests {
     /// without Rexon's wallpaper plugin, which stays as it is on restore.
     #[test]
     fn kde_copy_keeps_the_wallpaper_plugin_apart() {
-        assert_eq!(PLASMA_DATA_KEEP, [format!("wallpapers/{}", crate::waywallen_kde_plugin::PLUGIN_ID)]);
+        assert_eq!(
+            PLASMA_DATA_KEEP,
+            [format!(
+                "wallpapers/{}",
+                crate::waywallen_kde_plugin::PLUGIN_ID
+            )]
+        );
         assert!(spec_for("kde", &[], &[], &[]).is_none());
         let spec = spec_for("kde", &["plasmashell"], &[], &[]).expect("Plasma is taken");
         let m = Mem::default();
         let cfg = format!("{HOME}/.config");
         let data = format!("{HOME}/.local/share/plasma");
-        m.write(&format!("{cfg}/plasma-org.kde.plasma.desktop-appletsrc"), "panel=left");
+        m.write(
+            &format!("{cfg}/plasma-org.kde.plasma.desktop-appletsrc"),
+            "panel=left",
+        );
         m.write(&format!("{data}/plasmoids/my.widget/metadata.json"), "{}");
-        m.write(&format!("{data}/wallpapers/org.waywallen.kde/old.qml"), "old plugin");
+        m.write(
+            &format!("{data}/wallpapers/org.waywallen.kde/old.qml"),
+            "old plugin",
+        );
         panel_copy_save(&m, &spec, HOME, COPY).unwrap();
-        assert!(!m.exists(&format!("{COPY}/data/plasma/wallpapers/org.waywallen.kde")), "the plugin is not taken");
-        assert!(m.exists(&format!("{COPY}/data/plasma/plasmoids/my.widget/metadata.json")));
+        assert!(
+            !m.exists(&format!("{COPY}/data/plasma/wallpapers/org.waywallen.kde")),
+            "the plugin is not taken"
+        );
+        assert!(m.exists(&format!(
+            "{COPY}/data/plasma/plasmoids/my.widget/metadata.json"
+        )));
 
         // The panel broke, a widget vanished, the plugin was updated meanwhile.
-        m.write(&format!("{cfg}/plasma-org.kde.plasma.desktop-appletsrc"), "panel=gone");
+        m.write(
+            &format!("{cfg}/plasma-org.kde.plasma.desktop-appletsrc"),
+            "panel=gone",
+        );
         m.remove_tree(&format!("{data}/plasmoids")).unwrap();
         m.remove_tree(&format!("{data}/wallpapers")).unwrap();
-        m.write(&format!("{data}/wallpapers/org.waywallen.kde/new.qml"), "new plugin");
+        m.write(
+            &format!("{data}/wallpapers/org.waywallen.kde/new.qml"),
+            "new plugin",
+        );
         panel_copy_restore_in(&m, &spec, HOME, COPY, false).unwrap();
-        assert_eq!(m.read(&format!("{cfg}/plasma-org.kde.plasma.desktop-appletsrc")).as_deref(), Some("panel=left"));
+        assert_eq!(
+            m.read(&format!("{cfg}/plasma-org.kde.plasma.desktop-appletsrc"))
+                .as_deref(),
+            Some("panel=left")
+        );
         assert!(m.exists(&format!("{data}/plasmoids/my.widget/metadata.json")));
-        assert_eq!(m.read(&format!("{data}/wallpapers/org.waywallen.kde/new.qml")).as_deref(), Some("new plugin"));
+        assert_eq!(
+            m.read(&format!("{data}/wallpapers/org.waywallen.kde/new.qml"))
+                .as_deref(),
+            Some("new plugin")
+        );
         assert!(!m.exists(&format!("{data}/wallpapers/org.waywallen.kde/old.qml")));
         assert!(!m.exists(&format!("{data}.rexon-keep")));
     }
@@ -5169,21 +6316,36 @@ mod desktop_spec_tests {
     fn mate_panel_goes_through_its_procedure() {
         let spec = spec_for("mate", &["mate-panel"], &[], &[]).expect("MATE is taken");
         let m = Mem::default();
-        m.dconf.borrow_mut().insert(MATE_PANEL_DCONF_DIR.into(), "[general]\nobject-id-list=['a']\n".into());
+        m.dconf.borrow_mut().insert(
+            MATE_PANEL_DCONF_DIR.into(),
+            "[general]\nobject-id-list=['a']\n".into(),
+        );
         panel_copy_save(&m, &spec, HOME, COPY).unwrap();
         m.runs.borrow_mut().clear();
         panel_copy_restore_in(&m, &spec, HOME, COPY, true).unwrap();
         let runs = m.runs.borrow();
-        let empty = runs.iter().position(|r| *r == crate::mate_panel::empty_objects_argv()).expect("objects emptied");
+        let empty = runs
+            .iter()
+            .position(|r| *r == crate::mate_panel::empty_objects_argv())
+            .expect("objects emptied");
         let steps = crate::mate_panel::load_steps(&format!("{COPY}/dconf-0.ini"));
-        let load = runs.iter().position(|r| *r == steps[3]).expect("dump loaded");
+        let load = runs
+            .iter()
+            .position(|r| *r == steps[3])
+            .expect("dump loaded");
         assert!(empty < load);
-        assert!(!m.exists(&format!("{COPY}/dconf-0.ini.before-restore")), "the insurance is cleaned up");
+        assert!(
+            !m.exists(&format!("{COPY}/dconf-0.ini.before-restore")),
+            "the insurance is cleaned up"
+        );
         drop(runs);
         // Outside MATE: no panel to wait for.
         m.runs.borrow_mut().clear();
         panel_copy_restore_in(&m, &spec, HOME, COPY, false).unwrap();
-        assert!(!m.runs.borrow().contains(&crate::mate_panel::empty_objects_argv()));
+        assert!(!m
+            .runs
+            .borrow()
+            .contains(&crate::mate_panel::empty_objects_argv()));
     }
 }
 
@@ -5222,7 +6384,9 @@ mod shortcut_spec_tests {
         // A compositor with only its config still gets buttons.
         let sway = spec_for("sway", &[], &[".config/sway"], &[]).unwrap();
         assert!(sway.parts.is_empty());
-        assert!(sway.reload.contains(&PanelReload::Run(&["swaymsg", "reload"])));
+        assert!(sway
+            .reload
+            .contains(&PanelReload::Run(&["swaymsg", "reload"])));
         // Deepin's shortcuts are a separate study: none yet.
         assert!(shared_shortcut_desktops("deepin").is_empty());
     }
@@ -5233,10 +6397,22 @@ mod shortcut_spec_tests {
         assert_eq!(shared_shortcut_desktops("budgie"), ["gnome", "pantheon"]);
         assert!(shared_shortcut_desktops("mate").is_empty());
         for de in ["gnome", "budgie"] {
-            let tools: &[&str] = if de == "gnome" { &["gnome-shell"] } else { &["budgie-panel"] };
+            let tools: &[&str] = if de == "gnome" {
+                &["gnome-shell"]
+            } else {
+                &["budgie-panel"]
+            };
             let spec = spec_for(de, tools, &[], &[]).unwrap();
-            assert!(spec.shortcuts.contains(&PanelPart::DconfDir(GNOME_WM_KEYS_DIR)), "{de}");
-            assert!(spec.shortcuts.contains(&PanelPart::DconfDir(GNOME_MEDIA_KEYS_DIR)), "{de}");
+            assert!(
+                spec.shortcuts
+                    .contains(&PanelPart::DconfDir(GNOME_WM_KEYS_DIR)),
+                "{de}"
+            );
+            assert!(
+                spec.shortcuts
+                    .contains(&PanelPart::DconfDir(GNOME_MEDIA_KEYS_DIR)),
+                "{de}"
+            );
         }
     }
 
@@ -5248,15 +6424,37 @@ mod shortcut_spec_tests {
         let m = Mem::default();
         let data = format!("{HOME}/.local/share/cinnamon");
         m.write(&format!("{data}/applets/weather@x/metadata.json"), "{}");
-        m.write(&format!("{data}/extensions/{}/extension.js", crate::installer::EXT_ID), "ours");
+        m.write(
+            &format!(
+                "{data}/extensions/{}/extension.js",
+                crate::installer::EXT_ID
+            ),
+            "ours",
+        );
         panel_copy_save(&m, &spec, HOME, COPY).unwrap();
-        assert!(m.exists(&format!("{COPY}/data/cinnamon/applets/weather@x/metadata.json")));
-        assert!(!m.exists(&format!("{COPY}/data/cinnamon/extensions/{}", crate::installer::EXT_ID)));
+        assert!(m.exists(&format!(
+            "{COPY}/data/cinnamon/applets/weather@x/metadata.json"
+        )));
+        assert!(!m.exists(&format!(
+            "{COPY}/data/cinnamon/extensions/{}",
+            crate::installer::EXT_ID
+        )));
         m.remove_tree(&format!("{data}/applets")).unwrap();
         panel_copy_restore_in(&m, &spec, HOME, COPY, false).unwrap();
         assert!(m.exists(&format!("{data}/applets/weather@x/metadata.json")));
-        assert_eq!(m.read(&format!("{data}/extensions/{}/extension.js", crate::installer::EXT_ID)).as_deref(), Some("ours"));
-        assert!(m.runs.borrow().iter().any(|r| r.get(4).map(String::as_str) == Some("/org/cinnamon/desktop/keybindings/")));
+        assert_eq!(
+            m.read(&format!(
+                "{data}/extensions/{}/extension.js",
+                crate::installer::EXT_ID
+            ))
+            .as_deref(),
+            Some("ours")
+        );
+        assert!(m
+            .runs
+            .borrow()
+            .iter()
+            .any(|r| r.get(4).map(String::as_str) == Some("/org/cinnamon/desktop/keybindings/")));
     }
 
     /// COSMIC: the dock's pinned programs and the shortcuts come with the panel.
@@ -5265,13 +6463,28 @@ mod shortcut_spec_tests {
         let spec = spec_for("cosmic", &["cosmic-panel"], &[], &[]).unwrap();
         let m = Mem::default();
         let base = format!("{HOME}/.config/cosmic");
-        m.write(&format!("{base}/com.system76.CosmicAppList/v1/favorites"), "[\"firefox\"]");
-        m.write(&format!("{base}/com.system76.CosmicSettings.Shortcuts/v1/custom"), "{}");
+        m.write(
+            &format!("{base}/com.system76.CosmicAppList/v1/favorites"),
+            "[\"firefox\"]",
+        );
+        m.write(
+            &format!("{base}/com.system76.CosmicSettings.Shortcuts/v1/custom"),
+            "{}",
+        );
         panel_copy_save(&m, &spec, HOME, COPY).unwrap();
-        m.write(&format!("{base}/com.system76.CosmicAppList/v1/favorites"), "[]");
+        m.write(
+            &format!("{base}/com.system76.CosmicAppList/v1/favorites"),
+            "[]",
+        );
         panel_copy_restore(&m, &spec, HOME, COPY).unwrap();
-        assert_eq!(m.read(&format!("{base}/com.system76.CosmicAppList/v1/favorites")).as_deref(), Some("[\"firefox\"]"));
-        assert!(m.exists(&format!("{base}/com.system76.CosmicSettings.Shortcuts/v1/custom")));
+        assert_eq!(
+            m.read(&format!("{base}/com.system76.CosmicAppList/v1/favorites"))
+                .as_deref(),
+            Some("[\"firefox\"]")
+        );
+        assert!(m.exists(&format!(
+            "{base}/com.system76.CosmicSettings.Shortcuts/v1/custom"
+        )));
     }
 
     const KDE_FILE: &str = "[kwin]\n_k_friendly_name=KWin\nWindow Close=Alt+F4,Alt+F4,Close Window\nExpose=Ctrl+F9\\tMeta+W,Ctrl+F9,Toggle Present Windows\nOdd=Ctrl+Weird Key,none,Odd thing\n\n[services][org.kde.dolphin.desktop]\n_launch=Meta+E\n";
@@ -5287,16 +6500,31 @@ mod shortcut_spec_tests {
         assert_eq!(list[1].keys, ["Ctrl+F9", "Meta+W"]);
         assert_eq!(list[3].component, "org.kde.dolphin.desktop");
         assert_eq!(list[3].action, "_launch");
-        assert_eq!(kconfig_list("Ctrl+\\,,none,Comma"), ["Ctrl+,", "none", "Comma"]);
+        assert_eq!(
+            kconfig_list("Ctrl+\\,,none,Comma"),
+            ["Ctrl+,", "none", "Comma"]
+        );
     }
 
     #[test]
     fn key_names_become_qt_codes() {
-        assert_eq!(qt_key_sequence("Alt+F4"), Some([0x0800_0000 | 0x0100_0033, 0, 0, 0]));
-        assert_eq!(qt_key_sequence("Meta+E"), Some([0x1000_0000 | 0x45, 0, 0, 0]));
-        assert_eq!(qt_key_sequence("Ctrl++"), Some([0x0400_0000 | 0x2b, 0, 0, 0]));
+        assert_eq!(
+            qt_key_sequence("Alt+F4"),
+            Some([0x0800_0000 | 0x0100_0033, 0, 0, 0])
+        );
+        assert_eq!(
+            qt_key_sequence("Meta+E"),
+            Some([0x1000_0000 | 0x45, 0, 0, 0])
+        );
+        assert_eq!(
+            qt_key_sequence("Ctrl++"),
+            Some([0x0400_0000 | 0x2b, 0, 0, 0])
+        );
         assert_eq!(qt_key_sequence("Volume Up"), Some([0x0100_0072, 0, 0, 0]));
-        assert_eq!(qt_key_sequence("Ctrl+X, Ctrl+C"), Some([0x0400_0058, 0x0400_0043, 0, 0]));
+        assert_eq!(
+            qt_key_sequence("Ctrl+X, Ctrl+C"),
+            Some([0x0400_0058, 0x0400_0043, 0, 0])
+        );
         assert_eq!(qt_key_sequence("Launch (A)"), Some([0x0100_00ac, 0, 0, 0]));
         assert_eq!(qt_key_sequence("Ctrl+Weird Key"), None);
         assert_eq!(qt_key_sequence("Hyper+A"), None);
@@ -5315,16 +6543,36 @@ mod shortcut_spec_tests {
             .replace("_launch=Meta+E", "_launch=Meta+D");
         m.write(&format!("{cfg}/{KDE_SHORTCUTS_FILE}"), &current);
         let notes = kde_shortcuts_restore(&m, &cfg, KDE_FILE, true).unwrap();
-        assert_eq!(m.read(&format!("{cfg}/{KDE_SHORTCUTS_FILE}")).as_deref(), Some(KDE_FILE));
-        let calls: Vec<Vec<String>> = m.runs.borrow().iter().filter(|r| r[0] == "gdbus").cloned().collect();
+        assert_eq!(
+            m.read(&format!("{cfg}/{KDE_SHORTCUTS_FILE}")).as_deref(),
+            Some(KDE_FILE)
+        );
+        let calls: Vec<Vec<String>> = m
+            .runs
+            .borrow()
+            .iter()
+            .filter(|r| r[0] == "gdbus")
+            .cloned()
+            .collect();
         assert_eq!(calls.len(), 2, "{calls:#?}");
-        assert_eq!(calls[0][9], "['kwin', 'Window Close', 'KWin', 'Close Window']");
-        assert_eq!(calls[0][10], format!("[([{}, 0, 0, 0],)]", 0x0800_0000u32 | 0x0100_0033));
-        assert_eq!(calls[1][9], "['org.kde.dolphin.desktop', '_launch', 'org.kde.dolphin.desktop', '_launch']");
+        assert_eq!(
+            calls[0][9],
+            "['kwin', 'Window Close', 'KWin', 'Close Window']"
+        );
+        assert_eq!(
+            calls[0][10],
+            format!("[([{}, 0, 0, 0],)]", 0x0800_0000u32 | 0x0100_0033)
+        );
+        assert_eq!(
+            calls[1][9],
+            "['org.kde.dolphin.desktop', '_launch', 'org.kde.dolphin.desktop', '_launch']"
+        );
         assert_eq!(notes, [msg_kde_shortcuts_next_login(1)]);
         // Outside Plasma: the file only.
         m.runs.borrow_mut().clear();
-        assert!(kde_shortcuts_restore(&m, &cfg, KDE_FILE, false).unwrap().is_empty());
+        assert!(kde_shortcuts_restore(&m, &cfg, KDE_FILE, false)
+            .unwrap()
+            .is_empty());
         assert!(m.runs.borrow().is_empty());
     }
 
@@ -5334,13 +6582,22 @@ mod shortcut_spec_tests {
         let m = Mem::default();
         let cfg = format!("{HOME}/.config");
         m.write(&format!("{cfg}/{KDE_SHORTCUTS_FILE}"), KDE_FILE);
-        m.write(&format!("{HOME}/.local/share/kglobalaccel/net.local.mine.desktop"), "[Desktop Entry]\n");
+        m.write(
+            &format!("{HOME}/.local/share/kglobalaccel/net.local.mine.desktop"),
+            "[Desktop Entry]\n",
+        );
         panel_copy_save(&m, &spec, HOME, COPY).unwrap();
         m.write(&format!("{cfg}/{KDE_SHORTCUTS_FILE}"), "[kwin]\n");
-        m.remove_tree(&format!("{HOME}/.local/share/kglobalaccel")).unwrap();
+        m.remove_tree(&format!("{HOME}/.local/share/kglobalaccel"))
+            .unwrap();
         panel_copy_restore_in(&m, &spec, HOME, COPY, false).unwrap();
-        assert_eq!(m.read(&format!("{cfg}/{KDE_SHORTCUTS_FILE}")).as_deref(), Some(KDE_FILE));
-        assert!(m.exists(&format!("{HOME}/.local/share/kglobalaccel/net.local.mine.desktop")));
+        assert_eq!(
+            m.read(&format!("{cfg}/{KDE_SHORTCUTS_FILE}")).as_deref(),
+            Some(KDE_FILE)
+        );
+        assert!(m.exists(&format!(
+            "{HOME}/.local/share/kglobalaccel/net.local.mine.desktop"
+        )));
     }
 }
 
@@ -5375,8 +6632,13 @@ mod panel_migration_tests {
         m.write(&format!("{B}/mate-panel.dconf.last"), "[toplevels]\n");
         m.write(&format!("{B}/xfce4-panel.tar.bz2"), "bz");
         m.write(&format!("{B}/panel-lxqt/manifest.json"), "[]");
-        m.mtimes.borrow_mut().insert(format!("{B}/mate-panel.dconf"), "20261019_120000".into());
-        m.mtimes.borrow_mut().insert(format!("{B}/mate-panel.dconf.last"), "20261101_120000".into());
+        m.mtimes
+            .borrow_mut()
+            .insert(format!("{B}/mate-panel.dconf"), "20261019_120000".into());
+        m.mtimes.borrow_mut().insert(
+            format!("{B}/mate-panel.dconf.last"),
+            "20261101_120000".into(),
+        );
         m
     }
 
@@ -5386,20 +6648,38 @@ mod panel_migration_tests {
         assert_eq!(panel_migrate(&m, DATA), Ok(true));
         let list = inventory(&m);
         let kde = panel_copies_of(&list, "kde");
-        assert_eq!(kde.len(), 2, "a snapshot whose folder is gone is not listed");
+        assert_eq!(
+            kde.len(),
+            2,
+            "a snapshot whose folder is gone is not listed"
+        );
         assert_eq!(kde[0].format, snapshot_format::PLASMA_FILES);
-        assert_eq!(kde[0].parts, [snapshot_part::PANEL, snapshot_part::SHORTCUTS]);
+        assert_eq!(
+            kde[0].parts,
+            [snapshot_part::PANEL, snapshot_part::SHORTCUTS]
+        );
         assert_eq!(kde[1].parts, [snapshot_part::PANEL]);
-        assert!(kde[1].original && !kde[0].original, "the oldest one is the original");
-        assert!(!kde[0].linked, "Plasma snapshots are Rexon's own: rotation counts them");
+        assert!(
+            kde[1].original && !kde[0].original,
+            "the oldest one is the original"
+        );
+        assert!(
+            !kde[0].linked,
+            "Plasma snapshots are Rexon's own: rotation counts them"
+        );
         assert!(m.exists(&plasma_meta_migrated_mark(&format!("{B}/plasma-panel"))));
-        assert!(m.exists(&plasma_meta_path(&format!("{B}/plasma-panel"))), "the old meta file stays");
+        assert!(
+            m.exists(&plasma_meta_path(&format!("{B}/plasma-panel"))),
+            "the old meta file stays"
+        );
 
         let mate = panel_copies_of(&list, "mate");
         assert_eq!(mate.len(), 2);
         assert_eq!(mate[0].reason, "before_layout");
         assert_eq!(mate[1].timestamp, "20261019_120000");
-        assert!(mate[1].original && mate[1].linked && mate[1].format == snapshot_format::MATE_DCONF);
+        assert!(
+            mate[1].original && mate[1].linked && mate[1].format == snapshot_format::MATE_DCONF
+        );
         let xfce = panel_copies_of(&list, "xfce");
         assert_eq!(xfce[0].format, snapshot_format::XFCE_PROFILE);
         let lxqt = panel_copies_of(&list, "lxqt");
@@ -5413,7 +6693,10 @@ mod panel_migration_tests {
         assert_eq!(panel_migrate(&m, DATA), Ok(true));
         let first = m.read(&format!("{}/{PANEL_META_FILE}", panel_root(DATA)));
         assert_eq!(panel_migrate(&m, DATA), Ok(false));
-        assert_eq!(m.read(&format!("{}/{PANEL_META_FILE}", panel_root(DATA))), first);
+        assert_eq!(
+            m.read(&format!("{}/{PANEL_META_FILE}", panel_root(DATA))),
+            first
+        );
     }
 
     /// MATE: the layout section restored the original (the "returned" mark):
@@ -5423,8 +6706,14 @@ mod panel_migration_tests {
     fn linked_mate_copies_follow_their_files() {
         let m = machine();
         panel_migrate(&m, DATA).unwrap();
-        m.write(&panel_original_returned_mark(&format!("{B}/mate-panel.dconf")), PANEL_ORIGINAL_RETURNED);
-        m.mtimes.borrow_mut().insert(format!("{B}/mate-panel.dconf.last"), "20261120_080000".into());
+        m.write(
+            &panel_original_returned_mark(&format!("{B}/mate-panel.dconf")),
+            PANEL_ORIGINAL_RETURNED,
+        );
+        m.mtimes.borrow_mut().insert(
+            format!("{B}/mate-panel.dconf.last"),
+            "20261120_080000".into(),
+        );
         m.remove_tree(&format!("{B}/xfce4-panel.tar.bz2")).unwrap();
         assert_eq!(panel_migrate(&m, DATA), Ok(true));
         let list = inventory(&m);
@@ -5448,7 +6737,10 @@ mod panel_migration_tests {
         );
         panel_migrate(&m, DATA).unwrap();
         assert!(panel_copies_of(&inventory(&m), "kde").is_empty());
-        assert!(m.read(&plasma_meta_path(&format!("{B}/plasma-panel"))).unwrap().contains("\"new\":1"));
+        assert!(m
+            .read(&plasma_meta_path(&format!("{B}/plasma-panel")))
+            .unwrap()
+            .contains("\"new\":1"));
     }
 
     /// The first copy taken with the new model after a migration does not
@@ -5459,9 +6751,24 @@ mod panel_migration_tests {
         panel_migrate(&m, DATA).unwrap();
         m.write("/home/w/.config/lxqt/panel.conf", "[panel1]\n");
         let spec = super::panel_copy_tests::spec_for("lxqt", &["lxqt-panel"], &[], &[]).unwrap();
-        let s = panel_snapshot_save(&m, &spec, "lxqt", "/home/w", &panel_root(DATA), "manual", "20261125_100000").unwrap();
+        let s = panel_snapshot_save(
+            &m,
+            &spec,
+            "lxqt",
+            "/home/w",
+            &panel_root(DATA),
+            "manual",
+            "20261125_100000",
+        )
+        .unwrap();
         assert!(!s.original);
-        assert_eq!(panel_copies_of(&inventory(&m), "lxqt").iter().filter(|s| s.original).count(), 1);
+        assert_eq!(
+            panel_copies_of(&inventory(&m), "lxqt")
+                .iter()
+                .filter(|s| s.original)
+                .count(),
+            1
+        );
     }
 }
 
@@ -5476,16 +6783,35 @@ mod panel_restore_tests {
     #[test]
     fn manifest_copy_restores_even_without_the_desktop_installed() {
         let m = Mem::default();
-        m.write(&format!("{HOME}/.config/lxqt/panel.conf"), "[panel1]\nposition=Bottom\n");
+        m.write(
+            &format!("{HOME}/.config/lxqt/panel.conf"),
+            "[panel1]\nposition=Bottom\n",
+        );
         let spec = spec_for("lxqt", &["lxqt-panel"], &[], &[]).unwrap();
-        let snap = panel_snapshot_save(&m, &spec, "lxqt", HOME, &panel_root(DATA), "manual", "20261125_100000").unwrap();
+        let snap = panel_snapshot_save(
+            &m,
+            &spec,
+            "lxqt",
+            HOME,
+            &panel_root(DATA),
+            "manual",
+            "20261125_100000",
+        )
+        .unwrap();
         m.write(&format!("{HOME}/.config/lxqt/panel.conf"), "broken");
         // `panel_restore_spec` does not ask whether lxqt-panel is installed.
         assert!(panel_restore_spec("lxqt").is_some());
         let notes = panel_snapshot_restore(&m, HOME, &snap, false).unwrap();
         assert!(notes.is_empty());
-        assert_eq!(m.read(&format!("{HOME}/.config/lxqt/panel.conf")).as_deref(), Some("[panel1]\nposition=Bottom\n"));
-        assert!(m.runs.borrow().iter().all(|r| r[0] != "dbus-send"), "not the running desktop: nothing restarted");
+        assert_eq!(
+            m.read(&format!("{HOME}/.config/lxqt/panel.conf"))
+                .as_deref(),
+            Some("[panel1]\nposition=Bottom\n")
+        );
+        assert!(
+            m.runs.borrow().iter().all(|r| r[0] != "dbus-send"),
+            "not the running desktop: nothing restarted"
+        );
     }
 
     /// An old Plasma snapshot: files back by basename, shortcuts through
@@ -5495,10 +6821,19 @@ mod panel_restore_tests {
         let m = Mem::default();
         let dir = format!("{DATA}/rexon/backups/plasma-panel/20261001_100000");
         m.write(&format!("{dir}/plasmashellrc"), "old shell");
-        m.write(&format!("{dir}/kglobalshortcutsrc"), "[kwin]\nExpose=Meta+W,Ctrl+F9,Present\n");
+        m.write(
+            &format!("{dir}/kglobalshortcutsrc"),
+            "[kwin]\nExpose=Meta+W,Ctrl+F9,Present\n",
+        );
         m.write(&format!("{dir}/plasma/plasmoids/a/x"), "widget");
-        m.write(&format!("{dir}/plasma/wallpapers/org.waywallen.kde/main.qml"), "old plugin");
-        m.write(&format!("{DATA}/plasma/wallpapers/org.waywallen.kde/main.qml"), "new plugin");
+        m.write(
+            &format!("{dir}/plasma/wallpapers/org.waywallen.kde/main.qml"),
+            "old plugin",
+        );
+        m.write(
+            &format!("{DATA}/plasma/wallpapers/org.waywallen.kde/main.qml"),
+            "new plugin",
+        );
         let snap = PanelSnapshot {
             de: "kde".into(),
             timestamp: "20261001_100000".into(),
@@ -5516,10 +6851,25 @@ mod panel_restore_tests {
             linked: false,
         };
         panel_snapshot_restore(&m, HOME, &snap, false).unwrap();
-        assert_eq!(m.read(&format!("{HOME}/.config/plasmashellrc")).as_deref(), Some("old shell"));
-        assert!(m.read(&format!("{HOME}/.config/kglobalshortcutsrc")).unwrap().contains("Meta+W"));
-        assert_eq!(m.read(&format!("{DATA}/plasma/plasmoids/a/x")).as_deref(), Some("widget"));
-        assert_eq!(m.read(&format!("{DATA}/plasma/wallpapers/org.waywallen.kde/main.qml")).as_deref(), Some("new plugin"));
+        assert_eq!(
+            m.read(&format!("{HOME}/.config/plasmashellrc")).as_deref(),
+            Some("old shell")
+        );
+        assert!(m
+            .read(&format!("{HOME}/.config/kglobalshortcutsrc"))
+            .unwrap()
+            .contains("Meta+W"));
+        assert_eq!(
+            m.read(&format!("{DATA}/plasma/plasmoids/a/x")).as_deref(),
+            Some("widget")
+        );
+        assert_eq!(
+            m.read(&format!(
+                "{DATA}/plasma/wallpapers/org.waywallen.kde/main.qml"
+            ))
+            .as_deref(),
+            Some("new plugin")
+        );
     }
 
     /// The MATE layout section's original: restoring it places the
@@ -5538,8 +6888,14 @@ mod panel_restore_tests {
         let orig = panel_snapshot_by_path(&list, &file).unwrap();
         assert!(orig.original);
         panel_snapshot_restore(&m, HOME, &orig, true).unwrap();
-        assert_eq!(m.read(&panel_original_returned_mark(&file)).as_deref(), Some(PANEL_ORIGINAL_RETURNED));
-        assert!(m.runs.borrow().contains(&crate::mate_panel::empty_objects_argv()));
+        assert_eq!(
+            m.read(&panel_original_returned_mark(&file)).as_deref(),
+            Some(PANEL_ORIGINAL_RETURNED)
+        );
+        assert!(m
+            .runs
+            .borrow()
+            .contains(&crate::mate_panel::empty_objects_argv()));
     }
 
     #[test]
@@ -5568,16 +6924,22 @@ mod deepin_shortcut_tests {
     use super::panel_copy_tests::{spec_for, Mem};
     use super::*;
     use crate::dde::{
-        dconfig_schema_path, dconfig_subpath_schema_path, GESTURE_RESOURCE, KEYBINDING_APPID, KEYBINDING_INI_DIR,
-        SHORTCUT_RESOURCE, SHORTCUT_SERVICE_MARK,
+        dconfig_schema_path, dconfig_subpath_schema_path, GESTURE_RESOURCE, KEYBINDING_APPID,
+        KEYBINDING_INI_DIR, SHORTCUT_RESOURCE, SHORTCUT_SERVICE_MARK,
     };
 
     const HOME: &str = "/home/w";
     const COPY: &str = "/home/w/.local/share/rexon/backups/panel/deepin/1";
 
     fn rw(keys: &[&str]) -> String {
-        let body: Vec<String> = keys.iter().map(|k| format!("\"{k}\": {{\"value\": [], \"permissions\": \"readwrite\"}}")).collect();
-        format!("{{\"contents\": {{{}, \"away\": {{\"value\": 1, \"permissions\": \"\"}}}}}}", body.join(", "))
+        let body: Vec<String> = keys
+            .iter()
+            .map(|k| format!("\"{k}\": {{\"value\": [], \"permissions\": \"readwrite\"}}"))
+            .collect();
+        format!(
+            "{{\"contents\": {{{}, \"away\": {{\"value\": 1, \"permissions\": \"\"}}}}}}",
+            body.join(", ")
+        )
     }
 
     /// A Deepin with dde-services: two system shortcuts listed by a
@@ -5589,28 +6951,68 @@ mod deepin_shortcut_tests {
             &format!("{KEYBINDING_INI_DIR}/org.deepin.dde.keybinding.ini"),
             "[Config]\nSubPaths=org.deepin.dde.keybinding.shortcut.app.launcher,\\\n  org.deepin.dde.keybinding.shortcut.system.terminal\n",
         );
-        for sub in ["/org.deepin.dde.keybinding.shortcut.app.launcher", "/org.deepin.dde.keybinding.shortcut.system.terminal"] {
-            m.write(&dconfig_subpath_schema_path(KEYBINDING_APPID, sub, SHORTCUT_RESOURCE), &rw(&["hotkeys", "enabled"]));
+        for sub in [
+            "/org.deepin.dde.keybinding.shortcut.app.launcher",
+            "/org.deepin.dde.keybinding.shortcut.system.terminal",
+        ] {
+            m.write(
+                &dconfig_subpath_schema_path(KEYBINDING_APPID, sub, SHORTCUT_RESOURCE),
+                &rw(&["hotkeys", "enabled"]),
+            );
         }
         let gesture = "/org.deepin.dde.keybinding.gesture.swipe-up-3";
-        m.write(&dconfig_subpath_schema_path(KEYBINDING_APPID, gesture, GESTURE_RESOURCE), &rw(&["action"]));
-        m.write(&dconfig_schema_path(KEYBINDING_APPID, SHORTCUT_RESOURCE), &rw(&["hotkeys", "triggerValue"]));
-        m.write(&format!("{HOME}/.config/{}", crate::dde::CUSTOM_SHORTCUTS_INI), "[Config]\nSubPaths=/mine-1\n");
+        m.write(
+            &dconfig_subpath_schema_path(KEYBINDING_APPID, gesture, GESTURE_RESOURCE),
+            &rw(&["action"]),
+        );
+        m.write(
+            &dconfig_schema_path(KEYBINDING_APPID, SHORTCUT_RESOURCE),
+            &rw(&["hotkeys", "triggerValue"]),
+        );
+        m.write(
+            &format!("{HOME}/.config/{}", crate::dde::CUSTOM_SHORTCUTS_INI),
+            "[Config]\nSubPaths=/mine-1\n",
+        );
         let set = |sub: &str, res: &str, key: &str, v: &str| {
-            m.dde.borrow_mut().insert(format!("{KEYBINDING_APPID}|{res}|{key}@{sub}"), v.to_string());
+            m.dde.borrow_mut().insert(
+                format!("{KEYBINDING_APPID}|{res}|{key}@{sub}"),
+                v.to_string(),
+            );
         };
-        set("/org.deepin.dde.keybinding.shortcut.app.launcher", SHORTCUT_RESOURCE, "hotkeys", "\"[\n    \"Meta+S\"\n]\"");
-        set("/org.deepin.dde.keybinding.shortcut.system.terminal", SHORTCUT_RESOURCE, "hotkeys", "\"[\n    \"Ctrl+Alt+T\"\n]\"");
-        set("/mine-1", SHORTCUT_RESOURCE, "hotkeys", "\"[\n    \"Meta+B\"\n]\"");
+        set(
+            "/org.deepin.dde.keybinding.shortcut.app.launcher",
+            SHORTCUT_RESOURCE,
+            "hotkeys",
+            "\"[\n    \"Meta+S\"\n]\"",
+        );
+        set(
+            "/org.deepin.dde.keybinding.shortcut.system.terminal",
+            SHORTCUT_RESOURCE,
+            "hotkeys",
+            "\"[\n    \"Ctrl+Alt+T\"\n]\"",
+        );
+        set(
+            "/mine-1",
+            SHORTCUT_RESOURCE,
+            "hotkeys",
+            "\"[\n    \"Meta+B\"\n]\"",
+        );
         m
     }
 
     fn spec() -> PanelCopySpec {
-        let schemas: Vec<String> = DDE_DOCK_RESOURCES.iter().map(|r| crate::dde::dconfig_schema_path(DDE_SHELL_DCONFIG_APPID, r)).collect();
+        let schemas: Vec<String> = DDE_DOCK_RESOURCES
+            .iter()
+            .map(|r| crate::dde::dconfig_schema_path(DDE_SHELL_DCONFIG_APPID, r))
+            .collect();
         let mut refs: Vec<&str> = schemas.iter().map(String::as_str).collect();
         refs.push(SHORTCUT_SERVICE_MARK);
-        let spec = spec_for("deepin", &["dde-dconfig", "dde-shell"], &refs, &[]).expect("Deepin V25");
-        PanelCopySpec { parts: Vec::new(), ..spec }
+        let spec =
+            spec_for("deepin", &["dde-dconfig", "dde-shell"], &refs, &[]).expect("Deepin V25");
+        PanelCopySpec {
+            parts: Vec::new(),
+            ..spec
+        }
     }
 
     #[test]
@@ -5622,11 +7024,25 @@ mod deepin_shortcut_tests {
         );
         assert!(keybinding_ini_subpaths("[Config]\nX=1\n").is_empty());
         assert!(dconfig_subpath_ok("/org.deepin.x"));
-        assert!(!dconfig_subpath_ok("org.deepin.x"), "dtkcore refuses a subpath without the slash");
+        assert!(
+            !dconfig_subpath_ok("org.deepin.x"),
+            "dtkcore refuses a subpath without the slash"
+        );
         assert!(!dconfig_subpath_ok("/../x") && !dconfig_subpath_ok("/-x"));
         assert_eq!(
             crate::dde::dconfig_get_sub_argv(KEYBINDING_APPID, SHORTCUT_RESOURCE, "/s", "hotkeys"),
-            ["dde-dconfig", "get", "-a", KEYBINDING_APPID, "-r", SHORTCUT_RESOURCE, "-s", "/s", "-k", "hotkeys"]
+            [
+                "dde-dconfig",
+                "get",
+                "-a",
+                KEYBINDING_APPID,
+                "-r",
+                SHORTCUT_RESOURCE,
+                "-s",
+                "/s",
+                "-k",
+                "hotkeys"
+            ]
         );
     }
 
@@ -5634,13 +7050,18 @@ mod deepin_shortcut_tests {
     /// service group on restore and asks for no relogin.
     #[test]
     fn spec_takes_shortcuts_only_with_dde_services() {
-        let schemas: Vec<String> = DDE_DOCK_RESOURCES.iter().map(|r| crate::dde::dconfig_schema_path(DDE_SHELL_DCONFIG_APPID, r)).collect();
+        let schemas: Vec<String> = DDE_DOCK_RESOURCES
+            .iter()
+            .map(|r| crate::dde::dconfig_schema_path(DDE_SHELL_DCONFIG_APPID, r))
+            .collect();
         let refs: Vec<&str> = schemas.iter().map(String::as_str).collect();
         let old = spec_for("deepin", &["dde-dconfig", "dde-shell"], &refs, &[]).unwrap();
         assert!(old.shortcuts.is_empty() && !old.restarts_services);
         let new = spec();
         assert_eq!(new.shortcuts, [PanelPart::DdeShortcuts]);
-        assert!(new.reload.contains(&PanelReload::RestartUserUnit(crate::dde::SERVICE_GROUP_UNIT)));
+        assert!(new.reload.contains(&PanelReload::RestartUserUnit(
+            crate::dde::SERVICE_GROUP_UNIT
+        )));
         assert!(new.restarts_services && !new.needs_relogin);
     }
 
@@ -5651,34 +7072,92 @@ mod deepin_shortcut_tests {
         let m = machine();
         let spec = spec();
         panel_copy_save(&m, &spec, HOME, COPY).unwrap();
-        let body: serde_json::Value = serde_json::from_str(&m.read(&format!("{COPY}/{DDE_SHORTCUTS_COPY_FILE}")).unwrap()).unwrap();
-        assert_eq!(body["system"].as_array().unwrap().len(), 3, "two shortcuts and a gesture");
-        assert_eq!(body["system"][0]["values"]["hotkeys"]["value"], "[\"Meta+S\"]");
-        assert!(body["system"][0]["values"].get("away").is_none(), "read-only keys are not taken");
+        let body: serde_json::Value = serde_json::from_str(
+            &m.read(&format!("{COPY}/{DDE_SHORTCUTS_COPY_FILE}"))
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            body["system"].as_array().unwrap().len(),
+            3,
+            "two shortcuts and a gesture"
+        );
+        assert_eq!(
+            body["system"][0]["values"]["hotkeys"]["value"],
+            "[\"Meta+S\"]"
+        );
+        assert!(
+            body["system"][0]["values"].get("away").is_none(),
+            "read-only keys are not taken"
+        );
         assert_eq!(body["custom"][0]["subpath"], "/mine-1");
 
         // Swap A and B, add an own shortcut, make one entry unknown.
         let key = |sub: &str| format!("{KEYBINDING_APPID}|{SHORTCUT_RESOURCE}|hotkeys@{sub}");
-        m.dde.borrow_mut().insert(key("/org.deepin.dde.keybinding.shortcut.app.launcher"), "\"[\\\"Ctrl+Alt+T\\\"]\"".into());
-        m.dde.borrow_mut().insert(key("/org.deepin.dde.keybinding.shortcut.system.terminal"), "\"[\\\"Meta+S\\\"]\"".into());
-        m.write(&format!("{HOME}/.config/{}", crate::dde::CUSTOM_SHORTCUTS_INI), "[Config]\nSubPaths=/mine-1,/mine-2\n");
-        m.remove_tree(&dconfig_subpath_schema_path(KEYBINDING_APPID, "/org.deepin.dde.keybinding.gesture.swipe-up-3", GESTURE_RESOURCE)).unwrap();
+        m.dde.borrow_mut().insert(
+            key("/org.deepin.dde.keybinding.shortcut.app.launcher"),
+            "\"[\\\"Ctrl+Alt+T\\\"]\"".into(),
+        );
+        m.dde.borrow_mut().insert(
+            key("/org.deepin.dde.keybinding.shortcut.system.terminal"),
+            "\"[\\\"Meta+S\\\"]\"".into(),
+        );
+        m.write(
+            &format!("{HOME}/.config/{}", crate::dde::CUSTOM_SHORTCUTS_INI),
+            "[Config]\nSubPaths=/mine-1,/mine-2\n",
+        );
+        m.remove_tree(&dconfig_subpath_schema_path(
+            KEYBINDING_APPID,
+            "/org.deepin.dde.keybinding.gesture.swipe-up-3",
+            GESTURE_RESOURCE,
+        ))
+        .unwrap();
         m.runs.borrow_mut().clear();
 
         panel_copy_restore_in(&m, &spec, HOME, COPY, true).unwrap();
         let runs = m.runs.borrow();
-        let sets: Vec<&Vec<String>> = runs.iter().filter(|r| r[0] == "dde-dconfig" && r[1] != "get").collect();
-        assert!(sets.iter().any(|r| r.contains(&"/org.deepin.dde.keybinding.shortcut.app.launcher".to_string())
-            && r.contains(&"[\"Meta+S\"]".to_string())), "{sets:#?}");
-        assert!(sets.iter().any(|r| r[1] == "reset" && r.contains(&"/mine-2".to_string())), "a later own shortcut is reset");
-        assert!(!sets.iter().any(|r| r.iter().any(|a| a.contains("gesture"))), "an unknown entry is skipped");
+        let sets: Vec<&Vec<String>> = runs
+            .iter()
+            .filter(|r| r[0] == "dde-dconfig" && r[1] != "get")
+            .collect();
+        assert!(
+            sets.iter().any(|r| r
+                .contains(&"/org.deepin.dde.keybinding.shortcut.app.launcher".to_string())
+                && r.contains(&"[\"Meta+S\"]".to_string())),
+            "{sets:#?}"
+        );
+        assert!(
+            sets.iter()
+                .any(|r| r[1] == "reset" && r.contains(&"/mine-2".to_string())),
+            "a later own shortcut is reset"
+        );
+        assert!(
+            !sets.iter().any(|r| r.iter().any(|a| a.contains("gesture"))),
+            "an unknown entry is skipped"
+        );
         assert!(runs.contains(&crate::dde::keybinding_reload_argv()));
-        let restart = sv(&["systemctl", "--user", "--no-block", "try-restart", crate::dde::SERVICE_GROUP_UNIT]);
-        let reload = runs.iter().position(|r| *r == crate::dde::keybinding_reload_argv()).unwrap();
-        assert!(runs.iter().position(|r| *r == restart).unwrap() > reload, "the group restarts after the values");
+        let restart = sv(&[
+            "systemctl",
+            "--user",
+            "--no-block",
+            "try-restart",
+            crate::dde::SERVICE_GROUP_UNIT,
+        ]);
+        let reload = runs
+            .iter()
+            .position(|r| *r == crate::dde::keybinding_reload_argv())
+            .unwrap();
+        assert!(
+            runs.iter().position(|r| *r == restart).unwrap() > reload,
+            "the group restarts after the values"
+        );
         drop(runs);
         assert_eq!(
-            m.read(&format!("{HOME}/.config/{}", crate::dde::CUSTOM_SHORTCUTS_INI)).as_deref(),
+            m.read(&format!(
+                "{HOME}/.config/{}",
+                crate::dde::CUSTOM_SHORTCUTS_INI
+            ))
+            .as_deref(),
             Some("[Config]\nSubPaths=/mine-1\n")
         );
     }
@@ -5692,7 +7171,10 @@ mod deepin_shortcut_tests {
         m.runs.borrow_mut().clear();
         panel_copy_restore_in(&m, &spec, HOME, COPY, false).unwrap();
         let runs = m.runs.borrow();
-        assert!(!runs.iter().any(|r| r[0] == "systemctl" || r[0] == "busctl"), "{runs:#?}");
+        assert!(
+            !runs.iter().any(|r| r[0] == "systemctl" || r[0] == "busctl"),
+            "{runs:#?}"
+        );
     }
 
     /// The tray plugins' own settings come with the dock when their schemas exist.
@@ -5701,12 +7183,24 @@ mod deepin_shortcut_tests {
         let schemas: Vec<String> = DDE_DOCK_RESOURCES
             .iter()
             .map(|r| crate::dde::dconfig_schema_path(DDE_SHELL_DCONFIG_APPID, r))
-            .chain([crate::dde::dconfig_schema_path(DDE_TRAY_LOADER_APPID, "org.deepin.dde.dock.plugin.power")])
+            .chain([crate::dde::dconfig_schema_path(
+                DDE_TRAY_LOADER_APPID,
+                "org.deepin.dde.dock.plugin.power",
+            )])
             .collect();
         let refs: Vec<&str> = schemas.iter().map(String::as_str).collect();
         let spec = spec_for("deepin", &["dde-dconfig", "dde-shell"], &refs, &[]).unwrap();
-        assert!(spec.parts.contains(&PanelPart::DdeDconfig { appid: DDE_TRAY_LOADER_APPID, resource: "org.deepin.dde.dock.plugin.power" }));
-        assert!(!spec.parts.iter().any(|p| matches!(p, PanelPart::DdeDconfig { resource: "org.deepin.dde.dock.plugin.datetime", .. })));
+        assert!(spec.parts.contains(&PanelPart::DdeDconfig {
+            appid: DDE_TRAY_LOADER_APPID,
+            resource: "org.deepin.dde.dock.plugin.power"
+        }));
+        assert!(!spec.parts.iter().any(|p| matches!(
+            p,
+            PanelPart::DdeDconfig {
+                resource: "org.deepin.dde.dock.plugin.datetime",
+                ..
+            }
+        )));
     }
 
     #[test]

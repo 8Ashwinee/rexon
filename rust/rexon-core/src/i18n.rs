@@ -296,7 +296,11 @@ impl Catalog {
                 .get(at..at + 4)
                 .and_then(|s| s.try_into().ok())
                 .ok_or_else(|| format!("файл обрывается на смещении {at}"))?;
-            Ok(if big { u32::from_be_bytes(raw) } else { u32::from_le_bytes(raw) })
+            Ok(if big {
+                u32::from_be_bytes(raw)
+            } else {
+                u32::from_le_bytes(raw)
+            })
         };
         let big = match word(0, false)? {
             MO_MAGIC => false,
@@ -332,7 +336,11 @@ impl Catalog {
         }
 
         let (nplurals, plural) = parse_plural_header(header);
-        Ok(Self { messages, plural, nplurals })
+        Ok(Self {
+            messages,
+            plural,
+            nplurals,
+        })
     }
 
     /// Translation of a string; `None` — it is not in the catalog (or the
@@ -348,7 +356,10 @@ impl Catalog {
     /// Form by number; `None` — no string, no form, or it is empty.
     pub fn plural_lookup(&self, singular: &str, n: u64) -> Option<String> {
         let forms = self.messages.get(singular)?;
-        forms.get(self.plural_index(n)).filter(|s| !s.is_empty()).cloned()
+        forms
+            .get(self.plural_index(n))
+            .filter(|s| !s.is_empty())
+            .cloned()
     }
 
     /// Form number by number — per the catalog's `Plural-Forms` expression.
@@ -358,7 +369,11 @@ impl Catalog {
             // No header — the rule of Germanic languages, as in gettext.
             None => usize::from(n != 1),
         };
-        if self.nplurals > 0 { index.min(self.nplurals - 1) } else { index }
+        if self.nplurals > 0 {
+            index.min(self.nplurals - 1)
+        } else {
+            index
+        }
     }
 
     /// A translation in the sense of `QTranslator::translate`: what QML gets from
@@ -399,7 +414,9 @@ impl Catalog {
 
     /// All "original → translation" pairs (for catalog checks).
     pub fn entries(&self) -> impl Iterator<Item = (&str, &[String])> {
-        self.messages.iter().map(|(k, v)| (k.as_str(), v.as_slice()))
+        self.messages
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_slice()))
     }
 
     /// How many plural forms the language has (from the catalog header).
@@ -468,7 +485,10 @@ impl PluralExpr {
     /// Parse an expression; a trailing `;` is allowed.
     pub fn parse(text: &str) -> Result<Self, String> {
         let text = text.trim().trim_end_matches(';');
-        let mut p = ExprParser { s: text.as_bytes(), i: 0 };
+        let mut p = ExprParser {
+            s: text.as_bytes(),
+            i: 0,
+        };
         let expr = p.ternary()?;
         p.skip_ws();
         if p.i != p.s.len() {
@@ -560,7 +580,12 @@ impl ExprParser<'_> {
         &[("||", BinOp::Or)],
         &[("&&", BinOp::And)],
         &[("==", BinOp::Eq), ("!=", BinOp::Ne)],
-        &[("<=", BinOp::Le), (">=", BinOp::Ge), ("<", BinOp::Lt), (">", BinOp::Gt)],
+        &[
+            ("<=", BinOp::Le),
+            (">=", BinOp::Ge),
+            ("<", BinOp::Lt),
+            (">", BinOp::Gt),
+        ],
         &[("+", BinOp::Add), ("-", BinOp::Sub)],
         &[("*", BinOp::Mul), ("/", BinOp::Div), ("%", BinOp::Rem)],
     ];
@@ -632,11 +657,16 @@ pub fn language_candidates(
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Vec<String> {
     let mut raw: Vec<String> = Vec::new();
-    match setting.map(str::trim).filter(|s| !s.is_empty() && *s != "system") {
+    match setting
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "system")
+    {
         Some(chosen) => raw.push(chosen.to_string()),
         None => {
             let nonempty = |k: &str| env(k).filter(|v| !v.trim().is_empty());
-            let locale = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| nonempty(k));
+            let locale = ["LC_ALL", "LC_MESSAGES", "LANG"]
+                .iter()
+                .find_map(|k| nonempty(k));
             // `LANGUAGE` is a list separated by ":"; gettext ignores it with the
             // `C` locale, but we do not: `LANGUAGE=en rexon` is exactly the way
             // to check English that a developer expects.
@@ -650,7 +680,12 @@ pub fn language_candidates(
     let mut out: Vec<String> = Vec::new();
     for item in raw {
         // `ru_RU.UTF-8@euro` → `ru_RU`.
-        let code = item.split(['.', '@']).next().unwrap_or("").trim().replace('-', "_");
+        let code = item
+            .split(['.', '@'])
+            .next()
+            .unwrap_or("")
+            .trim()
+            .replace('-', "_");
         if code.is_empty() {
             continue;
         }
@@ -685,7 +720,9 @@ pub fn locale_dirs(env: &dyn Fn(&str) -> Option<String>, exe_dir: Option<&Path>)
 
 /// Path to the catalog file: `<dir>/<language>/LC_MESSAGES/rexon.<ext>`.
 pub fn catalog_file(dir: &Path, language: &str, ext: &str) -> PathBuf {
-    dir.join(language).join("LC_MESSAGES").join(format!("{DOMAIN}.{ext}"))
+    dir.join(language)
+        .join("LC_MESSAGES")
+        .join(format!("{DOMAIN}.{ext}"))
 }
 
 /// The first language from `candidates` for which a `.mo` was found, and the path
@@ -871,8 +908,10 @@ pub fn restore_original_locale_env(cmd: &mut std::process::Command) {
 /// A log line about the language variables: the original and the current ones.
 pub fn locale_env_report() -> String {
     let show = |v: &Option<String>| v.clone().unwrap_or_else(|| "—".to_string());
-    let orig: Vec<String> =
-        original_locale_env().iter().map(|(k, v)| format!("{k}={}", show(v))).collect();
+    let orig: Vec<String> = original_locale_env()
+        .iter()
+        .map(|(k, v)| format!("{k}={}", show(v)))
+        .collect();
     let now: Vec<String> = LOCALE_ENV_KEYS
         .iter()
         .map(|k| format!("{k}={}", show(&std::env::var(k).ok())))
@@ -886,7 +925,10 @@ pub fn mo_path() -> Option<PathBuf> {
 }
 
 fn exe_dir() -> Option<PathBuf> {
-    std::env::current_exe().ok()?.parent().map(Path::to_path_buf)
+    std::env::current_exe()
+        .ok()?
+        .parent()
+        .map(Path::to_path_buf)
 }
 
 fn activate(setting: Option<&str>) -> Active {
@@ -896,7 +938,11 @@ fn activate(setting: Option<&str>) -> Active {
         return Active::default();
     };
     match Catalog::load(&mo) {
-        Ok(catalog) => Active { language, mo: Some(mo), catalog: Some(Arc::new(catalog)) },
+        Ok(catalog) => Active {
+            language,
+            mo: Some(mo),
+            catalog: Some(Arc::new(catalog)),
+        },
         Err(e) => {
             crate::log_warn!(
                 "lang",
@@ -932,7 +978,10 @@ pub fn qt_translate(disambiguation: Option<&str>, source: &str, n: i32) -> Optio
 /// chosen language (`"en"` — the source).
 pub fn init() -> String {
     let settings = crate::settings::load_settings(&crate::settings::settings_file());
-    let setting = settings.get(SETTINGS_KEY).and_then(|v| v.as_str()).map(str::to_string);
+    let setting = settings
+        .get(SETTINGS_KEY)
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
     set_language(setting.as_deref())
 }
 
@@ -983,7 +1032,10 @@ pub fn tr_in_setting(setting: Option<&str>, msgid: &str) -> String {
 
 /// Code of the current language (`"en"` — the source, no catalog).
 pub fn current_language() -> String {
-    state().read().map(|a| current_code(&a)).unwrap_or_else(|_| SOURCE_LANGUAGE.into())
+    state()
+        .read()
+        .map(|a| current_code(&a))
+        .unwrap_or_else(|_| SOURCE_LANGUAGE.into())
 }
 
 // ============================================================================
@@ -1123,11 +1175,16 @@ pub fn available_languages() -> Vec<String> {
 pub fn translations_in(msgid: &str, linguas: &[String], dirs: &[PathBuf]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for code in linguas {
-        let Some(mo) = dirs.iter().map(|d| catalog_file(d, code, "mo")).find(|p| p.is_file())
+        let Some(mo) = dirs
+            .iter()
+            .map(|d| catalog_file(d, code, "mo"))
+            .find(|p| p.is_file())
         else {
             continue;
         };
-        let Ok(catalog) = Catalog::load(&mo) else { continue };
+        let Ok(catalog) = Catalog::load(&mo) else {
+            continue;
+        };
         if let Some(text) = catalog.get(None, msgid) {
             if !out.iter().any(|t| t == text) {
                 out.push(text.to_string());
@@ -1206,7 +1263,11 @@ mod tests {
         let mut tables = Vec::new();
         let mut blob = Vec::new();
         let put = |v: u32, out: &mut Vec<u8>| {
-            out.extend_from_slice(&if big_endian { v.to_be_bytes() } else { v.to_le_bytes() })
+            out.extend_from_slice(&if big_endian {
+                v.to_be_bytes()
+            } else {
+                v.to_le_bytes()
+            })
         };
         let mut orig = Vec::new();
         let mut trans = Vec::new();
@@ -1223,7 +1284,15 @@ mod tests {
             strings_at += t.len() + 1;
         }
         let mut out = Vec::new();
-        for v in [MO_MAGIC, 0, n as u32, orig_table as u32, trans_table as u32, 0, 0] {
+        for v in [
+            MO_MAGIC,
+            0,
+            n as u32,
+            orig_table as u32,
+            trans_table as u32,
+            0,
+            0,
+        ] {
             put(v, &mut out);
         }
         for (len, off) in orig.iter().chain(trans.iter()) {
@@ -1239,7 +1308,8 @@ mod tests {
                              n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);";
 
     fn ru_catalog(big: bool) -> Catalog {
-        let header = format!("Content-Type: text/plain; charset=UTF-8\nPlural-Forms: {RU_PLURAL}\n");
+        let header =
+            format!("Content-Type: text/plain; charset=UTF-8\nPlural-Forms: {RU_PLURAL}\n");
         let mo = build_mo(
             &[
                 ("", &header),
@@ -1260,7 +1330,11 @@ mod tests {
             assert_eq!(c.get(None, "Next"), Some("Далее"));
             assert_eq!(c.get(Some("verb"), "Open"), Some("Открыть"));
             assert_eq!(c.get(None, "Open"), None, "контекст не теряется");
-            assert_eq!(c.get(None, "Untranslated"), None, "пустой перевод — нет перевода");
+            assert_eq!(
+                c.get(None, "Untranslated"),
+                None,
+                "пустой перевод — нет перевода"
+            );
             assert_eq!(c.nplurals(), 3);
         }
     }
@@ -1270,13 +1344,27 @@ mod tests {
         let c = ru_catalog(false);
         let got: Vec<_> = [0, 1, 2, 4, 5, 11, 12, 21, 22, 25, 101, 111]
             .iter()
-            .map(|&n| c.plural_lookup("%n file", n).unwrap().replace("%n", &n.to_string()))
+            .map(|&n| {
+                c.plural_lookup("%n file", n)
+                    .unwrap()
+                    .replace("%n", &n.to_string())
+            })
             .collect();
         assert_eq!(
             got,
             [
-                "0 файлов", "1 файл", "2 файла", "4 файла", "5 файлов", "11 файлов",
-                "12 файлов", "21 файл", "22 файла", "25 файлов", "101 файл", "111 файлов"
+                "0 файлов",
+                "1 файл",
+                "2 файла",
+                "4 файла",
+                "5 файлов",
+                "11 файлов",
+                "12 файлов",
+                "21 файл",
+                "22 файла",
+                "25 файлов",
+                "101 файл",
+                "111 файлов"
             ]
         );
     }
@@ -1324,7 +1412,10 @@ mod tests {
         let cases: &[(&str, &[(u64, u64)])] = &[
             ("n != 1", &[(0, 1), (1, 0), (2, 1)]),
             ("n > 1", &[(0, 0), (1, 0), (2, 1)]),
-            ("(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2", &[(1, 0), (3, 1), (5, 2), (0, 2)]),
+            (
+                "(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2",
+                &[(1, 0), (3, 1), (5, 2), (0, 2)],
+            ),
             (
                 "(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2)",
                 &[(1, 0), (2, 1), (5, 2), (12, 2), (22, 1), (112, 2)],
@@ -1349,16 +1440,34 @@ mod tests {
         assert_eq!(fill("%2 — %1", &[&"a", &"b"]), "b — a");
         assert_eq!(fill("Шаг %1 из %2", &[&3, &8]), "Шаг 3 из 8");
         assert_eq!(fill("100% done, %3 left", &[&1]), "100% done, %3 left");
-        assert_eq!(fill("%12", &(1..=12).map(|_| &0 as &dyn Display).collect::<Vec<_>>()), "0");
+        assert_eq!(
+            fill(
+                "%12",
+                &(1..=12).map(|_| &0 as &dyn Display).collect::<Vec<_>>()
+            ),
+            "0"
+        );
         assert_eq!(fill("", &[]), "");
     }
 
     #[test]
     fn rtl_languages_by_code() {
-        for code in ["ar", "fa", "he", "ar_EG", "fa_IR.UTF-8", "he-IL", "AR", "ur", "iw"] {
+        for code in [
+            "ar",
+            "fa",
+            "he",
+            "ar_EG",
+            "fa_IR.UTF-8",
+            "he-IL",
+            "AR",
+            "ur",
+            "iw",
+        ] {
             assert!(is_rtl_language(code), "{code}");
         }
-        for code in ["", "en", "ru", "de", "zh_CN", "pt_BR", "ur@latin", "arn", "hr", "fr_CA"] {
+        for code in [
+            "", "en", "ru", "de", "zh_CN", "pt_BR", "ur@latin", "arn", "hr", "fr_CA",
+        ] {
             assert!(!is_rtl_language(code), "{code}");
         }
     }
@@ -1385,7 +1494,10 @@ mod tests {
         assert_eq!(fill_plain("%1 — %2", &[&"a", &"b"]), "a — b");
         // Right to left — each substitution in its own isolate, the template untouched.
         let rtl = fill_with("تم تثبيت %1 (%2).", &[&"Firefox", &"2.0"], true);
-        assert_eq!(rtl, "تم تثبيت \u{2068}Firefox\u{2069} (\u{2068}2.0\u{2069}).");
+        assert_eq!(
+            rtl,
+            "تم تثبيت \u{2068}Firefox\u{2069} (\u{2068}2.0\u{2069})."
+        );
         // An empty substitution and a foreign number — without an isolate.
         assert_eq!(fill_with("%1|%3", &[&""], true), "|%3");
         assert_eq!(isolate_if("x", true), "\u{2068}x\u{2069}");
@@ -1401,10 +1513,16 @@ mod tests {
     fn test_harness_is_told_from_programs() {
         let yes = |p: &str| exe_is_test_harness(Some(Path::new(p)));
         assert!(yes("/r/target-wt/debug/deps/gnome_ego-f98ca29bd4e205d1"));
-        assert!(yes("/r/target/x86_64-unknown-linux-gnu/release/deps/rexon_core-0123456789abcdef"));
+        assert!(yes(
+            "/r/target/x86_64-unknown-linux-gnu/release/deps/rexon_core-0123456789abcdef"
+        ));
         // The cargo 1.100 layout: `build/<package>/<hash>/out/<name>-<hash>`.
-        assert!(yes("/r/target-wt/debug/build/rexon-core/3ebdb07b8fb945e3/out/rexon_core-3ebdb07b8fb945e3"));
-        assert!(!yes("/r/target-wt/debug/build/rexon-core/3ebdb07b8fb945e3/out/rexon_core-0123456789abcdef"));
+        assert!(yes(
+            "/r/target-wt/debug/build/rexon-core/3ebdb07b8fb945e3/out/rexon_core-3ebdb07b8fb945e3"
+        ));
+        assert!(!yes(
+            "/r/target-wt/debug/build/rexon-core/3ebdb07b8fb945e3/out/rexon_core-0123456789abcdef"
+        ));
         // Programs — in the profile directory and in the package.
         assert!(!yes("/r/target/debug/rexon-main-window"));
         assert!(!yes("/usr/lib/rexon/rexon-wallpaper-host"));
@@ -1419,24 +1537,43 @@ mod tests {
     #[test]
     fn language_candidates_from_environment() {
         let env = |pairs: &'static [(&'static str, &'static str)]| {
-            move |k: &str| pairs.iter().find(|(n, _)| *n == k).map(|(_, v)| v.to_string())
+            move |k: &str| {
+                pairs
+                    .iter()
+                    .find(|(n, _)| *n == k)
+                    .map(|(_, v)| v.to_string())
+            }
         };
-        assert_eq!(language_candidates(None, &env(&[("LANG", "ru_RU.UTF-8")])), ["ru_RU", "ru"]);
         assert_eq!(
-            language_candidates(None, &env(&[("LANG", "ru_RU.UTF-8"), ("LC_ALL", "pt_BR.UTF-8")])),
+            language_candidates(None, &env(&[("LANG", "ru_RU.UTF-8")])),
+            ["ru_RU", "ru"]
+        );
+        assert_eq!(
+            language_candidates(
+                None,
+                &env(&[("LANG", "ru_RU.UTF-8"), ("LC_ALL", "pt_BR.UTF-8")])
+            ),
             ["pt_BR", "pt"]
         );
         assert_eq!(
-            language_candidates(None, &env(&[("LANGUAGE", "cs:pl"), ("LANG", "de_DE.UTF-8")])),
+            language_candidates(
+                None,
+                &env(&[("LANGUAGE", "cs:pl"), ("LANG", "de_DE.UTF-8")])
+            ),
             ["cs", "pl", "de_DE", "de"]
         );
         // English and C cut the search off: `LANGUAGE=en` is the English check.
-        assert!(language_candidates(None, &env(&[("LANGUAGE", "en"), ("LANG", "ru_RU.UTF-8")]))
-            .is_empty());
+        assert!(
+            language_candidates(None, &env(&[("LANGUAGE", "en"), ("LANG", "ru_RU.UTF-8")]))
+                .is_empty()
+        );
         assert!(language_candidates(None, &env(&[("LANG", "C.UTF-8")])).is_empty());
         assert!(language_candidates(None, &env(&[])).is_empty());
         // The setting is stronger than the environment; "system" means the environment.
-        assert_eq!(language_candidates(Some("pl"), &env(&[("LANG", "ru_RU.UTF-8")])), ["pl"]);
+        assert_eq!(
+            language_candidates(Some("pl"), &env(&[("LANG", "ru_RU.UTF-8")])),
+            ["pl"]
+        );
         assert_eq!(
             language_candidates(Some("system"), &env(&[("LANG", "ru_RU.UTF-8")])),
             ["ru_RU", "ru"]
@@ -1449,7 +1586,12 @@ mod tests {
     #[test]
     fn system_language_computed_from_original_locale() {
         let env = |pairs: &'static [(&'static str, &'static str)]| {
-            move |k: &str| pairs.iter().find(|(n, _)| *n == k).map(|(_, v)| v.to_string())
+            move |k: &str| {
+                pairs
+                    .iter()
+                    .find(|(n, _)| *n == k)
+                    .map(|(_, v)| v.to_string())
+            }
         };
         // A Rexon child process: LANGUAGE is substituted, the original is in the marker.
         let child = env(&[
@@ -1459,17 +1601,33 @@ mod tests {
             (ORIGINAL_LANGUAGE_ENV, "ru"),
         ]);
         let snap = snapshot_locale_env(&child);
-        let lookup = |k: &str| snap.iter().find(|(n, _)| *n == k).and_then(|(_, v)| v.clone());
+        let lookup = |k: &str| {
+            snap.iter()
+                .find(|(n, _)| *n == k)
+                .and_then(|(_, v)| v.clone())
+        };
         assert_eq!(lookup("LANGUAGE").as_deref(), Some("ru"));
         assert_eq!(language_candidates(None, &lookup), ["ru", "ru_RU"]);
         // The marker is empty — there was no original LANGUAGE at all.
-        let unset = env(&[("LANG", "ru_RU.UTF-8"), ("LANGUAGE", "de"), (ORIGINAL_LANGUAGE_ENV, "")]);
+        let unset = env(&[
+            ("LANG", "ru_RU.UTF-8"),
+            ("LANGUAGE", "de"),
+            (ORIGINAL_LANGUAGE_ENV, ""),
+        ]);
         let snap = snapshot_locale_env(&unset);
-        let lookup = |k: &str| snap.iter().find(|(n, _)| *n == k).and_then(|(_, v)| v.clone());
+        let lookup = |k: &str| {
+            snap.iter()
+                .find(|(n, _)| *n == k)
+                .and_then(|(_, v)| v.clone())
+        };
         assert_eq!(lookup("LANGUAGE"), None);
         assert_eq!(language_candidates(None, &lookup), ["ru_RU", "ru"]);
         // Formats (LC_NUMERIC) do not affect the language.
-        let formats = env(&[("LANG", "ru_RU.UTF-8"), ("LC_NUMERIC", "de_DE.UTF-8"), ("LC_TIME", "de_DE.UTF-8")]);
+        let formats = env(&[
+            ("LANG", "ru_RU.UTF-8"),
+            ("LC_NUMERIC", "de_DE.UTF-8"),
+            ("LC_TIME", "de_DE.UTF-8"),
+        ]);
         assert_eq!(language_candidates(None, &formats), ["ru_RU", "ru"]);
         // Without a marker (an ordinary launch) — as is.
         let plain = env(&[("LANGUAGE", "ru"), ("LANG", "ru_RU.UTF-8")]);
@@ -1479,7 +1637,10 @@ mod tests {
 
     #[test]
     fn resolve_takes_first_existing_catalog() {
-        let dirs = vec![PathBuf::from("/dev-tree/locale"), PathBuf::from("/usr/share/locale")];
+        let dirs = vec![
+            PathBuf::from("/dev-tree/locale"),
+            PathBuf::from("/usr/share/locale"),
+        ];
         let have = |p: &Path| {
             p == Path::new("/usr/share/locale/pt/LC_MESSAGES/rexon.mo")
                 || p == Path::new("/dev-tree/locale/ru/LC_MESSAGES/rexon.mo")
@@ -1488,7 +1649,10 @@ mod tests {
         // `pt_BR` was not found — we take the base `pt`.
         assert_eq!(
             resolve(&c(&["pt_BR", "pt"]), &dirs, &have),
-            Some(("pt".into(), PathBuf::from("/usr/share/locale/pt/LC_MESSAGES/rexon.mo")))
+            Some((
+                "pt".into(),
+                PathBuf::from("/usr/share/locale/pt/LC_MESSAGES/rexon.mo")
+            ))
         );
         assert_eq!(
             resolve(&c(&["ru_RU", "ru"]), &dirs, &have).map(|(l, _)| l),
@@ -1509,8 +1673,12 @@ mod tests {
         let mut out = std::collections::BTreeSet::new();
         for i in 0..b.len() {
             if b[i] == b'%' {
-                let digits: String =
-                    b[i + 1..].iter().take(2).take_while(|c| c.is_ascii_digit()).map(|&c| c as char).collect();
+                let digits: String = b[i + 1..]
+                    .iter()
+                    .take(2)
+                    .take_while(|c| c.is_ascii_digit())
+                    .map(|&c| c as char)
+                    .collect();
                 if let Ok(n) = digits.parse() {
                     out.insert(n);
                 }
@@ -1524,7 +1692,10 @@ mod tests {
     /// original: a `%2` lost by a translator would give a string without a number,
     /// and that would be noticed only by eye.
     #[test]
-    #[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/*.po with the real msgfmt")]
+    #[cfg_attr(
+        feature = "isolated-checks",
+        ignore = "needs a live machine: builds po/*.po with the real msgfmt"
+    )]
     fn every_catalog_compiles_and_keeps_placeholders() {
         let po = repo_root().join("po");
         let linguas = std::fs::read_to_string(po.join("LINGUAS")).expect("po/LINGUAS на месте");
@@ -1535,7 +1706,8 @@ mod tests {
             .collect();
         assert!(!langs.is_empty(), "в po/LINGUAS ни одного языка");
         for lang in langs {
-            let out = std::env::temp_dir().join(format!("rexon-i18n-{lang}-{}.mo", std::process::id()));
+            let out =
+                std::env::temp_dir().join(format!("rexon-i18n-{lang}-{}.mo", std::process::id()));
             let status = std::process::Command::new("msgfmt")
                 .arg("--check")
                 .arg("-o")
@@ -1559,7 +1731,10 @@ mod tests {
     /// The `po/rexon.pot` template has not fallen behind the sources: a new string
     /// without a template update would not reach a single translator.
     #[test]
-    #[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: extracts strings with the real xgettext")]
+    #[cfg_attr(
+        feature = "isolated-checks",
+        ignore = "needs a live machine: extracts strings with the real xgettext"
+    )]
     fn template_is_up_to_date() {
         let out = std::process::Command::new("bash")
             .arg(repo_root().join("scripts/i18n-update.sh"))
@@ -1576,11 +1751,17 @@ mod tests {
 
     #[test]
     fn linguas_parsing_and_selectable_languages() {
-        assert_eq!(parse_linguas("ru\n# comment\npl cs # tail\n\nru\n"), ["ru", "pl", "cs"]);
+        assert_eq!(
+            parse_linguas("ru\n# comment\npl cs # tail\n\nru\n"),
+            ["ru", "pl", "cs"]
+        );
         // The real LINGUAS is read, and it contains Russian.
         assert!(parse_linguas(LINGUAS).iter().any(|c| c == "ru"));
 
-        let dirs = vec![PathBuf::from("/dev-tree/locale"), PathBuf::from("/usr/share/locale")];
+        let dirs = vec![
+            PathBuf::from("/dev-tree/locale"),
+            PathBuf::from("/usr/share/locale"),
+        ];
         let have = |p: &Path| p == Path::new("/usr/share/locale/ru/LC_MESSAGES/rexon.mo");
         let linguas: Vec<String> = ["ru", "pl", "en"].iter().map(|s| s.to_string()).collect();
         // English — always and first; Polish without a catalog is not shown.
@@ -1614,12 +1795,18 @@ mod tests {
         let dirs = vec![PathBuf::from("/usr/share/locale")];
         let have = |p: &Path| p == Path::new("/usr/share/locale/ru/LC_MESSAGES/rexon.mo");
         assert_eq!(resolve_setting(Some("en"), &ru_system, &dirs, &have), "en");
-        assert_eq!(resolve_setting(Some("system"), &ru_system, &dirs, &have), "ru");
+        assert_eq!(
+            resolve_setting(Some("system"), &ru_system, &dirs, &have),
+            "ru"
+        );
         assert_eq!(resolve_setting(None, &ru_system, &dirs, &have), "ru");
         assert_eq!(resolve_setting(Some("ru"), &|_| None, &dirs, &have), "ru");
         assert_eq!(resolve_setting(Some("pl"), &ru_system, &dirs, &have), "en");
         let de_system = |k: &str| (k == "LANG").then(|| "de_DE.UTF-8".to_string());
-        assert_eq!(resolve_setting(Some("system"), &de_system, &dirs, &have), "en");
+        assert_eq!(
+            resolve_setting(Some("system"), &de_system, &dirs, &have),
+            "en"
+        );
     }
 
     #[test]

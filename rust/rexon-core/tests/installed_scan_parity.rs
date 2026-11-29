@@ -36,10 +36,9 @@
 use std::collections::{HashMap, HashSet};
 
 use rexon_core::installed_scan::{
-    active_map_from_sources, backfill_preview, foreign_pkgs_from_attempts,
-    normalize_theme_name, parse_qo_output, scan_active, scan_downloaded,
-    scan_kvantum_themes, scan_lnf_component, scan_system, scan_widget_styles,
-    sidecar_key, ActiveMapSources, FsSnapshot, QmAttempt, ScanEnv,
+    active_map_from_sources, backfill_preview, foreign_pkgs_from_attempts, normalize_theme_name,
+    parse_qo_output, scan_active, scan_downloaded, scan_kvantum_themes, scan_lnf_component,
+    scan_system, scan_widget_styles, sidecar_key, ActiveMapSources, FsSnapshot, QmAttempt, ScanEnv,
 };
 use rexon_core::system::PkgFamily;
 use rexon_core::system_plan::{file_owner_queries, foreign_packages_query};
@@ -193,8 +192,15 @@ fn scanners_match_python() {
     // The last splash screen tile is «None» (it is not in the golden: the label
     // is translated and checked separately, `splash_none_tile_is_last`).
     let mut splash = scan_lnf_component(&env, "splash", &e.amap_full);
-    assert_eq!(splash.pop().map(|it| it.id), Some("local:splash:None".to_string()));
-    assert_eq!(items_json(&splash), e.cases["scan_lnf_splash"], "scan_lnf(splash)");
+    assert_eq!(
+        splash.pop().map(|it| it.id),
+        Some("local:splash:None".to_string())
+    );
+    assert_eq!(
+        items_json(&splash),
+        e.cases["scan_lnf_splash"],
+        "scan_lnf(splash)"
+    );
     assert_eq!(
         items_json(&scan_lnf_component(&env, "lockscreen", &e.amap_full)),
         e.cases["scan_lnf_lockscreen"],
@@ -231,8 +237,7 @@ fn human_name_is_shown_but_identity_stays_on_directory() {
         .expect("наша заставка обязана быть в списке");
     assert_eq!(ours.name, "Rexon Session Splash", "подпись для человека");
     assert_eq!(
-        ours.install_path,
-        "/sb/home/.local/share/plasma/look-and-feel/org.rexon.sessionsplash",
+        ours.install_path, "/sb/home/.local/share/plasma/look-and-feel/org.rexon.sessionsplash",
         "путь установки трогать нельзя"
     );
 
@@ -248,7 +253,11 @@ fn human_name_is_shown_but_identity_stays_on_directory() {
         "активной помечена не та тема"
     );
     assert_ne!(active.name, *dir, "у активной темы имя тоже человеческое");
-    assert!(active.author.ends_with("✅ Активна"), "бейдж: {}", active.author);
+    assert!(
+        active.author.ends_with("✅ Активна"),
+        "бейдж: {}",
+        active.author
+    );
     assert_eq!(
         splash.iter().filter(|it| it.local_kind.is_some()).count(),
         1,
@@ -262,7 +271,9 @@ fn human_name_is_shown_but_identity_stays_on_directory() {
     );
 
     // Search goes by the label — the buyer searches for what they see.
-    assert!(rexon_core::appearance_page::local_matches(&ours.name, "session"));
+    assert!(rexon_core::appearance_page::local_matches(
+        &ours.name, "session"
+    ));
     let found = rexon_core::appearance_page::local_filter(&splash, "rexon session");
     assert_eq!(found.len(), 1, "поиск по человеческому имени: {found:?}");
     assert_eq!(found[0].id, ours.id);
@@ -298,27 +309,45 @@ fn human_name_reaches_icons_cursors_gtk_and_colors() {
         .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
         .collect();
     // A GTK theme with a translated name: it is not in the golden owner map.
-    owners.insert("/sb/usr/share/themes/BlueMenta".to_string(), "mate-themes".to_string());
-    let scan = scan_system(&env, &e.amap_full, true, Some(&foreign), &owners)
-        .expect("scan_system ok");
+    owners.insert(
+        "/sb/usr/share/themes/BlueMenta".to_string(),
+        "mate-themes".to_string(),
+    );
+    let scan =
+        scan_system(&env, &e.amap_full, true, Some(&foreign), &owners).expect("scan_system ok");
 
     // kind → (card number, expected label, install path)
     let want = [
         // cursor: the directory name and the theme name are DIFFERENT, and translated as well
-        ("local:cursor:breeze_cursors", "Breeze, тёмный вариант",
-         "/sb/usr/share/icons/breeze_cursors"),
-        ("local:cursor:Oxygen_Black", "Oxygen, чёрный вариант",
-         "/sb/usr/share/icons/Oxygen_Black"),
+        (
+            "local:cursor:breeze_cursors",
+            "Breeze, тёмный вариант",
+            "/sb/usr/share/icons/breeze_cursors",
+        ),
+        (
+            "local:cursor:Oxygen_Black",
+            "Oxygen, чёрный вариант",
+            "/sb/usr/share/icons/Oxygen_Black",
+        ),
         // icons: the name is not translated, but is spelled differently from the directory
         ("local:icons:Cosmic", "COSMIC", "/sb/usr/share/icons/Cosmic"),
         // GTK theme: the name in [Desktop Entry] of index.theme
-        ("local:gtk:BlueMenta", "Menta (Синяя)",
-         "/sb/usr/share/themes/BlueMenta"),
+        (
+            "local:gtk:BlueMenta",
+            "Menta (Синяя)",
+            "/sb/usr/share/themes/BlueMenta",
+        ),
         // color scheme: no directory at all, the name is inside the *.colors file
-        ("local:colors:BreezeClassic", "Breeze, классический вариант",
-         "/sb/usr/share/color-schemes/BreezeClassic"),
-        ("local:colors:IridescentLightly", "Iridescent Lightly",
-         "/sb/usr/share/color-schemes/IridescentLightly"),
+        (
+            "local:colors:BreezeClassic",
+            "Breeze, классический вариант",
+            "/sb/usr/share/color-schemes/BreezeClassic",
+        ),
+        (
+            "local:colors:IridescentLightly",
+            "Iridescent Lightly",
+            "/sb/usr/share/color-schemes/IridescentLightly",
+        ),
     ];
     for (id, display, path) in want {
         let it = scan
@@ -327,7 +356,10 @@ fn human_name_reaches_icons_cursors_gtk_and_colors() {
             .find(|it| it.id == id)
             .unwrap_or_else(|| panic!("нет карточки {id}"));
         assert_eq!(it.name, display, "подпись для человека у {id}");
-        assert_eq!(it.install_path, path, "путь установки у {id} трогать нельзя");
+        assert_eq!(
+            it.install_path, path,
+            "путь установки у {id} трогать нельзя"
+        );
         // The name for applying the theme is still taken from the card number,
         // not from the label: otherwise plasma-apply-* would get «COSMIC».
         let dir = id.rsplit(':').next().unwrap();
@@ -350,12 +382,26 @@ fn human_name_reaches_icons_cursors_gtk_and_colors() {
     let by_id = |id: &str| scan.items.iter().find(|it| it.id == id).unwrap().clone();
     // kind → (card number, untranslated name, queries that must find it)
     let want_source = [
-        ("local:cursor:breeze_cursors", "Breeze Dark",
-         &["breeze dark", "BREEZE_CURSORS", "breezecursors"][..]),
-        ("local:cursor:Oxygen_Black", "Oxygen Black", &["oxygen black", "Oxygen_Black"][..]),
-        ("local:gtk:BlueMenta", "BlueMenta", &["BlueMenta", "blue menta", "bluementa"][..]),
-        ("local:colors:BreezeClassic", "Breeze Classic",
-         &["breeze classic", "BreezeClassic"][..]),
+        (
+            "local:cursor:breeze_cursors",
+            "Breeze Dark",
+            &["breeze dark", "BREEZE_CURSORS", "breezecursors"][..],
+        ),
+        (
+            "local:cursor:Oxygen_Black",
+            "Oxygen Black",
+            &["oxygen black", "Oxygen_Black"][..],
+        ),
+        (
+            "local:gtk:BlueMenta",
+            "BlueMenta",
+            &["BlueMenta", "blue menta", "bluementa"][..],
+        ),
+        (
+            "local:colors:BreezeClassic",
+            "Breeze Classic",
+            &["breeze classic", "BreezeClassic"][..],
+        ),
     ];
     for (id, source, queries) in want_source {
         let it = by_id(id);
@@ -373,7 +419,10 @@ fn human_name_reaches_icons_cursors_gtk_and_colors() {
     assert_eq!(by_id("local:colors:IridescentLightly").source_name, "");
     // Original names do not blur the search: another theme is not found by them.
     let found = rexon_core::appearance_page::local_filter(&scan.items, "bluementa");
-    assert!(found.iter().all(|f| f.id.contains("BlueMenta")), "лишнее: {found:?}");
+    assert!(
+        found.iter().all(|f| f.id.contains("BlueMenta")),
+        "лишнее: {found:?}"
+    );
 }
 
 #[test]
@@ -400,14 +449,14 @@ fn scan_system_matches_python() {
         .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
         .collect();
 
-    let scan = scan_system(&env, &e.amap_full, true, Some(&foreign), &owners)
-        .expect("scan_system ok");
+    let scan =
+        scan_system(&env, &e.amap_full, true, Some(&foreign), &owners).expect("scan_system ok");
     assert_eq!(json!(scan.qo_paths), case["qo_paths"], "пути в pacman -Qo");
     assert_eq!(items_json(&scan.items), case["items"], "элементы");
 
     // No pacman → empty (outside Arch the classification is impossible).
-    let no_pacman = scan_system(&env, &e.amap_full, false, Some(&foreign), &owners)
-        .expect("без pacman — Ok");
+    let no_pacman =
+        scan_system(&env, &e.amap_full, false, Some(&foreign), &owners).expect("без pacman — Ok");
     assert_eq!(
         items_json(&no_pacman.items),
         e.cases["scan_system_no_pacman"],
@@ -415,8 +464,7 @@ fn scan_system_matches_python() {
     );
 
     // pacman -Qm unavailable → SystemScanUnavailable (text 1-to-1).
-    let err = scan_system(&env, &e.amap_full, true, None, &owners)
-        .expect_err("должен быть Err");
+    let err = scan_system(&env, &e.amap_full, true, None, &owners).expect_err("должен быть Err");
     assert_eq!(
         json!(err),
         e.cases["scan_system_unavailable_message"],
@@ -538,7 +586,9 @@ fn qo_parser_matches_python() {
 fn qo_parser_extra_cases_match_golden() {
     let _lang = i18n_pin::ru();
     let fx = pure_fx();
-    let cases = fx["owner_pkgs_cases"].as_array().expect("owner_pkgs_cases[]");
+    let cases = fx["owner_pkgs_cases"]
+        .as_array()
+        .expect("owner_pkgs_cases[]");
     assert!(!cases.is_empty(), "фикстура кейсов пуста");
     for case in cases {
         let label = case["label"].as_str().unwrap();
@@ -667,14 +717,20 @@ fn sound_and_wallpaper_in_active_map() {
     };
 
     // Sound: the command's answer arrives as is, gsettings quotes are stripped.
-    let snd = ActiveMapSources { sound_theme: Some("'zorinos2'\n"), ..base() };
+    let snd = ActiveMapSources {
+        sound_theme: Some("'zorinos2'\n"),
+        ..base()
+    };
     assert_eq!(key(&snd, "sounds"), "zorinos2");
     // Nothing to read with — there is no line in the map at all (rather than an empty value).
     assert!(active_map_from_sources(&base()).get("sounds").is_none());
     // The theme is not set (empty answer) — there is no applied sound theme. Previously
     // an empty answer was replaced by `freedesktop`, and in the «Appearance» tab
     // an unselected theme showed up as applied.
-    let empty = ActiveMapSources { sound_theme: Some("  \n"), ..base() };
+    let empty = ActiveMapSources {
+        sound_theme: Some("  \n"),
+        ..base()
+    };
     assert!(active_map_from_sources(&empty).get("sounds").is_none());
 
     // Wallpapers: the map gets the name of the PACK that contains the current picture.
@@ -728,7 +784,10 @@ fn widget_style_is_read_from_every_desktop_source() {
     };
 
     // KDE — as before.
-    let kde = ActiveMapSources { widget_style: "Breeze", ..base() };
+    let kde = ActiveMapSources {
+        widget_style: "Breeze",
+        ..base()
+    };
     assert_eq!(style(&kde), "Breeze");
 
     // The session variable takes precedence: Qt reads it before the platform theme.
@@ -793,7 +852,9 @@ fn card_labels_in_english() {
     assert_eq!(off.author, "🌅 KDE Splash Screen");
     let downloaded = scan_downloaded(&env, &e.amap_full);
     assert!(
-        downloaded.iter().all(|it| it.author.ends_with(" · ⬇️ Downloaded")),
+        downloaded
+            .iter()
+            .all(|it| it.author.ends_with(" · ⬇️ Downloaded")),
         "{:?}",
         downloaded.iter().map(|it| &it.author).collect::<Vec<_>>()
     );
@@ -807,30 +868,48 @@ fn sddm_current_only_under_sddm_and_only_in_theme_group() {
     use rexon_core::installed_scan::sddm_confs_for_active_map;
     let _lang = i18n_pin::ru();
     let sddm_of = |confs: Vec<&str>| -> Option<String> {
-        let src = ActiveMapSources { sddm_confs: confs, ..ActiveMapSources::default() };
+        let src = ActiveMapSources {
+            sddm_confs: confs,
+            ..ActiveMapSources::default()
+        };
         active_map_from_sources(&src)
             .get("sddm")
             .and_then(Value::as_str)
             .map(str::to_string)
     };
     // The file that lies on the owner's machine after switching to PLM.
-    let leftover = "[Autologin]\nRelogin=false\n\n[Theme]\nCurrent=breeze\nCursorTheme=breeze_cursors\n";
+    let leftover =
+        "[Autologin]\nRelogin=false\n\n[Theme]\nCurrent=breeze\nCursorTheme=breeze_cursors\n";
 
     // SDDM is active — the theme is marked, as before.
-    assert_eq!(sddm_of(sddm_confs_for_active_map(vec![leftover], false)).as_deref(), Some("breeze"));
+    assert_eq!(
+        sddm_of(sddm_confs_for_active_map(vec![leftover], false)).as_deref(),
+        Some("breeze")
+    );
     // Plasma Login Manager — no mark at all.
-    assert_eq!(sddm_of(sddm_confs_for_active_map(vec![leftover], true)), None);
+    assert_eq!(
+        sddm_of(sddm_confs_for_active_map(vec![leftover], true)),
+        None
+    );
 
     // `Current=` outside `[Theme]` is not a theme.
     assert_eq!(sddm_of(vec!["[General]\nCurrent=foo\n"]), None);
-    assert_eq!(sddm_of(vec!["Current=bare\n"]), None, "ключ до первой группы");
+    assert_eq!(
+        sddm_of(vec!["Current=bare\n"]),
+        None,
+        "ключ до первой группы"
+    );
     assert_eq!(
         sddm_of(vec!["[Theme]\nCurrent=a\n[Other]\nCurrent=b\n"]).as_deref(),
         Some("a")
     );
     // The last file wins (the order of sources did not change).
     assert_eq!(
-        sddm_of(vec!["[Theme]\nCurrent=elarun\n", "[Theme]\nCurrent=breeze\n"]).as_deref(),
+        sddm_of(vec![
+            "[Theme]\nCurrent=elarun\n",
+            "[Theme]\nCurrent=breeze\n"
+        ])
+        .as_deref(),
         Some("breeze")
     );
 }
@@ -857,13 +936,23 @@ fn splash_none_tile_is_last() {
     assert_eq!(none.id, "local:splash:None");
     assert_eq!(none.install_path, "", "каталога нет — удалять нечего");
     assert_eq!(none.preview_local, "");
-    assert!(none.local_kind.is_none(), "заставка включена — «Нет» не текущая");
-    assert_eq!(splash.iter().filter(|it| it.local_kind.is_some()).count(), 1);
+    assert!(
+        none.local_kind.is_none(),
+        "заставка включена — «Нет» не текущая"
+    );
+    assert_eq!(
+        splash.iter().filter(|it| it.local_kind.is_some()).count(),
+        1
+    );
 
     let mut off = e.amap_full.clone();
     off.insert("splash".to_string(), "None".to_string());
     let splash = scan_lnf_component(&env, "splash", &off);
-    let current: Vec<_> = splash.iter().filter(|it| it.local_kind.is_some()).map(|it| it.id.as_str()).collect();
+    let current: Vec<_> = splash
+        .iter()
+        .filter(|it| it.local_kind.is_some())
+        .map(|it| it.id.as_str())
+        .collect();
     assert_eq!(current, ["local:splash:None"]);
 
     let lock = scan_lnf_component(&env, "lockscreen", &e.amap_full);

@@ -47,10 +47,26 @@ const DESKTOPS: &[(&str, bool)] = &[
 
 /// Programs of a «rich» machine: everything the planner can use.
 const TOOLS: &[&str] = &[
-    "kwriteconfig6", "kreadconfig6", "plasma-apply-colorscheme", "plasma-apply-cursortheme",
-    "plasma-apply-lookandfeel", "plasma-apply-desktoptheme", "kvantummanager", "gsettings",
-    "xfconf-query", "qdbus6", "kpackagetool6", "dbus-send", "pkexec", "conky", "cinnamon",
-    "gnome-extensions", "mkinitcpio", "fc-cache", "gtk-update-icon-cache", "plymouth-set-default-theme",
+    "kwriteconfig6",
+    "kreadconfig6",
+    "plasma-apply-colorscheme",
+    "plasma-apply-cursortheme",
+    "plasma-apply-lookandfeel",
+    "plasma-apply-desktoptheme",
+    "kvantummanager",
+    "gsettings",
+    "xfconf-query",
+    "qdbus6",
+    "kpackagetool6",
+    "dbus-send",
+    "pkexec",
+    "conky",
+    "cinnamon",
+    "gnome-extensions",
+    "mkinitcpio",
+    "fc-cache",
+    "gtk-update-icon-cache",
+    "plymouth-set-default-theme",
 ];
 
 /// A package that «looks like anything»: a subfolder with cursors,
@@ -93,11 +109,17 @@ fn package_snapshot() -> Value {
 /// All types the planner installs (script ones are the package's `install.sh`,
 /// they have no plan).
 fn plan_types() -> Vec<&'static str> {
-    constants::valid_types().into_iter().filter(|t| !constants::is_scripted(t)).collect()
+    constants::valid_types()
+        .into_iter()
+        .filter(|t| !constants::is_scripted(t))
+        .collect()
 }
 
 fn tools() -> HashMap<String, String> {
-    TOOLS.iter().map(|t| ((*t).to_string(), format!("/usr/bin/{t}"))).collect()
+    TOOLS
+        .iter()
+        .map(|t| ((*t).to_string(), format!("/usr/bin/{t}")))
+        .collect()
 }
 
 fn manifest(t: &str) -> Map<String, Value> {
@@ -131,7 +153,10 @@ fn with_env<R>(fs: &FsSnap, xdg: &str, wayland: bool, f: impl FnOnce(&ExtEnv) ->
 }
 
 fn lines(steps: &[ExtStep]) -> Vec<Value> {
-    steps.iter().map(|s| Value::String(serde_json::to_string(s).unwrap())).collect()
+    steps
+        .iter()
+        .map(|s| Value::String(serde_json::to_string(s).unwrap()))
+        .collect()
 }
 
 /// An «after install» snapshot: the package plus everything the plan put.
@@ -185,7 +210,10 @@ fn installed_snapshot(pkg: &Value, steps: &[ExtStep]) -> Value {
             }
             ExtStep::CopyFile { src, dest } => {
                 let d = file_dest(&snap, src, dest);
-                let f = pkg["files"].get(src).cloned().unwrap_or(json!({"size": 1, "text": null}));
+                let f = pkg["files"]
+                    .get(src)
+                    .cloned()
+                    .unwrap_or(json!({"size": 1, "text": null}));
                 snap["files"][d.clone()] = f;
                 add_child(&mut snap, &d);
             }
@@ -222,13 +250,13 @@ fn home_dests(steps: &[ExtStep], snap_before: &Value) -> Vec<String> {
                 made.push(dest.clone());
                 Some(dest.clone())
             }
-            ExtStep::CopyFile { src, dest } => {
-                Some(if snap_before["dirs"].get(dest).is_some() || made.contains(dest) {
+            ExtStep::CopyFile { src, dest } => Some(
+                if snap_before["dirs"].get(dest).is_some() || made.contains(dest) {
                     format!("{dest}/{}", src.rsplit('/').next().unwrap_or(src))
                 } else {
                     dest.clone()
-                })
-            }
+                },
+            ),
             ExtStep::WriteFile { path, .. } => Some(path.clone()),
             ExtStep::Symlink { link, .. } => Some(link.clone()),
             _ => None,
@@ -252,7 +280,9 @@ fn removed_by(steps: &[ExtStep]) -> Vec<String> {
 }
 
 fn covered(path: &str, roots: &[String]) -> bool {
-    roots.iter().any(|r| path == r || path.starts_with(&format!("{r}/")))
+    roots
+        .iter()
+        .any(|r| path == r || path.starts_with(&format!("{r}/")))
 }
 
 /// Capture all plans.
@@ -264,11 +294,16 @@ fn collect() -> BTreeMap<String, Value> {
         let de = if xdg.is_empty() { "none" } else { xdg };
         for t in plan_types() {
             let m = manifest(t);
-            let ext = ExtInfo { dir: "/ext", manifest: &m };
+            let ext = ExtInfo {
+                dir: "/ext",
+                manifest: &m,
+            };
             let install = with_env(&clean, xdg, wayland, |env| safe_install_plan(env, &ext));
             let after = installed_snapshot(&pkg, &install);
             let after_fs = FsSnap::from_json(&after);
-            let uninstall = with_env(&after_fs, xdg, wayland, |env| safe_uninstall_plan(env, &ext));
+            let uninstall = with_env(&after_fs, xdg, wayland, |env| {
+                safe_uninstall_plan(env, &ext)
+            });
             let reinstall = with_env(&after_fs, xdg, wayland, |env| safe_install_plan(env, &ext));
             let names = with_env(&clean, xdg, wayland, |env| de_object_names(env, &ext));
             let mut enable = Map::new();
@@ -298,7 +333,10 @@ fn collect() -> BTreeMap<String, Value> {
     out
 }
 
-const GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/rxn_install_plans.json");
+const GOLDEN: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/golden/rxn_install_plans.json"
+);
 
 /// All plans match the reference.
 /// The Rexon language is one per process, and the file's tests run in
@@ -351,16 +389,31 @@ fn rxn_plans_match_golden() {
 fn common_types_install_something_on_their_desktops() {
     let plans = collect();
     for (de, t) in [
-        ("KDE", "theme-kde-global"), ("KDE", "theme-kde-plasma"), ("KDE", "theme-kde-colors"),
-        ("KDE", "theme-window-decoration"), ("KDE", "theme-kvantum"), ("KDE", "theme-plasmoid"),
-        ("KDE", "theme-icons"), ("KDE", "theme-cursors"), ("GNOME", "theme-gtk"),
-        ("GNOME", "theme-icons"), ("GNOME", "theme-cursors"), ("GNOME", "gnome-shell-extension"),
-        ("XFCE", "theme-gtk"), ("XFCE", "theme-xfwm4"), ("MATE", "theme-marco"),
-        ("MATE", "theme-gtk"), ("X-Cinnamon", "theme-cinnamon"), ("X-Cinnamon", "cinnamon-applet"),
+        ("KDE", "theme-kde-global"),
+        ("KDE", "theme-kde-plasma"),
+        ("KDE", "theme-kde-colors"),
+        ("KDE", "theme-window-decoration"),
+        ("KDE", "theme-kvantum"),
+        ("KDE", "theme-plasmoid"),
+        ("KDE", "theme-icons"),
+        ("KDE", "theme-cursors"),
+        ("GNOME", "theme-gtk"),
+        ("GNOME", "theme-icons"),
+        ("GNOME", "theme-cursors"),
+        ("GNOME", "gnome-shell-extension"),
+        ("XFCE", "theme-gtk"),
+        ("XFCE", "theme-xfwm4"),
+        ("MATE", "theme-marco"),
+        ("MATE", "theme-gtk"),
+        ("X-Cinnamon", "theme-cinnamon"),
+        ("X-Cinnamon", "cinnamon-applet"),
         ("X-Cinnamon", "theme-icons"),
     ] {
         let p = &plans[&format!("{de} / {t}")];
-        assert!(!p["install"].as_array().unwrap().is_empty(), "{t} на {de}: установка пустая");
+        assert!(
+            !p["install"].as_array().unwrap().is_empty(),
+            "{t} на {de}: установка пустая"
+        );
         assert!(
             !p["uninstall"].as_array().unwrap().is_empty(),
             "{t} на {de}: удалять нечего, хотя установка клала файлы"
@@ -381,11 +434,16 @@ fn uninstall_removes_what_install_put() {
     for &(xdg, wayland) in DESKTOPS {
         for t in plan_types() {
             let m = manifest(t);
-            let ext = ExtInfo { dir: "/ext", manifest: &m };
+            let ext = ExtInfo {
+                dir: "/ext",
+                manifest: &m,
+            };
             let install = with_env(&clean, xdg, wayland, |env| safe_install_plan(env, &ext));
             let after = installed_snapshot(&pkg, &install);
             let after_fs = FsSnap::from_json(&after);
-            let uninstall = with_env(&after_fs, xdg, wayland, |env| safe_uninstall_plan(env, &ext));
+            let uninstall = with_env(&after_fs, xdg, wayland, |env| {
+                safe_uninstall_plan(env, &ext)
+            });
             let removed = removed_by(&uninstall);
             let by_tool = uninstall.iter().any(|s| {
                 matches!(s, ExtStep::Run { argv, .. }
@@ -394,14 +452,23 @@ fn uninstall_removes_what_install_put() {
             for d in home_dests(&install, &pkg) {
                 let gone = covered(&d, &removed);
                 if !gone && !by_tool {
-                    leftovers.push(format!("{} / {t}: {d}", if xdg.is_empty() { "none" } else { xdg }));
+                    leftovers.push(format!(
+                        "{} / {t}: {d}",
+                        if xdg.is_empty() { "none" } else { xdg }
+                    ));
                 }
             }
         }
     }
     let known = known_leftovers();
-    let unknown: Vec<&String> = leftovers.iter().filter(|l| !known.iter().any(|k| l.contains(k))).collect();
-    assert!(unknown.is_empty(), "удаление оставляет в профиле положенное установкой:\n{unknown:#?}");
+    let unknown: Vec<&String> = leftovers
+        .iter()
+        .filter(|l| !known.iter().any(|k| l.contains(k)))
+        .collect();
+    assert!(
+        unknown.is_empty(),
+        "удаление оставляет в профиле положенное установкой:\n{unknown:#?}"
+    );
 }
 
 /// Known removal leftovers. D1–D3 (found by this set on 25.10.2026) were fixed
@@ -423,7 +490,10 @@ fn reinstall_keeps_every_installed_file() {
     for &(xdg, wayland) in DESKTOPS {
         for t in plan_types() {
             let m = manifest(t);
-            let ext = ExtInfo { dir: "/ext", manifest: &m };
+            let ext = ExtInfo {
+                dir: "/ext",
+                manifest: &m,
+            };
             let install = with_env(&clean, xdg, wayland, |env| safe_install_plan(env, &ext));
             let after = installed_snapshot(&pkg, &install);
             let after_fs = FsSnap::from_json(&after);
@@ -431,13 +501,23 @@ fn reinstall_keeps_every_installed_file() {
             let removed = removed_by(&again);
             let put = home_dests(&again, &after);
             for d in home_dests(&install, &pkg) {
-                if covered(&d, &removed) && !put.iter().any(|p| d == *p || d.starts_with(&format!("{p}/"))) {
-                    lost.push(format!("{} / {t}: {d}", if xdg.is_empty() { "none" } else { xdg }));
+                if covered(&d, &removed)
+                    && !put
+                        .iter()
+                        .any(|p| d == *p || d.starts_with(&format!("{p}/")))
+                {
+                    lost.push(format!(
+                        "{} / {t}: {d}",
+                        if xdg.is_empty() { "none" } else { xdg }
+                    ));
                 }
             }
         }
     }
-    assert!(lost.is_empty(), "повторная установка снимает и не кладёт обратно:\n{lost:#?}");
+    assert!(
+        lost.is_empty(),
+        "повторная установка снимает и не кладёт обратно:\n{lost:#?}"
+    );
 }
 
 // ============================================================================
@@ -445,14 +525,23 @@ fn reinstall_keeps_every_installed_file() {
 // ============================================================================
 
 /// The removal plan after install on the desktop `xdg`.
-fn install_then_uninstall(t: &str, xdg: &str, wayland: bool) -> (Vec<ExtStep>, Vec<ExtStep>, Vec<ExtStep>) {
+fn install_then_uninstall(
+    t: &str,
+    xdg: &str,
+    wayland: bool,
+) -> (Vec<ExtStep>, Vec<ExtStep>, Vec<ExtStep>) {
     let pkg = package_snapshot();
     let clean = FsSnap::from_json(&pkg);
     let m = manifest(t);
-    let ext = ExtInfo { dir: "/ext", manifest: &m };
+    let ext = ExtInfo {
+        dir: "/ext",
+        manifest: &m,
+    };
     let install = with_env(&clean, xdg, wayland, |env| safe_install_plan(env, &ext));
     let after_fs = FsSnap::from_json(&installed_snapshot(&pkg, &install));
-    let uninstall = with_env(&after_fs, xdg, wayland, |env| safe_uninstall_plan(env, &ext));
+    let uninstall = with_env(&after_fs, xdg, wayland, |env| {
+        safe_uninstall_plan(env, &ext)
+    });
     let again = with_env(&after_fs, xdg, wayland, |env| safe_install_plan(env, &ext));
     (install, uninstall, again)
 }
@@ -482,7 +571,9 @@ fn defect_decoration_copy_in_themes_is_refreshed() {
     for (xdg, wayland) in [("GNOME", true), ("X-Cinnamon", false), ("XFCE", false)] {
         let (_, _, again) = install_then_uninstall("theme-window-decoration", xdg, wayland);
         assert!(
-            again.iter().any(|s| matches!(s, ExtStep::CopyTree { dest, .. } if dest == "/home/t/.themes/MyTheme")),
+            again.iter().any(
+                |s| matches!(s, ExtStep::CopyTree { dest, .. } if dest == "/home/t/.themes/MyTheme")
+            ),
             "{xdg}: повтор не кладёт ~/.themes/MyTheme заново: {again:?}"
         );
     }
@@ -496,7 +587,10 @@ fn defect_decoration_copy_in_themes_is_refreshed() {
 fn defect_bundle_copy_stays() {
     let (_, uninstall, _) = install_then_uninstall("theme-bundle", "KDE", true);
     assert!(
-        covered("/home/t/.local/share/rexon/bundles/MyTheme", &removed_by(&uninstall)),
+        covered(
+            "/home/t/.local/share/rexon/bundles/MyTheme",
+            &removed_by(&uninstall)
+        ),
         "bundles/MyTheme не снимается: {uninstall:?}"
     );
 }
@@ -514,7 +608,9 @@ fn conky_widget_is_one_folder() {
         let copies: Vec<&String> = plan
             .iter()
             .filter_map(|s| match s {
-                ExtStep::CopyTree { dest, .. } if dest.starts_with("/home/t/.config/conky/") => Some(dest),
+                ExtStep::CopyTree { dest, .. } if dest.starts_with("/home/t/.config/conky/") => {
+                    Some(dest)
+                }
                 _ => None,
             })
             .collect();
@@ -524,10 +620,17 @@ fn conky_widget_is_one_folder() {
             "метка второй копии: {plan:?}"
         );
     }
-    let old = with_foreign_dir("/home/t/.config/conky/MyTheme", ".rexon-owner", "my-theme\n");
+    let old = with_foreign_dir(
+        "/home/t/.config/conky/MyTheme",
+        ".rexon-owner",
+        "my-theme\n",
+    );
     let after = FsSnap::from_json(&old);
     let m = manifest("theme-conky");
-    let ext = ExtInfo { dir: "/ext", manifest: &m };
+    let ext = ExtInfo {
+        dir: "/ext",
+        manifest: &m,
+    };
     let uninstall = with_env(&after, "KDE", true, |env| safe_uninstall_plan(env, &ext));
     assert!(
         covered("/home/t/.config/conky/MyTheme", &removed_by(&uninstall)),
@@ -564,23 +667,37 @@ fn decoration_never_touches_foreign_theme_in_themes() {
         let pkg = with_foreign_dir(dest, inner, text);
         let before = FsSnap::from_json(&pkg);
         let m = manifest("theme-window-decoration");
-        let ext = ExtInfo { dir: "/ext", manifest: &m };
+        let ext = ExtInfo {
+            dir: "/ext",
+            manifest: &m,
+        };
         for (xdg, wayland) in [("GNOME", true), ("X-Cinnamon", false), ("XFCE", false)] {
             let install = with_env(&before, xdg, wayland, |env| safe_install_plan(env, &ext));
             let touches = |steps: &[ExtStep]| {
                 steps.iter().any(|s| match s {
                     ExtStep::CopyTree { dest: d, .. } => d == dest,
                     ExtStep::WriteFile { path, .. } => path.starts_with(dest),
-                    ExtStep::RemoveTree { path, .. } | ExtStep::RemoveFile { path } => covered(dest, &[path.clone()]),
+                    ExtStep::RemoveTree { path, .. } | ExtStep::RemoveFile { path } => {
+                        covered(dest, &[path.clone()])
+                    }
                     _ => false,
                 })
             };
-            assert!(!touches(&install), "{xdg} ({inner}): установка тронула чужую тему: {install:?}");
+            assert!(
+                !touches(&install),
+                "{xdg} ({inner}): установка тронула чужую тему: {install:?}"
+            );
             let after = FsSnap::from_json(&installed_snapshot(&pkg, &install));
             let uninstall = with_env(&after, xdg, wayland, |env| safe_uninstall_plan(env, &ext));
-            assert!(!touches(&uninstall), "{xdg} ({inner}): удаление сняло чужую тему: {uninstall:?}");
+            assert!(
+                !touches(&uninstall),
+                "{xdg} ({inner}): удаление сняло чужую тему: {uninstall:?}"
+            );
             let again = with_env(&after, xdg, wayland, |env| safe_install_plan(env, &ext));
-            assert!(!touches(&again), "{xdg} ({inner}): повтор тронул чужую тему: {again:?}");
+            assert!(
+                !touches(&again),
+                "{xdg} ({inner}): повтор тронул чужую тему: {again:?}"
+            );
         }
     }
 }
@@ -599,20 +716,31 @@ fn conky_and_bundle_never_touch_foreign_subfolder() {
             let pkg = with_foreign_dir(dest, inner, text);
             let before = FsSnap::from_json(&pkg);
             let m = manifest(t);
-            let ext = ExtInfo { dir: "/ext", manifest: &m };
+            let ext = ExtInfo {
+                dir: "/ext",
+                manifest: &m,
+            };
             let install = with_env(&before, "KDE", true, |env| safe_install_plan(env, &ext));
             let touches = |steps: &[ExtStep]| {
                 steps.iter().any(|s| match s {
                     ExtStep::CopyTree { dest: d, .. } => d == dest,
                     ExtStep::WriteFile { path, .. } => path.starts_with(dest),
-                    ExtStep::RemoveTree { path, .. } | ExtStep::RemoveFile { path } => covered(dest, &[path.clone()]),
+                    ExtStep::RemoveTree { path, .. } | ExtStep::RemoveFile { path } => {
+                        covered(dest, &[path.clone()])
+                    }
                     _ => false,
                 })
             };
-            assert!(!touches(&install), "{t} ({inner}): установка тронула чужую папку: {install:?}");
+            assert!(
+                !touches(&install),
+                "{t} ({inner}): установка тронула чужую папку: {install:?}"
+            );
             let after = FsSnap::from_json(&installed_snapshot(&pkg, &install));
             let uninstall = with_env(&after, "KDE", true, |env| safe_uninstall_plan(env, &ext));
-            assert!(!touches(&uninstall), "{t} ({inner}): удаление сняло чужую папку: {uninstall:?}");
+            assert!(
+                !touches(&uninstall),
+                "{t} ({inner}): удаление сняло чужую папку: {uninstall:?}"
+            );
             // The widget's own directory is removed as before.
             if t == "theme-conky" {
                 assert!(
@@ -646,10 +774,15 @@ fn main_copy_never_touches_foreign_theme() {
                 continue;
             }
             let m = manifest(t);
-            let ext = ExtInfo { dir: "/ext", manifest: &m };
+            let ext = ExtInfo {
+                dir: "/ext",
+                manifest: &m,
+            };
             let install = with_env(&clean, xdg, wayland, |env| safe_install_plan(env, &ext));
             let Some(dest) = install.iter().find_map(|s| match s {
-                ExtStep::CopyTree { dest, .. } if dest.starts_with(&format!("{HOME}/")) => Some(dest.clone()),
+                ExtStep::CopyTree { dest, .. } if dest.starts_with(&format!("{HOME}/")) => {
+                    Some(dest.clone())
+                }
                 _ => None,
             }) else {
                 continue;
@@ -661,26 +794,42 @@ fn main_copy_never_touches_foreign_theme() {
                     steps.iter().any(|s| match s {
                         ExtStep::CopyTree { dest: d, .. } => d == &dest,
                         ExtStep::WriteFile { path, .. } => path.starts_with(&dest),
-                        ExtStep::RemoveTree { path, .. } | ExtStep::RemoveFile { path } => covered(&dest, &[path.clone()]),
-                        ExtStep::Run { argv, .. } => argv.first().is_some_and(|a| a.ends_with("kpackagetool6")),
+                        ExtStep::RemoveTree { path, .. } | ExtStep::RemoveFile { path } => {
+                            covered(&dest, &[path.clone()])
+                        }
+                        ExtStep::Run { argv, .. } => {
+                            argv.first().is_some_and(|a| a.ends_with("kpackagetool6"))
+                        }
                         _ => false,
                     })
                 };
                 let key = format!("{t} на «{xdg}» ({inner})");
                 let got = with_env(&before, xdg, wayland, |env| safe_install_plan(env, &ext));
-                assert!(!touches(&got), "{key}: установка тронула чужую тему {dest}: {got:?}");
+                assert!(
+                    !touches(&got),
+                    "{key}: установка тронула чужую тему {dest}: {got:?}"
+                );
                 // The reason goes into a note (part of the package skipped) or into a refusal
                 // as a whole, if all the main part was skipped.
                 assert!(
-                    got.iter().any(|s| matches!(s, ExtStep::Notice { text } | ExtStep::Refuse { text }
-                        if text.contains("skipped") && text.contains(&dest))),
+                    got.iter().any(
+                        |s| matches!(s, ExtStep::Notice { text } | ExtStep::Refuse { text }
+                        if text.contains("skipped") && text.contains(&dest))
+                    ),
                     "{key}: установка не сказала, почему тема пропущена: {got:?}"
                 );
                 let after = FsSnap::from_json(&installed_snapshot(&fpkg, &got));
-                let uninstall = with_env(&after, xdg, wayland, |env| safe_uninstall_plan(env, &ext));
-                assert!(!touches(&uninstall), "{key}: удаление сняло чужую тему {dest}: {uninstall:?}");
+                let uninstall =
+                    with_env(&after, xdg, wayland, |env| safe_uninstall_plan(env, &ext));
+                assert!(
+                    !touches(&uninstall),
+                    "{key}: удаление сняло чужую тему {dest}: {uninstall:?}"
+                );
                 let again = with_env(&after, xdg, wayland, |env| safe_install_plan(env, &ext));
-                assert!(!touches(&again), "{key}: повтор тронул чужую тему {dest}: {again:?}");
+                assert!(
+                    !touches(&again),
+                    "{key}: повтор тронул чужую тему {dest}: {again:?}"
+                );
                 checked += 1;
             }
         }
@@ -696,13 +845,19 @@ fn package_without_data_plans_nothing() {
     for &(xdg, wayland) in DESKTOPS {
         for t in plan_types() {
             let m = manifest(t);
-            let ext = ExtInfo { dir: "/ext", manifest: &m };
+            let ext = ExtInfo {
+                dir: "/ext",
+                manifest: &m,
+            };
             let steps = with_env(&fs, xdg, wayland, |env| safe_install_plan(env, &ext));
             let writes: Vec<&ExtStep> = steps
                 .iter()
                 .filter(|s| !matches!(s, ExtStep::MakeDirs { .. } | ExtStep::Notice { .. }))
                 .collect();
-            assert!(writes.is_empty(), "{t} на «{xdg}»: без data/ план что-то делает: {writes:?}");
+            assert!(
+                writes.is_empty(),
+                "{t} на «{xdg}»: без data/ план что-то делает: {writes:?}"
+            );
         }
     }
 }

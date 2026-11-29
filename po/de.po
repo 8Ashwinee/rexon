@@ -8117,6 +8117,7 @@ msgstr "die Einstellungsdatei ist schreibgeschützt"
 msgid "the settings file could not be written"
 msgstr "die Einstellungsdatei konnte nicht geschrieben werden"
 
+#. TRANSLATORS: %1 is the shell name (Noctalia, DankMaterialShell).
 #: rust/rexon-core/src/desktop_shell.rs
 msgid ""
 "The wallpaper of %1 is turned off — the background now belongs to Rexon. If "
@@ -10371,7 +10372,6 @@ msgstr "„%1“"
 msgid "the %1 package"
 msgstr "das Paket %1"
 
-#. TRANSLATORS: %1 is a list of quoted package names joined with “and”.
 #: rust/rexon-core/src/importers.rs
 msgctxt "joining package names"
 msgid " and "
@@ -16857,6 +16857,7 @@ msgid_plural "✅ %n font families added to %1"
 msgstr[0] "✅ Zur Gruppe „%1“ wurde %n Schriftfamilie hinzugefügt"
 msgstr[1] "✅ Zur Gruppe „%1“ wurden %n Schriftfamilien hinzugefügt"
 
+#. TRANSLATORS: %n is the number of font families, %1 the name of a font group.
 #: rust/rexon-core/src/qt_settings.rs
 msgid "✅ %n font family removed from %1; the font stays installed"
 msgid_plural "✅ %n font families removed from %1; the fonts stay installed"
@@ -16916,6 +16917,7 @@ msgstr ""
 "Die Gruppe „%1“ entfernen? Nur die Gruppe verschwindet – ihre Schriften "
 "bleiben installiert."
 
+#. TRANSLATORS: %n is the number of font families, %1 the name of a font group.
 #: rust/rexon-core/src/qt_settings.rs
 msgid "✅ Group %1: %n font family enabled. Apps will see it after a restart"
 msgid_plural ""
@@ -16927,6 +16929,7 @@ msgstr[1] ""
 "✅ Gruppe „%1“: %n Schriftfamilien aktiviert. Programme sehen die Schriften "
 "nach einem Neustart"
 
+#. TRANSLATORS: %n is the number of font families, %1 the name of a font group.
 #: rust/rexon-core/src/qt_settings.rs
 msgid ""
 "⏸️ Group %1: %n font family disabled. Apps stop seeing it after a restart; "
@@ -22523,6 +22526,7 @@ msgid ""
 "then makes its own copy of this slideshow for Steam."
 msgstr ""
 
+#. TRANSLATORS: %1 is the name of the Rexon screensaver in the Steam list, e.g. «rexon (User Created)».
 #: rust/rexon-core/src/steam_screensaver.rs
 msgid ""
 "Steam's own slideshow can't do these extra settings, so Rexon puts its own "
@@ -23606,6 +23610,7 @@ msgstr "Code %1"
 msgid "🗑️ Removing %1"
 msgstr "🗑️ %1 wird entfernt"
 
+#. TRANSLATORS: %1 is a desktop environment name.
 #: rust/rexon-core/src/system_de_exec.rs
 msgid ""
 "Nothing to remove: everything %1 consists of is also used by your current "
@@ -26831,6 +26836,7 @@ msgstr "Nicht mehr fragen"
 msgid "it's only in the AUR (%1), and you chose to apply the theme without it"
 msgstr ""
 
+#. TRANSLATORS: why a theme part was left out; %1 an AUR package.
 #: rust/rexon-core/src/themes.rs
 msgid ""
 "it's only in the AUR (%1), and no AUR package builder (paru or yay) is "

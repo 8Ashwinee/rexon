@@ -56,9 +56,13 @@
 //!      let them through for any selection. Wallpapers without a type do not
 //!      match a type filter.
 
-use crate::axon_library::{self as ax, display_title, find_roots, AxonEnv, AxonLibrary, AxonWallpaper};
+use crate::axon_library::{
+    self as ax, display_title, find_roots, AxonEnv, AxonLibrary, AxonWallpaper,
+};
 use crate::i18n::{tr, trc, trf};
-use crate::wallpaper_screens::{orientation_group_label, orientation_warning, WallpaperOrientation};
+use crate::wallpaper_screens::{
+    orientation_group_label, orientation_warning, WallpaperOrientation,
+};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -100,8 +104,10 @@ pub fn chip_label() -> String {
 
 /// The chip tooltip.
 pub fn chip_tooltip() -> String {
-    tr("Wallpapers you downloaded in Razer Axon on this computer. Rexon shows them \
-        itself: Razer Axon doesn't have to be running.")
+    tr(
+        "Wallpapers you downloaded in Razer Axon on this computer. Rexon shows them \
+        itself: Razer Axon doesn't have to be running.",
+    )
 }
 
 // Labels are translated in the "Razer Axon" context: the strings are
@@ -142,7 +148,11 @@ impl SortOrder {
     }
 
     pub fn from_key(key: &str) -> SortOrder {
-        if key == "name" { SortOrder::Name } else { SortOrder::DateAdded }
+        if key == "name" {
+            SortOrder::Name
+        } else {
+            SortOrder::DateAdded
+        }
     }
 }
 
@@ -174,7 +184,11 @@ impl SearchMode {
     }
 
     pub fn from_key(key: &str) -> SearchMode {
-        if key == "tags" { SearchMode::Tags } else { SearchMode::Titles }
+        if key == "tags" {
+            SearchMode::Tags
+        } else {
+            SearchMode::Titles
+        }
     }
 }
 
@@ -187,7 +201,11 @@ pub enum EffectKind {
 }
 
 impl EffectKind {
-    pub const ALL: [EffectKind; 3] = [EffectKind::Dynamic, EffectKind::Static, EffectKind::Interactive];
+    pub const ALL: [EffectKind; 3] = [
+        EffectKind::Dynamic,
+        EffectKind::Static,
+        EffectKind::Interactive,
+    ];
 
     /// How Axon writes the type in a record (`EffectType`).
     pub fn axon_value(self) -> &'static str {
@@ -204,7 +222,9 @@ impl EffectKind {
     }
 
     pub fn from_axon(value: &str) -> Option<EffectKind> {
-        EffectKind::ALL.into_iter().find(|k| k.axon_value().eq_ignore_ascii_case(value.trim()))
+        EffectKind::ALL
+            .into_iter()
+            .find(|k| k.axon_value().eq_ignore_ascii_case(value.trim()))
     }
 
     pub fn label(self) -> String {
@@ -349,11 +369,13 @@ impl Filters {
             return false;
         }
         // Fix 3: without `EffectType` a wallpaper does not match a type filter.
-        let kind_ok =
-            self.kinds.is_empty() || EffectKind::from_axon(&w.effect).is_some_and(|k| self.kinds.contains(&k));
+        let kind_ok = self.kinds.is_empty()
+            || EffectKind::from_axon(&w.effect).is_some_and(|k| self.kinds.contains(&k));
         // Without a resolution the orientation is unknown — such wallpapers
         // do not match an orientation filter (like untyped ones a type filter).
-        kind_ok && (self.orientations.is_empty() || ax::orientation(w).is_some_and(|o| self.orientations.contains(&o)))
+        kind_ok
+            && (self.orientations.is_empty()
+                || ax::orientation(w).is_some_and(|o| self.orientations.contains(&o)))
     }
 }
 
@@ -434,8 +456,13 @@ pub fn query(list: &[AxonWallpaper], q: &Query) -> LibraryView {
         // Stable: identical titles stay in the order they were added.
         order.sort_by_cached_key(|&i| name_key(&list[i]));
     }
-    let (available, downloaded) = order.into_iter().partition(|&i| is_available_for_sync(&list[i]));
-    LibraryView { downloaded, available }
+    let (available, downloaded) = order
+        .into_iter()
+        .partition(|&i| is_available_for_sync(&list[i]));
+    LibraryView {
+        downloaded,
+        available,
+    }
 }
 
 /// What to show in place of the grid.
@@ -503,8 +530,10 @@ pub fn available_section_title() -> String {
 /// The note under the "Available to sync" heading (ours, Axon has none):
 /// what these wallpapers are and why Rexon does not download them itself.
 pub fn available_section_note() -> String {
-    tr("Available in your Razer account, but not downloaded to this computer. \
-        Only Razer Axon can download them.")
+    tr(
+        "Available in your Razer account, but not downloaded to this computer. \
+        Only Razer Axon can download them.",
+    )
 }
 
 /// The button under the note: launch Razer Axon.
@@ -583,8 +612,10 @@ pub fn settings_title() -> String {
 
 /// The block's explanation: these are Rexon's settings, not Axon's own.
 pub fn settings_description() -> String {
-    tr("How Rexon shows wallpapers from Razer Axon. The settings of Razer Axon itself \
-        are not changed here.")
+    tr(
+        "How Rexon shows wallpapers from Razer Axon. The settings of Razer Axon itself \
+        are not changed here.",
+    )
 }
 
 // ============================================================================
@@ -614,7 +645,9 @@ pub fn is_web_url(s: &str) -> bool {
 pub fn is_plain_image(path: &Path) -> bool {
     use std::io::Read;
     let mut head = [0u8; 16];
-    let n = std::fs::File::open(path).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
+    let n = std::fs::File::open(path)
+        .and_then(|mut f| f.read(&mut head))
+        .unwrap_or(0);
     let h = &head[..n];
     h.starts_with(&[0xFF, 0xD8, 0xFF])
         || h.starts_with(b"\x89PNG\r\n\x1a\n")
@@ -646,7 +679,11 @@ pub fn cover_plan(w: &AxonWallpaper, cached: &dyn Fn(&str) -> Option<PathBuf>) -
             None => CoverPlan::Download(url.to_string()),
         };
     }
-    match w.container.as_ref().filter(|c| c.is_file() && is_plain_image(c)) {
+    match w
+        .container
+        .as_ref()
+        .filter(|c| c.is_file() && is_plain_image(c))
+    {
         Some(c) => CoverPlan::Ready(c.clone()),
         None => CoverPlan::Missing,
     }
@@ -671,11 +708,18 @@ pub fn file_url(path: &Path) -> String {
 /// (a placeholder). What to put into [`AxonWallpaper::cover_local`] is
 /// decided by [`cover_plan`] on the model side.
 fn cover_url(w: &AxonWallpaper) -> String {
-    w.cover_local.as_ref().filter(|p| p.is_file()).map(|p| file_url(p)).unwrap_or_default()
+    w.cover_local
+        .as_ref()
+        .filter(|p| p.is_file())
+        .map(|p| file_url(p))
+        .unwrap_or_default()
 }
 
 fn folder_of(w: &AxonWallpaper) -> String {
-    w.resource_dir.as_ref().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()
+    w.resource_dir
+        .as_ref()
+        .map(|d| d.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// A grid tile.
@@ -732,10 +776,16 @@ pub fn view_json(lib: &AxonLibrary, q: &Query) -> Value {
     }
     let v = query(&lib.wallpapers, q);
     let scr = screen(&v, q);
-    let tiles = |idx: &[usize]| idx.iter().map(|&i| tile(&lib.wallpapers[i])).collect::<Vec<_>>();
+    let tiles = |idx: &[usize]| {
+        idx.iter()
+            .map(|&i| tile(&lib.wallpapers[i]))
+            .collect::<Vec<_>>()
+    };
     let mut sections = Vec::new();
     if !v.downloaded.is_empty() {
-        sections.push(json!({"title": downloaded_section_title(), "note": "", "items": tiles(&v.downloaded)}));
+        sections.push(
+            json!({"title": downloaded_section_title(), "note": "", "items": tiles(&v.downloaded)}),
+        );
     }
     if !v.available.is_empty() {
         sections.push(json!({
@@ -762,15 +812,32 @@ pub fn details_json(w: &AxonWallpaper) -> Value {
             rows.push(json!({"label": label, "value": value}));
         }
     };
-    row(type_label(), EffectKind::from_axon(&w.effect).map(EffectKind::label).unwrap_or_default());
+    row(
+        type_label(),
+        EffectKind::from_axon(&w.effect)
+            .map(EffectKind::label)
+            .unwrap_or_default(),
+    );
     row(SearchMode::Tags.label(), ax::tag_list(&w.tags).join(", "));
     let orientation = ax::orientation(w);
-    row(orientation_group_label(), orientation.map(WallpaperOrientation::label).unwrap_or_default());
-    row(tr("Resolution"), w.resolution.map(|(x, y)| format!("{x} × {y}")).unwrap_or_default());
+    row(
+        orientation_group_label(),
+        orientation
+            .map(WallpaperOrientation::label)
+            .unwrap_or_default(),
+    );
+    row(
+        tr("Resolution"),
+        w.resolution
+            .map(|(x, y)| format!("{x} × {y}"))
+            .unwrap_or_default(),
+    );
     // Videos are shown by the Rexon video host, which fills the screen and
     // crops; pictures and web are set by the desktop or waywallen — it varies.
     let crops = w.kind == ax::AxonKind::Video;
-    let warning = orientation.and_then(|o| orientation_warning(o, crops)).unwrap_or_default();
+    let warning = orientation
+        .and_then(|o| orientation_warning(o, crops))
+        .unwrap_or_default();
     let author = w.author.trim();
     json!({
         "id": w.id,
@@ -849,16 +916,31 @@ mod tests {
         let lib = library();
         let v = query(&lib, &Query::default());
         assert_eq!(ids(&lib, &v.downloaded), ["1", "2", "4"]);
-        assert_eq!(ids(&lib, &v.available), ["3"], "не скачанные — в «Можно синхронизировать»");
-        assert_eq!(SortOrder::default(), SortOrder::DateAdded, "по умолчанию — по дате");
+        assert_eq!(
+            ids(&lib, &v.available),
+            ["3"],
+            "не скачанные — в «Можно синхронизировать»"
+        );
+        assert_eq!(
+            SortOrder::default(),
+            SortOrder::DateAdded,
+            "по умолчанию — по дате"
+        );
     }
 
     #[test]
     fn name_sort_ignores_case() {
         let lib = library();
-        let q = Query { sort: SortOrder::Name, ..Query::default() };
+        let q = Query {
+            sort: SortOrder::Name,
+            ..Query::default()
+        };
         let v = query(&lib, &q);
-        assert_eq!(ids(&lib, &v.downloaded), ["2", "4", "1"], "Aurora, Beach, skyline");
+        assert_eq!(
+            ids(&lib, &v.downloaded),
+            ["2", "4", "1"],
+            "Aurora, Beach, skyline"
+        );
         assert_eq!(SortOrder::from_key(SortOrder::Name.key()), SortOrder::Name);
         assert_eq!(SortOrder::from_key("что-то"), SortOrder::DateAdded);
     }
@@ -867,23 +949,52 @@ mod tests {
     fn search_by_titles_and_by_tags() {
         let lib = library();
         let find = |text: &str, mode| {
-            let v = query(&lib, &Query { text: text.into(), mode, ..Query::default() });
+            let v = query(
+                &lib,
+                &Query {
+                    text: text.into(),
+                    mode,
+                    ..Query::default()
+                },
+            );
             ids(&lib, &v.downloaded)
         };
         assert_eq!(find("SKY", SearchMode::Titles), ["1"]);
-        assert_eq!(find("автор 4", SearchMode::Titles), ["1", "2", "4"], "любое слово: «автор» есть у всех");
-        assert_eq!(find("aurora  beach", SearchMode::Titles), ["2", "4"], "двойной пробел не находит всё");
-        assert_eq!(find("night", SearchMode::Titles), Vec::<String>::new(), "теги — не в режиме названий");
+        assert_eq!(
+            find("автор 4", SearchMode::Titles),
+            ["1", "2", "4"],
+            "любое слово: «автор» есть у всех"
+        );
+        assert_eq!(
+            find("aurora  beach", SearchMode::Titles),
+            ["2", "4"],
+            "двойной пробел не находит всё"
+        );
+        assert_eq!(
+            find("night", SearchMode::Titles),
+            Vec::<String>::new(),
+            "теги — не в режиме названий"
+        );
         assert_eq!(find("night", SearchMode::Tags), ["1"]);
         assert_eq!(find("sea", SearchMode::Tags), ["4"]);
-        assert_eq!(find("   ", SearchMode::Tags), ["1", "2", "4"], "пустой поиск не сужает");
+        assert_eq!(
+            find("   ", SearchMode::Tags),
+            ["1", "2", "4"],
+            "пустой поиск не сужает"
+        );
     }
 
     #[test]
     fn filters_flags_kinds_and_counter() {
         let lib = library();
         let run = |f: &Filters| {
-            let v = query(&lib, &Query { filters: f.clone(), ..Query::default() });
+            let v = query(
+                &lib,
+                &Query {
+                    filters: f.clone(),
+                    ..Query::default()
+                },
+            );
             (ids(&lib, &v.downloaded), ids(&lib, &v.available))
         };
         let mut f = Filters::default();
@@ -891,7 +1002,11 @@ mod tests {
         f.set(FilterFlag::Favorites, true);
         assert_eq!(run(&f).0, ["1"]);
         f.set(FilterFlag::Favorites, true);
-        assert_eq!(f.active_count(), 1, "повторное включение не считается дважды");
+        assert_eq!(
+            f.active_count(),
+            1,
+            "повторное включение не считается дважды"
+        );
         f.set(FilterFlag::AudioEnabled, true);
         assert_eq!((run(&f).0, f.active_count()), (vec!["1".to_string()], 2));
         f.clear();
@@ -902,27 +1017,46 @@ mod tests {
         assert_eq!(run(&f).0, ["4"]);
         f.clear();
         f.set(FilterFlag::AiWallpaper, true);
-        assert_eq!(run(&f), (vec![], vec!["3".to_string()]), "ИИ-обои — по номеру творения");
+        assert_eq!(
+            run(&f),
+            (vec![], vec!["3".to_string()]),
+            "ИИ-обои — по номеру творения"
+        );
         f.clear();
         f.set_kind(EffectKind::Static, true);
         f.set_kind(EffectKind::Interactive, true);
-        assert_eq!((run(&f).0, f.active_count()), (vec!["2".to_string(), "4".to_string()], 2));
+        assert_eq!(
+            (run(&f).0, f.active_count()),
+            (vec!["2".to_string(), "4".to_string()], 2)
+        );
         assert!(run(&f).1.is_empty(), "без типа под фильтр типа не подходят");
         f.set_kind(EffectKind::Static, false);
         assert_eq!(run(&f).0, ["4"]);
-        assert_eq!(EffectKind::from_axon(" dynamic "), Some(EffectKind::Dynamic));
+        assert_eq!(
+            EffectKind::from_axon(" dynamic "),
+            Some(EffectKind::Dynamic)
+        );
         assert_eq!(EffectKind::from_axon(""), None);
     }
 
     #[test]
     fn screens_and_clear_filter() {
         let lib = library();
-        let mut q = Query { text: "нет таких".into(), sort: SortOrder::Name, mode: SearchMode::Tags, ..Query::default() };
+        let mut q = Query {
+            text: "нет таких".into(),
+            sort: SortOrder::Name,
+            mode: SearchMode::Tags,
+            ..Query::default()
+        };
         q.filters.set(FilterFlag::Favorites, true);
         assert_eq!(screen(&query(&lib, &q), &q), Screen::NotFound);
         q.clear_filter();
         assert_eq!((q.text.as_str(), q.filters.any()), ("", false));
-        assert_eq!((q.sort, q.mode), (SortOrder::Name, SearchMode::Tags), "сортировка и режим остаются");
+        assert_eq!(
+            (q.sort, q.mode),
+            (SortOrder::Name, SearchMode::Tags),
+            "сортировка и режим остаются"
+        );
         assert_eq!(screen(&query(&lib, &q), &q), Screen::Grid);
         assert_eq!(screen(&query(&[], &q), &q), Screen::NoItems);
     }
@@ -930,12 +1064,19 @@ mod tests {
     #[test]
     fn view_answer_has_sections_screens_and_filter_button() {
         english();
-        let lib = AxonLibrary { wallpapers: library(), found: true, ..AxonLibrary::default() };
+        let lib = AxonLibrary {
+            wallpapers: library(),
+            found: true,
+            ..AxonLibrary::default()
+        };
         let mut q = Query::default();
         let v = view_json(&lib, &q);
         assert_eq!(v["screen"], "grid");
         assert_eq!(v["sections"][0]["title"], "RECENTLY ADDED");
-        assert_eq!(v["sections"][0]["note"], "", "nothing to explain for downloaded ones");
+        assert_eq!(
+            v["sections"][0]["note"], "",
+            "nothing to explain for downloaded ones"
+        );
         assert_eq!(v["sections"][0]["items"].as_array().unwrap().len(), 3);
         assert_eq!(v["sections"][1]["title"], "AVAILABLE FOR SYNC");
         assert_eq!(v["sections"][1]["note"], available_section_note().as_str());
@@ -945,18 +1086,27 @@ mod tests {
         q.filters.set(FilterFlag::Favorites, true);
         q.filters.set_kind(EffectKind::Static, true);
         let v = view_json(&lib, &q);
-        assert_eq!((v["screen"].as_str(), v["note"].as_str()), (Some("notfound"), Some("No wallpapers found.")));
+        assert_eq!(
+            (v["screen"].as_str(), v["note"].as_str()),
+            (Some("notfound"), Some("No wallpapers found."))
+        );
         assert_eq!(v["filter"]["text"], "FILTER (2)");
         assert_eq!(v["filter"]["flags"][0], "favorites");
         assert_eq!(v["filter"]["kinds"][0], "Static");
-        let empty = AxonLibrary { found: true, ..AxonLibrary::default() };
+        let empty = AxonLibrary {
+            found: true,
+            ..AxonLibrary::default()
+        };
         assert_eq!(view_json(&empty, &Query::default())["screen"], "noitems");
         // No library: a screen suggesting to specify a folder; a specified folder
         // has vanished: that it is gone.
         let none = AxonLibrary::default();
         assert_eq!(view_json(&none, &Query::default())["screen"], "note");
         assert_eq!(library_note(&none), Some(ax::not_found_text()));
-        let gone = AxonLibrary { source_dirs: vec![PathBuf::from("/нет/такой/папки")], ..AxonLibrary::default() };
+        let gone = AxonLibrary {
+            source_dirs: vec![PathBuf::from("/нет/такой/папки")],
+            ..AxonLibrary::default()
+        };
         assert_eq!(library_note(&gone), Some(ax::folder_missing_text()));
         // Filter keys there and back.
         for f in FilterFlag::ALL {
@@ -971,26 +1121,60 @@ mod tests {
         assert_eq!(d["rows"][1]["value"], "City, Night");
         assert_eq!(d["rows"][2]["value"], "Horizontal");
         assert_eq!(d["rows"][3]["value"], "3840 × 2160");
-        assert_eq!(d["warning"], "", "nothing to warn about for horizontal ones");
+        assert_eq!(
+            d["warning"], "",
+            "nothing to warn about for horizontal ones"
+        );
         assert!(has_section("wallpapers") && !has_section("icons"));
     }
 
     #[test]
     fn labels_are_the_originals() {
         english();
-        assert_eq!(SortOrder::ALL.map(SortOrder::label), ["Sort by name", "Sort by date added"]);
-        assert_eq!(SearchMode::ALL.map(SearchMode::label), ["Wallpaper titles", "Tags"]);
+        assert_eq!(
+            SortOrder::ALL.map(SortOrder::label),
+            ["Sort by name", "Sort by date added"]
+        );
+        assert_eq!(
+            SearchMode::ALL.map(SearchMode::label),
+            ["Wallpaper titles", "Tags"]
+        );
         assert_eq!(
             FilterFlag::ALL.map(FilterFlag::label),
-            ["Favorites", "Premiums", "Rewards", "Audio-enabled", "AI wallpaper"]
+            [
+                "Favorites",
+                "Premiums",
+                "Rewards",
+                "Audio-enabled",
+                "AI wallpaper"
+            ]
         );
-        assert_eq!(EffectKind::ALL.map(EffectKind::label), ["Dynamic", "Static", "Interactive"]);
+        assert_eq!(
+            EffectKind::ALL.map(EffectKind::label),
+            ["Dynamic", "Static", "Interactive"]
+        );
         assert_eq!(clear_text(), "CLEAR");
         assert_eq!(downloaded_section_title(), "RECENTLY ADDED");
         assert_eq!(available_section_title(), "AVAILABLE FOR SYNC");
         assert_eq!(
-            [search_placeholder(), search_in_label(), sort_tooltip(), type_label(), no_items_text(), not_found_text(), clear_filter_text()],
-            ["Search wallpapers", "Search in", "Sort", "Type", "No items", "No wallpapers found.", "Clear filter"]
+            [
+                search_placeholder(),
+                search_in_label(),
+                sort_tooltip(),
+                type_label(),
+                no_items_text(),
+                not_found_text(),
+                clear_filter_text()
+            ],
+            [
+                "Search wallpapers",
+                "Search in",
+                "Sort",
+                "Type",
+                "No items",
+                "No wallpapers found.",
+                "Clear filter"
+            ]
         );
     }
 
@@ -1004,18 +1188,38 @@ mod tests {
         assert_eq!(ax::orientation(&tall), Some(WallpaperOrientation::Portrait));
         assert_eq!(ax::tile_line(&tall), "🎞️ Video · Vertical · 2160×3840");
         let wide = w("6", "Aurora");
-        assert_eq!(ax::tile_line(&wide), "🎞️ Video · 3840×2160", "horizontal ones — unchanged");
+        assert_eq!(
+            ax::tile_line(&wide),
+            "🎞️ Video · 3840×2160",
+            "horizontal ones — unchanged"
+        );
         let mut unknown = w("7", "No resolution");
         unknown.resolution = None;
         assert_eq!(ax::orientation(&unknown), None);
 
         let lib = vec![wide.clone(), tall.clone(), unknown];
-        let run = |f: &Filters| ids(&lib, &query(&lib, &Query { filters: f.clone(), ..Query::default() }).downloaded);
+        let run = |f: &Filters| {
+            ids(
+                &lib,
+                &query(
+                    &lib,
+                    &Query {
+                        filters: f.clone(),
+                        ..Query::default()
+                    },
+                )
+                .downloaded,
+            )
+        };
         let mut f = Filters::default();
         f.set_orientation(WallpaperOrientation::Portrait, true);
         assert_eq!((run(&f), f.active_count()), (vec!["5".to_string()], 1));
         f.set_orientation(WallpaperOrientation::Landscape, true);
-        assert_eq!(run(&f), ["6", "5"], "both orientations; no resolution — no match");
+        assert_eq!(
+            run(&f),
+            ["6", "5"],
+            "both orientations; no resolution — no match"
+        );
         f.set_orientation(WallpaperOrientation::Portrait, false);
         assert_eq!(run(&f), ["6"]);
         f.clear();
@@ -1023,12 +1227,25 @@ mod tests {
 
         let d = details_json(&tall);
         let rows = d["rows"].as_array().unwrap();
-        assert!(rows.iter().any(|r| r["label"] == "Orientation" && r["value"] == "Vertical"), "{rows:?}");
+        assert!(
+            rows.iter()
+                .any(|r| r["label"] == "Orientation" && r["value"] == "Vertical"),
+            "{rows:?}"
+        );
         let warn = d["warning"].as_str().unwrap();
-        assert!(warn.contains("only the middle part"), "the video host crops videos: {warn}");
+        assert!(
+            warn.contains("only the middle part"),
+            "the video host crops videos: {warn}"
+        );
         let mut pic = tall.clone();
         pic.kind = AxonKind::Image;
-        assert!(details_json(&pic)["warning"].as_str().unwrap().contains("bars"), "the desktop fits pictures");
+        assert!(
+            details_json(&pic)["warning"]
+                .as_str()
+                .unwrap()
+                .contains("bars"),
+            "the desktop fits pictures"
+        );
         assert_eq!(details_json(&wide)["warning"], "");
     }
 
@@ -1104,8 +1321,13 @@ mod tests {
         a.cover_local = Some(p.clone());
         let url = tile(&a)["cover"].as_str().unwrap().to_string();
         assert!(url.starts_with("file:///"), "{url}");
-        assert!(url.ends_with("/%D0%BE%D0%B1%D0%BE%D0%B8%20%231%2050%25.jpg"), "{url}");
+        assert!(
+            url.ends_with("/%D0%BE%D0%B1%D0%BE%D0%B8%20%231%2050%25.jpg"),
+            "{url}"
+        );
         assert_eq!(details_json(&a)["cover"], url.as_str());
-        assert!(is_web_url("HTTPS://x/y.jpg") && is_web_url("http://x") && !is_web_url("file:///x"));
+        assert!(
+            is_web_url("HTTPS://x/y.jpg") && is_web_url("http://x") && !is_web_url("file:///x")
+        );
     }
 }

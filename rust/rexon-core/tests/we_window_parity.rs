@@ -120,7 +120,10 @@ fn rail_index_equals_page_index_in_every_case() {
 fn rail_button_label_marks_only_drift() {
     let _lang = i18n_pin::ru();
     assert_eq!(w::rail_button_label("🛠️", "Разраб.", false), "🛠️\nРазраб.");
-    assert_eq!(w::rail_button_label("🛠️", "Разраб.", true), "🛠️\nРазраб. ⚠️");
+    assert_eq!(
+        w::rail_button_label("🛠️", "Разраб.", true),
+        "🛠️\nРазраб. ⚠️"
+    );
     assert_eq!(w::rail_button_label("🖼️", "Обои", false), "🖼️\nОбои");
     assert_eq!(w::RAIL_WIDTH, 96);
 }
@@ -180,8 +183,7 @@ fn rail_selected_color_matches_the_qss_alpha() {
     assert_eq!(w::rail_selected_argb_hex(37, 99, 235), "#3f2563eb");
     assert_eq!((w::RAIL_SELECTED_ALPHA * 255.0) as u8, 0x3f);
     // And the fraction itself is the one in the original's style sheet.
-    assert!(w::rail_qss(true, 0x66, 0xc0, 0xf4)
-        .contains("background: rgba(102,192,244,0.25); }"));
+    assert!(w::rail_qss(true, 0x66, 0xc0, 0xf4).contains("background: rgba(102,192,244,0.25); }"));
 }
 
 #[test]
@@ -268,9 +270,7 @@ fn health_verdict_trusts_old_daemons_and_stops_broken_ones() {
     assert_eq!(w::health_verdict(""), w::HealthVerdict::Ready);
     assert_eq!(
         w::health_verdict("degraded"),
-        w::HealthVerdict::NotReady(
-            "движок ответил, но не готов (состояние: degraded)".to_string()
-        )
+        w::HealthVerdict::NotReady("движок ответил, но не готов (состояние: degraded)".to_string())
     );
 }
 
@@ -370,12 +370,25 @@ fn missing_engine_text_is_honest_about_the_package() {
         let _lang = i18n_pin::ru();
         let off_package = w::no_daemon_text_in(&raw, false);
         let packaged = w::no_daemon_text_in(&raw, true);
-        assert!(!off_package.contains("ставится вместе с Rexon"), "{off_package}");
+        assert!(
+            !off_package.contains("ставится вместе с Rexon"),
+            "{off_package}"
+        );
         assert!(!off_package.contains("ереустановите"), "{off_package}");
-        assert!(off_package.contains("установлена без движка"), "{off_package}");
+        assert!(
+            off_package.contains("установлена без движка"),
+            "{off_package}"
+        );
         // Since 30.10.2026 the engine is a separate dependency package: the advice names it.
-        assert!(packaged.contains("Переустановите пакет waywallen"), "{packaged}");
-        assert_eq!(w::no_daemon_text(&raw), off_package, "прежняя дверь = не пакет");
+        assert!(
+            packaged.contains("Переустановите пакет waywallen"),
+            "{packaged}"
+        );
+        assert_eq!(
+            w::no_daemon_text(&raw),
+            off_package,
+            "прежняя дверь = не пакет"
+        );
         // The health state is unknown to the screen — it no longer promises «outdated».
         let not_ready = match w::health_verdict("degraded") {
             w::HealthVerdict::NotReady(r) => r,
@@ -386,7 +399,10 @@ fn missing_engine_text_is_honest_about_the_package() {
     // The source language is English; Russian comes from po/ru.po.
     let _lang = i18n_pin::en();
     let en = w::no_daemon_text_in(&raw, true);
-    assert!(en.starts_with("The waywallen wallpaper engine is missing."), "{en}");
+    assert!(
+        en.starts_with("The waywallen wallpaper engine is missing."),
+        "{en}"
+    );
     assert!(en.contains("Reinstall the waywallen package"), "{en}");
     let en = w::no_daemon_text_in(&raw, false);
     assert!(en.contains("installed without the engine"), "{en}");
@@ -514,7 +530,10 @@ fn owe_ipc_success_text_matches() {
 #[test]
 fn changelog_panel_falls_back_to_honest_text() {
     let _lang = i18n_pin::ru();
-    assert_eq!(w::changelog_panel_text(""), "Изменений относительно нашей версии нет.");
+    assert_eq!(
+        w::changelog_panel_text(""),
+        "Изменений относительно нашей версии нет."
+    );
     assert_eq!(w::changelog_panel_text("v0.2.7\n  раз"), "v0.2.7\n  раз");
 }
 
@@ -626,14 +645,20 @@ fn download_failure_names_its_reason() {
     let _lang = i18n_pin::ru();
     // The reason must reach the person: without it «failed/cancelled» cannot
     // tell a network drop from a core import error (live case of 09.09.2026).
-    let o = w::after_download(w::PREFIX_ENGINE, false, false,
-                              Some("ImportError: rexon_py")).unwrap();
+    let o = w::after_download(
+        w::PREFIX_ENGINE,
+        false,
+        false,
+        Some("ImportError: rexon_py"),
+    )
+    .unwrap();
     assert_eq!(o.message, "скачивание не удалось: ImportError: rexon_py");
 
-    let o = w::after_download(&w::prefix_owe(), false, false,
-                              Some("URLError: timed out")).unwrap();
-    assert_eq!(o.message,
-               "скачивание OWE-плагина не удалось: URLError: timed out");
+    let o = w::after_download(&w::prefix_owe(), false, false, Some("URLError: timed out")).unwrap();
+    assert_eq!(
+        o.message,
+        "скачивание OWE-плагина не удалось: URLError: timed out"
+    );
 
     // An empty reason is not shown — this is a cancellation, not a failure.
     let o = w::after_download(w::PREFIX_ENGINE, false, false, Some("   ")).unwrap();
@@ -678,7 +703,10 @@ fn failed_appimage_install_no_longer_leaks_the_download() {
     // in /tmp — which is RAM on this machine.
     let bad = w::after_install_appimage(false, "Text file busy");
     assert!(!bad.ok);
-    assert!(bad.remove_tmp, "провал установки обязан убрать временный файл");
+    assert!(
+        bad.remove_tmp,
+        "провал установки обязан убрать временный файл"
+    );
     let good = w::after_install_appimage(true, "готово.");
     assert!(good.ok);
     assert!(good.remove_tmp);
@@ -742,7 +770,10 @@ fn dev_page_style_numbers_match_their_stylesheets() {
     );
     assert_eq!(
         w::DEV_MONO_QSS,
-        format!("font-family: monospace; font-size: {}px;", w::DEV_MONO_FONT_SIZE)
+        format!(
+            "font-family: monospace; font-size: {}px;",
+            w::DEV_MONO_FONT_SIZE
+        )
     );
     assert_eq!(
         w::STATUS_NEUTRAL_QSS,
@@ -761,7 +792,10 @@ fn status_line_and_styled_agree() {
     let parts = w::target_status_parts(true, "waywallen", "0.3.7", true);
     assert_eq!(parts.color, w::COLOR_WARN);
     assert!(!parts.bold);
-    assert_eq!(parts.to_styled(), w::target_status_line(true, "waywallen", "0.3.7", true));
+    assert_eq!(
+        parts.to_styled(),
+        w::target_status_line(true, "waywallen", "0.3.7", true)
+    );
 
     let initial = w::target_status_initial_parts("owe");
     assert_eq!(initial.color, "");
@@ -779,7 +813,8 @@ fn status_line_and_styled_agree() {
 // ── English interface ─────────────────────────────────────────────
 
 fn has_cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// All tab labels for a person — without Russian letters in English. Raw
@@ -858,7 +893,11 @@ fn english_we_window_texts_have_no_russian() {
     ];
     for prefix in [w::PREFIX_ENGINE.to_string(), w::prefix_owe()] {
         for reason in [None, Some("timeout")] {
-            texts.push(w::after_download(&prefix, false, false, reason).unwrap().message);
+            texts.push(
+                w::after_download(&prefix, false, false, reason)
+                    .unwrap()
+                    .message,
+            );
         }
     }
     for is_plugin in [false, true] {
@@ -869,7 +908,10 @@ fn english_we_window_texts_have_no_russian() {
     }
     texts.push(w::no_qml_rail_item().label);
     for text in &texts {
-        assert!(!has_cyrillic(text), "русское в английском интерфейсе: {text}");
+        assert!(
+            !has_cyrillic(text),
+            "русское в английском интерфейсе: {text}"
+        );
     }
 }
 
@@ -877,10 +919,23 @@ fn english_we_window_texts_have_no_russian() {
 #[test]
 fn english_phrases_read_naturally() {
     let _lang = i18n_pin::en();
-    let labels: Vec<String> = w::build_rail(true, true).items.into_iter().map(|i| i.label).collect();
+    let labels: Vec<String> = w::build_rail(true, true)
+        .items
+        .into_iter()
+        .map(|i| i.label)
+        .collect();
     assert_eq!(
         labels,
-        ["Wallpapers", "Discover", "Displays", "Status", "Plugins", "Settings", "About waywallen", "Dev"]
+        [
+            "Wallpapers",
+            "Discover",
+            "Displays",
+            "Status",
+            "Plugins",
+            "Settings",
+            "About waywallen",
+            "Dev"
+        ]
     );
     assert_eq!(w::version_label_initial(), "waywallen version: —");
     assert_eq!(w::version_label("0.4.2"), "waywallen version: 0.4.2");
@@ -888,7 +943,10 @@ fn english_phrases_read_naturally() {
         w::download_progress(&w::prefix_owe(), 3 << 20, 10 << 20).as_deref(),
         Some("OWE plugin: Downloading… 3 / 10 MiB")
     );
-    assert_eq!(w::download_start_text(&w::prefix_owe()), "OWE plugin: downloading…");
+    assert_eq!(
+        w::download_start_text(&w::prefix_owe()),
+        "OWE plugin: downloading…"
+    );
     assert_eq!(
         w::parity_badge(Some(true), "", "", true, 3, 2, 0).text,
         "⚠️ mismatches: 3 (2 important)"
@@ -898,7 +956,10 @@ fn english_phrases_read_naturally() {
     for reason in [c::daemon_poll_timeout_message(), "unknown".to_string()] {
         for packaged in [false, true] {
             let shown = w::no_daemon_text_in(&reason, packaged);
-            assert!(shown.contains(&format!("“{}”", w::text_retry_daemon())), "{shown}");
+            assert!(
+                shown.contains(&format!("“{}”", w::text_retry_daemon())),
+                "{shown}"
+            );
         }
     }
 }
@@ -910,10 +971,23 @@ fn english_phrases_read_naturally() {
 #[test]
 fn russian_reads_as_before() {
     let _lang = i18n_pin::ru();
-    let labels: Vec<String> = w::build_rail(true, true).items.into_iter().map(|i| i.label).collect();
+    let labels: Vec<String> = w::build_rail(true, true)
+        .items
+        .into_iter()
+        .map(|i| i.label)
+        .collect();
     assert_eq!(
         labels,
-        ["Обои", "Обзор", "Мониторы", "Состояние", "Плагины", "Настройки", "О waywallen", "Разраб."]
+        [
+            "Обои",
+            "Обзор",
+            "Мониторы",
+            "Состояние",
+            "Плагины",
+            "Настройки",
+            "О waywallen",
+            "Разраб."
+        ]
     );
     assert_eq!(w::no_qml_rail_item().label, "Обои");
     let before = [
@@ -928,17 +1002,26 @@ fn russian_reads_as_before() {
 bash tools/build_qml_material.sh\nbash tools/build_qml_control.sh",
         ),
         (w::dev_title(), "Разработчик"),
-        (w::dev_subtitle(), "Скрытая страница (REXON_DEV=1). В Steam-сборке недоступна покупателю."),
+        (
+            w::dev_subtitle(),
+            "Скрытая страница (REXON_DEV=1). В Steam-сборке недоступна покупателю.",
+        ),
         (w::dialog_yes(), "Да"),
         (w::dialog_no(), "Нет"),
         (w::section_upstream(), "Обновления upstream"),
         (w::section_parity(), "Отчёт о паритете UI"),
-        (w::cb_auto_upstream(), "Авто-проверка обновлений upstream при запуске (сеть)"),
+        (
+            w::cb_auto_upstream(),
+            "Авто-проверка обновлений upstream при запуске (сеть)",
+        ),
         (
             w::cb_auto_download(),
             "Авто-устанавливать обновления waywallen и OWE-плагина (после валидации, с .bak)",
         ),
-        (w::cb_auto_parity(), "Авто-проверка паритета UI при открытии страницы"),
+        (
+            w::cb_auto_parity(),
+            "Авто-проверка паритета UI при открытии страницы",
+        ),
         (w::btn_check(), "Проверить сейчас"),
         (w::btn_update(), "Скачать и установить waywallen"),
         (w::btn_owe(), "Скачать и установить OWE-плагин"),
@@ -946,28 +1029,52 @@ bash tools/build_qml_material.sh\nbash tools/build_qml_control.sh",
         (w::btn_copy(), "Копировать всё"),
         (w::btn_parity(), "Сверить с движком"),
         (w::label_changelog(), "Что изменилось:"),
-        (w::placeholder_changelog(), "Список релизов с release notes появится после проверки."),
-        (w::placeholder_parity(), "Нажмите «Сверить с движком» или откройте страницу."),
+        (
+            w::placeholder_changelog(),
+            "Список релизов с release notes появится после проверки.",
+        ),
+        (
+            w::placeholder_parity(),
+            "Нажмите «Сверить с движком» или откройте страницу.",
+        ),
         (w::text_check_running(), "Проверка upstream…"),
         (w::text_check_done(), "Проверка завершена."),
-        (w::text_check_failed(), "Не удалось проверить обновления (сеть/рейт-лимит GitHub)."),
+        (
+            w::text_check_failed(),
+            "Не удалось проверить обновления (сеть/рейт-лимит GitHub).",
+        ),
         (w::text_changelog_copied(), "Changelog скопирован в буфер."),
-        (w::text_changelog_empty(), "Изменений относительно нашей версии нет."),
+        (
+            w::text_changelog_empty(),
+            "Изменений относительно нашей версии нет.",
+        ),
         (w::confirm_update_title(), "Обновление движка"),
         (w::confirm_owe_title(), "Установка OWE-плагина"),
-        (w::text_owe_ipc_running(), "OWE-плагин: установка через демон…"),
+        (
+            w::text_owe_ipc_running(),
+            "OWE-плагин: установка через демон…",
+        ),
         (w::text_owe_ipc_refused(), "демон отверг установку плагина"),
         (
             w::text_owe_ipc_timeout(),
             "демон не ответил на установку плагина за 60 секунд — проверьте его журнал и повторите",
         ),
         (w::text_parity_no_daemon(), "Демон не подключён."),
-        (w::text_parity_request_failed(), "Ошибка запроса схемы у движка"),
+        (
+            w::text_parity_request_failed(),
+            "Ошибка запроса схемы у движка",
+        ),
         (w::prefix_owe(), "OWE-плагин: "),
         (w::text_validate_appimage(), "Проверка нового AppImage…"),
         (w::text_validate_plugin(), "OWE-плагин: проверка архива…"),
-        (w::text_install_plugin_fs(), "OWE-плагин: установка (демон не запущен)…"),
-        (w::text_cancelled_on_quit(), "отменено (выход из приложения)"),
+        (
+            w::text_install_plugin_fs(),
+            "OWE-плагин: установка (демон не запущен)…",
+        ),
+        (
+            w::text_cancelled_on_quit(),
+            "отменено (выход из приложения)",
+        ),
     ];
     for (got, want) in before {
         assert_eq!(got, want);
@@ -1055,10 +1162,16 @@ fn vendor_roles_cover_every_rexon_skin() {
         }
         let palette = ui::qml_palette(id);
         for (role, key) in w::VENDOR_SCHEME_ROLES {
-            let got = t.roles.get(*role).unwrap_or_else(|| panic!("{id}: нет роли {role}"));
+            let got = t
+                .roles
+                .get(*role)
+                .unwrap_or_else(|| panic!("{id}: нет роли {role}"));
             assert!(ui::parse_hex(got).is_some(), "{id}: {role} = {got}");
             assert_eq!(got, &palette[*key], "{id}: {role}");
         }
-        assert_ne!(t.roles["surface_container"], t.roles["on_surface"], "{id}: текст слился с фоном");
+        assert_ne!(
+            t.roles["surface_container"], t.roles["on_surface"],
+            "{id}: текст слился с фоном"
+        );
     }
 }

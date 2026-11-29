@@ -99,7 +99,11 @@ fn constants() {
 #[test]
 fn windows() {
     let g = fx();
-    assert_vec_close(&ac::hamming_window(16), &f_vec(&g["hamming_16"]), "hamming16");
+    assert_vec_close(
+        &ac::hamming_window(16),
+        &f_vec(&g["hamming_16"]),
+        "hamming16",
+    );
     assert_vec_close(&ac::hann_window(16), &f_vec(&g["hann_16"]), "hann16");
 
     let hamming = ac::hamming_window(ac::FFT_SIZE);
@@ -212,9 +216,21 @@ fn band_slices() {
     for key in ["band_slice_128", "band_slice_16"] {
         let case = &g[key];
         let bands = f_vec(&case["bands"]);
-        assert_close(ac::bass_level(&bands), f(&case["bass"]), &format!("{key} bass"));
-        assert_close(ac::mid_level(&bands), f(&case["mid"]), &format!("{key} mid"));
-        assert_close(ac::high_level(&bands), f(&case["high"]), &format!("{key} high"));
+        assert_close(
+            ac::bass_level(&bands),
+            f(&case["bass"]),
+            &format!("{key} bass"),
+        );
+        assert_close(
+            ac::mid_level(&bands),
+            f(&case["mid"]),
+            &format!("{key} mid"),
+        );
+        assert_close(
+            ac::high_level(&bands),
+            f(&case["high"]),
+            &format!("{key} high"),
+        );
     }
 }
 
@@ -262,7 +278,11 @@ fn v9_pipeline() {
         let pcm = i16_vec(&g["pcm"][pcm_key]);
         let an = run_v9(&pcm, num_bands, 2);
         let case = &g[case_key];
-        assert_vec_close(an.bands(), &f_vec(&case["bands"]), &format!("{case_key} bands"));
+        assert_vec_close(
+            an.bands(),
+            &f_vec(&case["bands"]),
+            &format!("{case_key} bands"),
+        );
         assert_vec_close(
             an.raw_bands(),
             &f_vec(&case["raw_bands"]),
@@ -285,7 +305,11 @@ fn legacy_pipeline() {
         let pcm = i16_vec(&g["pcm"][pcm_key]);
         let an = run_legacy(&pcm, num_bands, 2, pink);
         let case = &g[case_key];
-        assert_vec_close(an.bands(), &f_vec(&case["bands"]), &format!("{case_key} bands"));
+        assert_vec_close(
+            an.bands(),
+            &f_vec(&case["bands"]),
+            &format!("{case_key} bands"),
+        );
         assert_vec_close(
             an.raw_bands(),
             &f_vec(&case["raw_bands"]),
@@ -304,7 +328,10 @@ fn capture_argv() {
     // availability probes — literals from available()
     assert_eq!(ac::pipewire_probe_argv(), vec!["pw-cli", "info", "0"]);
     assert_eq!(ac::pulseaudio_probe_argv(), vec!["pactl", "info"]);
-    assert_eq!(ac::pactl_default_sink_argv(), vec!["pactl", "get-default-sink"]);
+    assert_eq!(
+        ac::pactl_default_sink_argv(),
+        vec!["pactl", "get-default-sink"]
+    );
     assert_eq!(
         ac::pactl_default_source_argv(),
         vec!["pactl", "get-default-source"]
@@ -395,7 +422,10 @@ fn device_selection_pipewire() {
         ac::pipewire_monitor_target(Some(sink), None),
         s(&cases["no_list"])
     );
-    assert_eq!(ac::pipewire_monitor_target(None, None), s(&cases["nothing"]));
+    assert_eq!(
+        ac::pipewire_monitor_target(None, None),
+        s(&cases["nothing"])
+    );
 
     let cases = &g["pw_microphone"];
     assert_eq!(
@@ -463,10 +493,16 @@ fn device_selection_alsa() {
         ac::alsa_loopback_device(Some("card 0: PCH [HDA Intel PCH]\n")).as_deref(),
         cases["absent"].as_str()
     );
-    assert_eq!(ac::alsa_loopback_device(None).as_deref(), cases["fail"].as_str());
+    assert_eq!(
+        ac::alsa_loopback_device(None).as_deref(),
+        cases["fail"].as_str()
+    );
 
     // arecord device choice by source
-    assert_eq!(ac::alsa_capture_device("microphone", Some("hw:2,1")), "default");
+    assert_eq!(
+        ac::alsa_capture_device("microphone", Some("hw:2,1")),
+        "default"
+    );
     assert_eq!(ac::alsa_capture_device("monitor", Some("hw:2,1")), "hw:2,1");
     assert_eq!(ac::alsa_capture_device("monitor", None), "default");
     assert_eq!(ac::alsa_capture_device("both", None), "default");
@@ -480,7 +516,10 @@ fn source_and_backend() {
     assert_eq!(ac::normalize_source("both"), "both");
     assert_eq!(ac::normalize_source("bogus"), "monitor");
     // resolve CLI > env > default (port of main())
-    assert_eq!(ac::resolve_source(Some("microphone"), Some("both")), "microphone");
+    assert_eq!(
+        ac::resolve_source(Some("microphone"), Some("both")),
+        "microphone"
+    );
     assert_eq!(ac::resolve_source(None, Some("both")), "both");
     assert_eq!(ac::resolve_source(None, None), "monitor");
     assert_eq!(ac::resolve_source(None, Some("bogus")), "monitor");
@@ -511,18 +550,18 @@ fn python_float_repr() {
         (12.345, "12.345"),
         (0.1, "0.1"),
         (0.001, "0.001"),
-        (0.0001, "0.0001"),          // threshold: still decimal
-        (1e-5, "1e-05"),             // threshold: already exponent (ryu gave 0.00001)
-        (9.9e-5, "9.9e-05"),         // ryu gave 0.000099
-        (1.5e-7, "1.5e-07"),         // ryu gave 1.5e-7
-        (1e-9, "1e-09"),             // ryu gave 1e-9
+        (0.0001, "0.0001"),  // threshold: still decimal
+        (1e-5, "1e-05"),     // threshold: already exponent (ryu gave 0.00001)
+        (9.9e-5, "9.9e-05"), // ryu gave 0.000099
+        (1.5e-7, "1.5e-07"), // ryu gave 1.5e-7
+        (1e-9, "1e-09"),     // ryu gave 1e-9
         (0.000123456, "0.000123456"),
         (0.1 + 0.2, "0.30000000000000004"),
         (2.0 / 3.0, "0.6666666666666666"),
-        (1e15, "1000000000000000.0"),  // threshold: still decimal
-        (1e16, "1e+16"),               // threshold: already exponent
+        (1e15, "1000000000000000.0"), // threshold: still decimal
+        (1e16, "1e+16"),              // threshold: already exponent
         (1e17, "1e+17"),
-        (5e-324, "5e-324"),            // denormal: exponent without padding
+        (5e-324, "5e-324"), // denormal: exponent without padding
         (-2.5, "-2.5"),
         (-1e-9, "-1e-09"),
     ] {

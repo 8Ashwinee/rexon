@@ -72,8 +72,7 @@ const ICON_SUBDIRS: &[&str] = &[
 ];
 
 /// Subdirectories of `contents` typical of a Plasma Style.
-const PLASMA_STYLE_SUBDIRS: &[&str] =
-    &["widgets", "dialogs", "frames", "icons", "translucent"];
+const PLASMA_STYLE_SUBDIRS: &[&str] = &["widgets", "dialogs", "frames", "icons", "translucent"];
 
 /// The actual type of the unpacked KDE theme, or `None` if it could not be
 /// determined.
@@ -203,11 +202,7 @@ pub struct InstalledItem {
 /// Warning: KEY ORDER matters: the journal is written as indented JSON and
 /// compared byte for byte, and Python preserves insertion order. Empty paths
 /// are filtered out — they got into the list from failed installation steps.
-pub fn installed_entry(
-    item: &InstalledItem,
-    paths: &[String],
-    installed_at: &str,
-) -> Value {
+pub fn installed_entry(item: &InstalledItem, paths: &[String], installed_at: &str) -> Value {
     let mut m = Map::new();
     m.insert("name".into(), Value::from(item.name.clone()));
     m.insert("rexon_type".into(), Value::from(item.rexon_type.clone()));
@@ -261,6 +256,5 @@ pub fn forget_installed(log: &mut Map<String, Value>, content_id: &str) -> bool 
 /// Text of the journal file — as `json.dump(..., ensure_ascii=False, indent=2)`:
 /// Cyrillic is not escaped, there is no trailing newline.
 pub fn serialize_installed_log(log: &Map<String, Value>) -> String {
-    serde_json::to_string_pretty(&Value::Object(log.clone()))
-        .unwrap_or_else(|_| "{}".to_string())
+    serde_json::to_string_pretty(&Value::Object(log.clone())).unwrap_or_else(|_| "{}".to_string())
 }

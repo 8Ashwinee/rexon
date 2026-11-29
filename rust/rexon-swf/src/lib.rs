@@ -29,7 +29,9 @@ use ash::vk::Handle;
 use ruffle_core::backend::locale::DeterministicLocaleBackend;
 use ruffle_core::tag_utils::movie_from_path;
 use ruffle_core::{FloatDuration, Player, PlayerBuilder, StageScaleMode, ViewportDimensions};
-use ruffle_render_wgpu::backend::{WgpuRenderBackend, create_wgpu_instance, request_adapter_and_device};
+use ruffle_render_wgpu::backend::{
+    WgpuRenderBackend, create_wgpu_instance, request_adapter_and_device,
+};
 use ruffle_render_wgpu::descriptors::Descriptors;
 use ruffle_render_wgpu::target::{SwapChainTarget, TextureTarget};
 use ruffle_render_wgpu::wgpu;
@@ -105,7 +107,13 @@ pub fn ruffle_volume(linear01: f64) -> f32 {
 
 impl Settings {
     pub fn new(swf: impl Into<PathBuf>) -> Self {
-        Self { swf: swf.into(), scale: Scale::NoBorder, max_fps: 60.0, dt_cap: Duration::from_millis(100), audio_volume: None }
+        Self {
+            swf: swf.into(),
+            scale: Scale::NoBorder,
+            max_fps: 60.0,
+            dt_cap: Duration::from_millis(100),
+            audio_volume: None,
+        }
     }
 }
 
@@ -113,7 +121,12 @@ impl Settings {
 #[derive(Debug, Clone)]
 pub enum OutputTarget {
     /// Host window: native handles (Wayland wl_display+wl_surface or X11 xcb) and size in physical pixels.
-    Window { display: raw_window_handle::RawDisplayHandle, window: raw_window_handle::RawWindowHandle, width: u32, height: u32 },
+    Window {
+        display: raw_window_handle::RawDisplayHandle,
+        window: raw_window_handle::RawWindowHandle,
+        width: u32,
+        height: u32,
+    },
     /// Frame file for the shell extension.
     Mmap(MmapSpec),
 }
@@ -125,12 +138,22 @@ pub struct GpuContext {
 
 impl GpuContext {
     pub fn new() -> Self {
-        Self { instance: create_wgpu_instance(wgpu::Backends::VULKAN, wgpu::BackendOptions::default(), None) }
+        Self {
+            instance: create_wgpu_instance(
+                wgpu::Backends::VULKAN,
+                wgpu::BackendOptions::default(),
+                None,
+            ),
+        }
     }
 
     /// The raw `VkInstance` (for `QVulkanInstance::setVkInstance`), if the backend is Vulkan.
     pub fn vk_instance_handle(&self) -> Option<u64> {
-        unsafe { self.instance.as_hal::<wgpu::hal::api::Vulkan>().map(|i| i.shared_instance().raw_instance().handle().as_raw()) }
+        unsafe {
+            self.instance
+                .as_hal::<wgpu::hal::api::Vulkan>()
+                .map(|i| i.shared_instance().raw_instance().handle().as_raw())
+        }
     }
 }
 
@@ -218,7 +241,10 @@ pub struct Wallpaper {
 
 fn check_size(w: u32, h: u32) -> Result<(), Error> {
     if w == 0 || h == 0 || w > MAX_SIDE || h > MAX_SIDE {
-        return Err(Error::InvalidSize { width: w, height: h });
+        return Err(Error::InvalidSize {
+            width: w,
+            height: h,
+        });
     }
     Ok(())
 }
@@ -247,7 +273,11 @@ impl Wallpaper {
     ///
     /// # Safety
     /// The handles in [`OutputTarget::Window`] must stay valid until the `Wallpaper` is destroyed.
-    pub unsafe fn new(gpu: GpuContext, settings: &Settings, targets: Vec<OutputTarget>) -> Result<Self, Error> {
+    pub unsafe fn new(
+        gpu: GpuContext,
+        settings: &Settings,
+        targets: Vec<OutputTarget>,
+    ) -> Result<Self, Error> {
         if targets.is_empty() {
             return Err(Error::NoOutputs);
         }
@@ -259,7 +289,10 @@ impl Wallpaper {
             check_size(w, h)?;
         }
         // The movie is checked before the GPU: a broken file must not cost a Vulkan initialization.
-        let load = || movie_from_path(&settings.swf, None).map_err(|e| Error::MovieLoad(format!("{}: {e}", settings.swf.display())));
+        let load = || {
+            movie_from_path(&settings.swf, None)
+                .map_err(|e| Error::MovieLoad(format!("{}: {e}", settings.swf.display())))
+        };
         let first_movie = load()?;
 
         let instance = gpu.instance;
@@ -270,9 +303,15 @@ impl Wallpaper {
         let surface_target = {
             let mut map = Vec::new();
             for (index, t) in targets.iter().enumerate() {
-                if let OutputTarget::Window { display, window, .. } = t {
+                if let OutputTarget::Window {
+                    display, window, ..
+                } = t
+                {
                     let s = unsafe {
-                        instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle { raw_display_handle: Some(*display), raw_window_handle: *window })
+                        instance.create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
+                            raw_display_handle: Some(*display),
+                            raw_window_handle: *window,
+                        })
                     }
                     .map_err(|e| Error::Surface(e.to_string()))?;
                     surfaces.push(s);
@@ -356,17 +395,36 @@ impl Wallpaper {
             let (builder, mmap, (w, h)) = match t {
                 OutputTarget::Window { width, height, .. } => {
                     let surface = surfaces.next().expect("one surface per window target");
-                    let target = SwapChainTarget::new(surface, &descriptors.adapter, (width, height), &descriptors.device);
-                    let backend = WgpuRenderBackend::new(descriptors.clone(), target).map_err(|e| Error::Render(e.to_string()))?;
+                    let target = SwapChainTarget::new(
+                        surface,
+                        &descriptors.adapter,
+                        (width, height),
+                        &descriptors.device,
+                    );
+                    let backend = WgpuRenderBackend::new(descriptors.clone(), target)
+                        .map_err(|e| Error::Render(e.to_string()))?;
                     (builder.with_renderer(backend), None, (width, height))
                 }
                 OutputTarget::Mmap(spec) => {
-                    let target = TextureTarget::new(&descriptors.device, (spec.width, spec.height)).map_err(|e| Error::Render(e.to_string()))?;
-                    let backend = WgpuRenderBackend::new(descriptors.clone(), target).map_err(|e| Error::Render(e.to_string()))?;
+                    let target = TextureTarget::new(&descriptors.device, (spec.width, spec.height))
+                        .map_err(|e| Error::Render(e.to_string()))?;
+                    let backend = WgpuRenderBackend::new(descriptors.clone(), target)
+                        .map_err(|e| Error::Render(e.to_string()))?;
                     let writer = MmapWriter::create(&spec)?;
-                    let (readback, padded) = readback_buffer(&descriptors.device, spec.width, spec.height);
+                    let (readback, padded) =
+                        readback_buffer(&descriptors.device, spec.width, spec.height);
                     let size = (spec.width, spec.height);
-                    (builder.with_renderer(backend), Some(MmapOut { writer, spec, readback, padded, scratch: Vec::new() }), size)
+                    (
+                        builder.with_renderer(backend),
+                        Some(MmapOut {
+                            writer,
+                            spec,
+                            readback,
+                            padded,
+                            scratch: Vec::new(),
+                        }),
+                        size,
+                    )
                 }
             };
             #[allow(unused_mut)]
@@ -421,7 +479,10 @@ impl Wallpaper {
                 level = sound_level;
             }
             if let Some(v) = settings.audio_volume {
-                player.lock().unwrap().set_volume(ruffle_volume(f64::from(v)));
+                player
+                    .lock()
+                    .unwrap()
+                    .set_volume(ruffle_volume(f64::from(v)));
             }
             outputs.push(Output { player, mmap });
         }
@@ -456,7 +517,11 @@ impl Wallpaper {
     pub fn set_audio(&mut self, on: bool, volume01: f64) {
         // Garbage from the settings turns into 0, not NaN: otherwise the comparison below would never
         // match and the sound would be reopened on every frame.
-        let volume01 = if volume01.is_finite() { volume01.clamp(0.0, 1.0) } else { 0.0 };
+        let volume01 = if volume01.is_finite() {
+            volume01.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         if (on, volume01) == (self.audio_on, self.audio_volume01) {
             return;
         }
@@ -474,7 +539,11 @@ impl Wallpaper {
         let mut player = out.player.lock().unwrap();
         // The volume is set even when silent: if the stream later opens for someone else's reason
         // (Ruffle calls `play` itself when display is unpaused), it must not start at the old level.
-        player.set_volume(if want { ruffle_volume(self.audio_volume01) } else { 0.0 });
+        player.set_volume(if want {
+            ruffle_volume(self.audio_volume01)
+        } else {
+            0.0
+        });
         if want {
             player.audio_mut().play();
         } else {
@@ -488,7 +557,11 @@ impl Wallpaper {
         let (available, peak, callbacks) = match &self.level {
             Some(level) => {
                 let (_rms, peak, _samples) = level.stats();
-                (true, peak, level.callbacks.load(std::sync::atomic::Ordering::Relaxed))
+                (
+                    true,
+                    peak,
+                    level.callbacks.load(std::sync::atomic::Ordering::Relaxed),
+                )
             }
             None => (false, 0.0, 0),
         };
@@ -547,7 +620,10 @@ impl Wallpaper {
     pub fn resize(&mut self, index: usize, width: u32, height: u32) -> Result<(), Error> {
         check_size(width, height)?;
         let device = self.descriptors.device.clone();
-        let out = self.outputs.get_mut(index).ok_or(Error::OutputIndex(index))?;
+        let out = self
+            .outputs
+            .get_mut(index)
+            .ok_or(Error::OutputIndex(index))?;
         if let Some(m) = &mut out.mmap {
             if m.writer.size() == (width, height) {
                 return Ok(());
@@ -557,14 +633,25 @@ impl Wallpaper {
             m.writer = MmapWriter::create(&m.spec)?;
             (m.readback, m.padded) = readback_buffer(&device, width, height);
         }
-        out.player.lock().unwrap().set_viewport_dimensions(ViewportDimensions { width, height, scale_factor: 1.0 });
+        out.player
+            .lock()
+            .unwrap()
+            .set_viewport_dimensions(ViewportDimensions {
+                width,
+                height,
+                scale_factor: 1.0,
+            });
         Ok(())
     }
 
     /// Clock step, render if needed, writing of mmap frames.
     pub fn tick(&mut self, now: Instant) -> Result<TickReport, Error> {
         if self.paused {
-            return Ok(TickReport { rendered: false, gap: None, next_wake: now + Duration::from_millis(100) });
+            return Ok(TickReport {
+                rendered: false,
+                gap: None,
+                next_wake: now + Duration::from_millis(100),
+            });
         }
         let step = self.pacer.advance(now);
         self.stats.ticks += 1;
@@ -590,12 +677,18 @@ impl Wallpaper {
                     self.stats.mmap_ms.push(t1.elapsed().as_secs_f32() * 1000.0);
                 }
             }
-            self.stats.render_ms.push(t0.elapsed().as_secs_f32() * 1000.0);
+            self.stats
+                .render_ms
+                .push(t0.elapsed().as_secs_f32() * 1000.0);
             self.stats.frames += 1;
             self.pacer.rendered(now);
         }
         let hint = self.outputs[0].player.lock().unwrap().time_til_next_frame();
-        Ok(TickReport { rendered, gap: step.gap, next_wake: self.pacer.next_wake(Instant::now(), hint) })
+        Ok(TickReport {
+            rendered,
+            gap: step.gap,
+            next_wake: self.pacer.next_wake(Instant::now(), hint),
+        })
     }
 
     fn write_mmap(&mut self, index: usize) -> Result<(), Error> {
@@ -612,15 +705,33 @@ impl Wallpaper {
         let mut enc = d.device.create_command_encoder(&Default::default());
         enc.copy_texture_to_buffer(
             texture.as_image_copy(),
-            wgpu::TexelCopyBufferInfo { buffer: &m.readback, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(m.padded), rows_per_image: None } },
-            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &m.readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(m.padded),
+                    rows_per_image: None,
+                },
+            },
+            wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
         );
         d.queue.submit([enc.finish()]);
         let slice = m.readback.slice(..);
         slice.map_async(wgpu::MapMode::Read, |_| {});
-        d.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: None }).map_err(|e| Error::GpuLost(e.to_string()))?;
+        d.device
+            .poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: None,
+            })
+            .map_err(|e| Error::GpuLost(e.to_string()))?;
         let result = {
-            let mapped = slice.get_mapped_range().map_err(|e| Error::GpuLost(format!("{e:?}")))?;
+            let mapped = slice
+                .get_mapped_range()
+                .map_err(|e| Error::GpuLost(format!("{e:?}")))?;
             let row = w as usize * 4;
             if m.padded as usize == row {
                 m.writer.write_frame(&mapped[..row * h as usize])
@@ -653,7 +764,11 @@ impl Wallpaper {
 
     /// A simple loop: `between` is called on every iteration (the host pumps its events, may call
     /// `resize`/`set_paused`; `false` — exit), then `tick` and sleep until `next_wake` (no longer than 16 ms).
-    pub fn run(&mut self, duration: Option<Duration>, mut between: impl FnMut(&mut Self) -> bool) -> Result<Stats, Error> {
+    pub fn run(
+        &mut self,
+        duration: Option<Duration>,
+        mut between: impl FnMut(&mut Self) -> bool,
+    ) -> Result<Stats, Error> {
         let start = Instant::now();
         while duration.is_none_or(|d| start.elapsed() < d) {
             if !between(self) {
@@ -675,16 +790,27 @@ impl Wallpaper {
 #[cfg(feature = "sound")]
 pub fn probe_audio(swf: &std::path::Path, seconds: f64, volume: f32) -> Result<(f64, f32), Error> {
     const RATE: u32 = 44100;
-    let movie = movie_from_path(swf, None).map_err(|e| Error::MovieLoad(format!("{}: {e}", swf.display())))?;
+    let movie = movie_from_path(swf, None)
+        .map_err(|e| Error::MovieLoad(format!("{}: {e}", swf.display())))?;
     let fps = movie.frame_rate().to_f64().max(1.0);
     let be = sound::ProbeBackend::new(2, RATE);
     let proxy = be.proxy();
-    let player = PlayerBuilder::new().with_audio(be).with_movie(movie).with_autoplay(true).build();
-    player.lock().unwrap().set_volume(ruffle_volume(f64::from(volume)));
+    let player = PlayerBuilder::new()
+        .with_audio(be)
+        .with_movie(movie)
+        .with_autoplay(true)
+        .build();
+    player
+        .lock()
+        .unwrap()
+        .set_volume(ruffle_volume(f64::from(volume)));
     let mut buf = vec![0f32; ((RATE as f64 / fps).round() as usize).max(1) * 2];
     let (mut sum, mut n, mut peak) = (0f64, 0u64, 0f32);
     for _ in 0..(seconds * fps).ceil() as u32 {
-        player.lock().unwrap().tick(FloatDuration::from_secs(1.0 / fps));
+        player
+            .lock()
+            .unwrap()
+            .tick(FloatDuration::from_secs(1.0 / fps));
         buf.iter_mut().for_each(|s| *s = 0.0);
         proxy.mix::<f32>(&mut buf);
         for s in &buf {

@@ -128,7 +128,9 @@ pub fn parse_os_release(text: &str) -> Vec<(String, String)> {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let Some((k, v)) = line.split_once('=') else { continue };
+        let Some((k, v)) = line.split_once('=') else {
+            continue;
+        };
         let v = v.trim();
         let v = v
             .strip_prefix('"')
@@ -161,7 +163,11 @@ pub struct SteamOsRelease {
 pub fn steamos_release(etc_os_release: &str) -> Option<SteamOsRelease> {
     let kv = parse_os_release(etc_os_release);
     let get = |key: &str| {
-        kv.iter().rev().find(|(k, _)| k == key).map(|(_, v)| v.clone()).unwrap_or_default()
+        kv.iter()
+            .rev()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default()
     };
     if !crate::distro_compat::is_steamos_id(&get("ID")) {
         return None;
@@ -170,12 +176,19 @@ pub fn steamos_release(etc_os_release: &str) -> Option<SteamOsRelease> {
     if !is_safe_version(&version_id) {
         return None;
     }
-    Some(SteamOsRelease { version_id, variant_id: get("VARIANT_ID"), build_id: get("BUILD_ID") })
+    Some(SteamOsRelease {
+        version_id,
+        variant_id: get("VARIANT_ID"),
+        build_id: get("BUILD_ID"),
+    })
 }
 
 /// The version is fit for a file name and a script: letters, digits, `.`, `_`, `-`.
 pub fn is_safe_version(v: &str) -> bool {
-    !v.is_empty() && v.len() <= 32 && v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    !v.is_empty()
+        && v.len() <= 32
+        && v.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
 }
 
 /// The machine under SteamOS — only for the words in the window (the mechanism is the same for both).
@@ -250,10 +263,14 @@ pub fn check_new_password(first: &str, second: &str) -> Result<(), String> {
         return Err(tr("Enter a password."));
     }
     if first != second {
-        return Err(tr("The two passwords are different — type the same password twice."));
+        return Err(tr(
+            "The two passwords are different — type the same password twice.",
+        ));
     }
     if first.chars().any(|c| c.is_control()) {
-        return Err(tr("The password can't contain line breaks or other control characters."));
+        return Err(tr(
+            "The password can't contain line breaks or other control characters.",
+        ));
     }
     Ok(())
 }
@@ -356,7 +373,8 @@ pub const DESKTOPS: &[DesktopSpec] = &[
 
 /// Variables that the session wrapper puts into the user manager and removes on
 /// exit — the union of `env` of all desktops plus XDG_CONFIG_DIRS.
-const SESSION_VARS: &str = "XDG_CONFIG_DIRS XDG_CURRENT_DESKTOP XDG_MENU_PREFIX DESKTOP_SESSION XDG_SESSION_DESKTOP";
+const SESSION_VARS: &str =
+    "XDG_CONFIG_DIRS XDG_CURRENT_DESKTOP XDG_MENU_PREFIX DESKTOP_SESSION XDG_SESSION_DESKTOP";
 
 /// OS packages the image must NEVER carry (it would shadow the SteamOS core:
 /// drivers, boot, the login screen, Plasma, Steam).
@@ -583,20 +601,30 @@ pub fn helper_policy_xml() -> String {
          \x20   <annotate key=\"org.freedesktop.policykit.exec.allow_gui\">true</annotate>\n\
          \x20 </action>\n\
          </policyconfig>\n",
-        description = crate::system_l10n::polkit_elem("    ", "description", HELPER_POLICY_DESCRIPTION),
+        description =
+            crate::system_l10n::polkit_elem("    ", "description", HELPER_POLICY_DESCRIPTION),
         message = crate::system_l10n::polkit_elem("    ", "message", HELPER_POLICY_MESSAGE),
     )
 }
 
-const HELPER_POLICY_DESCRIPTION: &str = crate::i18n::n_("Install or remove a desktop environment on SteamOS");
-const HELPER_POLICY_MESSAGE: &str =
-    crate::i18n::n_("Rexon needs the administrator password to install or remove a desktop environment on SteamOS.");
+const HELPER_POLICY_DESCRIPTION: &str =
+    crate::i18n::n_("Install or remove a desktop environment on SteamOS");
+const HELPER_POLICY_MESSAGE: &str = crate::i18n::n_(
+    "Rexon needs the administrator password to install or remove a desktop environment on SteamOS.",
+);
 
 /// Write a file from the helper's here-doc. The delimiter is unique and is
 /// checked by a test: it is not in the text of the embedded file.
 fn heredoc(path: &str, mode: &str, tag: &str, body: &str) -> String {
-    assert!(!body.contains(tag), "ограничитель {tag} встречается в тексте");
-    let body = if body.ends_with('\n') { body.to_string() } else { format!("{body}\n") };
+    assert!(
+        !body.contains(tag),
+        "ограничитель {tag} встречается в тексте"
+    );
+    let body = if body.ends_with('\n') {
+        body.to_string()
+    } else {
+        format!("{body}\n")
+    };
     format!("    put \"$R{path}\" {mode} <<'{tag}'\n{body}{tag}\n")
 }
 
@@ -615,15 +643,55 @@ pub struct LayoutFile {
 /// `rexon-sysext-helper` ([`helper_script`]) and the privilege session helper
 /// (`privilege::helper`, operation `Sysext`).
 pub fn layout_files() -> Vec<LayoutFile> {
-    let f = |path: String, mode: u32, tag: &'static str, text: String| LayoutFile { path, mode, tag, text };
+    let f = |path: String, mode: u32, tag: &'static str, text: String| LayoutFile {
+        path,
+        mode,
+        tag,
+        text,
+    };
     vec![
-        f(format!("{BIN_DIR}/rexon-sysext-build"), 0o755, "REXON_EOF_BUILD", build_script()),
-        f(format!("{BIN_DIR}/rexon-sysext-caches"), 0o755, "REXON_EOF_CACHES", caches_script()),
-        f(format!("{BIN_DIR}/rexon-sysext-sync"), 0o755, "REXON_EOF_SYNC", sync_script()),
-        f(format!("{BIN_DIR}/session-guard.sh"), 0o755, "REXON_EOF_GUARD", guard_script()),
-        f(format!("/etc/systemd/system/{GUARD_UNIT}"), 0o644, "REXON_EOF_GUARD_UNIT", guard_unit()),
-        f(format!("/etc/systemd/system/{SYNC_UNIT}"), 0o644, "REXON_EOF_SYNC_UNIT", sync_unit()),
-        f(HELPER_POLICY_PATH.to_string(), 0o644, "REXON_EOF_POLICY", helper_policy_xml()),
+        f(
+            format!("{BIN_DIR}/rexon-sysext-build"),
+            0o755,
+            "REXON_EOF_BUILD",
+            build_script(),
+        ),
+        f(
+            format!("{BIN_DIR}/rexon-sysext-caches"),
+            0o755,
+            "REXON_EOF_CACHES",
+            caches_script(),
+        ),
+        f(
+            format!("{BIN_DIR}/rexon-sysext-sync"),
+            0o755,
+            "REXON_EOF_SYNC",
+            sync_script(),
+        ),
+        f(
+            format!("{BIN_DIR}/session-guard.sh"),
+            0o755,
+            "REXON_EOF_GUARD",
+            guard_script(),
+        ),
+        f(
+            format!("/etc/systemd/system/{GUARD_UNIT}"),
+            0o644,
+            "REXON_EOF_GUARD_UNIT",
+            guard_unit(),
+        ),
+        f(
+            format!("/etc/systemd/system/{SYNC_UNIT}"),
+            0o644,
+            "REXON_EOF_SYNC_UNIT",
+            sync_unit(),
+        ),
+        f(
+            HELPER_POLICY_PATH.to_string(),
+            0o644,
+            "REXON_EOF_POLICY",
+            helper_policy_xml(),
+        ),
         // The session helper policy — the same text as the package's, only its own
         // path (`/var`). Without the binary it is harmless: the action launches only
         // the file at `exec.path`.
@@ -633,7 +701,12 @@ pub fn layout_files() -> Vec<LayoutFile> {
             "REXON_EOF_SESSION_POLICY",
             crate::system_plan::session_policy_xml_for(SESSION_HELPER_PATH),
         ),
-        f(KEEP_CONF_PATH.to_string(), 0o644, "REXON_EOF_KEEP", keep_conf()),
+        f(
+            KEEP_CONF_PATH.to_string(),
+            0o644,
+            "REXON_EOF_KEEP",
+            keep_conf(),
+        ),
     ]
 }
 
@@ -1268,7 +1341,12 @@ pub fn helper_argv_with(
     if installed == Some(text.as_str()) && copy.is_none() {
         argv.push(HELPER_PATH.to_string());
     } else {
-        argv.extend(["/bin/bash".to_string(), "-c".to_string(), text, HELPER_NAME.to_string()]);
+        argv.extend([
+            "/bin/bash".to_string(),
+            "-c".to_string(),
+            text,
+            HELPER_NAME.to_string(),
+        ]);
     }
     argv.extend(lang_arg);
     if let Some(c) = copy {
@@ -1303,20 +1381,33 @@ pub fn session_helper_copy(
     installed_ok: bool,
 ) -> Option<SessionHelperCopy> {
     let (source, sha256) = delivery?;
-    if !source.starts_with('/') || sha256.len() != 64 || !sha256.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
+    if !source.starts_with('/')
+        || sha256.len() != 64
+        || !sha256
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    {
         return None;
     }
     if installed_ok && installed_sha256 == Some(sha256) {
         return None;
     }
-    Some(SessionHelperCopy { source: source.to_string(), sha256: sha256.to_string() })
+    Some(SessionHelperCopy {
+        source: source.to_string(),
+        sha256: sha256.to_string(),
+    })
 }
 
 /// sha256 of a file in lowercase hex digits.
 fn file_sha256(path: &str) -> Option<String> {
     use sha2::{Digest, Sha256};
     let bytes = std::fs::read(path).ok()?;
-    Some(Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect())
+    Some(
+        Sha256::digest(&bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect(),
+    )
 }
 
 /// Live copy of the session helper: the delivery binary of the running Rexon
@@ -1325,7 +1416,9 @@ fn file_sha256(path: &str) -> Option<String> {
 fn session_helper_copy_live() -> Option<SessionHelperCopy> {
     let own_exe = std::env::current_exe().ok()?.to_string_lossy().into_owned();
     let home = std::env::var("HOME").unwrap_or_default();
-    let xdg = std::env::var("XDG_DATA_HOME").ok().filter(|x| !x.is_empty());
+    let xdg = std::env::var("XDG_DATA_HOME")
+        .ok()
+        .filter(|x| !x.is_empty());
     let payload = crate::installer_exec::PayloadSource::for_running(
         &crate::system_exec::LiveSystemIo,
         &own_exe,
@@ -1333,11 +1426,16 @@ fn session_helper_copy_live() -> Option<SessionHelperCopy> {
         &home,
         xdg.as_deref(),
     );
-    let source = std::fs::canonicalize(payload.priv_helper?).ok()?.to_string_lossy().into_owned();
+    let source = std::fs::canonicalize(payload.priv_helper?)
+        .ok()?
+        .to_string_lossy()
+        .into_owned();
     let sha256 = file_sha256(&source)?;
     let installed = file_sha256(SESSION_HELPER_PATH);
     let fs = crate::privilege::client::RealFs;
-    let ok = crate::privilege::client::check_ownership(&fs, std::path::Path::new(SESSION_HELPER_PATH)).is_ok();
+    let ok =
+        crate::privilege::client::check_ownership(&fs, std::path::Path::new(SESSION_HELPER_PATH))
+            .is_ok();
     session_helper_copy(Some((&source, &sha256)), installed.as_deref(), ok)
 }
 
@@ -1473,14 +1571,21 @@ pub fn install_plan(de_id: &str, state: &SteamOsState) -> Result<Vec<Step>, Refu
         Support::NotYet(why) => return Err(Refusal::NotYet(why)),
     };
     need_admin(state)?;
-    Ok(vec![Step::Helper(HelperOp::Install, spec.id.to_string()), Step::DefaultSession(session_file(spec.id))])
+    Ok(vec![
+        Step::Helper(HelperOp::Install, spec.id.to_string()),
+        Step::DefaultSession(session_file(spec.id)),
+    ])
 }
 
 /// Removal plan: if the desktop is the default session, first restore Plasma
 /// (otherwise autologin runs into a vanished session — the password screen),
 /// then the helper removes the image. `current_de` is the desktop the person is
 /// in now.
-pub fn remove_plan(de_id: &str, current_de: &str, state: &SteamOsState) -> Result<Vec<Step>, Refusal> {
+pub fn remove_plan(
+    de_id: &str,
+    current_de: &str,
+    state: &SteamOsState,
+) -> Result<Vec<Step>, Refusal> {
     if state.release.is_none() {
         return Err(Refusal::NotSteamOs);
     }
@@ -1625,7 +1730,11 @@ fn run_capture(argv: &[&str], timeout: u64, stdin: Option<&str>) -> Option<(i32,
     let mut child = Command::new(bin)
         .args(rest)
         .env("LC_ALL", "C")
-        .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdin(if stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -1672,29 +1781,51 @@ pub fn live_password_state() -> PasswordState {
     if !user.is_empty() {
         argv.push(&user);
     }
-    run_capture(&argv, 10, None).map(|(_, out, _)| parse_passwd_status(&out)).unwrap_or(PasswordState::Unknown)
+    run_capture(&argv, 10, None)
+        .map(|(_, out, _)| parse_passwd_status(&out))
+        .unwrap_or(PasswordState::Unknown)
 }
 
 /// State of the live machine. Read-only, without root.
 pub fn live_state() -> SteamOsState {
     let release = live_release();
     let device = live_device();
-    let password = if release.is_some() { live_password_state() } else { PasswordState::Unknown };
-    let desktops = read(DESKTOPS_LIST).map(|t| parse_desktop_list(&t)).unwrap_or_default();
+    let password = if release.is_some() {
+        live_password_state()
+    } else {
+        PasswordState::Unknown
+    };
+    let desktops = read(DESKTOPS_LIST)
+        .map(|t| parse_desktop_list(&t))
+        .unwrap_or_default();
     let default_session = if release.is_some() {
-        run_capture(&["steamosctl", "get-default-desktop-session"], STEAMOSCTL_TIMEOUT_SECS, None)
-            .filter(|(rc, _, _)| *rc == 0)
-            .map(|(_, out, _)| out.trim().to_string())
-            .filter(|s| !s.is_empty())
+        run_capture(
+            &["steamosctl", "get-default-desktop-session"],
+            STEAMOSCTL_TIMEOUT_SECS,
+            None,
+        )
+        .filter(|(rc, _, _)| *rc == 0)
+        .map(|(_, out, _)| out.trim().to_string())
+        .filter(|s| !s.is_empty())
     } else {
         None
     };
-    SteamOsState { release, device, password, desktops, default_session }
+    SteamOsState {
+        release,
+        device,
+        password,
+        desktops,
+        default_session,
+    }
 }
 
 /// Make a session the desktop mode session (as the user).
 pub fn set_default_session_live(session: &str) -> Result<(), String> {
-    match run_capture(&["steamosctl", "set-default-desktop-session", session], STEAMOSCTL_TIMEOUT_SECS, None) {
+    match run_capture(
+        &["steamosctl", "set-default-desktop-session", session],
+        STEAMOSCTL_TIMEOUT_SECS,
+        None,
+    ) {
         Some((0, _, _)) => Ok(()),
         Some((_, out, err)) => Err(format!("{}{}", out.trim(), err.trim())),
         None => Err(tr("steamosctl didn't answer in time")),
@@ -1705,9 +1836,7 @@ pub fn set_default_session_live(session: &str) -> Result<(), String> {
 pub fn set_password_live(password: &str) -> Result<(), String> {
     match run_capture(&["passwd"], 30, Some(&passwd_input(password))) {
         Some((0, _, _)) => Ok(()),
-        Some((_, out, err)) => {
-            Err(password_failed(&passwd_complaint(&format!("{out}\n{err}"))))
-        }
+        Some((_, out, err)) => Err(password_failed(&passwd_complaint(&format!("{out}\n{err}")))),
         None => Err(password_failed("passwd")),
     }
 }
@@ -1720,7 +1849,12 @@ fn run_plan(
     steps: &[Step],
     done_text: String,
 ) -> DeOpOutcome {
-    let outcome = |ok: bool, message: String| DeOpOutcome { ok, message, cancelled: false, restart_needed: false };
+    let outcome = |ok: bool, message: String| DeOpOutcome {
+        ok,
+        message,
+        cancelled: false,
+        restart_needed: false,
+    };
     sink.cancellable(true);
     if cancel.is_cancelled() {
         return DeOpOutcome {
@@ -1737,11 +1871,17 @@ fn run_plan(
             Step::DefaultSession(session) => {
                 sink.progress("post_install", "", Some(0.97));
                 if let Err(e) = set_default_session_live(session) {
-                    crate::log_warn!("steamos", "steamosctl set-default-desktop-session {session}: {e}");
+                    crate::log_warn!(
+                        "steamos",
+                        "steamosctl set-default-desktop-session {session}: {e}"
+                    );
                     if session == PLASMA_SESSION {
                         // Before removal: without this we don't go further — otherwise
                         // autologin runs into a vanished session.
-                        let text = format!("{}: {e}", tr("SteamOS didn't switch Desktop Mode back to KDE Plasma"));
+                        let text = format!(
+                            "{}: {e}",
+                            tr("SteamOS didn't switch Desktop Mode back to KDE Plasma")
+                        );
                         sink.progress(de_progress::STAGE_ERROR, &text, None);
                         return outcome(false, text);
                     }
@@ -1756,7 +1896,8 @@ fn run_plan(
                     // place too: from the next window run there is one password.
                     let copy = session_helper_copy_live();
                     let lang = crate::i18n::current_language();
-                    let argv = helper_argv_with(*op, de, installed.as_deref(), &lang, copy.as_ref());
+                    let argv =
+                        helper_argv_with(*op, de, installed.as_deref(), &lang, copy.as_ref());
                     run_helper(&argv, sink.clone())
                 });
                 if rc != Some(0) {
@@ -1781,7 +1922,10 @@ pub fn priv_op(op: HelperOp, de_id: &str) -> crate::privilege::op::PrivOp {
         HelperOp::Install => SysextOp::Install,
         HelperOp::Remove => SysextOp::Remove,
     };
-    PrivOp::Sysext { op, de_id: de_id.to_string() }
+    PrivOp::Sysext {
+        op,
+        de_id: de_id.to_string(),
+    }
 }
 
 /// The window's live privilege session (`privilege::run`); `None` — there is
@@ -1802,7 +1946,10 @@ pub fn helper_step_rc(
     op: HelperOp,
     de_id: &str,
     sink: &Arc<dyn DeOpSink>,
-    session: &dyn Fn(&crate::privilege::op::PrivOp, &mut dyn FnMut(&str)) -> Option<crate::system_exec::RunOut>,
+    session: &dyn Fn(
+        &crate::privilege::op::PrivOp,
+        &mut dyn FnMut(&str),
+    ) -> Option<crate::system_exec::RunOut>,
     legacy: &dyn Fn() -> Option<i32>,
 ) -> Option<i32> {
     let mut line = |l: &str| match parse_helper_line(l) {
@@ -1822,13 +1969,15 @@ fn run_helper(argv: &[String], sink: Arc<dyn DeOpSink>) -> Option<i32> {
     let log = dir.join(format!("rexon-sysext-{}.log", std::process::id()));
     let log_path = log.to_string_lossy().into_owned();
     let emit_sink = sink.clone();
-    let mut tail = crate::system_plan::tail_log(&log_path, crate::system_plan::LogTailKind::Raw, move |_stage, line| {
-        match parse_helper_line(line) {
+    let mut tail = crate::system_plan::tail_log(
+        &log_path,
+        crate::system_plan::LogTailKind::Raw,
+        move |_stage, line| match parse_helper_line(line) {
             HelperLine::Progress(f) => emit_sink.progress("install", "", Some(0.02 + f * 0.93)),
             HelperLine::Log(l) => emit_sink.progress(de_progress::STAGE_RAW, &l, None),
             HelperLine::Skip => {}
-        }
-    });
+        },
+    );
     let spec = crate::utils::RunSpec {
         argv: argv.to_vec(),
         output: crate::utils::RunOutput::File(log_path.clone()),
@@ -1843,28 +1992,52 @@ fn run_helper(argv: &[String], sink: Arc<dyn DeOpSink>) -> Option<i32> {
 }
 
 fn de_name(de_id: &str) -> String {
-    desktop(de_id).map(|d| d.name.to_string()).unwrap_or_else(|| de_id.to_string())
+    desktop(de_id)
+        .map(|d| d.name.to_string())
+        .unwrap_or_else(|| de_id.to_string())
 }
 
 fn refused(sink: &Arc<dyn DeOpSink>, text: String) -> DeOpOutcome {
     sink.progress(de_progress::STAGE_ERROR, &text, None);
-    DeOpOutcome { ok: false, message: text, cancelled: false, restart_needed: false }
+    DeOpOutcome {
+        ok: false,
+        message: text,
+        cancelled: false,
+        restart_needed: false,
+    }
 }
 
 /// Installing a desktop on SteamOS — from the «Desktops» window.
 pub fn install_live(sink: Arc<dyn DeOpSink>, cancel: CancelToken, de_id: &str) -> DeOpOutcome {
     let state = live_state();
     match install_plan(de_id, &state) {
-        Ok(steps) => run_plan(sink, cancel, &de_name(de_id), &steps, install_done_text(&de_name(de_id))),
+        Ok(steps) => run_plan(
+            sink,
+            cancel,
+            &de_name(de_id),
+            &steps,
+            install_done_text(&de_name(de_id)),
+        ),
         Err(r) => refused(&sink, r.text(state.device)),
     }
 }
 
 /// Removing a desktop on SteamOS.
-pub fn remove_live(sink: Arc<dyn DeOpSink>, cancel: CancelToken, de_id: &str, current_de: &str) -> DeOpOutcome {
+pub fn remove_live(
+    sink: Arc<dyn DeOpSink>,
+    cancel: CancelToken,
+    de_id: &str,
+    current_de: &str,
+) -> DeOpOutcome {
     let state = live_state();
     match remove_plan(de_id, current_de, &state) {
-        Ok(steps) => run_plan(sink, cancel, &de_name(de_id), &steps, crate::de_progress::MSG_OK.to_string()),
+        Ok(steps) => run_plan(
+            sink,
+            cancel,
+            &de_name(de_id),
+            &steps,
+            crate::de_progress::MSG_OK.to_string(),
+        ),
         Err(r) => refused(&sink, r.text(state.device)),
     }
 }
@@ -1886,7 +2059,11 @@ pub fn passwd_complaint(output: &str) -> String {
             seen.push(p);
         }
     }
-    if seen.is_empty() { "passwd".to_string() } else { seen.join(" ") }
+    if seen.is_empty() {
+        "passwd".to_string()
+    } else {
+        seen.join(" ")
+    }
 }
 
 #[cfg(test)]
@@ -1916,17 +2093,46 @@ mod tests {
             seen.lock().unwrap().push(op.clone());
             line("@progress 50");
             line("sx_built");
-            Some(crate::system_exec::RunOut { returncode: Some(3), ..crate::system_exec::RunOut::missing() })
+            Some(crate::system_exec::RunOut {
+                returncode: Some(3),
+                ..crate::system_exec::RunOut::missing()
+            })
         };
-        assert_eq!(helper_step_rc(HelperOp::Remove, "xfce", &sink, &session, &legacy), Some(3));
-        assert_eq!(legacy_calls.get(), 0, "отказ или сбой сеанса прежним путём не повторяется");
-        assert_eq!(seen.lock().unwrap().as_slice(), [PrivOp::Sysext { op: SysextOp::Remove, de_id: "xfce".into() }]);
+        assert_eq!(
+            helper_step_rc(HelperOp::Remove, "xfce", &sink, &session, &legacy),
+            Some(3)
+        );
+        assert_eq!(
+            legacy_calls.get(),
+            0,
+            "отказ или сбой сеанса прежним путём не повторяется"
+        );
+        assert_eq!(
+            seen.lock().unwrap().as_slice(),
+            [PrivOp::Sysext {
+                op: SysextOp::Remove,
+                de_id: "xfce".into()
+            }]
+        );
         let events = rec.events.lock().unwrap().clone();
-        assert!(events.iter().any(|(st, _, f)| st == "install" && (f.unwrap_or(0.0) - 0.485).abs() < 1e-9), "{events:?}");
-        assert!(events.iter().any(|(st, m, _)| st == de_progress::STAGE_RAW && m == "sx_built"), "{events:?}");
+        assert!(
+            events
+                .iter()
+                .any(|(st, _, f)| st == "install" && (f.unwrap_or(0.0) - 0.485).abs() < 1e-9),
+            "{events:?}"
+        );
+        assert!(
+            events
+                .iter()
+                .any(|(st, m, _)| st == de_progress::STAGE_RAW && m == "sx_built"),
+            "{events:?}"
+        );
         // No session — the helper's former pkexec.
         let none = |_: &PrivOp, _: &mut dyn FnMut(&str)| None;
-        assert_eq!(helper_step_rc(HelperOp::Install, "xfce", &sink, &none, &legacy), Some(0));
+        assert_eq!(
+            helper_step_rc(HelperOp::Install, "xfce", &sink, &none, &legacy),
+            Some(0)
+        );
         assert_eq!(legacy_calls.get(), 1);
     }
 
@@ -1961,7 +2167,10 @@ mod tests {
         // The SteamOS /usr/lib/os-release — without VERSION_ID.
         assert_eq!(steamos_release("ID=steamos\nVARIANT_ID=steamdeck\n"), None);
         assert_eq!(steamos_release("ID=arch\nVERSION_ID=3.9.5\n"), None);
-        assert_eq!(steamos_release("ID=steamos\nVERSION_ID=3.9;rm -rf /\n"), None);
+        assert_eq!(
+            steamos_release("ID=steamos\nVERSION_ID=3.9;rm -rf /\n"),
+            None
+        );
     }
 
     #[test]
@@ -1969,14 +2178,26 @@ mod tests {
         assert_eq!(device_from_dmi("Jupiter\n", ""), Device::SteamDeck);
         assert_eq!(device_from_dmi("Galileo", ""), Device::SteamDeck);
         assert_eq!(device_from_dmi("", "Fremont"), Device::SteamMachine);
-        assert_eq!(device_from_dmi("", "Standard PC (Q35 + ICH9, 2009)"), Device::Unknown);
+        assert_eq!(
+            device_from_dmi("", "Standard PC (Q35 + ICH9, 2009)"),
+            Device::Unknown
+        );
     }
 
     #[test]
     fn admin_gate_asks_password_only_when_missing() {
-        assert_eq!(admin_gate(PasswordState::Set, Device::SteamDeck), AdminGate::Ready);
-        assert_eq!(admin_gate(PasswordState::Unknown, Device::SteamDeck), AdminGate::Ready);
-        assert_eq!(admin_gate(PasswordState::Missing, Device::SteamDeck), AdminGate::AskPassword);
+        assert_eq!(
+            admin_gate(PasswordState::Set, Device::SteamDeck),
+            AdminGate::Ready
+        );
+        assert_eq!(
+            admin_gate(PasswordState::Unknown, Device::SteamDeck),
+            AdminGate::Ready
+        );
+        assert_eq!(
+            admin_gate(PasswordState::Missing, Device::SteamDeck),
+            AdminGate::AskPassword
+        );
         assert_eq!(
             admin_gate(PasswordState::Locked, Device::SteamDeck),
             AdminGate::Refused(Refusal::Locked.text(Device::SteamDeck))
@@ -1985,9 +2206,18 @@ mod tests {
 
     #[test]
     fn passwd_status_and_new_password() {
-        assert_eq!(parse_passwd_status("deck P 2026-10-24 0 99999 7 -1\n"), PasswordState::Set);
-        assert_eq!(parse_passwd_status("deck NP 2026-10-24 0 99999 7 -1\n"), PasswordState::Missing);
-        assert_eq!(parse_passwd_status("deck L 2026-10-24 0 99999 7 -1\n"), PasswordState::Locked);
+        assert_eq!(
+            parse_passwd_status("deck P 2026-10-24 0 99999 7 -1\n"),
+            PasswordState::Set
+        );
+        assert_eq!(
+            parse_passwd_status("deck NP 2026-10-24 0 99999 7 -1\n"),
+            PasswordState::Missing
+        );
+        assert_eq!(
+            parse_passwd_status("deck L 2026-10-24 0 99999 7 -1\n"),
+            PasswordState::Locked
+        );
         assert_eq!(parse_passwd_status(""), PasswordState::Unknown);
         assert!(check_new_password("abc", "abc").is_ok());
         assert!(check_new_password("", "").is_err());
@@ -2002,7 +2232,10 @@ mod tests {
 
     #[test]
     fn desktop_list_keeps_known_ids_once() {
-        assert_eq!(parse_desktop_list("xfce\n\nhyprland\nxfce\ngnome\n rm \n"), vec!["xfce", "hyprland"]);
+        assert_eq!(
+            parse_desktop_list("xfce\n\nhyprland\nxfce\ngnome\n rm \n"),
+            vec!["xfce", "hyprland"]
+        );
     }
 
     #[test]
@@ -2031,14 +2264,29 @@ mod tests {
         let ok = install_plan("xfce", &state(PasswordState::Set, None)).unwrap();
         assert_eq!(
             ok,
-            vec![Step::Helper(HelperOp::Install, "xfce".into()), Step::DefaultSession("rexon-xfce.desktop".into())]
+            vec![
+                Step::Helper(HelperOp::Install, "xfce".into()),
+                Step::DefaultSession("rexon-xfce.desktop".into())
+            ]
         );
         // Password "unknown" — don't get in the way, pkexec will say so itself.
         assert!(install_plan("xfce", &state(PasswordState::Unknown, None)).is_ok());
-        assert_eq!(install_plan("xfce", &state(PasswordState::Missing, None)), Err(Refusal::NeedPassword));
-        assert_eq!(install_plan("xfce", &state(PasswordState::Locked, None)), Err(Refusal::Locked));
-        assert!(matches!(install_plan("gnome", &state(PasswordState::Set, None)), Err(Refusal::NotYet(_))));
-        assert_eq!(install_plan("kde", &state(PasswordState::Set, None)), Err(Refusal::Builtin));
+        assert_eq!(
+            install_plan("xfce", &state(PasswordState::Missing, None)),
+            Err(Refusal::NeedPassword)
+        );
+        assert_eq!(
+            install_plan("xfce", &state(PasswordState::Locked, None)),
+            Err(Refusal::Locked)
+        );
+        assert!(matches!(
+            install_plan("gnome", &state(PasswordState::Set, None)),
+            Err(Refusal::NotYet(_))
+        ));
+        assert_eq!(
+            install_plan("kde", &state(PasswordState::Set, None)),
+            Err(Refusal::Builtin)
+        );
         let mut arch = state(PasswordState::Set, None);
         arch.release = None;
         assert_eq!(install_plan("xfce", &arch), Err(Refusal::NotSteamOs));
@@ -2049,7 +2297,10 @@ mod tests {
         let s = state(PasswordState::Set, Some("rexon-xfce.desktop"));
         assert_eq!(
             remove_plan("xfce", "kde", &s).unwrap(),
-            vec![Step::DefaultSession("plasma.desktop".into()), Step::Helper(HelperOp::Remove, "xfce".into())]
+            vec![
+                Step::DefaultSession("plasma.desktop".into()),
+                Step::Helper(HelperOp::Remove, "xfce".into())
+            ]
         );
         // Another default desktop — the session is not touched.
         assert_eq!(
@@ -2057,7 +2308,10 @@ mod tests {
             vec![Step::Helper(HelperOp::Remove, "hyprland".into())]
         );
         assert_eq!(remove_plan("xfce", "xfce", &s), Err(Refusal::Current));
-        assert_eq!(remove_plan("xfce", "kde", &state(PasswordState::Missing, None)), Err(Refusal::NeedPassword));
+        assert_eq!(
+            remove_plan("xfce", "kde", &state(PasswordState::Missing, None)),
+            Err(Refusal::NeedPassword)
+        );
     }
 
     #[test]
@@ -2068,12 +2322,18 @@ mod tests {
         assert_eq!(boot[3], text);
         assert_eq!(&boot[4..], &[HELPER_NAME, "install", "xfce"]);
         // An outdated helper file — via the text again.
-        assert_eq!(helper_argv(HelperOp::Install, "xfce", Some("old"), "en")[1], "/bin/bash");
+        assert_eq!(
+            helper_argv(HelperOp::Install, "xfce", Some("old"), "en")[1],
+            "/bin/bash"
+        );
         let file = helper_argv(HelperOp::Remove, "lxqt", Some(&text), "en");
         assert_eq!(file, vec!["pkexec", HELPER_PATH, "remove", "lxqt"]);
         // The language comes right after the helper.
         if crate::system_l10n::languages().contains(&"ru") {
-            assert_eq!(helper_argv(HelperOp::Remove, "lxqt", Some(&text), "ru")[2], "--lang=ru");
+            assert_eq!(
+                helper_argv(HelperOp::Remove, "lxqt", Some(&text), "ru")[2],
+                "--lang=ru"
+            );
         }
         // The text fits into one argument (MAX_ARG_STRLEN = 128 KiB).
         assert!(text.len() < 120_000, "{}", text.len());
@@ -2084,7 +2344,10 @@ mod tests {
         assert_eq!(parse_helper_line("@progress 40"), HelperLine::Progress(0.4));
         assert_eq!(parse_helper_line("@progress x"), HelperLine::Skip);
         assert_eq!(parse_helper_line("   "), HelperLine::Skip);
-        assert_eq!(parse_helper_line("rexon-sysext-build: x\n"), HelperLine::Log("rexon-sysext-build: x".into()));
+        assert_eq!(
+            parse_helper_line("rexon-sysext-build: x\n"),
+            HelperLine::Log("rexon-sysext-build: x".into())
+        );
     }
 
     #[test]
@@ -2110,13 +2373,32 @@ mod tests {
     #[test]
     fn scripts_are_filled_and_parse() {
         for (name, text) in all_scripts() {
-            for ph in ["__L10N__", "__IDS__", "__PRETTY__", "__DESKTOPS__", "__CORE__", "__VARS__", "__LAYOUT__", "__CACHES__", "__PLASMA__", "__LANG_FROM_FILE__", "__HELPER_PATH__"] {
+            for ph in [
+                "__L10N__",
+                "__IDS__",
+                "__PRETTY__",
+                "__DESKTOPS__",
+                "__CORE__",
+                "__VARS__",
+                "__LAYOUT__",
+                "__CACHES__",
+                "__PLASMA__",
+                "__LANG_FROM_FILE__",
+                "__HELPER_PATH__",
+            ] {
                 assert!(!text.contains(ph), "{name}: {ph}");
             }
             assert!(text.starts_with("#!/bin/bash\n"), "{name}");
             if Path::new("/bin/bash").exists() {
-                let out = Command::new("bash").args(["-n", "-c", &text]).output().unwrap();
-                assert!(out.status.success(), "{name}: {}", String::from_utf8_lossy(&out.stderr));
+                let out = Command::new("bash")
+                    .args(["-n", "-c", &text])
+                    .output()
+                    .unwrap();
+                assert!(
+                    out.status.success(),
+                    "{name}: {}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
             }
         }
     }
@@ -2140,13 +2422,19 @@ mod tests {
     #[test]
     fn build_script_carries_the_lessons_of_the_vm() {
         let b = build_script();
-        assert!(b.contains("\"$R/etc/os-release\""), "VERSION_ID только из /etc");
+        assert!(
+            b.contains("\"$R/etc/os-release\""),
+            "VERSION_ID только из /etc"
+        );
         assert!(b.contains("--gpgdir \"$G\""));
         assert!(b.contains("--populate archlinux holo"));
         assert!(b.contains("-Sp --needed"));
         assert!(b.contains("exit 75"));
         assert!(b.contains("readelf -d"));
-        assert!(b.contains("local/*/files"), "библиотеки сверяются со списками файлов ОС");
+        assert!(
+            b.contains("local/*/files"),
+            "библиотеки сверяются со списками файлов ОС"
+        );
         assert!(b.contains("/usr/lib/pam.d"));
         assert!(b.contains("extension-release.rexon-$DE"));
         assert!(b.contains("mksquashfs"));
@@ -2166,15 +2454,25 @@ mod tests {
 
     impl Stand {
         fn new(tag: &str) -> Stand {
-            let dir = std::env::temp_dir().join(format!("rexon-sysext-test-{tag}-{}", std::process::id()));
+            let dir = std::env::temp_dir()
+                .join(format!("rexon-sysext-test-{tag}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(dir.join("root/etc/sddm.conf.d")).unwrap();
             std::fs::create_dir_all(dir.join("stub")).unwrap();
             let s = Stand { dir };
             s.write("root/etc/os-release", OS_395);
             for cmd in [
-                "systemd-sysext", "systemd-sysusers", "systemd-tmpfiles", "busctl", "systemctl", "runuser",
-                "steamosctl", "notify-send", "umount", "mount", "pacman-key",
+                "systemd-sysext",
+                "systemd-sysusers",
+                "systemd-tmpfiles",
+                "busctl",
+                "systemctl",
+                "runuser",
+                "steamosctl",
+                "notify-send",
+                "umount",
+                "mount",
+                "pacman-key",
             ] {
                 s.stub(cmd, "exit 0");
             }
@@ -2190,12 +2488,16 @@ mod tests {
         }
         fn exec(&self, rel: &str, text: &str) {
             self.write(rel, text);
-            std::fs::set_permissions(self.dir.join(rel), std::fs::Permissions::from_mode(0o755)).unwrap();
+            std::fs::set_permissions(self.dir.join(rel), std::fs::Permissions::from_mode(0o755))
+                .unwrap();
         }
         fn stub(&self, cmd: &str, body: &str) {
             self.exec(
                 &format!("stub/{cmd}"),
-                &format!("#!/bin/bash\necho \"{cmd} $*\" >> \"{}\"\n{body}\n", self.dir.join("calls").display()),
+                &format!(
+                    "#!/bin/bash\necho \"{cmd} $*\" >> \"{}\"\n{body}\n",
+                    self.dir.join("calls").display()
+                ),
             );
         }
         fn read(&self, rel: &str) -> String {
@@ -2216,7 +2518,11 @@ mod tests {
                 .env("LC_ALL", "C")
                 .output()
                 .unwrap();
-            let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+            let text = format!(
+                "{}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
             (out.status.code().unwrap_or(-1), text)
         }
         /// A fake builder: an image for the current version or code `rc`.
@@ -2234,15 +2540,21 @@ mod tests {
             );
             self.exec(
                 "root/var/lib/rexon/bin/rexon-sysext-caches",
-                &format!("#!/bin/bash\necho caches >> \"{}\"\necho changed\n", self.dir.join("calls").display()),
+                &format!(
+                    "#!/bin/bash\necho caches >> \"{}\"\necho changed\n",
+                    self.dir.join("calls").display()
+                ),
             );
         }
         fn image_for(&self, de: &str, v: &str) {
             self.write(&format!("root/home/.rexon/sysext/rexon-{de}-{v}.raw"), "");
-            let link = self.root().join(format!("var/lib/extensions/rexon-{de}.raw"));
+            let link = self
+                .root()
+                .join(format!("var/lib/extensions/rexon-{de}.raw"));
             std::fs::create_dir_all(link.parent().unwrap()).unwrap();
             let _ = std::fs::remove_file(&link);
-            std::os::unix::fs::symlink(format!("/home/.rexon/sysext/rexon-{de}-{v}.raw"), link).unwrap();
+            std::os::unix::fs::symlink(format!("/home/.rexon/sysext/rexon-{de}-{v}.raw"), link)
+                .unwrap();
         }
     }
 
@@ -2262,17 +2574,30 @@ mod tests {
             return;
         }
         let s = Stand::new("guard");
-        s.write("root/etc/sddm.conf.d/zz-holo-autologin.conf", "[Autologin]\nSession=rexon-xfce.desktop\n");
+        s.write(
+            "root/etc/sddm.conf.d/zz-holo-autologin.conf",
+            "[Autologin]\nSession=rexon-xfce.desktop\n",
+        );
         s.write(
             "root/home/deck/.config/steamos-manager/state.toml",
             "version = 1\n\n[session_manager]\ndefault_login_mode = \"Desktop\"\ndesktop_session = \"rexon-xfce.desktop\"\n",
         );
         let (rc, out) = s.run(&guard_script(), &[]);
         assert_eq!(rc, 0, "{out}");
-        assert_eq!(s.read("root/etc/sddm.conf.d/zz-holo-autologin.conf"), "[Autologin]\nSession=plasma.desktop\n");
-        assert!(s.read("root/home/deck/.config/steamos-manager/state.toml").contains("desktop_session = \"plasma.desktop\""));
-        assert!(s.read("root/home/deck/.config/steamos-manager/state.toml").contains("default_login_mode = \"Desktop\""));
-        assert_eq!(s.read("root/var/lib/rexon/session-guard/wanted-session"), "rexon-xfce.desktop\n");
+        assert_eq!(
+            s.read("root/etc/sddm.conf.d/zz-holo-autologin.conf"),
+            "[Autologin]\nSession=plasma.desktop\n"
+        );
+        assert!(s
+            .read("root/home/deck/.config/steamos-manager/state.toml")
+            .contains("desktop_session = \"plasma.desktop\""));
+        assert!(s
+            .read("root/home/deck/.config/steamos-manager/state.toml")
+            .contains("default_login_mode = \"Desktop\""));
+        assert_eq!(
+            s.read("root/var/lib/rexon/session-guard/wanted-session"),
+            "rexon-xfce.desktop\n"
+        );
     }
 
     #[test]
@@ -2281,12 +2606,24 @@ mod tests {
             return;
         }
         let s = Stand::new("guard-ok");
-        s.write("root/etc/sddm.conf.d/zz-steamos-autologin.conf", "[Autologin]\nSession=rexon-xfce.desktop\n");
-        s.write("root/usr/share/xsessions/rexon-xfce.desktop", "[Desktop Entry]\n");
+        s.write(
+            "root/etc/sddm.conf.d/zz-steamos-autologin.conf",
+            "[Autologin]\nSession=rexon-xfce.desktop\n",
+        );
+        s.write(
+            "root/usr/share/xsessions/rexon-xfce.desktop",
+            "[Desktop Entry]\n",
+        );
         let (rc, _) = s.run(&guard_script(), &[]);
         assert_eq!(rc, 0);
-        assert_eq!(s.read("root/etc/sddm.conf.d/zz-steamos-autologin.conf"), "[Autologin]\nSession=rexon-xfce.desktop\n");
-        assert_eq!(s.read("root/var/lib/rexon/session-guard/wanted-session"), "");
+        assert_eq!(
+            s.read("root/etc/sddm.conf.d/zz-steamos-autologin.conf"),
+            "[Autologin]\nSession=rexon-xfce.desktop\n"
+        );
+        assert_eq!(
+            s.read("root/var/lib/rexon/session-guard/wanted-session"),
+            ""
+        );
     }
 
     #[test]
@@ -2315,17 +2652,35 @@ mod tests {
         s.image_for("xfce", "3.8.14");
         s.image_for("hyprland", "3.8.14");
         // The guard has already restored Plasma; nobody in the session — the files are edited.
-        s.write("root/var/lib/rexon/session-guard/wanted-session", "rexon-xfce.desktop\n");
-        s.write("root/etc/sddm.conf.d/zz-holo-autologin.conf", "[Autologin]\nSession=plasma.desktop\n");
-        s.write("root/usr/share/xsessions/rexon-xfce.desktop", "[Desktop Entry]\n");
+        s.write(
+            "root/var/lib/rexon/session-guard/wanted-session",
+            "rexon-xfce.desktop\n",
+        );
+        s.write(
+            "root/etc/sddm.conf.d/zz-holo-autologin.conf",
+            "[Autologin]\nSession=plasma.desktop\n",
+        );
+        s.write(
+            "root/usr/share/xsessions/rexon-xfce.desktop",
+            "[Desktop Entry]\n",
+        );
         let (rc, out) = s.run(&sync_script(), &[]);
         assert_eq!(rc, 0, "{out}");
         let calls = s.calls();
-        assert!(calls.contains("build xfce") && calls.contains("build hyprland"), "{calls}");
+        assert!(
+            calls.contains("build xfce") && calls.contains("build hyprland"),
+            "{calls}"
+        );
         assert!(calls.contains("caches"), "{calls}");
         assert!(calls.contains("systemd-sysext refresh"), "{calls}");
-        assert_eq!(s.read("root/etc/sddm.conf.d/zz-holo-autologin.conf"), "[Autologin]\nSession=rexon-xfce.desktop\n");
-        assert!(!s.root().join("var/lib/rexon/session-guard/wanted-session").exists());
+        assert_eq!(
+            s.read("root/etc/sddm.conf.d/zz-holo-autologin.conf"),
+            "[Autologin]\nSession=rexon-xfce.desktop\n"
+        );
+        assert!(!s
+            .root()
+            .join("var/lib/rexon/session-guard/wanted-session")
+            .exists());
     }
 
     #[test]
@@ -2337,16 +2692,31 @@ mod tests {
         s.fake_build(EXIT_NO_NETWORK);
         s.write("root/var/lib/rexon/sysext/desktops", "xfce\n");
         s.image_for("xfce", "3.8.14");
-        s.write("root/var/lib/rexon/session-guard/wanted-session", "rexon-xfce.desktop\n");
-        s.write("root/etc/sddm.conf.d/zz-holo-autologin.conf", "[Autologin]\nSession=plasma.desktop\n");
+        s.write(
+            "root/var/lib/rexon/session-guard/wanted-session",
+            "rexon-xfce.desktop\n",
+        );
+        s.write(
+            "root/etc/sddm.conf.d/zz-holo-autologin.conf",
+            "[Autologin]\nSession=plasma.desktop\n",
+        );
         let (rc, out) = s.run(&sync_script(), &[]);
         assert_eq!(rc, EXIT_NO_NETWORK, "{out}");
         assert!(out.contains("no network, will try again"), "{out}");
         let calls = s.calls();
-        assert!(!calls.contains("caches"), "кэши не трогаем, пока стол ждёт сети: {calls}");
+        assert!(
+            !calls.contains("caches"),
+            "кэши не трогаем, пока стол ждёт сети: {calls}"
+        );
         assert!(!calls.contains("systemd-sysext refresh"), "{calls}");
-        assert_eq!(s.read("root/etc/sddm.conf.d/zz-holo-autologin.conf"), "[Autologin]\nSession=plasma.desktop\n");
-        assert_eq!(s.read("root/var/lib/rexon/session-guard/wanted-session"), "rexon-xfce.desktop\n");
+        assert_eq!(
+            s.read("root/etc/sddm.conf.d/zz-holo-autologin.conf"),
+            "[Autologin]\nSession=plasma.desktop\n"
+        );
+        assert_eq!(
+            s.read("root/var/lib/rexon/session-guard/wanted-session"),
+            "rexon-xfce.desktop\n"
+        );
     }
 
     #[test]
@@ -2359,7 +2729,10 @@ mod tests {
         s.stub("pacman", "exit 1");
         let (rc, out) = s.run(&helper_script(), &["install", "xfce"]);
         assert_eq!(rc, EXIT_NO_NETWORK, "{out}");
-        assert!(out.contains("no network, or Valve's package server is unreachable"), "{out}");
+        assert!(
+            out.contains("no network, or Valve's package server is unreachable"),
+            "{out}"
+        );
         assert!(out.contains("removing it from the list again"), "{out}");
         assert_eq!(s.read("root/var/lib/rexon/sysext/desktops"), "");
         // The layout is in place: scripts, units, policy, whitelist.
@@ -2375,7 +2748,10 @@ mod tests {
         ] {
             assert!(s.root().join(f).is_file(), "{f}");
         }
-        assert_eq!(s.read("root/var/lib/rexon/bin/rexon-sysext-sync"), sync_script());
+        assert_eq!(
+            s.read("root/var/lib/rexon/bin/rexon-sysext-sync"),
+            sync_script()
+        );
         // Run via bash -c — the helper saved itself as a file.
         assert_eq!(s.read(&format!("root{HELPER_PATH}")), helper_script());
         assert!(s.calls().contains("systemctl enable systemd-sysext.service rexon-session-guard.service rexon-sysext-sync.service"));
@@ -2389,16 +2765,32 @@ mod tests {
         let s = Stand::new("helper-remove");
         s.write("root/var/lib/rexon/sysext/desktops", "xfce\n");
         s.image_for("xfce", "3.9.5");
-        s.write("root/etc/sddm.conf.d/zz-holo-autologin.conf", "[Autologin]\nSession=rexon-xfce.desktop\n");
+        s.write(
+            "root/etc/sddm.conf.d/zz-holo-autologin.conf",
+            "[Autologin]\nSession=rexon-xfce.desktop\n",
+        );
         let (rc, out) = s.run(&helper_script(), &["remove", "xfce"]);
         assert_eq!(rc, 0, "{out}");
         assert_eq!(s.read("root/var/lib/rexon/sysext/desktops"), "");
         assert!(!s.root().join("var/lib/extensions/rexon-xfce.raw").exists());
-        assert!(!s.root().join("home/.rexon/sysext/rexon-xfce-3.9.5.raw").exists());
-        assert!(s.calls().contains("systemd-sysext refresh"), "{}", s.calls());
-        assert_eq!(s.read("root/etc/sddm.conf.d/zz-holo-autologin.conf"), "[Autologin]\nSession=plasma.desktop\n");
+        assert!(!s
+            .root()
+            .join("home/.rexon/sysext/rexon-xfce-3.9.5.raw")
+            .exists());
+        assert!(
+            s.calls().contains("systemd-sysext refresh"),
+            "{}",
+            s.calls()
+        );
+        assert_eq!(
+            s.read("root/etc/sddm.conf.d/zz-holo-autologin.conf"),
+            "[Autologin]\nSession=plasma.desktop\n"
+        );
         // The guard must not "restore" a removed session.
-        assert!(!s.root().join("var/lib/rexon/session-guard/wanted-session").exists());
+        assert!(!s
+            .root()
+            .join("var/lib/rexon/session-guard/wanted-session")
+            .exists());
     }
 
     // ── privilege session helper on SteamOS (B14′) ─────────────────────
@@ -2410,18 +2802,36 @@ mod tests {
     fn session_helper_lives_where_the_client_looks_and_its_policy_is_kept() {
         use crate::privilege::client;
         use crate::system_plan as plan;
-        assert_eq!(SESSION_HELPER_PATH, plan::helper_path_in(client::STEAMOS_HELPER_DIR, client::HELPER_NAME));
+        assert_eq!(
+            SESSION_HELPER_PATH,
+            plan::helper_path_in(client::STEAMOS_HELPER_DIR, client::HELPER_NAME)
+        );
         assert!(client::helper_candidates().contains(&PathBuf::from(SESSION_HELPER_PATH)));
-        assert_eq!(SESSION_POLICY_PATH, format!("/etc/polkit-1/actions/{}.policy", plan::SESSION_ACTION));
-        assert_eq!(Path::new(SESSION_POLICY_PATH).parent(), Path::new(HELPER_POLICY_PATH).parent());
-        let policy = layout_files().into_iter().find(|f| f.path == SESSION_POLICY_PATH).expect("политика в раскладке");
+        assert_eq!(
+            SESSION_POLICY_PATH,
+            format!("/etc/polkit-1/actions/{}.policy", plan::SESSION_ACTION)
+        );
+        assert_eq!(
+            Path::new(SESSION_POLICY_PATH).parent(),
+            Path::new(HELPER_POLICY_PATH).parent()
+        );
+        let policy = layout_files()
+            .into_iter()
+            .find(|f| f.path == SESSION_POLICY_PATH)
+            .expect("политика в раскладке");
         assert_eq!(policy.mode, 0o644);
-        assert_eq!(policy.text, plan::session_policy_xml_for(SESSION_HELPER_PATH));
+        assert_eq!(
+            policy.text,
+            plan::session_policy_xml_for(SESSION_HELPER_PATH)
+        );
         assert!(policy.text.contains(&format!(
             "<annotate key=\"org.freedesktop.policykit.exec.path\">{SESSION_HELPER_PATH}</annotate>"
         )));
         assert!(keep_conf().lines().any(|l| l == SESSION_POLICY_PATH));
-        assert!(SESSION_HELPER_PATH.starts_with("/var/"), "не в /usr и не в /etc");
+        assert!(
+            SESSION_HELPER_PATH.starts_with("/var/"),
+            "не в /usr и не в /etc"
+        );
         // The binary itself is not part of the layout: only the bash -c path puts it there.
         assert!(layout_files().iter().all(|f| f.path != SESSION_HELPER_PATH));
     }
@@ -2432,24 +2842,56 @@ mod tests {
     #[test]
     fn session_helper_copied_only_when_missing_other_or_with_bad_rights() {
         let d = Some(("/home/deck/Rexon/bin/rexon-priv-helper", SUM_A));
-        let want = Some(SessionHelperCopy { source: d.unwrap().0.into(), sha256: SUM_A.into() });
-        assert_eq!(session_helper_copy(None, None, false), None, "в поставке нет — класть нечего");
-        assert_eq!(session_helper_copy(d, Some(SUM_A), true), None, "тот же бинарь, права годны");
+        let want = Some(SessionHelperCopy {
+            source: d.unwrap().0.into(),
+            sha256: SUM_A.into(),
+        });
+        assert_eq!(
+            session_helper_copy(None, None, false),
+            None,
+            "в поставке нет — класть нечего"
+        );
+        assert_eq!(
+            session_helper_copy(d, Some(SUM_A), true),
+            None,
+            "тот же бинарь, права годны"
+        );
         assert_eq!(session_helper_copy(d, None, false), want, "нет файла");
-        assert_eq!(session_helper_copy(d, Some(SUM_B), true), want, "другая сборка");
-        assert_eq!(session_helper_copy(d, Some(SUM_A), false), want, "права испорчены");
+        assert_eq!(
+            session_helper_copy(d, Some(SUM_B), true),
+            want,
+            "другая сборка"
+        );
+        assert_eq!(
+            session_helper_copy(d, Some(SUM_A), false),
+            want,
+            "права испорчены"
+        );
         // Invalid path or sum doesn't go into root's argv.
-        assert_eq!(session_helper_copy(Some(("rel/helper", SUM_A)), None, false), None);
-        assert_eq!(session_helper_copy(Some(("/x", &SUM_A.to_uppercase())), None, false), None);
+        assert_eq!(
+            session_helper_copy(Some(("rel/helper", SUM_A)), None, false),
+            None
+        );
+        assert_eq!(
+            session_helper_copy(Some(("/x", &SUM_A.to_uppercase())), None, false),
+            None
+        );
         assert_eq!(session_helper_copy(Some(("/x", "abc")), None, false), None);
     }
 
     #[test]
     fn helper_argv_with_copy_always_goes_through_bash_c() {
         let text = helper_script();
-        let copy = SessionHelperCopy { source: "/home/deck/r/bin/rexon-priv-helper".into(), sha256: SUM_A.into() };
+        let copy = SessionHelperCopy {
+            source: "/home/deck/r/bin/rexon-priv-helper".into(),
+            sha256: SUM_A.into(),
+        };
         let argv = helper_argv_with(HelperOp::Install, "xfce", Some(&text), "ru", Some(&copy));
-        assert_eq!(&argv[..3], ["pkexec", "/bin/bash", "-c"], "путь к бинарю файл помощника не получает");
+        assert_eq!(
+            &argv[..3],
+            ["pkexec", "/bin/bash", "-c"],
+            "путь к бинарю файл помощника не получает"
+        );
         let tail: Vec<&str> = argv[5..].iter().map(String::as_str).collect();
         assert_eq!(
             tail,
@@ -2462,14 +2904,24 @@ mod tests {
             ]
         );
         // Without a copy — as before: a matching file is called by itself.
-        assert_eq!(helper_argv_with(HelperOp::Install, "xfce", Some(&text), "en", None), helper_argv(HelperOp::Install, "xfce", Some(&text), "en"));
-        assert_eq!(helper_argv(HelperOp::Remove, "xfce", Some(&text), "en"), ["pkexec", HELPER_PATH, "remove", "xfce"]);
+        assert_eq!(
+            helper_argv_with(HelperOp::Install, "xfce", Some(&text), "en", None),
+            helper_argv(HelperOp::Install, "xfce", Some(&text), "en")
+        );
+        assert_eq!(
+            helper_argv(HelperOp::Remove, "xfce", Some(&text), "en"),
+            ["pkexec", HELPER_PATH, "remove", "xfce"]
+        );
     }
 
     /// Bench for the copy: the delivery binary in the "home" directory and its sum.
     fn delivery(s: &Stand, body: &str) -> (String, String) {
         s.exec("home/deck/rexon/bin/rexon-priv-helper", body);
-        let src = s.dir.join("home/deck/rexon/bin/rexon-priv-helper").to_string_lossy().into_owned();
+        let src = s
+            .dir
+            .join("home/deck/rexon/bin/rexon-priv-helper")
+            .to_string_lossy()
+            .into_owned();
         let sum = file_sha256(&src).unwrap();
         (src, sum)
     }
@@ -2490,22 +2942,51 @@ mod tests {
         // A former helper of another build and an unfinished tail of a previous copy.
         s.exec(&format!("root{SESSION_HELPER_PATH}"), "old build\n");
         s.write(&format!("root{SESSION_HELPER_PATH}.rexon-new"), "junk\n");
-        let old_ino = std::fs::metadata(s.root().join(&SESSION_HELPER_PATH[1..])).unwrap().ino();
-        std::fs::set_permissions(s.root().join("var/lib/rexon/bin"), std::fs::Permissions::from_mode(0o775)).unwrap();
+        let old_ino = std::fs::metadata(s.root().join(&SESSION_HELPER_PATH[1..]))
+            .unwrap()
+            .ino();
+        std::fs::set_permissions(
+            s.root().join("var/lib/rexon/bin"),
+            std::fs::Permissions::from_mode(0o775),
+        )
+        .unwrap();
         let (src, sum) = delivery(&s, "#!/bin/sh\necho new build\n");
-        let (rc, out) = s.run(&helper_script(), &[&format!("--priv-helper={src}"), &format!("--priv-sha256={sum}"), "install", "xfce"]);
+        let (rc, out) = s.run(
+            &helper_script(),
+            &[
+                &format!("--priv-helper={src}"),
+                &format!("--priv-sha256={sum}"),
+                "install",
+                "xfce",
+            ],
+        );
         assert_eq!(rc, EXIT_NO_NETWORK, "операция идёт своим ходом: {out}");
         let dst = s.root().join(&SESSION_HELPER_PATH[1..]);
-        assert_eq!(std::fs::read_to_string(&dst).unwrap(), "#!/bin/sh\necho new build\n");
+        assert_eq!(
+            std::fs::read_to_string(&dst).unwrap(),
+            "#!/bin/sh\necho new build\n"
+        );
         assert_eq!(mode(&dst), 0o755);
-        assert_ne!(std::fs::metadata(&dst).unwrap().ino(), old_ino, "замена переименованием, не записью поверх");
-        assert!(!s.root().join(format!("{}.rexon-new", &SESSION_HELPER_PATH[1..])).exists());
+        assert_ne!(
+            std::fs::metadata(&dst).unwrap().ino(),
+            old_ino,
+            "замена переименованием, не записью поверх"
+        );
+        assert!(!s
+            .root()
+            .join(format!("{}.rexon-new", &SESSION_HELPER_PATH[1..]))
+            .exists());
         // Directories without write access for group and others — otherwise the client refuses.
         for d in ["var/lib/rexon", "var/lib/rexon/bin"] {
             assert_eq!(mode(&s.root().join(d)), 0o755, "{d}");
         }
-        assert_eq!(s.read(&format!("root{SESSION_POLICY_PATH}")), crate::system_plan::session_policy_xml_for(SESSION_HELPER_PATH));
-        assert!(s.read(&format!("root{KEEP_CONF_PATH}")).contains(SESSION_POLICY_PATH));
+        assert_eq!(
+            s.read(&format!("root{SESSION_POLICY_PATH}")),
+            crate::system_plan::session_policy_xml_for(SESSION_HELPER_PATH)
+        );
+        assert!(s
+            .read(&format!("root{KEEP_CONF_PATH}"))
+            .contains(SESSION_POLICY_PATH));
     }
 
     #[test]
@@ -2520,17 +3001,47 @@ mod tests {
         let (src, _) = delivery(&s, "#!/bin/sh\necho swapped\n");
         let dst = s.root().join(&SESSION_HELPER_PATH[1..]);
         // The sum is wrong (the file was swapped after the window computed it).
-        let (rc, out) = s.run(&helper_script(), &[&format!("--priv-helper={src}"), &format!("--priv-sha256={SUM_A}"), "install", "xfce"]);
+        let (rc, out) = s.run(
+            &helper_script(),
+            &[
+                &format!("--priv-helper={src}"),
+                &format!("--priv-sha256={SUM_A}"),
+                "install",
+                "xfce",
+            ],
+        );
         assert_eq!(rc, EXIT_NO_NETWORK, "{out}");
-        assert_eq!(std::fs::read_to_string(&dst).unwrap(), "old build\n", "прежний не тронут");
-        assert!(!s.root().join(format!("{}.rexon-new", &SESSION_HELPER_PATH[1..])).exists());
+        assert_eq!(
+            std::fs::read_to_string(&dst).unwrap(),
+            "old build\n",
+            "прежний не тронут"
+        );
+        assert!(!s
+            .root()
+            .join(format!("{}.rexon-new", &SESSION_HELPER_PATH[1..]))
+            .exists());
         // A symlink instead of a file and a relative path — refusal.
         let link = s.dir.join("home/deck/link");
         std::os::unix::fs::symlink(&src, &link).unwrap();
         let sum = file_sha256(&src).unwrap();
-        for bad in [link.to_string_lossy().into_owned(), "home/deck/rexon/bin/rexon-priv-helper".to_string()] {
-            let (_, out) = s.run(&helper_script(), &[&format!("--priv-helper={bad}"), &format!("--priv-sha256={sum}"), "install", "xfce"]);
-            assert_eq!(std::fs::read_to_string(&dst).unwrap(), "old build\n", "{bad}: {out}");
+        for bad in [
+            link.to_string_lossy().into_owned(),
+            "home/deck/rexon/bin/rexon-priv-helper".to_string(),
+        ] {
+            let (_, out) = s.run(
+                &helper_script(),
+                &[
+                    &format!("--priv-helper={bad}"),
+                    &format!("--priv-sha256={sum}"),
+                    "install",
+                    "xfce",
+                ],
+            );
+            assert_eq!(
+                std::fs::read_to_string(&dst).unwrap(),
+                "old build\n",
+                "{bad}: {out}"
+            );
         }
     }
 
@@ -2549,14 +3060,24 @@ mod tests {
         let path = format!("{}:/usr/bin:/bin", s.dir.join("stub").display());
         let out = Command::new("bash")
             .arg(s.dir.join("helper-file"))
-            .args([format!("--priv-helper={src}"), format!("--priv-sha256={sum}"), "install".into(), "xfce".into()])
+            .args([
+                format!("--priv-helper={src}"),
+                format!("--priv-sha256={sum}"),
+                "install".into(),
+                "xfce".into(),
+            ])
             .env_remove("BASH_EXECUTION_STRING")
             .env("REXON_SYSEXT_ROOT", s.root())
             .env("PATH", path)
             .env("LC_ALL", "C")
             .output()
             .unwrap();
-        assert_eq!(out.status.code(), Some(EXIT_NO_NETWORK), "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(
+            out.status.code(),
+            Some(EXIT_NO_NETWORK),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         assert!(!s.root().join(&SESSION_HELPER_PATH[1..]).exists());
         // The policy gets laid out meanwhile (the text from the helper itself).
         assert!(s.root().join(&SESSION_POLICY_PATH[1..]).is_file());

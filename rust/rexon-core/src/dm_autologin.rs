@@ -81,7 +81,10 @@ pub const AUTOLOGIN_SPECS: &[AutologinSpec] = &[
     AutologinSpec {
         unit: "plasmalogin",
         layout: Layout::Autologin { relogin: true },
-        dirs: &["/usr/lib/plasmalogin/plasmalogin.conf.d", "/etc/plasmalogin.conf.d"],
+        dirs: &[
+            "/usr/lib/plasmalogin/plasmalogin.conf.d",
+            "/etc/plasmalogin.conf.d",
+        ],
         files: &["/etc/plasmalogin.conf"],
         own: "/etc/plasmalogin.conf.d/zz-rexon-autologin.conf",
         pam: "plasmalogin-autologin",
@@ -143,7 +146,10 @@ pub const AUTOLOGIN_SPECS: &[AutologinSpec] = &[
         unit: "cosmic-greeter",
         layout: Layout::Greetd,
         dirs: &[],
-        files: &["/etc/greetd/cosmic-greeter.toml", crate::system_plan::GREETD_DEFAULT_CONFIG],
+        files: &[
+            "/etc/greetd/cosmic-greeter.toml",
+            crate::system_plan::GREETD_DEFAULT_CONFIG,
+        ],
         own: "",
         pam: "greetd",
     },
@@ -199,13 +205,21 @@ fn write_group(layout: Layout) -> &'static str {
 pub fn config_files(spec: &AutologinSpec, read: Read<'_>, list: List<'_>) -> Vec<String> {
     match spec.layout {
         Layout::Gdm | Layout::Greetd => {
-            let first = spec.files.iter().find(|f| read(f).is_some()).or(spec.files.first());
+            let first = spec
+                .files
+                .iter()
+                .find(|f| read(f).is_some())
+                .or(spec.files.first());
             first.map(|f| vec![f.to_string()]).unwrap_or_default()
         }
         _ => {
             let mut out = Vec::new();
             for dir in spec.dirs {
-                out.extend(sddm_conf_read_order(&list(dir)).iter().map(|n| format!("{dir}/{n}")));
+                out.extend(
+                    sddm_conf_read_order(&list(dir))
+                        .iter()
+                        .map(|n| format!("{dir}/{n}")),
+                );
             }
             out.extend(spec.files.iter().map(|f| f.to_string()));
             out
@@ -215,11 +229,17 @@ pub fn config_files(spec: &AutologinSpec, read: Read<'_>, list: List<'_>) -> Vec
 
 /// The resulting value of a key for the login screen (a stronger group overrides a weaker one).
 fn effective(spec: &AutologinSpec, key: &str, texts: &[String]) -> Option<String> {
-    groups(spec.layout).iter().filter_map(|g| ini_value(texts, g, key)).last()
+    groups(spec.layout)
+        .iter()
+        .filter_map(|g| ini_value(texts, g, key))
+        .last()
 }
 
 fn truthy(v: Option<&str>) -> bool {
-    matches!(v.map(|s| s.trim().to_ascii_lowercase()).as_deref(), Some("true" | "1" | "yes"))
+    matches!(
+        v.map(|s| s.trim().to_ascii_lowercase()).as_deref(),
+        Some("true" | "1" | "yes")
+    )
 }
 
 /// The session name without the directory and `.desktop`.
@@ -234,24 +254,45 @@ pub fn read_autologin(unit: &str, read: Read<'_>, list: List<'_>) -> AutologinSt
     };
     let files = config_files(spec, read, list);
     let texts: Vec<String> = files.iter().filter_map(|p| read(p)).collect();
-    let get = |k: &str| effective(spec, k, &texts).map(|v| v.trim().to_string()).unwrap_or_default();
+    let get = |k: &str| {
+        effective(spec, k, &texts)
+            .map(|v| v.trim().to_string())
+            .unwrap_or_default()
+    };
     let (user, session, relogin) = match spec.layout {
-        Layout::Autologin { relogin } => (get("User"), session_name(&get("Session")), relogin && truthy(Some(&get("Relogin")))),
+        Layout::Autologin { relogin } => (
+            get("User"),
+            session_name(&get("Session")),
+            relogin && truthy(Some(&get("Relogin"))),
+        ),
         Layout::Gdm => {
-            let user = if truthy(Some(&get("AutomaticLoginEnable"))) { get("AutomaticLogin") } else { String::new() };
+            let user = if truthy(Some(&get("AutomaticLoginEnable"))) {
+                get("AutomaticLogin")
+            } else {
+                String::new()
+            };
             (user, String::new(), false)
         }
-        Layout::LightDm => (get("autologin-user"), session_name(&get("autologin-session")), false),
+        Layout::LightDm => (
+            get("autologin-user"),
+            session_name(&get("autologin-session")),
+            false,
+        ),
         Layout::Greetd => {
             let text = texts.first().map(String::as_str).unwrap_or_default();
-            let user = crate::system_plan::toml_string_value(text, "initial_session", "user").unwrap_or_default();
+            let user = crate::system_plan::toml_string_value(text, "initial_session", "user")
+                .unwrap_or_default();
             (user.trim().to_string(), String::new(), false)
         }
     };
     if user.is_empty() {
         AutologinState::Off
     } else {
-        AutologinState::On(Autologin { user, session, relogin })
+        AutologinState::On(Autologin {
+            user,
+            session,
+            relogin,
+        })
     }
 }
 
@@ -278,18 +319,34 @@ fn desired(layout: Layout, want: Option<&Autologin>) -> Vec<(&'static str, Strin
         (Layout::Autologin { relogin }, Some(a)) => {
             let mut v = vec![
                 ("User", a.user.clone()),
-                ("Session", if a.session.is_empty() { String::new() } else { format!("{}.desktop", a.session) }),
+                (
+                    "Session",
+                    if a.session.is_empty() {
+                        String::new()
+                    } else {
+                        format!("{}.desktop", a.session)
+                    },
+                ),
             ];
             if relogin {
-                v.push(("Relogin", (if a.relogin { "true" } else { "false" }).to_string()));
+                v.push((
+                    "Relogin",
+                    (if a.relogin { "true" } else { "false" }).to_string(),
+                ));
             }
             v
         }
         (Layout::Autologin { .. }, None) => vec![("User", String::new())],
-        (Layout::Gdm, Some(a)) => vec![("AutomaticLoginEnable", "True".into()), ("AutomaticLogin", a.user.clone())],
+        (Layout::Gdm, Some(a)) => vec![
+            ("AutomaticLoginEnable", "True".into()),
+            ("AutomaticLogin", a.user.clone()),
+        ],
         (Layout::Gdm, None) => vec![("AutomaticLoginEnable", "False".into())],
         (Layout::LightDm, Some(a)) => {
-            vec![("autologin-user", a.user.clone()), ("autologin-session", a.session.clone())]
+            vec![
+                ("autologin-user", a.user.clone()),
+                ("autologin-session", a.session.clone()),
+            ]
         }
         (Layout::LightDm, None) => vec![("autologin-user", String::new())],
         (Layout::Greetd, _) => Vec::new(),
@@ -301,24 +358,55 @@ fn desired(layout: Layout, want: Option<&Autologin>) -> Vec<(&'static str, Strin
 /// stay byte for byte), missing keys are appended to our own file. `None`
 /// means the result would differ anyway (the value is set by a package file
 /// over `/etc`), and then nothing is touched.
-fn plan_keys(spec: &AutologinSpec, want: &[(&'static str, String)], read: Read<'_>, list: List<'_>) -> Option<Vec<SessionEdit>> {
+fn plan_keys(
+    spec: &AutologinSpec,
+    want: &[(&'static str, String)],
+    read: Read<'_>,
+    list: List<'_>,
+) -> Option<Vec<SessionEdit>> {
     let files = config_files(spec, read, list);
     let mut edits: Vec<SessionEdit> = Vec::new();
-    let current = |edits: &[SessionEdit], p: &str| edits.iter().find(|e| e.path == p).map(|e| e.text.clone()).or_else(|| read(p));
-    let put = |edits: &mut Vec<SessionEdit>, path: &str, text: String| match edits.iter_mut().find(|e| e.path == path) {
+    let current = |edits: &[SessionEdit], p: &str| {
+        edits
+            .iter()
+            .find(|e| e.path == p)
+            .map(|e| e.text.clone())
+            .or_else(|| read(p))
+    };
+    let put = |edits: &mut Vec<SessionEdit>, path: &str, text: String| match edits
+        .iter_mut()
+        .find(|e| e.path == path)
+    {
         Some(e) => e.text = text,
-        None => edits.push(SessionEdit { path: path.to_string(), text }),
+        None => edits.push(SessionEdit {
+            path: path.to_string(),
+            text,
+        }),
     };
     for (key, value) in want {
-        let keys: Vec<SessionKey> = groups(spec.layout).iter().map(|g| SessionKey { group: g, key: *key }).collect();
+        let keys: Vec<SessionKey> = groups(spec.layout)
+            .iter()
+            .map(|g| SessionKey {
+                group: g,
+                key: *key,
+            })
+            .collect();
         for path in files.iter().filter(|p| p.starts_with("/etc/")) {
-            let Some(text) = current(&edits, path) else { continue };
-            if let Some(new) = rewrite_ini_values(&text, &keys, &|v| !same(Some(v), value), &|_| value.clone()) {
+            let Some(text) = current(&edits, path) else {
+                continue;
+            };
+            if let Some(new) =
+                rewrite_ini_values(&text, &keys, &|v| !same(Some(v), value), &|_| value.clone())
+            {
                 put(&mut edits, path, new);
             }
         }
     }
-    let own = if spec.own.is_empty() { files.last().cloned().unwrap_or_default() } else { spec.own.to_string() };
+    let own = if spec.own.is_empty() {
+        files.last().cloned().unwrap_or_default()
+    } else {
+        spec.own.to_string()
+    };
     if !own.starts_with("/etc/") {
         return None;
     }
@@ -327,12 +415,18 @@ fn plan_keys(spec: &AutologinSpec, want: &[(&'static str, String)], read: Read<'
         for e in edits {
             if !f.contains(&e.path) {
                 // Our own directory file goes into its place by name.
-                let pos = f.iter().position(|x| x.as_str() > e.path.as_str() && x.rsplit_once('/').map(|p| p.0) == e.path.rsplit_once('/').map(|p| p.0));
+                let pos = f.iter().position(|x| {
+                    x.as_str() > e.path.as_str()
+                        && x.rsplit_once('/').map(|p| p.0) == e.path.rsplit_once('/').map(|p| p.0)
+                });
                 match pos {
                     Some(i) => f.insert(i, e.path.clone()),
                     None => {
                         // The directory is not in the list yet: before the files that come after the directories.
-                        let i = f.iter().position(|x| spec.files.contains(&x.as_str())).unwrap_or(f.len());
+                        let i = f
+                            .iter()
+                            .position(|x| spec.files.contains(&x.as_str()))
+                            .unwrap_or(f.len());
                         f.insert(i, e.path.clone());
                     }
                 }
@@ -341,7 +435,10 @@ fn plan_keys(spec: &AutologinSpec, want: &[(&'static str, String)], read: Read<'
         f
     };
     let value_now = |edits: &[SessionEdit], key: &str| {
-        let texts: Vec<String> = all_files(edits).iter().filter_map(|p| current(edits, p)).collect();
+        let texts: Vec<String> = all_files(edits)
+            .iter()
+            .filter_map(|p| current(edits, p))
+            .collect();
         effective(spec, key, &texts)
     };
     for (key, value) in want {
@@ -353,7 +450,9 @@ fn plan_keys(spec: &AutologinSpec, want: &[(&'static str, String)], read: Read<'
         let text = crate::defaults::set_ini_value(base.as_deref(), &group, key, value);
         put(&mut edits, &own, text);
     }
-    let ok = want.iter().all(|(k, v)| same(value_now(&edits, k).as_deref(), v));
+    let ok = want
+        .iter()
+        .all(|(k, v)| same(value_now(&edits, k).as_deref(), v));
     ok.then_some(edits)
 }
 
@@ -372,16 +471,19 @@ pub struct TargetFacts {
 /// The group without which the autologin PAM service will ask for a password
 /// (`pam_succeed_if.so … user ingroup <group>` in an `auth` line).
 pub fn pam_autologin_group(pam: &str) -> Option<String> {
-    pam.lines().map(str::trim).filter(|l| !l.starts_with('#') && l.starts_with("auth")).find_map(|l| {
-        if !l.contains("pam_succeed_if") {
-            return None;
-        }
-        let words: Vec<&str> = l.split_whitespace().collect();
-        let i = words.iter().position(|w| *w == "ingroup")?;
-        let g = words.get(i + 1)?;
-        // Several groups separated by ":" make no sense for autologin; only one.
-        (!g.contains(':')).then(|| g.to_string())
-    })
+    pam.lines()
+        .map(str::trim)
+        .filter(|l| !l.starts_with('#') && l.starts_with("auth"))
+        .find_map(|l| {
+            if !l.contains("pam_succeed_if") {
+                return None;
+            }
+            let words: Vec<&str> = l.split_whitespace().collect();
+            let i = words.iter().position(|w| *w == "ingroup")?;
+            let g = words.get(i + 1)?;
+            // Several groups separated by ":" make no sense for autologin; only one.
+            (!g.contains(':')).then(|| g.to_string())
+        })
 }
 
 /// What to tell the person about carrying it over.
@@ -421,7 +523,11 @@ pub struct Transfer {
 
 impl Transfer {
     fn nothing() -> Self {
-        Transfer { edits: Vec::new(), group: None, notes: Vec::new() }
+        Transfer {
+            edits: Vec::new(),
+            group: None,
+            notes: Vec::new(),
+        }
     }
     /// Nothing to write and nothing to say.
     pub fn is_nothing(&self) -> bool {
@@ -430,7 +536,13 @@ impl Transfer {
     /// Autologin will be lost.
     pub fn is_lost(&self) -> bool {
         self.notes.iter().any(|n| {
-            matches!(n, Note::LostCommand { .. } | Note::LostUnknown { .. } | Note::LostElsewhere { .. } | Note::LostGreeterUser { .. })
+            matches!(
+                n,
+                Note::LostCommand { .. }
+                    | Note::LostUnknown { .. }
+                    | Note::LostElsewhere { .. }
+                    | Note::LostGreeterUser { .. }
+            )
         })
     }
 }
@@ -443,11 +555,20 @@ impl Transfer {
 /// the login screen the computer would suddenly start logging in by itself).
 /// The previous login screen is not touched: if a rollback brings it back, its
 /// autologin comes back too.
-pub fn plan_transfer(from: &str, to: &str, read: Read<'_>, list: List<'_>, facts: &TargetFacts) -> Transfer {
+pub fn plan_transfer(
+    from: &str,
+    to: &str,
+    read: Read<'_>,
+    list: List<'_>,
+    facts: &TargetFacts,
+) -> Transfer {
     let source = read_autologin(from, read, list);
     let Some(spec) = autologin_spec(to) else {
         return match source {
-            AutologinState::On(a) => Transfer { notes: vec![Note::LostUnknown { user: a.user }], ..Transfer::nothing() },
+            AutologinState::On(a) => Transfer {
+                notes: vec![Note::LostUnknown { user: a.user }],
+                ..Transfer::nothing()
+            },
             _ => Transfer::nothing(),
         };
     };
@@ -459,31 +580,50 @@ pub fn plan_transfer(from: &str, to: &str, read: Read<'_>, list: List<'_>, facts
                 let Some(edits) = plan_keys(spec, &desired(spec.layout, None), read, list) else {
                     return Transfer::nothing();
                 };
-                return Transfer { edits, group: None, notes: vec![Note::TurnedOff { user: t.user }] };
+                return Transfer {
+                    edits,
+                    group: None,
+                    notes: vec![Note::TurnedOff { user: t.user }],
+                };
             }
             _ => return Transfer::nothing(),
         },
         AutologinState::On(a) => a,
     };
     if spec.layout == Layout::Greetd {
-        return Transfer { notes: vec![Note::LostCommand { user: want.user }], ..Transfer::nothing() };
+        return Transfer {
+            notes: vec![Note::LostCommand { user: want.user }],
+            ..Transfer::nothing()
+        };
     }
     if facts.greeter_user.as_deref() == Some(want.user.as_str()) {
-        return Transfer { notes: vec![Note::LostGreeterUser { user: want.user }], ..Transfer::nothing() };
+        return Transfer {
+            notes: vec![Note::LostGreeterUser { user: want.user }],
+            ..Transfer::nothing()
+        };
     }
     let Some(edits) = plan_keys(spec, &desired(spec.layout, Some(&want)), read, list) else {
-        return Transfer { notes: vec![Note::LostElsewhere { user: want.user }], ..Transfer::nothing() };
+        return Transfer {
+            notes: vec![Note::LostElsewhere { user: want.user }],
+            ..Transfer::nothing()
+        };
     };
-    let group = facts.pam_autologin.as_deref().and_then(pam_autologin_group).and_then(|g| match &facts.group_members {
-        Some(m) if m.iter().any(|u| *u == want.user) => None,
-        Some(_) => Some((want.user.clone(), g, false)),
-        None => Some((want.user.clone(), g, true)),
-    });
+    let group = facts
+        .pam_autologin
+        .as_deref()
+        .and_then(pam_autologin_group)
+        .and_then(|g| match &facts.group_members {
+            Some(m) if m.iter().any(|u| *u == want.user) => None,
+            Some(_) => Some((want.user.clone(), g, false)),
+            None => Some((want.user.clone(), g, true)),
+        });
     // Everything is already in place: the new one has the same autologin.
     if edits.is_empty() && group.is_none() {
         return Transfer::nothing();
     }
-    let mut notes = vec![Note::Moved { user: want.user.clone() }];
+    let mut notes = vec![Note::Moved {
+        user: want.user.clone(),
+    }];
     if spec.layout == Layout::Gdm {
         if !want.session.is_empty() {
             notes.push(Note::GdmSession);
@@ -495,9 +635,16 @@ pub fn plan_transfer(from: &str, to: &str, read: Read<'_>, list: List<'_>, facts
         notes.push(Note::ReloginLost);
     }
     if let Some((u, g, _)) = &group {
-        notes.push(Note::Group { user: u.clone(), group: g.clone() });
+        notes.push(Note::Group {
+            user: u.clone(),
+            group: g.clone(),
+        });
     }
-    Transfer { edits, group, notes }
+    Transfer {
+        edits,
+        group,
+        notes,
+    }
 }
 
 /// The text for the "Make default" confirmation dialog, BEFORE the password.
@@ -556,15 +703,29 @@ pub fn transfer_note(to_label: &str, t: &Transfer) -> Option<String> {
 }
 
 /// After switching: is the new one's autologin as intended?
-pub fn transfer_result_note(to_unit: &str, to_label: &str, want: &AutologinState, read: Read<'_>, list: List<'_>) -> Option<String> {
-    let AutologinState::On(a) = want else { return None };
+pub fn transfer_result_note(
+    to_unit: &str,
+    to_label: &str,
+    want: &AutologinState,
+    read: Read<'_>,
+    list: List<'_>,
+) -> Option<String> {
+    let AutologinState::On(a) = want else {
+        return None;
+    };
     match read_autologin(to_unit, read, list) {
         AutologinState::On(now) if now.user == a.user => {
-            // TRANSLATORS: %1 is a user name, %2 a login screen name.
-            Some(trf("Automatic sign-in for %1 moved to %2.", &[&a.user, &to_label]))
+            Some(trf(
+                // TRANSLATORS: %1 is a user name, %2 a login screen name.
+                "Automatic sign-in for %1 moved to %2.",
+                &[&a.user, &to_label],
+            ))
         }
-        // TRANSLATORS: %1 is a login screen name.
-        _ => Some(trf("Automatic sign-in wasn't moved to %1 — turn it on in the settings of %1.", &[&to_label])),
+        _ => Some(trf(
+            // TRANSLATORS: %1 is a login screen name.
+            "Automatic sign-in wasn't moved to %1 — turn it on in the settings of %1.",
+            &[&to_label],
+        )),
     }
 }
 
@@ -572,8 +733,13 @@ pub fn transfer_result_note(to_unit: &str, to_label: &str, want: &AutologinState
 
 /// The greeter user's sound units that the "volume drops to 40 % after login"
 /// workaround turns off.
-pub const GREETER_AUDIO_UNITS: &[&str] =
-    &["pipewire.service", "pipewire.socket", "pipewire-pulse.service", "pipewire-pulse.socket", "wireplumber.service"];
+pub const GREETER_AUDIO_UNITS: &[&str] = &[
+    "pipewire.service",
+    "pipewire.socket",
+    "pipewire-pulse.service",
+    "pipewire-pulse.socket",
+    "wireplumber.service",
+];
 
 /// The user unit directory in the greeter user's home.
 pub fn greeter_user_unit_dir(home: &str) -> String {
@@ -589,11 +755,18 @@ pub fn unit_masked(link_target: Option<&str>, text: Option<&str>) -> bool {
 /// Units to mask for the new one: the previous one has sound turned off (at
 /// least one unit), and the new one has no such unit at all yet (we do not
 /// overwrite the greeter user's own setting).
-pub fn audio_masks_to_add(old_masked: &[&str], new_present: &dyn Fn(&str) -> bool) -> Vec<&'static str> {
+pub fn audio_masks_to_add(
+    old_masked: &[&str],
+    new_present: &dyn Fn(&str) -> bool,
+) -> Vec<&'static str> {
     if old_masked.is_empty() {
         return Vec::new();
     }
-    GREETER_AUDIO_UNITS.iter().copied().filter(|u| !new_present(u)).collect()
+    GREETER_AUDIO_UNITS
+        .iter()
+        .copied()
+        .filter(|u| !new_present(u))
+        .collect()
 }
 
 #[cfg(test)]
@@ -602,20 +775,36 @@ mod tests {
     use std::collections::BTreeMap;
 
     fn fs(files: &[(&str, &str)]) -> BTreeMap<String, String> {
-        files.iter().map(|(p, t)| (p.to_string(), t.to_string())).collect()
+        files
+            .iter()
+            .map(|(p, t)| (p.to_string(), t.to_string()))
+            .collect()
     }
 
-    fn io(m: &BTreeMap<String, String>) -> (impl Fn(&str) -> Option<String> + '_, impl Fn(&str) -> Vec<String> + '_) {
+    fn io(
+        m: &BTreeMap<String, String>,
+    ) -> (
+        impl Fn(&str) -> Option<String> + '_,
+        impl Fn(&str) -> Vec<String> + '_,
+    ) {
         let read = move |p: &str| m.get(p).cloned();
         let list = move |d: &str| {
             let pre = format!("{d}/");
-            m.keys().filter_map(|k| k.strip_prefix(&pre)).filter(|r| !r.contains('/')).map(str::to_string).collect()
+            m.keys()
+                .filter_map(|k| k.strip_prefix(&pre))
+                .filter(|r| !r.contains('/'))
+                .map(str::to_string)
+                .collect()
         };
         (read, list)
     }
 
     fn on(user: &str, session: &str, relogin: bool) -> AutologinState {
-        AutologinState::On(Autologin { user: user.into(), session: session.into(), relogin })
+        AutologinState::On(Autologin {
+            user: user.into(),
+            session: session.into(),
+            relogin,
+        })
     }
 
     /// Applies the edits on top of the "disk".
@@ -642,13 +831,32 @@ mod tests {
             ("/etc/greetd/config.toml", "[default_session]\ncommand = \"tuigreet\"\n[initial_session]\nuser = \"frank\"\ncommand = \"sway\"\n"),
         ]);
         let (read, list) = io(&m);
-        assert_eq!(read_autologin("sddm", &read, &list), on("alice", "gamescope-session-steam", true));
-        assert_eq!(read_autologin("plasmalogin", &read, &list), AutologinState::Off);
-        assert_eq!(read_autologin("ddm", &read, &list), on("bob", "treeland", false));
+        assert_eq!(
+            read_autologin("sddm", &read, &list),
+            on("alice", "gamescope-session-steam", true)
+        );
+        assert_eq!(
+            read_autologin("plasmalogin", &read, &list),
+            AutologinState::Off
+        );
+        assert_eq!(
+            read_autologin("ddm", &read, &list),
+            on("bob", "treeland", false)
+        );
         assert_eq!(read_autologin("gdm", &read, &list), on("carol", "", false));
-        assert_eq!(read_autologin("gdm3", &read, &list), AutologinState::Off, "AutomaticLoginEnable=false");
-        assert_eq!(read_autologin("lightdm", &read, &list), on("eve", "xfce", false));
-        assert_eq!(read_autologin("greetd", &read, &list), on("frank", "", false));
+        assert_eq!(
+            read_autologin("gdm3", &read, &list),
+            AutologinState::Off,
+            "AutomaticLoginEnable=false"
+        );
+        assert_eq!(
+            read_autologin("lightdm", &read, &list),
+            on("eve", "xfce", false)
+        );
+        assert_eq!(
+            read_autologin("greetd", &read, &list),
+            on("frank", "", false)
+        );
         assert_eq!(read_autologin("ly", &read, &list), AutologinState::Unknown);
     }
 
@@ -666,46 +874,105 @@ mod tests {
     #[test]
     fn plasma_login_to_sddm_moves_user_session_and_relogin() {
         let m = fs(&[
-            ("/etc/plasmalogin.conf", "[Autologin]\nRelogin=true\nSession=plasma\nUser=alice\n"),
-            ("/usr/lib/sddm/sddm.conf.d/default.conf", "[Autologin]\nRelogin=false\nSession=\nUser=\n"),
+            (
+                "/etc/plasmalogin.conf",
+                "[Autologin]\nRelogin=true\nSession=plasma\nUser=alice\n",
+            ),
+            (
+                "/usr/lib/sddm/sddm.conf.d/default.conf",
+                "[Autologin]\nRelogin=false\nSession=\nUser=\n",
+            ),
             ("/etc/sddm.conf", "[Autologin]\nSession=plasmax11\n"),
-            ("/etc/sddm.conf.d/kde_settings.conf", "[Theme]\nCurrent=breeze\n"),
+            (
+                "/etc/sddm.conf.d/kde_settings.conf",
+                "[Theme]\nCurrent=breeze\n",
+            ),
         ]);
         let (read, list) = io(&m);
         let t = plan_transfer("plasmalogin", "sddm", &read, &list, &TargetFacts::default());
         assert!(!t.is_lost());
-        assert_eq!(t.notes, vec![Note::Moved { user: "alice".into() }]);
+        assert_eq!(
+            t.notes,
+            vec![Note::Moved {
+                user: "alice".into()
+            }]
+        );
         // The foreign Session= line in /etc/sddm.conf is rewritten in place, the rest goes into our own file.
-        let sddm_conf = t.edits.iter().find(|e| e.path == "/etc/sddm.conf").expect("sddm.conf");
+        let sddm_conf = t
+            .edits
+            .iter()
+            .find(|e| e.path == "/etc/sddm.conf")
+            .expect("sddm.conf");
         assert_eq!(sddm_conf.text, "[Autologin]\nSession=plasma.desktop\n");
-        let own = t.edits.iter().find(|e| e.path == "/etc/sddm.conf.d/zz-rexon-autologin.conf").expect("свой файл");
-        assert!(own.text.contains("User=alice") && own.text.contains("Relogin=true"), "{}", own.text);
-        assert!(t.edits.iter().all(|e| e.path.starts_with("/etc/")), "файлы пакета не правятся");
+        let own = t
+            .edits
+            .iter()
+            .find(|e| e.path == "/etc/sddm.conf.d/zz-rexon-autologin.conf")
+            .expect("свой файл");
+        assert!(
+            own.text.contains("User=alice") && own.text.contains("Relogin=true"),
+            "{}",
+            own.text
+        );
+        assert!(
+            t.edits.iter().all(|e| e.path.starts_with("/etc/")),
+            "файлы пакета не правятся"
+        );
         // The result is read the same way SDDM reads it.
         let after = apply(&m, &t);
         let (read2, list2) = io(&after);
-        assert_eq!(read_autologin("sddm", &read2, &list2), on("alice", "plasma", true));
+        assert_eq!(
+            read_autologin("sddm", &read2, &list2),
+            on("alice", "plasma", true)
+        );
         // A repeated plan: nothing to do.
-        assert!(plan_transfer("plasmalogin", "sddm", &read2, &list2, &TargetFacts::default()).is_nothing());
+        assert!(plan_transfer(
+            "plasmalogin",
+            "sddm",
+            &read2,
+            &list2,
+            &TargetFacts::default()
+        )
+        .is_nothing());
     }
 
     #[test]
     fn gdm_gets_custom_conf_and_honest_about_desktop() {
         let m = fs(&[
-            ("/etc/sddm.conf.d/kde_settings.conf", "[Autologin]\nSession=plasma\nUser=alice\n"),
-            ("/etc/gdm/custom.conf", "# GDM configuration storage\n\n[daemon]\n\n[security]\n"),
+            (
+                "/etc/sddm.conf.d/kde_settings.conf",
+                "[Autologin]\nSession=plasma\nUser=alice\n",
+            ),
+            (
+                "/etc/gdm/custom.conf",
+                "# GDM configuration storage\n\n[daemon]\n\n[security]\n",
+            ),
         ]);
         let (read, list) = io(&m);
         let t = plan_transfer("sddm", "gdm", &read, &list, &TargetFacts::default());
-        assert_eq!(t.notes, vec![Note::Moved { user: "alice".into() }, Note::GdmSession]);
+        assert_eq!(
+            t.notes,
+            vec![
+                Note::Moved {
+                    user: "alice".into()
+                },
+                Note::GdmSession
+            ]
+        );
         assert_eq!(t.edits.len(), 1);
         assert_eq!(t.edits[0].path, "/etc/gdm/custom.conf");
         let after = apply(&m, &t);
         let text = &after["/etc/gdm/custom.conf"];
-        assert!(text.starts_with("# GDM configuration storage\n"), "комментарий цел: {text}");
+        assert!(
+            text.starts_with("# GDM configuration storage\n"),
+            "комментарий цел: {text}"
+        );
         assert!(text.contains("[security]"));
         let (read2, list2) = io(&after);
-        assert_eq!(read_autologin("gdm", &read2, &list2), on("alice", "", false));
+        assert_eq!(
+            read_autologin("gdm", &read2, &list2),
+            on("alice", "", false)
+        );
         let note = transfer_note("GDM", &t).unwrap();
         assert!(note.contains("alice") && note.contains("GDM"), "{note}");
     }
@@ -713,66 +980,125 @@ mod tests {
     #[test]
     fn lightdm_gets_main_file_and_autologin_group() {
         let m = fs(&[
-            ("/etc/sddm.conf.d/kde_settings.conf", "[Autologin]\nRelogin=true\nSession=plasma\nUser=alice\n"),
-            ("/etc/lightdm/lightdm.conf", "[LightDM]\n[Seat:*]\n#autologin-user=\n[XDMCPServer]\n"),
+            (
+                "/etc/sddm.conf.d/kde_settings.conf",
+                "[Autologin]\nRelogin=true\nSession=plasma\nUser=alice\n",
+            ),
+            (
+                "/etc/lightdm/lightdm.conf",
+                "[LightDM]\n[Seat:*]\n#autologin-user=\n[XDMCPServer]\n",
+            ),
         ]);
         let (read, list) = io(&m);
         let pam = "auth        required    pam_env.so\nauth        [success=1 default=ignore]  pam_succeed_if.so user ingroup autologin\n";
-        let facts = TargetFacts { pam_autologin: Some(pam.into()), group_members: None, greeter_user: Some("lightdm".into()) };
+        let facts = TargetFacts {
+            pam_autologin: Some(pam.into()),
+            group_members: None,
+            greeter_user: Some("lightdm".into()),
+        };
         let t = plan_transfer("sddm", "lightdm", &read, &list, &facts);
-        assert_eq!(t.group, Some(("alice".into(), "autologin".into(), true)), "группы нет — создать");
+        assert_eq!(
+            t.group,
+            Some(("alice".into(), "autologin".into(), true)),
+            "группы нет — создать"
+        );
         assert!(t.notes.contains(&Note::ReloginLost));
-        assert!(t.notes.contains(&Note::Group { user: "alice".into(), group: "autologin".into() }));
+        assert!(t.notes.contains(&Note::Group {
+            user: "alice".into(),
+            group: "autologin".into()
+        }));
         let after = apply(&m, &t);
         let text = &after["/etc/lightdm/lightdm.conf"];
-        assert!(text.contains("#autologin-user=\n"), "закомментированная строка не тронута: {text}");
+        assert!(
+            text.contains("#autologin-user=\n"),
+            "закомментированная строка не тронута: {text}"
+        );
         let seat = text.find("[Seat:*]").unwrap();
         let xdmcp = text.find("[XDMCPServer]").unwrap();
         let user = text.find("autologin-user=alice").unwrap();
         assert!(seat < user && user < xdmcp, "ключ в своей группе: {text}");
         let (read2, list2) = io(&after);
-        assert_eq!(read_autologin("lightdm", &read2, &list2), on("alice", "plasma", false));
+        assert_eq!(
+            read_autologin("lightdm", &read2, &list2),
+            on("alice", "plasma", false)
+        );
         // Already in the group: the group is not touched.
-        let member = TargetFacts { group_members: Some(vec!["bob".into(), "alice".into()]), ..facts };
-        assert_eq!(plan_transfer("sddm", "lightdm", &read, &list, &member).group, None);
+        let member = TargetFacts {
+            group_members: Some(vec!["bob".into(), "alice".into()]),
+            ..facts
+        };
+        assert_eq!(
+            plan_transfer("sddm", "lightdm", &read, &list, &member).group,
+            None
+        );
     }
 
     #[test]
     fn ddm_gets_own_file_in_directory_without_relogin() {
-        let m = fs(&[("/etc/plasmalogin.conf", "[Autologin]\nRelogin=true\nSession=treeland-user.desktop\nUser=alice\n")]);
+        let m = fs(&[(
+            "/etc/plasmalogin.conf",
+            "[Autologin]\nRelogin=true\nSession=treeland-user.desktop\nUser=alice\n",
+        )]);
         let (read, list) = io(&m);
         let t = plan_transfer("plasmalogin", "ddm", &read, &list, &TargetFacts::default());
         assert_eq!(t.edits.len(), 1);
         assert_eq!(t.edits[0].path, "/etc/ddm.conf.d/zz-rexon-autologin.conf");
-        assert!(!t.edits[0].text.contains("Relogin"), "у DDM нет Relogin: {}", t.edits[0].text);
+        assert!(
+            !t.edits[0].text.contains("Relogin"),
+            "у DDM нет Relogin: {}",
+            t.edits[0].text
+        );
         assert!(t.notes.contains(&Note::ReloginLost));
         let after = apply(&m, &t);
         let (read2, list2) = io(&after);
-        assert_eq!(read_autologin("ddm", &read2, &list2), on("alice", "treeland-user", false));
+        assert_eq!(
+            read_autologin("ddm", &read2, &list2),
+            on("alice", "treeland-user", false)
+        );
     }
 
     #[test]
     fn without_session_last_selected_opens() {
-        let m = fs(&[("/etc/gdm/custom.conf", "[daemon]\nAutomaticLoginEnable=true\nAutomaticLogin=carol\n")]);
+        let m = fs(&[(
+            "/etc/gdm/custom.conf",
+            "[daemon]\nAutomaticLoginEnable=true\nAutomaticLogin=carol\n",
+        )]);
         let (read, list) = io(&m);
         let t = plan_transfer("gdm", "plasmalogin", &read, &list, &TargetFacts::default());
-        assert_eq!(t.notes, vec![Note::Moved { user: "carol".into() }, Note::LastSession]);
+        assert_eq!(
+            t.notes,
+            vec![
+                Note::Moved {
+                    user: "carol".into()
+                },
+                Note::LastSession
+            ]
+        );
         let after = apply(&m, &t);
         let (read2, list2) = io(&after);
-        assert_eq!(read_autologin("plasmalogin", &read2, &list2), on("carol", "", false));
+        assert_eq!(
+            read_autologin("plasmalogin", &read2, &list2),
+            on("carol", "", false)
+        );
     }
 
     #[test]
     fn no_autologin_before_new_one_disabled() {
         let m = fs(&[
             ("/etc/plasmalogin.conf", "[Autologin]\nSession=plasma\n"),
-            ("/etc/sddm.conf.d/kde_settings.conf", "[Autologin]\nSession=plasma\nUser=bob\n"),
+            (
+                "/etc/sddm.conf.d/kde_settings.conf",
+                "[Autologin]\nSession=plasma\nUser=bob\n",
+            ),
         ]);
         let (read, list) = io(&m);
         let t = plan_transfer("plasmalogin", "sddm", &read, &list, &TargetFacts::default());
         assert_eq!(t.notes, vec![Note::TurnedOff { user: "bob".into() }]);
         let after = apply(&m, &t);
-        assert_eq!(after["/etc/sddm.conf.d/kde_settings.conf"], "[Autologin]\nSession=plasma\nUser=\n");
+        assert_eq!(
+            after["/etc/sddm.conf.d/kde_settings.conf"],
+            "[Autologin]\nSession=plasma\nUser=\n"
+        );
         let (read2, list2) = io(&after);
         assert_eq!(read_autologin("sddm", &read2, &list2), AutologinState::Off);
         // Nowhere: nothing.
@@ -784,27 +1110,61 @@ mod tests {
     #[test]
     fn cannot_transfer_said_honestly() {
         let m = fs(&[
-            ("/etc/plasmalogin.conf", "[Autologin]\nSession=plasma\nUser=alice\n"),
+            (
+                "/etc/plasmalogin.conf",
+                "[Autologin]\nSession=plasma\nUser=alice\n",
+            ),
             // A package file read AFTER /etc by LightDM is the specific group of the place.
-            ("/usr/share/lightdm/lightdm.conf.d/99-x.conf", "[Seat:seat0]\nautologin-user=\n"),
+            (
+                "/usr/share/lightdm/lightdm.conf.d/99-x.conf",
+                "[Seat:seat0]\nautologin-user=\n",
+            ),
         ]);
         let (read, list) = io(&m);
-        let greetd = plan_transfer("plasmalogin", "greetd", &read, &list, &TargetFacts::default());
+        let greetd = plan_transfer(
+            "plasmalogin",
+            "greetd",
+            &read,
+            &list,
+            &TargetFacts::default(),
+        );
         assert!(greetd.is_lost() && greetd.edits.is_empty());
         assert!(transfer_note("greetd", &greetd).unwrap().contains("alice"));
         let unknown = plan_transfer("plasmalogin", "ly", &read, &list, &TargetFacts::default());
-        assert_eq!(unknown.notes, vec![Note::LostUnknown { user: "alice".into() }]);
-        let me = TargetFacts { greeter_user: Some("alice".into()), ..TargetFacts::default() };
+        assert_eq!(
+            unknown.notes,
+            vec![Note::LostUnknown {
+                user: "alice".into()
+            }]
+        );
+        let me = TargetFacts {
+            greeter_user: Some("alice".into()),
+            ..TargetFacts::default()
+        };
         assert!(plan_transfer("plasmalogin", "sddm", &read, &list, &me).is_lost());
         // [Seat:seat0] from the package directory overrides [Seat:*] of the main file.
-        let elsewhere = plan_transfer("plasmalogin", "lightdm", &read, &list, &TargetFacts::default());
-        assert_eq!(elsewhere.notes, vec![Note::LostElsewhere { user: "alice".into() }]);
+        let elsewhere = plan_transfer(
+            "plasmalogin",
+            "lightdm",
+            &read,
+            &list,
+            &TargetFacts::default(),
+        );
+        assert_eq!(
+            elsewhere.notes,
+            vec![Note::LostElsewhere {
+                user: "alice".into()
+            }]
+        );
         assert!(elsewhere.edits.is_empty(), "при «нельзя» ничего не пишется");
     }
 
     #[test]
     fn unknown_previous_changes_nothing() {
-        let m = fs(&[("/etc/sddm.conf.d/kde_settings.conf", "[Autologin]\nUser=bob\n")]);
+        let m = fs(&[(
+            "/etc/sddm.conf.d/kde_settings.conf",
+            "[Autologin]\nUser=bob\n",
+        )]);
         let (read, list) = io(&m);
         assert!(plan_transfer("ly", "sddm", &read, &list, &TargetFacts::default()).is_nothing());
     }
@@ -814,8 +1174,14 @@ mod tests {
         let arch = "#%PAM-1.0\nauth        required    pam_env.so\nauth        [success=1 default=ignore]  pam_succeed_if.so user ingroup autologin\nauth        required    pam_unix.so\n";
         assert_eq!(pam_autologin_group(arch).as_deref(), Some("autologin"));
         assert_eq!(pam_autologin_group("auth required pam_permit.so\n"), None);
-        assert_eq!(pam_autologin_group("# auth sufficient pam_succeed_if.so user ingroup x\n"), None);
-        assert_eq!(pam_autologin_group("account required pam_succeed_if.so user ingroup x\n"), None);
+        assert_eq!(
+            pam_autologin_group("# auth sufficient pam_succeed_if.so user ingroup x\n"),
+            None
+        );
+        assert_eq!(
+            pam_autologin_group("account required pam_succeed_if.so user ingroup x\n"),
+            None
+        );
     }
 
     #[test]
@@ -827,8 +1193,14 @@ mod tests {
         assert!(!some.contains(&"pipewire.socket") && some.len() == GREETER_AUDIO_UNITS.len() - 1);
         assert!(unit_masked(Some("/dev/null"), None));
         assert!(unit_masked(None, Some("")));
-        assert!(!unit_masked(Some("/usr/lib/systemd/user/pipewire.service"), Some("[Unit]\n")));
-        assert_eq!(greeter_user_unit_dir("/var/lib/sddm/"), "/var/lib/sddm/.config/systemd/user");
+        assert!(!unit_masked(
+            Some("/usr/lib/systemd/user/pipewire.service"),
+            Some("[Unit]\n")
+        ));
+        assert_eq!(
+            greeter_user_unit_dir("/var/lib/sddm/"),
+            "/var/lib/sddm/.config/systemd/user"
+        );
     }
 
     #[test]
@@ -837,9 +1209,17 @@ mod tests {
             if s.layout == Layout::Greetd {
                 continue;
             }
-            let own = if s.own.is_empty() { *s.files.last().unwrap() } else { s.own };
+            let own = if s.own.is_empty() {
+                *s.files.last().unwrap()
+            } else {
+                s.own
+            };
             assert!(own.starts_with("/etc/"), "{}: {own}", s.unit);
-            assert!(crate::system_plan::login_manager_spec(s.unit).is_some(), "{} нет в LOGIN_MANAGER_SPECS", s.unit);
+            assert!(
+                crate::system_plan::login_manager_spec(s.unit).is_some(),
+                "{} нет в LOGIN_MANAGER_SPECS",
+                s.unit
+            );
         }
     }
 }

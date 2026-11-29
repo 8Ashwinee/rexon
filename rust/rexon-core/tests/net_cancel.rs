@@ -83,8 +83,8 @@ fn client_still_there(sock: &mut TcpStream) -> bool {
     sock.set_read_timeout(Some(Duration::from_millis(200))).ok();
     let mut buf = [0u8; 1];
     match sock.read(&mut buf) {
-        Ok(0) => false,                                   // FIN — the client left
-        Ok(_) => true,                                    // sent something
+        Ok(0) => false,                                       // FIN — the client left
+        Ok(_) => true,                                        // sent something
         Err(e) => e.kind() == std::io::ErrorKind::WouldBlock, // silent, but alive
     }
 }
@@ -96,8 +96,14 @@ fn plain_request_passes_through_cancellable_transport() {
     let body = net
         .get(&format!("http://127.0.0.1:{port}/data"), UA, 25)
         .expect("тело ответа");
-    assert_eq!(body, b"\xd0\xba\xd0\xb0\xd1\x82\xd0\xb0\xd0\xbb\xd0\xbe\xd0\xb3");
-    assert_eq!(saw.recv_timeout(Duration::from_secs(5)), Ok(ServerSaw::Served));
+    assert_eq!(
+        body,
+        b"\xd0\xba\xd0\xb0\xd1\x82\xd0\xb0\xd0\xbb\xd0\xbe\xd0\xb3"
+    );
+    assert_eq!(
+        saw.recv_timeout(Duration::from_secs(5)),
+        Ok(ServerSaw::Served)
+    );
 }
 
 #[test]
@@ -197,9 +203,12 @@ fn token_cancels_only_own_transport() {
     let mut a = UreqNet::new();
     let mut b = UreqNet::new();
     a.cancel_token().cancel();
-    assert!(a.get(&format!("http://127.0.0.1:{port_a}/x"), UA, 25).is_err());
+    assert!(a
+        .get(&format!("http://127.0.0.1:{port_a}/x"), UA, 25)
+        .is_err());
     assert!(
-        b.get(&format!("http://127.0.0.1:{port_b}/x"), UA, 25).is_ok(),
+        b.get(&format!("http://127.0.0.1:{port_b}/x"), UA, 25)
+            .is_ok(),
         "отмена одного запроса не должна задевать соседний"
     );
 }

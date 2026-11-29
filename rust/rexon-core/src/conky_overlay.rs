@@ -325,7 +325,11 @@ fn tokenize(s: &str) -> Vec<Tok> {
             }
             while i < b.len() {
                 let d = b[i];
-                let exp = if hex { matches!(d, b'p' | b'P') } else { matches!(d, b'e' | b'E') };
+                let exp = if hex {
+                    matches!(d, b'p' | b'P')
+                } else {
+                    matches!(d, b'e' | b'E')
+                };
                 if exp && matches!(b.get(i + 1), Some(b'+' | b'-')) {
                     i += 2;
                 } else if d.is_ascii_alphanumeric() || d == b'.' {
@@ -527,9 +531,21 @@ pub fn syntax(text: &str) -> Syntax {
 /// 1.9 fields of the "width height" kind — one 1.10 field per number.
 const SPLIT_FIELDS: &[(&str, &str, &str)] = &[
     ("minimum_size", "minimum_width", "minimum_height"),
-    ("default_bar_size", "default_bar_width", "default_bar_height"),
-    ("default_graph_size", "default_graph_width", "default_graph_height"),
-    ("default_gauge_size", "default_gauge_width", "default_gauge_height"),
+    (
+        "default_bar_size",
+        "default_bar_width",
+        "default_bar_height",
+    ),
+    (
+        "default_graph_size",
+        "default_graph_width",
+        "default_graph_height",
+    ),
+    (
+        "default_gauge_size",
+        "default_gauge_width",
+        "default_gauge_height",
+    ),
 ];
 
 /// A color field: the value is a string, even if it consists only of digits (`000000`).
@@ -565,11 +581,16 @@ fn value_19(name: &str, raw: &str) -> String {
         "no" | "false" => return "false".into(),
         _ => {}
     }
-    let numeric = v.parse::<f64>().is_ok() && v.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+'));
+    let numeric = v.parse::<f64>().is_ok()
+        && v.chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+'));
     if numeric && !is_colour_field(name) {
         return v.trim_start_matches('+').to_string();
     }
-    let unquoted = v.strip_prefix('"').and_then(|r| r.strip_suffix('"')).unwrap_or(v);
+    let unquoted = v
+        .strip_prefix('"')
+        .and_then(|r| r.strip_suffix('"'))
+        .unwrap_or(v);
     lua_str(unquoted)
 }
 
@@ -624,7 +645,8 @@ pub fn convert_19(text: &str) -> String {
         body.push_str(raw);
     }
     let body = body.strip_suffix('\n').unwrap_or(&body);
-    let mut out = String::from("-- Rexon: a copy of a Conky 1.9 file translated to the 1.10 syntax.\n");
+    let mut out =
+        String::from("-- Rexon: a copy of a Conky 1.9 file translated to the 1.10 syntax.\n");
     out.push_str("conky.config = {\n");
     for f in fields {
         out.push_str(&f);
@@ -667,12 +689,22 @@ pub fn parse_colour(v: &str) -> Option<(String, Option<u8>)> {
     if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
-    let dup = |s: &str| s.chars().flat_map(|c| [c, c]).collect::<String>().to_ascii_uppercase();
+    let dup = |s: &str| {
+        s.chars()
+            .flat_map(|c| [c, c])
+            .collect::<String>()
+            .to_ascii_uppercase()
+    };
     match hex.len() {
         3 => Some((dup(hex), None)),
-        4 if v.starts_with('#') => Some((dup(&hex[1..]), u8::from_str_radix(&dup(&hex[..1]), 16).ok())),
+        4 if v.starts_with('#') => {
+            Some((dup(&hex[1..]), u8::from_str_radix(&dup(&hex[..1]), 16).ok()))
+        }
         6 => Some((hex.to_ascii_uppercase(), None)),
-        8 if v.starts_with('#') => Some((hex[2..].to_ascii_uppercase(), u8::from_str_radix(&hex[..2], 16).ok())),
+        8 if v.starts_with('#') => Some((
+            hex[2..].to_ascii_uppercase(),
+            u8::from_str_radix(&hex[..2], 16).ok(),
+        )),
         _ => None,
     }
 }
@@ -703,14 +735,35 @@ pub struct Current {
     pub window_preset: bool,
 }
 
-fn field<T: Clone>(own: Option<T>, author: Option<&Value>, read: impl Fn(&Value) -> Option<T>, default: T) -> Field<T> {
+fn field<T: Clone>(
+    own: Option<T>,
+    author: Option<&Value>,
+    read: impl Fn(&Value) -> Option<T>,
+    default: T,
+) -> Field<T> {
     if let Some(v) = own {
-        return Field { value: v, changed: true, locked: false };
+        return Field {
+            value: v,
+            changed: true,
+            locked: false,
+        };
     }
     match author {
-        Some(Value::Expr) => Field { value: default, changed: false, locked: true },
-        Some(v) => Field { value: read(v).unwrap_or(default), changed: false, locked: false },
-        None => Field { value: default, changed: false, locked: false },
+        Some(Value::Expr) => Field {
+            value: default,
+            changed: false,
+            locked: true,
+        },
+        Some(v) => Field {
+            value: read(v).unwrap_or(default),
+            changed: false,
+            locked: false,
+        },
+        None => Field {
+            value: default,
+            changed: false,
+            locked: false,
+        },
     }
 }
 
@@ -721,7 +774,10 @@ fn author_background(cfg: &BTreeMap<String, Value>) -> (bool, u8, String) {
         .or_else(|| cfg.get("own_window_color"))
         .and_then(Value::as_str)
         .and_then(parse_colour);
-    let hex = colour.as_ref().map(|(c, _)| c.clone()).unwrap_or_else(|| "000000".into());
+    let hex = colour
+        .as_ref()
+        .map(|(c, _)| c.clone())
+        .unwrap_or_else(|| "000000".into());
     if cfg.get("own_window_transparent").and_then(Value::as_bool) == Some(true) {
         return (true, 0, hex);
     }
@@ -748,9 +804,14 @@ fn alpha_of(percent: u8) -> u8 {
 /// How the widget looks now: the person's choice on top of the author's file.
 pub fn current(cfg: &BTreeMap<String, Value>, ov: &Overrides) -> Current {
     let (none, opacity, colour) = author_background(cfg);
-    let bg_locked = ["own_window_transparent", "own_window_argb_value", "own_window_colour", "own_window_color"]
-        .iter()
-        .any(|k| cfg.get(*k) == Some(&Value::Expr));
+    let bg_locked = [
+        "own_window_transparent",
+        "own_window_argb_value",
+        "own_window_colour",
+        "own_window_color",
+    ]
+    .iter()
+    .any(|k| cfg.get(*k) == Some(&Value::Expr));
     Current {
         alignment: field(
             ov.alignment.clone(),
@@ -760,8 +821,18 @@ pub fn current(cfg: &BTreeMap<String, Value>, ov: &Overrides) -> Current {
             // in the bottom left corner with gaps of 5 and 60).
             crate::conky_layout::DEFAULT_ALIGNMENT.to_string(),
         ),
-        gap_x: field(ov.gap_x, cfg.get("gap_x"), Value::as_i64, crate::conky_layout::DEFAULT_GAP_X),
-        gap_y: field(ov.gap_y, cfg.get("gap_y"), Value::as_i64, crate::conky_layout::DEFAULT_GAP_Y),
+        gap_x: field(
+            ov.gap_x,
+            cfg.get("gap_x"),
+            Value::as_i64,
+            crate::conky_layout::DEFAULT_GAP_X,
+        ),
+        gap_y: field(
+            ov.gap_y,
+            cfg.get("gap_y"),
+            Value::as_i64,
+            crate::conky_layout::DEFAULT_GAP_Y,
+        ),
         min_width: field(ov.min_width, cfg.get("minimum_width"), Value::as_i64, 0),
         min_height: field(ov.min_height, cfg.get("minimum_height"), Value::as_i64, 0),
         bg_none: Field {
@@ -779,8 +850,18 @@ pub fn current(cfg: &BTreeMap<String, Value>, ov: &Overrides) -> Current {
             changed: ov.bg_colour.is_some(),
             locked: bg_locked && ov.bg_colour.is_none(),
         },
-        update_interval: field(ov.update_interval, cfg.get("update_interval"), Value::as_f64, 1.0),
-        xinerama_head: field(ov.xinerama_head.map(i64::from), cfg.get("xinerama_head"), Value::as_i64, -1),
+        update_interval: field(
+            ov.update_interval,
+            cfg.get("update_interval"),
+            Value::as_f64,
+            1.0,
+        ),
+        xinerama_head: field(
+            ov.xinerama_head.map(i64::from),
+            cfg.get("xinerama_head"),
+            Value::as_i64,
+            -1,
+        ),
         window_preset: ov.window_preset == Some(true),
     }
 }
@@ -798,7 +879,9 @@ pub fn lua_str(s: &str) -> String {
             '"' => out.push_str("\\\""),
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
-            c if (c as u32) < 0x20 || c as u32 == 0x7f => out.push_str(&format!("\\{:03}", c as u32)),
+            c if (c as u32) < 0x20 || c as u32 == 0x7f => {
+                out.push_str(&format!("\\{:03}", c as u32))
+            }
             c => out.push(c),
         }
     }
@@ -818,7 +901,11 @@ fn lua_num(n: f64) -> String {
 /// (`conky 1.25.2-pre-6caddca3 compiled …`).
 pub fn parse_version(out: &str) -> Option<(u32, u32)> {
     let first = out.lines().find(|l| l.trim_start().starts_with("conky "))?;
-    let ver = first.trim_start().strip_prefix("conky ")?.split_whitespace().next()?;
+    let ver = first
+        .trim_start()
+        .strip_prefix("conky ")?
+        .split_whitespace()
+        .next()?;
     let mut it = ver.split(|c: char| !c.is_ascii_digit());
     Some((it.next()?.parse().ok()?, it.next()?.parse().ok()?))
 }
@@ -877,26 +964,44 @@ pub struct WindowPreset {
 /// explanation says the same, `categories::group_note`).
 pub fn wayland_without_layers(de_id: &str) -> bool {
     use crate::de_customization::De;
-    matches!(crate::de_customization::de_from_id(de_id), Some(De::Gnome | De::Cinnamon | De::Pantheon))
+    matches!(
+        crate::de_customization::de_from_id(de_id),
+        Some(De::Gnome | De::Cinnamon | De::Pantheon)
+    )
 }
 
 /// The widget window for the desktop `de_id` and the session. `None` — there is no suitable
 /// window (Wayland without layers).
-pub fn window_preset(de_id: &str, wayland: bool, version: Option<(u32, u32)>) -> Option<WindowPreset> {
-    let normal = WindowPreset { own_window_type: "normal", hints: Some(DESKTOP_HINTS), namespace: None };
+pub fn window_preset(
+    de_id: &str,
+    wayland: bool,
+    version: Option<(u32, u32)>,
+) -> Option<WindowPreset> {
+    let normal = WindowPreset {
+        own_window_type: "normal",
+        hints: Some(DESKTOP_HINTS),
+        namespace: None,
+    };
     if !wayland {
         return Some(normal);
     }
     if wayland_without_layers(de_id) {
         return None;
     }
-    let desktop = WindowPreset { own_window_type: "desktop", hints: None, namespace: None };
+    let desktop = WindowPreset {
+        own_window_type: "desktop",
+        hints: None,
+        namespace: None,
+    };
     // A layer by hints for a normal window and a namespace — since conky 1.25.
     if !version.is_some_and(|v| v >= (1, 25)) {
         return Some(desktop);
     }
     Some(match de_id {
-        "kde" => WindowPreset { namespace: Some("desktop"), ..normal },
+        "kde" => WindowPreset {
+            namespace: Some("desktop"),
+            ..normal
+        },
         "niri" => normal,
         _ => desktop,
     })
@@ -931,11 +1036,19 @@ pub fn preset_note(de_id: &str, wayland: bool) -> Option<String> {
 /// The conky version `(major, minor, patch)` from the `conky -v` output.
 pub fn parse_version_full(out: &str) -> Option<(u32, u32, u32)> {
     let first = out.lines().find(|l| l.trim_start().starts_with("conky "))?;
-    let ver = first.trim_start().strip_prefix("conky ")?.split_whitespace().next()?;
+    let ver = first
+        .trim_start()
+        .strip_prefix("conky ")?
+        .split_whitespace()
+        .next()?;
     let mut it = ver.split(|c: char| !c.is_ascii_digit());
     let major = it.next()?.parse().ok()?;
     let minor = it.next()?.parse().ok()?;
-    Some((major, minor, it.next().and_then(|p| p.parse().ok()).unwrap_or(0)))
+    Some((
+        major,
+        minor,
+        it.next().and_then(|p| p.parse().ok()).unwrap_or(0),
+    ))
 }
 
 /// A conky release whose Wayland output crashes at startup.
@@ -945,8 +1058,18 @@ pub fn wayland_output_aborts(v: (u32, u32, u32)) -> bool {
 
 /// Whether conky goes through XWayland in this session (the X11 output). `display` —
 /// XWayland exists (`DISPLAY` is set); `needs_x11` — the widget draws through X11.
-pub fn via_xwayland(de_id: &str, wayland: bool, display: bool, version: Option<(u32, u32, u32)>, needs_x11: bool) -> bool {
-    wayland && display && (needs_x11 || wayland_without_layers(de_id) || version.is_some_and(wayland_output_aborts))
+pub fn via_xwayland(
+    de_id: &str,
+    wayland: bool,
+    display: bool,
+    version: Option<(u32, u32, u32)>,
+    needs_x11: bool,
+) -> bool {
+    wayland
+        && display
+        && (needs_x11
+            || wayland_without_layers(de_id)
+            || version.is_some_and(wayland_output_aborts))
 }
 
 /// Whether the session has an X server (`DISPLAY`; in a Wayland session — XWayland).
@@ -961,7 +1084,13 @@ pub fn live_via_xwayland(io: &dyn LookIo, ctx: &Ctx, needs_x11: bool) -> bool {
         return false;
     }
     let version = io.run(&["conky".to_string(), "-v".to_string()]).1;
-    via_xwayland(&ctx.de, ctx.wayland, true, parse_version_full(&version), needs_x11)
+    via_xwayland(
+        &ctx.de,
+        ctx.wayland,
+        true,
+        parse_version_full(&version),
+        needs_x11,
+    )
 }
 
 /// The session through conky's eyes: if it goes through XWayland, then for the layout, screens
@@ -978,7 +1107,9 @@ pub fn conky_ctx(io: &dyn LookIo, ctx: &Ctx) -> Ctx {
 /// (and its subfolders down to the second level) calls `cairo_xlib_*`.
 pub fn widget_needs_x11(conf: &str) -> bool {
     fn walk(dir: &std::path::Path, depth: usize, budget: &mut usize) -> bool {
-        let Ok(entries) = std::fs::read_dir(dir) else { return false };
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return false;
+        };
         for e in entries.flatten() {
             if *budget == 0 {
                 return false;
@@ -992,7 +1123,10 @@ pub fn widget_needs_x11(conf: &str) -> bool {
                 }
             } else if ft.is_file() && path.extension().is_some_and(|x| x == "lua") {
                 let small = e.metadata().is_ok_and(|m| m.len() < (1 << 20));
-                if small && std::fs::read_to_string(&path).is_ok_and(|t| t.contains("cairo_xlib_surface_create")) {
+                if small
+                    && std::fs::read_to_string(&path)
+                        .is_ok_and(|t| t.contains("cairo_xlib_surface_create"))
+                {
                     return true;
                 }
             }
@@ -1026,8 +1160,14 @@ pub fn xwayland_shell(needs_x11: bool, xwayland_conf: Option<&str>) -> String {
     let desks = if needs_x11 {
         "x=1; ".to_string()
     } else {
-        let cases: Vec<String> = XWAYLAND_DESKTOP_NAMES.iter().map(|n| format!("*:{n}:*")).collect();
-        format!("x=; case \":$XDG_CURRENT_DESKTOP:\" in {}) x=1;; esac; ", cases.join("|"))
+        let cases: Vec<String> = XWAYLAND_DESKTOP_NAMES
+            .iter()
+            .map(|n| format!("*:{n}:*"))
+            .collect();
+        format!(
+            "x=; case \":$XDG_CURRENT_DESKTOP:\" in {}) x=1;; esac; ",
+            cases.join("|")
+        )
     };
     let launch = match xwayland_conf {
         Some(f) => {
@@ -1076,8 +1216,16 @@ pub fn xwayland_path(p: &Paths) -> String {
 
 /// The text of the XWayland launch file: the person's choice `ov` and an "on the
 /// desktop" window per Rexon's advice.
-pub fn render_xwayland(source: &str, cfg: &BTreeMap<String, Value>, ov: &Overrides, env: &Env) -> String {
-    let ov = Overrides { window_preset: Some(true), ..ov.clone() };
+pub fn render_xwayland(
+    source: &str,
+    cfg: &BTreeMap<String, Value>,
+    ov: &Overrides,
+    env: &Env,
+) -> String {
+    let ov = Overrides {
+        window_preset: Some(true),
+        ..ov.clone()
+    };
     render(source, cfg, &ov, env)
 }
 
@@ -1089,14 +1237,29 @@ pub fn write_xwayland(io: &dyn LookIo, p: &Paths, conf: &str, env: &Env) -> Opti
 
 /// [`write_xwayland`] with the person's choice `ov` (just saved —
 /// without rereading it from disk).
-fn write_xwayland_with(io: &dyn LookIo, p: &Paths, conf: &str, ov: &Overrides, env: &Env) -> Option<String> {
+fn write_xwayland_with(
+    io: &dyn LookIo,
+    p: &Paths,
+    conf: &str,
+    ov: &Overrides,
+    env: &Env,
+) -> Option<String> {
     let (source, cfg) = source_of(io, conf, p)?;
     let path = xwayland_path(p);
-    io.write(&path, &render_xwayland(&source, &cfg, ov, env)).then_some(path)
+    io.write(&path, &render_xwayland(&source, &cfg, ov, env))
+        .then_some(path)
 }
 
-fn preset_lines(p: &WindowPreset, version: Option<(u32, u32)>, indent: &str, out: &mut Vec<String>) {
-    out.push(format!("{indent}c.own_window_type = {}", lua_str(p.own_window_type)));
+fn preset_lines(
+    p: &WindowPreset,
+    version: Option<(u32, u32)>,
+    indent: &str,
+    out: &mut Vec<String>,
+) {
+    out.push(format!(
+        "{indent}c.own_window_type = {}",
+        lua_str(p.own_window_type)
+    ));
     match p.hints {
         Some(h) => out.push(format!("{indent}c.own_window_hints = {}", lua_str(h))),
         None => out.push(format!("{indent}c.own_window_hints = nil")),
@@ -1133,10 +1296,19 @@ fn window_lines(env: &Env, out: &mut Vec<String>) {
 }
 
 /// Lua lines for the background.
-fn background_lines(cfg: &BTreeMap<String, Value>, ov: &Overrides, env: &Env, out: &mut Vec<String>) {
+fn background_lines(
+    cfg: &BTreeMap<String, Value>,
+    ov: &Overrides,
+    env: &Env,
+    out: &mut Vec<String>,
+) {
     let (author_none, author_opacity, author_colour) = author_background(cfg);
     let none = ov.bg_none.unwrap_or(author_none && ov.bg_opacity.is_none());
-    let opacity = if none { 0 } else { ov.bg_opacity.unwrap_or(author_opacity) };
+    let opacity = if none {
+        0
+    } else {
+        ov.bg_opacity.unwrap_or(author_opacity)
+    };
     let colour = ov.bg_colour.clone().unwrap_or(author_colour);
     let alpha = alpha_of(opacity);
     out.push("c.own_window = true".into());
@@ -1149,7 +1321,10 @@ fn background_lines(cfg: &BTreeMap<String, Value>, ov: &Overrides, env: &Env, ou
         out.push("c.own_window_transparent = nil".into());
         out.push("c.own_window_argb_value = nil".into());
         out.push("c.own_window_colour = nil".into());
-        out.push(format!("c.own_window_color = {}", lua_str(&format!("#{alpha:02X}{colour}"))));
+        out.push(format!(
+            "c.own_window_color = {}",
+            lua_str(&format!("#{alpha:02X}{colour}"))
+        ));
     } else {
         out.push(format!("c.own_window_transparent = {}", alpha == 0));
         out.push("c.own_window_argb_visual = true".into());
@@ -1195,7 +1370,9 @@ pub fn render(source: &str, cfg: &BTreeMap<String, Value>, ov: &Overrides, env: 
     lines.retain(|l| l != "c.own_window = true" || !std::mem::replace(&mut seen_own_window, true));
     let mut out = String::new();
     out.push_str("-- Rexon: the widget's settings on top of the author's file.\n");
-    out.push_str("-- The author's file stays untouched; Rexon rewrites this file on every change.\n");
+    out.push_str(
+        "-- The author's file stays untouched; Rexon rewrites this file on every change.\n",
+    );
     out.push_str(&format!("dofile({})\n", lua_str(source)));
     out.push_str("conky.config = conky.config or {}\n");
     out.push_str("local c = conky.config\n");
@@ -1234,23 +1411,45 @@ pub struct Monitor {
 pub fn parse_monitors(out: &str) -> Vec<Monitor> {
     let mut list = Vec::new();
     for line in out.lines() {
-        let Some((idx, rest)) = line.trim().split_once(':') else { continue };
-        let Ok(index) = idx.trim().parse::<u32>() else { continue };
+        let Some((idx, rest)) = line.trim().split_once(':') else {
+            continue;
+        };
+        let Ok(index) = idx.trim().parse::<u32>() else {
+            continue;
+        };
         let mut parts = rest.split_whitespace();
-        let (Some(flags_name), Some(geom)) = (parts.next(), parts.next()) else { continue };
+        let (Some(flags_name), Some(geom)) = (parts.next(), parts.next()) else {
+            continue;
+        };
         let primary = flags_name.trim_start_matches('+').starts_with('*');
         let name = flags_name.trim_start_matches(['+', '*']).to_string();
         // 1920/344x1080/193+0+0
-        let Some((w, rest)) = geom.split_once('/') else { continue };
-        let Some((_, rest)) = rest.split_once('x') else { continue };
-        let Some((h, rest)) = rest.split_once('/') else { continue };
+        let Some((w, rest)) = geom.split_once('/') else {
+            continue;
+        };
+        let Some((_, rest)) = rest.split_once('x') else {
+            continue;
+        };
+        let Some((h, rest)) = rest.split_once('/') else {
+            continue;
+        };
         let pos: String = rest.chars().skip_while(|c| c.is_ascii_digit()).collect();
         // Position — `+X+Y`, a negative one — `+-200`.
         let nums: Vec<&str> = pos.split('+').filter(|p| !p.is_empty()).collect();
-        let (Ok(width), Ok(height)) = (w.parse(), h.parse()) else { continue };
+        let (Ok(width), Ok(height)) = (w.parse(), h.parse()) else {
+            continue;
+        };
         let x = nums.first().and_then(|n| n.parse().ok()).unwrap_or(0);
         let y = nums.get(1).and_then(|n| n.parse().ok()).unwrap_or(0);
-        list.push(Monitor { index, name, width, height, x, y, primary });
+        list.push(Monitor {
+            index,
+            name,
+            width,
+            height,
+            x,
+            y,
+            primary,
+        });
     }
     list
 }
@@ -1262,7 +1461,11 @@ pub fn monitors(io: &dyn LookIo, wayland: bool) -> Vec<Monitor> {
         return Vec::new();
     }
     let (ok, out) = io.run(&["xrandr".to_string(), "--listmonitors".to_string()]);
-    if ok { parse_monitors(&out) } else { Vec::new() }
+    if ok {
+        parse_monitors(&out)
+    } else {
+        Vec::new()
+    }
 }
 
 /// Why there is no screen choice; `None` — there is one.
@@ -1322,7 +1525,10 @@ fn var_heads(text: &str) -> Vec<(String, String)> {
             }
             let head = &text[start..j];
             let trimmed = head.trim_start();
-            let name: String = trimmed.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            let name: String = trimmed
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
             let args = trimmed[name.len()..].to_string();
             out.push((name, args));
             i = start;
@@ -1341,7 +1547,11 @@ pub fn clock_style(text: &str) -> Option<bool> {
         if !TIME_VARS.contains(&name.as_str()) {
             continue;
         }
-        let codes: Vec<char> = args.split('%').skip(1).filter_map(|p| p.chars().next()).collect();
+        let codes: Vec<char> = args
+            .split('%')
+            .skip(1)
+            .filter_map(|p| p.chars().next())
+            .collect();
         if codes.iter().any(|c| matches!(c, 'H' | 'k' | 'R' | 'T')) {
             return Some(true);
         }
@@ -1385,10 +1595,15 @@ pub fn interfaces(io: &dyn LookIo) -> Vec<Iface> {
         .into_iter()
         .filter(|n| n != "lo")
         .map(|name| {
-            let uevent = io.read(&format!("/sys/class/net/{name}/uevent")).unwrap_or_default();
+            let uevent = io
+                .read(&format!("/sys/class/net/{name}/uevent"))
+                .unwrap_or_default();
             let kind = if uevent.lines().any(|l| l.trim() == "DEVTYPE=wlan") {
                 "wifi"
-            } else if io.read(&format!("/sys/class/net/{name}/device/uevent")).is_some() {
+            } else if io
+                .read(&format!("/sys/class/net/{name}/device/uevent"))
+                .is_some()
+            {
                 "ethernet"
             } else {
                 "virtual"
@@ -1413,15 +1628,27 @@ end
 
 fn text_lines(ov: &Overrides, out: &mut Vec<String>) {
     let clock = ov.clock_24h;
-    let nets: Vec<(&String, &String)> = ov.net_ifaces.iter().filter(|(a, b)| a != b && !b.is_empty()).collect();
+    let nets: Vec<(&String, &String)> = ov
+        .net_ifaces
+        .iter()
+        .filter(|(a, b)| a != b && !b.is_empty())
+        .collect();
     if clock.is_none() && nets.is_empty() {
         return;
     }
     out.push("if type(conky.text) == \"string\" then".into());
     out.extend(LUA_EACH_VAR.lines().map(|l| format!("    {l}")));
     if !nets.is_empty() {
-        let map = nets.iter().map(|(a, b)| format!("[{}] = {}", lua_str(a), lua_str(b))).collect::<Vec<_>>().join(", ");
-        let vars = NET_VARS.iter().map(|v| format!("{v} = true")).collect::<Vec<_>>().join(", ");
+        let map = nets
+            .iter()
+            .map(|(a, b)| format!("[{}] = {}", lua_str(a), lua_str(b)))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let vars = NET_VARS
+            .iter()
+            .map(|v| format!("{v} = true"))
+            .collect::<Vec<_>>()
+            .join(", ");
         out.push(format!("    local rexon_net = {{ {map} }}"));
         out.push(format!("    local rexon_net_vars = {{ {vars} }}"));
         out.push("    conky.text = rexon_each(conky.text, function(h)".into());
@@ -1454,7 +1681,9 @@ fn text_lines(ov: &Overrides, out: &mut Vec<String>) {
 
 /// The person's choice for the file `conf`; none — empty.
 pub fn load(io: &dyn LookIo, p: &Paths) -> Overrides {
-    io.read(&p.settings).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    io.read(&p.settings)
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
 }
 
 /// What the overlay executes and the author's fields: `(file for dofile, fields)`.
@@ -1462,20 +1691,31 @@ pub fn load(io: &dyn LookIo, p: &Paths) -> Overrides {
 ///
 /// A 1.9 file is converted into a copy ([`convert_19`]) on every call — the author's file
 /// might have been updated.
-pub fn source_of(io: &dyn LookIo, conf: &str, p: &Paths) -> Option<(String, BTreeMap<String, Value>)> {
+pub fn source_of(
+    io: &dyn LookIo,
+    conf: &str,
+    p: &Paths,
+) -> Option<(String, BTreeMap<String, Value>)> {
     let text = io.read(conf)?;
     match syntax(&text) {
         Syntax::V110 => Some((conf.to_string(), parse_config(&text)?)),
         Syntax::V19 => {
             let converted = convert_19(&text);
             let cfg = parse_config(&converted)?;
-            io.write(&p.converted, &converted).then(|| (p.converted.clone(), cfg))
+            io.write(&p.converted, &converted)
+                .then(|| (p.converted.clone(), cfg))
         }
     }
 }
 
 /// Write the choice and the overlay (an empty choice — remove both). `Err` — the reason.
-pub fn save(io: &dyn LookIo, p: &Paths, conf: &str, ov: &Overrides, env: &Env) -> Result<(), String> {
+pub fn save(
+    io: &dyn LookIo,
+    p: &Paths,
+    conf: &str,
+    ov: &Overrides,
+    env: &Env,
+) -> Result<(), String> {
     let saved = save_overlay(io, p, conf, ov, env);
     // The XWayland launch file follows the choice: a conky started with it
     // rereads it itself, autostart at login takes the new one.
@@ -1485,13 +1725,21 @@ pub fn save(io: &dyn LookIo, p: &Paths, conf: &str, ov: &Overrides, env: &Env) -
     saved
 }
 
-fn save_overlay(io: &dyn LookIo, p: &Paths, conf: &str, ov: &Overrides, env: &Env) -> Result<(), String> {
+fn save_overlay(
+    io: &dyn LookIo,
+    p: &Paths,
+    conf: &str,
+    ov: &Overrides,
+    env: &Env,
+) -> Result<(), String> {
     if ov.is_empty() {
         remove(p);
         return Ok(());
     }
     let Some((source, cfg)) = source_of(io, conf, p) else {
-        return Err(tr("Rexon can't read this widget's settings file, so it can't change them."));
+        return Err(tr(
+            "Rexon can't read this widget's settings file, so it can't change them.",
+        ));
     };
     let json = serde_json::to_string_pretty(ov).unwrap_or_default();
     if !io.write(&p.settings, &json) || !io.write(&p.overlay, &render(&source, &cfg, ov, env)) {
@@ -1512,10 +1760,14 @@ pub fn remove(p: &Paths) {
 pub fn forget_under(ctx: &Ctx, dir: &str) {
     let base = overlay_dir(ctx, std::env::var("XDG_STATE_HOME").ok().as_deref());
     let prefix = format!("{}/", dir.trim_end_matches('/'));
-    let Ok(rd) = std::fs::read_dir(&base) else { return };
+    let Ok(rd) = std::fs::read_dir(&base) else {
+        return;
+    };
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
-        let k = [OVERLAY_SUFFIX, SETTINGS_SUFFIX, CONVERTED_SUFFIX].iter().find_map(|s| name.strip_suffix(s));
+        let k = [OVERLAY_SUFFIX, SETTINGS_SUFFIX, CONVERTED_SUFFIX]
+            .iter()
+            .find_map(|s| name.strip_suffix(s));
         if k.is_some_and(|k| conf_of_key(k).starts_with(&prefix)) {
             let _ = std::fs::remove_file(e.path());
         }
@@ -1530,7 +1782,10 @@ pub fn launch_conf(io: &dyn LookIo, ctx: &Ctx, p: &Paths, conf: &str) -> String 
     if ov.is_empty() {
         return conf.to_string();
     }
-    let env = Env { version: conky_version(io), de: ctx.de.clone() };
+    let env = Env {
+        version: conky_version(io),
+        de: ctx.de.clone(),
+    };
     match save(io, p, conf, &ov, &env) {
         Ok(()) => p.overlay.clone(),
         Err(_) => conf.to_string(),
@@ -1544,8 +1799,12 @@ pub fn processes_of(io: &dyn LookIo, conf: &str) -> Vec<(String, bool)> {
         if !pid.chars().all(|c| c.is_ascii_digit()) {
             continue;
         }
-        let Some(cmd) = io.read(&format!("/proc/{pid}/cmdline")) else { continue };
-        let Some(launch) = crate::de_apply::conky_launch_of_cmdline(&cmd) else { continue };
+        let Some(cmd) = io.read(&format!("/proc/{pid}/cmdline")) else {
+            continue;
+        };
+        let Some(launch) = crate::de_apply::conky_launch_of_cmdline(&cmd) else {
+            continue;
+        };
         match original_of_launch(&launch) {
             Some(orig) if orig == conf => out.push((pid, true)),
             None if launch == conf => out.push((pid, false)),
@@ -1557,13 +1816,22 @@ pub fn processes_of(io: &dyn LookIo, conf: &str) -> Vec<(String, bool)> {
 
 /// Restart the processes `pids` of the file `conf`: stop them, wait for them to exit
 /// (otherwise a new launch would take the old process for its own) and start.
-fn restart(io: &dyn LookIo, ctx: &Ctx, title: &str, conf: &str, pids: Vec<String>) -> (bool, String) {
+fn restart(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    title: &str,
+    conf: &str,
+    pids: Vec<String>,
+) -> (bool, String) {
     let (ok, msg) = crate::conky_procs::stop_pids(io, title, pids.clone());
     if !ok {
         return (false, msg);
     }
     for _ in 0..30 {
-        if pids.iter().all(|p| io.read(&format!("/proc/{p}/cmdline")).is_none_or(|c| c.is_empty())) {
+        if pids.iter().all(|p| {
+            io.read(&format!("/proc/{p}/cmdline"))
+                .is_none_or(|c| c.is_empty())
+        }) {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
@@ -1575,16 +1843,28 @@ fn restart(io: &dyn LookIo, ctx: &Ctx, title: &str, conf: &str, pids: Vec<String
 /// or without): after "Reset" login must not call the deleted overlay, and
 /// after the first edit it must call it. The record's delay and environment
 /// are kept, the compositor lines are rewritten together with it.
-pub fn refresh_autostart(io: &dyn LookIo, ctx: &Ctx, p: &Paths, title: &str, conf: &str, use_overlay: bool) {
+pub fn refresh_autostart(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    p: &Paths,
+    title: &str,
+    conf: &str,
+    use_overlay: bool,
+) {
     let dir = ctx.config("autostart");
     let quoted = crate::installer::desktop_exec_arg(conf);
     let quoted_overlay = crate::installer::desktop_exec_arg(&p.overlay);
     let env = crate::conky_autostart::session_env(ctx);
     for name in io.list_dir(&dir) {
         let path = format!("{dir}/{name}");
-        let Some(key) = crate::conky_autostart::key_of_path(&path) else { continue };
+        let Some(key) = crate::conky_autostart::key_of_path(&path) else {
+            continue;
+        };
         let Some(text) = io.read(&path) else { continue };
-        let exec = text.lines().find_map(|l| l.strip_prefix("Exec=")).unwrap_or("");
+        let exec = text
+            .lines()
+            .find_map(|l| l.strip_prefix("Exec="))
+            .unwrap_or("");
         if !exec.ends_with(&format!(" {quoted}")) && !exec.contains(&quoted_overlay) {
             continue;
         }
@@ -1593,8 +1873,20 @@ pub fn refresh_autostart(io: &dyn LookIo, ctx: &Ctx, p: &Paths, title: &str, con
         // The XWayland launch file has already been rewritten following the choice
         // ([`save`]); if it is missing, it is written here.
         let ready = xwayland_path(p);
-        let xwayland = if io.read(&ready).is_some() { Some(ready) } else { autostart_xwayland(io, ctx, p, conf) };
-        let built = crate::conky_autostart::build(&env, key, title, conf, launch, xwayland.as_deref(), &opts);
+        let xwayland = if io.read(&ready).is_some() {
+            Some(ready)
+        } else {
+            autostart_xwayland(io, ctx, p, conf)
+        };
+        let built = crate::conky_autostart::build(
+            &env,
+            key,
+            title,
+            conf,
+            launch,
+            xwayland.as_deref(),
+            &opts,
+        );
         io.write(&path, &built.desktop);
     }
 }
@@ -1603,7 +1895,10 @@ pub fn refresh_autostart(io: &dyn LookIo, ctx: &Ctx, p: &Paths, title: &str, con
 /// anew (login to a Wayland GNOME/Cinnamon/Pantheon session takes it, an
 /// X11 session does not). `None` — the author's file cannot be read.
 pub fn autostart_xwayland(io: &dyn LookIo, ctx: &Ctx, p: &Paths, conf: &str) -> Option<String> {
-    let env = Env { version: conky_version(io), de: ctx.de.clone() };
+    let env = Env {
+        version: conky_version(io),
+        de: ctx.de.clone(),
+    };
     write_xwayland(io, p, conf, &env)
 }
 
@@ -1616,8 +1911,18 @@ pub fn autostart_launch(io: &dyn LookIo, p: &Paths) -> Option<String> {
 /// the overlay; a widget started without it is restarted with it (a conky started with
 /// it rereads the overlay itself); autostart — to the overlay.
 /// `(succeeded, message)`.
-pub fn apply(io: &dyn LookIo, ctx: &Ctx, p: &Paths, title: &str, conf: &str, ov: &Overrides) -> (bool, String) {
-    let env = Env { version: conky_version(io), de: ctx.de.clone() };
+pub fn apply(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    p: &Paths,
+    title: &str,
+    conf: &str,
+    ov: &Overrides,
+) -> (bool, String) {
+    let env = Env {
+        version: conky_version(io),
+        de: ctx.de.clone(),
+    };
     if let Err(why) = save(io, p, conf, ov, &env) {
         return (false, why);
     }
@@ -1626,7 +1931,11 @@ pub fn apply(io: &dyn LookIo, ctx: &Ctx, p: &Paths, title: &str, conf: &str, ov:
     let procs = processes_of(io, conf);
     // Without an overlay (a reset) those that ran with it are restarted; with an overlay —
     // those that ran without it.
-    let stale: Vec<String> = procs.iter().filter(|(_, via)| *via != use_overlay).map(|(p, _)| p.clone()).collect();
+    let stale: Vec<String> = procs
+        .iter()
+        .filter(|(_, via)| *via != use_overlay)
+        .map(|(p, _)| p.clone())
+        .collect();
     if !stale.is_empty() {
         let (ok, msg) = restart(io, ctx, title, conf, stale);
         if !ok {
@@ -1636,7 +1945,10 @@ pub fn apply(io: &dyn LookIo, ctx: &Ctx, p: &Paths, title: &str, conf: &str, ov:
     if use_overlay {
         (true, trf("✅ “%1”: settings changed", &[&title]))
     } else {
-        (true, trf("↩️ “%1”: back to the author's settings", &[&title]))
+        (
+            true,
+            trf("↩️ “%1”: back to the author's settings", &[&title]),
+        )
     }
 }
 
@@ -1739,13 +2051,25 @@ fn align_cells() -> Vec<AlignCell> {
         tr("Bottom right"),
     ];
     let arrows = ["↖", "↑", "↗", "←", "•", "→", "↙", "↓", "↘"];
-    ALIGNMENTS.iter().zip(arrows).zip(labels).map(|((v, a), l)| AlignCell { value: v, arrow: a, label: l }).collect()
+    ALIGNMENTS
+        .iter()
+        .zip(arrows)
+        .zip(labels)
+        .map(|((v, a), l)| AlignCell {
+            value: v,
+            arrow: a,
+            label: l,
+        })
+        .collect()
 }
 
 /// The label of a screen corner or edge (`top_right` → "Top right").
 pub fn align_label(value: &str) -> Option<String> {
     let full = normalize_alignment(value)?;
-    align_cells().into_iter().find(|c| c.value == full).map(|c| c.label)
+    align_cells()
+        .into_iter()
+        .find(|c| c.value == full)
+        .map(|c| c.label)
 }
 
 /// The widget settings block for the card.
@@ -1783,7 +2107,13 @@ pub struct Machine {
 }
 
 /// Assemble the settings block of the file `conf`.
-pub fn settings_view(io: &dyn LookIo, ctx: &Ctx, p: &Paths, conf: &str, m: &Machine) -> SettingsView {
+pub fn settings_view(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    p: &Paths,
+    conf: &str,
+    m: &Machine,
+) -> SettingsView {
     let ov = load(io, p);
     let mut v = SettingsView {
         conf: conf.to_string(),
@@ -1822,19 +2152,32 @@ pub fn settings_view(io: &dyn LookIo, ctx: &Ctx, p: &Paths, conf: &str, m: &Mach
              in the window manager settings of this desktop.",
         ));
     }
-    v.screen_choices.push(Choice { value: serde_json::json!(-1), label: tr("As the widget says") });
+    v.screen_choices.push(Choice {
+        value: serde_json::json!(-1),
+        label: tr("As the widget says"),
+    });
     for mon in &m.monitors {
         let mut label = format!("{} — {}×{}", mon.name, mon.width, mon.height);
         if mon.primary {
             label = trf("%1 (main)", &[&label]);
         }
-        v.screen_choices.push(Choice { value: serde_json::json!(mon.index), label });
+        v.screen_choices.push(Choice {
+            value: serde_json::json!(mon.index),
+            label,
+        });
     }
     v.clock = clock_style(&text);
     v.clock_24h = ov.clock_24h.or(v.clock).unwrap_or(true);
     for from in net_names(&text) {
-        let to = ov.net_ifaces.get(&from).cloned().unwrap_or_else(|| from.clone());
-        let mut choices = vec![Choice { value: serde_json::json!(from), label: trf("%1 (as the widget says)", &[&from]) }];
+        let to = ov
+            .net_ifaces
+            .get(&from)
+            .cloned()
+            .unwrap_or_else(|| from.clone());
+        let mut choices = vec![Choice {
+            value: serde_json::json!(from),
+            label: trf("%1 (as the widget says)", &[&from]),
+        }];
         for i in &m.interfaces {
             if i.name == from {
                 continue;
@@ -1844,12 +2187,23 @@ pub fn settings_view(io: &dyn LookIo, ctx: &Ctx, p: &Paths, conf: &str, m: &Mach
                 "ethernet" => tr("cable"),
                 _ => tr("virtual"),
             };
-            choices.push(Choice { value: serde_json::json!(i.name), label: format!("{} ({kind})", i.name) });
+            choices.push(Choice {
+                value: serde_json::json!(i.name),
+                label: format!("{} ({kind})", i.name),
+            });
         }
         if !choices.iter().any(|c| c.value == serde_json::json!(to)) {
-            choices.push(Choice { value: serde_json::json!(to), label: to.clone() });
+            choices.push(Choice {
+                value: serde_json::json!(to),
+                label: to.clone(),
+            });
         }
-        v.nets.push(NetRow { label: trf("Network “%1”:", &[&from]), from, to, choices });
+        v.nets.push(NetRow {
+            label: trf("Network “%1”:", &[&from]),
+            from,
+            to,
+            choices,
+        });
     }
     v.cur = Some(cur);
     v.available = true;
@@ -1866,7 +2220,11 @@ pub fn set_value(ov: &mut Overrides, key: &str, value: &serde_json::Value) -> Re
             Some(to) if to == from || to.is_empty() => {
                 ov.net_ifaces.remove(from);
             }
-            Some(to) if to.chars().all(|c| c.is_ascii_alphanumeric() || "_.:-@".contains(c)) => {
+            Some(to)
+                if to
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "_.:-@".contains(c)) =>
+            {
                 ov.net_ifaces.insert(from.to_string(), to.to_string());
             }
             None if value.is_null() => {
@@ -1887,8 +2245,16 @@ pub fn set_value(ov: &mut Overrides, key: &str, value: &serde_json::Value) -> Re
             None => return bad(),
         },
         "gap_x" | "gap_y" | "min_width" | "min_height" => {
-            let v = if null { None } else { Some(int(value).ok_or_else(|| tr("This value can't be used here."))?) };
-            let v = if key.starts_with("min_") { v.map(|n| n.max(0)) } else { v };
+            let v = if null {
+                None
+            } else {
+                Some(int(value).ok_or_else(|| tr("This value can't be used here."))?)
+            };
+            let v = if key.starts_with("min_") {
+                v.map(|n| n.max(0))
+            } else {
+                v
+            };
             match key {
                 "gap_x" => ov.gap_x = v,
                 "gap_y" => ov.gap_y = v,
@@ -1896,7 +2262,17 @@ pub fn set_value(ov: &mut Overrides, key: &str, value: &serde_json::Value) -> Re
                 _ => ov.min_height = v,
             }
         }
-        "bg_none" => ov.bg_none = if null { None } else { Some(value.as_bool().ok_or_else(|| tr("This value can't be used here."))?) },
+        "bg_none" => {
+            ov.bg_none = if null {
+                None
+            } else {
+                Some(
+                    value
+                        .as_bool()
+                        .ok_or_else(|| tr("This value can't be used here."))?,
+                )
+            }
+        }
         "bg_opacity" => {
             ov.bg_opacity = match value.as_u64() {
                 Some(n) => Some(n.min(100) as u8),
@@ -1942,7 +2318,11 @@ fn set_position(ov: &mut Overrides, value: &serde_json::Value) -> Result<(), Str
     let mut next = ov.clone();
     for key in ["alignment", "gap_x", "gap_y", "xinerama_head"] {
         if let Some(v) = obj.get(key) {
-            let v = if key == "xinerama_head" && v.is_null() { &serde_json::json!(-1) } else { v };
+            let v = if key == "xinerama_head" && v.is_null() {
+                &serde_json::json!(-1)
+            } else {
+                v
+            };
             set_value(&mut next, key, v)?;
         }
     }
@@ -1953,11 +2333,21 @@ fn set_position(ov: &mut Overrides, value: &serde_json::Value) -> Result<(), Str
 /// Whether the file `conf` belongs to the widget `name` (settings of someone else's file are not
 /// written).
 fn part_of(io: &dyn LookIo, ctx: &Ctx, name: &str, conf: &str) -> bool {
-    crate::conky_procs::parts(io, ctx, name).iter().any(|p| p.conf == conf)
+    crate::conky_procs::parts(io, ctx, name)
+        .iter()
+        .any(|p| p.conf == conf)
 }
 
 /// Change the field `key` of the file `conf` of the widget `name` and apply.
-pub fn set_field(io: &dyn LookIo, ctx: &Ctx, p: &Paths, name: &str, conf: &str, key: &str, value: &serde_json::Value) -> (bool, String) {
+pub fn set_field(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    p: &Paths,
+    name: &str,
+    conf: &str,
+    key: &str,
+    value: &serde_json::Value,
+) -> (bool, String) {
     if !part_of(io, ctx, name, conf) {
         return (false, tr("This file isn't part of the widget."));
     }
@@ -1965,7 +2355,14 @@ pub fn set_field(io: &dyn LookIo, ctx: &Ctx, p: &Paths, name: &str, conf: &str, 
     if let Err(why) = set_value(&mut ov, key, value) {
         return (false, why);
     }
-    apply(io, ctx, p, &crate::conky_scan::widget_title(name), conf, &ov)
+    apply(
+        io,
+        ctx,
+        p,
+        &crate::conky_scan::widget_title(name),
+        conf,
+        &ov,
+    )
 }
 
 /// An X11 compositor is running: the screen has an owner of the `_NET_WM_CM_S<n>` selection
@@ -1998,7 +2395,11 @@ pub fn live_settings_view(name: &str, conf: &str) -> SettingsView {
     let m = Machine {
         monitors: monitors(&io, ctx.wayland),
         interfaces: interfaces(&io),
-        compositor: if ctx.wayland { None } else { live_x11_compositor() },
+        compositor: if ctx.wayland {
+            None
+        } else {
+            live_x11_compositor()
+        },
     };
     if !part_of(&io, &ctx, name, conf) {
         let mut v = settings_view(&io, &ctx, &p, conf, &m);
@@ -2011,7 +2412,15 @@ pub fn live_settings_view(name: &str, conf: &str) -> SettingsView {
 
 pub fn live_set(name: &str, conf: &str, key: &str, value: &serde_json::Value) -> (bool, String) {
     let ctx = Ctx::live();
-    let done = set_field(&crate::animations::SystemIo, &ctx, &live_paths(&ctx, conf), name, conf, key, value);
+    let done = set_field(
+        &crate::animations::SystemIo,
+        &ctx,
+        &live_paths(&ctx, conf),
+        name,
+        conf,
+        key,
+        value,
+    );
     // The tile snapshot — with the new settings (`conky_preview`).
     crate::conky_preview::want(&ctx, name);
     done
@@ -2023,7 +2432,13 @@ pub fn live_reset(name: &str, conf: &str) -> (bool, String) {
     if !part_of(&io, &ctx, name, conf) {
         return (false, tr("This file isn't part of the widget."));
     }
-    let done = reset(&io, &ctx, &live_paths(&ctx, conf), &crate::conky_scan::widget_title(name), conf);
+    let done = reset(
+        &io,
+        &ctx,
+        &live_paths(&ctx, conf),
+        &crate::conky_scan::widget_title(name),
+        conf,
+    );
     crate::conky_preview::want(&ctx, name);
     done
 }
@@ -2034,13 +2449,29 @@ mod tests {
 
     #[test]
     fn keys_round_trip() {
-        for conf in ["/h/.conky/A B/conky.conf", "/x/100%/c", "/a+s/b+", "/a++p/c"] {
+        for conf in [
+            "/h/.conky/A B/conky.conf",
+            "/x/100%/c",
+            "/a+s/b+",
+            "/a++p/c",
+        ] {
             assert_eq!(conf_of_key(&key(conf)), conf);
         }
-        let c = Ctx { home: "/h".into(), xdg_config_home: None, wayland: false, de: String::new() };
+        let c = Ctx {
+            home: "/h".into(),
+            xdg_config_home: None,
+            wayland: false,
+            de: String::new(),
+        };
         let p = paths(&c, None, "/h/.conky/A/conky.conf");
-        assert_eq!(p.overlay, "/h/.local/state/rexon/conky/overlay/h+s.conky+sA+sconky.conf.rexon.conf");
-        assert_eq!(original_of_launch(&p.overlay).as_deref(), Some("/h/.conky/A/conky.conf"));
+        assert_eq!(
+            p.overlay,
+            "/h/.local/state/rexon/conky/overlay/h+s.conky+sA+sconky.conf.rexon.conf"
+        );
+        assert_eq!(
+            original_of_launch(&p.overlay).as_deref(),
+            Some("/h/.conky/A/conky.conf")
+        );
         assert_eq!(original_of_launch("/h/.conky/A/conky.conf"), None);
         assert_eq!(original_of_launch(&p.converted), None);
     }
@@ -2066,7 +2497,10 @@ mod tests {
 
     #[test]
     fn colours() {
-        assert_eq!(parse_colour("#80112233"), Some(("112233".into(), Some(0x80))));
+        assert_eq!(
+            parse_colour("#80112233"),
+            Some(("112233".into(), Some(0x80)))
+        );
         assert_eq!(parse_colour("#8000"), Some(("000000".into(), Some(0x88))));
         assert_eq!(parse_colour("abc"), Some(("AABBCC".into(), None)));
         assert_eq!(parse_colour("black"), Some(("000000".into(), None)));
@@ -2078,37 +2512,81 @@ mod tests {
         let out = "Monitors: 2\n 0: +*eDP-1 1920/344x1080/193+0+0  eDP-1\n 1: +HDMI-A-1 2560/597x1440/336+1920+-200  HDMI-A-1\n";
         let m = parse_monitors(out);
         assert_eq!(m.len(), 2);
-        assert_eq!(m[0], Monitor { index: 0, name: "eDP-1".into(), width: 1920, height: 1080, x: 0, y: 0, primary: true });
-        assert_eq!((m[1].name.as_str(), m[1].x, m[1].y, m[1].primary), ("HDMI-A-1", 1920, -200, false));
+        assert_eq!(
+            m[0],
+            Monitor {
+                index: 0,
+                name: "eDP-1".into(),
+                width: 1920,
+                height: 1080,
+                x: 0,
+                y: 0,
+                primary: true
+            }
+        );
+        assert_eq!(
+            (m[1].name.as_str(), m[1].x, m[1].y, m[1].primary),
+            ("HDMI-A-1", 1920, -200, false)
+        );
         assert!(parse_monitors("garbage\n").is_empty());
     }
 
     #[test]
     fn versions() {
-        assert_eq!(parse_version("conky 1.25.2-pre-6caddca3 compiled for Linux x86_64\n"), Some((1, 25)));
+        assert_eq!(
+            parse_version("conky 1.25.2-pre-6caddca3 compiled for Linux x86_64\n"),
+            Some((1, 25))
+        );
         assert_eq!(parse_version("conky 1.9.0 compiled Tue\n"), Some((1, 9)));
         assert_eq!(parse_version("garbage"), None);
     }
 
     #[test]
     fn xwayland_choice() {
-        assert_eq!(parse_version_full("conky 1.25.2-pre-6caddca3 compiled\n"), Some((1, 25, 2)));
+        assert_eq!(
+            parse_version_full("conky 1.25.2-pre-6caddca3 compiled\n"),
+            Some((1, 25, 2))
+        );
         assert_eq!(parse_version_full("conky 1.26.0\n"), Some((1, 26, 0)));
         assert_eq!(parse_version_full("conky 1.9\n"), Some((1, 9, 0)));
         let v = |s: &str| parse_version_full(s);
         // Desktops without a layer — via XWayland, if it exists.
         for de in ["gnome", "cinnamon", "pantheon"] {
-            assert!(via_xwayland(de, true, true, v("conky 1.26.0"), false), "{de}");
-            assert!(!via_xwayland(de, true, false, v("conky 1.26.0"), false), "{de}: без XWayland");
-            assert!(!via_xwayland(de, false, true, v("conky 1.26.0"), false), "{de}: сеанс X11");
+            assert!(
+                via_xwayland(de, true, true, v("conky 1.26.0"), false),
+                "{de}"
+            );
+            assert!(
+                !via_xwayland(de, true, false, v("conky 1.26.0"), false),
+                "{de}: без XWayland"
+            );
+            assert!(
+                !via_xwayland(de, false, true, v("conky 1.26.0"), false),
+                "{de}: сеанс X11"
+            );
         }
         // Desktops with layers — their own Wayland output, except 1.25.0–1.25.2 and X11 widgets.
         for de in ["kde", "sway", "hyprland", "niri"] {
-            assert!(!via_xwayland(de, true, true, v("conky 1.25.3"), false), "{de}");
-            assert!(!via_xwayland(de, true, true, None, false), "{de}: версия неизвестна");
-            assert!(via_xwayland(de, true, true, v("conky 1.25.2-pre-6caddca3"), false), "{de}: 1.25.2");
-            assert!(via_xwayland(de, true, true, v("conky 1.25.0"), false), "{de}: 1.25.0");
-            assert!(via_xwayland(de, true, true, v("conky 1.26.0"), true), "{de}: виджет на X11");
+            assert!(
+                !via_xwayland(de, true, true, v("conky 1.25.3"), false),
+                "{de}"
+            );
+            assert!(
+                !via_xwayland(de, true, true, None, false),
+                "{de}: версия неизвестна"
+            );
+            assert!(
+                via_xwayland(de, true, true, v("conky 1.25.2-pre-6caddca3"), false),
+                "{de}: 1.25.2"
+            );
+            assert!(
+                via_xwayland(de, true, true, v("conky 1.25.0"), false),
+                "{de}: 1.25.0"
+            );
+            assert!(
+                via_xwayland(de, true, true, v("conky 1.26.0"), true),
+                "{de}: виджет на X11"
+            );
         }
         // The autostart script names — exactly the desktops without a layer.
         for name in XWAYLAND_DESKTOP_NAMES {
@@ -2158,6 +2636,8 @@ mod tests {
         ];
         let _ = std::fs::remove_dir_all(&tmp);
         assert_eq!(got, [x, x, w, x, w, x, "wl= type=wayland"], "{got:?}");
-        assert!(!xwayland_shell(false, None).contains('%') && !xwayland_shell(true, None).contains('%'));
+        assert!(
+            !xwayland_shell(false, None).contains('%') && !xwayland_shell(true, None).contains('%')
+        );
     }
 }

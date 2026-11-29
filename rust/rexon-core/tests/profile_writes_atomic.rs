@@ -140,28 +140,154 @@ struct Door {
 
 /// The list, by name, of ALL doors for writing into the buyer's profile.
 fn doors() -> Vec<Door> {
-    let d = |src, file, name, anchor, what| Door { src, file, name, anchor, what };
+    let d = |src, file, name, anchor, what| Door {
+        src,
+        file,
+        name,
+        anchor,
+        what,
+    };
     vec![
-        d(SETTINGS_RS, "rexon-core/src/settings.rs", "save_settings", "", "~/.config/rexon/settings.json — все настройки покупателя"),
-        d(FAVORITES_RS, "rexon-core/src/favorites.rs", "save_raw", "", "~/.config/rexon/favorites.json — «⭐ Избранное»"),
-        d(BRIDGE_RS, "rexon-core/src/rexon_bridge.rs", "write_bridge", "", "~/.config/rexon/bridge.json — состояние моста"),
-        d(BRIDGE_RS, "rexon-core/src/rexon_bridge.rs", "write_message", "", "~/.config/rexon/bridge_commands/*.json — команды моста"),
-        d(BACKUP_RS, "rexon-core/src/backup.rs", "plasma_write_meta", "", "опись копий панели Plasma"),
-        d(INSTALL_JOURNAL_RS, "rexon-core/src/install_journal.rs", "save_at", "", "~/.config/rexon/install_journal.json — общий журнал установки"),
-        d(INSTALL_JOURNAL_RS, "rexon-core/src/install_journal.rs", "mirror_legacy", "", "~/.config/rexon/ocs_installed.json и extensions_state.json — зеркало общего журнала"),
-        d(SCREENSHOTS_RS, "rexon-core/src/screenshots.rs", "save_screenshot", "", "~/.config/rexon/screenshots/* — снимки столов"),
-        d(SCREENSHOTS_RS, "rexon-core/src/screenshots.rs", "placeholder_on_disk_for", "", "заглушка карточки стола"),
-        d(SYSTEM_EXEC_RS, "rexon-core/src/system_exec.rs", "write_text", "impl SystemIo for LiveSystemIo {", "эталон защиты приложений по умолчанию и конфиги стола"),
-        d(SYSTEM_DE_EXEC_RS, "rexon-core/src/system_de_exec.rs", "de_config_backup", "impl DeOpsIo for LiveDeOpsIo {", "~/.local/share/rexon/backups/metadata.json — опись снимков настроек стола"),
-        d(APPDEFAULTS_EXEC_RS, "rexon-core/src/appdefaults_exec.rs", "write_text_live", "", "mimeapps.list, kdeglobals, строка автозапуска"),
-        d(SPLASH_EXEC_RS, "rexon-core/src/splash_exec.rs", "write_atomic", "impl core_ss::SplashIo for LiveSplashIo {", "конфиг и юнит заставки входа"),
-        d(WALLPAPER_EXEC_RS, "rexon-core/src/wallpaper_exec.rs", "write_text", "impl WpSys for LiveSys {", "состояние обоев и конфиги оболочек"),
-        d(APPEARANCE_INSTALLER_RS, "rexon-core/src/appearance_installer.rs", "add_history", "", "~/.config/rexon/theme_history.json — история тем"),
-        d(GUI_SETTINGS_ACTIONS_RS, "rexon-gui/src/settings_actions.rs", "write_file_atomic", "", "настройки со вкладки «Настройки»"),
-        d(GUI_TRAY_RS, "rexon-gui/src/tray.rs", "set_autostart", "", "строка автозапуска Rexon"),
-        d(GUI_AUTOSTART_RS, "rexon-gui/src/autostart_queries.rs", "write_file", "", "строка автозапуска и юнит службы"),
-        d(GUI_STEAM_WORKERS_RS, "rexon-gui/src/steam_workers.rs", "write_atomic", "", "какой фон Steam применён и кэш инвентаря"),
-        d(GUI_WE_UPDATE_WORKERS_RS, "rexon-gui/src/we_update_workers.rs", "write_state_text", "", "состояние обновления движка обоев"),
+        d(
+            SETTINGS_RS,
+            "rexon-core/src/settings.rs",
+            "save_settings",
+            "",
+            "~/.config/rexon/settings.json — все настройки покупателя",
+        ),
+        d(
+            FAVORITES_RS,
+            "rexon-core/src/favorites.rs",
+            "save_raw",
+            "",
+            "~/.config/rexon/favorites.json — «⭐ Избранное»",
+        ),
+        d(
+            BRIDGE_RS,
+            "rexon-core/src/rexon_bridge.rs",
+            "write_bridge",
+            "",
+            "~/.config/rexon/bridge.json — состояние моста",
+        ),
+        d(
+            BRIDGE_RS,
+            "rexon-core/src/rexon_bridge.rs",
+            "write_message",
+            "",
+            "~/.config/rexon/bridge_commands/*.json — команды моста",
+        ),
+        d(
+            BACKUP_RS,
+            "rexon-core/src/backup.rs",
+            "plasma_write_meta",
+            "",
+            "опись копий панели Plasma",
+        ),
+        d(
+            INSTALL_JOURNAL_RS,
+            "rexon-core/src/install_journal.rs",
+            "save_at",
+            "",
+            "~/.config/rexon/install_journal.json — общий журнал установки",
+        ),
+        d(
+            INSTALL_JOURNAL_RS,
+            "rexon-core/src/install_journal.rs",
+            "mirror_legacy",
+            "",
+            "~/.config/rexon/ocs_installed.json и extensions_state.json — зеркало общего журнала",
+        ),
+        d(
+            SCREENSHOTS_RS,
+            "rexon-core/src/screenshots.rs",
+            "save_screenshot",
+            "",
+            "~/.config/rexon/screenshots/* — снимки столов",
+        ),
+        d(
+            SCREENSHOTS_RS,
+            "rexon-core/src/screenshots.rs",
+            "placeholder_on_disk_for",
+            "",
+            "заглушка карточки стола",
+        ),
+        d(
+            SYSTEM_EXEC_RS,
+            "rexon-core/src/system_exec.rs",
+            "write_text",
+            "impl SystemIo for LiveSystemIo {",
+            "эталон защиты приложений по умолчанию и конфиги стола",
+        ),
+        d(
+            SYSTEM_DE_EXEC_RS,
+            "rexon-core/src/system_de_exec.rs",
+            "de_config_backup",
+            "impl DeOpsIo for LiveDeOpsIo {",
+            "~/.local/share/rexon/backups/metadata.json — опись снимков настроек стола",
+        ),
+        d(
+            APPDEFAULTS_EXEC_RS,
+            "rexon-core/src/appdefaults_exec.rs",
+            "write_text_live",
+            "",
+            "mimeapps.list, kdeglobals, строка автозапуска",
+        ),
+        d(
+            SPLASH_EXEC_RS,
+            "rexon-core/src/splash_exec.rs",
+            "write_atomic",
+            "impl core_ss::SplashIo for LiveSplashIo {",
+            "конфиг и юнит заставки входа",
+        ),
+        d(
+            WALLPAPER_EXEC_RS,
+            "rexon-core/src/wallpaper_exec.rs",
+            "write_text",
+            "impl WpSys for LiveSys {",
+            "состояние обоев и конфиги оболочек",
+        ),
+        d(
+            APPEARANCE_INSTALLER_RS,
+            "rexon-core/src/appearance_installer.rs",
+            "add_history",
+            "",
+            "~/.config/rexon/theme_history.json — история тем",
+        ),
+        d(
+            GUI_SETTINGS_ACTIONS_RS,
+            "rexon-gui/src/settings_actions.rs",
+            "write_file_atomic",
+            "",
+            "настройки со вкладки «Настройки»",
+        ),
+        d(
+            GUI_TRAY_RS,
+            "rexon-gui/src/tray.rs",
+            "set_autostart",
+            "",
+            "строка автозапуска Rexon",
+        ),
+        d(
+            GUI_AUTOSTART_RS,
+            "rexon-gui/src/autostart_queries.rs",
+            "write_file",
+            "",
+            "строка автозапуска и юнит службы",
+        ),
+        d(
+            GUI_STEAM_WORKERS_RS,
+            "rexon-gui/src/steam_workers.rs",
+            "write_atomic",
+            "",
+            "какой фон Steam применён и кэш инвентаря",
+        ),
+        d(
+            GUI_WE_UPDATE_WORKERS_RS,
+            "rexon-gui/src/we_update_workers.rs",
+            "write_state_text",
+            "",
+            "состояние обновления движка обоев",
+        ),
     ]
 }
 
@@ -194,7 +320,10 @@ fn the_single_door_writes_next_to_the_target_syncs_and_renames() {
          сбоя питания на месте целого старого файла окажется целый новый — \
          из нулей"
     );
-    assert!(body.contains("rename("), "подмена имени — это и есть атомарность");
+    assert!(
+        body.contains("rename("),
+        "подмена имени — это и есть атомарность"
+    );
     assert!(
         body.contains("remove_file(&tmp)"),
         "не получилось — временный файл обязан убраться за собой"
@@ -219,7 +348,13 @@ fn the_single_door_writes_next_to_the_target_syncs_and_renames() {
 fn every_profile_write_goes_through_the_single_door() {
     let mut broken: Vec<String> = Vec::new();
     for door in doors() {
-        let Door { src, file, name, anchor, what } = door;
+        let Door {
+            src,
+            file,
+            name,
+            anchor,
+            what,
+        } = door;
         let body = body_of(without_tests(src), file, name, anchor);
         if !body.contains("atomic_write") {
             broken.push(format!("{file}::{name} ({what}) — не зовёт общую дверь"));
@@ -301,7 +436,10 @@ fn a_reader_never_catches_half_a_file() {
         .collect();
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(bad, 0, "читатель поймал недописанный файл {bad} раз");
-    assert!(leftovers.is_empty(), "остались временные файлы: {leftovers:?}");
+    assert!(
+        leftovers.is_empty(),
+        "остались временные файлы: {leftovers:?}"
+    );
 }
 
 /// Two prices that renaming charges by default are NOT paid by the door:
@@ -325,13 +463,19 @@ fn the_door_keeps_file_mode_and_follows_a_symlink() {
     let link = dir.join("mimeapps.list");
     std::os::unix::fs::symlink(&store, &link).unwrap();
     rexon_core::utils::atomic_write(&link.to_string_lossy(), "правка").unwrap();
-    let still_link = std::fs::symlink_metadata(&link).unwrap().file_type().is_symlink();
+    let still_link = std::fs::symlink_metadata(&link)
+        .unwrap()
+        .file_type()
+        .is_symlink();
     let store_text = std::fs::read_to_string(&store).unwrap();
 
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(mode, 0o600, "права закрытого файла обязаны пережить запись");
     assert!(still_link, "ссылка не смеет превратиться в простой файл");
-    assert_eq!(store_text, "правка", "писать надо в то, на что ссылка смотрит");
+    assert_eq!(
+        store_text, "правка",
+        "писать надо в то, на что ссылка смотрит"
+    );
 }
 
 /// The temporary file lands NEXT TO the target one — checked by contradiction: into

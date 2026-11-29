@@ -118,7 +118,9 @@ fn core_captions() -> BTreeMap<String, String> {
             continue;
         }
         let body_start = open + "() -> String {".len();
-        let Some(body_len) = rest[body_start..].find("\n}") else { break };
+        let Some(body_len) = rest[body_start..].find("\n}") else {
+            break;
+        };
         let body = &rest[body_start..body_start + body_len];
         let Some(call) = ["tr(", "trf("]
             .iter()
@@ -128,7 +130,9 @@ fn core_captions() -> BTreeMap<String, String> {
             continue;
         };
         let after = body[call..].trim_start();
-        let Some(lit) = after.strip_prefix('"') else { continue };
+        let Some(lit) = after.strip_prefix('"') else {
+            continue;
+        };
         let chars: Vec<char> = lit.chars().collect();
         let mut i = 0;
         while i < chars.len() {
@@ -211,7 +215,10 @@ fn calls(text: &str, name: &str) -> bool {
         let at = from + pos;
         from = at + needle.len();
         let before = text[..at].chars().next_back();
-        if before.map(|c| c.is_alphanumeric() || c == '_').unwrap_or(false) {
+        if before
+            .map(|c| c.is_alphanumeric() || c == '_')
+            .unwrap_or(false)
+        {
             continue;
         }
         if text[..at].ends_with("fn ") {
@@ -258,7 +265,11 @@ fn every_caption_is_shown_by_rust() {
     let mut files = Vec::new();
     rust_sources(&manifest.join("src"), &mut files);
     rust_sources(&manifest.join("../rexon-gui/src"), &mut files);
-    assert!(files.len() > 50, "исходников найдено {} — сломан обход", files.len());
+    assert!(
+        files.len() > 50,
+        "исходников найдено {} — сломан обход",
+        files.len()
+    );
     let texts: Vec<String> = files
         .iter()
         .map(|f| fs::read_to_string(f).unwrap_or_else(|e| panic!("{}: {e}", f.display())))
@@ -319,7 +330,10 @@ let c = \"Appearance\";
 ";
     assert!(calls(sample, "source_label"));
     assert!(!calls(sample, "page_title"), "объявление — не вызов");
-    assert!(!calls("let b = my_source_label();", "source_label"), "чужое имя с хвостом");
+    assert!(
+        !calls("let b = my_source_label();", "source_label"),
+        "чужое имя с хвостом"
+    );
     assert!(quoted(sample, "Appearance"));
     assert!(!quoted("// «Appearance»", "Appearance"));
 }

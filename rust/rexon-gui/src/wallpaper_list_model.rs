@@ -296,7 +296,9 @@ pub mod qobject {
 
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use cxx_qt_lib::{QMap, QMapPair_QString_QVariant, QModelIndex, QString, QStringList, QVariant, QVector};
+use cxx_qt_lib::{
+    QMap, QMapPair_QString_QVariant, QModelIndex, QString, QStringList, QVariant, QVector,
+};
 use std::collections::BTreeSet;
 
 use rexon_core::we_settings::VMap;
@@ -649,7 +651,11 @@ impl WallpaperRows {
     pub fn hidden_selected_count(&self) -> usize {
         self.selected_items()
             .into_iter()
-            .filter(|m| m.get(HIDDEN_FIELD).and_then(Value::as_bool).unwrap_or(false))
+            .filter(|m| {
+                m.get(HIDDEN_FIELD)
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false)
+            })
             .count()
     }
 
@@ -868,7 +874,12 @@ impl qobject::WallpaperListModel {
     }
 
     pub fn removable_selected_keys(&self) -> QStringList {
-        QStringList::from_iter(self.rows.removable_selected_keys().iter().map(QString::from))
+        QStringList::from_iter(
+            self.rows
+                .removable_selected_keys()
+                .iter()
+                .map(QString::from),
+        )
     }
 
     pub fn selected_items(&self) -> qobject::QList_QVariant {

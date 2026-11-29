@@ -37,7 +37,7 @@
 
 use std::collections::HashMap;
 
-use rexon_core::qt_app::{self, ButtonRole, CrashButton, CrashIo, CrashHeaderInput, Timestamp};
+use rexon_core::qt_app::{self, ButtonRole, CrashButton, CrashHeaderInput, CrashIo, Timestamp};
 use serde_json::Value;
 
 mod i18n_pin;
@@ -115,7 +115,10 @@ fn isoformat_drops_zero_microseconds() {
 fn empty_env_values_differ_by_field() {
     let g = fx();
     let empty_de = s(&g["headers"]["empty_desktop"]["out"]);
-    assert!(empty_de.contains("DE:       plasma (wayland)"), "{empty_de}");
+    assert!(
+        empty_de.contains("DE:       plasma (wayland)"),
+        "{empty_de}"
+    );
     let empty_sess = s(&g["headers"]["empty_session_and_lang"]["out"]);
     assert!(empty_sess.contains("DE:       KDE ()"), "{empty_sess}");
     assert!(empty_sess.contains("Locale:   \n"), "{empty_sess}");
@@ -203,7 +206,11 @@ impl CrashIo for MemFs {
 fn save_crash_log_cases() {
     let g = fx();
     let cases = g["saves"].as_object().unwrap();
-    assert_eq!(cases.len(), 4, "все снятые случаи сохранения должны сверяться");
+    assert_eq!(
+        cases.len(),
+        4,
+        "все снятые случаи сохранения должны сверяться"
+    );
     let dir = "/tmp/crashes";
     for (name, c) in cases {
         let existing: Vec<String> = c["existing"]
@@ -270,7 +277,10 @@ fn rotation_keeps_foreign_files() {
 fn crash_log_name_and_dir() {
     let g = fx();
     let ts = ts_of(&g["saves"]["empty_dir"]["ts"]);
-    assert_eq!(qt_app::crash_log_name(&ts), s(&g["saves"]["empty_dir"]["name"]));
+    assert_eq!(
+        qt_app::crash_log_name(&ts),
+        s(&g["saves"]["empty_dir"]["name"])
+    );
     assert_eq!(qt_app::CRASH_KEEP as u64, g["crash_keep"].as_u64().unwrap());
     // The original's CRASH_DIR was captured on this machine with an empty $XDG_CONFIG_HOME.
     assert_eq!(
@@ -311,7 +321,12 @@ fn save_crash_log_failures() {
 
 /// Replay the `_show_crash_dialog` log from the golden with the parts assembled by
 /// the core.
-fn dialog_journal(header: &str, crash_text: &str, log_path: Option<&str>, clicked: usize) -> Vec<(String, Value)> {
+fn dialog_journal(
+    header: &str,
+    crash_text: &str,
+    log_path: Option<&str>,
+    clicked: usize,
+) -> Vec<(String, Value)> {
     let d = qt_app::crash_dialog(header, crash_text, log_path);
     let mut out: Vec<(String, Value)> = vec![
         ("QMessageBox()".into(), Value::Null),
@@ -319,7 +334,10 @@ fn dialog_journal(header: &str, crash_text: &str, log_path: Option<&str>, clicke
         ("setWindowTitle".into(), Value::String(d.title.clone())),
         // The golden was captured without a tracker address; the text with the
         // tracker is checked in `english_crash_window_has_no_russian`.
-        ("setText".into(), Value::String(qt_app::crash_dialog_text_for(d.fatal, None))),
+        (
+            "setText".into(),
+            Value::String(qt_app::crash_dialog_text_for(d.fatal, None)),
+        ),
     ];
     if let Some(inf) = &d.informative {
         out.push(("setInformativeText".into(), Value::String(inf.clone())));
@@ -358,7 +376,12 @@ fn crash_dialog_cases() {
     assert_eq!(cases.len(), 4, "все снятые случаи диалога должны сверяться");
     for (name, c) in cases {
         let clicked = c["clicked"].as_u64().unwrap() as usize;
-        let got = dialog_journal("HDR\n", "Traceback...\nValueError: боом\n", opt_s(&c["log_path"]), clicked);
+        let got = dialog_journal(
+            "HDR\n",
+            "Traceback...\nValueError: боом\n",
+            opt_s(&c["log_path"]),
+            clicked,
+        );
         let want: Vec<(String, Value)> = c["calls"]
             .as_array()
             .unwrap()
@@ -637,7 +660,10 @@ fn english_crash_window_has_no_russian() {
     let labels: Vec<String> = qt_app::crash_buttons().into_iter().map(|b| b.1).collect();
     assert_eq!(labels, ["Copy Report", "Open Folder", "Close"]);
     let d = qt_app::crash_dialog("H\n", "T", Some("/c/crash_1.log"));
-    assert_eq!(d.informative.as_deref(), Some("Report saved:\n/c/crash_1.log"));
+    assert_eq!(
+        d.informative.as_deref(),
+        Some("Report saved:\n/c/crash_1.log")
+    );
 }
 
 /// The crash window in Russian — verbatim as it was before the translation (the texts were
@@ -656,10 +682,22 @@ fn russian_crash_window_reads_as_before() {
                         опишите на GitHub, что случилось, и вставьте в сообщение отчёт — \
                         его копирует кнопка «Скопировать отчёт».";
     assert_eq!(qt_app::crash_dialog_title(), "Rexon — произошла ошибка");
-    assert_eq!(qt_app::crash_dialog_text_for(true, None), format!("{lead_fatal}{tail_plain}"));
-    assert_eq!(qt_app::crash_dialog_text_for(false, None), format!("{lead_survived}{tail_plain}"));
-    assert_eq!(qt_app::crash_dialog_text_for(true, Some(URL)), format!("{lead_fatal}{tail_tracker}"));
-    assert_eq!(qt_app::crash_dialog_text_for(false, Some(URL)), format!("{lead_survived}{tail_tracker}"));
+    assert_eq!(
+        qt_app::crash_dialog_text_for(true, None),
+        format!("{lead_fatal}{tail_plain}")
+    );
+    assert_eq!(
+        qt_app::crash_dialog_text_for(false, None),
+        format!("{lead_survived}{tail_plain}")
+    );
+    assert_eq!(
+        qt_app::crash_dialog_text_for(true, Some(URL)),
+        format!("{lead_fatal}{tail_tracker}")
+    );
+    assert_eq!(
+        qt_app::crash_dialog_text_for(false, Some(URL)),
+        format!("{lead_survived}{tail_tracker}")
+    );
     assert_eq!(qt_app::crash_button_report(), "Сообщить о проблеме");
     assert_eq!(qt_app::crash_details_show(), "Показать подробности");
     assert_eq!(qt_app::crash_details_hide(), "Скрыть подробности");
@@ -672,7 +710,10 @@ fn russian_crash_window_reads_as_before() {
         "\n\nЕсли будете обращаться к разработчику, приложите к сообщению файл отчёта — путь ниже."
     );
     let saved = qt_app::crash_dialog_for_report("D", "/c/crash_1.log", "/c", true);
-    assert_eq!(saved.informative.as_deref(), Some("Отчёт сохранён:\n/c/crash_1.log"));
+    assert_eq!(
+        saved.informative.as_deref(),
+        Some("Отчёт сохранён:\n/c/crash_1.log")
+    );
     let with = qt_app::crash_fallback_argvs_for(&saved, Some(URL));
     assert_eq!(
         with[0][4],

@@ -109,9 +109,15 @@ pub enum Sig {
     /// One item was removed (the original's `removed`).
     Removed(String),
     /// A set was removed: what was asked for and how many the daemon removed.
-    RemovedMany { ids: Vec<String>, count: i32 },
+    RemovedMany {
+        ids: Vec<String>,
+        count: i32,
+    },
     /// Return value of an invokable (`replaceFilterState`).
-    Result { method: String, value: bool },
+    Result {
+        method: String,
+        value: bool,
+    },
     /// Reset of the library model — begin/endResetModel.
     ModelReset,
     /// countChanged of the library model.
@@ -121,7 +127,10 @@ pub enum Sig {
     ModelSelection,
     ModelSelectedCount,
     /// dataChanged for the selection role.
-    ModelSelectedRange { first: i32, last: i32 },
+    ModelSelectedRange {
+        first: i32,
+        last: i32,
+    },
 }
 
 /// Names of property signals occurring in the reference and in the port.
@@ -340,7 +349,8 @@ pub fn port_records(case: &Value) -> (Vec<Record>, Vec<&'static str>) {
                 }
             }
         }
-        "применение: id обои, экраны и рендерер уходят одним кадром" => {
+        "применение: id обои, экраны и рендерер уходят одним кадром" =>
+        {
             // The property is updated while parsing the answer, that is, BEFORE the
             // status switches to Finished — as in the original.
             let at = records
@@ -356,7 +366,10 @@ pub fn port_records(case: &Value) -> (Vec<Record>, Vec<&'static str>) {
             // `remove(["w1"])` — with the id in the `wallpaper_id` field, because there
             // is one item.
             assert_eq!(records.len(), 1, "голден: у случая появились свои сигналы");
-            records.push(Record::new("remove", Sig::Status(we_query::STATUS_QUERYING)));
+            records.push(Record::new(
+                "remove",
+                Sig::Status(we_query::STATUS_QUERYING),
+            ));
             records.push(Record::new("remove", Sig::Querying));
             records.push(Record::new(
                 "remove",
@@ -383,7 +396,8 @@ pub fn port_records(case: &Value) -> (Vec<Record>, Vec<&'static str>) {
             );
             applied.push(FIXUPS[8].name);
         }
-        "применение: тот же рендерер вторым ответом — сигнал всё равно" => {
+        "применение: тот же рендерер вторым ответом — сигнал всё равно" =>
+        {
             // The signal fires on EVERY daemon answer, even when the renderer is the
             // same: it means "the daemon answered". The place is the same as in the
             // case above — before switching to Finished.
@@ -395,7 +409,10 @@ pub fn port_records(case: &Value) -> (Vec<Record>, Vec<&'static str>) {
                 .collect();
             assert_eq!(at.len(), 2, "голден: ответов демона стало {}", at.len());
             for (shift, i) in at.into_iter().enumerate() {
-                records.insert(i + shift, Record::new("apply", Sig::Prop("rendererIdChanged")));
+                records.insert(
+                    i + shift,
+                    Record::new("apply", Sig::Prop("rendererIdChanged")),
+                );
             }
             // One adjustment per case, not per insertion: it is about the RULE "the
             // signal is unconditional", not about each of its firings.
@@ -450,15 +467,18 @@ pub const FINAL_FIXUPS: &[Fixup] = &[
 pub fn port_final(case: &Value, q: &str, applied: &mut Vec<&'static str>) -> Value {
     let mut want = final_of(case, q).clone();
     match (str_at(case, "name").as_str(), q) {
-        ("применение: id обои, экраны и рендерер уходят одним кадром", "apply") => {
+        ("применение: id обои, экраны и рендерер уходят одним кадром", "apply") =>
+        {
             want["rendererId"] = Value::String("r-7".into());
             applied.push(FINAL_FIXUPS[0].name);
         }
-        ("применение: тот же рендерер вторым ответом — сигнал всё равно", "apply") => {
+        ("применение: тот же рендерер вторым ответом — сигнал всё равно", "apply") =>
+        {
             want["rendererId"] = Value::String("r-7".into());
             applied.push(FINAL_FIXUPS[1].name);
         }
-        ("удаление: reload() снимает обою из свойства wallpaperId", "remove") => {
+        ("удаление: reload() снимает обою из свойства wallpaperId", "remove") =>
+        {
             want["status"] = Value::from(we_query::STATUS_QUERYING);
             applied.push(FINAL_FIXUPS[2].name);
         }
@@ -548,21 +568,18 @@ fn entry_of(value: &Value) -> pb::WallpaperEntry {
 fn payload_of(payload: &Value) -> pb::response::Payload {
     match str_at(payload, "kind").as_str() {
         "wallpaper_list" => pb::response::Payload::WallpaperList(pb::WallpaperListResponse {
-            wallpapers: array_at(payload, "wallpapers").iter().map(entry_of).collect(),
+            wallpapers: array_at(payload, "wallpapers")
+                .iter()
+                .map(entry_of)
+                .collect(),
             count: i64_at(payload, "count") as u32,
         }),
         "wallpaper_get" => pb::response::Payload::WallpaperGet(pb::WallpaperGetResponse {
-            entry: payload
-                .get("entry")
-                .filter(|v| !v.is_null())
-                .map(entry_of),
+            entry: payload.get("entry").filter(|v| !v.is_null()).map(entry_of),
         }),
         "wallpaper_layout_set" => {
             pb::response::Payload::WallpaperLayoutSet(pb::WallpaperLayoutSetResponse {
-                entry: payload
-                    .get("entry")
-                    .filter(|v| !v.is_null())
-                    .map(entry_of),
+                entry: payload.get("entry").filter(|v| !v.is_null()).map(entry_of),
             })
         }
         "wallpaper_scan" => pb::response::Payload::WallpaperScan(pb::WallpaperScanResponse {
@@ -578,15 +595,15 @@ fn payload_of(payload: &Value) -> pb::response::Payload {
         "wallpaper_remove" => pb::response::Payload::WallpaperRemove(pb::WallpaperRemoveResponse {
             removed_count: i64_at(payload, "removedCount") as u32,
         }),
-        "wallpaper_property_set" => pb::response::Payload::WallpaperPropertySet(
-            pb::WallpaperPropertySetResponse::default(),
-        ),
-        "wallpaper_apply_via_portal" => pb::response::Payload::WallpaperApplyViaPortal(
-            pb::WallpaperApplyViaPortalResponse {
+        "wallpaper_property_set" => {
+            pb::response::Payload::WallpaperPropertySet(pb::WallpaperPropertySetResponse::default())
+        }
+        "wallpaper_apply_via_portal" => {
+            pb::response::Payload::WallpaperApplyViaPortal(pb::WallpaperApplyViaPortalResponse {
                 wallpaper_id: str_at(payload, "wallpaperId"),
                 uri: str_at(payload, "uri"),
-            },
-        ),
+            })
+        }
         other => panic!("голден: неизвестная полезная нагрузка {other}"),
     }
 }
@@ -936,9 +953,8 @@ impl PureHarness {
         // the product's path, and there `request_id` is now one and lies inside the
         // frame.
         let token = crate::discover_queries::next_token();
-        let bytes =
-            rexon_core::we_client::request_bytes(token as u64, "wallpaper_list", &payload)
-                .expect("поле wallpaper_list известно протоколу");
+        let bytes = rexon_core::we_client::request_bytes(token as u64, "wallpaper_list", &payload)
+            .expect("поле wallpaper_list известно протоколу");
         self.pending.insert(token);
         let (field, request) = request_json(&bytes);
         self.journal.push(Record::new(
@@ -965,8 +981,10 @@ impl PureHarness {
                 let name = str_at(step, "name");
                 let value = step.get("value").cloned().unwrap_or(Value::Null);
                 if name == "forwardError" {
-                    let signals =
-                        we_query::set_forward_error(&mut self.base, value.as_bool().unwrap_or(false));
+                    let signals = we_query::set_forward_error(
+                        &mut self.base,
+                        value.as_bool().unwrap_or(false),
+                    );
                     self.dispatch(signals);
                     return;
                 }
@@ -1159,7 +1177,10 @@ mod tests {
                 .into_iter()
                 .filter(|r| r.q == "list" || r.q == "list.model")
                 .collect();
-            assert_eq!(harness.journal, expected, "{name}: последовательность сигналов");
+            assert_eq!(
+                harness.journal, expected,
+                "{name}: последовательность сигналов"
+            );
             records += harness.journal.len();
 
             let want = final_of(case, "list");
@@ -1168,13 +1189,21 @@ mod tests {
                 i64_at(want, "status"),
                 "{name}: статус списка"
             );
-            assert_eq!(harness.base.error, str_at(want, "error"), "{name}: ошибка списка");
+            assert_eq!(
+                harness.base.error,
+                str_at(want, "error"),
+                "{name}: ошибка списка"
+            );
             assert_eq!(
                 harness.base.forward_error,
                 bool_at(want, "forwardError"),
                 "{name}: forwardError списка"
             );
-            assert_eq!(harness.data.wp_type, str_at(want, "wpType"), "{name}: тип обоев");
+            assert_eq!(
+                harness.data.wp_type,
+                str_at(want, "wpType"),
+                "{name}: тип обоев"
+            );
             assert_eq!(
                 harness.data.search_text,
                 str_at(want, "searchText"),

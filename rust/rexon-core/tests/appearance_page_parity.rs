@@ -96,8 +96,10 @@ fn suggestions_geometry_matches_the_original() {
 #[test]
 fn sorts_match_the_original() {
     let _lang = i18n_pin::ru();
-    let sorts: Vec<(String, &str)> =
-        ap::SORTS.iter().map(|(l, k)| (ap::sort_label(l), *k)).collect();
+    let sorts: Vec<(String, &str)> = ap::SORTS
+        .iter()
+        .map(|(l, k)| (ap::sort_label(l), *k))
+        .collect();
     let sorts: Vec<(&str, &str)> = sorts.iter().map(|(l, k)| (l.as_str(), *k)).collect();
     assert_eq!(
         sorts,
@@ -313,10 +315,16 @@ fn apply_kind_falls_back_to_the_ocs_category() {
         "global"
     );
     // The entry has no category — we take it from the card.
-    assert_eq!(ap::log_apply_kind(&home, &rec("plugin", 0, &[]), 722), "global");
+    assert_eq!(
+        ap::log_apply_kind(&home, &rec("plugin", 0, &[]), 722),
+        "global"
+    );
     // A kind without the notion of "applied now" — empty.
     assert_eq!(ap::log_apply_kind(&home, &rec("font-pack", 0, &[]), 0), "");
-    assert_eq!(ap::log_apply_kind(&home, &rec("theme-plasmoid", 0, &[]), 0), "");
+    assert_eq!(
+        ap::log_apply_kind(&home, &rec("theme-plasmoid", 0, &[]), 0),
+        ""
+    );
 }
 
 #[test]
@@ -345,10 +353,22 @@ fn stamping_marks_installed_and_applied_apart() {
         Value::Object(rec("font-pack", 0, &["/home/u/.local/share/fonts/Iosevka"])),
     );
     let mut items = vec![
-        ThemeItem { id: "111".into(), ..Default::default() },
-        ThemeItem { id: "222".into(), ..Default::default() },
-        ThemeItem { id: "333".into(), ..Default::default() },
-        ThemeItem { id: "444".into(), ..Default::default() },
+        ThemeItem {
+            id: "111".into(),
+            ..Default::default()
+        },
+        ThemeItem {
+            id: "222".into(),
+            ..Default::default()
+        },
+        ThemeItem {
+            id: "333".into(),
+            ..Default::default()
+        },
+        ThemeItem {
+            id: "444".into(),
+            ..Default::default()
+        },
     ];
     let mut active = ap::LazyActiveMap::new(|| {
         let mut m = Map::new();
@@ -375,21 +395,38 @@ fn de_section_theme_from_store_is_stamped_applied() {
     let _lang = i18n_pin::ru();
     let home = Path::new("/home/u");
     // The «Metacity Themes» item (125) leads to the «marco» section.
-    assert_eq!(ap::log_apply_kind(&home, &rec("theme-marco", 125, &[]), 125), "marco");
-    assert_eq!(ap::log_apply_kind(&home, &rec("theme-xfwm4", 138, &[]), 138), "xfwm4");
+    assert_eq!(
+        ap::log_apply_kind(&home, &rec("theme-marco", 125, &[]), 125),
+        "marco"
+    );
+    assert_eq!(
+        ap::log_apply_kind(&home, &rec("theme-xfwm4", 138, &[]), 138),
+        "xfwm4"
+    );
     let mut log = Map::new();
     log.insert(
         "555".into(),
-        Value::Object(rec("theme-marco", 125, &["/home/u/.local/share/themes/Win8-Metacity"])),
+        Value::Object(rec(
+            "theme-marco",
+            125,
+            &["/home/u/.local/share/themes/Win8-Metacity"],
+        )),
     );
-    let mut items = vec![ThemeItem { id: "555".into(), category_id: 125, ..Default::default() }];
+    let mut items = vec![ThemeItem {
+        id: "555".into(),
+        category_id: 125,
+        ..Default::default()
+    }];
     let mut active = ap::LazyActiveMap::new(|| {
         let mut m = Map::new();
         m.insert("marco".into(), json!("Win8-Metacity"));
         m
     });
     ap::stamp_installed_from_log(&home, &log, &mut items, &mut active);
-    assert!(items[0].installed && items[0].applied, "рамка применена, а плитка — «Установлено»");
+    assert!(
+        items[0].installed && items[0].applied,
+        "рамка применена, а плитка — «Установлено»"
+    );
 }
 
 /// Whether the item's theme is applicable (by section) and under what name it is installed.
@@ -397,16 +434,30 @@ fn de_section_theme_from_store_is_stamped_applied() {
 fn store_item_apply_name_comes_from_the_install_log() {
     let _lang = i18n_pin::ru();
     let home = Path::new("/home/u");
-    let item = |cat: i64| ThemeItem { id: "7".into(), category_id: cat, ..Default::default() };
+    let item = |cat: i64| ThemeItem {
+        id: "7".into(),
+        category_id: cat,
+        ..Default::default()
+    };
     assert!(ap::store_item_can_apply(&home, &item(722))); // global theme
     assert!(ap::store_item_can_apply(&home, &item(125))); // Marco frame
-    assert!(!ap::store_item_can_apply(&home, &item(rexon_core::categories::CONKY_SECTION_ID)));
+    assert!(!ap::store_item_can_apply(
+        &home,
+        &item(rexon_core::categories::CONKY_SECTION_ID)
+    ));
     let mut log = Map::new();
     log.insert(
         "7".into(),
-        Value::Object(rec("theme-kde-colors", 0, &["/home/u/.local/share/color-schemes/Nord.colors"])),
+        Value::Object(rec(
+            "theme-kde-colors",
+            0,
+            &["/home/u/.local/share/color-schemes/Nord.colors"],
+        )),
     );
-    assert_eq!(ap::logged_theme_name(&log, "7", |_| true).as_deref(), Some("Nord"));
+    assert_eq!(
+        ap::logged_theme_name(&log, "7", |_| true).as_deref(),
+        Some("Nord")
+    );
     // The theme files were removed by hand — nothing to apply.
     assert_eq!(ap::logged_theme_name(&log, "7", |_| false), None);
     assert_eq!(ap::logged_theme_name(&log, "8", |_| true), None);
@@ -419,15 +470,32 @@ fn store_item_apply_name_comes_from_the_install_log() {
 fn showcase_tiles_name_the_kind_of_item() {
     let _lang = i18n_pin::ru();
     let home = Path::new("/home/u");
-    let item = |cat: i64| ThemeItem { id: "1".into(), category_id: cat, author: "Автор".into(), ..Default::default() };
-    assert_eq!(ap::store_item_kind_label(&home, &item(132)).as_deref(), Some("📁 Значки"));
-    assert_eq!(ap::store_item_kind_label(&home, &item(135)).as_deref(), Some("🎨 GTK-тема"));
-    assert_eq!(ap::store_item_kind_label(&home, &item(107)).as_deref(), Some("🖱️ Курсор"));
+    let item = |cat: i64| ThemeItem {
+        id: "1".into(),
+        category_id: cat,
+        author: "Автор".into(),
+        ..Default::default()
+    };
+    assert_eq!(
+        ap::store_item_kind_label(&home, &item(132)).as_deref(),
+        Some("📁 Значки")
+    );
+    assert_eq!(
+        ap::store_item_kind_label(&home, &item(135)).as_deref(),
+        Some("🎨 GTK-тема")
+    );
+    assert_eq!(
+        ap::store_item_kind_label(&home, &item(107)).as_deref(),
+        Some("🖱️ Курсор")
+    );
     // A kind without a scan row — the section caption.
     assert!(ap::store_item_kind_label(&home, &item(299)).is_some());
     assert_eq!(ap::store_item_kind_label(&home, &item(0)), None);
     // The author line on a storefront tile: kind · author; in a section — as it was.
-    assert_eq!(ap::showcase_author(&home, &item(132), true), "📁 Значки · Автор");
+    assert_eq!(
+        ap::showcase_author(&home, &item(132), true),
+        "📁 Значки · Автор"
+    );
     assert_eq!(ap::showcase_author(&home, &item(132), false), "Автор");
 }
 
@@ -438,13 +506,19 @@ fn active_map_is_pulled_at_most_once_and_only_when_needed() {
     let mut log = Map::new();
     // Fonts only: they have no applying → there is NO reason to query the map.
     log.insert("1".into(), Value::Object(rec("font-pack", 0, &["/x/A"])));
-    let mut items = vec![ThemeItem { id: "1".into(), ..Default::default() }];
+    let mut items = vec![ThemeItem {
+        id: "1".into(),
+        ..Default::default()
+    }];
     let mut active = ap::LazyActiveMap::new(Map::new);
     ap::stamp_installed_from_log(&home, &log, &mut items, &mut active);
     assert!(!active.was_fetched(), "kreadconfig6 дёрнут впустую");
 
     // An empty log — not a single call either.
-    let mut items = vec![ThemeItem { id: "1".into(), ..Default::default() }];
+    let mut items = vec![ThemeItem {
+        id: "1".into(),
+        ..Default::default()
+    }];
     let mut active = ap::LazyActiveMap::new(Map::new);
     ap::stamp_installed_from_log(&home, &Map::new(), &mut items, &mut active);
     assert!(!active.was_fetched());
@@ -456,8 +530,14 @@ fn active_map_is_pulled_at_most_once_and_only_when_needed() {
         log.insert("1".into(), Value::Object(rec("theme-icons", 0, &["/x/A"])));
         log.insert("2".into(), Value::Object(rec("theme-icons", 0, &["/x/B"])));
         let mut items = vec![
-            ThemeItem { id: "1".into(), ..Default::default() },
-            ThemeItem { id: "2".into(), ..Default::default() },
+            ThemeItem {
+                id: "1".into(),
+                ..Default::default()
+            },
+            ThemeItem {
+                id: "2".into(),
+                ..Default::default()
+            },
         ];
         let mut active = ap::LazyActiveMap::new(|| {
             calls += 1;
@@ -473,10 +553,7 @@ fn active_map_is_pulled_at_most_once_and_only_when_needed() {
 
 /// A private directory for the log: the test does not touch the live `~/.config/rexon`.
 fn scratch_log(tag: &str, text: Option<&str>) -> (std::path::PathBuf, String) {
-    let dir = std::env::temp_dir().join(format!(
-        "rexon-stamp-{tag}-{}",
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("rexon-stamp-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("ocs_installed.json");
@@ -499,13 +576,25 @@ fn stamp_reads_the_install_log_from_disk() {
             &["/home/u/.local/share/plasma/look-and-feel/Nord"],
         )),
     );
-    log.insert("333".into(), Value::Object(rec("font-pack", 0, &["/x/Iosevka"])));
+    log.insert(
+        "333".into(),
+        Value::Object(rec("font-pack", 0, &["/x/Iosevka"])),
+    );
     let (dir, path) = scratch_log("disk", Some(&Value::Object(log).to_string()));
 
     let mut items = vec![
-        ThemeItem { id: "111".into(), ..Default::default() },
-        ThemeItem { id: "333".into(), ..Default::default() },
-        ThemeItem { id: "444".into(), ..Default::default() },
+        ThemeItem {
+            id: "111".into(),
+            ..Default::default()
+        },
+        ThemeItem {
+            id: "333".into(),
+            ..Default::default()
+        },
+        ThemeItem {
+            id: "444".into(),
+            ..Default::default()
+        },
     ];
     let mut active = ap::LazyActiveMap::new(|| {
         let mut m = Map::new();
@@ -514,14 +603,20 @@ fn stamp_reads_the_install_log_from_disk() {
     });
     ap::stamp_installed_from_log_file(&home, &path, &mut items, &mut active);
     assert!(items[0].installed && items[0].applied, "скачана и включена");
-    assert!(items[1].installed && !items[1].applied, "шрифты не «применяются»");
+    assert!(
+        items[1].installed && !items[1].applied,
+        "шрифты не «применяются»"
+    );
     assert!(!items[2].installed && !items[2].applied, "нет в журнале");
 
     // No file and broken JSON — an empty log: cards as they came, the map
     // of active themes is not queried.
     for (tag, text) in [("missing", None), ("broken", Some("{не json"))] {
         let (d, p) = scratch_log(tag, text);
-        let mut items = vec![ThemeItem { id: "111".into(), ..Default::default() }];
+        let mut items = vec![ThemeItem {
+            id: "111".into(),
+            ..Default::default()
+        }];
         let mut active = ap::LazyActiveMap::new(Map::new);
         ap::stamp_installed_from_log_file(&home, &p, &mut items, &mut active);
         assert!(!items[0].installed && !items[0].applied, "{tag}");
@@ -538,7 +633,11 @@ fn install_outcome_marks_installed_and_applied_only_by_fact() {
     let mut log = Map::new();
     log.insert(
         "1".into(),
-        Value::Object(rec("theme-icons", 0, &["/home/u/.local/share/icons/Papirus"])),
+        Value::Object(rec(
+            "theme-icons",
+            0,
+            &["/home/u/.local/share/icons/Papirus"],
+        )),
     );
     log.insert(
         "2".into(),
@@ -552,13 +651,19 @@ fn install_outcome_marks_installed_and_applied_only_by_fact() {
     };
 
     // Installation failed — the former state stays.
-    let mut items = vec![ThemeItem { id: "1".into(), ..Default::default() }];
+    let mut items = vec![ThemeItem {
+        id: "1".into(),
+        ..Default::default()
+    }];
     let mut active = ap::LazyActiveMap::new(active_icons);
     ap::mark_installed_from_log_file(&home, &path, &mut items, false, &mut active);
     assert!(!items[0].installed && !items[0].applied);
 
     // Succeeded and the theme is enabled — «Применено».
-    let mut items = vec![ThemeItem { id: "1".into(), ..Default::default() }];
+    let mut items = vec![ThemeItem {
+        id: "1".into(),
+        ..Default::default()
+    }];
     let mut active = ap::LazyActiveMap::new(active_icons);
     ap::mark_installed_from_log_file(&home, &path, &mut items, true, &mut active);
     assert!(items[0].installed && items[0].applied);
@@ -575,7 +680,10 @@ fn install_outcome_marks_installed_and_applied_only_by_fact() {
     assert!(items[0].installed && !items[0].applied);
 
     // The log was not written (no entry) — the theme is on disk: «Установлено».
-    let mut items = vec![ThemeItem { id: "9".into(), ..Default::default() }];
+    let mut items = vec![ThemeItem {
+        id: "9".into(),
+        ..Default::default()
+    }];
     let mut active = ap::LazyActiveMap::new(active_icons);
     ap::mark_installed_from_log_file(&home, &path, &mut items, true, &mut active);
     assert!(items[0].installed && !items[0].applied);
@@ -706,28 +814,43 @@ fn temporary_failures_retry_and_permanent_ones_do_not() {
     // A dropped connection (no HTTP code) — two extra attempts with a growing pause.
     assert_eq!(
         q.failed("u", None),
-        PreviewRetry::Again { delay_ms: 700, attempt: 1 }
+        PreviewRetry::Again {
+            delay_ms: 700,
+            attempt: 1
+        }
     );
     assert_eq!(
         q.failed("u", None),
-        PreviewRetry::Again { delay_ms: 1400, attempt: 2 }
+        PreviewRetry::Again {
+            delay_ms: 1400,
+            attempt: 2
+        }
     );
     assert_eq!(
         q.failed("u", None),
-        PreviewRetry::GiveUp { fatal: false, attempts: 3 }
+        PreviewRetry::GiveUp {
+            fatal: false,
+            attempts: 3
+        }
     );
     // No file — repeating is pointless from the very first answer.
     for code in [400u16, 401, 403, 404, 405, 410, 451] {
         let mut q = PreviewQueue::new();
         assert_eq!(
             q.failed("u", Some(code)),
-            PreviewRetry::GiveUp { fatal: true, attempts: 1 },
+            PreviewRetry::GiveUp {
+                fatal: true,
+                attempts: 1
+            },
             "HTTP {code}"
         );
     }
     // 5xx and a timeout are temporary.
     let mut q = PreviewQueue::new();
-    assert!(matches!(q.failed("u", Some(503)), PreviewRetry::Again { .. }));
+    assert!(matches!(
+        q.failed("u", Some(503)),
+        PreviewRetry::Again { .. }
+    ));
 }
 
 #[test]
@@ -809,10 +932,16 @@ fn a_removed_vsthemes_choice_falls_back_to_the_kde_store() {
         v.source = "vsthemes".to_string();
         assert_eq!(v.effective_source(), "ocs", "раздел {key}");
         assert!(!v.aur_mode() && !v.both_mode(), "раздел {key}");
-        assert_eq!(v.screen(Path::new("/home/u")), ap::SCREEN_GRID, "раздел {key}");
+        assert_eq!(
+            v.screen(Path::new("/home/u")),
+            ap::SCREEN_GRID,
+            "раздел {key}"
+        );
         assert!(v.chrome().search, "раздел {key}: поиск магазина на месте");
         assert!(
-            ap::source_chips_for(key).iter().all(|c| c.key != "vsthemes"),
+            ap::source_chips_for(key)
+                .iter()
+                .all(|c| c.key != "vsthemes"),
             "раздел {key}: чип VSThemes остался"
         );
     }
@@ -831,14 +960,28 @@ fn razer_axon_is_a_wallpaper_source_only_when_axon_is_found() {
     assert!(!ap::source_keys_in("wallpapers", false).contains(&ap::SOURCE_AXON));
     let keys = ap::source_keys_in("wallpapers", true);
     assert_eq!(keys.last(), Some(&ap::SOURCE_AXON), "последним чипом");
-    assert_eq!(keys[..keys.len() - 1], ap::source_keys_for("wallpapers")[..]);
+    assert_eq!(
+        keys[..keys.len() - 1],
+        ap::source_keys_for("wallpapers")[..]
+    );
     for other in ["icons", "global", "cursor"] {
-        assert!(!ap::source_keys_in(other, true).contains(&ap::SOURCE_AXON), "{other}");
+        assert!(
+            !ap::source_keys_in(other, true).contains(&ap::SOURCE_AXON),
+            "{other}"
+        );
     }
-    let chip = ap::source_chips_in("wallpapers", true).into_iter().last().unwrap();
-    assert_eq!((chip.key, chip.label.as_str()), (ap::SOURCE_AXON, "Razer Axon"));
+    let chip = ap::source_chips_in("wallpapers", true)
+        .into_iter()
+        .last()
+        .unwrap();
+    assert_eq!(
+        (chip.key, chip.label.as_str()),
+        (ap::SOURCE_AXON, "Razer Axon")
+    );
     assert!(!chip.tooltip.is_empty());
-    assert!(ap::source_chips_for("wallpapers").iter().all(|c| c.key != ap::SOURCE_AXON));
+    assert!(ap::source_chips_for("wallpapers")
+        .iter()
+        .all(|c| c.key != ap::SOURCE_AXON));
 
     let mut v = view("wallpapers");
     v.source = ap::SOURCE_AXON.to_string();
@@ -851,7 +994,10 @@ fn razer_axon_is_a_wallpaper_source_only_when_axon_is_found() {
     assert_eq!(v.effective_source(), ap::SOURCE_AXON);
     assert_eq!(v.screen(home), ap::SCREEN_AXON);
     let c = v.chrome();
-    assert!(c.source_bar, "чипы «Магазин:» остаются — вернуться в KDE Store");
+    assert!(
+        c.source_bar,
+        "чипы «Магазин:» остаются — вернуться в KDE Store"
+    );
     assert!(c.search, "строка поиска — та же, что у KDE Store");
     assert_eq!(c.search_placeholder, "Поиск обоев");
     assert!(!c.sort_combo && !c.pagination && !c.install_file);
@@ -891,7 +1037,14 @@ fn orientation_line_only_in_wallhaven() {
     assert_ne!(tall, v.request_key());
     let chips = ap::orientation_chips();
     let labels: Vec<_> = chips.iter().map(|c| (c.key, c.label.as_str())).collect();
-    assert_eq!(labels, [("", "All"), ("landscape", "Horizontal"), ("portrait", "Vertical")]);
+    assert_eq!(
+        labels,
+        [
+            ("", "All"),
+            ("landscape", "Horizontal"),
+            ("portrait", "Vertical")
+        ]
+    );
     assert!(chips.iter().all(|c| !c.tooltip.is_empty()));
 }
 
@@ -925,7 +1078,10 @@ fn source_switch_hides_where_there_is_nothing_to_switch() {
     assert!(v.both_mode() && !v.aur_mode());
     // An umbrella category: there is an online catalog, no AUR source.
     let v = view("splash");
-    assert!(v.category.ocs_cats().len() > 1, "у заставки должен быть зонт");
+    assert!(
+        v.category.ocs_cats().len() > 1,
+        "у заставки должен быть зонт"
+    );
     assert!(!v.source_applicable());
 }
 
@@ -949,7 +1105,10 @@ fn umbrella_category_asks_the_store_for_several_ids_at_once() {
         .map(|c| c.to_string())
         .collect::<Vec<_>>()
         .join(",");
-    assert!(want.contains(','), "зонт из одной категории — не зонт: {want}");
+    assert!(
+        want.contains(','),
+        "зонт из одной категории — не зонт: {want}"
+    );
     assert_eq!(v.query_category_id(), want);
 }
 
@@ -1030,13 +1189,22 @@ fn an_installed_only_filter_drops_the_whole_store() {
         set(&mut v);
         assert!(v.installed_only(), "{key}");
         let c = v.chrome();
-        assert!(!c.pagination && !c.sort_combo && !c.source_bar, "{key}: магазина нет — нет и его шапки");
+        assert!(
+            !c.pagination && !c.sort_combo && !c.source_bar,
+            "{key}: магазина нет — нет и его шапки"
+        );
         assert!(c.search, "{key}: поиск по установленному остаётся");
-        assert_eq!(c.search_placeholder, "🔍 Поиск среди установленных…", "{key}");
+        assert_eq!(
+            c.search_placeholder, "🔍 Поиск среди установленных…",
+            "{key}"
+        );
         assert_eq!(v.search_delay_ms(), 0, "{key}: ищем по диску — без паузы");
         let rk = v.request_key();
         assert!(rk.starts_with("installed:"), "{key}: {rk}");
-        assert_ne!(rk, open_key, "{key}: свой ключ, не слить с запросом магазина");
+        assert_ne!(
+            rk, open_key,
+            "{key}: свой ключ, не слить с запросом магазина"
+        );
         // The store page is not part of the key — there is nothing to page through.
         v.page = 3;
         assert_eq!(v.request_key(), rk, "{key}");
@@ -1115,7 +1283,11 @@ struct FakeStore {
 
 impl FakeStore {
     fn new(lens: &[usize], total: i64) -> Self {
-        FakeStore { lens: lens.to_vec(), total, asked: Vec::new() }
+        FakeStore {
+            lens: lens.to_vec(),
+            total,
+            asked: Vec::new(),
+        }
     }
     fn fetch(&mut self, k: i64) -> (Vec<usize>, i64) {
         self.asked.push(k);
@@ -1188,8 +1360,14 @@ fn grid_page_is_whole_rows_of_at_least_twenty() {
     for cols in 1..=40u32 {
         let size = ap::grid_page_size(cols);
         assert_eq!(size % cols, 0, "{cols} столбцов: {size} — не целые ряды");
-        assert!(size >= ap::PAGE_SIZE, "{cols} столбцов: {size} меньше двадцати");
-        assert!(size < ap::PAGE_SIZE + cols, "{cols} столбцов: {size} — лишний ряд");
+        assert!(
+            size >= ap::PAGE_SIZE,
+            "{cols} столбцов: {size} меньше двадцати"
+        );
+        assert!(
+            size < ap::PAGE_SIZE + cols,
+            "{cols} столбцов: {size} — лишний ряд"
+        );
     }
     assert_eq!(ap::grid_page_size(4), 20);
     assert_eq!(ap::grid_page_size(5), 20);
@@ -1201,11 +1379,20 @@ fn grid_page_is_whole_rows_of_at_least_twenty() {
 /// Window width change: the first item of the former page stays on screen.
 #[test]
 fn page_after_resize_keeps_the_first_item_visible() {
-    for (page, old, new) in [(0i64, 20u32, 27u32), (3, 20, 27), (5, 27, 24), (7, 24, 20), (2, 21, 30)] {
+    for (page, old, new) in [
+        (0i64, 20u32, 27u32),
+        (3, 20, 27),
+        (5, 27, 24),
+        (7, 24, 20),
+        (2, 21, 30),
+    ] {
         let first = page * i64::from(old);
         let moved = ap::page_after_resize(page, old, new);
         let start = moved * i64::from(new);
-        assert!(start <= first && first < start + i64::from(new), "{page} {old}→{new}");
+        assert!(
+            start <= first && first < start + i64::from(new),
+            "{page} {old}→{new}"
+        );
     }
 }
 
@@ -1288,7 +1475,10 @@ fn stream_pagination_counts_by_total_until_the_stream_ends() {
     assert!(p.prev_enabled && !p.next_enabled);
     // The store undercounted (new items shifted the stream) — no fewer pages than
     // the one we are on, plus the next.
-    assert_eq!(ap::stream_pagination(16, 318, true, ap::PAGE_SIZE).label, "Страница 17 / 18");
+    assert_eq!(
+        ap::stream_pagination(16, 318, true, ap::PAGE_SIZE).label,
+        "Страница 17 / 18"
+    );
 }
 
 #[test]
@@ -1326,9 +1516,9 @@ fn aur_pages_are_cut_locally() {
 #[test]
 fn aur_search_needs_at_least_two_characters() {
     let _lang = i18n_pin::ru();
-    assert!(!ap::aur_query_too_short(""));       // empty — this is a selection, not a search
+    assert!(!ap::aur_query_too_short("")); // empty — this is a selection, not a search
     assert!(ap::aur_query_too_short("a"));
-    assert!(ap::aur_query_too_short("я"));       // we count characters, not bytes
+    assert!(ap::aur_query_too_short("я")); // we count characters, not bytes
     assert!(!ap::aur_query_too_short("ab"));
 }
 
@@ -1347,7 +1537,10 @@ fn aur_cache_key_separates_search_from_the_section() {
     // «Global Themes» on MATE has its own shelf (MATE whole themes first): its own key.
     let mate = CatalogView::new(cat("global"), "mate");
     assert_eq!(mate.aur_cache_key(), "cat:global@mate");
-    assert_eq!(CatalogView::new(cat("icons"), "mate").aur_cache_key(), "cat:icons");
+    assert_eq!(
+        CatalogView::new(cat("icons"), "mate").aur_cache_key(),
+        "cat:icons"
+    );
 }
 
 /// The mark of an AUR package where it comes mixed with single items («Все»):
@@ -1357,17 +1550,31 @@ fn aur_tiles_are_marked_only_among_store_goods() {
     let _lang = i18n_pin::ru();
     let mut v = view("wallpapers");
     v.source = ap::SOURCE_BOTH.to_string();
-    assert_eq!(ap::aur_mix_badge(&v, "wallpapers"), "📦 Набор · системный пакет · пароль");
+    assert_eq!(
+        ap::aur_mix_badge(&v, "wallpapers"),
+        "📦 Набор · системный пакет · пароль"
+    );
     let mut icons = view("icons");
     icons.source = ap::SOURCE_BOTH.to_string();
-    assert_eq!(ap::aur_mix_badge(&icons, "icons"), "📦 Системный пакет · пароль");
+    assert_eq!(
+        ap::aur_mix_badge(&icons, "icons"),
+        "📦 Системный пакет · пароль"
+    );
     assert!(ap::aur_mix_badge_tooltip().contains("пароль"));
     v.source = ap::SOURCE_AUR.to_string();
     assert_eq!(ap::aur_mix_badge(&v, "wallpapers"), "");
     v.source = "ocs".to_string();
     assert_eq!(ap::aur_mix_badge(&v, "wallpapers"), "");
-    assert!(ap::is_font_file("/c/x.TTF") && ap::is_font_file("/c/x.otf") && !ap::is_font_file("/c/x.png"));
-    assert!(ap::looks_like_font(&[0, 1, 0, 0, 0, 9]) && ap::looks_like_font(b"OTTO..") && !ap::looks_like_font(b"\x89PNG"));
+    assert!(
+        ap::is_font_file("/c/x.TTF")
+            && ap::is_font_file("/c/x.otf")
+            && !ap::is_font_file("/c/x.png")
+    );
+    assert!(
+        ap::looks_like_font(&[0, 1, 0, 0, 0, 9])
+            && ap::looks_like_font(b"OTTO..")
+            && !ap::looks_like_font(b"\x89PNG")
+    );
 }
 
 #[test]
@@ -1379,12 +1586,12 @@ fn typed_word_reaches_the_query() {
     assert_eq!(v.edit_query("  "), ap::QueryEdit::Idle);
     assert_eq!(v.query, "");
     assert_eq!(v.edit_query("bree"), ap::QueryEdit::Kept);
-    assert_eq!(v.query, "bree");                 // ← this entry never existed
+    assert_eq!(v.query, "bree"); // ← this entry never existed
     assert_eq!(v.edit_query(" bree "), ap::QueryEdit::Idle);
     v.page = 3;
     assert_eq!(v.edit_query(""), ap::QueryEdit::Cleared);
     assert_eq!(v.query, "");
-    assert_eq!(v.page, 0);                       // search reset — from the first
+    assert_eq!(v.page, 0); // search reset — from the first
     assert_eq!(v.edit_query(""), ap::QueryEdit::Idle);
 }
 
@@ -1404,8 +1611,14 @@ fn search_runs_while_typing_and_says_so() {
     assert_eq!(store.search_delay_ms(), ap::SEARCH_DEBOUNCE_MS);
     assert_eq!(ap::SEARCH_DEBOUNCE_MS, 300);
 
-    assert_eq!(ap::search_status("MishMty", 1), "Поиск: «MishMty» — найдено 1");
-    assert_eq!(ap::search_status("MishMty", 0), "Поиск: «MishMty» — ничего не найдено");
+    assert_eq!(
+        ap::search_status("MishMty", 1),
+        "Поиск: «MishMty» — найдено 1"
+    );
+    assert_eq!(
+        ap::search_status("MishMty", 0),
+        "Поиск: «MishMty» — ничего не найдено"
+    );
     assert_eq!(ap::search_clear_tooltip(), "Очистить поиск");
     assert_eq!(ap::status_dismiss_tooltip(), "Закрыть");
 
@@ -1413,7 +1626,10 @@ fn search_runs_while_typing_and_says_so() {
     // a clear button.
     let qml = include_str!("../../rexon-gui/qml/AppearancePage.qml");
     assert!(qml.contains("page.searchDelayMs"), "пауза поиска — из ядра");
-    assert!(qml.contains("page.searchClearTooltip"), "у поля поиска кнопка «Очистить»");
+    assert!(
+        qml.contains("page.searchClearTooltip"),
+        "у поля поиска кнопка «Очистить»"
+    );
 }
 
 #[test]
@@ -1426,7 +1642,11 @@ fn request_key_carries_the_query_in_every_section() {
     let plain = local.request_key();
     local.query = "bree".into();
     assert_ne!(local.request_key(), plain);
-    assert!(local.request_key().contains("bree"), "{}", local.request_key());
+    assert!(
+        local.request_key().contains("bree"),
+        "{}",
+        local.request_key()
+    );
 
     let mut store = view("global");
     let plain = store.request_key();
@@ -1446,7 +1666,7 @@ fn local_matches_is_one_rule_for_every_disk_theme() {
     assert!(ap::local_matches("Breeze", "bree"));
     assert!(ap::local_matches("Breeze Dark", " BREE "));
     assert!(!ap::local_matches("Nordic", "bree"));
-    assert!(ap::local_matches("что угодно", "   "));   // an empty query does not cut
+    assert!(ap::local_matches("что угодно", "   ")); // an empty query does not cut
 }
 
 #[test]
@@ -1454,7 +1674,10 @@ fn local_filter_matches_the_original() {
     let _lang = i18n_pin::ru();
     let items: Vec<ThemeItem> = ["Nord", "Breeze Dark", "тёмная тема", ""]
         .iter()
-        .map(|n| ThemeItem { name: n.to_string(), ..Default::default() })
+        .map(|n| ThemeItem {
+            name: n.to_string(),
+            ..Default::default()
+        })
         .collect();
     assert_eq!(ap::local_filter(&items, "").len(), 4);
     assert_eq!(ap::local_filter(&items, "  ").len(), 4);
@@ -1482,21 +1705,44 @@ fn local_item_matches_shown_and_original_names() {
         ..Default::default()
     };
     // A store card: the number is a number, there is no directory in it.
-    let store = ThemeItem { id: "1234567".into(), name: "Nordic".into(), ..Default::default() };
+    let store = ThemeItem {
+        id: "1234567".into(),
+        name: "Nordic".into(),
+        ..Default::default()
+    };
     for q in ["Adwaita", "adwaita", "  ADWAITA ", "адвайта", "Адв"] {
         assert!(ap::local_item_matches(&adwaita, q), "Adwaita по {q:?}");
     }
-    for q in ["HighContrast", "highcontrast", "High Contrast", "high contrast", "Высоко", "contrast"] {
-        assert!(ap::local_item_matches(&contrast, q), "HighContrast по {q:?}");
+    for q in [
+        "HighContrast",
+        "highcontrast",
+        "High Contrast",
+        "high contrast",
+        "Высоко",
+        "contrast",
+    ] {
+        assert!(
+            ap::local_item_matches(&contrast, q),
+            "HighContrast по {q:?}"
+        );
     }
     assert!(!ap::local_item_matches(&adwaita, "contrast"));
     assert!(!ap::local_item_matches(&contrast, "adwaita"));
     assert!(ap::local_item_matches(&store, "nord"));
-    assert!(!ap::local_item_matches(&store, "1234"), "номер магазина — не имя");
-    assert!(ap::local_item_matches(&adwaita, "   "), "пустой запрос не режет");
+    assert!(
+        !ap::local_item_matches(&store, "1234"),
+        "номер магазина — не имя"
+    );
+    assert!(
+        ap::local_item_matches(&adwaita, "   "),
+        "пустой запрос не режет"
+    );
     let items = vec![adwaita, contrast, store];
     let ids = |q: &str| -> Vec<String> {
-        ap::local_filter(&items, q).into_iter().map(|it| it.id).collect()
+        ap::local_filter(&items, q)
+            .into_iter()
+            .map(|it| it.id)
+            .collect()
     };
     assert_eq!(ids("Adwaita"), ["local:gtk:Adwaita"]);
     assert_eq!(ids("HighContrast"), ["local:gtk:HighContrast"]);
@@ -1507,15 +1753,24 @@ fn local_item_matches_shown_and_original_names() {
 fn scan_status_and_kind_match_the_original() {
     let _lang = i18n_pin::ru();
     assert_eq!(ap::scan_status("active", 7).unwrap(), "Активных тем: 7");
-    assert_eq!(ap::scan_status("downloaded", 0).unwrap(), "Загруженных тем: 0");
-    assert_eq!(ap::scan_status("system", 126).unwrap(), "Системных тем: 126");
+    assert_eq!(
+        ap::scan_status("downloaded", 0).unwrap(),
+        "Загруженных тем: 0"
+    );
+    assert_eq!(
+        ap::scan_status("system", 126).unwrap(),
+        "Системных тем: 126"
+    );
     assert!(ap::scan_status("splash", 3).is_none()); // the caption is taken from the section
 
     assert_eq!(ap::scan_local_kind("active", ""), "active");
     assert_eq!(ap::scan_local_kind("downloaded", ""), "downloaded");
     assert_eq!(ap::scan_local_kind("system", ""), "downloaded");
     // Other scans recognize the active item by the author caption.
-    assert_eq!(ap::scan_local_kind("splash", "🎨 Заставка · ✅ Активна"), "active");
+    assert_eq!(
+        ap::scan_local_kind("splash", "🎨 Заставка · ✅ Активна"),
+        "active"
+    );
     assert_eq!(ap::scan_local_kind("splash", "🎨 Заставка"), "downloaded");
 }
 
@@ -1535,7 +1790,11 @@ fn local_scan_which_carries_the_style_filter() {
     assert_eq!(view("splash").local_scan_which(), "splash");
     assert_eq!(view("downloaded").local_scan_which(), "downloaded");
     let mut v = view("widgetstyle");
-    assert_eq!(v.local_scan_which(), "widgetstyle:all", "по умолчанию — всё вместе");
+    assert_eq!(
+        v.local_scan_which(),
+        "widgetstyle:all",
+        "по умолчанию — всё вместе"
+    );
     v.style_sub = Some("qt".into());
     assert_eq!(v.local_scan_which(), "widgetstyle:qt");
     v.style_sub = Some("kvantum".into());
@@ -1563,15 +1822,26 @@ fn local_scan_plan_reads_back_what_local_scan_which_wrote() {
             ("widgetstyle".to_string(), filter.to_string())
         );
     }
-    assert_eq!(ap::local_scan_plan("widgetstyle"), ("widgetstyle".to_string(), "all".to_string()));
+    assert_eq!(
+        ap::local_scan_plan("widgetstyle"),
+        ("widgetstyle".to_string(), "all".to_string())
+    );
 
     // KDE sections with an installed grid — a section scan, as for desktops.
-    for key in ["global", "plasma", "colors", "aurorae", "icons", "cursor", "gtk", "sounds"] {
-        assert_eq!(ap::local_scan_plan(key), ("section".to_string(), key.to_string()));
+    for key in [
+        "global", "plasma", "colors", "aurorae", "icons", "cursor", "gtk", "sounds",
+    ] {
+        assert_eq!(
+            ap::local_scan_plan(key),
+            ("section".to_string(), key.to_string())
+        );
     }
 
     // A section without a disk scan — nothing to show, and that is NOT «активные».
-    assert_eq!(ap::local_scan_plan("wallpapers"), (String::new(), String::new()));
+    assert_eq!(
+        ap::local_scan_plan("wallpapers"),
+        (String::new(), String::new())
+    );
     assert_eq!(ap::local_scan_plan(""), (String::new(), String::new()));
 }
 
@@ -1579,7 +1849,11 @@ fn local_scan_plan_reads_back_what_local_scan_which_wrote() {
 fn lock_stamping_leaves_local_cards_alone() {
     let _lang = i18n_pin::ru();
     let mut items = vec![
-        ThemeItem { id: "12345".into(), category_id: 722, ..Default::default() },
+        ThemeItem {
+            id: "12345".into(),
+            category_id: 722,
+            ..Default::default()
+        },
         ThemeItem {
             id: "local:lockscreen:Nord".into(),
             category_id: 903,
@@ -1589,7 +1863,11 @@ fn lock_stamping_leaves_local_cards_alone() {
     ap::stamp_lock_kind(&mut items, "themes");
     assert_eq!(items[0].category_id, 903);
     assert_eq!(items[1].category_id, 903, "местную карточку не трогаем");
-    let mut items = vec![ThemeItem { id: "9".into(), category_id: 299, ..Default::default() }];
+    let mut items = vec![ThemeItem {
+        id: "9".into(),
+        category_id: 299,
+        ..Default::default()
+    }];
     ap::stamp_lock_kind(&mut items, "wallpaper");
     assert_eq!(items[0].category_id, 904);
 }
@@ -1610,7 +1888,10 @@ fn popular_and_new_in_mate_ask_only_for_what_works_there() {
         }
         for id in &ids {
             let c = categories::category_by_id(Path::new("/home/u"), id.parse().unwrap()).unwrap();
-            assert!(categories::category_available(&c.key, "mate"), "{key}: {id} не для MATE");
+            assert!(
+                categories::category_available(&c.key, "mate"),
+                "{key}: {id} не для MATE"
+            );
         }
     }
     // The warm-up asks the same as the live query, and does not warm KDE sections.
@@ -1619,8 +1900,14 @@ fn popular_and_new_in_mate_ask_only_for_what_works_there() {
     let v = CatalogView::new(cat("popular"), "mate");
     let targets = ap::prefetch_targets(&v, &sidebar);
     let q = v.query_category_id();
-    assert!(targets.iter().any(|(id, s)| *id == q && s == "high"), "{targets:?}");
-    assert!(targets.iter().all(|(id, _)| id != "104" && id != "114"), "{targets:?}");
+    assert!(
+        targets.iter().any(|(id, s)| *id == q && s == "high"),
+        "{targets:?}"
+    );
+    assert!(
+        targets.iter().all(|(id, _)| id != "104" && id != "114"),
+        "{targets:?}"
+    );
 }
 
 #[test]
@@ -1649,7 +1936,10 @@ fn prefetch_skips_everything_that_has_no_store() {
         .map(|c| c.id)
         .collect();
     for id in networkless {
-        assert!(!targets.iter().any(|(c, _)| *c == id.to_string()), "прогрев зонта {id}");
+        assert!(
+            !targets.iter().any(|(c, _)| *c == id.to_string()),
+            "прогрев зонта {id}"
+        );
     }
 }
 
@@ -1658,7 +1948,10 @@ fn neighbours_of_the_open_section_go_to_the_front() {
     let _lang = i18n_pin::ru();
     let home = Path::new("/home/u");
     let sidebar = categories::sidebar(home);
-    let first_net = sidebar.iter().find(|c| c.id > 0 && c.id <= 900 && !c.local_only()).unwrap();
+    let first_net = sidebar
+        .iter()
+        .find(|c| c.id > 0 && c.id <= 900 && !c.local_only())
+        .unwrap();
     let v = CatalogView::new(first_net.clone(), "kde");
     let done = std::collections::BTreeSet::new();
     let front = ap::prefetch_neighbours(&v, &sidebar, &done);
@@ -1687,7 +1980,10 @@ fn the_running_desktop_wins_but_a_manual_choice_survives() {
     // The person is in the same session where they chose by hand — their choice holds.
     assert_eq!(
         ap::initial_de("kde", "gnome", "kde"),
-        ap::DeChoice { de_id: "gnome".into(), remember: None }
+        ap::DeChoice {
+            de_id: "gnome".into(),
+            remember: None
+        }
     );
     // Changed the desktop — the choice was inherited, not made: the catalog follows
     // the actual desktop.
@@ -1701,12 +1997,18 @@ fn the_running_desktop_wins_but_a_manual_choice_survives() {
     // The desktop is not detected, but there was a choice — we keep the choice.
     assert_eq!(
         ap::initial_de("", "gnome", "kde"),
-        ap::DeChoice { de_id: "gnome".into(), remember: None }
+        ap::DeChoice {
+            de_id: "gnome".into(),
+            remember: None
+        }
     );
     // Nothing is known at all — the widest set of sections.
     assert_eq!(
         ap::initial_de("", "", ""),
-        ap::DeChoice { de_id: "kde".into(), remember: None }
+        ap::DeChoice {
+            de_id: "kde".into(),
+            remember: None
+        }
     );
 }
 
@@ -1718,11 +2020,23 @@ fn the_running_desktop_wins_but_a_manual_choice_survives() {
 fn a_manual_desktop_choice_is_labelled_and_can_be_reset() {
     let _lang = i18n_pin::ru();
     let name = |list: &[(String, String)], id: &str| {
-        list.iter().find(|(i, _)| i == id).map(|(_, n)| n.clone()).unwrap_or_default()
+        list.iter()
+            .find(|(i, _)| i == id)
+            .map(|(_, n)| n.clone())
+            .unwrap_or_default()
     };
     let manual = ap::de_picker_choices("kde", "mate");
-    assert_eq!(manual[0], (ap::DE_AUTO_ID.to_string(), "Определять автоматически (MATE)".to_string()));
-    assert_eq!(name(&manual, "kde"), "KDE Plasma (выбрано вручную, сейчас MATE)");
+    assert_eq!(
+        manual[0],
+        (
+            ap::DE_AUTO_ID.to_string(),
+            "Определять автоматически (MATE)".to_string()
+        )
+    );
+    assert_eq!(
+        name(&manual, "kde"),
+        "KDE Plasma (выбрано вручную, сейчас MATE)"
+    );
     assert_eq!(name(&manual, "mate"), "MATE");
 
     // The session's desktop is chosen — nothing to label, nothing to reset either.
@@ -1732,23 +2046,40 @@ fn a_manual_desktop_choice_is_labelled_and_can_be_reset() {
     assert_eq!(auto, rexon_core::categories::appearance_de_choices("mate"));
 
     // The session is not recognized — nothing to compare with.
-    assert!(ap::de_picker_choices("kde", "").iter().all(|(id, _)| id != ap::DE_AUTO_ID));
+    assert!(ap::de_picker_choices("kde", "")
+        .iter()
+        .all(|(id, _)| id != ap::DE_AUTO_ID));
 
     // A recognized but unsupported session desktop — by its name, not by a raw id.
     let ukui = ap::de_picker_choices("kde", "ukui");
-    assert_eq!(ukui[0], (ap::DE_AUTO_ID.to_string(), "Определять автоматически (UKUI)".to_string()));
+    assert_eq!(
+        ukui[0],
+        (
+            ap::DE_AUTO_ID.to_string(),
+            "Определять автоматически (UKUI)".to_string()
+        )
+    );
 
     // What to do on choosing an item: (the catalog desktop, what to remember as the choice).
     // «Автоматически» — the session desktop and an empty choice: `initial_de` then
     // follows the session by itself.
-    assert_eq!(ap::resolve_de_pick(ap::DE_AUTO_ID, "mate"), ("mate".to_string(), String::new()));
-    assert_eq!(ap::resolve_de_pick("kde", "mate"), ("kde".to_string(), "kde".to_string()));
+    assert_eq!(
+        ap::resolve_de_pick(ap::DE_AUTO_ID, "mate"),
+        ("mate".to_string(), String::new())
+    );
+    assert_eq!(
+        ap::resolve_de_pick("kde", "mate"),
+        ("kde".to_string(), "kde".to_string())
+    );
     // The page recognizes the "automatically" item by the same name.
     let qml = include_str!("../../rexon-gui/qml/AppearancePage.qml");
     assert!(qml.contains(&format!("picked === \"{}\"", ap::DE_AUTO_ID)));
     assert_eq!(
         ap::initial_de("mate", "", "mate"),
-        ap::DeChoice { de_id: "mate".into(), remember: None }
+        ap::DeChoice {
+            de_id: "mate".into(),
+            remember: None
+        }
     );
 }
 
@@ -1763,14 +2094,20 @@ use std::collections::{BTreeMap, BTreeSet};
 fn gallery_drops_the_face_of_the_product_like_the_site_does() {
     let _lang = i18n_pin::ru();
     let full = |u: &str| rexon_core::ocs::full_preview_url(u);
-    let urls: Vec<String> = ["a.png", "b.png", "c.png"].iter().map(|s| s.to_string()).collect();
+    let urls: Vec<String> = ["a.png", "b.png", "c.png"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     // The first slot is the "face of the item", it does not get into the carousel.
     assert_eq!(
         ap::gallery_urls(&urls, "face.png"),
         vec![full("b.png"), full("c.png")]
     );
     // One picture — we show it.
-    assert_eq!(ap::gallery_urls(&["only.png".into()], ""), vec![full("only.png")]);
+    assert_eq!(
+        ap::gallery_urls(&["only.png".into()], ""),
+        vec![full("only.png")]
+    );
     // No list at all — we take the tile preview.
     assert_eq!(ap::gallery_urls(&[], "p.png"), vec![full("p.png")]);
     assert!(ap::gallery_urls(&[], "").is_empty());
@@ -1804,8 +2141,14 @@ fn tile_falls_back_to_the_next_picture_when_the_first_is_dead() {
             format!("{base}/nsa.png"),
         ]
     );
-    assert_eq!(ap::next_preview_candidate(&c, &pic1), Some(format!("{cache}/sxz.png")));
-    assert_eq!(ap::next_preview_candidate(&c, &format!("{base}/nsa.png")), None);
+    assert_eq!(
+        ap::next_preview_candidate(&c, &pic1),
+        Some(format!("{cache}/sxz.png"))
+    );
+    assert_eq!(
+        ap::next_preview_candidate(&c, &format!("{base}/nsa.png")),
+        None
+    );
     assert_eq!(ap::next_preview_candidate(&c, "чужая"), None);
     // The item has one picture — no reserve.
     let one = ap::preview_candidates("only.png", &["only.png".into()]);
@@ -1820,9 +2163,13 @@ fn error_page_instead_of_picture_is_not_a_picture() {
     assert!(ap::looks_like_image(b"GIF89a...."));
     assert!(ap::looks_like_image(b"RIFF\x10\x00\x00\x00WEBPVP8 "));
     assert!(ap::looks_like_image(b"\x00\x00\x00\x1cftypavif"));
-    assert!(ap::looks_like_image(b"  <svg xmlns=\"http://www.w3.org/2000/svg\">"));
+    assert!(ap::looks_like_image(
+        b"  <svg xmlns=\"http://www.w3.org/2000/svg\">"
+    ));
     assert!(ap::looks_like_image(b"<?xml version=\"1.0\"?><svg>"));
-    assert!(!ap::looks_like_image(b"<!DOCTYPE html><html><body>Bad request"));
+    assert!(!ap::looks_like_image(
+        b"<!DOCTYPE html><html><body>Bad request"
+    ));
     assert!(!ap::looks_like_image(b"Bad request [asESvo9H]"));
     assert!(!ap::looks_like_image(b""));
 }
@@ -1835,8 +2182,14 @@ fn gallery_skips_broken_frames() {
     assert_eq!(ap::gallery_step_skipping(3, 4, -1, &failed), 0);
     assert_eq!(ap::gallery_step_skipping(3, 4, 1, &failed), 0);
     // The counter counts only live ones: «2/2» on the third frame of four.
-    assert_eq!(ap::gallery_counter_skipping(3, 4, &failed).as_deref(), Some("2/2"));
-    assert_eq!(ap::gallery_counter_skipping(0, 4, &failed).as_deref(), Some("1/2"));
+    assert_eq!(
+        ap::gallery_counter_skipping(3, 4, &failed).as_deref(),
+        Some("2/2")
+    );
+    assert_eq!(
+        ap::gallery_counter_skipping(0, 4, &failed).as_deref(),
+        Some("1/2")
+    );
     // Only one live one is left — nowhere to page to, no counter.
     let all_but_0: BTreeSet<i64> = [1, 2, 3].into_iter().collect();
     assert_eq!(ap::gallery_step_skipping(0, 4, 1, &all_but_0), 0);
@@ -1880,11 +2233,20 @@ fn a_frame_that_will_not_come_says_so_instead_of_spinning() {
         GalleryFrame::Image("/c/0.png".into())
     );
     // No frame, the walk is still going on — we wait.
-    assert_eq!(ap::gallery_frame(1, &loaded, &failed, false, 5), GalleryFrame::Loading);
+    assert_eq!(
+        ap::gallery_frame(1, &loaded, &failed, false, 5),
+        GalleryFrame::Loading
+    );
     // The server refused exactly this frame.
-    assert_eq!(ap::gallery_frame(2, &loaded, &failed, false, 5), GalleryFrame::Failed);
+    assert_eq!(
+        ap::gallery_frame(2, &loaded, &failed, false, 5),
+        GalleryFrame::Failed
+    );
     // The walk is finished — the "hole" will not be filled any more.
-    assert_eq!(ap::gallery_frame(1, &loaded, &failed, true, 5), GalleryFrame::Failed);
+    assert_eq!(
+        ap::gallery_frame(1, &loaded, &failed, true, 5),
+        GalleryFrame::Failed
+    );
     // A single picture — the panel stays as it was.
     assert_eq!(
         ap::gallery_frame(0, &BTreeMap::new(), &failed, true, 1),
@@ -1952,7 +2314,10 @@ fn install_button_has_three_states() {
 #[test]
 fn local_theme_name_comes_from_the_synthetic_id() {
     let _lang = i18n_pin::ru();
-    assert_eq!(ap::local_theme_name("local:colors:Breeze Dark", "не то"), "Breeze Dark");
+    assert_eq!(
+        ap::local_theme_name("local:colors:Breeze Dark", "не то"),
+        "Breeze Dark"
+    );
     // A theme name can contain a colon — it must survive.
     assert_eq!(ap::local_theme_name("local:gtk:A:B", "x"), "A:B");
     // Not a local card — the ordinary name.
@@ -1982,7 +2347,10 @@ fn detail_size_and_copy_link_labels() {
     // The size is unknown — the line does not change.
     let plain = ap::detail_meta_line("A", "B", "2026-01-01", "1.0");
     assert_eq!(ap::detail_meta_with_size(&plain, 0), plain);
-    assert_eq!(ap::store_page_url("2370521"), "https://store.kde.org/p/2370521");
+    assert_eq!(
+        ap::store_page_url("2370521"),
+        "https://store.kde.org/p/2370521"
+    );
     assert_eq!(ap::store_page_url(""), "");
     assert_eq!(ap::detail_copy_link_btn(), "🔗 Копировать ссылку");
     assert_eq!(
@@ -2034,8 +2402,14 @@ fn detail_labels_match_the_original() {
 fn description_and_comment_toggles_match_the_original() {
     let _lang = i18n_pin::ru();
     // No translation — no switch either.
-    assert_eq!(ap::description_html("ориг", "ориг", false, false, "#66c0f4"), "ориг");
-    assert_eq!(ap::description_html("", "", false, false, "#66c0f4"), "<i>Без описания</i>");
+    assert_eq!(
+        ap::description_html("ориг", "ориг", false, false, "#66c0f4"),
+        "ориг"
+    );
+    assert_eq!(
+        ap::description_html("", "", false, false, "#66c0f4"),
+        "<i>Без описания</i>"
+    );
     // There is a translation — we show it and offer the original.
     let h = ap::description_html("ориг", "пер", true, false, "#66c0f4");
     assert!(h.starts_with("пер<br><a href='rexon:toggle'"), "{h}");
@@ -2049,8 +2423,14 @@ fn description_and_comment_toggles_match_the_original() {
     // A comment: the same technique, its own captions and font size.
     let h = ap::comment_body_html("o", "t", true, false, "#66c0f4");
     assert!(h.starts_with("t&nbsp;&nbsp;<a href='rexon:toggle'"), "{h}");
-    assert!(h.contains("📄 оригинал") && h.contains("font-size:9pt"), "{h}");
-    assert_eq!(ap::comment_body_html("o", "t", false, false, "#66c0f4"), "t");
+    assert!(
+        h.contains("📄 оригинал") && h.contains("font-size:9pt"),
+        "{h}"
+    );
+    assert_eq!(
+        ap::comment_body_html("o", "t", false, false, "#66c0f4"),
+        "t"
+    );
 }
 
 /// The second argument of `description_html` is the VISIBLE description
@@ -2075,8 +2455,10 @@ fn a_description_without_a_translation_still_shows_the_original() {
             "#66c0f4",
         )
     };
-    let mut item =
-        ThemeItem { description: "The Papirus-Mace theme.".into(), ..Default::default() };
+    let mut item = ThemeItem {
+        description: "The Papirus-Mace theme.".into(),
+        ..Default::default()
+    };
     // No translation model — the store text is in place, no switch.
     assert_eq!(shown(&item, false), "The Papirus-Mace theme.");
     // The translation arrived — we show it and offer the original.
@@ -2105,7 +2487,10 @@ fn comment_text_is_stripped_and_escaped_like_the_original() {
         ("&lt;script&gt;alert(1)&lt;/script&gt;", " alert(1) "),
         ("стр1\nстр2", "стр1<br>стр2"),
         ("<>пусто", "&lt;&gt;пусто"),
-        ("\"кавычки\" и апостроф: it's", "&quot;кавычки&quot; и апостроф: it&#x27;s"),
+        (
+            "\"кавычки\" и апостроф: it's",
+            "&quot;кавычки&quot; и апостроф: it&#x27;s",
+        ),
         ("<a href=\"x\">ссылка</a>", " ссылка "),
         ("", ""),
         ("&#039;&quot;&amp;", "&#x27;&quot;&amp;"),
@@ -2156,11 +2541,23 @@ fn comment_shape_matches_the_original() {
 fn comments_header_and_paging_match_the_original() {
     let _lang = i18n_pin::ru();
     // The exact number came with the item details.
-    assert_eq!(ap::comments_header_text(Some(42), 10, true), "💬 Комментарии (42)");
+    assert_eq!(
+        ap::comments_header_text(Some(42), 10, true),
+        "💬 Комментарии (42)"
+    );
     // From the cache the number is lost — an honest "shown N(+)".
-    assert_eq!(ap::comments_header_text(None, 10, true), "💬 Комментарии (10+)");
-    assert_eq!(ap::comments_header_text(None, 3, false), "💬 Комментарии (3)");
-    assert_eq!(ap::comments_header_text(Some(0), 3, false), "💬 Комментарии (3)");
+    assert_eq!(
+        ap::comments_header_text(None, 10, true),
+        "💬 Комментарии (10+)"
+    );
+    assert_eq!(
+        ap::comments_header_text(None, 3, false),
+        "💬 Комментарии (3)"
+    );
+    assert_eq!(
+        ap::comments_header_text(Some(0), 3, false),
+        "💬 Комментарии (3)"
+    );
     // "There is more" is counted by ROOT ones: replies do not fill the page.
     let roots: Vec<i64> = vec![0; 10];
     assert!(ap::comments_has_more(&roots));
@@ -2183,12 +2580,20 @@ fn a_second_request_for_the_same_page_never_leaves_for_the_network() {
     r.schedule(g, "cat=722&p=0");
     assert_eq!(
         r.fire(),
-        FireOutcome::Send { key: "cat=722&p=0".into(), generation: g }
+        FireOutcome::Send {
+            key: "cat=722&p=0".into(),
+            generation: g
+        }
     );
     // The person came back to the same category while the request is still in flight.
     let g2 = r.bump();
     r.schedule(g2, "cat=722&p=0");
-    assert_eq!(r.fire(), FireOutcome::Deduplicated { key: "cat=722&p=0".into() });
+    assert_eq!(
+        r.fire(),
+        FireOutcome::Deduplicated {
+            key: "cat=722&p=0".into()
+        }
+    );
     // The in-flight answer is accepted as fresh: its generation was updated.
     assert!(!r.answer("cat=722&p=0"));
 }
@@ -2201,7 +2606,10 @@ fn an_answer_from_a_category_already_left_is_dropped() {
     r.schedule(g, "a");
     assert!(matches!(r.fire(), FireOutcome::Send { .. }));
     r.bump(); // went to another category
-    assert!(r.answer("a"), "ответ прежней категории обязан быть выброшен");
+    assert!(
+        r.answer("a"),
+        "ответ прежней категории обязан быть выброшен"
+    );
     // An answer nobody is waiting for (a cache hit) is not affected by this.
     assert!(!r.answer("никогда-не-летел"));
 }
@@ -2213,7 +2621,11 @@ fn a_debounced_request_dies_if_the_user_moved_on() {
     let g = r.bump();
     r.schedule(g, "a");
     r.bump();
-    assert_eq!(r.fire(), FireOutcome::Nothing, "bump снимает отложенный запрос");
+    assert_eq!(
+        r.fire(),
+        FireOutcome::Nothing,
+        "bump снимает отложенный запрос"
+    );
     // And even one submitted by hand with a stale generation does not go away.
     r.schedule(g, "a");
     assert_eq!(r.fire(), FireOutcome::Stale);
@@ -2240,7 +2652,10 @@ fn each_page_is_warmed_at_most_once() {
     let _lang = i18n_pin::ru();
     let mut r = CatalogRequests::new();
     assert!(r.claim_page_prefetch("p1"));
-    assert!(!r.claim_page_prefetch("p1"), "второй прогрев той же страницы");
+    assert!(
+        !r.claim_page_prefetch("p1"),
+        "второй прогрев той же страницы"
+    );
     // The person's live request for a page also counts as a warm-up.
     let g = r.bump();
     r.schedule(g, "p2");
@@ -2260,7 +2675,11 @@ fn the_warm_up_yields_the_channel_to_a_live_request() {
     // While the open category is still loading, we do not start the background.
     let g = r.bump();
     r.schedule(g, "live");
-    assert_eq!(r.next_prefetch(), None, "отложенный запрос уже занимает канал");
+    assert_eq!(
+        r.next_prefetch(),
+        None,
+        "отложенный запрос уже занимает канал"
+    );
     assert!(matches!(r.fire(), FireOutcome::Send { .. }));
     assert_eq!(r.next_prefetch(), None, "запрос в полёте");
     // The answer came — the queue catches up.
@@ -2291,7 +2710,11 @@ fn closing_the_tab_stops_handing_out_warm_ups() {
 fn neighbours_jump_to_the_head_of_the_warm_up_queue() {
     let _lang = i18n_pin::ru();
     let mut r = CatalogRequests::new();
-    r.enqueue_prefetch(&[("1".into(), "new".into()), ("2".into(), "new".into()), ("3".into(), "new".into())]);
+    r.enqueue_prefetch(&[
+        ("1".into(), "new".into()),
+        ("2".into(), "new".into()),
+        ("3".into(), "new".into()),
+    ]);
     r.prioritize_prefetch(&[("3".into(), "new".into())]);
     assert_eq!(r.next_prefetch(), Some(("3".into(), "new".into())));
     // No duplicate is left: reordered, not added.
@@ -2310,7 +2733,10 @@ fn suggestions_do_not_pester_the_store_letter_by_letter() {
     // The details panel has no suggestions — there is also no grid there for them to lead to.
     assert_eq!(ap::suggest_action("nord", false, &v), SuggestAction::Hide);
     // Sections without a network filter the already loaded list in place.
-    assert_eq!(ap::suggest_action("nord", true, &view("downloaded")), SuggestAction::Local);
+    assert_eq!(
+        ap::suggest_action("nord", true, &view("downloaded")),
+        SuggestAction::Local
+    );
     let mut v = store("global");
     v.source = "aur".into();
     assert_eq!(ap::suggest_action("nord", true, &v), SuggestAction::Local);
@@ -2335,7 +2761,10 @@ fn catalog_status_texts_match_the_original() {
     assert_eq!(ap::catalog_status(0, 0), "Ничего не найдено");
     assert_eq!(ap::catalog_status(153, 0), "Ничего не найдено");
     assert_eq!(ap::favorites_status(3), "В избранном: 3");
-    assert_eq!(ap::local_category_status("Заставка KDE", 5), "Заставка KDE: 5");
+    assert_eq!(
+        ap::local_category_status("Заставка KDE", 5),
+        "Заставка KDE: 5"
+    );
     assert_eq!(ap::scan_busy_status("system"), "🖥️ Поиск системных тем…");
     assert_eq!(ap::scan_busy_status("downloaded"), "⏳ Загрузка…");
 }
@@ -2374,7 +2803,10 @@ fn card_labels_match_the_original() {
         ..Default::default()
     };
     assert_eq!(unrated.rated_stars(), None);
-    let rated = rexon_core::models::ThemeItem { rating: 58, ..Default::default() };
+    let rated = rexon_core::models::ThemeItem {
+        rating: 58,
+        ..Default::default()
+    };
     assert_eq!(rated.rated_stars(), Some(2.9));
     assert_eq!(
         ap::card_updated_tooltip("2026-07-29 03:00:00").unwrap(),
@@ -2387,20 +2819,41 @@ fn card_labels_match_the_original() {
 fn card_button_has_the_same_three_states_as_the_detail_panel() {
     let _lang = i18n_pin::ru();
     let b = ap::card_install_button(false, false, true);
-    assert_eq!((b.text.as_str(), b.state, b.enabled), ("Установить", "false", true));
+    assert_eq!(
+        (b.text.as_str(), b.state, b.enabled),
+        ("Установить", "false", true)
+    );
     // Installed but not enabled — the same button is now «Применить».
     let b = ap::card_install_button(true, false, true);
-    assert_eq!((b.text.as_str(), b.state, b.enabled), ("🎨 Применить", "true", true));
+    assert_eq!(
+        (b.text.as_str(), b.state, b.enabled),
+        ("🎨 Применить", "true", true)
+    );
     let b = ap::card_install_button(true, false, false);
-    assert_eq!((b.text.as_str(), b.state, b.enabled), ("✅ Установлено", "true", true));
+    assert_eq!(
+        (b.text.as_str(), b.state, b.enabled),
+        ("✅ Установлено", "true", true)
+    );
     let b = ap::card_install_button(true, true, true);
-    assert_eq!((b.text.as_str(), b.state, b.enabled), ("✅ Применено", "applied", true));
+    assert_eq!(
+        (b.text.as_str(), b.state, b.enabled),
+        ("✅ Применено", "applied", true)
+    );
     // What a press does: not installed — only install; installed and applicable —
     // apply what is installed (without downloading again); installed, but nothing to apply —
     // install again.
-    assert_eq!(ap::store_card_action(false, true), ap::StoreCardAction::Install);
-    assert_eq!(ap::store_card_action(true, true), ap::StoreCardAction::ApplyInstalled);
-    assert_eq!(ap::store_card_action(true, false), ap::StoreCardAction::Install);
+    assert_eq!(
+        ap::store_card_action(false, true),
+        ap::StoreCardAction::Install
+    );
+    assert_eq!(
+        ap::store_card_action(true, true),
+        ap::StoreCardAction::ApplyInstalled
+    );
+    assert_eq!(
+        ap::store_card_action(true, false),
+        ap::StoreCardAction::Install
+    );
     // A local tile: an enabled theme shows a badge and cannot be pressed.
     let b = ap::card_local_button("active");
     assert_eq!((b.text.as_str(), b.enabled), ("✅ Активна", false));
@@ -2418,7 +2871,10 @@ fn aur_card_labels_match_the_original() {
     let _lang = i18n_pin::ru();
     let nb = "\u{a0}";
     assert_eq!(ap::aur_meta_line("1.2.3-1", false), "🛠️ AUR · 1.2.3-1");
-    assert_eq!(ap::aur_meta_line("1.2.3-1", true), "🛠️ AUR · 1.2.3-1  ⚠️ устарел");
+    assert_eq!(
+        ap::aur_meta_line("1.2.3-1", true),
+        "🛠️ AUR · 1.2.3-1  ⚠️ устарел"
+    );
     assert_eq!(ap::aur_meta_line("", false), "🛠️ AUR · —");
     assert_eq!(ap::aur_version_tooltip(""), "Версия: —");
     // Version width: the remainder from the caption, but not below the readable minimum.
@@ -2461,7 +2917,10 @@ fn aur_button_explains_why_it_cannot_install() {
         ap::aur_busy_button(false).tooltip,
     ] {
         for jargon in ["хелпер", "helper"] {
-            assert!(!tooltip.contains(jargon), "в подсказке покупателю «{jargon}»: {tooltip}");
+            assert!(
+                !tooltip.contains(jargon),
+                "в подсказке покупателю «{jargon}»: {tooltip}"
+            );
         }
     }
     // Already installed.
@@ -2481,27 +2940,48 @@ fn aur_button_explains_why_it_cannot_install() {
 fn chrome_labels_match_the_original() {
     let _lang = i18n_pin::ru();
     assert_eq!(ap::page_title(), "Оформление");
-    assert_eq!(ap::sidebar_row_text("🎨", "Глобальные темы"), "  🎨  Глобальные темы");
-    assert_eq!(ap::section_title("🎨", "Глобальные темы"), "🎨  Глобальные темы");
+    assert_eq!(
+        ap::sidebar_row_text("🎨", "Глобальные темы"),
+        "  🎨  Глобальные темы"
+    );
+    assert_eq!(
+        ap::section_title("🎨", "Глобальные темы"),
+        "🎨  Глобальные темы"
+    );
     // Three sources, the keys match the ones the catalog state distinguishes.
     let keys: Vec<&str> = ap::source_chips().iter().map(|c| c.key).collect();
     assert_eq!(keys, vec!["ocs", "aur", "both"]);
-    assert!(ap::source_chips().iter().all(|c| !c.label.is_empty() && !c.tooltip.is_empty()));
+    assert!(ap::source_chips()
+        .iter()
+        .all(|c| !c.label.is_empty() && !c.tooltip.is_empty()));
     // Two lock screen modes, and both are explained — the section is hybrid.
     let keys: Vec<&str> = ap::lock_chips().iter().map(|c| c.key).collect();
     assert_eq!(keys, vec!["themes", "wallpaper"]);
-    assert!(ap::lock_chips()[0].tooltip.contains("ТОЛЬКО компонент блокировки"));
+    assert!(ap::lock_chips()[0]
+        .tooltip
+        .contains("ТОЛЬКО компонент блокировки"));
 }
 
 #[test]
 fn application_style_is_one_grid_with_a_filter_and_a_store() {
     let _lang = i18n_pin::ru();
-    let styles: Vec<String> = ["Breeze", "Fusion", "kvantum", "Kvantum-dark", "Windows", "qt6ct-style", "qt5ct-style"]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
+    let styles: Vec<String> = [
+        "Breeze",
+        "Fusion",
+        "kvantum",
+        "Kvantum-dark",
+        "Windows",
+        "qt6ct-style",
+        "qt5ct-style",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
     // The Kvantum engine — by its themes; the qtNct proxies are not a look.
-    assert_eq!(ap::shown_qt_styles(&styles), vec!["Breeze", "Fusion", "Windows"]);
+    assert_eq!(
+        ap::shown_qt_styles(&styles),
+        vec!["Breeze", "Fusion", "Windows"]
+    );
     let keys: Vec<&str> = ap::style_filter_chips().iter().map(|c| c.key).collect();
     assert_eq!(keys, ["all", "qt", "kvantum"]);
     assert_eq!(ap::style_filter_chips()[0].label, "Все");
@@ -2520,12 +3000,21 @@ fn application_style_is_one_grid_with_a_filter_and_a_store() {
         ..Default::default()
     };
     let ok = |n: &str, d: &str| rexon_core::aur::is_relevant("widgetstyle", &pkg(n, d));
-    assert!(ok("darkly", "Fork of Lightly (A modern style for Qt applications)"));
+    assert!(ok(
+        "darkly",
+        "Fork of Lightly (A modern style for Qt applications)"
+    ));
     assert!(ok("kvantum", "SVG-based theme engine for Qt"));
-    assert!(ok("klassy", "Highly customizable binary Window Decoration, Application Style and Global Theme"));
+    assert!(ok(
+        "klassy",
+        "Highly customizable binary Window Decoration, Application Style and Global Theme"
+    ));
     assert!(!ok("darkly-gtk-git", "Darkly GTK theme"));
     assert!(!ok("darkly-art-bin", "Forbidden Editor for Artists"));
-    assert!(!ok("lightlyshaders-git", "Round corners and outline effect for KWin"));
+    assert!(!ok(
+        "lightlyshaders-git",
+        "Round corners and outline effect for KWin"
+    ));
 }
 
 #[test]
@@ -2649,7 +3138,10 @@ fn widget_qss_and_qml_detail_button_colors_agree() {
     assert!(qss.contains("color: #cfe8d2;"));
 
     // «✓ Установлено» on the details — the same outlined look as on the tile.
-    assert_eq!(ap::detail_button_colors("installed"), ap::card_button_colors("true"));
+    assert_eq!(
+        ap::detail_button_colors("installed"),
+        ap::card_button_colors("true")
+    );
 
     let (bg, fg, border) = ap::detail_button_colors("false");
     assert_eq!((fg, border), ("#ffffff", ""));
@@ -2797,7 +3289,11 @@ fn widget_qss_and_qml_control_colors_agree() {
     ] {
         let s = ap::control_colors(kind);
         let body = qss_rule(&qss, selector);
-        assert_eq!(qss_value(body, "background"), token(s.bg), "{kind}: заливка");
+        assert_eq!(
+            qss_value(body, "background"),
+            token(s.bg),
+            "{kind}: заливка"
+        );
         assert_eq!(
             qss_value(body, "border"),
             format!("1px solid {}", token(s.border)),
@@ -2818,7 +3314,11 @@ fn widget_qss_and_qml_control_colors_agree() {
         if hover_selector.is_empty() {
             // No highlight of its own — the paints under the cursor must match
             // the resting ones, otherwise QML would draw what the original does not have.
-            assert_eq!((s.hover, s.border), (s.bg, s.hover_border), "{kind}: курсор");
+            assert_eq!(
+                (s.hover, s.border),
+                (s.bg, s.hover_border),
+                "{kind}: курсор"
+            );
             continue;
         }
         let hover = qss_rule(&qss, hover_selector);
@@ -2862,16 +3362,25 @@ fn english_texts() {
     let _lang = i18n_pin::en();
     assert_eq!(ap::page_title(), "Appearance");
     assert_eq!(ap::sort_label(ap::SORTS[0].0), "🆕 Newest");
-    assert_eq!(ap::pagination(0, 318, 18, ap::PAGE_SIZE).label, "Page 1 / 16");
+    assert_eq!(
+        ap::pagination(0, 318, 18, ap::PAGE_SIZE).label,
+        "Page 1 / 16"
+    );
     assert_eq!(ap::scan_status("active", 7).unwrap(), "Active themes: 7");
     assert_eq!(ap::catalog_status(153, 10), "Found: 153 · showing 10");
     assert_eq!(ap::catalog_status(0, 0), "Nothing found");
-    assert_eq!(ap::aur_query_too_short_msg(), "AUR search needs at least 2 characters");
+    assert_eq!(
+        ap::aur_query_too_short_msg(),
+        "AUR search needs at least 2 characters"
+    );
     assert_eq!(ap::local_active_badge(), "✅ Active");
     assert_eq!(ap::card_local_button("active").text, "✅ Active");
     assert_eq!(ap::card_install_button(false, false, true).text, "Install");
     assert_eq!(ap::card_install_button(true, false, true).text, "🎨 Apply");
-    assert_eq!(ap::card_install_button(true, false, false).text, "✅ Installed");
+    assert_eq!(
+        ap::card_install_button(true, false, false).text,
+        "✅ Installed"
+    );
     assert_eq!(ap::install_button(true, true, true).text, "✅ Applied");
     assert_eq!(ap::aur_install_button(true, true).text, "✅ Installed");
     assert_eq!(ap::favorite_button(true).text, "⭐ Favorite");
@@ -2879,29 +3388,55 @@ fn english_texts() {
         ap::detail_meta_line("A", "B", "2026-01-01T00:00", "5.0"),
         "A • B • updated 2026-01-01 v5.0"
     );
-    assert_eq!(ap::comments_header_text(None, 10, true), "💬 Comments (10+)");
+    assert_eq!(
+        ap::comments_header_text(None, 10, true),
+        "💬 Comments (10+)"
+    );
     assert_eq!(
         ap::action_busy_status(ap::ACTION_AUR, "aerothemeplasma"),
         "🔨 Building “aerothemeplasma” from AUR…"
     );
-    assert_eq!(ap::aur_meta_line("1.2.3-1", true), "🛠️ AUR · 1.2.3-1  ⚠️ out of date");
-    assert_eq!(ap::description_html("", "", false, false, "#66c0f4"), "<i>No description</i>");
     assert_eq!(
-        ap::source_chips().iter().map(|c| c.label.as_str()).collect::<Vec<_>>(),
+        ap::aur_meta_line("1.2.3-1", true),
+        "🛠️ AUR · 1.2.3-1  ⚠️ out of date"
+    );
+    assert_eq!(
+        ap::description_html("", "", false, false, "#66c0f4"),
+        "<i>No description</i>"
+    );
+    assert_eq!(
+        ap::source_chips()
+            .iter()
+            .map(|c| c.label.as_str())
+            .collect::<Vec<_>>(),
         ["KDE Store", "🛠️ AUR", "All"]
     );
-    assert!(ap::lock_chips()[0].tooltip.contains("Only the lock screen part is applied"));
-    assert_eq!(ap::scan_busy_status("system"), "🖥️ Looking for system themes…");
+    assert!(ap::lock_chips()[0]
+        .tooltip
+        .contains("Only the lock screen part is applied"));
+    assert_eq!(
+        ap::scan_busy_status("system"),
+        "🖥️ Looking for system themes…"
+    );
     let ru = i18n_pin::ru_catalog();
     // Every source caption above is translated — there is no empty space in Russian.
     for msgid in ["Appearance", "✅ Active", "Nothing found", "Page %1 / %2"] {
-        assert!(ru.get(None, msgid).is_some_and(|t| !t.is_empty()), "{msgid}");
+        assert!(
+            ru.get(None, msgid).is_some_and(|t| !t.is_empty()),
+            "{msgid}"
+        );
     }
     // The different Russian forms of one English "✅ Installed" are separated by
     // context: a theme «Установлено», an AUR package «Установлен» (without context —
     // a desktop in the desktops tab, also «Установлен»).
-    assert_eq!(ru.get(Some("theme"), "✅ Installed"), Some("✅ Установлено"));
-    assert_eq!(ru.get(Some("AUR package"), "✅ Installed"), Some("✅ Установлен"));
+    assert_eq!(
+        ru.get(Some("theme"), "✅ Installed"),
+        Some("✅ Установлено")
+    );
+    assert_eq!(
+        ru.get(Some("AUR package"), "✅ Installed"),
+        Some("✅ Установлен")
+    );
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -2922,21 +3457,33 @@ fn login_section_screen_by_login_manager() {
     assert_eq!(sddm.screen(home), ap::SCREEN_GRID);
     assert!(sddm.note(home).is_none());
     let c = sddm.chrome();
-    assert!(c.search && c.sort_combo && c.pagination, "у SDDM-полки шапка магазина");
+    assert!(
+        c.search && c.sort_combo && c.pagination,
+        "у SDDM-полки шапка магазина"
+    );
 
     // Plasma Login Manager: its own panel, no search, no sorting, no network.
     let plm = plm_view();
     assert_eq!(plm.screen(home), ap::SCREEN_PLASMA_LOGIN);
     assert!(plm.note(home).is_none());
     let c = plm.chrome();
-    assert!(c.caveat.as_deref().unwrap_or_default().contains("Shared by all desktops"), "{c:?}");
+    assert!(
+        c.caveat
+            .as_deref()
+            .unwrap_or_default()
+            .contains("Shared by all desktops"),
+        "{c:?}"
+    );
     assert_eq!(ap::Chrome { caveat: None, ..c }, ap::Chrome::default());
     assert!(plm.is_local(), "в магазин за разделом PLM не ходят");
 
     // Warm-up: the PLM section has no store.
     let sidebar = categories::sidebar_for(home, true);
     let targets = ap::prefetch_targets(&plm, &sidebar);
-    assert!(targets.iter().all(|(id, _)| id != "101" && id != "905"), "{targets:?}");
+    assert!(
+        targets.iter().all(|(id, _)| id != "101" && id != "905"),
+        "{targets:?}"
+    );
 }
 
 /// The login screen and the boot splash — like kcm sddm and kcm plymouth: their own
@@ -2951,11 +3498,19 @@ fn login_and_boot_sections_have_installed_grid() {
         let v = view(key);
         assert!(ap::has_installed_grid(key), "{key}");
         assert!(v.installed_view() && v.marks_current(), "{key}");
-        assert_eq!(ap::local_scan_plan(&v.local_scan_which()), ("section".to_string(), key.to_string()), "{key}");
+        assert_eq!(
+            ap::local_scan_plan(&v.local_scan_which()),
+            ("section".to_string(), key.to_string()),
+            "{key}"
+        );
         assert_eq!(v.screen(home), ap::SCREEN_GRID, "{key}");
         let mut steam = view(key);
         steam.steamos = true;
-        assert_eq!(steam.screen(home), ap::SCREEN_NOTE, "{key}: на SteamOS — объяснение");
+        assert_eq!(
+            steam.screen(home),
+            ap::SCREEN_NOTE,
+            "{key}: на SteamOS — объяснение"
+        );
     }
     let plm = plm_view();
     assert!(!plm.installed_view() && !ap::has_installed_grid(categories::PLASMA_LOGIN_KEY));
@@ -2971,7 +3526,11 @@ fn steamos_sections_explain_before_install() {
         v.steamos = true;
         assert!(v.steamos_blocked(), "{key}");
         assert_eq!(v.screen(home), ap::SCREEN_NOTE, "{key}");
-        assert_eq!(v.chrome(), ap::Chrome::default(), "{key}: шапка магазина не нужна");
+        assert_eq!(
+            v.chrome(),
+            ap::Chrome::default(),
+            "{key}: шапка магазина не нужна"
+        );
         let note = v.note(home).unwrap();
         let reason = rexon_core::categories::steamos_block(key).unwrap().reason();
         assert!(note.contains(&reason), "{key}: {note}");
@@ -2991,10 +3550,16 @@ fn steamos_sections_explain_before_install() {
     let plain = ap::prefetch_targets(&view("global"), &sidebar);
     assert!(plain.iter().any(|(id, _)| id == "101") && plain.iter().any(|(id, _)| id == "108"));
     let steam = ap::prefetch_targets(&global, &sidebar);
-    assert!(steam.iter().all(|(id, _)| id != "101" && id != "108"), "{steam:?}");
+    assert!(
+        steam.iter().all(|(id, _)| id != "101" && id != "108"),
+        "{steam:?}"
+    );
     let done = std::collections::BTreeSet::new();
     let front = ap::prefetch_neighbours(&global, &sidebar, &done);
-    assert!(front.iter().all(|(id, _)| id != "101" && id != "108"), "{front:?}");
+    assert!(
+        front.iter().all(|(id, _)| id != "101" && id != "108"),
+        "{front:?}"
+    );
 }
 
 #[test]
@@ -3005,7 +3570,10 @@ fn login_settings_commands_prefer_system_settings() {
         ap::login_settings_commands(&have(&["systemsettings", "kcmshell6"])),
         vec![v("systemsettings"), v("kcmshell6")]
     );
-    assert_eq!(ap::login_settings_commands(&have(&["kcmshell6"])), vec![v("kcmshell6")]);
+    assert_eq!(
+        ap::login_settings_commands(&have(&["kcmshell6"])),
+        vec![v("kcmshell6")]
+    );
     assert!(ap::login_settings_commands(&have(&[])).is_empty());
 }
 
@@ -3033,7 +3601,10 @@ fn plasma_login_panel_texts_en_and_ru() {
         );
         // Nothing to open with — no button, the text itself says where to go.
         let bare = ap::plasma_login_panel(false);
-        assert_eq!(bare.body, format!("{}\nOpen “System Settings → Login Screen”.", p.body));
+        assert_eq!(
+            bare.body,
+            format!("{}\nOpen “System Settings → Login Screen”.", p.body)
+        );
     }
     let _lang = i18n_pin::ru();
     let p = ap::plasma_login_panel(true);
@@ -3045,7 +3616,10 @@ fn plasma_login_panel_texts_en_and_ru() {
          курсор и шрифты вашего рабочего стола — это делается в настройках системы."
     );
     assert_eq!(p.open_label, "Открыть настройки экрана входа");
-    assert_eq!(p.store_hint, "Хотите темы экрана входа из магазина? Они работают только со SDDM.");
+    assert_eq!(
+        p.store_hint,
+        "Хотите темы экрана входа из магазина? Они работают только со SDDM."
+    );
     assert_eq!(
         p.open_failed,
         "Не удалось открыть настройки экрана входа. Откройте «Параметры системы → Экран входа»."
@@ -3060,7 +3634,10 @@ fn plasma_login_panel_texts_en_and_ru() {
 #[test]
 fn sections_show_installed_and_their_store_on_one_page() {
     let _lang = i18n_pin::ru();
-    for key in ["global", "plasma", "colors", "aurorae", "icons", "cursor", "gtk", "sounds", "splash", "conky"] {
+    for key in [
+        "global", "plasma", "colors", "aurorae", "icons", "cursor", "gtk", "sounds", "splash",
+        "conky",
+    ] {
         let mut v = view(key);
         assert!(v.has_installed_view() && v.installed_view(), "{key}");
         assert!(!v.is_local(), "{key}: магазин грузится сам");
@@ -3071,7 +3648,11 @@ fn sections_show_installed_and_their_store_on_one_page() {
         let k = v.request_key();
         assert!(k.starts_with(&format!("combined:{key}:")), "{key}: {k}");
         v.page = 1;
-        assert_ne!(v.request_key(), k, "{key}: другая страница магазина — другой запрос");
+        assert_ne!(
+            v.request_key(),
+            k,
+            "{key}: другая страница магазина — другой запрос"
+        );
         v.page = 0;
         // Search — over both the installed items and the store.
         v.query = "bree".into();
@@ -3092,8 +3673,14 @@ fn sections_show_installed_and_their_store_on_one_page() {
     assert!(!view("active").marks_current());
     assert_eq!(ap::installed_status(3), "Установлено: 3");
     // The status line — both parts; without installed items — only the store.
-    assert_eq!(ap::combined_status(3, 1032, 20), "Установлено: 3 · Найдено: 1032 · показано 20");
-    assert_eq!(ap::combined_status(0, 1032, 20), ap::catalog_status(1032, 20));
+    assert_eq!(
+        ap::combined_status(3, 1032, 20),
+        "Установлено: 3 · Найдено: 1032 · показано 20"
+    );
+    assert_eq!(
+        ap::combined_status(0, 1032, 20),
+        ap::catalog_status(1032, 20)
+    );
     assert!(ap::has_installed_grid("icons") && ap::has_installed_grid("splash"));
     assert!(!ap::has_installed_grid("lockscreen") && !ap::has_installed_grid("downloaded"));
 }
@@ -3108,7 +3695,10 @@ fn sounds_section_says_when_system_sounds_are_off() {
     assert_eq!(off.button, "Включить");
     // Enabled, could not be read, another section — no banner.
     assert!(!ap::event_sounds_banner("sounds", "true\n").visible);
-    assert!(!ap::event_sounds_banner("sounds", "").visible, "не знаем — не пугаем");
+    assert!(
+        !ap::event_sounds_banner("sounds", "").visible,
+        "не знаем — не пугаем"
+    );
     assert!(!ap::event_sounds_banner("icons", "false").visible);
 }
 
@@ -3123,9 +3713,15 @@ fn conky_section_warns_before_start_and_on_unreliable_wayland() {
     let c = v.chrome().caveat.unwrap();
     assert!(c.contains("Conky") && c.contains("установит её"), "{c}");
     v.conky_installable = false;
-    assert!(v.chrome().caveat.unwrap().contains("conky"), "SteamOS: только предупреждение");
+    assert!(
+        v.chrome().caveat.unwrap().contains("conky"),
+        "SteamOS: только предупреждение"
+    );
     v.conky_installed = true;
-    assert!(v.chrome().caveat.is_none(), "MATE на X11 с Conky — оговорок нет");
+    assert!(
+        v.chrome().caveat.is_none(),
+        "MATE на X11 с Conky — оговорок нет"
+    );
     // Wayland: GNOME — unreliable; KDE and tiling ones draw by themselves.
     assert!(conky_wayland_note("gnome", true).is_some());
     assert!(conky_wayland_note("gnome", false).is_none());
@@ -3143,7 +3739,10 @@ fn starting_a_conky_widget_installs_conky_first_without_question() {
     let _lang = i18n_pin::ru();
     use rexon_core::de_apply::{conky_install_failed, conky_install_package, is_conky_item};
     // No Conky — it is installed by itself, without a «Да/Нет» question (the password window is the safeguard).
-    assert_eq!(conky_install_package(false, Some("conky")).as_deref(), Some("conky"));
+    assert_eq!(
+        conky_install_package(false, Some("conky")).as_deref(),
+        Some("conky")
+    );
     // Conky is already installed — nothing to install; nothing to install with (SteamOS) — the same.
     assert!(conky_install_package(true, Some("conky")).is_none());
     assert!(conky_install_package(false, None).is_none());
@@ -3154,10 +3753,25 @@ fn starting_a_conky_widget_installs_conky_first_without_question() {
     let text = conky_install_failed("x");
     assert!(text.contains("x") && text.contains("не запущен"), "{text}");
     // Whose widget this is: store card 124, former number 919, a local tile.
-    let store = ThemeItem { id: "1".into(), category_id: 124, ..Default::default() };
-    let old = ThemeItem { id: "2".into(), category_id: 919, ..Default::default() };
-    let local = ThemeItem { id: "local:conky:clock".into(), ..Default::default() };
-    let other = ThemeItem { id: "3".into(), category_id: 132, ..Default::default() };
+    let store = ThemeItem {
+        id: "1".into(),
+        category_id: 124,
+        ..Default::default()
+    };
+    let old = ThemeItem {
+        id: "2".into(),
+        category_id: 919,
+        ..Default::default()
+    };
+    let local = ThemeItem {
+        id: "local:conky:clock".into(),
+        ..Default::default()
+    };
+    let other = ThemeItem {
+        id: "3".into(),
+        category_id: 132,
+        ..Default::default()
+    };
     assert!(is_conky_item(&store) && is_conky_item(&old) && is_conky_item(&local));
     assert!(!is_conky_item(&other));
 }
@@ -3176,7 +3790,9 @@ fn conky_manager_is_not_offered() {
     let program = ThemeItem {
         id: "1".into(),
         category_id: 124,
-        download_links: vec![serde_json::json!({"name": "conky-manager-q-1.0-2-x86-64.pkg.tar.zst"})],
+        download_links: vec![
+            serde_json::json!({"name": "conky-manager-q-1.0-2-x86-64.pkg.tar.zst"}),
+        ],
         ..Default::default()
     };
     assert!(is_conky_program(&program));
@@ -3191,26 +3807,59 @@ fn installed_conky_widget_starts_from_the_store_tile() {
     use rexon_core::de_apply::Button;
     let _lang = i18n_pin::ru();
     let home = Path::new("/home/u");
-    let conky = ThemeItem { id: "2203005".into(), category_id: rexon_core::categories::CONKY_SECTION_ID, ..Default::default() };
-    let icons = ThemeItem { id: "1".into(), category_id: 132, ..Default::default() };
+    let conky = ThemeItem {
+        id: "2203005".into(),
+        category_id: rexon_core::categories::CONKY_SECTION_ID,
+        ..Default::default()
+    };
+    let icons = ThemeItem {
+        id: "1".into(),
+        category_id: 132,
+        ..Default::default()
+    };
     assert_eq!(ap::store_item_switch(home, &conky), Some(Button::Run));
-    assert_eq!(ap::store_item_switch(home, &icons), None, "тема — «Применить», не запуск");
+    assert_eq!(
+        ap::store_item_switch(home, &icons),
+        None,
+        "тема — «Применить», не запуск"
+    );
 
     let start = ap::card_store_button(true, false, false, Some(Button::Run));
-    assert_eq!((start.text.as_str(), start.state), ("▶️ Запустить", "false"));
+    assert_eq!(
+        (start.text.as_str(), start.state),
+        ("▶️ Запустить", "false")
+    );
     let stop = ap::card_store_button(true, true, false, Some(Button::Run));
     assert_eq!((stop.text.as_str(), stop.state), ("⏹️ Остановить", "true"));
     // The same words as on the installed tile.
-    assert_eq!(start, ap::card_local_button_for("downloaded", "local:conky:skyrim"));
-    assert_eq!(stop, ap::card_local_button_for("active", "local:conky:skyrim"));
+    assert_eq!(
+        start,
+        ap::card_local_button_for("downloaded", "local:conky:skyrim")
+    );
+    assert_eq!(
+        stop,
+        ap::card_local_button_for("active", "local:conky:skyrim")
+    );
     // Not installed yet — «Установить»; a theme — the former three states.
-    assert_eq!(ap::card_store_button(false, false, false, Some(Button::Run)), ap::card_install_button(false, false, false));
-    assert_eq!(ap::card_store_button(true, false, true, None), ap::card_install_button(true, false, true));
+    assert_eq!(
+        ap::card_store_button(false, false, false, Some(Button::Run)),
+        ap::card_install_button(false, false, false)
+    );
+    assert_eq!(
+        ap::card_store_button(true, false, true, None),
+        ap::card_install_button(true, false, true)
+    );
     let d = ap::store_detail_button(true, false, false, Some(Button::Run));
     assert_eq!((d.text.as_str(), d.state), ("▶️ Запустить", "installed"));
-    assert_eq!(ap::store_detail_button(true, true, false, Some(Button::Run)).text, "⏹️ Остановить");
+    assert_eq!(
+        ap::store_detail_button(true, true, false, Some(Button::Run)).text,
+        "⏹️ Остановить"
+    );
     // Pressing an installed one — launching the same way as «Применить».
-    assert_eq!(ap::store_card_action(true, ap::store_item_switch(home, &conky).is_some()), ap::StoreCardAction::ApplyInstalled);
+    assert_eq!(
+        ap::store_card_action(true, ap::store_item_switch(home, &conky).is_some()),
+        ap::StoreCardAction::ApplyInstalled
+    );
 
     // The number of the installed tile: «Запускать при входе» and the settings go by it.
     let id = ap::store_local_id(home, &conky, "skyrim").unwrap();
@@ -3227,9 +3876,16 @@ fn stamp_marks_running_conky_widget() {
     let home = Path::new("/home/u");
     let mut log = Map::new();
     let cid = rexon_core::categories::CONKY_SECTION_ID;
-    log.insert("7".into(), Value::Object(rec("", cid, &["/home/u/.config/conky/skyrim"])));
+    log.insert(
+        "7".into(),
+        Value::Object(rec("", cid, &["/home/u/.config/conky/skyrim"])),
+    );
     let stamp = |running: &str| {
-        let mut items = vec![ThemeItem { id: "7".into(), category_id: cid, ..Default::default() }];
+        let mut items = vec![ThemeItem {
+            id: "7".into(),
+            category_id: cid,
+            ..Default::default()
+        }];
         let running = running.to_string();
         let mut active = ap::LazyActiveMap::new(move || {
             let mut m = Map::new();

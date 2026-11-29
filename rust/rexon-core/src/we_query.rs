@@ -405,14 +405,12 @@ pub fn renderer_status(info: &pb::RendererInstance) -> &'static str {
     };
     match kind {
         pb::renderer_state::Kind::Starting(_) => "starting",
-        pb::renderer_state::Kind::Running(r) => {
-            match pb::RendererActivity::try_from(r.activity) {
-                Ok(pb::RendererActivity::Playing) => "playing",
-                Ok(pb::RendererActivity::Paused) => "paused",
-                Ok(pb::RendererActivity::Muted) => "muted",
-                _ => "",
-            }
-        }
+        pb::renderer_state::Kind::Running(r) => match pb::RendererActivity::try_from(r.activity) {
+            Ok(pb::RendererActivity::Playing) => "playing",
+            Ok(pb::RendererActivity::Paused) => "paused",
+            Ok(pb::RendererActivity::Muted) => "muted",
+            _ => "",
+        },
         pb::renderer_state::Kind::Stopping(_) => "stopping",
         pb::renderer_state::Kind::Stopped(_) => "stopped",
         pb::renderer_state::Kind::Killed(_) => "killed",
@@ -448,9 +446,8 @@ pub fn renderer_process_generation(info: &pb::RendererInstance) -> u64 {
 
 /// `lastExitReason` — port of the vendor property of the same name.
 pub fn renderer_last_exit_reason(info: &pb::RendererInstance) -> String {
-    let reason = |exit: Option<&pb::RendererExit>| {
-        exit.map(|e| e.reason.clone()).unwrap_or_default()
-    };
+    let reason =
+        |exit: Option<&pb::RendererExit>| exit.map(|e| e.reason.clone()).unwrap_or_default();
     match info.state.as_ref().and_then(|s| s.kind.as_ref()) {
         Some(pb::renderer_state::Kind::Stopped(s)) => reason(s.last_exit.as_ref()),
         Some(pb::renderer_state::Kind::Killed(s)) => reason(s.last_exit.as_ref()),
@@ -489,7 +486,10 @@ pub fn runtime_conditions(list: &[pb::RuntimeCondition]) -> Vec<RuntimeCondition
 /// `RendererRuntimeTag` → QML shape — port of the vendor's `runtimeTagsFromPb`.
 pub fn runtime_tags(list: &[pb::RendererRuntimeTag]) -> Vec<RuntimeTag> {
     list.iter()
-        .map(|t| RuntimeTag { key: t.key.clone(), value: t.value.clone() })
+        .map(|t| RuntimeTag {
+            key: t.key.clone(),
+            value: t.value.clone(),
+        })
         .collect()
 }
 
@@ -539,8 +539,11 @@ pub fn apply_renderer_list(
     };
     if let Some(pb::response::Payload::RendererList(rl)) = rsp.payload {
         assign(&mut data.renderers, rl.renderers, "renderers", &mut out);
-        let instances: Vec<RendererInstance> =
-            rl.instances.into_iter().map(RendererInstance::from).collect();
+        let instances: Vec<RendererInstance> = rl
+            .instances
+            .into_iter()
+            .map(RendererInstance::from)
+            .collect();
         assign(&mut data.instances, instances, "instances", &mut out);
     }
     Ok(finish(st, out))
@@ -608,7 +611,11 @@ impl From<pb::SettingSchema> for SettingSchema {
             max: s.max,
             step: s.step,
             choices: s.choices,
-            choice_labels: s.choice_labels.iter().map(|m| plugin_text(Some(m), "")).collect(),
+            choice_labels: s
+                .choice_labels
+                .iter()
+                .map(|m| plugin_text(Some(m), ""))
+                .collect(),
             group: s.group,
             order: s.order,
         }
@@ -756,7 +763,12 @@ pub fn apply_renderer_plugin_list(
             .type_labels
             .iter()
             .filter(|t| !t.r#type.is_empty() && we_tab_shows_type(&t.r#type))
-            .map(|t| (t.r#type.clone(), plugin_text(t.label_text.as_ref(), &t.label)))
+            .map(|t| {
+                (
+                    t.r#type.clone(),
+                    plugin_text(t.label_text.as_ref(), &t.label),
+                )
+            })
             .collect();
         assign(&mut data.type_labels, type_labels, "typeLabels", &mut out);
     }
@@ -945,11 +957,15 @@ mod we_tab_scope_tests {
 
     #[test]
     fn remote_owners_are_a_whitelist() {
-        assert!(we_tab_shows_remote_owner("org.waywallen.open-wallpaper-engine"));
+        assert!(we_tab_shows_remote_owner(
+            "org.waywallen.open-wallpaper-engine"
+        ));
         assert!(!we_tab_shows_remote_owner("org.waywallen.wallhaven"));
         assert!(!we_tab_shows_remote_owner("org.waywallen.sketchfab"));
         // A catalog upstream has not invented yet, and a catalog without an owner.
-        assert!(!we_tab_shows_remote_owner("org.waywallen.some-future-catalog"));
+        assert!(!we_tab_shows_remote_owner(
+            "org.waywallen.some-future-catalog"
+        ));
         assert!(!we_tab_shows_remote_owner(""));
     }
 
@@ -959,7 +975,10 @@ mod we_tab_scope_tests {
         for t in ["scene", "video", "web", "image", "application"] {
             assert!(we_tab_shows_type(t), "{t}");
         }
-        assert_eq!(we_tab_types(strings(&["scene", "gltf", "video"])), ["scene", "video"]);
+        assert_eq!(
+            we_tab_types(strings(&["scene", "gltf", "video"])),
+            ["scene", "video"]
+        );
         assert!(!we_tab_keeps_plugin(&strings(&["gltf"])));
         assert!(we_tab_keeps_plugin(&strings(&["gltf", "image"])));
         assert!(we_tab_keeps_plugin(&[]));
@@ -969,7 +988,10 @@ mod we_tab_scope_tests {
     fn skip_types_add_hidden_once() {
         assert_eq!(we_tab_skip_types(&[]), ["gltf"]);
         assert_eq!(we_tab_skip_types(&strings(&["web"])), ["web", "gltf"]);
-        assert_eq!(we_tab_skip_types(&strings(&["gltf", "web"])), ["gltf", "web"]);
+        assert_eq!(
+            we_tab_skip_types(&strings(&["gltf", "web"])),
+            ["gltf", "web"]
+        );
     }
 
     #[test]

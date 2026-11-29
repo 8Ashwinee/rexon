@@ -147,7 +147,11 @@ pub fn rexon_config_dir_at(xdg_config_home: Option<&str>, home: &str) -> String 
 /// handling of an empty string.
 pub fn config_home_env() -> String {
     let home = std::env::var("HOME").unwrap_or_default();
-    let home = if home.is_empty() { ".".to_string() } else { home };
+    let home = if home.is_empty() {
+        ".".to_string()
+    } else {
+        home
+    };
     config_home(env_nonempty("XDG_CONFIG_HOME").as_deref(), &home)
 }
 
@@ -284,7 +288,11 @@ pub fn expand_user_xdg(
 ) -> String {
     if path == "~" {
         let h = norm_dir(home);
-        return if h.is_empty() { "/".to_string() } else { h.to_string() };
+        return if h.is_empty() {
+            "/".to_string()
+        } else {
+            h.to_string()
+        };
     }
     let Some(rest) = path.strip_prefix("~/") else {
         // Python returns anything not starting with `~/` as is (except
@@ -293,11 +301,19 @@ pub fn expand_user_xdg(
     };
     if let Some(tail) = xdg_tail(rest, ".config") {
         let base = config_home(xdg_config_home, home);
-        return if tail.is_empty() { base } else { join_path(&base, tail) };
+        return if tail.is_empty() {
+            base
+        } else {
+            join_path(&base, tail)
+        };
     }
     if let Some(tail) = xdg_tail(rest, ".local/share") {
         let base = data_home(xdg_data_home, home);
-        return if tail.is_empty() { base } else { join_path(&base, tail) };
+        return if tail.is_empty() {
+            base
+        } else {
+            join_path(&base, tail)
+        };
     }
     join_path(norm_dir(home), rest)
 }
@@ -371,7 +387,11 @@ pub fn log_file(home: &str) -> String {
 /// writes to.
 pub fn log_file_env() -> String {
     let home = std::env::var("HOME").unwrap_or_default();
-    let home = if home.is_empty() { ".".to_string() } else { home };
+    let home = if home.is_empty() {
+        ".".to_string()
+    } else {
+        home
+    };
     join_path(
         &log_dir_xdg(env_nonempty("XDG_STATE_HOME").as_deref(), &home),
         "rexon.log",
@@ -449,23 +469,98 @@ pub const RUN_WRAPPERS: &[&str] = &["pkexec", "sudo", "doas", "env", "nice", "io
 /// Tools that BUILD from source: AUR helpers, makepkg, portage. The run time
 /// is set by the machine, not the network.
 pub const BUILD_TOOLS: &[&str] = &[
-    "yay", "paru", "trizen", "pikaur", "aurman", "aura", "pacaur", "makepkg", "pamac-build",
-    "emerge", "nix-env", "nix",
+    "yay",
+    "paru",
+    "trizen",
+    "pikaur",
+    "aurman",
+    "aura",
+    "pacaur",
+    "makepkg",
+    "pamac-build",
+    "emerge",
+    "nix-env",
+    "nix",
 ];
 
 /// Package managers of ready packages and their subcommands that change the
 /// system. Everything else of theirs (`search`, `info`, `list`, `-Q`) is a
 /// quick query.
 pub const DOWNLOAD_TOOLS: &[(&str, &[&str])] = &[
-    ("apt", &["install", "upgrade", "full-upgrade", "dist-upgrade", "remove", "purge", "build-dep", "update", "reinstall"]),
-    ("apt-get", &["install", "upgrade", "full-upgrade", "dist-upgrade", "remove", "purge", "build-dep", "update", "reinstall"]),
-    ("dnf", &["install", "upgrade", "update", "remove", "reinstall", "group", "groupinstall", "distro-sync"]),
-    ("yum", &["install", "upgrade", "update", "remove", "reinstall", "groupinstall"]),
-    ("zypper", &["install", "in", "update", "up", "dup", "remove", "rm", "refresh", "ref", "patch"]),
+    (
+        "apt",
+        &[
+            "install",
+            "upgrade",
+            "full-upgrade",
+            "dist-upgrade",
+            "remove",
+            "purge",
+            "build-dep",
+            "update",
+            "reinstall",
+        ],
+    ),
+    (
+        "apt-get",
+        &[
+            "install",
+            "upgrade",
+            "full-upgrade",
+            "dist-upgrade",
+            "remove",
+            "purge",
+            "build-dep",
+            "update",
+            "reinstall",
+        ],
+    ),
+    (
+        "dnf",
+        &[
+            "install",
+            "upgrade",
+            "update",
+            "remove",
+            "reinstall",
+            "group",
+            "groupinstall",
+            "distro-sync",
+        ],
+    ),
+    (
+        "yum",
+        &[
+            "install",
+            "upgrade",
+            "update",
+            "remove",
+            "reinstall",
+            "groupinstall",
+        ],
+    ),
+    (
+        "zypper",
+        &[
+            "install", "in", "update", "up", "dup", "remove", "rm", "refresh", "ref", "patch",
+        ],
+    ),
     ("xbps-install", &[]),
     ("xbps-remove", &[]),
     ("apk", &["add", "del", "upgrade", "update", "fix"]),
-    ("eopkg", &["install", "it", "remove", "rm", "upgrade", "up", "update-repo", "ur"]),
+    (
+        "eopkg",
+        &[
+            "install",
+            "it",
+            "remove",
+            "rm",
+            "upgrade",
+            "up",
+            "update-repo",
+            "ur",
+        ],
+    ),
     ("swupd", &["bundle-add", "bundle-remove", "update"]),
     ("flatpak", &["install", "update", "uninstall"]),
     ("snap", &["install", "refresh", "remove"]),
@@ -541,7 +636,9 @@ fn pacman_is_mutating(args: &[String]) -> bool {
             'Q' | 'T' | 'F' | 'V' | 'h' => return false,
             'S' => {
                 // `-Ss`/`-Si`/`-Sg`/`-Sl`/`-Sp` are queries, not installation.
-                return !letters[1..].chars().any(|c| matches!(c, 's' | 'i' | 'g' | 'l' | 'p'));
+                return !letters[1..]
+                    .chars()
+                    .any(|c| matches!(c, 's' | 'i' | 'g' | 'l' | 'p'));
             }
             'U' | 'R' | 'D' => return true,
             _ => continue,
@@ -556,8 +653,17 @@ fn is_query_only(args: &[String]) -> bool {
         a.starts_with("-Q")
             || matches!(
                 a.as_str(),
-                "-Ss" | "-Si" | "-T" | "-F" | "-V" | "-h"
-                    | "--query" | "--search" | "--info" | "--version" | "--help"
+                "-Ss"
+                    | "-Si"
+                    | "-T"
+                    | "-F"
+                    | "-V"
+                    | "-h"
+                    | "--query"
+                    | "--search"
+                    | "--info"
+                    | "--version"
+                    | "--help"
             )
     })
 }
@@ -610,10 +716,7 @@ pub fn run_duration(argv: &[String]) -> RunDuration {
         if subcommands.is_empty() {
             return RunDuration::Download;
         }
-        if rest
-            .iter()
-            .any(|a| subcommands.contains(&a.as_str()))
-        {
+        if rest.iter().any(|a| subcommands.contains(&a.as_str())) {
             return RunDuration::Download;
         }
         return RunDuration::Quick;
@@ -1395,7 +1498,11 @@ pub const SOUND_PLAYERS: &[(&str, &[&str], &[&str])] = &[
     // libcanberra: plays a file with the -f key (not to be confused with the -i event)
     ("canberra-gtk-play", &["-f"], &["oga", "ogg", "wav"]),
     // ffmpeg: understands everything, but is not installed everywhere
-    ("ffplay", &["-nodisp", "-autoexit", "-loglevel", "quiet"], &[]),
+    (
+        "ffplay",
+        &["-nodisp", "-autoexit", "-loglevel", "quiet"],
+        &[],
+    ),
     // alsa-utils: the last line of defense, but ONLY WAV
     ("aplay", &["-q"], &["wav"]),
 ];
@@ -1459,8 +1566,11 @@ pub fn msg_no_sound_player(hint: &str) -> String {
     if hint.is_empty() {
         crate::i18n::tr("Can't play the sound: no audio player is installed")
     } else {
-        // TRANSLATORS: %1 is a hint like “Install the “pipewire” package”.
-        crate::i18n::trf("Can't play the sound: no audio player is installed. %1", &[&hint])
+        crate::i18n::trf(
+            // TRANSLATORS: %1 is a hint like “Install the “pipewire” package”.
+            "Can't play the sound: no audio player is installed. %1",
+            &[&hint],
+        )
     }
 }
 
@@ -1752,7 +1862,8 @@ pub fn resolved_argv(cmd: &[String], path_env: Option<&str>) -> Vec<String> {
 // qdbus prints it»): a bare value without type and quotes.
 
 /// Order of preference: (canonical tool name, kind for the caller).
-pub const DBUS_TOOL_PREFERENCE: &[(&str, &str)] = &[("dbus-send", "dbus-send"), ("qdbus6", "qdbus")];
+pub const DBUS_TOOL_PREFERENCE: &[(&str, &str)] =
+    &[("dbus-send", "dbus-send"), ("qdbus6", "qdbus")];
 
 /// Message when there is nothing to reach the bus with.
 pub fn msg_no_dbus_tool(qdbus_names: &[&str]) -> String {
@@ -1919,7 +2030,8 @@ pub fn dbus_call_argv(
 }
 
 /// Service, object and method for live KWin to reload its config.
-pub const KWIN_RECONFIGURE: (&str, &str, &str) = ("org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure");
+pub const KWIN_RECONFIGURE: (&str, &str, &str) =
+    ("org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure");
 
 /// Service, object and method for running JS in plasmashell.
 pub const PLASMA_EVALUATE_SCRIPT: (&str, &str, &str) = (
@@ -1992,7 +2104,12 @@ pub fn notify_live(summary: &str, body: &str) -> bool {
     } else {
         return false;
     };
-    let spec = RunSpec { argv, output: RunOutput::Capture, timeout_secs: Some(10), ..RunSpec::default() };
+    let spec = RunSpec {
+        argv,
+        output: RunOutput::Capture,
+        timeout_secs: Some(10),
+        ..RunSpec::default()
+    };
     run(&spec, path_env.as_deref()).outcome == RunOutcome::Ok
 }
 
@@ -2000,7 +2117,12 @@ pub fn notify_live(summary: &str, body: &str) -> bool {
 /// (`--action`), the pressed one arrives in stdout as its key
 /// ([`notify_answer`]). An important one does not fade by itself
 /// (`--urgency=critical`).
-pub fn notify_ask_argv(exe: &str, summary: &str, body: &str, actions: &[(String, String)]) -> Vec<String> {
+pub fn notify_ask_argv(
+    exe: &str,
+    summary: &str,
+    body: &str,
+    actions: &[(String, String)],
+) -> Vec<String> {
     let mut argv = vec![
         exe.to_string(),
         format!("--app-name={NOTIFY_APP_NAME}"),
@@ -2021,7 +2143,10 @@ pub fn notify_ask_argv(exe: &str, summary: &str, body: &str, actions: &[(String,
 /// answer.
 pub fn notify_answer(stdout: &str, actions: &[(String, String)]) -> Option<String> {
     let last = stdout.lines().map(str::trim).rfind(|l| !l.is_empty())?;
-    actions.iter().find(|(k, _)| k == last).map(|(k, _)| k.clone())
+    actions
+        .iter()
+        .find(|(k, _)| k == last)
+        .map(|(k, _)| k.clone())
 }
 
 /// Whether `notify-send` does not know buttons: libnotify before 0.7.9
@@ -2057,7 +2182,11 @@ pub fn notify_ask_live(
             return notify_answer(&String::from_utf8_lossy(&report.stdout), actions);
         }
     }
-    let text = if no_buttons.is_empty() { body.to_string() } else { format!("{body}\n\n{no_buttons}") };
+    let text = if no_buttons.is_empty() {
+        body.to_string()
+    } else {
+        format!("{body}\n\n{no_buttons}")
+    };
     notify_live(summary, &text);
     None
 }
@@ -2343,7 +2472,11 @@ pub fn run_direct(spec: &RunSpec, path_env: Option<&str>) -> RunReport {
     // Log: a command with elevated privileges — always (what is launched and
     // how it ended), the rest — only in the verbose log (`REXON_LOG=debug`).
     let privileged = crate::applog::is_privileged(&plan.argv);
-    let log_level = if privileged { crate::applog::Level::Info } else { crate::applog::Level::Debug };
+    let log_level = if privileged {
+        crate::applog::Level::Info
+    } else {
+        crate::applog::Level::Debug
+    };
     let logged = crate::applog::enabled(log_level);
     if logged {
         crate::applog::write(
@@ -2361,16 +2494,28 @@ pub fn run_direct(spec: &RunSpec, path_env: Option<&str>) -> RunReport {
             &format!(
                 "{bin}: {:?}, код {} за {:.1} с{}",
                 report.outcome,
-                report.returncode.map_or_else(|| "—".to_string(), |c| c.to_string()),
+                report
+                    .returncode
+                    .map_or_else(|| "—".to_string(), |c| c.to_string()),
                 run_started.elapsed().as_secs_f64(),
-                if report.error.is_empty() { String::new() } else { format!(" — {}", report.error) }
+                if report.error.is_empty() {
+                    String::new()
+                } else {
+                    format!(" — {}", report.error)
+                }
             ),
         );
     }
     report
 }
 
-fn run_inner(spec: &RunSpec, plan: &RunPlan, bin: &String, rest: &[String], mut report: RunReport) -> RunReport {
+fn run_inner(
+    spec: &RunSpec,
+    plan: &RunPlan,
+    bin: &String,
+    rest: &[String],
+    mut report: RunReport,
+) -> RunReport {
     use std::io::Read;
     use std::process::{Command, Stdio};
 
@@ -2577,7 +2722,12 @@ pub fn trash_info_text(path: &str, date: &str) -> String {
 /// managers do not show a trash record without a date at all.
 pub fn trash_deletion_date_now() -> String {
     crate::qt_app::Timestamp::now_local()
-        .map(|t| format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", t.year, t.month, t.day, t.hour, t.minute, t.second))
+        .map(|t| {
+            format!(
+                "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
+                t.year, t.month, t.day, t.hour, t.minute, t.second
+            )
+        })
         .unwrap_or_else(|| "1970-01-01T00:00:00".to_string())
 }
 
@@ -2596,19 +2746,28 @@ pub struct Trashed {
 pub fn move_to_trash(path: &Path, home_trash: &Path, date: &str) -> Result<Trashed, String> {
     use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::MetadataExt;
-    if !path.is_absolute() || path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+    if !path.is_absolute()
+        || path
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
         return Err(format!("not an absolute path: {}", path.display()));
     }
-    let name = path.file_name().ok_or_else(|| format!("no file name: {}", path.display()))?;
-    let parent = path.parent().ok_or_else(|| format!("no parent folder: {}", path.display()))?;
+    let name = path
+        .file_name()
+        .ok_or_else(|| format!("no file name: {}", path.display()))?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| format!("no parent folder: {}", path.display()))?;
     fs::symlink_metadata(path).map_err(|e| e.to_string())?;
     // The partition is determined by the directory holding the entry (for a link
     // to a directory — by the real directory), not by the widget link's target.
     let dev = fs::metadata(parent).map_err(|e| e.to_string())?.dev();
     let (trash, info_path) = match ensure_trash(home_trash) {
-        Ok(()) if fs::metadata(home_trash).map(|m| m.dev()).ok() == Some(dev) => {
-            (home_trash.to_path_buf(), trash_escape_path(path.as_os_str().as_bytes()))
-        }
+        Ok(()) if fs::metadata(home_trash).map(|m| m.dev()).ok() == Some(dev) => (
+            home_trash.to_path_buf(),
+            trash_escape_path(path.as_os_str().as_bytes()),
+        ),
         _ => {
             let real_parent = fs::canonicalize(parent).map_err(|e| e.to_string())?;
             let top = mount_top(&real_parent, dev);
@@ -2621,13 +2780,20 @@ pub fn move_to_trash(path: &Path, home_trash: &Path, date: &str) -> Result<Trash
     let text = trash_info_text(&info_path, date);
     let stem = name.to_string_lossy().into_owned();
     for n in 1..=1000u32 {
-        let candidate = if n == 1 { stem.clone() } else { format!("{stem}.{n}") };
+        let candidate = if n == 1 {
+            stem.clone()
+        } else {
+            format!("{stem}.{n}")
+        };
         let file = trash.join("files").join(&candidate);
         let info = trash.join("info").join(format!("{candidate}.trashinfo"));
         if fs::symlink_metadata(&file).is_ok() {
             continue;
         }
-        let created = fs::OpenOptions::new().write(true).create_new(true).open(&info);
+        let created = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&info);
         let mut f = match created {
             Ok(f) => f,
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -2700,7 +2866,10 @@ fn topdir_trash(top: &Path) -> Result<PathBuf, String> {
         fs::set_permissions(&own, fs::Permissions::from_mode(0o700)).map_err(|e| e.to_string())?;
     }
     if !owned_dir(&own, uid) {
-        return Err(format!("{} is not a trash folder of this user", own.display()));
+        return Err(format!(
+            "{} is not a trash folder of this user",
+            own.display()
+        ));
     }
     ensure_trash(&own).map_err(|e| format!("{}: {e}", own.display()))?;
     Ok(own)
@@ -2724,13 +2893,20 @@ mod notify_ask_tests {
         let actions = vec![("open".to_string(), "Открыть".to_string())];
         let argv = notify_ask_argv("/usr/bin/notify-send", "T", "B", &actions);
         assert_eq!(argv[0], "/usr/bin/notify-send");
-        assert!(argv.contains(&"--wait".to_string()) && argv.contains(&"--action=open=Открыть".to_string()));
+        assert!(
+            argv.contains(&"--wait".to_string())
+                && argv.contains(&"--action=open=Открыть".to_string())
+        );
         assert_eq!(&argv[argv.len() - 2..], ["T", "B"]);
         assert_eq!(notify_answer("\nopen\n", &actions).as_deref(), Some("open"));
         assert_eq!(notify_answer("", &actions), None, "закрыли без ответа");
         assert_eq!(notify_answer("other\n", &actions), None);
-        assert!(notify_send_lacks_actions("Unknown option --action=open=Открыть"));
-        assert!(notify_send_lacks_actions("notify-send: Unknown option --wait"));
+        assert!(notify_send_lacks_actions(
+            "Unknown option --action=open=Открыть"
+        ));
+        assert!(notify_send_lacks_actions(
+            "notify-send: Unknown option --wait"
+        ));
         assert!(!notify_send_lacks_actions(""));
     }
 }
@@ -2748,9 +2924,18 @@ mod trash_tests {
 
     #[test]
     fn escape_keeps_slashes_and_encodes_space_and_cyrillic() {
-        assert_eq!(trash_escape_path(b"/home/u/.conky/Gotham"), "/home/u/.conky/Gotham");
-        assert_eq!(trash_escape_path("/home/u/Мои виджеты/a%b".as_bytes()), "/home/u/%D0%9C%D0%BE%D0%B8%20%D0%B2%D0%B8%D0%B4%D0%B6%D0%B5%D1%82%D1%8B/a%25b");
-        assert_eq!(trash_info_text("/a", "2026-10-19T12:00:05"), "[Trash Info]\nPath=/a\nDeletionDate=2026-10-19T12:00:05\n");
+        assert_eq!(
+            trash_escape_path(b"/home/u/.conky/Gotham"),
+            "/home/u/.conky/Gotham"
+        );
+        assert_eq!(
+            trash_escape_path("/home/u/Мои виджеты/a%b".as_bytes()),
+            "/home/u/%D0%9C%D0%BE%D0%B8%20%D0%B2%D0%B8%D0%B4%D0%B6%D0%B5%D1%82%D1%8B/a%25b"
+        );
+        assert_eq!(
+            trash_info_text("/a", "2026-10-19T12:00:05"),
+            "[Trash Info]\nPath=/a\nDeletionDate=2026-10-19T12:00:05\n"
+        );
         let now = trash_deletion_date_now();
         assert_eq!(now.len(), 19, "{now}");
         assert_eq!(&now[10..11], "T");
@@ -2776,7 +2961,14 @@ mod trash_tests {
         assert_eq!(fs::read_to_string(&t.info).unwrap(), want);
         assert!(want.contains("%D0%9C%D0%BE%D0%B8%20"), "{want}");
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(fs::metadata(trash.join("info")).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(
+            fs::metadata(trash.join("info"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o700
+        );
 
         fs::create_dir_all(&w).unwrap();
         let t2 = move_to_trash(&w, &trash, "2026-10-19T01:02:04").unwrap();
@@ -2799,7 +2991,10 @@ mod trash_tests {
         std::os::unix::fs::symlink(&target, &link).unwrap();
         let t = move_to_trash(&link, &trash, "2026-10-19T01:02:03").unwrap();
         assert!(fs::symlink_metadata(&link).is_err());
-        assert!(fs::symlink_metadata(&t.file).unwrap().file_type().is_symlink());
+        assert!(fs::symlink_metadata(&t.file)
+            .unwrap()
+            .file_type()
+            .is_symlink());
         assert_eq!(fs::read_to_string(target.join("conf")).unwrap(), "TEXT\n");
         let _ = fs::remove_dir_all(&base);
     }
@@ -2816,7 +3011,10 @@ mod trash_tests {
         let base = sandbox("xdev");
         let uid = unsafe { libc::getuid() };
         let topdir_trash = shm.join(format!(".Trash-{uid}"));
-        let other_dev = fs::metadata(shm).map(|m| m.dev()).ok().filter(|d| Some(*d) != fs::metadata(&base).map(|m| m.dev()).ok());
+        let other_dev = fs::metadata(shm)
+            .map(|m| m.dev())
+            .ok()
+            .filter(|d| Some(*d) != fs::metadata(&base).map(|m| m.dev()).ok());
         if other_dev.is_none() || fs::symlink_metadata(&topdir_trash).is_ok() {
             let _ = fs::remove_dir_all(&base);
             return;
@@ -2825,9 +3023,20 @@ mod trash_tests {
         fs::create_dir_all(&w).unwrap();
         fs::write(w.join("c"), "TEXT\n").unwrap();
         let res = move_to_trash(&w, &base.join("Trash"), "2026-10-19T00:00:00");
-        let moved = res.as_ref().map(|t| t.file.join("c").is_file()).unwrap_or(false);
-        let info = res.as_ref().ok().and_then(|t| fs::read_to_string(&t.info).ok()).unwrap_or_default();
-        let home_trash_used = base.join("Trash/files").read_dir().map(|mut d| d.next().is_some()).unwrap_or(false);
+        let moved = res
+            .as_ref()
+            .map(|t| t.file.join("c").is_file())
+            .unwrap_or(false);
+        let info = res
+            .as_ref()
+            .ok()
+            .and_then(|t| fs::read_to_string(&t.info).ok())
+            .unwrap_or_default();
+        let home_trash_used = base
+            .join("Trash/files")
+            .read_dir()
+            .map(|mut d| d.next().is_some())
+            .unwrap_or(false);
         let _ = fs::remove_dir_all(&w);
         let _ = fs::remove_dir_all(&topdir_trash);
         let _ = fs::remove_dir_all(&base);
@@ -2835,7 +3044,10 @@ mod trash_tests {
         assert!(t.file.starts_with(&topdir_trash), "{t:?}");
         assert!(moved && !home_trash_used);
         let name = w.file_name().unwrap().to_string_lossy().into_owned();
-        assert_eq!(info, format!("[Trash Info]\nPath={name}\nDeletionDate=2026-10-19T00:00:00\n"));
+        assert_eq!(
+            info,
+            format!("[Trash Info]\nPath={name}\nDeletionDate=2026-10-19T00:00:00\n")
+        );
     }
 
     /// Nothing to move or the path is not absolute — refusal, no record remains.
@@ -2846,7 +3058,9 @@ mod trash_tests {
         assert!(move_to_trash(&base.join("nope"), &trash, "d").is_err());
         assert!(move_to_trash(Path::new("rel/x"), &trash, "d").is_err());
         assert!(move_to_trash(&base.join("a/../b"), &trash, "d").is_err());
-        let infos = fs::read_dir(trash.join("info")).map(|d| d.count()).unwrap_or(0);
+        let infos = fs::read_dir(trash.join("info"))
+            .map(|d| d.count())
+            .unwrap_or(0);
         assert_eq!(infos, 0);
         let _ = fs::remove_dir_all(&base);
     }

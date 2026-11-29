@@ -382,11 +382,8 @@ pub mod qobject {
         /// Apply a wallpaper from the library.
         #[qinvokable]
         #[cxx_name = "applyLibrary"]
-        fn apply_library(
-            self: Pin<&mut SettingsActions>,
-            path: &QString,
-            fmt: &QString,
-        ) -> QString;
+        fn apply_library(self: Pin<&mut SettingsActions>, path: &QString, fmt: &QString)
+            -> QString;
 
         // ── Importing Windows themes ─────────────────────────────────────
 
@@ -417,8 +414,7 @@ pub mod qobject {
         /// Set the volume of a playing sound.
         #[qinvokable]
         #[cxx_name = "setAmbientVolume"]
-        fn set_ambient_volume(self: &SettingsActions, sound_id: &QString, volume: i32)
-            -> QString;
+        fn set_ambient_volume(self: &SettingsActions, sound_id: &QString, volume: i32) -> QString;
 
         /// Stop one ambient sound.
         #[qinvokable]
@@ -512,7 +508,12 @@ pub mod qobject {
         /// outcome for the user.
         #[qinvokable]
         #[cxx_name = "setFontEnabled"]
-        fn set_font_enabled(self: &SettingsActions, family: &QString, file: &QString, enabled: bool) -> QString;
+        fn set_font_enabled(
+            self: &SettingsActions,
+            family: &QString,
+            file: &QString,
+            enabled: bool,
+        ) -> QString;
 
         /// Our own font groups (`fontgroups.xml`, shared with KDE): `op` is
         /// `create` (`arg` — the name), `rename` (`arg` — the new name), `remove`
@@ -521,12 +522,21 @@ pub mod qobject {
         /// edit}`.
         #[qinvokable]
         #[cxx_name = "fontGroupEdit"]
-        fn font_group_edit(self: &SettingsActions, op: &QString, group: &QString, arg: &QString) -> QString;
+        fn font_group_edit(
+            self: &SettingsActions,
+            op: &QString,
+            group: &QString,
+            arg: &QString,
+        ) -> QString;
 
         /// Enable or disable all fonts of our own group → the outcome.
         #[qinvokable]
         #[cxx_name = "setFontGroupEnabled"]
-        fn set_font_group_enabled(self: &SettingsActions, group: &QString, enabled: bool) -> QString;
+        fn set_font_group_enabled(
+            self: &SettingsActions,
+            group: &QString,
+            enabled: bool,
+        ) -> QString;
 
         /// Exporting a group: a save window, then a ZIP with the files of its fonts
         /// → the outcome (empty — the user changed their mind).
@@ -554,7 +564,11 @@ pub mod qobject {
         /// signal), package fonts — not at all. With a question.
         #[qinvokable]
         #[cxx_name = "removeFont"]
-        fn remove_font(self: Pin<&mut SettingsActions>, family: &QString, file: &QString) -> QString;
+        fn remove_font(
+            self: Pin<&mut SettingsActions>,
+            family: &QString,
+            file: &QString,
+        ) -> QString;
 
         // ── Default application protection ───────────────────────────────
 
@@ -732,7 +746,10 @@ enum PendingOp {
     /// The login screen itself opened the session on which the orphan depends:
     /// make the session's Wayland pair the default session, then offer to remove
     /// the orphans again.
-    WaylandDefault(&'static rexon_core::system_plan::SessionSuccessor, Vec<String>),
+    WaylandDefault(
+        &'static rexon_core::system_plan::SessionSuccessor,
+        Vec<String>,
+    ),
     /// Installing what is missing: the check key and the label for the user.
     Completeness(Vec<(String, String)>),
     /// Rebuilding the AeroShell look: the packages.
@@ -895,9 +912,11 @@ use rexon_core::installer as inst;
 /// which nothing happens reads as a broken program (rule #13). The package
 /// name is kept — by it the user can install what is missing.
 fn font_dialog_failed() -> String {
-    // TRANSLATORS: shown after the font kind, e.g. “System Font — …”.
-    rexon_core::i18n::tr("the font chooser didn't open: the part of Qt that draws such windows is \
-                          missing on the system (package qt6-declarative)")
+    rexon_core::i18n::tr(
+        // TRANSLATORS: shown after the font kind, e.g. “System Font — …”.
+        "the font chooser didn't open: the part of Qt that draws such windows is \
+                          missing on the system (package qt6-declarative)",
+    )
 }
 
 // ============================================================================
@@ -941,7 +960,10 @@ fn aeroshell_confirm_view(report: &aeroshell::Report) -> OpView {
     OpView {
         yes_text: aeroshell::confirm_button_for(report),
         no_text: dp::aeroshell_skip_button(),
-        ..OpView::confirm(&aeroshell::confirm_title_for(report), &aeroshell::confirm_text_for(report))
+        ..OpView::confirm(
+            &aeroshell::confirm_title_for(report),
+            &aeroshell::confirm_text_for(report),
+        )
     }
 }
 
@@ -976,7 +998,11 @@ fn restore_stock_confirm_view() -> OpView {
         no_text: dp::aeroshell_skip_button(),
         ..OpView::confirm(
             &aeroshell::restore_title(),
-            &format!("{}<br><br>{}", aeroshell::restore_text(), aeroshell::restore_informative()),
+            &format!(
+                "{}<br><br>{}",
+                aeroshell::restore_text(),
+                aeroshell::restore_informative()
+            ),
         )
     }
 }
@@ -1007,7 +1033,9 @@ impl dx::DeOpSink for SettingsSink {
     }
 
     fn cancellable(&self, allowed: bool) {
-        deliver(&self.handle, move |object| object.apply_op_cancellable(allowed));
+        deliver(&self.handle, move |object| {
+            object.apply_op_cancellable(allowed)
+        });
     }
 }
 
@@ -1047,7 +1075,11 @@ fn home() -> String {
 fn config_home() -> String {
     let xdg = std::env::var("XDG_CONFIG_HOME").unwrap_or_default();
     utils::config_home(
-        if xdg.is_empty() { None } else { Some(xdg.as_str()) },
+        if xdg.is_empty() {
+            None
+        } else {
+            Some(xdg.as_str())
+        },
         &home(),
     )
 }
@@ -1175,8 +1207,24 @@ fn pkg_family() -> String {
 /// QML as `undefined`, and `undefined` in a toggle is a silent "off". Such a
 /// divergence is visible neither in the build nor by eye.
 const STATE_KEYS: [&str; 18] = [
-    "polkit", "lang", "skin", "onboarding", "tray", "fm", "quickfix", "compl", "wp", "lib", "imp",
-    "blur", "amb", "snd", "font", "prot", "panel", "aero",
+    "polkit",
+    "lang",
+    "skin",
+    "onboarding",
+    "tray",
+    "fm",
+    "quickfix",
+    "compl",
+    "wp",
+    "lib",
+    "imp",
+    "blur",
+    "amb",
+    "snd",
+    "font",
+    "prot",
+    "panel",
+    "aero",
 ];
 
 /// Assemble the snapshot by the LIST of keys — the only place where the
@@ -1220,12 +1268,8 @@ impl qobject::SettingsActions {
     fn state(&self) -> QString {
         let de = current_de();
         let manager = core_settings::SettingsManager::new().ok();
-        let get = |key: &str| -> Option<Value> {
-            manager
-                .as_ref()
-                .and_then(|m| m.get(key))
-                .cloned()
-        };
+        let get =
+            |key: &str| -> Option<Value> { manager.as_ref().and_then(|m| m.get(key)).cloned() };
 
         let snapshot = state_object([
             // polkit is one reason for everything privileged, said once and at the top
@@ -1285,10 +1329,8 @@ impl qobject::SettingsActions {
             exec.active_ambient()
                 .into_iter()
                 .map(|sound| {
-                    let (name, volume) = qs::ambient_row_texts(
-                        Some(&sound.name),
-                        Some(&sound.volume.to_string()),
-                    );
+                    let (name, volume) =
+                        qs::ambient_row_texts(Some(&sound.name), Some(&sound.volume.to_string()));
                     json!({ "id": sound.id, "name": name, "volume": volume })
                 })
                 .collect()
@@ -1545,7 +1587,11 @@ impl qobject::SettingsActions {
             .rendering
             .get_or_insert_with(|| read_rendering(de))
             .clone();
-        let dpi = *self.rust().session().font_dpi.get_or_insert_with(|| read_font_dpi(de));
+        let dpi = *self
+            .rust()
+            .session()
+            .font_dpi
+            .get_or_insert_with(|| read_font_dpi(de));
         let store = font_dpi_store(de);
         let mut scope = qs::extra_fonts_scope_note(de);
         if let Some(why) = qs::title_font_note(de, title_wm(de)) {
@@ -1617,9 +1663,17 @@ pub(crate) fn title_wm(de: &str) -> Option<qs::TitleWm> {
     if de == "lxqt" {
         let mut dirs = vec![config_home()];
         let system = std::env::var("XDG_CONFIG_DIRS").unwrap_or_default();
-        dirs.extend(system.split(':').filter(|d| !d.is_empty()).map(str::to_string));
+        dirs.extend(
+            system
+                .split(':')
+                .filter(|d| !d.is_empty())
+                .map(str::to_string),
+        );
         dirs.extend(["/etc/xdg".to_string(), "/usr/share".to_string()]);
-        confs = dirs.iter().filter_map(|d| read_file(&format!("{}/lxqt/session.conf", d.trim_end_matches('/')))).collect();
+        confs = dirs
+            .iter()
+            .filter_map(|d| read_file(&format!("{}/lxqt/session.conf", d.trim_end_matches('/'))))
+            .collect();
     }
     let refs: Vec<&str> = confs.iter().map(String::as_str).collect();
     qs::title_wm_for(de, &refs, wayland_session())
@@ -1633,7 +1687,11 @@ fn wayland_session() -> bool {
 
 /// The `~/.Xresources` path.
 fn xresources_path() -> String {
-    format!("{}/{}", home().trim_end_matches('/'), qs::XRESOURCES_REL_PATH)
+    format!(
+        "{}/{}",
+        home().trim_end_matches('/'),
+        qs::XRESOURCES_REL_PATH
+    )
 }
 
 /// Write `Xft.dpi` into our block of `~/.Xresources` and, if an X11 session
@@ -1661,7 +1719,8 @@ fn apply_xresources_dpi(dpi: Option<i32>) -> bool {
     }
     let display = std::env::var("DISPLAY").unwrap_or_default();
     if let (Some(dpi), false, true) = (dpi, display.is_empty() || wayland_session(), has("xrdb")) {
-        let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| std::env::temp_dir().display().to_string());
+        let runtime = std::env::var("XDG_RUNTIME_DIR")
+            .unwrap_or_else(|_| std::env::temp_dir().display().to_string());
         let snippet = format!("{}/rexon-xft-dpi.ad", runtime.trim_end_matches('/'));
         if write_file_atomic(&snippet, &qs::xft_dpi_line(dpi)).is_ok() {
             let _ = write_cmd(&qs::xrdb_merge_argv(&snippet));
@@ -1673,7 +1732,9 @@ fn apply_xresources_dpi(dpi: Option<i32>) -> bool {
 
 /// Write the font DPI into the environment's storage → whether it worked.
 fn apply_font_dpi(de: &str, dpi: Option<i32>) -> bool {
-    let Some(store) = font_dpi_store(de) else { return false };
+    let Some(store) = font_dpi_store(de) else {
+        return false;
+    };
     if store == qs::FontDpiStore::Xresources {
         return apply_xresources_dpi(dpi);
     }
@@ -1693,7 +1754,9 @@ fn apply_font_dpi(de: &str, dpi: Option<i32>) -> bool {
         Err(_) => false,
     };
     // LXQt's GTK programs read GNOME's text scaling factor.
-    let gnome = qs::FontDpiStore::TextScaling { schema: "org.gnome.desktop.interface".to_string() };
+    let gnome = qs::FontDpiStore::TextScaling {
+        schema: "org.gnome.desktop.interface".to_string(),
+    };
     if ok && has("gsettings") {
         if let Some(argv) = qs::font_dpi_write_argv(&gnome, dpi, "") {
             let _ = write_cmd(&argv);
@@ -1711,7 +1774,9 @@ fn apply_font_dpi(de: &str, dpi: Option<i32>) -> bool {
 /// choice lists.
 fn rendering_state(r: &qs::FontRendering) -> Value {
     let choices = |list: Vec<(&str, String)>| -> Vec<Value> {
-        list.into_iter().map(|(id, label)| json!({ "id": id, "label": label })).collect()
+        list.into_iter()
+            .map(|(id, label)| json!({ "id": id, "label": label }))
+            .collect()
     };
     let (from, to) = r.exclude.unwrap_or(qs::AA_EXCLUDE_DEFAULT);
     json!({
@@ -1772,10 +1837,14 @@ fn read_font_library() -> Vec<qs::InstalledFont> {
             continue;
         }
         let out = read_cmd(&qs::fc_query_fonts_argv(&file));
-        fonts.extend(qs::parse_fc_list_fonts(&out, &dirs).into_iter().map(|mut f| {
-            f.disabled = true;
-            f
-        }));
+        fonts.extend(
+            qs::parse_fc_list_fonts(&out, &dirs)
+                .into_iter()
+                .map(|mut f| {
+                    f.disabled = true;
+                    f
+                }),
+        );
     }
     // Scripts that fontconfig recognizes not by language but by a character.
     for (script, ch) in qs::FONT_SCRIPT_PROBES {
@@ -1787,7 +1856,11 @@ fn read_font_library() -> Vec<qs::InstalledFont> {
 /// Our own sample text from the settings (or the default sample).
 fn font_sample_text() -> String {
     let settings = core_settings::load_settings(&core_settings::settings_file());
-    qs::font_sample_text(settings.get(qs::FONT_SAMPLE_TEXT_KEY).and_then(Value::as_str))
+    qs::font_sample_text(
+        settings
+            .get(qs::FONT_SAMPLE_TEXT_KEY)
+            .and_then(Value::as_str),
+    )
 }
 
 /// Files disabled by our `fonts.conf` block.
@@ -1802,7 +1875,11 @@ fn read_disabled_fonts() -> Vec<String> {
 /// was broken by hand (then it is not touched). If the block became empty
 /// and nothing but the skeleton we created is left in the file, the file is
 /// removed: it did not exist before Rexon.
-fn write_disabled_fonts(path: &str, existing: Option<&str>, files: &[String]) -> Result<bool, qs::FontconfigRefusal> {
+fn write_disabled_fonts(
+    path: &str,
+    existing: Option<&str>,
+    files: &[String],
+) -> Result<bool, qs::FontconfigRefusal> {
     let text = qs::fontconfig_with_disabled(existing, files)?;
     Ok(if qs::fontconfig_is_bare(&text) {
         existing.is_none() || std::fs::remove_file(path).is_ok()
@@ -1830,7 +1907,10 @@ fn font_user_dirs_checked() -> Vec<String> {
 /// resolved: the link is removed, not what it points to).
 fn real_parent_path(file: &str) -> String {
     let path = std::path::Path::new(file);
-    match (path.parent().and_then(|p| std::fs::canonicalize(p).ok()), path.file_name()) {
+    match (
+        path.parent().and_then(|p| std::fs::canonicalize(p).ok()),
+        path.file_name(),
+    ) {
         (Some(dir), Some(name)) => dir.join(name).to_string_lossy().into_owned(),
         _ => file.to_string(),
     }
@@ -1852,16 +1932,31 @@ fn forget_removed_disabled(files: &[String]) {
     }
     let path = fontconfig_path();
     let existing = read_file(&path);
-    let disabled = existing.as_deref().map(qs::fontconfig_disabled_files).unwrap_or_default();
-    let gone: Vec<String> = files.iter().filter(|f| !std::path::Path::new(f).exists()).cloned().collect();
+    let disabled = existing
+        .as_deref()
+        .map(qs::fontconfig_disabled_files)
+        .unwrap_or_default();
+    let gone: Vec<String> = files
+        .iter()
+        .filter(|f| !std::path::Path::new(f).exists())
+        .cloned()
+        .collect();
     if disabled.iter().any(|f| gone.contains(f)) {
-        let _ = write_disabled_fonts(&path, existing.as_deref(), &qs::font_disabled_after(&disabled, &gone, true));
+        let _ = write_disabled_fonts(
+            &path,
+            existing.as_deref(),
+            &qs::font_disabled_after(&disabled, &gone, true),
+        );
     }
 }
 
 /// The path of our own font groups file — the same as KDE's.
 fn font_groups_path() -> String {
-    format!("{}/{}", config_home().trim_end_matches('/'), qs::FONT_GROUPS_REL_PATH)
+    format!(
+        "{}/{}",
+        config_home().trim_end_matches('/'),
+        qs::FONT_GROUPS_REL_PATH
+    )
 }
 
 /// Our own font groups. No file — no groups; `Err` means the file does not
@@ -1875,7 +1970,11 @@ fn read_font_groups() -> Result<Vec<qs::FontGroup>, ()> {
 
 /// The path of the user's `fonts.conf`.
 fn fontconfig_path() -> String {
-    format!("{}/{}", config_home().trim_end_matches('/'), qs::FONTCONFIG_REL_PATH)
+    format!(
+        "{}/{}",
+        config_home().trim_end_matches('/'),
+        qs::FONTCONFIG_REL_PATH
+    )
 }
 
 /// The current font rendering: the environment's native keys, then
@@ -1883,8 +1982,10 @@ fn fontconfig_path() -> String {
 fn read_rendering(de: &str) -> qs::FontRendering {
     let native = match qs::rendering_read_argv(de, &kde_tool("kreadconfig6")) {
         Some((dialect, reads)) => {
-            let answers: Vec<(qs::RenderKey, String)> =
-                reads.into_iter().map(|(key, argv)| (key, read_cmd(&argv))).collect();
+            let answers: Vec<(qs::RenderKey, String)> = reads
+                .into_iter()
+                .map(|(key, argv)| (key, read_cmd(&argv)))
+                .collect();
             qs::parse_render_answers(dialect, &answers)
         }
         None => qs::RenderingParts::default(),
@@ -1893,8 +1994,10 @@ fn read_rendering(de: &str) -> qs::FontRendering {
     // daemon's schema.
     let native = if qs::rendering_needs_legacy(&native, legacy_render_available()) {
         let (dialect, reads) = qs::legacy_rendering_read_argv();
-        let answers: Vec<(qs::RenderKey, String)> =
-            reads.into_iter().map(|(key, argv)| (key, read_cmd(&argv))).collect();
+        let answers: Vec<(qs::RenderKey, String)> = reads
+            .into_iter()
+            .map(|(key, argv)| (key, read_cmd(&argv)))
+            .collect();
         qs::parse_render_answers(dialect, &answers)
     } else {
         native
@@ -1912,7 +2015,9 @@ fn read_rendering(de: &str) -> qs::FontRendering {
 fn apply_rendering(de: &str, r: &qs::FontRendering) -> qs::RenderingOutcome {
     let path = fontconfig_path();
     let existing = read_file(&path);
-    let dpi = existing.as_deref().and_then(|t| qs::fontconfig_rendering(t).dpi);
+    let dpi = existing
+        .as_deref()
+        .and_then(|t| qs::fontconfig_rendering(t).dpi);
     let text = match qs::fontconfig_with_block(existing.as_deref(), &qs::fontconfig_block(r, dpi)) {
         Ok(text) => text,
         Err(_) => return qs::RenderingOutcome::FontconfigRefused(path),
@@ -2001,7 +2106,6 @@ fn quickfix_state(de: &str) -> Value {
     json!({ "known": known, "de": screenshots::display_name(de) })
 }
 
-
 /// The "Default application protection" section.
 fn protection_state() -> Value {
     let rules = protection_rules();
@@ -2016,7 +2120,10 @@ fn protection_state() -> Value {
                 .filter(|row| row.get("changed") == Some(&Value::Bool(true)))
                 .map(|row| {
                     let field = |key: &str| {
-                        row.get(key).and_then(Value::as_str).unwrap_or("").to_string()
+                        row.get(key)
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string()
                     };
                     (
                         defaults::app_type_label(&field("type")).to_string(),
@@ -2080,7 +2187,10 @@ fn panel_row(snap: &backup::PanelSnapshot) -> Value {
 
 /// A desktop's name as the "Desktops" tab shows it.
 fn de_name(de: &str) -> String {
-    system::DE_META.iter().find(|m| m.id == de).map_or_else(|| de.to_string(), |m| m.display_name.to_string())
+    system::DE_META
+        .iter()
+        .find(|m| m.id == de)
+        .map_or_else(|| de.to_string(), |m| m.display_name.to_string())
 }
 
 /// The "Panel protection" section: copies of the current desktop on top,
@@ -2117,11 +2227,18 @@ fn panel_state(current: &str) -> Value {
 /// other installed desktops whose shortcuts change with it, and whether the
 /// shortcuts wait for the next login.
 pub(crate) fn panel_restore_question(snap: &backup::PanelSnapshot) -> (String, String) {
-    let shortcuts = snap.parts.iter().any(|p| p == backup::snapshot_part::SHORTCUTS);
+    let shortcuts = snap
+        .parts
+        .iter()
+        .any(|p| p == backup::snapshot_part::SHORTCUTS);
     let shared: Vec<String> = if shortcuts {
         backup::shared_shortcut_desktops(&snap.de)
             .iter()
-            .filter(|de| system::de_installed_binaries(de).iter().all(|b| system::binary_in_path(b)))
+            .filter(|de| {
+                system::de_installed_binaries(de)
+                    .iter()
+                    .all(|b| system::binary_in_path(b))
+            })
             .map(|de| de_name(de))
             .collect()
     } else {
@@ -2131,7 +2248,13 @@ pub(crate) fn panel_restore_question(snap: &backup::PanelSnapshot) -> (String, S
     let relogin = shortcuts && spec.as_ref().is_some_and(|s| s.needs_relogin);
     // Deepin restarts its service group when the copy holds shortcuts.
     let services = shortcuts && spec.as_ref().is_some_and(|s| s.restarts_services);
-    qs::panel_restore_confirm(&de_name(&snap.de), &snap.timestamp, &shared, relogin, services)
+    qs::panel_restore_confirm(
+        &de_name(&snap.de),
+        &snap.timestamp,
+        &shared,
+        relogin,
+        services,
+    )
 }
 
 /// Take a copy of desktop `de`'s panel — ONE call for both tabs
@@ -2181,7 +2304,10 @@ fn notify_backup_created() {
         .ensure_dirs()
         .and_then(|_| bridge.notify_backup_created(&now_iso, now.as_millis() as u64));
     if let Err(e) = sent {
-        rexon_core::log_warn!("bridge", "мост BonziBuddy: backup_created не отправлено — {e}");
+        rexon_core::log_warn!(
+            "bridge",
+            "мост BonziBuddy: backup_created не отправлено — {e}"
+        );
     }
     bridge.cleanup_commands(300.0, now.as_secs_f64());
 }
@@ -2262,20 +2388,28 @@ fn read_font(de: &str, target: &str) -> String {
             }
             spec
         }
-        qs::FontStore::Cmd(backend) => read_cmd(
-            &qs::sound_read_argv(&backend, &kde_tool("kreadconfig6")).unwrap_or_default(),
-        ),
+        qs::FontStore::Cmd(backend) => {
+            read_cmd(&qs::sound_read_argv(&backend, &kde_tool("kreadconfig6")).unwrap_or_default())
+        }
         // rc.xml of Openbox/labwc: without its own, the manager reads the system
         // one.
         qs::FontStore::File(file) => read_file(&font_file_path(&file))
-            .or_else(|| matches!(file, qs::FontFile::RcXml { .. }).then(|| qs::FontFileIo::read_system(&ConfigFiles, &file.rel_path())).flatten())
+            .or_else(|| {
+                matches!(file, qs::FontFile::RcXml { .. })
+                    .then(|| qs::FontFileIo::read_system(&ConfigFiles, &file.rel_path()))
+                    .flatten()
+            })
             .map(|text| file.read_spec(&text))
             .unwrap_or_default(),
     };
     // xfdesktop keeps only the size: the effective desktop icon label font is
     // the interface font with this size (if our own size is enabled).
     if qs::font_target_size_only(de, target) {
-        return qs::xfdesktop_font_spec(&read_cmd(&qs::xfdesktop_use_size_read_argv()), &raw, &read_font(de, "system"));
+        return qs::xfdesktop_font_spec(
+            &read_cmd(&qs::xfdesktop_use_size_read_argv()),
+            &raw,
+            &read_font(de, "system"),
+        );
     }
     raw.trim().trim_matches(['\'', '"']).to_string()
 }
@@ -2289,7 +2423,11 @@ fn read_font_face(de: &str, target: &str) -> (String, i32, qs::FontFace) {
 
 /// The full path of the font storage file.
 fn font_file_path(file: &qs::FontFile) -> String {
-    format!("{}/{}", config_home().trim_end_matches('/'), file.rel_path())
+    format!(
+        "{}/{}",
+        config_home().trim_end_matches('/'),
+        file.rel_path()
+    )
 }
 
 /// Write the font into one storage → whether it worked.
@@ -2297,21 +2435,32 @@ fn write_font_store(store: &qs::FontStore, family: &str, size: i32, face: qs::Fo
     match store {
         // sway: our file, an `include` block in the config checked by sway itself
         // and `swaymsg font …` — the core, with the same mechanism as the accent.
-        qs::FontStore::File(qs::FontFile::SwayConf) => qs::sway_title_font_apply_live(family, size, face),
+        qs::FontStore::File(qs::FontFile::SwayConf) => {
+            qs::sway_title_font_apply_live(family, size, face)
+        }
         // The LXQt desktop: close the live pcmanfm-qt, a backup copy, editing one
         // line, starting the desktop — the core.
-        qs::FontStore::File(qs::FontFile::PcmanfmDesktop) => apply_lxqt_desktop_font(family, size, face).is_ok(),
+        qs::FontStore::File(qs::FontFile::PcmanfmDesktop) => {
+            apply_lxqt_desktop_font(family, size, face).is_ok()
+        }
         qs::FontStore::Cmd(_) => {
             // The style — in Pango words in gsettings/xfconf, in QFont fields in
             // kdeglobals (`font_store_write_argv_face`).
-            match qs::font_store_write_argv_face(store, family, size, face, &kde_tool("kwriteconfig6")) {
+            match qs::font_store_write_argv_face(
+                store,
+                family,
+                size,
+                face,
+                &kde_tool("kwriteconfig6"),
+            ) {
                 Some(argv) => write_cmd(&argv),
                 None => false,
             }
         }
         qs::FontStore::File(file) => {
             let base = config_home();
-            let Some(writes) = file.file_writes_face(&base, &ConfigFiles, family, size, face) else {
+            let Some(writes) = file.file_writes_face(&base, &ConfigFiles, family, size, face)
+            else {
                 return false;
             };
             writes.iter().all(|w| write_config_file(&base, w))
@@ -2321,9 +2470,18 @@ fn write_font_store(store: &qs::FontStore, family: &str, size: i32, face: qs::Fo
 
 /// The LXQt desktop icon label font with protection of the desktop settings
 /// (`qt_settings::pcmanfm_desktop_font_apply`).
-fn apply_lxqt_desktop_font(family: &str, size: i32, face: qs::FontFace) -> Result<qs::PcmanfmApplied, String> {
-    let applied =
-        qs::pcmanfm_desktop_font_apply(&qs::PcmanfmPaths::from_env(), &qs::LivePcmanfmBus, family, size, face);
+fn apply_lxqt_desktop_font(
+    family: &str,
+    size: i32,
+    face: qs::FontFace,
+) -> Result<qs::PcmanfmApplied, String> {
+    let applied = qs::pcmanfm_desktop_font_apply(
+        &qs::PcmanfmPaths::from_env(),
+        &qs::LivePcmanfmBus,
+        family,
+        size,
+        face,
+    );
     if let Err(e) = &applied {
         rexon_core::log_warn!("fonts", "шрифт стола LXQt не записан — {e}");
     }
@@ -2336,7 +2494,10 @@ struct ConfigFiles;
 
 impl qs::FontFileIo for ConfigFiles {
     fn read(&self, rel_path: &str) -> Option<String> {
-        read_file(&format!("{}/{rel_path}", config_home().trim_end_matches('/')))
+        read_file(&format!(
+            "{}/{rel_path}",
+            config_home().trim_end_matches('/')
+        ))
     }
 
     fn read_system(&self, rel_path: &str) -> Option<String> {
@@ -2355,7 +2516,9 @@ impl qs::FontFileIo for ConfigFiles {
         if !meta.file_type().is_symlink() {
             return None;
         }
-        std::fs::canonicalize(&path).ok().map(|p| p.to_string_lossy().into_owned())
+        std::fs::canonicalize(&path)
+            .ok()
+            .map(|p| p.to_string_lossy().into_owned())
     }
 }
 
@@ -2443,9 +2606,13 @@ fn apply_font(de: &str, target: &str, family: &str, size: i32, face: qs::FontFac
 /// (`qt_settings::stray_gtk_font_dir_removable`).
 fn remove_stray_gtk_font_dirs() {
     for (dir, ini) in qs::stray_gtk_font_dirs(&config_home()) {
-        let Ok(read) = std::fs::read_dir(&dir) else { continue };
-        let entries: Vec<String> =
-            read.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        let Ok(read) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        let entries: Vec<String> = read
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
         if qs::stray_gtk_font_dir_removable(&entries, read_file(&ini).as_deref()) {
             let _ = std::fs::remove_file(&ini);
             let _ = std::fs::remove_dir(&dir);
@@ -2639,7 +2806,8 @@ impl qobject::SettingsActions {
         if !qs::language_choice_valid(&code) {
             return QString::default();
         }
-        if let Err(text) = save_setting(rexon_core::i18n::SETTINGS_KEY, Value::from(code.as_str())) {
+        if let Err(text) = save_setting(rexon_core::i18n::SETTINGS_KEY, Value::from(code.as_str()))
+        {
             rexon_core::log_warn!("lang", "выбор «{code}» не сохранён: {text}");
             return QString::from(&text);
         }
@@ -2648,7 +2816,11 @@ impl qobject::SettingsActions {
             "выбран язык «{code}» (даст {}, сейчас {}; перезапуск {})",
             rexon_core::i18n::language_for_setting(Some(&code)),
             rexon_core::i18n::current_language(),
-            if rexon_core::i18n::restart_needed(&code) { "нужен" } else { "не нужен" }
+            if rexon_core::i18n::restart_needed(&code) {
+                "нужен"
+            } else {
+                "не нужен"
+            }
         );
         QString::from(&qs::language_saved_status(&code))
     }
@@ -2663,7 +2835,10 @@ impl qobject::SettingsActions {
 
     fn revoke_admin(&self) -> QString {
         rexon_core::privilege::run::shutdown();
-        rexon_core::log_info!("privilege", "«Запретить сейчас» в «Настройках»: сеанс прав закрыт");
+        rexon_core::log_info!(
+            "privilege",
+            "«Запретить сейчас» в «Настройках»: сеанс прав закрыт"
+        );
         QString::from(&rexon_core::privilege::revoke::Reason::RevokedByUser.message())
     }
 
@@ -2733,7 +2908,10 @@ impl qobject::SettingsActions {
             .queue(|mut object| object.as_mut().refreshed());
         if let Err(e) = queued {
             if !matches!(e, ThreadingQueueError::ObjectDestroyed) {
-                rexon_core::log_warn!("settings", "перечитать настройки после повтора обучения не вышло: {e:?}");
+                rexon_core::log_warn!(
+                    "settings",
+                    "перечитать настройки после повтора обучения не вышло: {e:?}"
+                );
             }
         }
         QString::from(&t("ob.started"))
@@ -2796,7 +2974,11 @@ impl qobject::SettingsActions {
 
     fn set_theme_deps_auto(&self, enabled: bool) -> QString {
         match save_setting(rexon_core::theme_watch::AUTO_HOME_KEY, Value::from(enabled)) {
-            Ok(()) => QString::from(&t(if enabled { "tray.theme_deps_on" } else { "tray.theme_deps_off" })),
+            Ok(()) => QString::from(&t(if enabled {
+                "tray.theme_deps_on"
+            } else {
+                "tray.theme_deps_off"
+            })),
             Err(text) => QString::from(&text),
         }
     }
@@ -2804,7 +2986,11 @@ impl qobject::SettingsActions {
     fn set_theme_deps_aur(&self, ask: bool) -> QString {
         let keep = (!ask).then_some(rexon_core::themes::AurAnswer::Skip);
         match rexon_core::appearance_installer::remember_aur_answer(keep) {
-            Ok(()) => QString::from(&t(if ask { "tray.theme_aur_on" } else { "tray.theme_aur_off" })),
+            Ok(()) => QString::from(&t(if ask {
+                "tray.theme_aur_on"
+            } else {
+                "tray.theme_aur_off"
+            })),
             Err(text) => QString::from(&text),
         }
     }
@@ -2824,7 +3010,11 @@ impl qobject::SettingsActions {
         let de = current_de();
         let setting = core_settings::SettingsManager::new()
             .ok()
-            .and_then(|m| m.get("file_manager").and_then(Value::as_str).map(str::to_string))
+            .and_then(|m| {
+                m.get("file_manager")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            })
             .unwrap_or_else(|| "auto".to_string());
         let fm_id = resolve_file_manager(&de, &setting);
         QString::from(&qs::fm_apply_status(set_file_manager_default(&fm_id)))
@@ -2895,7 +3085,11 @@ impl qobject::SettingsActions {
         QString::default()
     }
 
-    fn survey_done(mut self: Pin<&mut Self>, survey: Option<dx::CompletenessSurvey>, saver: Option<sg::Restore>) {
+    fn survey_done(
+        mut self: Pin<&mut Self>,
+        survey: Option<dx::CompletenessSurvey>,
+        saver: Option<sg::Restore>,
+    ) {
         self.as_mut().rust_mut().screensaver_offer = saver;
         let flag = self.as_ref().get_ref().rust().completeness_busy.clone();
         let Some(survey) = survey else {
@@ -2923,7 +3117,11 @@ impl qobject::SettingsActions {
         }
         // Something is missing: the button stays disabled while the question is
         // open.
-        let labels: Vec<String> = survey.fixes.iter().map(|(_, label)| label.clone()).collect();
+        let labels: Vec<String> = survey
+            .fixes
+            .iter()
+            .map(|(_, label)| label.clone())
+            .collect();
         self.as_mut().rust_mut().pending = Some(PendingOp::Completeness(survey.fixes));
         self.as_mut().set_op(OpView::confirm(
             &dx::completeness_confirm_title(),
@@ -2956,20 +3154,26 @@ impl qobject::SettingsActions {
         let handle = self.as_mut().qt_thread();
         match pending {
             PendingOp::ScreensaverRestore(offer) => {
-                self.as_mut().set_op(OpView::running(&sg::restore_operation_title()));
+                self.as_mut()
+                    .set_op(OpView::running(&sg::restore_operation_title()));
                 std::thread::spawn(move || {
-                    let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sg::restore_live(&offer)))
-                        .unwrap_or_else(|_| Err(completeness_internal_error()));
+                    let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        sg::restore_live(&offer)
+                    }))
+                    .unwrap_or_else(|_| Err(completeness_internal_error()));
                     deliver(&handle, move |object| object.finish_screensaver(done));
                 });
             }
             PendingOp::WaylandDefault(session, names) => {
                 use rexon_core::system_plan as sp;
-                self.as_mut().set_op(OpView::running(&sp::wayland_default_button(session)));
+                self.as_mut()
+                    .set_op(OpView::running(&sp::wayland_default_button(session)));
                 std::thread::spawn(move || {
                     let done = std::panic::catch_unwind(|| sp::make_wayland_default_live(session))
                         .unwrap_or_else(|_| Err(sp::wayland_default_failed()));
-                    deliver(&handle, move |object| object.finish_wayland_default(session, names, done));
+                    deliver(&handle, move |object| {
+                        object.finish_wayland_default(session, names, done)
+                    });
                 });
             }
             PendingOp::Completeness(fixes) => {
@@ -2990,7 +3194,8 @@ impl qobject::SettingsActions {
                 });
             }
             PendingOp::RestoreStock(forks) => {
-                self.as_mut().set_op(OpView::running(&aeroshell::restore_run_title()));
+                self.as_mut()
+                    .set_op(OpView::running(&aeroshell::restore_run_title()));
                 std::thread::spawn(move || {
                     let sink: Arc<dyn dx::DeOpSink> = Arc::new(SettingsSink {
                         handle: handle.clone(),
@@ -3012,7 +3217,9 @@ impl qobject::SettingsActions {
                     danger: true,
                     ..OpView::confirm(
                         &ug::rollback_confirm_title(&offer),
-                        &rexon_core::ui_base::escape_dialog_text(&ug::rollback_confirm_text(&offer)),
+                        &rexon_core::ui_base::escape_dialog_text(&ug::rollback_confirm_text(
+                            &offer,
+                        )),
                     )
                 };
                 self.as_mut().rust_mut().pending = Some(PendingOp::Rollback(offer));
@@ -3020,7 +3227,8 @@ impl qobject::SettingsActions {
             }
             PendingOp::Rollback(offer) => {
                 use rexon_core::update_guard as ug;
-                self.as_mut().set_op(OpView::running(&ug::rollback_title(&offer)));
+                self.as_mut()
+                    .set_op(OpView::running(&ug::rollback_title(&offer)));
                 std::thread::spawn(move || {
                     let lines = handle.clone();
                     let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -3041,7 +3249,8 @@ impl qobject::SettingsActions {
             }
             PendingOp::RemoveOrphans(names) => {
                 use rexon_core::update_guard as ug;
-                self.as_mut().set_op(OpView::running(&ug::orphan_remove_title(&names)));
+                self.as_mut()
+                    .set_op(OpView::running(&ug::orphan_remove_title(&names)));
                 std::thread::spawn(move || {
                     let lines = handle.clone();
                     let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -3057,11 +3266,14 @@ impl qobject::SettingsActions {
                         (removed, rest)
                     }))
                     .ok();
-                    deliver(&handle, move |object| object.finish_remove_orphans(names, done));
+                    deliver(&handle, move |object| {
+                        object.finish_remove_orphans(names, done)
+                    });
                 });
             }
             PendingOp::Aeroshell(packages) => {
-                self.as_mut().set_op(OpView::running(&dp::aeroshell_run_title()));
+                self.as_mut()
+                    .set_op(OpView::running(&dp::aeroshell_run_title()));
                 std::thread::spawn(move || {
                     let sink: Arc<dyn dx::DeOpSink> = Arc::new(SettingsSink {
                         handle: handle.clone(),
@@ -3215,18 +3427,29 @@ impl qobject::SettingsActions {
             text,
             ..OpView::default()
         });
-        self.as_mut()
-            .status(QString::from(&dx::awaiting_answer(&sg::restore_operation_title())));
+        self.as_mut().status(QString::from(&dx::awaiting_answer(
+            &sg::restore_operation_title(),
+        )));
     }
 
     fn finish_screensaver(mut self: Pin<&mut Self>, done: Result<String, String>) {
         let (outcome, result) = match done {
             Ok(message) => (
-                dx::DeOpOutcome { ok: true, message: dp::MSG_OK.to_string(), cancelled: false, restart_needed: false },
+                dx::DeOpOutcome {
+                    ok: true,
+                    message: dp::MSG_OK.to_string(),
+                    cancelled: false,
+                    restart_needed: false,
+                },
                 rexon_core::qt_desktops::look_result_html(&message),
             ),
             Err(why) => (
-                dx::DeOpOutcome { ok: false, message: why, cancelled: false, restart_needed: false },
+                dx::DeOpOutcome {
+                    ok: false,
+                    message: why,
+                    cancelled: false,
+                    restart_needed: false,
+                },
                 String::new(),
             ),
         };
@@ -3317,7 +3540,10 @@ impl qobject::SettingsActions {
         .to_map();
 
         let Ok(mut manager) = core_settings::SettingsManager::new() else {
-            return QString::from(&t1("status.error", &rexon_core::i18n::tr("settings are unavailable")));
+            return QString::from(&t1(
+                "status.error",
+                &rexon_core::i18n::tr("settings are unavailable"),
+            ));
         };
         for (key, value) in patch {
             // ⭐ Fix: Python reported success without looking at the write.
@@ -3333,7 +3559,13 @@ impl qobject::SettingsActions {
         // The core's executor carries all wallpaper formats itself
         // (`carries_format`): picture, video and Flash are applied without the
         // classic window.
-        if self.as_ref().get_ref().rust().wallpaper_busy.load(Ordering::SeqCst) {
+        if self
+            .as_ref()
+            .get_ref()
+            .rust()
+            .wallpaper_busy
+            .load(Ordering::SeqCst)
+        {
             return QString::from(&t("wp.busy"));
         }
         let path = crate::extensions_actions::qobject::pick_file(
@@ -3379,7 +3611,13 @@ impl qobject::SettingsActions {
         if !has("yt-dlp") {
             return QString::from(&t("yt.no_ytdlp"));
         }
-        if self.as_ref().get_ref().rust().wallpaper_busy.load(Ordering::SeqCst) {
+        if self
+            .as_ref()
+            .get_ref()
+            .rust()
+            .wallpaper_busy
+            .load(Ordering::SeqCst)
+        {
             return QString::from(&t("wp.busy"));
         }
         let quality = quality.to_string();
@@ -3397,7 +3635,12 @@ impl qobject::SettingsActions {
         // background door.
         self.as_mut().run_wallpaper_job(move |exec| {
             let res = exec.apply_youtube(&job_url, &job_quality, &job_mode, audio);
-            qs::done_or_warned(res.ok, &res.message, res.warning.as_deref(), qs::youtube_done)
+            qs::done_or_warned(
+                res.ok,
+                &res.message,
+                res.warning.as_deref(),
+                qs::youtube_done,
+            )
         });
         QString::from(&qs::youtube_starting_status(&quality, &effective, audio))
     }
@@ -3452,7 +3695,13 @@ impl qobject::SettingsActions {
         if url.is_empty() {
             return QString::from(&t("web.no_url"));
         }
-        if self.as_ref().get_ref().rust().wallpaper_busy.load(Ordering::SeqCst) {
+        if self
+            .as_ref()
+            .get_ref()
+            .rust()
+            .wallpaper_busy
+            .load(Ordering::SeqCst)
+        {
             return QString::from(&t("wp.busy"));
         }
         // A local path turns into `file://` — decided by the core (as in Python).
@@ -3486,7 +3735,13 @@ impl qobject::SettingsActions {
         if path.is_empty() || !std::path::Path::new(&path).exists() {
             return QString::from(&t("lib.no_file"));
         }
-        if self.as_ref().get_ref().rust().wallpaper_busy.load(Ordering::SeqCst) {
+        if self
+            .as_ref()
+            .get_ref()
+            .rust()
+            .wallpaper_busy
+            .load(Ordering::SeqCst)
+        {
             return QString::from(&t("wp.busy"));
         }
         // A tile of any format goes to the core's executor: pictures, video and
@@ -3508,7 +3763,13 @@ impl qobject::SettingsActions {
     // ── Importing Windows themes ─────────────────────────────────────────
 
     fn pick_import(mut self: Pin<&mut Self>) -> QString {
-        if self.as_ref().get_ref().rust().import_busy.load(Ordering::SeqCst) {
+        if self
+            .as_ref()
+            .get_ref()
+            .rust()
+            .import_busy
+            .load(Ordering::SeqCst)
+        {
             return QString::from(&t("imp.busy"));
         }
         let path = crate::extensions_actions::qobject::pick_file(
@@ -3581,7 +3842,13 @@ impl qobject::SettingsActions {
 
     fn blur(mut self: Pin<&mut Self>, action: &QString) -> QString {
         let blurring = action.to_string() == "blur";
-        if self.as_ref().get_ref().rust().wallpaper_busy.load(Ordering::SeqCst) {
+        if self
+            .as_ref()
+            .get_ref()
+            .rust()
+            .wallpaper_busy
+            .load(Ordering::SeqCst)
+        {
             return QString::from(&t("blur.busy"));
         }
         let radius = self
@@ -3600,7 +3867,10 @@ impl qobject::SettingsActions {
             } else {
                 exec.unblur_wallpaper()
             };
-            qs::blur_done(ok, &qs::blur_result(if blurring { "blur" } else { "unblur" }, ok))
+            qs::blur_done(
+                ok,
+                &qs::blur_result(if blurring { "blur" } else { "unblur" }, ok),
+            )
         });
         QString::from(&if blurring {
             t1("blur.applying", &radius.to_string())
@@ -3790,7 +4060,9 @@ impl qobject::SettingsActions {
         // An LXQt desktop without a single settings file — they must not be
         // created from scratch.
         if lxqt_desktop {
-            if let Some(why) = qs::pcmanfm_refusal(&qs::PcmanfmPaths::from_env(), &qs::LivePcmanfmBus) {
+            if let Some(why) =
+                qs::pcmanfm_refusal(&qs::PcmanfmPaths::from_env(), &qs::LivePcmanfmBus)
+            {
                 return QString::from(&format!("{title} — {why}"));
             }
         }
@@ -3874,7 +4146,8 @@ impl qobject::SettingsActions {
     }
 
     fn restore_desktop_font(&self) -> QString {
-        let result = qs::pcmanfm_desktop_font_restore(&qs::PcmanfmPaths::from_env(), &qs::LivePcmanfmBus);
+        let result =
+            qs::pcmanfm_desktop_font_restore(&qs::PcmanfmPaths::from_env(), &qs::LivePcmanfmBus);
         if let Err(e) = &result {
             rexon_core::log_warn!("fonts", "шрифт стола LXQt не возвращён — {e}");
         }
@@ -3916,7 +4189,11 @@ impl qobject::SettingsActions {
             .map(|target| {
                 let (family, size, face) = read_font_face(&de, target);
                 faces.insert(target.to_string(), face);
-                qs::FontNow { target: target.to_string(), family, size }
+                qs::FontNow {
+                    target: target.to_string(),
+                    family,
+                    size,
+                }
             })
             .collect();
         let is_mono = qs::parse_fc_spacing(&read_cmd(&qs::fc_spacing_argv(&family)));
@@ -3929,7 +4206,10 @@ impl qobject::SettingsActions {
             }
         }
         self.rust().session().fonts = None;
-        let kept = now.iter().find(|n| n.target == "mono").map(|n| n.family.clone());
+        let kept = now
+            .iter()
+            .find(|n| n.target == "mono")
+            .map(|n| n.family.clone());
         QString::from(&qs::change_all_status(
             &failed,
             &family,
@@ -3952,7 +4232,11 @@ impl qobject::SettingsActions {
     fn font_library(&self, full: bool, filter: &QString) -> QString {
         // A collapsed section needs only the labels — fc-list is not asked.
         let fonts = if full {
-            self.rust().session().font_library.get_or_insert_with(read_font_library).clone()
+            self.rust()
+                .session()
+                .font_library
+                .get_or_insert_with(read_font_library)
+                .clone()
         } else {
             Vec::new()
         };
@@ -4002,7 +4286,9 @@ impl qobject::SettingsActions {
             .collect();
         let choices = qs::font_filter_choices(&fonts);
         let pairs = |v: &[(String, String)]| -> Vec<Value> {
-            v.iter().map(|(id, label)| json!({ "id": id, "label": label })).collect()
+            v.iter()
+                .map(|(id, label)| json!({ "id": id, "label": label }))
+                .collect()
         };
         let (min, max, start) = qs::FONT_SAMPLE_SIZE;
         let system = rexon_core::system::DistroDetector::detect_live();
@@ -4037,18 +4323,21 @@ impl qobject::SettingsActions {
 
     fn font_chars(&self, file: &QString, style: &QString) -> QString {
         let out = read_cmd(&qs::fc_query_charset_argv(&file.to_string()));
-        let blocks: Vec<Value> = qs::font_char_blocks(&qs::fc_charset_for_style(&out, &style.to_string()))
-            .into_iter()
-            .map(|b| {
-                json!({
-                    // "Other symbols" has no start; the id must not be empty: empty means
-                    // "no block chosen yet" for the page.
-                    "id": b.start.map(|s| format!("{s:04X}")).unwrap_or_else(|| "other".to_string()),
-                    "label": format!("{} ({})", b.name, b.chars.len()),
-                    "chars": b.chars,
-                })
+        let blocks: Vec<Value> = qs::font_char_blocks(&qs::fc_charset_for_style(
+            &out,
+            &style.to_string(),
+        ))
+        .into_iter()
+        .map(|b| {
+            json!({
+                // "Other symbols" has no start; the id must not be empty: empty means
+                // "no block chosen yet" for the page.
+                "id": b.start.map(|s| format!("{s:04X}")).unwrap_or_else(|| "other".to_string()),
+                "label": format!("{} ({})", b.name, b.chars.len()),
+                "chars": b.chars,
             })
-            .collect();
+        })
+        .collect();
         QString::from(&json!({ "blocks": blocks }).to_string())
     }
 
@@ -4072,18 +4361,25 @@ impl qobject::SettingsActions {
         let files = qs::font_toggle_files(&fonts, &family, &file);
         if files.is_empty() {
             self.rust().session().font_library = None;
-            return QString::from(&qs::font_toggle_status(&qs::FontToggleOutcome::NotFound(family)));
+            return QString::from(&qs::font_toggle_status(&qs::FontToggleOutcome::NotFound(
+                family,
+            )));
         }
         if let Some(bad) = files.iter().find(|f| !qs::font_glob_safe(f)) {
             let name = std::path::Path::new(bad)
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_else(|| bad.clone());
-            return QString::from(&qs::font_toggle_status(&qs::FontToggleOutcome::UnsafeName(name)));
+            return QString::from(&qs::font_toggle_status(&qs::FontToggleOutcome::UnsafeName(
+                name,
+            )));
         }
         let path = fontconfig_path();
         let existing = read_file(&path);
-        let current = existing.as_deref().map(qs::fontconfig_disabled_files).unwrap_or_default();
+        let current = existing
+            .as_deref()
+            .map(qs::fontconfig_disabled_files)
+            .unwrap_or_default();
         let after = qs::font_disabled_after(&current, &files, enabled);
         if !enabled {
             let de = current_de();
@@ -4094,19 +4390,29 @@ impl qobject::SettingsActions {
             if let Some(refusal) = qs::font_disable_refusal(&fonts, &after, &in_use) {
                 return QString::from(&qs::font_toggle_status(&refusal));
             }
-            let mut families: Vec<String> =
-                fonts.iter().filter(|f| files.contains(&f.file)).map(|f| f.family.clone()).collect();
+            let mut families: Vec<String> = fonts
+                .iter()
+                .filter(|f| files.contains(&f.file))
+                .map(|f| f.family.clone())
+                .collect();
             families.sort();
             families.dedup();
             if let Some((title, question)) = qs::font_disable_confirm(&family, &families) {
-                if !crate::extensions_actions::ask_confirm(&QString::from(&title), &QString::from(&question)) {
+                if !crate::extensions_actions::ask_confirm(
+                    &QString::from(&title),
+                    &QString::from(&question),
+                ) {
                     return QString::default();
                 }
             }
         }
         let ok = match write_disabled_fonts(&path, existing.as_deref(), &after) {
             Ok(ok) => ok,
-            Err(_) => return QString::from(&qs::font_toggle_status(&qs::FontToggleOutcome::Refused(path))),
+            Err(_) => {
+                return QString::from(&qs::font_toggle_status(&qs::FontToggleOutcome::Refused(
+                    path,
+                )))
+            }
         };
         self.rust().session().font_library = None;
         let outcome = match (ok, enabled) {
@@ -4121,7 +4427,9 @@ impl qobject::SettingsActions {
         let (op, group, arg) = (op.to_string(), group.to_string(), arg.to_string());
         let path = font_groups_path();
         let reply = |outcome: &qs::FontGroupOutcome, origin: String| {
-            QString::from(&json!({ "text": qs::font_group_status(outcome), "origin": origin }).to_string())
+            QString::from(
+                &json!({ "text": qs::font_group_status(outcome), "origin": origin }).to_string(),
+            )
         };
         // Re-read before editing: the groups may have been changed in KDE.
         let Ok(groups) = read_font_groups() else {
@@ -4129,16 +4437,28 @@ impl qobject::SettingsActions {
         };
         let edit = match op.as_str() {
             "create" => qs::FontGroupEdit::Create(arg),
-            "rename" => qs::FontGroupEdit::Rename { from: group, to: arg },
+            "rename" => qs::FontGroupEdit::Rename {
+                from: group,
+                to: arg,
+            },
             "remove" => qs::FontGroupEdit::Remove(group),
-            "add" => qs::FontGroupEdit::Add { group, families: vec![arg] },
-            "take" => qs::FontGroupEdit::Take { group, families: vec![arg] },
+            "add" => qs::FontGroupEdit::Add {
+                group,
+                families: vec![arg],
+            },
+            "take" => qs::FontGroupEdit::Take {
+                group,
+                families: vec![arg],
+            },
             _ => return QString::default(),
         };
         if let qs::FontGroupEdit::Remove(name) = &edit {
             if groups.iter().any(|g| &g.name == name) {
                 let (title, question) = qs::font_group_remove_confirm(name);
-                if !crate::extensions_actions::ask_confirm(&QString::from(&title), &QString::from(&question)) {
+                if !crate::extensions_actions::ask_confirm(
+                    &QString::from(&title),
+                    &QString::from(&question),
+                ) {
                     return QString::default();
                 }
             }
@@ -4150,10 +4470,13 @@ impl qobject::SettingsActions {
         // What to select in the filter: the new or renamed group; after removal —
         // "All". Otherwise the page keeps the previous choice.
         let origin = match &outcome {
-            qs::FontGroupOutcome::Created(name) | qs::FontGroupOutcome::Renamed { to: name, .. } => {
+            qs::FontGroupOutcome::Created(name)
+            | qs::FontGroupOutcome::Renamed { to: name, .. } => {
                 format!("{}{name}", qs::FONT_GROUP_ORIGIN_PREFIX)
             }
-            qs::FontGroupOutcome::Removed(_) | qs::FontGroupOutcome::NotFound(_) => "all".to_string(),
+            qs::FontGroupOutcome::Removed(_) | qs::FontGroupOutcome::NotFound(_) => {
+                "all".to_string()
+            }
             _ => String::new(),
         };
         reply(&outcome, origin)
@@ -4163,10 +4486,16 @@ impl qobject::SettingsActions {
         let name = group.to_string();
         let groups = match read_font_groups() {
             Ok(g) => g,
-            Err(_) => return QString::from(&qs::font_group_status(&qs::FontGroupOutcome::Refused(font_groups_path()))),
+            Err(_) => {
+                return QString::from(&qs::font_group_status(&qs::FontGroupOutcome::Refused(
+                    font_groups_path(),
+                )))
+            }
         };
         let Some(group) = groups.into_iter().find(|g| g.name == name) else {
-            return QString::from(&qs::font_group_status(&qs::FontGroupOutcome::NotFound(name)));
+            return QString::from(&qs::font_group_status(&qs::FontGroupOutcome::NotFound(
+                name,
+            )));
         };
         let fonts = self
             .rust()
@@ -4183,11 +4512,16 @@ impl qobject::SettingsActions {
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_else(|| bad.clone());
-            return QString::from(&qs::font_toggle_status(&qs::FontToggleOutcome::UnsafeName(file_name)));
+            return QString::from(&qs::font_toggle_status(&qs::FontToggleOutcome::UnsafeName(
+                file_name,
+            )));
         }
         let path = fontconfig_path();
         let existing = read_file(&path);
-        let current = existing.as_deref().map(qs::fontconfig_disabled_files).unwrap_or_default();
+        let current = existing
+            .as_deref()
+            .map(qs::fontconfig_disabled_files)
+            .unwrap_or_default();
         let after = qs::font_disabled_after(&current, &files, enabled);
         if !enabled {
             // The same prohibitions as for a single family: a system font and
@@ -4208,18 +4542,27 @@ impl qobject::SettingsActions {
             others.sort();
             others.dedup();
             if let Some((title, question)) = qs::font_group_disable_confirm(&name, &others) {
-                if !crate::extensions_actions::ask_confirm(&QString::from(&title), &QString::from(&question)) {
+                if !crate::extensions_actions::ask_confirm(
+                    &QString::from(&title),
+                    &QString::from(&question),
+                ) {
                     return QString::default();
                 }
             }
         }
         let ok = match write_disabled_fonts(&path, existing.as_deref(), &after) {
             Ok(ok) => ok,
-            Err(_) => return QString::from(&qs::font_toggle_status(&qs::FontToggleOutcome::Refused(path))),
+            Err(_) => {
+                return QString::from(&qs::font_toggle_status(&qs::FontToggleOutcome::Refused(
+                    path,
+                )))
+            }
         };
         self.rust().session().font_library = None;
         if !ok {
-            return QString::from(&qs::font_toggle_status(&qs::FontToggleOutcome::Failed(path)));
+            return QString::from(&qs::font_toggle_status(&qs::FontToggleOutcome::Failed(
+                path,
+            )));
         }
         let touched = fonts
             .iter()
@@ -4234,10 +4577,16 @@ impl qobject::SettingsActions {
         let name = group.to_string();
         let groups = match read_font_groups() {
             Ok(g) => g,
-            Err(_) => return QString::from(&qs::font_group_status(&qs::FontGroupOutcome::Refused(font_groups_path()))),
+            Err(_) => {
+                return QString::from(&qs::font_group_status(&qs::FontGroupOutcome::Refused(
+                    font_groups_path(),
+                )))
+            }
         };
         let Some(group) = groups.into_iter().find(|g| g.name == name) else {
-            return QString::from(&qs::font_group_status(&qs::FontGroupOutcome::NotFound(name)));
+            return QString::from(&qs::font_group_status(&qs::FontGroupOutcome::NotFound(
+                name,
+            )));
         };
         let fonts = self
             .rust()
@@ -4245,13 +4594,18 @@ impl qobject::SettingsActions {
             .font_library
             .get_or_insert_with(read_font_library)
             .clone();
-        let entries =
-            qs::font_group_export_entries(&qs::font_group_files(&fonts, &group), &|p| std::path::Path::new(p).is_file());
+        let entries = qs::font_group_export_entries(&qs::font_group_files(&fonts, &group), &|p| {
+            std::path::Path::new(p).is_file()
+        });
         if entries.is_empty() {
             return QString::from(&qs::font_group_empty_status(&name));
         }
         let (title, filter) = qs::font_group_export_dialog();
-        let suggested = format!("{}/{}", home().trim_end_matches('/'), qs::font_group_export_name(&name));
+        let suggested = format!(
+            "{}/{}",
+            home().trim_end_matches('/'),
+            qs::font_group_export_name(&name)
+        );
         let chosen = crate::extensions_actions::qobject::save_file(
             &QString::from(&title),
             &QString::from(&filter),
@@ -4262,12 +4616,16 @@ impl qobject::SettingsActions {
             return QString::default();
         }
         let dest = qs::font_group_export_path(&chosen);
-        let result = qs::write_font_group_zip(&entries, std::path::Path::new(&dest)).map_err(|e| e.to_string());
+        let result = qs::write_font_group_zip(&entries, std::path::Path::new(&dest))
+            .map_err(|e| e.to_string());
         QString::from(&qs::font_group_export_status(&name, &dest, &result))
     }
 
     fn font_duplicates(&self) -> QString {
-        let fonts = qs::parse_fc_list_fonts(&read_cmd(&qs::fc_list_scalable_argv()), &font_user_dirs_checked());
+        let fonts = qs::parse_fc_list_fonts(
+            &read_cmd(&qs::fc_list_scalable_argv()),
+            &font_user_dirs_checked(),
+        );
         let real = |file: &str| {
             std::fs::canonicalize(file)
                 .map(|p| p.to_string_lossy().into_owned())
@@ -4277,8 +4635,11 @@ impl qobject::SettingsActions {
         let groups: Vec<Value> = found
             .iter()
             .map(|d| {
-                let copies: Vec<Value> =
-                    d.copies.iter().map(|c| json!({ "file": c.file, "user": c.user, "shared": c.shared })).collect();
+                let copies: Vec<Value> = d
+                    .copies
+                    .iter()
+                    .map(|c| json!({ "file": c.file, "user": c.user, "shared": c.shared }))
+                    .collect();
                 json!({ "family": d.family, "style": d.style, "copies": copies })
             })
             .collect();
@@ -4315,10 +4676,14 @@ impl qobject::SettingsActions {
         // otherwise it "does not respond" while the user enters the password.
         let handle = self.as_mut().qt_thread();
         std::thread::spawn(move || {
-            let outcome = std::panic::catch_unwind(|| rexon_core::local_install::install_font_file_shared(&path))
-                .unwrap_or_else(|_| qs::FontInstallOutcome::CopyFailed(path.clone()));
+            let outcome = std::panic::catch_unwind(|| {
+                rexon_core::local_install::install_font_file_shared(&path)
+            })
+            .unwrap_or_else(|_| qs::FontInstallOutcome::CopyFailed(path.clone()));
             let text = qs::font_install_status(&outcome);
-            deliver(&handle, move |object| object.shared_font_done(text, Vec::new()));
+            deliver(&handle, move |object| {
+                object.shared_font_done(text, Vec::new())
+            });
         });
         QString::default()
     }
@@ -4337,7 +4702,8 @@ impl qobject::SettingsActions {
         // font directory (checked again, by the real path: the snapshot may be
         // stale) — and those installed for everyone (the root helper checks them).
         // Package fonts — not at all.
-        let chosen = |f: &&qs::InstalledFont| f.family == family && (file.is_empty() || f.file == file);
+        let chosen =
+            |f: &&qs::InstalledFont| f.family == family && (file.is_empty() || f.file == file);
         let mut files: Vec<String> = fonts
             .iter()
             .filter(|f| f.user && chosen(f))
@@ -4367,23 +4733,31 @@ impl qobject::SettingsActions {
             .collect();
         families.sort();
         families.dedup();
-        let (title, mut question) = qs::font_remove_confirm(&family, files.len() + shared.len(), &families);
+        let (title, mut question) =
+            qs::font_remove_confirm(&family, files.len() + shared.len(), &families);
         if !shared.is_empty() {
             question.push(' ');
             question.push_str(&qs::font_remove_shared_note());
         }
-        if !crate::extensions_actions::ask_confirm(&QString::from(&title), &QString::from(&question)) {
+        if !crate::extensions_actions::ask_confirm(
+            &QString::from(&title),
+            &QString::from(&question),
+        ) {
             return QString::default();
         }
         if !shared.is_empty() {
             if SHARED_FONT_BUSY.swap(true, Ordering::SeqCst) {
-                return QString::from(&rexon_core::privilege::client::ClientError::Busy.human_text());
+                return QString::from(
+                    &rexon_core::privilege::client::ClientError::Busy.human_text(),
+                );
             }
             let handle = self.as_mut().qt_thread();
             let family = family.clone();
             let shared = shared.clone();
             std::thread::spawn(move || {
-                let done = std::panic::catch_unwind(|| rexon_core::local_install::remove_shared_fonts(&shared));
+                let done = std::panic::catch_unwind(|| {
+                    rexon_core::local_install::remove_shared_fonts(&shared)
+                });
                 let text = match done {
                     Ok(Ok(())) => qs::font_remove_status(&family, shared.len(), 0),
                     Ok(Err(why)) => format!("⚠️ {why}"),
@@ -4451,9 +4825,15 @@ impl qobject::SettingsActions {
 
     fn set_terminal_colors_guard(&self, enabled: bool) -> QString {
         let Ok(mut manager) = core_settings::SettingsManager::new() else {
-            return QString::from(&t1("status.error", &rexon_core::i18n::tr("settings are unavailable")));
+            return QString::from(&t1(
+                "status.error",
+                &rexon_core::i18n::tr("settings are unavailable"),
+            ));
         };
-        match manager.set(rexon_core::terminal_guard::SETTING_KEY, serde_json::Value::from(enabled)) {
+        match manager.set(
+            rexon_core::terminal_guard::SETTING_KEY,
+            serde_json::Value::from(enabled),
+        ) {
             Ok(_) => QString::default(),
             Err(e) => QString::from(&t1("status.error", &e.to_string())),
         }
@@ -4509,7 +4889,9 @@ impl qobject::SettingsActions {
             None => (t("panel.confirm_title"), backup::msg_no_plasma_backups()),
         };
         // The dialog shows rich text: line breaks have to be tags there.
-        QString::from(&json!({ "title": title, "question": question.replace('\n', "<br>") }).to_string())
+        QString::from(
+            &json!({ "title": title, "question": question.replace('\n', "<br>") }).to_string(),
+        )
     }
 
     fn panel_restore(&self, id: &QString) -> QString {
@@ -4524,9 +4906,7 @@ impl qobject::SettingsActions {
 
     fn set_aeroshell(&self, enabled: bool) -> QString {
         match save_setting(aeroshell_key(), Value::from(enabled)) {
-            Ok(()) => {
-                QString::from(&qs::aeroshell_toggle_status(enabled))
-            }
+            Ok(()) => QString::from(&qs::aeroshell_toggle_status(enabled)),
             Err(text) => QString::from(&text),
         }
     }
@@ -4596,11 +4976,17 @@ impl qobject::SettingsActions {
         let handle = self.qt_thread();
         std::thread::spawn(move || {
             let found = std::panic::catch_unwind(rexon_core::update_guard::advise_live).ok();
-            deliver(&handle, move |object| object.update_guard_done(found, manual));
+            deliver(&handle, move |object| {
+                object.update_guard_done(found, manual)
+            });
         });
     }
 
-    fn update_guard_done(self: Pin<&mut Self>, found: Option<rexon_core::update_guard::Advice>, manual: bool) {
+    fn update_guard_done(
+        self: Pin<&mut Self>,
+        found: Option<rexon_core::update_guard::Advice>,
+        manual: bool,
+    ) {
         use rexon_core::update_guard as ug;
         UPDATE_GUARD_BUSY.store(false, Ordering::SeqCst);
         let Some(advice) = found.filter(|a| !a.findings.is_empty()) else {
@@ -4608,7 +4994,10 @@ impl qobject::SettingsActions {
         };
         let fingerprint = advice.fingerprint();
         let rollback = ug::rollback_offer_live(&advice).is_some();
-        let removal = matches!(ug::orphan_offer_live(&advice.findings), ug::OrphanOffer::Remove(_));
+        let removal = matches!(
+            ug::orphan_offer_live(&advice.findings),
+            ug::OrphanOffer::Remove(_)
+        );
         // A rollback after the "open Rexon to restore" notification — as a window;
         // an offer to remove a package does not pop up without the user's request
         // (the core's decision, `update_guard::window_should_show`).
@@ -4649,11 +5038,17 @@ impl qobject::SettingsActions {
         // black screen after a reboot. An orphan, if any, comes as a window after
         // the rollback outcome (a repeated check).
         if let Some(offer) = ug::rollback_offer_live(&advice) {
-            let text = advice.text_for(ug::Audience::Window { removable: false, rollback: true });
+            let text = advice.text_for(ug::Audience::Window {
+                removable: false,
+                rollback: true,
+            });
             let view = OpView {
                 yes_text: ug::rollback_button(),
                 no_text: dp::aeroshell_skip_button(),
-                ..OpView::confirm(&advice.title(), &rexon_core::ui_base::escape_dialog_text(&text))
+                ..OpView::confirm(
+                    &advice.title(),
+                    &rexon_core::ui_base::escape_dialog_text(&text),
+                )
             };
             self.as_mut().rust_mut().pending = Some(PendingOp::RollbackAsk(offer));
             self.as_mut().set_op(view);
@@ -4666,22 +5061,39 @@ impl qobject::SettingsActions {
         let removable = match ug::orphan_offer_live(&advice.findings) {
             ug::OrphanOffer::Remove(names) => names,
             ug::OrphanOffer::Blocked(why) => {
-                let text = format!("{}\n\n{why}", advice.text_for(ug::Audience::Window { removable: false, rollback: false }));
-                self.as_mut().set_op(aeroshell_notice_view(&advice.title(), &text));
+                let text = format!(
+                    "{}\n\n{why}",
+                    advice.text_for(ug::Audience::Window {
+                        removable: false,
+                        rollback: false
+                    })
+                );
+                self.as_mut()
+                    .set_op(aeroshell_notice_view(&advice.title(), &text));
                 return;
             }
             ug::OrphanOffer::Nothing => {
-                let text = advice.text_for(ug::Audience::Window { removable: false, rollback: false });
-                self.as_mut().set_op(aeroshell_notice_view(&advice.title(), &text));
+                let text = advice.text_for(ug::Audience::Window {
+                    removable: false,
+                    rollback: false,
+                });
+                self.as_mut()
+                    .set_op(aeroshell_notice_view(&advice.title(), &text));
                 return;
             }
         };
-        let text = advice.text_for(ug::Audience::Window { removable: true, rollback: false });
+        let text = advice.text_for(ug::Audience::Window {
+            removable: true,
+            rollback: false,
+        });
         let view = OpView {
             yes_text: ug::orphan_remove_button(&removable),
             no_text: dp::aeroshell_skip_button(),
             danger: true,
-            ..OpView::confirm(&advice.title(), &rexon_core::ui_base::escape_dialog_text(&text))
+            ..OpView::confirm(
+                &advice.title(),
+                &rexon_core::ui_base::escape_dialog_text(&text),
+            )
         };
         self.as_mut().rust_mut().pending = Some(PendingOp::RemoveOrphans(removable));
         self.as_mut().set_op(view);
@@ -4701,7 +5113,12 @@ impl qobject::SettingsActions {
         self.as_mut().rust_mut().cancel = None;
         match done {
             Ok(text) => {
-                rexon_core::log_info!("update", "сеанс по умолчанию: {} → {}", session.x11, session.wayland);
+                rexon_core::log_info!(
+                    "update",
+                    "сеанс по умолчанию: {} → {}",
+                    session.x11,
+                    session.wayland
+                );
                 let text = format!("{text}\n\n{}", ug::orphan_now_removable());
                 let view = OpView {
                     yes_text: ug::orphan_remove_button(&names),
@@ -4713,8 +5130,13 @@ impl qobject::SettingsActions {
                 self.as_mut().set_op(view);
             }
             Err(why) => {
-                rexon_core::log_warn!("update", "сеанс по умолчанию не сменён ({}): {why}", session.x11);
-                self.as_mut().operation_log(QString::from(&format!("{}{why}", dp::PREFIX_ERROR)));
+                rexon_core::log_warn!(
+                    "update",
+                    "сеанс по умолчанию не сменён ({}): {why}",
+                    session.x11
+                );
+                self.as_mut()
+                    .operation_log(QString::from(&format!("{}{why}", dp::PREFIX_ERROR)));
                 self.as_mut().set_op(aeroshell_notice_view(&title, &why));
             }
         }
@@ -4739,21 +5161,35 @@ impl qobject::SettingsActions {
         };
         let mut op = self.rust().op.clone();
         let result = ug::orphan_removed_text(&names, rest.is_none());
-        if let Some(line) = op.apply_done(&outcome, rexon_core::ui_base::escape_dialog_text(&result)) {
+        if let Some(line) =
+            op.apply_done(&outcome, rexon_core::ui_base::escape_dialog_text(&result))
+        {
             self.as_mut().operation_log(QString::from(&line));
         }
         // The refusal "the login screen itself opens the session on this package"
         // is not a dead end: instead of a bare refusal — a "Make … the default
         // session" button.
-        if let Some(session) = removed.as_ref().err().and_then(|why| ug::login_default_successor(&names, why)) {
+        if let Some(session) = removed
+            .as_ref()
+            .err()
+            .and_then(|why| ug::login_default_successor(&names, why))
+        {
             let why = removed.as_ref().err().cloned().unwrap_or_default();
-            rexon_core::log_warn!("update", "сирота не удалена ({}): экран входа открывает {}", names.join(" "), session.x11);
+            rexon_core::log_warn!(
+                "update",
+                "сирота не удалена ({}): экран входа открывает {}",
+                names.join(" "),
+                session.x11
+            );
             let confirm = rexon_core::system_plan::wayland_default_confirm(session);
             let button = rexon_core::system_plan::wayland_default_button(session);
             let view = OpView {
                 yes_text: button.clone(),
                 no_text: dp::aeroshell_skip_button(),
-                ..OpView::confirm(&button, &rexon_core::ui_base::escape_dialog_text(&format!("{why}\n\n{confirm}")))
+                ..OpView::confirm(
+                    &button,
+                    &rexon_core::ui_base::escape_dialog_text(&format!("{why}\n\n{confirm}")),
+                )
             };
             self.as_mut().rust_mut().cancel = None;
             self.as_mut().rust_mut().pending = Some(PendingOp::WaylandDefault(session, names));
@@ -4762,7 +5198,8 @@ impl qobject::SettingsActions {
         }
         if let Err(why) = &removed {
             rexon_core::log_warn!("update", "сирота не удалена ({}): {why}", names.join(" "));
-            self.as_mut().operation_log(QString::from(&format!("{}{why}", dp::PREFIX_ERROR)));
+            self.as_mut()
+                .operation_log(QString::from(&format!("{}{why}", dp::PREFIX_ERROR)));
             op.result_text = rexon_core::ui_base::escape_dialog_text(why);
         }
         let footer = dx::operation_footer(&ug::orphan_remove_title(&names), &op.status);
@@ -4784,7 +5221,9 @@ impl qobject::SettingsActions {
         let (back, rest) = done.unwrap_or_else(|| (Err(ug::rollback_failed(&offer)), None));
         let rest = rest.filter(|a| !a.findings.is_empty());
         let still_mixed = rest.as_ref().is_some_and(|a| {
-            a.findings.iter().any(|f| f.set.name == offer.set_name && f.stage != ug::Stage::Orphaned)
+            a.findings
+                .iter()
+                .any(|f| f.set.name == offer.set_name && f.stage != ug::Stage::Orphaned)
         });
         let outcome = dx::DeOpOutcome {
             ok: back.is_ok(),
@@ -4798,12 +5237,19 @@ impl qobject::SettingsActions {
         } else {
             ug::rollback_done_text(&offer, rest.is_none())
         };
-        if let Some(line) = op.apply_done(&outcome, rexon_core::ui_base::escape_dialog_text(&result)) {
+        if let Some(line) =
+            op.apply_done(&outcome, rexon_core::ui_base::escape_dialog_text(&result))
+        {
             self.as_mut().operation_log(QString::from(&line));
         }
         if let Err(why) = &back {
-            rexon_core::log_warn!("update", "прежние версии {} не вернулись: {why}", offer.set_name);
-            self.as_mut().operation_log(QString::from(&format!("{}{why}", dp::PREFIX_ERROR)));
+            rexon_core::log_warn!(
+                "update",
+                "прежние версии {} не вернулись: {why}",
+                offer.set_name
+            );
+            self.as_mut()
+                .operation_log(QString::from(&format!("{}{why}", dp::PREFIX_ERROR)));
             op.result_text = rexon_core::ui_base::escape_dialog_text(why);
         }
         let footer = dx::operation_footer(&ug::rollback_title(&offer), &op.status);
@@ -4826,7 +5272,9 @@ impl qobject::SettingsActions {
         let handle = self.as_mut().qt_thread();
         std::thread::spawn(move || {
             let found = std::panic::catch_unwind(dx::aeroshell_advice_live).ok();
-            deliver(&handle, move |object| object.aeroshell_survey_done(found, manual));
+            deliver(&handle, move |object| {
+                object.aeroshell_survey_done(found, manual)
+            });
         });
         if manual {
             aeroshell::survey_running_message()
@@ -4901,14 +5349,16 @@ impl qobject::SettingsActions {
                 }
                 self.as_mut().rust_mut().pending = Some(PendingOp::Aeroshell(packages));
                 self.as_mut().set_op(aeroshell_confirm_view(&report));
-                self.as_mut()
-                    .status(QString::from(&dx::awaiting_answer(&dp::aeroshell_run_title())));
+                self.as_mut().status(QString::from(&dx::awaiting_answer(
+                    &dp::aeroshell_run_title(),
+                )));
             }
             aeroshell::Advice::RestoreStock { forks } => {
                 self.as_mut().rust_mut().pending = Some(PendingOp::RestoreStock(forks));
                 self.as_mut().set_op(restore_stock_confirm_view());
-                self.as_mut()
-                    .status(QString::from(&dx::awaiting_answer(&aeroshell::restore_run_title())));
+                self.as_mut().status(QString::from(&dx::awaiting_answer(
+                    &aeroshell::restore_run_title(),
+                )));
             }
             aeroshell::Advice::WaitForUpstream { plasma, fork } => {
                 // A rebuild now would give the same broken result: say so honestly and
@@ -4922,8 +5372,10 @@ impl qobject::SettingsActions {
             aeroshell::Advice::RestoreBlocked { message } => {
                 // Only say it: there is nothing to launch and no answer to wait for.
                 AEROSHELL_BUSY.store(false, Ordering::SeqCst);
-                self.as_mut()
-                    .set_op(aeroshell_notice_view(&aeroshell::restore_blocked_title(), &message));
+                self.as_mut().set_op(aeroshell_notice_view(
+                    &aeroshell::restore_blocked_title(),
+                    &message,
+                ));
             }
             aeroshell::Advice::HoldUpdate { plasma, fork } => {
                 // Everything works now, but an update will break it: only say it.
@@ -4952,8 +5404,9 @@ impl qobject::SettingsActions {
                     // "Restore".
                     self.as_mut().rust_mut().pending = Some(PendingOp::Aeroshell(rebuild));
                     self.as_mut().set_op(broken_plugins_view(&report, true));
-                    self.as_mut()
-                        .status(QString::from(&dx::awaiting_answer(&dp::aeroshell_run_title())));
+                    self.as_mut().status(QString::from(&dx::awaiting_answer(
+                        &dp::aeroshell_run_title(),
+                    )));
                 }
             }
         }
@@ -4964,7 +5417,11 @@ impl qobject::SettingsActions {
     }
 
     fn finish_restore_stock(self: Pin<&mut Self>, done: Option<dx::DeOpOutcome>) {
-        self.finish_aeroshell_op(done, &aeroshell::restore_run_title(), &aeroshell::restore_ok_text());
+        self.finish_aeroshell_op(
+            done,
+            &aeroshell::restore_run_title(),
+            &aeroshell::restore_ok_text(),
+        );
     }
 
     /// The outcome of a rebuild or of restoring the standard Plasma: one track
@@ -4978,12 +5435,20 @@ impl qobject::SettingsActions {
         let panicked = done.is_none();
         let outcome = done.unwrap_or_else(|| dx::DeOpOutcome {
             ok: false,
-            message: format!("{}: {}", dp::aeroshell_fail_title(), completeness_internal_error()),
+            message: format!(
+                "{}: {}",
+                dp::aeroshell_fail_title(),
+                completeness_internal_error()
+            ),
             cancelled: false,
             restart_needed: false,
         });
         let mut op = self.rust().op.clone();
-        let result = if outcome.ok { ok_text.to_string() } else { String::new() };
+        let result = if outcome.ok {
+            ok_text.to_string()
+        } else {
+            String::new()
+        };
         if let Some(line) = op.apply_done(&outcome, result) {
             self.as_mut().operation_log(QString::from(&line));
         }
@@ -5115,7 +5580,11 @@ fn probe_new_copy(exe: &str) -> Result<(), String> {
     let text = rexon_core::utils::decode_text(&report.stdout);
     // The line with the loader error ("symbol lookup error", "error while
     // loading shared libraries"), not the warnings before it.
-    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
     let first = lines
         .iter()
         .find(|l| l.contains("error"))
@@ -5159,21 +5628,27 @@ pub(crate) fn restart_for_update() -> Result<(), String> {
             Ok(())
         }
         Err(reason) => {
-            rexon_core::log_error!("restart", "после обновления отменён, Rexon остаётся открытым: {reason}");
+            rexon_core::log_error!(
+                "restart",
+                "после обновления отменён, Rexon остаётся открытым: {reason}"
+            );
             Err(qs::language_restart_failed(&reason))
         }
     }
 }
 
 fn spawn_restart_with(new_args: &[String]) -> Result<(), String> {
-    use std::os::unix::process::CommandExt;
     use rexon_core::{log_info, log_warn};
+    use std::os::unix::process::CommandExt;
     let pid = std::process::id();
     let raw = std::env::current_exe().map_err(|e| e.to_string())?;
     let raw = raw.to_string_lossy().into_owned();
     let exe = restart_exe_path(&raw);
     if exe != raw {
-        log_warn!("restart", "исполняемый файл заменён обновлением, беру путь {exe}");
+        log_warn!(
+            "restart",
+            "исполняемый файл заменён обновлением, беру путь {exe}"
+        );
     }
     log_info!(
         "restart",
@@ -5299,7 +5774,9 @@ fn follow_choice(mime: &str, desktop: &str) {
     let xdg = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     for name in defaults::session_desktop_lists(&xdg) {
         let path = format!("{cfg}/{name}");
-        let Some(text) = read_file(&path) else { continue };
+        let Some(text) = read_file(&path) else {
+            continue;
+        };
         if let Some(next) = defaults::follow_choice_in_desktop_list(&text, mime, desktop) {
             let _ = write_file_atomic(&path, &next);
         }
@@ -5442,7 +5919,11 @@ mod tests {
     }
 
     impl WpSys for QuietSys {
-        fn run(&mut self, _argv: &[String], _timeout: f64) -> Option<rexon_core::session_splash::RunOut> {
+        fn run(
+            &mut self,
+            _argv: &[String],
+            _timeout: f64,
+        ) -> Option<rexon_core::session_splash::RunOut> {
             Some(rexon_core::session_splash::RunOut {
                 rc: 0,
                 stdout: String::new(),
@@ -5484,7 +5965,11 @@ mod tests {
         fn write_text(&mut self, _path: &str, _content: &str) {}
         fn remove_file(&mut self, _path: &str) {}
         fn env(&mut self, name: &str) -> String {
-            if name == "HOME" { "/fake-home".to_string() } else { String::new() }
+            if name == "HOME" {
+                "/fake-home".to_string()
+            } else {
+                String::new()
+            }
         }
         fn monotonic(&mut self) -> f64 {
             self.clock += 0.01;
@@ -5542,15 +6027,27 @@ mod tests {
         });
         assert!(running, "«Настройки» не видят видео из «Steam»");
         assert_eq!(format.as_deref(), Some("video"));
-        assert_eq!(path.as_deref(), Some("/fake-home/.cache/rexon/steam-bg/7.webm"));
-        let host_argv = with_slot_sys(&slot, |sys| sys.spawned.last().cloned())
-            .expect("хост видео не поднят");
-        assert!(host_argv.iter().any(|a| a == "--no-audio"), "галочка звука потерялась: {host_argv:?}");
+        assert_eq!(
+            path.as_deref(),
+            Some("/fake-home/.cache/rexon/steam-bg/7.webm")
+        );
+        let host_argv =
+            with_slot_sys(&slot, |sys| sys.spawned.last().cloned()).expect("хост видео не поднят");
+        assert!(
+            host_argv.iter().any(|a| a == "--no-audio"),
+            "галочка звука потерялась: {host_argv:?}"
+        );
 
         let res = when_free(|| stop_wallpaper_in(&slot));
         assert!(res.ok, "{}", res.message);
-        assert!(!wallpaper_now(&slot).0, "видео из «Steam» не снято «Остановить»");
-        assert!(!with_slot_sys(&slot, |sys| sys.killed.is_empty()), "процесс хоста не снят");
+        assert!(
+            !wallpaper_now(&slot).0,
+            "видео из «Steam» не снято «Остановить»"
+        );
+        assert!(
+            !with_slot_sys(&slot, |sys| sys.killed.is_empty()),
+            "процесс хоста не снят"
+        );
     }
 
     fn with_slot_sys<R>(
@@ -5574,8 +6071,24 @@ mod tests {
     #[test]
     fn state_names_every_key_the_page_reads() {
         let wanted = [
-            "polkit", "lang", "skin", "onboarding", "tray", "fm", "quickfix", "compl", "wp", "lib",
-            "imp", "blur", "amb", "snd", "font", "prot", "panel", "aero",
+            "polkit",
+            "lang",
+            "skin",
+            "onboarding",
+            "tray",
+            "fm",
+            "quickfix",
+            "compl",
+            "wp",
+            "lib",
+            "imp",
+            "blur",
+            "amb",
+            "snd",
+            "font",
+            "prot",
+            "panel",
+            "aero",
         ];
         let empty = state_object(std::array::from_fn(|_| Value::Null));
         let map = empty.as_object().expect("снимок обязан быть объектом");
@@ -5604,13 +6117,34 @@ mod tests {
         };
         let section = wallpaper_section(&view);
         for key in [
-            "engine", "running", "status", "audio", "ytAudio", "ytdlpLabel", "ytdlpButton",
-            "ytdlpAction", "ytdlpBusy", "busy",
+            "engine",
+            "running",
+            "status",
+            "audio",
+            "ytAudio",
+            "ytdlpLabel",
+            "ytdlpButton",
+            "ytdlpAction",
+            "ytdlpBusy",
+            "busy",
         ] {
-            assert!(section.get(key).is_some(), "в разделе обоев нет ключа «{key}»");
+            assert!(
+                section.get(key).is_some(),
+                "в разделе обоев нет ключа «{key}»"
+            );
         }
-        for key in ["enabled", "volume", "muteOther", "hideCovered", "pauseBattery", "pauseGame"] {
-            assert!(section["audio"].get(key).is_some(), "в звуке обоев нет ключа «{key}»");
+        for key in [
+            "enabled",
+            "volume",
+            "muteOther",
+            "hideCovered",
+            "pauseBattery",
+            "pauseGame",
+        ] {
+            assert!(
+                section["audio"].get(key).is_some(),
+                "в звуке обоев нет ключа «{key}»"
+            );
         }
         // The section exists: without this the page hides both ported buttons.
         assert_eq!(section["engine"], Value::Bool(true));
@@ -5647,15 +6181,23 @@ mod tests {
         for (fmt, want) in [
             ("scene", wallpaper_engine::scene_unsupported()),
             ("application", wallpaper_engine::application_unsupported()),
-            ("parallax", wallpaper_engine::unknown_format_message("parallax")),
+            (
+                "parallax",
+                wallpaper_engine::unknown_format_message("parallax"),
+            ),
             // On sway without swww and mpvpaper — the engine plan's "what to install"
             // refusal.
             (
                 "animated",
-                rexon_core::i18n::tr("Neither swww nor mpvpaper is installed for GIF wallpapers on Wayland"),
+                rexon_core::i18n::tr(
+                    "Neither swww nor mpvpaper is installed for GIF wallpapers on Wayland",
+                ),
             ),
         ] {
-            assert!(wallpaper_exec::carries_format(fmt), "«{fmt}» отослан бы в классическое окно");
+            assert!(
+                wallpaper_exec::carries_format(fmt),
+                "«{fmt}» отослан бы в классическое окно"
+            );
             let slot: wallpaper_exec::ExecSlot<QuietSys> = Arc::new(Mutex::new(Some(
                 WallpaperExec::with_env(QuietSys::default(), "sway", "wayland"),
             )));
@@ -5667,7 +6209,10 @@ mod tests {
             });
             assert!(line.contains(&want), "{fmt}: {line}");
             assert!(!line.contains(CLASSIC_WINDOW_ENTRY), "{fmt}: {line}");
-            assert!(with_slot_sys(&slot, |sys| sys.spawned.is_empty()), "{fmt}: что-то поднято");
+            assert!(
+                with_slot_sys(&slot, |sys| sys.spawned.is_empty()),
+                "{fmt}: что-то поднято"
+            );
         }
     }
 
@@ -5694,7 +6239,16 @@ mod tests {
                 i + 1
             );
         }
-        let known = ["static", "video", "animated", "web", "youtube", "swf", "scene", "application"];
+        let known = [
+            "static",
+            "video",
+            "animated",
+            "web",
+            "youtube",
+            "swf",
+            "scene",
+            "application",
+        ];
         for fmt in known {
             assert!(wallpaper_exec::carries_format(fmt), "«{fmt}» снова граница");
         }
@@ -5735,8 +6289,14 @@ mod tests {
     /// in the Python original.
     #[test]
     fn pixel_sized_font_never_reaches_the_config() {
-        assert_eq!(chosen_font("Noto Sans,-1"), Some(("Noto Sans".to_string(), 10)));
-        assert_eq!(chosen_font("Noto Sans,0"), Some(("Noto Sans".to_string(), 10)));
+        assert_eq!(
+            chosen_font("Noto Sans,-1"),
+            Some(("Noto Sans".to_string(), 10))
+        );
+        assert_eq!(
+            chosen_font("Noto Sans,0"),
+            Some(("Noto Sans".to_string(), 10))
+        );
         for (_, size) in [chosen_font("Noto Sans,-1"), chosen_font("Noto Sans,0")]
             .into_iter()
             .flatten()
@@ -5806,7 +6366,10 @@ mod tests {
             ("cosmic_wallpapers".to_string(), "fixed".to_string()),
             ("cosmic_keyring".to_string(), "ok".to_string()),
         ];
-        assert_eq!(completeness_note_after(&ok, &fixed), qs::compliance_summary(&fixed));
+        assert_eq!(
+            completeness_note_after(&ok, &fixed),
+            qs::compliance_summary(&fixed)
+        );
 
         let denied = dx::DeOpOutcome {
             ok: false,
@@ -5848,11 +6411,23 @@ mod tests {
         assert_eq!(view.yes_text, dp::aeroshell_fix_button());
         assert_eq!(view.no_text, dp::aeroshell_skip_button());
         assert!(view.text.contains(&dp::aeroshell_text()), "{}", view.text);
-        assert!(view.text.contains(&dp::aeroshell_informative()), "{}", view.text);
-        assert!(view.text.contains("log out and log back in"), "{}", view.text);
+        assert!(
+            view.text.contains(&dp::aeroshell_informative()),
+            "{}",
+            view.text
+        );
+        assert!(
+            view.text.contains("log out and log back in"),
+            "{}",
+            view.text
+        );
         assert!(!view.danger);
         for jargon in ["aeroshell-", "pkexec", "paru", "yay", "AUR"] {
-            assert!(!view.text.contains(jargon), "жаргон «{jargon}»: {}", view.text);
+            assert!(
+                !view.text.contains(jargon),
+                "жаргон «{jargon}»: {}",
+                view.text
+            );
         }
     }
 
@@ -5862,8 +6437,14 @@ mod tests {
     fn aeroshell_startup_survey_only_in_plasma() {
         assert!(startup_survey_wanted(true, false, true));
         assert!(!startup_survey_wanted(true, false, false), "MATE: молчим");
-        assert!(!startup_survey_wanted(false, false, true), "выключено в настройках");
-        assert!(startup_survey_wanted(false, true, false), "из уведомления — всегда");
+        assert!(
+            !startup_survey_wanted(false, false, true),
+            "выключено в настройках"
+        );
+        assert!(
+            startup_survey_wanted(false, true, false),
+            "из уведомления — всегда"
+        );
         assert!(startup_survey_wanted(true, true, false));
     }
 
@@ -5884,7 +6465,10 @@ mod tests {
             let start = SRC.find(head).unwrap_or_else(|| panic!("нет «{head}»"));
             let body = &SRC[start..];
             let end = body.find("\n    }\n").expect("конец функции не найден");
-            assert!(!body[..end].contains("blocked("), "«{head}» отсылает в классическое окно");
+            assert!(
+                !body[..end].contains("blocked("),
+                "«{head}» отсылает в классическое окно"
+            );
         }
     }
 

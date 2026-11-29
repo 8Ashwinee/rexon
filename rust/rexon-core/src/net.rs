@@ -226,9 +226,7 @@ pub const RATE_LIMIT_DELAY_MS: u64 = 3_000;
 pub fn is_temporary(e: &NetError) -> bool {
     match e {
         NetError::Transport { detail } => !detail.contains(CANCELLED_DETAIL),
-        NetError::Status { code, .. } => {
-            *code == 408 || *code == 429 || (500..600).contains(code)
-        }
+        NetError::Status { code, .. } => *code == 408 || *code == 429 || (500..600).contains(code),
     }
 }
 
@@ -256,7 +254,9 @@ pub struct Retry {
 
 impl Retry {
     /// The request changes nothing on the server (GET/HEAD) — retrying is safe.
-    pub const IDEMPOTENT: Retry = Retry { attempts: RETRY_ATTEMPTS };
+    pub const IDEMPOTENT: Retry = Retry {
+        attempts: RETRY_ATTEMPTS,
+    };
 
     /// No retries: the request changes state on the other side, or the cost of an
     /// extra call is higher than the cost of a refusal.
@@ -515,11 +515,8 @@ fn fix_bad_content_length(head: &[u8]) -> Option<Vec<u8>> {
             if let Some(colon) = line.iter().position(|&b| b == b':') {
                 let name = &line[..colon];
                 if name.len() == NAME.len() && name.eq_ignore_ascii_case(NAME) {
-                    let value = std::str::from_utf8(&line[colon + 1..])
-                        .ok()
-                        .map(str::trim);
-                    let usable =
-                        !length_seen && value.is_some_and(|v| v.parse::<u64>().is_ok());
+                    let value = std::str::from_utf8(&line[colon + 1..]).ok().map(str::trim);
+                    let usable = !length_seen && value.is_some_and(|v| v.parse::<u64>().is_ok());
                     if usable {
                         length_seen = true;
                     } else {
@@ -893,12 +890,12 @@ impl UreqNet {
                 // ureq::DefaultConnector (without socks: the feature is off), with
                 // our link between TCP and TLS.
                 use ureq::unversioned::transport::Connector as _;
-                let connector = ()
-                    .chain(ureq::unversioned::transport::ConnectProxyConnector::default())
-                    .chain(ureq::unversioned::transport::TcpConnector::default())
-                    .chain(CancelConnector { token })
-                    .chain(ureq::unversioned::transport::NativeTlsConnector::default())
-                    .chain(HeadFixConnector);
+                let connector =
+                    ().chain(ureq::unversioned::transport::ConnectProxyConnector::default())
+                        .chain(ureq::unversioned::transport::TcpConnector::default())
+                        .chain(CancelConnector { token })
+                        .chain(ureq::unversioned::transport::NativeTlsConnector::default())
+                        .chain(HeadFixConnector);
                 ureq::Agent::with_parts(
                     config,
                     connector,
@@ -1200,9 +1197,14 @@ mod tests {
         let head = b"HTTP/1.1 200 OK\r\nContent-Type: x\r\nContent-Length: not-a-number\r\n\r\n";
         let fixed = fix_bad_content_length(head).expect("шапку надо было починить");
         assert_eq!(fixed.len(), head.len(), "смещения байт поехали");
-        assert!(!fixed.windows(14).any(|w| w.eq_ignore_ascii_case(b"Content-Length")));
+        assert!(!fixed
+            .windows(14)
+            .any(|w| w.eq_ignore_ascii_case(b"Content-Length")));
         assert!(fixed.windows(14).any(|w| w == BAD_LEN_NAME));
-        assert!(fixed.ends_with(b"not-a-number\r\n\r\n"), "значение трогать незачем");
+        assert!(
+            fixed.ends_with(b"not-a-number\r\n\r\n"),
+            "значение трогать незачем"
+        );
     }
 
     #[test]
@@ -1237,7 +1239,10 @@ mod tests {
         let total = net
             .open(&format!("http://127.0.0.1:{port}/tema.tar.xz"), UA, 25)
             .expect("ответ с кривой длиной обязан открыться");
-        assert_eq!(total, 0, "неразобранный заголовок = 0 (контракт NetIo::open)");
+        assert_eq!(
+            total, 0,
+            "неразобранный заголовок = 0 (контракт NetIo::open)"
+        );
         assert_eq!(drain(&mut net), body, "тело должно приехать целиком");
     }
 
@@ -1261,19 +1266,27 @@ mod tests {
 
     #[test]
     fn keep_alive_header_parsed_every_time() {
-        let ok = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\nпервый", "первый".len())
-            .into_bytes();
+        let ok = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\nпервый",
+            "первый".len()
+        )
+        .into_bytes();
         let bad = "HTTP/1.1 200 OK\r\nContent-Length: nope\r\nConnection: close\r\n\r\nвторой"
             .to_string()
             .into_bytes();
         let port = serve_keepalive(vec![ok, bad]);
         let mut net = UreqNet::new();
         let url = format!("http://127.0.0.1:{port}/x");
-        assert_eq!(net.get(&url, UA, 25).expect("первый ответ"), "первый".as_bytes());
+        assert_eq!(
+            net.get(&url, UA, 25).expect("первый ответ"),
+            "первый".as_bytes()
+        );
         // The second response on the same connection — with a crooked length.
-        assert_eq!(net.get(&url, UA, 25).expect("второй ответ"), "второй".as_bytes());
+        assert_eq!(
+            net.get(&url, UA, 25).expect("второй ответ"),
+            "второй".as_bytes()
+        );
     }
-
 
     // ========================================================================
     // Retries on a temporary failure
@@ -1338,7 +1351,9 @@ mod tests {
     }
 
     fn broken() -> NetError {
-        NetError::Transport { detail: "<urlopen error соединение сброшено>".into() }
+        NetError::Transport {
+            detail: "<urlopen error соединение сброшено>".into(),
+        }
     }
 
     #[test]
@@ -1375,21 +1390,27 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(io.run(Retry::IDEMPOTENT), Err(cancelled));
-        assert_eq!(io.tries, 1, "запрос, который нам больше не нужен, не повторяют");
+        assert_eq!(
+            io.tries, 1,
+            "запрос, который нам больше не нужен, не повторяют"
+        );
         assert!(io.slept.is_empty());
     }
 
     #[test]
     fn missing_file_not_retried_busy_server_retried() {
         for (code, want_tries) in [
-            (404u16, 1),                      // no file — there will not be one the second time either
-            (403, 1),                         // access denied
-            (429, RETRY_ATTEMPTS as usize),   // "you are asking too often"
-            (503, RETRY_ATTEMPTS as usize),   // the server is busy
+            (404u16, 1),                    // no file — there will not be one the second time either
+            (403, 1),                       // access denied
+            (429, RETRY_ATTEMPTS as usize), // "you are asking too often"
+            (503, RETRY_ATTEMPTS as usize), // the server is busy
             (500, RETRY_ATTEMPTS as usize),
         ] {
             let mut io = Counter {
-                outcomes: vec![Err(NetError::Status { code, reason: String::new() })],
+                outcomes: vec![Err(NetError::Status {
+                    code,
+                    reason: String::new(),
+                })],
                 ..Default::default()
             };
             let _ = io.run(Retry::IDEMPOTENT);
@@ -1400,7 +1421,10 @@ mod tests {
     #[test]
     fn rate_limit_waits_longer_than_normal_failure() {
         let mut io = Counter {
-            outcomes: vec![Err(NetError::Status { code: 429, reason: String::new() })],
+            outcomes: vec![Err(NetError::Status {
+                code: 429,
+                reason: String::new(),
+            })],
             ..Default::default()
         };
         let _ = io.run(Retry::IDEMPOTENT);
@@ -1452,8 +1476,8 @@ mod tests {
     #[test]
     fn healthy_response_passes_as_before() {
         let body = b"0123456789".repeat(3000); // more than one socket read
-        let mut resp = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len())
-            .into_bytes();
+        let mut resp =
+            format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len()).into_bytes();
         resp.extend_from_slice(&body);
         let port = serve_once(vec![resp]);
         let mut net = UreqNet::new();

@@ -40,11 +40,26 @@ pub struct PreviewSlot {
 /// Five theme sounds — the set and fallback events as in the KDE
 /// «System Sounds» module (`kcm_soundtheme`).
 pub const PREVIEW_SLOTS: &[PreviewSlot] = &[
-    PreviewSlot { key: "bell", events: &["bell-window-system"] },
-    PreviewSlot { key: "warning", events: &["dialog-warning", "dialog-information"] },
-    PreviewSlot { key: "message", events: &["message-new-instant", "message-new-email"] },
-    PreviewSlot { key: "battery", events: &["battery-caution", "battery-low"] },
-    PreviewSlot { key: "device", events: &["device-added", "device-removed"] },
+    PreviewSlot {
+        key: "bell",
+        events: &["bell-window-system"],
+    },
+    PreviewSlot {
+        key: "warning",
+        events: &["dialog-warning", "dialog-information"],
+    },
+    PreviewSlot {
+        key: "message",
+        events: &["message-new-instant", "message-new-email"],
+    },
+    PreviewSlot {
+        key: "battery",
+        events: &["battery-caution", "battery-low"],
+    },
+    PreviewSlot {
+        key: "device",
+        events: &["device-added", "device-removed"],
+    },
 ];
 
 /// «Theme demo» (on clicking the theme itself) — the same search order.
@@ -83,10 +98,17 @@ pub fn parse_sound_index(text: &str) -> Option<SoundThemeIndex> {
             }
             continue;
         }
-        let Some((key, value)) = line.split_once('=') else { continue };
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
         let (key, value) = (key.trim(), value.trim());
         let list = || -> Vec<String> {
-            value.split(',').map(str::trim).filter(|v| !v.is_empty()).map(str::to_string).collect()
+            value
+                .split(',')
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .map(str::to_string)
+                .collect()
         };
         if section == "Sound Theme" {
             match key {
@@ -104,7 +126,10 @@ pub fn parse_sound_index(text: &str) -> Option<SoundThemeIndex> {
     let dirs = directories
         .into_iter()
         .map(|d| {
-            let p = profiles.get(&d).cloned().unwrap_or_else(|| "stereo".to_string());
+            let p = profiles
+                .get(&d)
+                .cloned()
+                .unwrap_or_else(|| "stereo".to_string());
             (d, p)
         })
         .collect();
@@ -129,12 +154,22 @@ fn lookup_in_theme(root: &Path, index: &SoundThemeIndex, name: &str) -> Lookup {
         .filter(|(_, p)| p == "stereo")
         .map(|(d, _)| d.as_str())
         .collect();
-    subdirs.extend(index.dirs.iter().filter(|(_, p)| p != "stereo").map(|(d, _)| d.as_str()));
+    subdirs.extend(
+        index
+            .dirs
+            .iter()
+            .filter(|(_, p)| p != "stereo")
+            .map(|(d, _)| d.as_str()),
+    );
     if subdirs.is_empty() {
         subdirs.push("");
     }
     for sub in subdirs {
-        let dir = if sub.is_empty() { root.to_path_buf() } else { root.join(sub) };
+        let dir = if sub.is_empty() {
+            root.to_path_buf()
+        } else {
+            root.join(sub)
+        };
         for ext in LOOKUP_EXTS {
             let p = dir.join(format!("{name}.{ext}"));
             if p.is_file() {
@@ -160,7 +195,9 @@ fn lookup_chain(
         return Lookup::NotFound;
     }
     visited.push(theme.to_string());
-    let Some(root) = resolve(theme) else { return Lookup::NotFound };
+    let Some(root) = resolve(theme) else {
+        return Lookup::NotFound;
+    };
     let Some(index) = std::fs::read_to_string(root.join("index.theme"))
         .ok()
         .and_then(|t| parse_sound_index(&t))
@@ -244,7 +281,11 @@ pub fn preview_sounds(resolve: &dyn Fn(&str) -> Option<PathBuf>, theme: &str) ->
         .map(|slot| {
             for ev in slot.events {
                 if let Some(file) = find_event_file(resolve, theme, ev) {
-                    return PreviewSound { key: slot.key.into(), event: (*ev).into(), file };
+                    return PreviewSound {
+                        key: slot.key.into(),
+                        event: (*ev).into(),
+                        file,
+                    };
                 }
             }
             PreviewSound {
@@ -290,7 +331,10 @@ pub fn live_available_players() -> Vec<String> {
     crate::utils::SOUND_PLAYERS
         .iter()
         .map(|(b, _, _)| *b)
-        .filter(|b| path.split(':').any(|d| !d.is_empty() && Path::new(d).join(b).is_file()))
+        .filter(|b| {
+            path.split(':')
+                .any(|d| !d.is_empty() && Path::new(d).join(b).is_file())
+        })
         .map(str::to_string)
         .collect()
 }
@@ -334,7 +378,13 @@ pub fn preview_cache_root(cache_home: &str) -> String {
 pub fn preview_slot_name(content_id: &str) -> String {
     let s: String = content_id
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .take(64)
         .collect();
     if s.is_empty() || s.chars().all(|c| c == '_') {
@@ -353,7 +403,9 @@ pub struct ThemePreview {
 }
 
 fn dir_size(p: &Path) -> u64 {
-    let Ok(rd) = std::fs::read_dir(p) else { return 0 };
+    let Ok(rd) = std::fs::read_dir(p) else {
+        return 0;
+    };
     rd.flatten()
         .map(|e| match e.file_type() {
             Ok(t) if t.is_dir() => dir_size(&e.path()),
@@ -366,7 +418,10 @@ fn dir_size(p: &Path) -> u64 {
 /// Archive unpacked into `slot_dir/extracted` → sound themes with their five
 /// sounds. Theme parents (`Inherits`) are looked up among the themes of the same
 /// archive, then among the installed ones (`installed_dirs`).
-pub fn previews_from_extracted(extracted: &str, installed_dirs: &[String]) -> Result<Vec<ThemePreview>, String> {
+pub fn previews_from_extracted(
+    extracted: &str,
+    installed_dirs: &[String],
+) -> Result<Vec<ThemePreview>, String> {
     let snap = crate::appearance_installer::install_tree_snapshot(extracted, &[]);
     let roots = crate::appearance_installer::find_theme_roots(&snap, extracted, "sounds");
     if roots.is_empty() {
@@ -374,11 +429,20 @@ pub fn previews_from_extracted(extracted: &str, installed_dirs: &[String]) -> Re
     }
     let local: Vec<(String, PathBuf)> = roots
         .iter()
-        .map(|r| (r.rsplit('/').next().unwrap_or("").to_string(), PathBuf::from(r)))
+        .map(|r| {
+            (
+                r.rsplit('/').next().unwrap_or("").to_string(),
+                PathBuf::from(r),
+            )
+        })
         .collect();
     let installed = resolver_for(installed_dirs.to_vec());
     let resolve = |name: &str| -> Option<PathBuf> {
-        local.iter().find(|(n, _)| n == name).map(|(_, p)| p.clone()).or_else(|| installed(name))
+        local
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, p)| p.clone())
+            .or_else(|| installed(name))
     };
     Ok(local
         .iter()
@@ -413,13 +477,18 @@ pub fn preview_from_archive(
 /// Keep no more than `keep` most recent items in the cache (by modification
 /// time); do not touch `current`.
 pub fn prune_preview_cache(root: &str, keep: usize, current: &str) {
-    let Ok(rd) = std::fs::read_dir(root) else { return };
+    let Ok(rd) = std::fs::read_dir(root) else {
+        return;
+    };
     let mut slots: Vec<(std::time::SystemTime, PathBuf)> = rd
         .flatten()
         .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
         .filter(|e| e.file_name().to_string_lossy() != current)
         .map(|e| {
-            let t = e.metadata().and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH);
+            let t = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .unwrap_or(std::time::UNIX_EPOCH);
             (t, e.path())
         })
         .collect();
@@ -455,7 +524,14 @@ pub fn prepare_store_preview<IO: crate::net::NetIo + ?Sized>(
     let archive = format!("{slot_dir}/archive");
     // Download progress goes through `NetIo::progress`: the page shows it while
     // the archive arrives (without progress a large theme looked frozen).
-    if !crate::ocs::http_download(io, url, &archive, true, PREVIEW_TIMEOUT_SECS, PREVIEW_MAX_ARCHIVE) {
+    if !crate::ocs::http_download(
+        io,
+        url,
+        &archive,
+        true,
+        PREVIEW_TIMEOUT_SECS,
+        PREVIEW_MAX_ARCHIVE,
+    ) {
         let _ = std::fs::remove_dir_all(&slot_dir);
         return Err(tr("Couldn't download the theme to preview it"));
     }
@@ -493,12 +569,21 @@ mod tests {
         put(&d.join("T/stereo/bell-window-system.ogg"), "stereo-ogg");
         put(&d.join("T/stereo/message.wav"), "общий message");
         put(&d.join("T/stereo/battery-caution.disabled"), "");
-        put(&d.join("Base/index.theme"), "[Sound Theme]\nName=B\nDirectories=stereo\n[stereo]\nOutputProfile=stereo\n");
+        put(
+            &d.join("Base/index.theme"),
+            "[Sound Theme]\nName=B\nDirectories=stereo\n[stereo]\nOutputProfile=stereo\n",
+        );
         put(&d.join("Base/stereo/device-added.oga"), "base");
-        put(&d.join("freedesktop/index.theme"), "[Sound Theme]\nName=Default\nDirectories=stereo\n[stereo]\nOutputProfile=stereo\n");
+        put(
+            &d.join("freedesktop/index.theme"),
+            "[Sound Theme]\nName=Default\nDirectories=stereo\n[stereo]\nOutputProfile=stereo\n",
+        );
         put(&d.join("freedesktop/stereo/dialog-information.oga"), "fd");
         put(&d.join("freedesktop/stereo/battery-low.oga"), "fd");
-        put(&d.join("freedesktop/stereo/message-new-instant.oga"), "fd точный");
+        put(
+            &d.join("freedesktop/stereo/message-new-instant.oga"),
+            "fd точный",
+        );
         vec![d.to_string_lossy().into_owned()]
     }
 
@@ -509,36 +594,74 @@ mod tests {
         let got = preview_sounds(&resolve, "T");
         let short: Vec<(String, String)> = got
             .iter()
-            .map(|s| (s.event.clone(), s.file.rsplit("/sounds/").next().unwrap_or("").to_string()))
+            .map(|s| {
+                (
+                    s.event.clone(),
+                    s.file.rsplit("/sounds/").next().unwrap_or("").to_string(),
+                )
+            })
             .collect();
         assert_eq!(
             short,
             [
                 // stereo before 5.1, even though .oga is «better» than .ogg
-                ("bell-window-system".into(), "T/stereo/bell-window-system.ogg".into()),
+                (
+                    "bell-window-system".into(),
+                    "T/stereo/bell-window-system.ogg".into()
+                ),
                 // dialog-warning exists nowhere — the button's fallback event, from freedesktop
-                ("dialog-information".into(), "freedesktop/stereo/dialog-information.oga".into()),
+                (
+                    "dialog-information".into(),
+                    "freedesktop/stereo/dialog-information.oga".into()
+                ),
                 // the exact name in freedesktop beats the shortened «message» in the theme
-                ("message-new-instant".into(), "freedesktop/stereo/message-new-instant.oga".into()),
+                (
+                    "message-new-instant".into(),
+                    "freedesktop/stereo/message-new-instant.oga".into()
+                ),
                 // battery-caution is turned off by the theme (.disabled) → fallback battery-low
-                ("battery-low".into(), "freedesktop/stereo/battery-low.oga".into()),
+                (
+                    "battery-low".into(),
+                    "freedesktop/stereo/battery-low.oga".into()
+                ),
                 // device-added — in the parent via Inherits
                 ("device-added".into(), "Base/stereo/device-added.oga".into()),
             ]
         );
-        assert_eq!(find_event_file(&resolve, "T", "message-new-email").as_deref().map(|p| p.ends_with("T/stereo/message.wav")), Some(true), "укорачивание имени");
-        assert_eq!(find_event_file(&resolve, "T", "battery-caution"), None, ".disabled глушит");
+        assert_eq!(
+            find_event_file(&resolve, "T", "message-new-email")
+                .as_deref()
+                .map(|p| p.ends_with("T/stereo/message.wav")),
+            Some(true),
+            "укорачивание имени"
+        );
+        assert_eq!(
+            find_event_file(&resolve, "T", "battery-caution"),
+            None,
+            ".disabled глушит"
+        );
     }
 
     #[test]
     fn play_argv_prefers_canberra_for_installed_theme() {
-        let all: Vec<String> = ["pw-play", "canberra-gtk-play"].iter().map(|s| s.to_string()).collect();
+        let all: Vec<String> = ["pw-play", "canberra-gtk-play"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         assert_eq!(
             play_argv(&all, true, "Ocean", "bell-window-system", "/x/bell.oga").unwrap(),
-            ["canberra-gtk-play", "--id", "bell-window-system", "--property=canberra.xdg-theme.name=Ocean"]
+            [
+                "canberra-gtk-play",
+                "--id",
+                "bell-window-system",
+                "--property=canberra.xdg-theme.name=Ocean"
+            ]
         );
         // A Store theme is not installed — canberra will not find it, so we play the file.
-        assert_eq!(play_argv(&all, false, "X", "bell", "/x/bell.oga").unwrap(), ["pw-play", "/x/bell.oga"]);
+        assert_eq!(
+            play_argv(&all, false, "X", "bell", "/x/bell.oga").unwrap(),
+            ["pw-play", "/x/bell.oga"]
+        );
         assert_eq!(play_argv(&[], false, "X", "bell", "/x/bell.oga"), None);
         assert_eq!(play_argv(&all, false, "X", "bell", ""), None);
     }
@@ -549,7 +672,10 @@ mod tests {
         let base = tmp("player");
         let out = base.join("args.txt");
         let script = base.join("fake-player");
-        put(&script, &format!("#!/bin/sh\nprintf '%s' \"$*\" > '{}'\n", out.display()));
+        put(
+            &script,
+            &format!("#!/bin/sh\nprintf '%s' \"$*\" > '{}'\n", out.display()),
+        );
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
         live_play(&[script.to_string_lossy().into_owned(), "/x/bell.oga".into()]).unwrap();
@@ -569,8 +695,14 @@ mod tests {
         let base = tmp("store");
         let src = base.join("src");
         for t in ["Zorin", "Zorin2"] {
-            put(&src.join(format!("zorinos2/sounds/{t}/index.theme")), "[Sound Theme]\nName=Z\nDirectories=stereo\n[stereo]\nOutputProfile=stereo\n");
-            put(&src.join(format!("zorinos2/sounds/{t}/stereo/bell-window-system.oga")), "z");
+            put(
+                &src.join(format!("zorinos2/sounds/{t}/index.theme")),
+                "[Sound Theme]\nName=Z\nDirectories=stereo\n[stereo]\nOutputProfile=stereo\n",
+            );
+            put(
+                &src.join(format!("zorinos2/sounds/{t}/stereo/bell-window-system.oga")),
+                "z",
+            );
         }
         put(&src.join("zorinos2/backgrounds/a.jpg"), "jpg");
         let slot = base.join("cache/12345");
@@ -586,19 +718,37 @@ mod tests {
             .unwrap();
         assert!(st.success());
         let installed = themes(&base.join("inst"));
-        let got = preview_from_archive(&slot.to_string_lossy(), &archive.to_string_lossy(), &installed).unwrap();
+        let got = preview_from_archive(
+            &slot.to_string_lossy(),
+            &archive.to_string_lossy(),
+            &installed,
+        )
+        .unwrap();
         assert!(!archive.exists(), "архив после распаковки удалён");
         let names: Vec<&str> = got.iter().map(|t| t.theme.as_str()).collect();
         assert_eq!(names, ["Zorin", "Zorin2"]);
-        assert!(got[0].sounds[0].file.ends_with("Zorin/stereo/bell-window-system.oga"));
+        assert!(got[0].sounds[0]
+            .file
+            .ends_with("Zorin/stereo/bell-window-system.oga"));
         // What the theme lacks comes from the installed freedesktop.
-        assert!(got[0].sounds[1].file.ends_with("freedesktop/stereo/dialog-information.oga"));
+        assert!(got[0].sounds[1]
+            .file
+            .ends_with("freedesktop/stereo/dialog-information.oga"));
         // Without a sound theme — an honest refusal.
         let empty = base.join("cache/empty");
         put(&empty.join("x/readme"), "r");
         let a2 = base.join("cache/e.tar.gz");
-        assert!(std::process::Command::new("tar").arg("-czf").arg(&a2).arg("-C").arg(&empty).arg("x").status().unwrap().success());
-        let err = preview_from_archive(&empty.to_string_lossy(), &a2.to_string_lossy(), &installed).unwrap_err();
+        assert!(std::process::Command::new("tar")
+            .arg("-czf")
+            .arg(&a2)
+            .arg("-C")
+            .arg(&empty)
+            .arg("x")
+            .status()
+            .unwrap()
+            .success());
+        let err = preview_from_archive(&empty.to_string_lossy(), &a2.to_string_lossy(), &installed)
+            .unwrap_err();
         assert_eq!(err, crate::appearance_installer::no_sound_theme_message());
     }
 
@@ -610,11 +760,18 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         prune_preview_cache(&base.to_string_lossy(), 3, "s0");
-        let mut left: Vec<String> = std::fs::read_dir(&base).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        let mut left: Vec<String> = std::fs::read_dir(&base)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
         left.sort();
         assert_eq!(left, ["s0", "s7", "s8"]);
         assert_eq!(preview_slot_name("../../etc"), "______etc");
         assert_eq!(preview_slot_name(""), "item");
-        assert_eq!(event_name_fallbacks("message-new-instant"), ["message-new-instant", "message-new", "message"]);
+        assert_eq!(
+            event_name_fallbacks("message-new-instant"),
+            ["message-new-instant", "message-new", "message"]
+        );
     }
 }

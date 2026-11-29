@@ -62,11 +62,7 @@ pub fn detect_de(desktop: &str, session: &str) -> String {
 }
 
 /// `wayland` / `x11` / `unknown` by three session variables.
-pub fn detect_session_type(
-    session_type: &str,
-    wayland_display: &str,
-    display: &str,
-) -> String {
+pub fn detect_session_type(session_type: &str, wayland_display: &str, display: &str) -> String {
     let st = session_type.to_lowercase();
     if st == "wayland" || st == "x11" {
         return st;
@@ -360,9 +356,7 @@ pub fn gsettings_schema(de: &str) -> Option<(&'static str, &'static str)> {
         "gnome" | "budgie" | "pantheon" | "unity" => {
             Some(("org.gnome.desktop.background", "picture-uri"))
         }
-        "cinnamon" | "cinnamon-mint" => {
-            Some(("org.cinnamon.desktop.background", "picture-uri"))
-        }
+        "cinnamon" | "cinnamon-mint" => Some(("org.cinnamon.desktop.background", "picture-uri")),
         "mate" => Some(("org.mate.background", "picture-filename")),
         _ => None,
     }
@@ -379,7 +373,9 @@ pub fn gsettings_get_argv(schema: &str, key: &str) -> Vec<String> {
 /// `picture-uri-dark` on the desktop. `None` — the environment has no such key.
 pub fn gsettings_dark_key(de: &str) -> Option<(&'static str, &'static str)> {
     match gsettings_schema(de)? {
-        ("org.gnome.desktop.background", _) => Some(("org.gnome.desktop.background", "picture-uri-dark")),
+        ("org.gnome.desktop.background", _) => {
+            Some(("org.gnome.desktop.background", "picture-uri-dark"))
+        }
         _ => None,
     }
 }
@@ -399,7 +395,11 @@ pub fn prefers_dark(color_scheme_out: &str) -> bool {
 /// `xfconf-query -c xfce4-desktop -l`: the first monitor, the first workspace
 /// (`…/monitor<name>/workspace0/last-image`), otherwise the first `last-image`.
 pub fn xfce_last_image_prop(list: &str) -> Option<String> {
-    let props: Vec<&str> = list.lines().map(str::trim).filter(|l| l.ends_with("/last-image")).collect();
+    let props: Vec<&str> = list
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.ends_with("/last-image"))
+        .collect();
     props
         .iter()
         .find(|p| p.contains("/workspace0/"))
@@ -421,7 +421,12 @@ pub const VLC_BINS: &[&str] = &["cvlc", "vlc"];
 /// Programs for which the engine asks for a package name hint in the current
 /// distribution. The names match the fields of [`Hints`].
 pub const HINT_TOOLS: &[&str] = &[
-    "mpvpaper", "xwinwrap", "cvlc", "webkit2gtk-4.1", "swww", "yt-dlp",
+    "mpvpaper",
+    "xwinwrap",
+    "cvlc",
+    "webkit2gtk-4.1",
+    "swww",
+    "yt-dlp",
 ];
 
 /// The result of a successful static wallpaper set — ONE phrase for all paths.
@@ -537,8 +542,13 @@ fn gsettings_step(path: &str, schema: &str, key: &str) -> Step {
     .terminal();
     // GNOME 42+ keeps a separate picture for the dark theme.
     if key == "picture-uri" {
-        step.post
-            .push(argv(&["gsettings", "set", schema, "picture-uri-dark", &value]));
+        step.post.push(argv(&[
+            "gsettings",
+            "set",
+            schema,
+            "picture-uri-dark",
+            &value,
+        ]));
     }
     // MATE: the lock screen follows the wallpaper if it still has the stock
     // «stripes».
@@ -588,7 +598,13 @@ pub fn mate_lock_follows_desktop_argv() -> Vec<String> {
 /// The "lock screen like the desktop wallpaper" command without the condition
 /// (the caller checks it with [`mate_lock_picture_is_stock`]).
 pub fn mate_lock_as_desktop_set_argv() -> Vec<String> {
-    argv(&["gsettings", "set", MATE_SCREENSAVER_SCHEMA, "picture-filename", ""])
+    argv(&[
+        "gsettings",
+        "set",
+        MATE_SCREENSAVER_SCHEMA,
+        "picture-filename",
+        "",
+    ])
 }
 
 /// Session type for [`static_plan`] for Deepin in a Treeland session (set by
@@ -605,8 +621,12 @@ fn deepin_static_steps(path: &str, treeland: bool) -> Vec<Step> {
     if !treeland {
         return vec![fail(crate::dde::not_treeland_message())];
     }
-    let mut st = Step::new(step_kind::RUN, "deepin-control-center", crate::dde::control_center_wallpaper_argv(path, false))
-        .ok(crate::dde::wallpaper_handed_message());
+    let mut st = Step::new(
+        step_kind::RUN,
+        "deepin-control-center",
+        crate::dde::control_center_wallpaper_argv(path, false),
+    )
+    .ok(crate::dde::wallpaper_handed_message());
     st.timeout = Some(70);
     vec![st, fail(crate::dde::control_center_failed_message())]
 }
@@ -646,7 +666,13 @@ fn xfce_static_steps(path: &str) -> Vec<Step> {
     .terminal();
     // `{prop}` is substituted by the shim for each found `/last-image` property.
     step.post.push(argv(&[
-        "xfconf-query", "-c", "xfce4-desktop", "-p", "{prop}", "-s", path,
+        "xfconf-query",
+        "-c",
+        "xfce4-desktop",
+        "-p",
+        "{prop}",
+        "-s",
+        path,
     ]));
     step.alt_message = tr("No Xfce monitors found");
     vec![step]
@@ -699,7 +725,11 @@ fn wayland_daemon_steps(de: &str, path: &str, tools: &[String], swww_hint: &str)
     // non-zero). Then the customer needs the same thing — WHAT to install, not
     // silence. For a successful apply the step is unreachable, so it does not
     // affect the call journal.
-    let hint = if swww_hint.is_empty() { "swww" } else { swww_hint };
+    let hint = if swww_hint.is_empty() {
+        "swww"
+    } else {
+        swww_hint
+    };
     // ⭐ A fix (rule #13): a raw engine identifier stood here — «Wallpapers on
     // generic need a background program». The human name and the proper form for
     // an unrecognized desktop come from the shared `place_de_name`.
@@ -750,9 +780,19 @@ fn fallback_static_steps(
 /// program names do not have a SECOND copy in Python: there they would quietly
 /// drift apart from the plans.
 pub const PLAN_TOOLS: &[&str] = &[
-    "feh", "hyprpaper", "mpv", "mpvpaper", "pcmanfm-qt",
-    "plasma-apply-wallpaperimage", "surf", "swaybg", "swww", "wbg", "xwinwrap",
-    "cosmic-bg", "swaymsg",
+    "feh",
+    "hyprpaper",
+    "mpv",
+    "mpvpaper",
+    "pcmanfm-qt",
+    "plasma-apply-wallpaperimage",
+    "surf",
+    "swaybg",
+    "swww",
+    "wbg",
+    "xwinwrap",
+    "cosmic-bg",
+    "swaymsg",
 ];
 
 /// Environments whose desktop is configured through Plasma (its desktops
@@ -769,7 +809,15 @@ pub fn uses_plasma_config(de: &str) -> bool {
 /// not read the background there, and an extra command would change a
 /// wallpaper we never touched.
 pub const RESTORE_DES: &[&str] = &[
-    "budgie", "cinnamon", "cinnamon-mint", "cosmic", "gnome", "kde", "mate", "pantheon", "xfce",
+    "budgie",
+    "cinnamon",
+    "cinnamon-mint",
+    "cosmic",
+    "gnome",
+    "kde",
+    "mate",
+    "pantheon",
+    "xfce",
 ];
 
 /// Plan for restoring the saved wallpaper after stopping a live one.
@@ -777,12 +825,7 @@ pub const RESTORE_DES: &[&str] = &[
 /// It is the same path as a normal static picture set, but only for the
 /// [`RESTORE_DES`] environments; the session type is not asked here — none of
 /// these branches depends on it.
-pub fn restore_static_plan(
-    de: &str,
-    path: &str,
-    tools: &[String],
-    swww_hint: &str,
-) -> Vec<Step> {
+pub fn restore_static_plan(de: &str, path: &str, tools: &[String], swww_hint: &str) -> Vec<Step> {
     if !RESTORE_DES.contains(&de) {
         return Vec::new();
     }
@@ -825,7 +868,8 @@ pub fn static_plan(
                 argv(&["pcmanfm-qt", "--wallpaper-mode=fit"]),
             )
             .ok(wallpaper_set_message());
-            step.pre.push(argv(&["pcmanfm-qt", "--set-wallpaper", path]));
+            step.pre
+                .push(argv(&["pcmanfm-qt", "--set-wallpaper", path]));
             // `--set-wallpaper` answers zero even with an already running instance;
             // an error is told apart only by the second command's code.
             step.ok_on_none = true;
@@ -839,7 +883,13 @@ pub fn static_plan(
             });
             steps.push(step);
         }
-        steps.extend(fallback_static_steps(de, session_type, path, tools, swww_hint));
+        steps.extend(fallback_static_steps(
+            de,
+            session_type,
+            path,
+            tools,
+            swww_hint,
+        ));
         return steps;
     }
     if de == "cosmic" {
@@ -869,13 +919,19 @@ pub fn static_plan(
 fn sway_bg_step(path: &str, tools: &[String]) -> Option<Step> {
     if !has(tools, "swaymsg")
         || path.contains("  ")
-        || path.chars().any(|c| c.is_control() || matches!(c, '"' | '\\' | '$'))
+        || path
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '"' | '\\' | '$'))
     {
         return None;
     }
     let quoted = format!("\"'{}'\"", path.replace('\'', "'\\''"));
-    let mut step = Step::new(step_kind::RUN, "sway", argv(&["swaymsg", "output", "*", "bg", &quoted, "fill"]))
-        .ok(wallpaper_set_message());
+    let mut step = Step::new(
+        step_kind::RUN,
+        "sway",
+        argv(&["swaymsg", "output", "*", "bg", &quoted, "fill"]),
+    )
+    .ok(wallpaper_set_message());
     step.drops_holder = true;
     Some(step)
 }
@@ -906,7 +962,11 @@ pub const COSMIC_BG_DIR_REL: &str = "cosmic/com.system76.CosmicBackground/v1";
 /// Value of a single-line top-level field of a RON record (`name: value,`).
 fn ron_field(text: &str, name: &str) -> Option<String> {
     text.lines().find_map(|line| {
-        let rest = line.trim().strip_prefix(name)?.trim_start().strip_prefix(':')?;
+        let rest = line
+            .trim()
+            .strip_prefix(name)?
+            .trim_start()
+            .strip_prefix(':')?;
         Some(rest.trim().trim_end_matches(',').trim().to_string())
     })
 }
@@ -987,7 +1047,10 @@ pub fn apply_cosmic_bg(
     if read(&same).as_deref().map(str::trim) != Some("true") && !write(&same, "true") {
         return false;
     }
-    read(&all).and_then(|t| cosmic_bg_source_path(&t)).as_deref() == Some(path)
+    read(&all)
+        .and_then(|t| cosmic_bg_source_path(&t))
+        .as_deref()
+        == Some(path)
 }
 
 /// Static wallpaper on COSMIC: the native key while cosmic-bg is installed;
@@ -1092,14 +1155,20 @@ pub struct Hints {
 
 /// No `mpvpaper` — video wallpapers have nothing to draw with under Wayland.
 fn mpvpaper_missing_message(hint: &str) -> String {
-    // TRANSLATORS: %1 is a hint on how to install mpvpaper.
-    trf("The mpvpaper program wasn't found; video wallpapers can't run on Wayland without it. %1", &[&hint])
+    trf(
+        // TRANSLATORS: %1 is a hint on how to install mpvpaper.
+        "The mpvpaper program wasn't found; video wallpapers can't run on Wayland without it. %1",
+        &[&hint],
+    )
 }
 
 /// No `xwinwrap` — video wallpapers have nothing to draw with under X11.
 fn xwinwrap_missing_message(hint: &str) -> String {
-    // TRANSLATORS: %1 is a hint on how to install xwinwrap.
-    trf("The xwinwrap program wasn't found; video wallpapers can't run on X11 without it. %1", &[&hint])
+    trf(
+        // TRANSLATORS: %1 is a hint on how to install xwinwrap.
+        "The xwinwrap program wasn't found; video wallpapers can't run on X11 without it. %1",
+        &[&hint],
+    )
 }
 
 fn mpvpaper_steps(
@@ -1258,12 +1327,21 @@ pub fn mutter_family_wayland(de: &str, session_type: &str) -> bool {
 /// process; not set — the extension, as before). On X11 both environments use
 /// a regular window with `_NET_WM_WINDOW_TYPE_DESKTOP`.
 pub fn needs_shell_extension(de: &str, session_type: &str) -> bool {
-    needs_shell_extension_with(de, session_type, crate::wallpaper_backend::cinnamon_layer_shell_fact())
+    needs_shell_extension_with(
+        de,
+        session_type,
+        crate::wallpaper_backend::cinnamon_layer_shell_fact(),
+    )
 }
 
 /// [`needs_shell_extension`] with an explicit "Cinnamon with layer-shell" fact.
-pub fn needs_shell_extension_with(de: &str, session_type: &str, cinnamon_layer_shell: bool) -> bool {
-    mutter_family_wayland(de, session_type) && !(cinnamon_layer_shell && matches!(de, "cinnamon" | "cinnamon-mint"))
+pub fn needs_shell_extension_with(
+    de: &str,
+    session_type: &str,
+    cinnamon_layer_shell: bool,
+) -> bool {
+    mutter_family_wayland(de, session_type)
+        && !(cinnamon_layer_shell && matches!(de, "cinnamon" | "cinnamon-mint"))
 }
 
 /// When to set the backdrop relative to showing the live wallpaper.
@@ -1338,7 +1416,9 @@ pub const BACKDROP_FALLBACK_SEC: f64 = 0.0;
 /// the file (the contents of a multi-gigabyte movie are not read — as with
 /// [`faststart_key`]) plus the screen size the frame is scaled to.
 pub fn video_still_key(path: &str, size: u64, mtime: i64, screen: Option<(u64, u64)>) -> String {
-    let screen = screen.map(|(w, h)| format!("{w}x{h}")).unwrap_or_else(|| "native".to_string());
+    let screen = screen
+        .map(|(w, h)| format!("{w}x{h}"))
+        .unwrap_or_else(|| "native".to_string());
     let digest = sha1_hex(format!("{path}:{size}:{mtime}:{screen}").as_bytes());
     digest[..16].to_string()
 }
@@ -1347,7 +1427,10 @@ pub fn video_still_key(path: &str, size: u64, mtime: i64, screen: Option<(u64, u
 /// One cache for the backdrop under live wallpapers and for the frame shown
 /// instead of a crashing wallpaper.
 pub fn video_still_path(cache_home: &str, key: &str) -> String {
-    format!("{}/rexon/video-stills/{key}.jpg", cache_home.trim_end_matches('/'))
+    format!(
+        "{}/rexon/video-stills/{key}.jpg",
+        cache_home.trim_end_matches('/')
+    )
 }
 
 /// Screen size for the backdrop frame: the largest output (the frame is
@@ -1360,7 +1443,12 @@ pub fn still_screen_size(sizes: &[(u64, u64)]) -> Option<(u64, u64)> {
 /// the `screen` (Lanczos, proportions kept — the desktop crops with its own
 /// "fill"); `None` — at the movie's native size. Highest-quality JPEG
 /// `-q:v 2`: a PNG of a 4K frame weighs tens of megabytes.
-pub fn video_still_argv(path: &str, output: &str, timestamp: f64, screen: Option<(u64, u64)>) -> Vec<String> {
+pub fn video_still_argv(
+    path: &str,
+    output: &str,
+    timestamp: f64,
+    screen: Option<(u64, u64)>,
+) -> Vec<String> {
     let mut cmd = vec![
         FFMPEG_BIN.to_string(),
         "-v".into(),
@@ -1375,7 +1463,9 @@ pub fn video_still_argv(path: &str, output: &str, timestamp: f64, screen: Option
     ];
     if let Some((w, h)) = screen {
         cmd.push("-vf".into());
-        cmd.push(format!("scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos"));
+        cmd.push(format!(
+            "scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos"
+        ));
     }
     cmd.extend(["-q:v".to_string(), "2".to_string(), output.to_string()]);
     cmd
@@ -1671,28 +1761,36 @@ pub fn shell_ext_state_message(state: ShellExtState, disabled: &str) -> Option<(
         ShellExtState::Disabled => Some((false, disabled.to_string())),
         ShellExtState::Error => Some((
             false,
-            tr("The wallpaper was handed to the Rexon shell extension, but GNOME Shell \
+            tr(
+                "The wallpaper was handed to the Rexon shell extension, but GNOME Shell \
                 reports an error in the extension, so the wallpaper won't appear. Log out \
-                and back in; if that doesn't help, reinstall Rexon."),
+                and back in; if that doesn't help, reinstall Rexon.",
+            ),
         )),
         ShellExtState::OutOfDate => Some((
             false,
-            tr("The wallpaper was handed to the Rexon shell extension, but GNOME Shell \
+            tr(
+                "The wallpaper was handed to the Rexon shell extension, but GNOME Shell \
                 considers it incompatible with this shell version and doesn't load it. \
-                Update Rexon."),
+                Update Rexon.",
+            ),
         )),
         ShellExtState::NotLoaded => Some((
             true,
-            tr("The wallpaper was handed to the Rexon shell extension, but the shell \
+            tr(
+                "The wallpaper was handed to the Rexon shell extension, but the shell \
                 hasn't loaded the extension yet. Log out and back in — the wallpaper \
-                will appear after that."),
+                will appear after that.",
+            ),
         )),
         ShellExtState::Unknown => Some((
             true,
-            tr("The wallpaper was handed to the Rexon shell extension, but the shell \
+            tr(
+                "The wallpaper was handed to the Rexon shell extension, but the shell \
                 didn't say whether the extension is working. If the wallpaper doesn't \
                 appear, turn on “Rexon Wallpaper Engine” in the extension list or log out and \
-                back in."),
+                back in.",
+            ),
         )),
     }
 }
@@ -1752,15 +1850,13 @@ pub struct ShellExtPlan {
 /// `host`/`has_audio` — the same as in [`video_native_plan`]: the command line
 /// for both paths is assembled by one function ([`video_host_argv`]), there
 /// must be no second "how to launch the host" decision in the project (rule #12).
-pub fn shell_ext_plan(
-    de: &str,
-    path: &str,
-    host: &str,
-    has_audio: bool,
-) -> Option<ShellExtPlan> {
+pub fn shell_ext_plan(de: &str, path: &str, host: &str, has_audio: bool) -> Option<ShellExtPlan> {
     let cmd = video_host_argv(host, path, has_audio);
-    // TRANSLATORS: %1 is the desktop name (GNOME, Cinnamon).
-    let ok = trf("Video wallpaper started (%1, shell extension)", &[&shell_ext_de_label(de)]);
+    let ok = trf(
+        // TRANSLATORS: %1 is the desktop name (GNOME, Cinnamon).
+        "Video wallpaper started (%1, shell extension)",
+        &[&shell_ext_de_label(de)],
+    );
     shell_ext_plan_for(de, path, &cmd, "video", ok)
 }
 
@@ -1770,7 +1866,10 @@ pub fn shell_ext_plan(
 /// checks the `engine` value for emptiness and writes it to the journal.
 pub fn swf_shell_ext_plan(de: &str, path: &str, host: &str) -> Option<ShellExtPlan> {
     let cmd = wallpaper_host_argv(host, HostMode::Swf, path);
-    let ok = trf("Flash wallpaper started (%1, shell extension)", &[&shell_ext_de_label(de)]);
+    let ok = trf(
+        "Flash wallpaper started (%1, shell extension)",
+        &[&shell_ext_de_label(de)],
+    );
     shell_ext_plan_for(de, path, &cmd, HostMode::Swf.as_arg(), ok)
 }
 
@@ -1861,8 +1960,17 @@ pub fn shell_ext_schema_dirs(
     } else if !home.is_empty() {
         bases.push(format!("{home}/.local/share"));
     }
-    let system = if xdg_data_dirs.is_empty() { "/usr/local/share:/usr/share" } else { xdg_data_dirs };
-    bases.extend(system.split(':').filter(|d| !d.is_empty()).map(str::to_string));
+    let system = if xdg_data_dirs.is_empty() {
+        "/usr/local/share:/usr/share"
+    } else {
+        xdg_data_dirs
+    };
+    bases.extend(
+        system
+            .split(':')
+            .filter(|d| !d.is_empty())
+            .map(str::to_string),
+    );
     bases
         .iter()
         .map(|b| format!("{}/{sub}/{SHELL_EXT_ID}/schemas", b.trim_end_matches('/')))
@@ -1923,7 +2031,12 @@ pub enum HostMode {
 
 impl HostMode {
     /// All modes — for the host's help and the checks.
-    pub const ALL: [HostMode; 4] = [HostMode::Video, HostMode::Web, HostMode::Swf, HostMode::Waywallen];
+    pub const ALL: [HostMode; 4] = [
+        HostMode::Video,
+        HostMode::Web,
+        HostMode::Swf,
+        HostMode::Waywallen,
+    ];
 
     /// The mode when the [`HOST_MODE_FLAG`] switch is not in the line — video.
     ///
@@ -1995,21 +2108,39 @@ pub mod host_exit {
 /// display comes from `WAYLAND_DISPLAY`, otherwise `DISPLAY` (two sessions of
 /// one person have their own hosts). `None` — there is no session directory,
 /// nowhere to put the lock.
-pub fn host_session_lock_path(runtime_dir: &str, wayland_display: &str, display: &str) -> Option<String> {
+pub fn host_session_lock_path(
+    runtime_dir: &str,
+    wayland_display: &str,
+    display: &str,
+) -> Option<String> {
     let dir = runtime_dir.trim().trim_end_matches('/');
     if dir.is_empty() {
         return None;
     }
-    let raw = if !wayland_display.trim().is_empty() { wayland_display.trim() } else { display.trim() };
+    let raw = if !wayland_display.trim().is_empty() {
+        wayland_display.trim()
+    } else {
+        display.trim()
+    };
     // The display can be a socket path or `:0` — only safe characters go into the file name.
     let name: String = raw
         .rsplit('/')
         .next()
         .unwrap_or_default()
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '.' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
-    let name = if name.is_empty() { "nodisplay".to_string() } else { name };
+    let name = if name.is_empty() {
+        "nodisplay".to_string()
+    } else {
+        name
+    };
     Some(format!("{dir}/{WALLPAPER_HOST_BINARY}-{name}.lock"))
 }
 
@@ -2021,9 +2152,13 @@ pub fn host_takes_session_lock(mode: HostMode, args: &[String]) -> bool {
     if mode == HostMode::Waywallen {
         return false;
     }
-    !args
-        .iter()
-        .any(|a| a == "-w" || a == "--windowed" || a == "--preview" || a == "--selftest" || a.starts_with("--selftest="))
+    !args.iter().any(|a| {
+        a == "-w"
+            || a == "--windowed"
+            || a == "--preview"
+            || a == "--selftest"
+            || a.starts_with("--selftest=")
+    })
 }
 
 /// Is the process command line (`/proc/<pid>/cmdline`, NULs between words)
@@ -2071,7 +2206,10 @@ pub struct ShellExtRetire {
 /// String value from a `gsettings get` answer (`'…'`); empty — empty.
 fn gsettings_str_value(out: &str) -> String {
     let t = out.trim();
-    let t = t.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')).unwrap_or(t);
+    let t = t
+        .strip_prefix('\'')
+        .and_then(|s| s.strip_suffix('\''))
+        .unwrap_or(t);
     t.to_string()
 }
 
@@ -2082,7 +2220,12 @@ pub fn shell_ext_disable_argv(de: &str, list_out: &str) -> Option<Vec<String>> {
     if !matches!(de, "cinnamon" | "cinnamon-mint") {
         return None;
     }
-    let list: Vec<String> = list_out.split('\'').skip(1).step_by(2).map(str::to_string).collect();
+    let list: Vec<String> = list_out
+        .split('\'')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_string)
+        .collect();
     if !list.iter().any(|u| u == SHELL_EXT_ID) {
         return None;
     }
@@ -2115,13 +2258,26 @@ pub fn shell_ext_retire_plan(
         return ShellExtRetire::default();
     };
     let effect_off = effect_out.is_some_and(|o| gsettings_str_value(o).is_empty());
-    let disable_argv = if effect_off { enabled_out.and_then(|o| shell_ext_disable_argv(de, o)) } else { None };
+    let disable_argv = if effect_off {
+        enabled_out.and_then(|o| shell_ext_disable_argv(de, o))
+    } else {
+        None
+    };
     let mut clear_argvs = Vec::new();
     if source_out.is_some_and(|o| !gsettings_str_value(o).is_empty()) {
         clear_argvs.push(argv(&["gsettings", "set", schema, "source", ""]));
-        clear_argvs.push(argv(&["gsettings", "set", schema, SHELL_EXT_DAEMON_KEY, "[]"]));
+        clear_argvs.push(argv(&[
+            "gsettings",
+            "set",
+            schema,
+            SHELL_EXT_DAEMON_KEY,
+            "[]",
+        ]));
     }
-    ShellExtRetire { disable_argv, clear_argvs }
+    ShellExtRetire {
+        disable_argv,
+        clear_argvs,
+    }
 }
 
 #[cfg(test)]
@@ -2156,22 +2312,47 @@ mod host_session_tests {
 
     #[test]
     fn lock_only_for_desktop_show() {
-        assert!(host_takes_session_lock(HostMode::Video, &s(&["/v.mp4", "--no-audio"])));
+        assert!(host_takes_session_lock(
+            HostMode::Video,
+            &s(&["/v.mp4", "--no-audio"])
+        ));
         assert!(host_takes_session_lock(HostMode::Web, &s(&["https://x"])));
         assert!(host_takes_session_lock(HostMode::Swf, &s(&["/a.swf"])));
-        assert!(!host_takes_session_lock(HostMode::Waywallen, &s(&[])), "вывод сцен — другая роль");
-        assert!(!host_takes_session_lock(HostMode::Video, &s(&["/v.mp4", "--windowed"])));
-        assert!(!host_takes_session_lock(HostMode::Video, &s(&["/v.mp4", "-w"])));
-        assert!(!host_takes_session_lock(HostMode::Web, &s(&["/i.html", "--selftest"])));
-        assert!(!host_takes_session_lock(HostMode::Video, &s(&["/v.mp4", "--selftest=500"])));
-        assert!(!host_takes_session_lock(HostMode::Web, &s(&["--preview", "/i.html"])), "a preview must not stop the wallpaper");
+        assert!(
+            !host_takes_session_lock(HostMode::Waywallen, &s(&[])),
+            "вывод сцен — другая роль"
+        );
+        assert!(!host_takes_session_lock(
+            HostMode::Video,
+            &s(&["/v.mp4", "--windowed"])
+        ));
+        assert!(!host_takes_session_lock(
+            HostMode::Video,
+            &s(&["/v.mp4", "-w"])
+        ));
+        assert!(!host_takes_session_lock(
+            HostMode::Web,
+            &s(&["/i.html", "--selftest"])
+        ));
+        assert!(!host_takes_session_lock(
+            HostMode::Video,
+            &s(&["/v.mp4", "--selftest=500"])
+        ));
+        assert!(
+            !host_takes_session_lock(HostMode::Web, &s(&["--preview", "/i.html"])),
+            "a preview must not stop the wallpaper"
+        );
     }
 
     #[test]
     fn signal_only_our_host() {
-        assert!(is_wallpaper_host_cmdline(b"/bin/rexon-wallpaper-host\0--mode\0video\0/v.mp4\0"));
+        assert!(is_wallpaper_host_cmdline(
+            b"/bin/rexon-wallpaper-host\0--mode\0video\0/v.mp4\0"
+        ));
         assert!(is_wallpaper_host_cmdline(b"rexon-wallpaper-host\0"));
-        assert!(!is_wallpaper_host_cmdline(b"/usr/bin/cinnamon\0--replace\0"));
+        assert!(!is_wallpaper_host_cmdline(
+            b"/usr/bin/cinnamon\0--replace\0"
+        ));
         assert!(!is_wallpaper_host_cmdline(b"/x/rexon-wallpaper-host-old\0"));
         assert!(!is_wallpaper_host_cmdline(b""));
         assert_eq!(parse_host_lock_pid("339145\n"), Some(339145));
@@ -2182,7 +2363,10 @@ mod host_session_tests {
     #[test]
     fn stream_refused_only_on_cinnamon_layer_shell() {
         assert!(stream_host_refused(true, true));
-        assert!(!stream_host_refused(true, false), "GNOME и старый Cinnamon — показ кадрами");
+        assert!(
+            !stream_host_refused(true, false),
+            "GNOME и старый Cinnamon — показ кадрами"
+        );
         assert!(!stream_host_refused(false, true), "наш хост слоем стола");
     }
 
@@ -2197,7 +2381,13 @@ mod host_session_tests {
         );
         assert_eq!(
             plan.disable_argv.unwrap(),
-            s(&["gsettings", "set", "org.cinnamon", "enabled-extensions", "[\"a@x\",\"b@y\"]"])
+            s(&[
+                "gsettings",
+                "set",
+                "org.cinnamon",
+                "enabled-extensions",
+                "[\"a@x\",\"b@y\"]"
+            ])
         );
         assert_eq!(
             plan.clear_argvs,
@@ -2216,9 +2406,18 @@ mod host_session_tests {
             Some("'/home/u/.config/rexon/screen-effects/shell-a.glsl'\n"),
             Some("['rexon-wallpaper@rexon.app']\n"),
         );
-        assert_eq!(plan, ShellExtRetire::default(), "эффект идёт — расширение нужно; ключи уже пусты");
+        assert_eq!(
+            plan,
+            ShellExtRetire::default(),
+            "эффект идёт — расширение нужно; ключи уже пусты"
+        );
         // Asking about the effect failed — do not disable blindly.
-        let plan = shell_ext_retire_plan("cinnamon", None, None, Some("['rexon-wallpaper@rexon.app']"));
+        let plan = shell_ext_retire_plan(
+            "cinnamon",
+            None,
+            None,
+            Some("['rexon-wallpaper@rexon.app']"),
+        );
         assert_eq!(plan.disable_argv, None);
         // Already disabled — leave the list alone.
         let plan = shell_ext_retire_plan("cinnamon", Some("''"), Some("''"), Some("['a@x']"));
@@ -2226,8 +2425,19 @@ mod host_session_tests {
         let plan = shell_ext_retire_plan("cinnamon", Some("''"), Some("''"), Some("@as []"));
         assert_eq!(plan.disable_argv, None);
         // Not Cinnamon — nothing.
-        assert_eq!(shell_ext_retire_plan("gnome", Some("'/x'"), Some("''"), Some("['rexon-wallpaper@rexon.app']")), ShellExtRetire::default());
-        assert_eq!(shell_ext_retire_plan("kde", Some("'/x'"), Some("''"), None), ShellExtRetire::default());
+        assert_eq!(
+            shell_ext_retire_plan(
+                "gnome",
+                Some("'/x'"),
+                Some("''"),
+                Some("['rexon-wallpaper@rexon.app']")
+            ),
+            ShellExtRetire::default()
+        );
+        assert_eq!(
+            shell_ext_retire_plan("kde", Some("'/x'"), Some("''"), None),
+            ShellExtRetire::default()
+        );
     }
 }
 
@@ -2239,9 +2449,11 @@ mod host_session_tests {
 /// #13). An empty screen with a green «wallpaper applied» report is exactly
 /// the class of breakage that has already been fixed in the project.
 pub fn video_host_missing_message() -> String {
-    tr("There's nothing to show live wallpapers with: the rexon-wallpaper-host \
+    tr(
+        "There's nothing to show live wallpapers with: the rexon-wallpaper-host \
         program wasn't found. It's installed together with Rexon — reinstall Rexon. \
-        If you work from the source tree, build it: cargo build --release -p rexon-gui.")
+        If you work from the source tree, build it: cargo build --release -p rexon-gui.",
+    )
 }
 
 /// Where to look for the built wallpaper host — in decreasing freshness: the
@@ -2522,8 +2734,11 @@ pub fn youtube_plan(
 
 /// No yt-dlp — without it a YouTube video cannot be downloaded.
 pub fn youtube_no_ytdlp_message(hint: &str) -> String {
-    // TRANSLATORS: %1 is a hint on how to install yt-dlp.
-    trf("The yt-dlp program wasn't found; YouTube videos can't be downloaded without it. %1", &[&hint])
+    trf(
+        // TRANSLATORS: %1 is a hint on how to install yt-dlp.
+        "The yt-dlp program wasn't found; YouTube videos can't be downloaded without it. %1",
+        &[&hint],
+    )
 }
 
 /// The link is not from a supported site.
@@ -2575,9 +2790,11 @@ pub fn is_url(path: &str) -> bool {
 /// an exit code instead of an answer (rule #13). There is no Python fallback:
 /// the `rexon.web_wallpaper` module was removed from the tree on 30.07.2026.
 pub fn web_host_missing() -> String {
-    tr("There's nothing to show web wallpapers with: the `rexon-wallpaper-host` \
+    tr(
+        "There's nothing to show web wallpapers with: the `rexon-wallpaper-host` \
         program wasn't found next to Rexon or in PATH. It's built together with Rexon — \
-        reinstall the program or build it again.")
+        reinstall the program or build it again.",
+    )
 }
 
 /// Web wallpaper plan: first our own QtWebEngine host, on X11 also surf.
@@ -2659,8 +2876,11 @@ pub fn web_plan(
         } else {
             hints.webkit.clone()
         };
-        // TRANSLATORS: %1 is a hint on which package to install.
-        steps.push(fail(trf("Web wallpapers need the WebKitGTK engine %1", &[&hint])));
+        steps.push(fail(trf(
+            // TRANSLATORS: %1 is a hint on which package to install.
+            "Web wallpapers need the WebKitGTK engine %1",
+            &[&hint],
+        )));
     }
     steps
 }
@@ -2687,8 +2907,10 @@ pub fn web_missing_message(path: &str) -> String {
 /// allowed: waywallen applies wallpapers by the identifier of its library
 /// (`apply_by_id`), an arbitrary path cannot be passed to it.
 pub fn scene_unsupported() -> String {
-    tr("Scene wallpapers are no longer supported. Scenes from the Wallpaper Engine \
-        Workshop open in the “Wallpaper Engine” tab")
+    tr(
+        "Scene wallpapers are no longer supported. Scenes from the Wallpaper Engine \
+        Workshop open in the “Wallpaper Engine” tab",
+    )
 }
 
 // ── Flash (SWF) ────────────────────────────────────────────────────────────
@@ -2747,8 +2969,15 @@ pub fn swf_native_plan(ruffle: &str, swf_abs: &str) -> Vec<Step> {
 pub fn xprop_desktop_argvs(wid: &str) -> Vec<Vec<String>> {
     vec![
         argv(&[
-            "xprop", "-id", wid, "-f", "_NET_WM_WINDOW_TYPE", "32a", "-set",
-            "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_DESKTOP",
+            "xprop",
+            "-id",
+            wid,
+            "-f",
+            "_NET_WM_WINDOW_TYPE",
+            "32a",
+            "-set",
+            "_NET_WM_WINDOW_TYPE",
+            "_NET_WM_WINDOW_TYPE_DESKTOP",
         ]),
         argv(&[
             "xprop",
@@ -3138,7 +3367,10 @@ pub fn extract_frame_argv(path: &str, output: &str, timestamp: f64) -> Vec<Strin
 pub fn blur_cache_output_path(cache_home: &str, source: &str) -> String {
     let name = source.rsplit('/').next().unwrap_or(source);
     let (stem, _) = split_ext(name);
-    format!("{}/rexon/blur/{stem}_blur.jpg", cache_home.trim_end_matches('/'))
+    format!(
+        "{}/rexon/blur/{stem}_blur.jpg",
+        cache_home.trim_end_matches('/')
+    )
 }
 
 /// Blur a picture and write a JPEG — port of `_blur_image` without Pillow.
@@ -3161,9 +3393,11 @@ pub fn blur_image_file(source: &str, output: &str, radius: i64) -> Result<(), St
     };
     let blurred = img.blur(radius.max(1) as f32).to_rgb8();
     if let Some(dir) = std::path::Path::new(output).parent() {
-        std::fs::create_dir_all(dir).map_err(|e| trf("couldn't create the cache folder: %1", &[&e]))?;
+        std::fs::create_dir_all(dir)
+            .map_err(|e| trf("couldn't create the cache folder: %1", &[&e]))?;
     }
-    let file = std::fs::File::create(output).map_err(|e| trf("couldn't create %1: %2", &[&output, &e]))?;
+    let file =
+        std::fs::File::create(output).map_err(|e| trf("couldn't create %1: %2", &[&output, &e]))?;
     let mut writer = std::io::BufWriter::new(file);
     let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(
         &mut writer,
@@ -3236,8 +3470,17 @@ pub fn faststart_key(abs_path: &str, size: u64, mtime: i64) -> String {
 /// without re-encoding).
 pub fn faststart_argv(path: &str, out: &str) -> Vec<String> {
     argv(&[
-        "ffmpeg", "-v", "error", "-y", "-i", path, "-c", "copy", "-movflags",
-        "+faststart", out,
+        "ffmpeg",
+        "-v",
+        "error",
+        "-y",
+        "-i",
+        path,
+        "-c",
+        "copy",
+        "-movflags",
+        "+faststart",
+        out,
     ])
 }
 
@@ -3249,12 +3492,24 @@ pub const FASTSTART_TIMEOUT_SEC: u64 = 180;
 /// Binaries the engine reports on in `check_dependencies`.
 /// `vlc` is `cvlc` OR `vlc`, `pillow` is counted by Python.
 pub const DEP_TOOLS: &[&str] = &[
-    "mpv", "mpvpaper", "xwinwrap", "swww", "hyprpaper", "surf", "feh",
-    "fc-cache", "yt-dlp", "ffmpeg",
+    "mpv",
+    "mpvpaper",
+    "xwinwrap",
+    "swww",
+    "hyprpaper",
+    "surf",
+    "feh",
+    "fc-cache",
+    "yt-dlp",
+    "ffmpeg",
 ];
 
 /// What is missing for the format. `deps` — the answer of `check_dependencies`.
-pub fn missing_for_format(fmt: &str, session_type: &str, deps: &dyn Fn(&str) -> bool) -> Vec<String> {
+pub fn missing_for_format(
+    fmt: &str,
+    session_type: &str,
+    deps: &dyn Fn(&str) -> bool,
+) -> Vec<String> {
     let mut missing = Vec::new();
     match fmt {
         "video" => {
@@ -3310,8 +3565,8 @@ pub fn missing_for_format(fmt: &str, session_type: &str, deps: &dyn Fn(&str) -> 
 
 /// Extensions the engine takes as video.
 pub const VALID_VIDEO_EXTS: &[&str] = &[
-    ".avi", ".bik", ".bk2", ".flv", ".gif", ".m4v", ".mkv", ".mov", ".mp4",
-    ".mpeg", ".mpg", ".webm", ".wmv",
+    ".avi", ".bik", ".bk2", ".flv", ".gif", ".m4v", ".mkv", ".mov", ".mp4", ".mpeg", ".mpg",
+    ".webm", ".wmv",
 ];
 
 /// Checking a video file. `exists` and `size_bytes` are the shim's observations.
@@ -3319,12 +3574,7 @@ pub const VALID_VIDEO_EXTS: &[&str] = &[
 /// (`max_file_size_mb`).
 pub const MAX_VIDEO_FILE_MB: i64 = 1024;
 
-pub fn validate_video(
-    path: &str,
-    exists: bool,
-    size_bytes: u64,
-    max_mb: i64,
-) -> (bool, String) {
+pub fn validate_video(path: &str, exists: bool, size_bytes: u64, max_mb: i64) -> (bool, String) {
     if !exists {
         return (false, tr("File not found"));
     }
@@ -3337,8 +3587,14 @@ pub fn validate_video(
     if size_mb > max_mb as f64 {
         return (
             false,
-            // TRANSLATORS: %1 is the file size, %2 the limit, both in megabytes.
-            trf("The file is too large: %1 MB (max. %2 MB)", &[&crate::i18n::format_decimal(size_mb, 1), &crate::i18n::format_decimal(max_mb as f64, 0)]),
+            trf(
+                // TRANSLATORS: %1 is the file size, %2 the limit, both in megabytes.
+                "The file is too large: %1 MB (max. %2 MB)",
+                &[
+                    &crate::i18n::format_decimal(size_mb, 1),
+                    &crate::i18n::format_decimal(max_mb as f64, 0),
+                ],
+            ),
         );
     }
     (true, "OK".to_string())
@@ -3521,9 +3777,11 @@ pub fn parse_gpu(lspci: &str) -> Gpu {
     }
     let wayland_risk = vendor == "nvidia" && driver == "nvidia";
     let warning = if wayland_risk {
-        tr("NVIDIA with the proprietary driver on Wayland: hardware acceleration may not \
+        tr(
+            "NVIDIA with the proprietary driver on Wayland: hardware acceleration may not \
             work. Suggestions: use the VLC backend, or add __NV_PRIME_RENDER_OFFLOAD=1 \
-            to the environment.")
+            to the environment.",
+        )
     } else {
         String::new()
     };
@@ -3634,12 +3892,7 @@ pub fn fullscreen_backend(de: &str, session_type: &str) -> &'static str {
 
 /// Geometry of the active window on X11.
 pub fn xdotool_geometry_argv() -> Vec<String> {
-    argv(&[
-        "xdotool",
-        "getactivewindow",
-        "getwindowgeometry",
-        "--shell",
-    ])
+    argv(&["xdotool", "getactivewindow", "getwindowgeometry", "--shell"])
 }
 
 /// The active window on KDE Wayland (without kdotool there is nothing to detect with).
@@ -3678,10 +3931,8 @@ pub fn gdbus_fullscreen_argv() -> Vec<String> {
 /// run — they paused because of themselves. The desktop is the background,
 /// not a window over the background; a panel and a dock are a strip at the
 /// edge, all the more no reason to turn off the wallpaper.
-pub const WALLPAPER_SAFE_WINDOW_TYPES: &[&str] = &[
-    "_NET_WM_WINDOW_TYPE_DESKTOP",
-    "_NET_WM_WINDOW_TYPE_DOCK",
-];
+pub const WALLPAPER_SAFE_WINDOW_TYPES: &[&str] =
+    &["_NET_WM_WINDOW_TYPE_DESKTOP", "_NET_WM_WINDOW_TYPE_DOCK"];
 
 /// `NET::WindowType` in the KWin answer: 1 — desktop, 2 — panel/dock.
 /// The same idea as [`WALLPAPER_SAFE_WINDOW_TYPES`], in the language of Wayland KWin.
@@ -3769,8 +4020,7 @@ pub fn parse_xdotool_fullscreen(stdout: &str, screen: &str) -> bool {
 /// The former code asked `org.kde.kwin.Scripting.evaluateScript` — KWin 6 has
 /// no such method at all, so pausing the wallpaper on a full-screen window
 /// NEVER worked.
-pub const KWIN_WINDOW_INFO: &[&str] =
-    &["org.kde.KWin", "/KWin", "org.kde.KWin.getWindowInfo"];
+pub const KWIN_WINDOW_INFO: &[&str] = &["org.kde.KWin", "/KWin", "org.kde.KWin.getWindowInfo"];
 
 /// Parsing GNOME Shell's answer to `Eval` — "is there a full-screen window".
 pub fn parse_gdbus_fullscreen(stdout: &str) -> bool {
@@ -3955,7 +4205,10 @@ pub fn install_deps_argv(
 
 /// The package manager is not recognized — we say what to install by hand.
 pub fn install_deps_unknown_message(missing: &[String]) -> String {
-    trf("Unknown package manager. Install manually: %1", &[&missing.join(", ")])
+    trf(
+        "Unknown package manager. Install manually: %1",
+        &[&missing.join(", ")],
+    )
 }
 
 /// The package name from the "what is missing" string: strip the «(AUR)»,
@@ -4067,7 +4320,11 @@ pub fn library_items_from_manifest(
                     pack_name.clone()
                 }
             }),
-            preview: if own_picture { path.clone() } else { preview.clone() },
+            preview: if own_picture {
+                path.clone()
+            } else {
+                preview.clone()
+            },
             path,
             format,
         });
@@ -4078,7 +4335,10 @@ pub fn library_items_from_manifest(
         let mut files = data_listing(&data_dir);
         files.sort();
         for file in files {
-            let ext = file.rfind('.').map(|i| file[i..].to_lowercase()).unwrap_or_default();
+            let ext = file
+                .rfind('.')
+                .map(|i| file[i..].to_lowercase())
+                .unwrap_or_default();
             if !exts.iter().any(|e| *e == ext) {
                 continue;
             }
@@ -4134,7 +4394,9 @@ pub fn list_installed_wallpapers(ext_dir: &str) -> Vec<LibraryItem> {
         let Ok(manifest) = serde_json::from_str::<serde_json::Value>(&raw) else {
             continue;
         };
-        out.extend(library_items_from_manifest(&dir, &name, &manifest, &exists, &listing));
+        out.extend(library_items_from_manifest(
+            &dir, &name, &manifest, &exists, &listing,
+        ));
     }
     out
 }
@@ -4236,9 +4498,23 @@ mod tests {
     #[test]
     fn success_texts_carry_no_path_labels() {
         let des = [
-            "kde", "gnome", "cinnamon", "cinnamon-mint", "mate", "budgie", "pantheon", "unity",
-            "xfce", "lxqt", "sway",
-            "niri", "river", "wayfire", "labwc", "hyprland", "generic",
+            "kde",
+            "gnome",
+            "cinnamon",
+            "cinnamon-mint",
+            "mate",
+            "budgie",
+            "pantheon",
+            "unity",
+            "xfce",
+            "lxqt",
+            "sway",
+            "niri",
+            "river",
+            "wayfire",
+            "labwc",
+            "hyprland",
+            "generic",
         ];
         let tool_sets = [
             t(&[]),
@@ -4256,9 +4532,23 @@ mod tests {
         }
         steps.extend(swf_native_plan("/usr/bin/ruffle", "/tmp/a.swf"));
         let labels = [
-            "generic", "KDE D-Bus", "KDE Plasma", "Xfce", "swww", "hyprpaper", "swaybg",
-            "wbg", "feh", "pcmanfm", "mpvpaper", "xwinwrap", "QtWebEngine", "surf", "Ruffle",
-            "PID", "(",
+            "generic",
+            "KDE D-Bus",
+            "KDE Plasma",
+            "Xfce",
+            "swww",
+            "hyprpaper",
+            "swaybg",
+            "wbg",
+            "feh",
+            "pcmanfm",
+            "mpvpaper",
+            "xwinwrap",
+            "QtWebEngine",
+            "surf",
+            "Ruffle",
+            "PID",
+            "(",
         ];
         let mut checked = 0;
         for step in steps.iter().filter(|s| !s.ok_message.is_empty()) {
@@ -4306,7 +4596,10 @@ mod tests {
     fn blur_copy_goes_to_the_cache() {
         let out = blur_cache_output_path("/home/u/.cache/", "/usr/share/backgrounds/закат.png");
         assert_eq!(out, "/home/u/.cache/rexon/blur/закат_blur.jpg");
-        assert!(!clean_image_candidate_ok(&out, true), "размытая копия сошла за обои");
+        assert!(
+            !clean_image_candidate_ok(&out, true),
+            "размытая копия сошла за обои"
+        );
     }
 
     /// A real blur: a PNG above the limit is shrunk and written as JPEG.
@@ -4371,7 +4664,10 @@ mod tests {
         });
         let got = library_items_from_manifest("/x/shop", "shop", &shop, &root_only, &listing);
         assert_eq!(got.len(), 1, "{got:?}");
-        assert_eq!((got[0].name.as_str(), got[0].path.as_str()), ("Магазин", "/x/shop/картинка.jpg"));
+        assert_eq!(
+            (got[0].name.as_str(), got[0].path.as_str()),
+            ("Магазин", "/x/shop/картинка.jpg")
+        );
         assert_eq!(got[0].preview, "/x/shop/preview.png");
         let win = serde_json::json!({
             "type": "wallpaper-pack", "name": "Windows",
@@ -4388,7 +4684,11 @@ mod tests {
         let bare = serde_json::json!({"type": "wallpaper-pack"});
         let files = library_items_from_manifest("/x/p2", "p2", &bare, &exists, &listing);
         let names: Vec<&str> = files.iter().map(|i| i.name.as_str()).collect();
-        assert_eq!(names, ["a.jpg", "b.png"], "файлы data/ не по порядку или лишние");
+        assert_eq!(
+            names,
+            ["a.jpg", "b.png"],
+            "файлы data/ не по порядку или лишние"
+        );
         assert!(files.iter().all(|i| i.id == "p2" && i.format == "static"));
 
         let other = serde_json::json!({"type": "theme", "wallpapers": [{"file": "a.png"}]});
@@ -4402,8 +4702,14 @@ mod tests {
         let root = std::env::temp_dir().join(format!("rexon-lib-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for (pack, manifest) in [
-            ("b-pack", r#"{"type":"wallpaper-pack","wallpapers":[{"file":"b.png"}]}"#),
-            ("a-pack", r#"{"type":"wallpaper-pack","wallpapers":[{"file":"a.png"}]}"#),
+            (
+                "b-pack",
+                r#"{"type":"wallpaper-pack","wallpapers":[{"file":"b.png"}]}"#,
+            ),
+            (
+                "a-pack",
+                r#"{"type":"wallpaper-pack","wallpapers":[{"file":"a.png"}]}"#,
+            ),
             ("broken", "{ это не json"),
         ] {
             let data = root.join(pack).join("data");
@@ -4439,8 +4745,7 @@ Image=/home/u/.local/share/wallpapers/Пачка/contents/images/1920x1080.png
             kde_wallpaper_images(conf),
             vec![
                 "/usr/share/wallpapers/Next/".to_string(),
-                "/home/u/.local/share/wallpapers/Пачка/contents/images/1920x1080.png"
-                    .to_string(),
+                "/home/u/.local/share/wallpapers/Пачка/contents/images/1920x1080.png".to_string(),
             ]
         );
         assert!(kde_wallpaper_images("").is_empty());
@@ -4516,12 +4821,21 @@ Image=/home/u/.local/share/wallpapers/Пачка/contents/images/1920x1080.png
             xfce_last_image_prop(list).as_deref(),
             Some("/backdrop/screen0/monitorHDMI-1/workspace0/last-image")
         );
-        assert_eq!(xfce_last_image_prop("/backdrop/single-workspace-mode\n"), None);
-        assert_eq!(gsettings_dark_key("gnome"), Some(("org.gnome.desktop.background", "picture-uri-dark")));
+        assert_eq!(
+            xfce_last_image_prop("/backdrop/single-workspace-mode\n"),
+            None
+        );
+        assert_eq!(
+            gsettings_dark_key("gnome"),
+            Some(("org.gnome.desktop.background", "picture-uri-dark"))
+        );
         assert_eq!(gsettings_dark_key("mate"), None);
         assert!(prefers_dark("'prefer-dark'\n"));
         assert!(!prefers_dark("'default'"));
-        assert_eq!(gsettings_path_value("'file:///usr/share/a b.jpg'\n"), "/usr/share/a b.jpg");
+        assert_eq!(
+            gsettings_path_value("'file:///usr/share/a b.jpg'\n"),
+            "/usr/share/a b.jpg"
+        );
     }
 
     /// The restore after stopping a live wallpaper takes the DESKTOP picture: the
@@ -4582,17 +4896,29 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         assert_eq!(plan.len(), 1);
         assert_eq!(
             plan[0].argv,
-            t(&["gsettings", "set", "org.gnome.desktop.background", "picture-uri", "file:///tmp/a.png"])
+            t(&[
+                "gsettings",
+                "set",
+                "org.gnome.desktop.background",
+                "picture-uri",
+                "file:///tmp/a.png"
+            ])
         );
         assert_eq!(
             plan[0].post,
             vec![t(&[
-                "gsettings", "set", "org.gnome.desktop.background", "picture-uri-dark",
+                "gsettings",
+                "set",
+                "org.gnome.desktop.background",
+                "picture-uri-dark",
                 "file:///tmp/a.png",
             ])]
         );
         assert!(RESTORE_DES.contains(&"pantheon"));
-        assert_eq!(restore_static_plan("pantheon", "/tmp/a.png", &[], "").len(), 1);
+        assert_eq!(
+            restore_static_plan("pantheon", "/tmp/a.png", &[], "").len(),
+            1
+        );
     }
 
     /// ⭐ The wallpaper engine recognizes the environment with THE SAME answer as
@@ -4651,7 +4977,10 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
             assert_eq!(shell_ext_de_label(b), "Cinnamon");
             assert!(needs_shell_extension(b, "wayland"));
             for visible in [true, false] {
-                assert_eq!(desktop_icons_argvs(a, visible), desktop_icons_argvs(b, visible));
+                assert_eq!(
+                    desktop_icons_argvs(a, visible),
+                    desktop_icons_argvs(b, visible)
+                );
                 assert!(!desktop_icons_argvs(b, visible).is_empty());
             }
             let t = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
@@ -4698,15 +5027,32 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         let plan = static_plan("sway", "wayland", "/w/it's a.png", &tools, "");
         assert_eq!(plan[0].kind, step_kind::RUN);
         assert_eq!(plan[0].backend, "sway");
-        assert_eq!(plan[0].argv, argv(&["swaymsg", "output", "*", "bg", "\"'/w/it'\\''s a.png'\"", "fill"]));
+        assert_eq!(
+            plan[0].argv,
+            argv(&[
+                "swaymsg",
+                "output",
+                "*",
+                "bg",
+                "\"'/w/it'\\''s a.png'\"",
+                "fill"
+            ])
+        );
         assert!(plan[0].drops_holder);
         assert_eq!(plan[1].backend, "swaybg");
         // sway cannot carry a double quote and a double space — straight to swaybg.
         for bad in ["/w/a\"b.png", "/w/a  b.png", "/w/a\\b.png", "/w/$mod.png"] {
-            assert_eq!(static_plan("sway", "wayland", bad, &tools, "")[0].backend, "swaybg", "{bad}");
+            assert_eq!(
+                static_plan("sway", "wayland", bad, &tools, "")[0].backend,
+                "swaybg",
+                "{bad}"
+            );
         }
         // Only sway: niri has no background command of its own.
-        assert_eq!(static_plan("niri", "wayland", "/w.png", &tools, "")[0].backend, "swaybg");
+        assert_eq!(
+            static_plan("niri", "wayland", "/w.png", &tools, "")[0].backend,
+            "swaybg"
+        );
         assert!(PLAN_TOOLS.contains(&"swaymsg"));
     }
 
@@ -4769,10 +5115,20 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     #[test]
     fn ini_value_reads_qsettings_forms() {
         let t = "[General]\nWallpaper=/x.png\n[Desktop]\nWallpaperMode=fit\nWallpaper = \"/home/u/a b.png\"\n";
-        assert_eq!(ini_value(t, "Desktop", "Wallpaper").as_deref(), Some("/home/u/a b.png"));
-        assert_eq!(ini_value(t, "General", "Wallpaper").as_deref(), Some("/x.png"));
+        assert_eq!(
+            ini_value(t, "Desktop", "Wallpaper").as_deref(),
+            Some("/home/u/a b.png")
+        );
+        assert_eq!(
+            ini_value(t, "General", "Wallpaper").as_deref(),
+            Some("/x.png")
+        );
         assert_eq!(ini_value(t, "Desktop", "Nope"), None);
-        let c = IniCheck { file: String::new(), section: "Desktop".into(), key: "Wallpaper".into() };
+        let c = IniCheck {
+            file: String::new(),
+            section: "Desktop".into(),
+            key: "Wallpaper".into(),
+        };
         assert!(ini_check_passes(Some(t), &c, "/home/u/a b.png"));
         assert!(!ini_check_passes(Some(t), &c, "/x.png"));
         assert!(!ini_check_passes(None, &c, "/x.png"));
@@ -4786,7 +5142,11 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         assert_eq!(with_fm[0].backend, "pcmanfm-qt");
         assert!(with_fm[0].ok_on_none);
         assert_eq!(
-            with_fm[0].verify_ini.as_ref().map(|c| (c.file.as_str(), c.section.as_str(), c.key.as_str())),
+            with_fm[0].verify_ini.as_ref().map(|c| (
+                c.file.as_str(),
+                c.section.as_str(),
+                c.key.as_str()
+            )),
             Some((PCMANFM_QT_LXQT_SETTINGS, "Desktop", "Wallpaper"))
         );
         assert_eq!(with_fm[1].backend, "feh");
@@ -4813,7 +5173,10 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         let plan = video_native_plan(host, "/v.mp4", true);
         assert_eq!(plan[0].argv, vec![host, "--mode", "video", "/v.mp4"]);
         let mute = video_native_plan(host, "/v.mp4", false);
-        assert_eq!(mute[0].argv, vec![host, "--mode", "video", "/v.mp4", "--no-audio"]);
+        assert_eq!(
+            mute[0].argv,
+            vec![host, "--mode", "video", "/v.mp4", "--no-audio"]
+        );
         // No plan has the right to call Python: there is no fallback host, and
         // nothing left to silently replace the binary with an interpreter.
         for step in plan.iter().chain(mute.iter()) {
@@ -4844,8 +5207,7 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     fn shell_ext_gets_same_host_command_as_own_window() {
         let host = "/opt/rexon/bin/rexon-wallpaper-host";
         for de in ["gnome", "cinnamon"] {
-            let plan = shell_ext_plan(de, "/v.mp4", host, true)
-                .expect("схема расширения известна");
+            let plan = shell_ext_plan(de, "/v.mp4", host, true).expect("схема расширения известна");
             let native = video_native_plan(host, "/v.mp4", true);
             assert_eq!(
                 plan.daemon_argv.last().unwrap(),
@@ -4859,8 +5221,8 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
             // the extension has nothing to launch the daemon with.
             assert!(!plan.daemon_failed_message.is_empty());
         }
-        let mute = shell_ext_plan("gnome", "/v.mp4", host, false)
-            .expect("схема расширения известна");
+        let mute =
+            shell_ext_plan("gnome", "/v.mp4", host, false).expect("схема расширения известна");
         assert!(mute.daemon_argv.last().unwrap().contains("--no-audio"));
         // Environments with their own window do not need the extension.
         assert!(shell_ext_plan("kde", "/v.mp4", host, true).is_none());
@@ -4874,13 +5236,19 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         let native = swf_host_plan(host, "/обои/ролик.swf");
         assert_eq!(native.len(), 1);
         assert_eq!(native[0].kind, step_kind::SPAWN_SESSION);
-        assert_eq!(native[0].argv, vec![host, "--mode", "swf", "/обои/ролик.swf"]);
+        assert_eq!(
+            native[0].argv,
+            vec![host, "--mode", "swf", "/обои/ролик.swf"]
+        );
         assert_eq!(native[0].format, "swf");
         assert!(native[0].ok_message.contains("ролик.swf"));
         assert!(!native[0].argv.iter().any(|a| a.contains("ruffle")));
         for de in ["gnome", "cinnamon"] {
             let plan = swf_shell_ext_plan(de, "/обои/ролик.swf", host).expect("схема известна");
-            assert_eq!(plan.daemon_argv.last().unwrap(), &gvariant_string_array(&native[0].argv));
+            assert_eq!(
+                plan.daemon_argv.last().unwrap(),
+                &gvariant_string_array(&native[0].argv)
+            );
             assert_eq!(plan.engine_argv.last().unwrap(), "swf");
             assert!(plan.ok_message.contains("Flash"));
         }
@@ -4947,7 +5315,10 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         }
         // The other environments stay as they were.
         assert_eq!(youtube_effective_mode("kde", "wayland", "stream"), "stream");
-        assert_eq!(youtube_effective_mode("kde", "wayland", "download"), "download");
+        assert_eq!(
+            youtube_effective_mode("kde", "wayland", "download"),
+            "download"
+        );
         // An explicitly chosen "download" needs no explanation.
         assert!(youtube_mode_downgraded_note("gnome", "wayland", "download").is_empty());
     }
@@ -4982,16 +5353,32 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         let tools = t(&["mpvpaper", "mpv", "xwinwrap"]);
         for de in ["gnome", "cinnamon"] {
             let plan = youtube_plan(
-                de, "wayland", "https://youtu.be/x", true, 50, "1080p", &tools,
-                "{monitor}", "1920x1080", &Hints::default(),
+                de,
+                "wayland",
+                "https://youtu.be/x",
+                true,
+                50,
+                "1080p",
+                &tools,
+                "{monitor}",
+                "1920x1080",
+                &Hints::default(),
             );
             assert_eq!(plan[0].kind, step_kind::FAIL, "{de}");
             assert!(plan[0].err_message.contains("download"), "{de}");
         }
         // KDE-Wayland — the former path via mpvpaper.
         let kde = youtube_plan(
-            "kde", "wayland", "https://youtu.be/x", true, 50, "1080p", &tools,
-            "{monitor}", "1920x1080", &Hints::default(),
+            "kde",
+            "wayland",
+            "https://youtu.be/x",
+            true,
+            50,
+            "1080p",
+            &tools,
+            "{monitor}",
+            "1920x1080",
+            &Hints::default(),
         );
         assert_eq!(kde[0].backend, "mpvpaper");
     }
@@ -5007,7 +5394,12 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         let tools = t(&["swww", "mpvpaper", "mpv", "xwinwrap"]);
         for de in ["gnome", "cinnamon"] {
             let plan = animated_plan(
-                de, "wayland", "/w.gif", &tools, "{monitor}", "1920x1080",
+                de,
+                "wayland",
+                "/w.gif",
+                &tools,
+                "{monitor}",
+                "1920x1080",
                 &Hints::default(),
             );
             assert_eq!(plan.len(), 1, "{de}");
@@ -5017,10 +5409,18 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
             assert!(!plan.iter().any(|s| s.backend == "mpvpaper"), "{de}");
             // The shell name is a human one, not an identifier from a config.
             assert!(plan[0].err_message.contains(shell_ext_de_label(de)), "{de}");
-            assert!(!plan[0].err_message.contains(de), "{de}: сырой идентификатор");
+            assert!(
+                !plan[0].err_message.contains(de),
+                "{de}: сырой идентификатор"
+            );
             // X11 on the same environments manages with its own window — the path is unchanged.
             let x11 = animated_plan(
-                de, "x11", "/w.gif", &tools, "{monitor}", "1920x1080",
+                de,
+                "x11",
+                "/w.gif",
+                &tools,
+                "{monitor}",
+                "1920x1080",
                 &Hints::default(),
             );
             assert_eq!(x11[0].backend, "xwinwrap", "{de}");
@@ -5028,15 +5428,25 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         // Wayland WITH wlr-layer-shell (KWin and wlroots) — as it was: swww
         // first, mpvpaper next.
         let kde = animated_plan(
-            "kde", "wayland", "/w.gif", &tools, "{monitor}", "1920x1080",
+            "kde",
+            "wayland",
+            "/w.gif",
+            &tools,
+            "{monitor}",
+            "1920x1080",
             &Hints::default(),
         );
         assert_eq!(kde[0].backend, "swww");
         assert!(kde.iter().any(|s| s.backend == "mpvpaper"));
         // And without swww only mpvpaper remains.
         let only_mpv = animated_plan(
-            "hyprland", "wayland", "/w.gif", &t(&["mpvpaper"]), "{monitor}",
-            "1920x1080", &Hints::default(),
+            "hyprland",
+            "wayland",
+            "/w.gif",
+            &t(&["mpvpaper"]),
+            "{monitor}",
+            "1920x1080",
+            &Hints::default(),
         );
         assert_eq!(only_mpv[0].backend, "mpvpaper");
     }
@@ -5050,8 +5460,14 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     fn web_plan_never_calls_the_deleted_python_module() {
         for session in ["wayland", "x11"] {
             let plan = web_plan(
-                session, "/usr/bin/python3", "/w/index.html", "/w/index.html",
-                &t(&["surf", "xwinwrap"]), "1920x1080", &Hints::default(), None,
+                session,
+                "/usr/bin/python3",
+                "/w/index.html",
+                "/w/index.html",
+                &t(&["surf", "xwinwrap"]),
+                "1920x1080",
+                &Hints::default(),
+                None,
             );
             for step in &plan {
                 assert!(
@@ -5069,10 +5485,19 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     fn web_plan_spawns_our_host_first() {
         let host = "/дерево/rust/target/release/rexon-wallpaper-host";
         let plan = web_plan(
-            "wayland", "/usr/bin/python3", "https://пример.рф", "https://пример.рф",
-            &[], "1920x1080", &Hints::default(), Some(host),
+            "wayland",
+            "/usr/bin/python3",
+            "https://пример.рф",
+            "https://пример.рф",
+            &[],
+            "1920x1080",
+            &Hints::default(),
+            Some(host),
         );
-        assert_eq!(plan[0].argv, vec![host, "--mode", "web", "https://пример.рф"]);
+        assert_eq!(
+            plan[0].argv,
+            vec![host, "--mode", "web", "https://пример.рф"]
+        );
         // On Wayland our own host is the only path: xwinwrap does not work there.
         assert_eq!(plan.len(), 1);
         assert!(plan[0].terminal);
@@ -5086,8 +5511,14 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         // and `$PATH`; spawning in such a situation would give the person a flash
         // of an empty desktop and «code 127» instead of an answer.
         let missing = web_plan(
-            "wayland", "/usr/bin/python3", "/w/index.html", "/w/index.html",
-            &[], "1920x1080", &Hints::default(), None,
+            "wayland",
+            "/usr/bin/python3",
+            "/w/index.html",
+            "/w/index.html",
+            &[],
+            "1920x1080",
+            &Hints::default(),
+            None,
         );
         assert_eq!(missing[0].kind, step_kind::FAIL);
         assert!(missing[0].err_message.contains(WALLPAPER_HOST_BINARY));
@@ -5101,8 +5532,14 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         // No host — but on X11 the queue must get to surf: the first step's
         // refusal is NOT terminal here.
         let plan = web_plan(
-            "x11", "/usr/bin/python3", "/w/index.html", "/w/index.html",
-            &t(&["surf", "xwinwrap"]), "1920x1080", &Hints::default(), None,
+            "x11",
+            "/usr/bin/python3",
+            "/w/index.html",
+            "/w/index.html",
+            &t(&["surf", "xwinwrap"]),
+            "1920x1080",
+            &Hints::default(),
+            None,
         );
         assert_eq!(plan.len(), 2);
         assert!(!plan[0].terminal, "отказ не должен обрывать план на X11");
@@ -5110,8 +5547,14 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         assert!(plan[1].argv.contains(&"file:///w/index.html".to_string()));
 
         let link = web_plan(
-            "x11", "/usr/bin/python3", "https://a", "https://a",
-            &t(&["surf", "xwinwrap"]), "1920x1080", &Hints::default(), None,
+            "x11",
+            "/usr/bin/python3",
+            "https://a",
+            "https://a",
+            &t(&["surf", "xwinwrap"]),
+            "1920x1080",
+            &Hints::default(),
+            None,
         );
         assert!(link[1].argv.contains(&"https://a".to_string()));
     }
@@ -5124,30 +5567,49 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     fn xwinwrap_takes_the_whole_geometry_or_the_old_zero_offset() {
         let tools = t(&["xwinwrap", "mpv"]);
         let by_mark = animated_plan(
-            "generic", "x11", "/w.gif", &tools, "{monitor}", GEOMETRY_MARK,
+            "generic",
+            "x11",
+            "/w.gif",
+            &tools,
+            "{monitor}",
+            GEOMETRY_MARK,
             &Hints::default(),
         );
         assert_eq!(by_mark[0].backend, "xwinwrap");
         assert!(
             by_mark[0].argv.contains(&GEOMETRY_MARK.to_string()),
-            "{:?}", by_mark[0].argv
+            "{:?}",
+            by_mark[0].argv
         );
         let by_size = animated_plan(
-            "generic", "x11", "/w.gif", &tools, "{monitor}", "{resolution}",
+            "generic",
+            "x11",
+            "/w.gif",
+            &tools,
+            "{monitor}",
+            "{resolution}",
             &Hints::default(),
         );
         assert!(
             by_size[0].argv.contains(&"{resolution}+0+0".to_string()),
-            "{:?}", by_size[0].argv
+            "{:?}",
+            by_size[0].argv
         );
         // Web via surf goes through the same xwinwrap — and takes the geometry the same way.
         let web = web_plan(
-            "x11", "", "/w/index.html", "/w/index.html",
-            &t(&["surf", "xwinwrap"]), GEOMETRY_MARK, &Hints::default(), None,
+            "x11",
+            "",
+            "/w/index.html",
+            "/w/index.html",
+            &t(&["surf", "xwinwrap"]),
+            GEOMETRY_MARK,
+            &Hints::default(),
+            None,
         );
         assert!(
             web[1].argv.contains(&GEOMETRY_MARK.to_string()),
-            "{:?}", web[1].argv
+            "{:?}",
+            web[1].argv
         );
     }
 
@@ -5167,7 +5629,13 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         // The video line for our own window and the web line are built by one function.
         let video = video_native_plan(host, "/v.mp4", true);
         let web = web_plan(
-            "wayland", "", "/w/index.html", "/w/index.html", &[], "", &Hints::default(),
+            "wayland",
+            "",
+            "/w/index.html",
+            "/w/index.html",
+            &[],
+            "",
+            &Hints::default(),
             Some(host),
         );
         assert_eq!(video[0].argv[..2], web[0].argv[..2]);
@@ -5304,10 +5772,7 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     fn sha1_matches_hashlib() {
         // hashlib.sha1(b"abc").hexdigest()
         assert_eq!(sha1_hex(b"abc"), "a9993e364706816aba3e25717850c26c9cd0d89d");
-        assert_eq!(
-            sha1_hex(b""),
-            "da39a3ee5e6b4b0d3255bfef95601890afd80709"
-        );
+        assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
         assert_eq!(faststart_key("/a/b.mp4", 10, 5).len(), 16);
     }
 
@@ -5337,7 +5802,10 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     #[test]
     fn english_wallpaper_texts_have_no_russian() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let cyrillic = |s: &str| s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'));
+        let cyrillic = |s: &str| {
+            s.chars()
+                .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+        };
         let mut texts = vec![
             spawn_died_message(Some(1)),
             spawn_died_message(None),
@@ -5361,7 +5829,16 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
             validate_video("/x/a.mp4", false, 0, 500).1,
             parse_gpu("01:00.0 VGA compatible controller: NVIDIA Corporation\n\tKernel driver in use: nvidia\n").warning,
         ];
-        for fmt in ["static", "animated", "video", "youtube", "web", "swf", "scene", "application"] {
+        for fmt in [
+            "static",
+            "animated",
+            "video",
+            "youtube",
+            "web",
+            "swf",
+            "scene",
+            "application",
+        ] {
             texts.push(format_label(fmt));
             texts.push(format_title(fmt));
             for session in ["wayland", "x11"] {
@@ -5398,7 +5875,10 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     #[test]
     fn missing_deps_are_per_session() {
         let none = |_: &str| false;
-        assert_eq!(missing_for_format("video", "wayland", &none), vec!["mpvpaper"]);
+        assert_eq!(
+            missing_for_format("video", "wayland", &none),
+            vec!["mpvpaper"]
+        );
         assert_eq!(
             missing_for_format("video", "x11", &none),
             vec!["xwinwrap-git (AUR)", "mpv"]
@@ -5411,7 +5891,10 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         // and the former «gtk4-layer-shell + webkit2gtk» hint is gone.
         for fmt in ["web", "swf"] {
             for session in ["wayland", "x11", ""] {
-                assert!(missing_for_format(fmt, session, &none).is_empty(), "{fmt}/{session}");
+                assert!(
+                    missing_for_format(fmt, session, &none).is_empty(),
+                    "{fmt}/{session}"
+                );
             }
         }
     }
@@ -5456,8 +5939,14 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     /// pays for it.
     #[test]
     fn spawn_alive_grace_covers_slow_death_and_stays_short() {
-        assert!(SPAWN_ALIVE_GRACE_SEC >= 0.2, "медленный отказ пройдёт как успех");
-        assert!(SPAWN_ALIVE_GRACE_SEC <= 1.0, "применение обоев затормозится");
+        assert!(
+            SPAWN_ALIVE_GRACE_SEC >= 0.2,
+            "медленный отказ пройдёт как успех"
+        );
+        assert!(
+            SPAWN_ALIVE_GRACE_SEC <= 1.0,
+            "применение обоев затормозится"
+        );
     }
 
     /// The instant death text names the exit code and does not pretend to be the
@@ -5472,7 +5961,14 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     #[test]
     fn bridge_announces_first_change_and_never_repeats_itself() {
         // Never told yet — tell.
-        assert!(bridge_should_announce(true, "Ночной город", false, "", None, 0.0));
+        assert!(bridge_should_announce(
+            true,
+            "Ночной город",
+            false,
+            "",
+            None,
+            0.0
+        ));
         // The same as already told — stay silent, however much time has passed.
         assert!(!bridge_should_announce(
             true,
@@ -5483,7 +5979,14 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
             1_000.0
         ));
         // A stop after a launch is news, and the threshold passed long ago.
-        assert!(bridge_should_announce(false, "", true, "Ночной город", Some(0.0), 1_000.0));
+        assert!(bridge_should_announce(
+            false,
+            "",
+            true,
+            "Ночной город",
+            Some(0.0),
+            1_000.0
+        ));
     }
 
     /// A burst of clicks in the showcase goes through as one notice: the threshold
@@ -5492,10 +5995,24 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     fn bridge_quiet_period_swallows_a_burst() {
         let told_at = Some(100.0);
         // Another scene right after our notice — stay silent.
-        assert!(!bridge_should_announce(true, "Лес", true, "Ночной город", told_at, 100.5));
+        assert!(!bridge_should_announce(
+            true,
+            "Лес",
+            true,
+            "Ночной город",
+            told_at,
+            100.5
+        ));
         // Even a stop within the threshold — stay silent (the flag in the bridge
         // state stays correct, and the reading side recognizes the stop by it).
-        assert!(!bridge_should_announce(false, "", true, "Ночной город", told_at, 102.0));
+        assert!(!bridge_should_announce(
+            false,
+            "",
+            true,
+            "Ночной город",
+            told_at,
+            102.0
+        ));
         // Exactly at the threshold — we already tell.
         assert!(bridge_should_announce(
             true,
@@ -5555,9 +6072,18 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     #[test]
     fn cosmic_static_wallpaper_goes_to_cosmic_bg() {
         let t = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        let plan = static_plan("cosmic", "wayland", "/w.png", &t(&["cosmic-bg", "swaybg"]), "");
+        let plan = static_plan(
+            "cosmic",
+            "wayland",
+            "/w.png",
+            &t(&["cosmic-bg", "swaybg"]),
+            "",
+        );
         assert_eq!(plan[0].kind, step_kind::COSMIC_BG);
-        assert!(!plan[0].terminal, "неудача записи обязана уводить на запасной путь");
+        assert!(
+            !plan[0].terminal,
+            "неудача записи обязана уводить на запасной путь"
+        );
         assert_eq!(plan[1].backend, "swaybg");
         let plain = static_plan("cosmic", "wayland", "/w.png", &t(&["swaybg"]), "");
         assert!(plain.iter().all(|s| s.kind != step_kind::COSMIC_BG));
@@ -5585,19 +6111,39 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
             fresh,
             "(\n    output: \"all\",\n    source: Path(\"/home/u/Обои/a \\\"b\\\".png\"),\n    filter_by_theme: false,\n    rotation_frequency: 900,\n    filter_method: Lanczos,\n    scaling_mode: Zoom,\n    sampling_method: Alphanumeric,\n)"
         );
-        assert_eq!(cosmic_bg_source_path(&fresh).as_deref(), Some("/home/u/Обои/a \"b\".png"));
+        assert_eq!(
+            cosmic_bg_source_path(&fresh).as_deref(),
+            Some("/home/u/Обои/a \"b\".png")
+        );
         let kept = cosmic_bg_entry(Some(shipped), "/w.png").unwrap();
-        assert!(kept.contains("filter_by_theme: true,") && kept.contains("rotation_frequency: 3600,"), "{kept}");
-        let fit = shipped.replace("scaling_mode: Zoom", "scaling_mode: Fit((0.0, 0.0, 0.0))").replace("Lanczos", "Nearest");
+        assert!(
+            kept.contains("filter_by_theme: true,") && kept.contains("rotation_frequency: 3600,"),
+            "{kept}"
+        );
+        let fit = shipped
+            .replace("scaling_mode: Zoom", "scaling_mode: Fit((0.0, 0.0, 0.0))")
+            .replace("Lanczos", "Nearest");
         let kept = cosmic_bg_entry(Some(&fit), "/w.png").unwrap();
-        assert!(kept.contains("scaling_mode: Fit((0.0, 0.0, 0.0)),") && kept.contains("filter_method: Nearest,"), "{kept}");
-        let odd = shipped.replace("scaling_mode: Zoom", "scaling_mode: Fit((").replace("Alphanumeric", "Shuffle");
+        assert!(
+            kept.contains("scaling_mode: Fit((0.0, 0.0, 0.0)),")
+                && kept.contains("filter_method: Nearest,"),
+            "{kept}"
+        );
+        let odd = shipped
+            .replace("scaling_mode: Zoom", "scaling_mode: Fit((")
+            .replace("Alphanumeric", "Shuffle");
         let kept = cosmic_bg_entry(Some(&odd), "/w.png").unwrap();
-        assert!(kept.contains("scaling_mode: Zoom,") && kept.contains("sampling_method: Alphanumeric,"), "{kept}");
+        assert!(
+            kept.contains("scaling_mode: Zoom,") && kept.contains("sampling_method: Alphanumeric,"),
+            "{kept}"
+        );
         // A control character in the path — do not write at all.
         assert!(cosmic_bg_entry(None, "/a\nb.png").is_none());
         // A color instead of a picture — no path.
-        assert_eq!(cosmic_bg_source_path("(\n    source: Color(Single((0.1, 0.2, 0.3))),\n)"), None);
+        assert_eq!(
+            cosmic_bg_source_path("(\n    source: Color(Single((0.1, 0.2, 0.3))),\n)"),
+            None
+        );
     }
 
     /// Execution: the `all` key and `same-on-all = true` in `$XDG_CONFIG_HOME`;
@@ -5620,7 +6166,10 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         );
         assert!(ok);
         let dir = "/cfg/cosmic/com.system76.CosmicBackground/v1";
-        assert_eq!(*writes.borrow(), vec![format!("{dir}/all"), format!("{dir}/same-on-all")]);
+        assert_eq!(
+            *writes.borrow(),
+            vec![format!("{dir}/all"), format!("{dir}/same-on-all")]
+        );
         assert_eq!(fs.borrow()[&format!("{dir}/same-on-all")], "true");
         writes.borrow_mut().clear();
         assert!(apply_cosmic_bg(
@@ -5635,7 +6184,12 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         ));
         assert_eq!(*writes.borrow(), vec![format!("{dir}/all")]);
         // The write "succeeded", but the disk holds something else — an honest refusal.
-        assert!(!apply_cosmic_bg("/cfg", "/x.png", &mut |p| fs.borrow().get(p).cloned(), &mut |_, _| true));
+        assert!(!apply_cosmic_bg(
+            "/cfg",
+            "/x.png",
+            &mut |p| fs.borrow().get(p).cloned(),
+            &mut |_, _| true
+        ));
     }
 
     /// Parsing the extension state: the gnome-shell 45–51 `ExtensionState` numbers.
@@ -5663,7 +6217,11 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
         assert_eq!(cinnamon(""), Unknown);
 
         assert!(shell_ext_state_message(Enabled, "x").is_none());
-        assert_eq!(shell_ext_state_message(Disabled, "x"), Some((false, "x".to_string())), "выключено — обоев нет, не удача");
+        assert_eq!(
+            shell_ext_state_message(Disabled, "x"),
+            Some((false, "x".to_string())),
+            "выключено — обоев нет, не удача"
+        );
         assert!(!shell_ext_state_message(Error, "x").unwrap().0);
         assert!(!shell_ext_state_message(OutOfDate, "x").unwrap().0);
     }
@@ -5676,7 +6234,10 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     fn cinnamon_with_layer_shell_needs_no_extension() {
         assert!(!needs_shell_extension_with("cinnamon", "wayland", true));
         assert!(needs_shell_extension_with("cinnamon", "wayland", false));
-        assert!(needs_shell_extension_with("gnome", "wayland", true), "у Mutter layer-shell нет");
+        assert!(
+            needs_shell_extension_with("gnome", "wayland", true),
+            "у Mutter layer-shell нет"
+        );
         assert!(!needs_shell_extension_with("cinnamon", "x11", false));
         assert!(mutter_family_wayland("cinnamon", "wayland"));
     }
@@ -5686,19 +6247,50 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     #[test]
     fn mate_lock_follows_desktop_only_from_stock_picture() {
         let plan = static_plan("mate", "x11", "/home/u/a.png", &[], "");
-        assert_eq!(plan[0].argv, argv(&["gsettings", "set", "org.mate.background", "picture-filename", "/home/u/a.png"]));
+        assert_eq!(
+            plan[0].argv,
+            argv(&[
+                "gsettings",
+                "set",
+                "org.mate.background",
+                "picture-filename",
+                "/home/u/a.png"
+            ])
+        );
         assert_eq!(plan[0].post, vec![mate_lock_follows_desktop_argv()]);
         let sh = mate_lock_follows_desktop_argv();
         assert_eq!(&sh[..2], ["sh", "-c"]);
-        assert!(sh[2].contains("*'/backgrounds/mate/desktop/Stripes.png'\\')"), "{}", sh[2]);
-        assert!(sh[2].contains("gsettings set org.mate.screensaver picture-filename ''"), "{}", sh[2]);
+        assert!(
+            sh[2].contains("*'/backgrounds/mate/desktop/Stripes.png'\\')"),
+            "{}",
+            sh[2]
+        );
+        assert!(
+            sh[2].contains("gsettings set org.mate.screensaver picture-filename ''"),
+            "{}",
+            sh[2]
+        );
         // The gsettings neighbors have no tail.
-        assert!(static_plan("gnome", "wayland", "/a.png", &[], "")[0].post.iter().all(|p| p[0] == "gsettings"));
+        assert!(static_plan("gnome", "wayland", "/a.png", &[], "")[0]
+            .post
+            .iter()
+            .all(|p| p[0] == "gsettings"));
 
-        assert!(mate_lock_picture_is_stock("'/usr/share/backgrounds/mate/desktop/Stripes.png'\n"));
+        assert!(mate_lock_picture_is_stock(
+            "'/usr/share/backgrounds/mate/desktop/Stripes.png'\n"
+        ));
         assert!(!mate_lock_picture_is_stock("''\n"));
         assert!(!mate_lock_picture_is_stock("'/home/u/Мой замок.png'\n"));
-        assert_eq!(mate_lock_as_desktop_set_argv(), argv(&["gsettings", "set", "org.mate.screensaver", "picture-filename", ""]));
+        assert_eq!(
+            mate_lock_as_desktop_set_argv(),
+            argv(&[
+                "gsettings",
+                "set",
+                "org.mate.screensaver",
+                "picture-filename",
+                ""
+            ])
+        );
     }
 
     /// Cinnamon static picture: the path goes as arguments (not as script text),
@@ -5720,8 +6312,14 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     #[test]
     fn cinnamon_list_first_picture_is_read() {
         let list = "[{'picture-uri': <'file:///a/b c.png'>, 'picture-options': <'zoom'>}]\n";
-        assert_eq!(cinnamon_list_first_path(list).as_deref(), Some("/a/b c.png"));
-        assert_eq!(cinnamon_list_first_path("[{'picture-uri': <'file:///x/it\\'s.png'>}]").as_deref(), Some("/x/it's.png"));
+        assert_eq!(
+            cinnamon_list_first_path(list).as_deref(),
+            Some("/a/b c.png")
+        );
+        assert_eq!(
+            cinnamon_list_first_path("[{'picture-uri': <'file:///x/it\\'s.png'>}]").as_deref(),
+            Some("/x/it's.png")
+        );
         assert_eq!(cinnamon_list_first_path("@aa{sv} []"), None);
         assert_eq!(cinnamon_list_first_path("[{'picture-uri': <''>}]"), None);
         assert_eq!(gvariant_quote("a'b\\c"), "'a\\'b\\\\c'");
@@ -5731,13 +6329,20 @@ Image=file:///home/u/.local/share/wallpapers/мой.png
     /// appended at the end; an already enabled one is left alone.
     #[test]
     fn shell_ext_enable_keeps_foreign_cinnamon_extensions() {
-        let cmd = shell_ext_enable_argv("cinnamon", Some("['a@b', 'c@d']\n")).expect("выключено — включаем");
-        assert_eq!(&cmd[..4], ["gsettings", "set", "org.cinnamon", "enabled-extensions"]);
+        let cmd = shell_ext_enable_argv("cinnamon", Some("['a@b', 'c@d']\n"))
+            .expect("выключено — включаем");
+        assert_eq!(
+            &cmd[..4],
+            ["gsettings", "set", "org.cinnamon", "enabled-extensions"]
+        );
         assert_eq!(cmd[4], format!("[\"a@b\",\"c@d\",\"{SHELL_EXT_ID}\"]"));
         let empty = shell_ext_enable_argv("cinnamon", Some("@as []\n")).unwrap();
         assert_eq!(empty[4], format!("[\"{SHELL_EXT_ID}\"]"));
         assert!(shell_ext_enable_argv("cinnamon", Some(&format!("['{SHELL_EXT_ID}']"))).is_none());
-        assert_eq!(shell_ext_enable_argv("gnome", None).unwrap(), ["gnome-extensions", "enable", SHELL_EXT_ID]);
+        assert_eq!(
+            shell_ext_enable_argv("gnome", None).unwrap(),
+            ["gnome-extensions", "enable", SHELL_EXT_ID]
+        );
         assert!(shell_ext_enable_argv("xfce", None).is_none());
     }
 

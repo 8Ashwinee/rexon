@@ -60,11 +60,11 @@ use crate::compliance::{self as comp, ComplianceIo, ScanEntry};
 use crate::de_progress::{self, InstallVerdict};
 use crate::defaults as dfl;
 use crate::distro_compat as dc;
-use crate::system::{self, DistroDetector, PkgFamily};
+use crate::i18n::{ntr, tr, trf};
 use crate::privilege::op::{PkgSource, PrivOp};
+use crate::system::{self, DistroDetector, PkgFamily};
 use crate::system_exec::{RunOut, SystemExec, SystemIo};
 use crate::system_plan::{self as plan, LockWaitStep, LogTailKind, PlanStep, RunStepId};
-use crate::i18n::{ntr, tr, trf};
 use crate::utils::{self, RunOutcome};
 
 /// The "compositor + shell" bundle: install, login and removal.
@@ -233,7 +233,11 @@ fn panel_backup_failed(de: &str, e: &str) -> String {
 }
 
 fn install_intro(main: usize, aur: usize) -> String {
-    let head = ntr("📦 Installing: %n package", "📦 Installing: %n packages", main as u64);
+    let head = ntr(
+        "📦 Installing: %n package",
+        "📦 Installing: %n packages",
+        main as u64,
+    );
     if aur > 0 {
         // TRANSLATORS: %1 is the sentence about packages, %2 how many more come from the AUR.
         trf("%1 + %2 from the AUR", &[&head, &aur])
@@ -246,7 +250,11 @@ fn install_intro(main: usize, aur: usize) -> String {
 /// manager will only verify the set and add what is missing, so «Install»
 /// would be untrue here.
 fn check_intro(main: usize, aur: usize) -> String {
-    let head = ntr("🔍 Checking: %n package", "🔍 Checking: %n packages", main as u64);
+    let head = ntr(
+        "🔍 Checking: %n package",
+        "🔍 Checking: %n packages",
+        main as u64,
+    );
     if aur > 0 {
         trf("%1 + %2 from the AUR", &[&head, &aur])
     } else {
@@ -267,15 +275,21 @@ fn checked_message(display: &str) -> String {
 
 /// Result of «Check / Repair»: what was missing has been added.
 fn repaired_message(display: &str) -> String {
-    // TRANSLATORS: %1 is a desktop environment name.
-    trf("✅ %1 checked — the missing parts are installed", &[&display])
+    trf(
+        // TRANSLATORS: %1 is a desktop environment name.
+        "✅ %1 checked — the missing parts are installed",
+        &[&display],
+    )
 }
 
 /// Result of «Check / Repair»: not everything could be added (why: in the
 /// lines above).
 fn repair_incomplete_message(display: &str) -> String {
-    // TRANSLATORS: %1 is a desktop environment name.
-    trf("⚠️ %1 checked, but not everything could be installed — see above", &[&display])
+    trf(
+        // TRANSLATORS: %1 is a desktop environment name.
+        "⚠️ %1 checked, but not everything could be installed — see above",
+        &[&display],
+    )
 }
 
 /// Default applications for the desktop are written (details in the Rexon log).
@@ -319,7 +333,10 @@ fn strip_pids(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let mut rest = line;
     while let Some(i) = rest.find("pid ") {
-        let digits = rest[i + 4..].chars().take_while(char::is_ascii_digit).count();
+        let digits = rest[i + 4..]
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .count();
         let word_start = i == 0 || !rest[..i].chars().last().is_some_and(char::is_alphanumeric);
         if digits == 0 || !word_start {
             out.push_str(&rest[..i + 4]);
@@ -348,7 +365,12 @@ fn strip_pids(line: &str) -> String {
 
 /// pacman installed nothing: the whole set was already installed (`--needed`).
 pub fn pacman_nothing_to_do(log: &str) -> bool {
-    log.lines().any(|l| l.trim().trim_start_matches("::").trim().eq_ignore_ascii_case("there is nothing to do"))
+    log.lines().any(|l| {
+        l.trim()
+            .trim_start_matches("::")
+            .trim()
+            .eq_ignore_ascii_case("there is nothing to do")
+    })
 }
 
 fn post_install_failed(msg: &str) -> String {
@@ -356,7 +378,10 @@ fn post_install_failed(msg: &str) -> String {
 }
 
 fn dm_already(manager: &str) -> String {
-    trf("⚙️ The login screen is already set up (%1) — leaving it", &[&manager])
+    trf(
+        "⚙️ The login screen is already set up (%1) — leaving it",
+        &[&manager],
+    )
 }
 
 fn dm_enabled(unit: &str) -> String {
@@ -407,7 +432,10 @@ fn installed_message(display: &str) -> String {
 }
 
 fn temp_failed(e: &str) -> String {
-    trf("Couldn't create a temporary file for the installation: %1", &[&e])
+    trf(
+        "Couldn't create a temporary file for the installation: %1",
+        &[&e],
+    )
 }
 
 fn write_failed(path: &str, e: &str) -> String {
@@ -415,7 +443,10 @@ fn write_failed(path: &str, e: &str) -> String {
 }
 
 fn unknown_step_message(what: &str) -> String {
-    trf("The installation plan has an unknown step (%1) — the installation wasn't started.", &[&what])
+    trf(
+        "The installation plan has an unknown step (%1) — the installation wasn't started.",
+        &[&what],
+    )
 }
 
 fn gentoo_overlay_intro(overlay: &str) -> String {
@@ -431,7 +462,10 @@ fn gentoo_overlay_failed(overlay: &str) -> String {
 }
 
 fn ensure_dm_install_failed(package: &str, why: &str) -> String {
-    trf("Couldn't install the login screen (%1): %2", &[&package, &why])
+    trf(
+        "Couldn't install the login screen (%1): %2",
+        &[&package, &why],
+    )
 }
 
 fn ensure_dm_enable_failed(why: &str) -> String {
@@ -487,8 +521,8 @@ fn removing_message(display: &str) -> String {
 /// Everything the desktop being removed has is needed by the desktop the
 /// person is sitting in, or by its login screen: nothing to remove.
 fn remove_all_shared_message(display: &str) -> String {
-    // TRANSLATORS: %1 is a desktop environment name.
     trf(
+        // TRANSLATORS: %1 is a desktop environment name.
         "Nothing to remove: everything %1 consists of is also used by your current desktop or its login screen.",
         &[&display],
     )
@@ -516,8 +550,15 @@ fn config_backup_message(display: &str) -> String {
 }
 
 fn config_backup_done(name: &str, count: usize) -> String {
-    // TRANSLATORS: %1 is the backup name, %n the number of files in it.
-    crate::i18n::fill(&ntr("✅ Copy saved: %1 (%n file)", "✅ Copy saved: %1 (%n files)", count as u64), &[&name])
+    crate::i18n::fill(
+        &ntr(
+            // TRANSLATORS: %1 is the backup name, %n the number of files in it.
+            "✅ Copy saved: %1 (%n file)",
+            "✅ Copy saved: %1 (%n files)",
+            count as u64,
+        ),
+        &[&name],
+    )
 }
 
 fn config_backup_failed(e: &str) -> String {
@@ -586,7 +627,10 @@ pub trait DeOpsIo: SystemIo {
     /// `/var/lib/pacman/db.lck` held by the owner's live `pacman -Syu` (up to
     /// 300 s of waiting).
     fn pkg_lock_paths(&self, family: PkgFamily) -> Vec<String> {
-        plan::lock_paths(family).iter().map(|p| p.to_string()).collect()
+        plan::lock_paths(family)
+            .iter()
+            .map(|p| p.to_string())
+            .collect()
     }
     /// Carry the variables from `~/.config/environment.d` to sessions that do not
     /// read that directory (`compositor_autostart::sync_session_env`). A fake
@@ -680,13 +724,25 @@ fn log_conflict_skips(p: &plan::InstallPreview) {
             "desktops",
             "не ставим {} (стол {}): {} {} конфликтует с {} {}{} — держат: {}",
             s.package,
-            if s.desktop.is_empty() { "?" } else { &s.desktop },
+            if s.desktop.is_empty() {
+                "?"
+            } else {
+                &s.desktop
+            },
             c.new_package,
             c.new_version,
             c.installed,
             c.installed_version,
-            if c.installed_is_new { " (встаёт в том же наборе)" } else { "" },
-            if c.installed_desktops.is_empty() { "?".to_string() } else { c.installed_desktops.join(", ") },
+            if c.installed_is_new {
+                " (встаёт в том же наборе)"
+            } else {
+                ""
+            },
+            if c.installed_desktops.is_empty() {
+                "?".to_string()
+            } else {
+                c.installed_desktops.join(", ")
+            },
         );
     }
 }
@@ -738,7 +794,10 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         self.emit("panel_backup", &panel_backup_message(), Some(progress));
         for (de, outcome) in self.io.panel_snapshots(reason) {
             if let Err(msg) = outcome {
-                let name = system::DE_META.iter().find(|m| m.id == de).map_or(de.as_str(), |m| m.display_name);
+                let name = system::DE_META
+                    .iter()
+                    .find(|m| m.id == de)
+                    .map_or(de.as_str(), |m| m.display_name);
                 self.warn(&panel_backup_failed(name, &msg));
             }
         }
@@ -915,7 +974,9 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         if de_id != crate::deepin_treeland::DE_ID || !verdict.allowed {
             return verdict;
         }
-        match crate::deepin_treeland::install_verdict(self.sys.family(), &|cmd: &plan::Cmd| self.preview_run(cmd)) {
+        match crate::deepin_treeland::install_verdict(self.sys.family(), &|cmd: &plan::Cmd| {
+            self.preview_run(cmd)
+        }) {
             Some((allowed, title, explanation)) => InstallVerdict {
                 allowed,
                 outcome: if allowed { "warning" } else { "blocked" }.to_string(),
@@ -956,7 +1017,12 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
     /// them is resolved in the same transaction if it is a replacement from the
     /// table (`plan::conflict_swap_approved`). Any other conflict is the old
     /// refusal before the password.
-    pub fn install_de_replacing(&self, de_id: &str, current_de: &str, replace: &[String]) -> DeOpOutcome {
+    pub fn install_de_replacing(
+        &self,
+        de_id: &str,
+        current_de: &str,
+        replace: &[String],
+    ) -> DeOpOutcome {
         self.install_de_session(de_id, current_de, replace, None)
     }
 
@@ -1007,7 +1073,9 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         // with deepin-kwin. No own build: refusal, Rexon does not install the whole
         // group (`crate::deepin_treeland`).
         let mut main_pkgs = if de_id == crate::deepin_treeland::DE_ID {
-            match crate::deepin_treeland::install_set(family, &|cmd: &plan::Cmd| self.preview_run(cmd)) {
+            match crate::deepin_treeland::install_set(family, &|cmd: &plan::Cmd| {
+                self.preview_run(cmd)
+            }) {
                 Ok(set) => set,
                 Err(text) => {
                     self.emit(de_progress::STAGE_ERROR, &text, None);
@@ -1063,26 +1131,36 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         //     answer: install as before.
         // `deepin-kwin` (the Deepin X11 window manager) is never installed, neither
         // as a set member nor as a dependency.
-        let preview = plan::install_preview(family, &main_pkgs, &|cmd: &plan::Cmd| self.preview_run(cmd)).map(|mut p| {
-            crate::deepin_treeland::forbid_x11_wm(&mut p);
-            p
-        });
+        let preview =
+            plan::install_preview(family, &main_pkgs, &|cmd: &plan::Cmd| self.preview_run(cmd))
+                .map(|mut p| {
+                    crate::deepin_treeland::forbid_x11_wm(&mut p);
+                    p
+                });
         // What from the set is installed only as a dependency (a DKMS module and
         // headers for the installed kernels) is marked `--asdeps` in the same transaction.
-        let deps_only: Vec<String> = preview.as_ref().map(|p| p.deps_only.clone()).unwrap_or_default();
+        let deps_only: Vec<String> = preview
+            .as_ref()
+            .map(|p| p.deps_only.clone())
+            .unwrap_or_default();
         // Replacement with consent: only what the probe found conflicting and what
         // the person agreed to replace; other names from `replace` are not used.
         let replace: Vec<String> = match &preview {
-            Some(p) if plan::conflict_swap_approved(p, replace) => {
-                plan::conflict_swaps(p).into_iter().map(|c| c.installed).collect()
-            }
+            Some(p) if plan::conflict_swap_approved(p, replace) => plan::conflict_swaps(p)
+                .into_iter()
+                .map(|c| c.installed)
+                .collect(),
             _ => Vec::new(),
         };
         // A reboot is needed if a kernel or kernel module is installed
         // (`plan::restart_packages`) or there was no login screen before the
         // install: enabled now, it only comes up at boot, and without it there is
         // nowhere to "choose the desktop on the login screen".
-        if preview.as_ref().is_some_and(|p| !p.restart_packages.is_empty()) || !self.sys.display_manager_present() {
+        if preview
+            .as_ref()
+            .is_some_and(|p| !p.restart_packages.is_empty())
+            || !self.sys.display_manager_present()
+        {
             self.restart_needed.set(true);
         }
         let main_pkgs = match preview {
@@ -1116,9 +1194,14 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         // 3. Packages. If the desktop is already installed, this is «Check /
         // Repair»: the package manager verifies the set (`--needed`) and adds only
         // what is missing, and that is what we say.
-        let checking = self.sys.is_pkg_installed(system::get_check_binary(de_id).unwrap_or(de_id));
-        let aur_missing_before: Vec<String> =
-            aur_pkgs.iter().filter(|p| !self.sys.is_pkg_installed(p)).cloned().collect();
+        let checking = self
+            .sys
+            .is_pkg_installed(system::get_check_binary(de_id).unwrap_or(de_id));
+        let aur_missing_before: Vec<String> = aur_pkgs
+            .iter()
+            .filter(|p| !self.sys.is_pkg_installed(p))
+            .cloned()
+            .collect();
         self.main_nothing_to_do.set(false);
         let intro = if checking {
             check_intro(main_pkgs.len(), aur_pkgs.len())
@@ -1165,7 +1248,11 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         // instead of a header and two repeats (step 6 then stays silent).
         let dm_said = !used_de_helper && self.sys.display_manager_present();
         if dm_said {
-            self.emit("dm_enable", &dm_already(&self.sys.active_login_manager()), Some(0.90));
+            self.emit(
+                "dm_enable",
+                &dm_already(&self.sys.active_login_manager()),
+                Some(0.90),
+            );
         } else {
             self.emit("dm_enable", &dm_step_message(), Some(0.90));
         }
@@ -1181,7 +1268,10 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                     false,
                 ) {
                     // The window's privilege session; without it, the old plan command.
-                    let op = PrivOp::EnableDm { family, unit: unit.clone() };
+                    let op = PrivOp::EnableDm {
+                        family,
+                        unit: unit.clone(),
+                    };
                     let r = self
                         .io
                         .run_priv(&op, &[], None)
@@ -1215,7 +1305,10 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                     crate::log_info!("desktops", "умолчание {app_type}: {status}");
                     if status == "restored" {
                         restored += 1;
-                        self.raw(&format!("  {}", default_restored_line(&dfl::app_type_label(&app_type))));
+                        self.raw(&format!(
+                            "  {}",
+                            default_restored_line(&dfl::app_type_label(&app_type))
+                        ));
                     }
                 }
                 if restored == 0 {
@@ -1244,7 +1337,9 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
 
         let done = if checking {
             let still_missing = aur_pkgs.iter().any(|p| !self.sys.is_pkg_installed(p));
-            let aur_added = aur_missing_before.iter().any(|p| self.sys.is_pkg_installed(p));
+            let aur_added = aur_missing_before
+                .iter()
+                .any(|p| self.sys.is_pkg_installed(p));
             if still_missing {
                 repair_incomplete_message(display)
             } else if aur_added || !self.main_nothing_to_do.get() {
@@ -1305,8 +1400,12 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         }
         // A probe without root, as for the desktop install: if it cannot be
         // installed, a clear refusal before the password.
-        let preview = plan::install_preview(family, &main_pkgs, &|cmd: &plan::Cmd| self.preview_run(cmd));
-        let deps_only: Vec<String> = preview.as_ref().map(|p| p.deps_only.clone()).unwrap_or_default();
+        let preview =
+            plan::install_preview(family, &main_pkgs, &|cmd: &plan::Cmd| self.preview_run(cmd));
+        let deps_only: Vec<String> = preview
+            .as_ref()
+            .map(|p| p.deps_only.clone())
+            .unwrap_or_default();
         let main_pkgs = match preview {
             Some(p) if !p.installable() => {
                 let text = crate::qt_desktops::packages_notice(&p);
@@ -1323,8 +1422,16 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         };
         self.checkpoint()?;
 
-        self.emit("install", &session_adding_message(kind, display), Some(0.05));
-        let aur_for_batch = if aur_helper.is_some() { aur_pkgs } else { Vec::new() };
+        self.emit(
+            "install",
+            &session_adding_message(kind, display),
+            Some(0.05),
+        );
+        let aur_for_batch = if aur_helper.is_some() {
+            aur_pkgs
+        } else {
+            Vec::new()
+        };
         match self.install_batch(
             family,
             &detector,
@@ -1347,7 +1454,11 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             system::SessionKind::X11 => variants.x11_session_name,
             system::SessionKind::Wayland => variants.wayland_session_name,
         };
-        self.emit("done", &session_added_message(kind, display, session), Some(1.0));
+        self.emit(
+            "done",
+            &session_added_message(kind, display, session),
+            Some(1.0),
+        );
         Ok(de_progress::MSG_OK.to_string())
     }
 
@@ -1566,7 +1677,10 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                     self.point_of_no_return()?;
                     // The window's privilege session removes the same set (`removal.safe`);
                     // without it, the old plan command.
-                    let op = PrivOp::PkgRemove { family, packages: removal.safe.clone() };
+                    let op = PrivOp::PkgRemove {
+                        family,
+                        packages: removal.safe.clone(),
+                    };
                     let r = self
                         .io
                         .run_priv(&op, &[], None)
@@ -1668,7 +1782,10 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             if let PlanStep::Run { id, .. } = step {
                 if !matches!(
                     id,
-                    RunStepId::PkgMain | RunStepId::PkgNix | RunStepId::PkgAur | RunStepId::PkgUpdateDb
+                    RunStepId::PkgMain
+                        | RunStepId::PkgNix
+                        | RunStepId::PkgAur
+                        | RunStepId::PkgUpdateDb
                 ) {
                     self.io.remove_file(&tmp_sh);
                     self.io.remove_file(&tmp_log);
@@ -1710,11 +1827,17 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         }
 
         if steamos {
-            self.out.pkg("steamos", &tr("🎮 SteamOS: installing through steamos-readonly…"));
-            self.out
-                .pkg("steamos", &tr("⚠️ Packages may be removed when SteamOS updates!"));
+            self.out.pkg(
+                "steamos",
+                &tr("🎮 SteamOS: installing through steamos-readonly…"),
+            );
+            self.out.pkg(
+                "steamos",
+                &tr("⚠️ Packages may be removed when SteamOS updates!"),
+            );
         } else if !packages.is_empty() {
-            self.out.pkg("update", &tr("📥 Updating the package database…"));
+            self.out
+                .pkg("update", &tr("📥 Updating the package database…"));
         }
 
         // To the window's privilege session: a plain desktop set (all names from
@@ -1739,7 +1862,9 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             Some(PrivOp::PkgInstall {
                 family,
                 packages: packages.to_vec(),
-                source: PkgSource::Desktop { de_id: de_id.to_string() },
+                source: PkgSource::Desktop {
+                    de_id: de_id.to_string(),
+                },
             })
         } else if family == PkgFamily::Arch {
             Some(PrivOp::DeInstallSet {
@@ -1747,7 +1872,11 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                 de_id: Some(de_id.to_string()),
                 packages: packages.to_vec(),
                 // As in the plan: mark only what is in the set.
-                deps_only: deps_only.iter().filter(|d| packages.contains(d)).cloned().collect(),
+                deps_only: deps_only
+                    .iter()
+                    .filter(|d| packages.contains(d))
+                    .cloned()
+                    .collect(),
                 replace: replace.to_vec(),
                 // The plan wrapper updates the database before installing: same here.
                 update_first: true,
@@ -1786,19 +1915,19 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                     }
                     self.out.pkg("overlay_done", &gentoo_overlay_done(overlay));
                 }
-                PlanStep::WaitPkgLock { timeout_secs, .. } => match self
-                    .wait_pkg_lock(&self.io.pkg_lock_paths(family), *timeout_secs)
-                {
-                    Err(stop) => {
-                        cleanup();
-                        return Err(stop);
+                PlanStep::WaitPkgLock { timeout_secs, .. } => {
+                    match self.wait_pkg_lock(&self.io.pkg_lock_paths(family), *timeout_secs) {
+                        Err(stop) => {
+                            cleanup();
+                            return Err(stop);
+                        }
+                        Ok((false, msg)) if main_pending => {
+                            cleanup();
+                            return Err(Stop::Failed(msg));
+                        }
+                        Ok(_) => {}
                     }
-                    Ok((false, msg)) if main_pending => {
-                        cleanup();
-                        return Err(Stop::Failed(msg));
-                    }
-                    Ok(_) => {}
-                },
+                }
                 PlanStep::RemoveFiles { paths } => {
                     for p in paths {
                         self.io.remove_file(p);
@@ -1810,18 +1939,24 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                             cleanup();
                             return Err(stop);
                         }
-                        self.out
-                            .pkg("install", &plan::pkg_install_start_message(packages.len(), steamos));
-                        let mut tail =
-                            self.io
-                                .tail_log(&tmp_log, LogTailKind::Pacman, self.out.pkg_callback());
+                        self.out.pkg(
+                            "install",
+                            &plan::pkg_install_start_message(packages.len(), steamos),
+                        );
+                        let mut tail = self.io.tail_log(
+                            &tmp_log,
+                            LogTailKind::Pacman,
+                            self.out.pkg_callback(),
+                        );
                         // The session helper's progress goes to the same log `tail_log` reads, so
                         // the person sees the same lines.
-                        let via_session =
-                            session_op.as_ref().and_then(|op| self.io.run_priv(op, &[], Some(&tmp_log)));
+                        let via_session = session_op
+                            .as_ref()
+                            .and_then(|op| self.io.run_priv(op, &[], Some(&tmp_log)));
                         session_used = via_session.is_some();
-                        let r = via_session
-                            .unwrap_or_else(|| self.io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c));
+                        let r = via_session.unwrap_or_else(|| {
+                            self.io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c)
+                        });
                         if let Some(t) = tail.as_mut() {
                             t.stop();
                         }
@@ -1844,8 +1979,13 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                     }
                     RunStepId::PkgAur => {
                         // The main step result is checked BEFORE the AUR tail.
-                        let (ok, msg) =
-                            self.batch_main_result(r_main.as_ref(), main_seen, packages, steamos, family);
+                        let (ok, msg) = self.batch_main_result(
+                            r_main.as_ref(),
+                            main_seen,
+                            packages,
+                            steamos,
+                            family,
+                        );
                         if !ok {
                             return Err(Stop::Failed(msg));
                         }
@@ -1884,15 +2024,17 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         steamos: bool,
         family: PkgFamily,
     ) -> (bool, String) {
-        let result = r.and_then(|r| {
-            r.rc()
-                .map(|rc| (rc, r.stderr.as_str(), r.stdout.as_str()))
-        });
+        let result = r.and_then(|r| r.rc().map(|rc| (rc, r.stderr.as_str(), r.stdout.as_str())));
         let agent = || self.polkit_agent_running();
         let installed = || {
-            plan::POLKIT_AGENT_PATHS.iter().find(|p| self.io.is_file(p)).map(|p| p.to_string())
+            plan::POLKIT_AGENT_PATHS
+                .iter()
+                .find(|p| self.io.is_file(p))
+                .map(|p| p.to_string())
         };
-        let out = plan::batch_main_result(result, main_seen, packages, steamos, family, &agent, &installed);
+        let out = plan::batch_main_result(
+            result, main_seen, packages, steamos, family, &agent, &installed,
+        );
         for (stage, message) in &out.logs {
             // "Main packages installed (6)" when "nothing to install" is untrue: the
             // number there is the set's names (groups), not what was installed.
@@ -1923,7 +2065,9 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         if !plan::login_session_id_ok(&session) {
             return true;
         }
-        let r = self.io.run(&plan::polkit_agent_probe_argv(&session), Some(10), true);
+        let r = self
+            .io
+            .run(&plan::polkit_agent_probe_argv(&session), Some(10), true);
         plan::polkit_agent_probe_answer(r.rc(), &r.stderr).unwrap_or(true)
     }
 
@@ -1967,7 +2111,8 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         if !ok && r.outcome != RunOutcome::Timeout && (steamos || !failed.is_empty()) {
             if let Some(cause) = crate::aur_install::failure_cause(&r.stdout) {
                 let reason = crate::aur_install::failure_text(&cause);
-                self.out.pkg("aur_warn", &format!("   {}", trf("Reason: %1", &[&reason])));
+                self.out
+                    .pkg("aur_warn", &format!("   {}", trf("Reason: %1", &[&reason])));
             }
         }
     }
@@ -2006,8 +2151,12 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         loop {
             self.checkpoint()?;
             let locked = !paths.is_empty() && paths.iter().any(|p| self.io.exists(p));
-            match plan::lock_wait_step(locked, self.io.elapsed_secs() - start, timeout_secs, notified)
-            {
+            match plan::lock_wait_step(
+                locked,
+                self.io.elapsed_secs() - start,
+                timeout_secs,
+                notified,
+            ) {
                 LockWaitStep::Ready { message } => return Ok((true, message)),
                 LockWaitStep::TimedOut { message } => return Ok((false, message)),
                 LockWaitStep::Notify {
@@ -2116,20 +2265,23 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                     packages: vec![package.clone()],
                     source: PkgSource::DisplayManager,
                 };
-                let r = self
-                    .io
-                    .run_priv(&op, &[], None)
-                    .unwrap_or_else(|| self.io.run(&install.argv, install.timeout_secs, install.lang_c));
+                let r = self.io.run_priv(&op, &[], None).unwrap_or_else(|| {
+                    self.io
+                        .run(&install.argv, install.timeout_secs, install.lang_c)
+                });
                 if r.rc() != Some(0) {
                     self.warn(&ensure_dm_install_failed(&package, &run_why(&r)));
                     return;
                 }
                 // The guard installs and enables SDDM specifically (`plan::ensure_dm_plan`).
-                let op = PrivOp::EnableDm { family, unit: "sddm".to_string() };
-                let r = self
-                    .io
-                    .run_priv(&op, &[], None)
-                    .unwrap_or_else(|| self.io.run(&enable.argv, enable.timeout_secs, enable.lang_c));
+                let op = PrivOp::EnableDm {
+                    family,
+                    unit: "sddm".to_string(),
+                };
+                let r = self.io.run_priv(&op, &[], None).unwrap_or_else(|| {
+                    self.io
+                        .run(&enable.argv, enable.timeout_secs, enable.lang_c)
+                });
                 if r.rc() != Some(0) {
                     self.warn(&ensure_dm_enable_failed(&run_why(&r)));
                     return;
@@ -2191,10 +2343,10 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             return (true, line);
         }
         let dir = path.rsplit_once('/').map(|(d, _)| d).unwrap_or(".");
-        let written = self
-            .io
-            .make_dirs(dir)
-            .and_then(|()| self.io.write_file_mode(&path, plan::river_starter_init(), plan::RIVER_INIT_MODE));
+        let written = self.io.make_dirs(dir).and_then(|()| {
+            self.io
+                .write_file_mode(&path, plan::river_starter_init(), plan::RIVER_INIT_MODE)
+        });
         match written {
             Ok(()) => {
                 let line = plan::river_init_written(&path);
@@ -2215,9 +2367,18 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
     fn post_install_wayfire_lock(&self) -> (bool, String) {
         let cfg = self.config_home();
         let vendored = format!("{cfg}/wayfire/wayfire.ini");
-        let path = if self.io.is_file(&vendored) { vendored } else { format!("{cfg}/wayfire.ini") };
+        let path = if self.io.is_file(&vendored) {
+            vendored
+        } else {
+            format!("{cfg}/wayfire.ini")
+        };
         let current = self.io.read_text(&path).unwrap_or_default();
-        self.write_lock_setup("Wayfire", "Super+Shift+Esc", &path, plan::wayfire_lock_edit(&current))
+        self.write_lock_setup(
+            "Wayfire",
+            "Super+Shift+Esc",
+            &path,
+            plan::wayfire_lock_edit(&current),
+        )
     }
 
     /// LXQt screen lock: the commands for both sessions in `session.conf`
@@ -2225,7 +2386,12 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
     fn post_install_lxqt_lock(&self) -> (bool, String) {
         let path = format!("{}/lxqt/session.conf", self.config_home());
         let current = self.io.read_text(&path);
-        self.write_lock_setup("LXQt", "Ctrl+Alt+L (Wayland: Super+L)", &path, plan::lxqt_lock_edit(current.as_deref()))
+        self.write_lock_setup(
+            "LXQt",
+            "Ctrl+Alt+L (Wayland: Super+L)",
+            &path,
+            plan::lxqt_lock_edit(current.as_deref()),
+        )
     }
 
     /// Screen lock for tiling desktops: sway — Super+Shift+Esc and swayidle,
@@ -2242,11 +2408,18 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         };
         let desktop = cfg.desk.display_name();
         let (locker, idle, keys) = match de_id {
-            "hyprland" => (plan::HYPR_LOCK_COMMAND, plan::HYPR_IDLE_COMMAND, "Super+Shift+Esc"),
+            "hyprland" => (
+                plan::HYPR_LOCK_COMMAND,
+                plan::HYPR_IDLE_COMMAND,
+                "Super+Shift+Esc",
+            ),
             "niri" => ("swaylock", "swayidle", "Super+Alt+L"),
             _ => ("swaylock", "swayidle", "Super+Shift+Esc"),
         };
-        let missing: Vec<&str> = [locker, idle].into_iter().filter(|p| !self.io.which(p)).collect();
+        let missing: Vec<&str> = [locker, idle]
+            .into_iter()
+            .filter(|p| !self.io.which(p))
+            .collect();
         if !missing.is_empty() {
             let line = plan::lock_setup_no_program(desktop, &missing.join(", "));
             self.post(&line);
@@ -2258,14 +2431,19 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             return (true, line);
         };
         let config_home = self.config_home();
-        let idle_elsewhere = plan::idle_service_paths(&config_home, idle).iter().any(|p| self.io.exists(p));
+        let idle_elsewhere = plan::idle_service_paths(&config_home, idle)
+            .iter()
+            .any(|p| self.io.exists(p));
         let text = match de_id {
             "hyprland" => {
                 let lua = cfg.desk == crate::keyboard_layout::Desk::HyprLua;
                 plan::hypr_lock_edit(lua, main, &cfg.included, idle_elsewhere).map(|edit| {
                     let conf = format!("{config_home}/hypr/hypridle.conf");
                     if edit.idle && !self.io.exists(&conf) {
-                        let written = self.io.make_dirs(&format!("{config_home}/hypr")).and_then(|()| self.io.write_text(&conf, &plan::hypridle_conf()));
+                        let written = self
+                            .io
+                            .make_dirs(&format!("{config_home}/hypr"))
+                            .and_then(|()| self.io.write_text(&conf, &plan::hypridle_conf()));
                         if let Err(e) = written {
                             self.warn(&plan::lock_setup_failed(desktop, &conf, &e));
                         }
@@ -2290,10 +2468,18 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         let config_home = self.config_home();
         // `own` is the user's file among the paths: the one in `config_home`.
         let (locker, paths, own, text) = match de_id {
-            "hyprland" => (plan::HYPR_LOCK_COMMAND, plan::hyprlock_config_paths(&config_home), 0, plan::hyprlock_conf()),
-            "sway" | "niri" | "wayfire" | "river" | "lxqt" => {
-                ("swaylock", plan::swaylock_config_paths(&self.home(), &config_home), 1, plan::swaylock_config())
-            }
+            "hyprland" => (
+                plan::HYPR_LOCK_COMMAND,
+                plan::hyprlock_config_paths(&config_home),
+                0,
+                plan::hyprlock_conf(),
+            ),
+            "sway" | "niri" | "wayfire" | "river" | "lxqt" => (
+                "swaylock",
+                plan::swaylock_config_paths(&self.home(), &config_home),
+                1,
+                plan::swaylock_config(),
+            ),
             _ => return,
         };
         if !self.io.which(locker) || paths.iter().any(|p| self.io.exists(p)) {
@@ -2301,20 +2487,34 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         }
         let path = &paths[own];
         let dir = path.rsplit_once('/').map(|(d, _)| d).unwrap_or(".");
-        match self.io.make_dirs(dir).and_then(|()| self.io.write_text(path, &text)) {
+        match self
+            .io
+            .make_dirs(dir)
+            .and_then(|()| self.io.write_text(path, &text))
+        {
             Ok(()) => self.post(&plan::lock_look_written(locker, path)),
             Err(e) => self.warn(&plan::lock_setup_failed(locker, path, &e)),
         }
     }
 
-    fn write_lock_setup(&self, desktop: &str, keys: &str, path: &str, text: Option<String>) -> (bool, String) {
+    fn write_lock_setup(
+        &self,
+        desktop: &str,
+        keys: &str,
+        path: &str,
+        text: Option<String>,
+    ) -> (bool, String) {
         let Some(text) = text else {
             let line = plan::lock_setup_kept(desktop, path);
             self.post(&line);
             return (true, line);
         };
         let dir = path.rsplit_once('/').map(|(d, _)| d).unwrap_or(".");
-        match self.io.make_dirs(dir).and_then(|()| self.io.write_text(path, &text)) {
+        match self
+            .io
+            .make_dirs(dir)
+            .and_then(|()| self.io.write_text(path, &text))
+        {
             Ok(()) => {
                 let line = plan::lock_setup_written(desktop, keys, path);
                 self.post(&line);
@@ -2350,9 +2550,15 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                     actions,
                 ]);
                 if self.run_ok(&argv) {
-                    self.post(&format!("  {}", trf("✅ “Common tasks” localized (%1)", &[&key])));
+                    self.post(&format!(
+                        "  {}",
+                        trf("✅ “Common tasks” localized (%1)", &[&key])
+                    ));
                 } else {
-                    self.post(&format!("  {}", tr("⚠️ gsettings isn't available (will apply when you log in to MATE)")));
+                    self.post(&format!(
+                        "  {}",
+                        tr("⚠️ gsettings isn't available (will apply when you log in to MATE)")
+                    ));
                 }
             }
             None => self.post(&format!("  {}", trf("ℹ️ Locale %1 — skipping", &[&lang]))),
@@ -2364,7 +2570,13 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         self.post("    Contemporary, Netbook, Traditional)");
         if !self.io.which("git") {
             let hint = utils::tool_package_hint("git", family.as_str());
-            self.post(format!("  {}", trf("⚠️ git isn't installed, skipping the layouts. %1", &[&hint])).trim_end());
+            self.post(
+                format!(
+                    "  {}",
+                    trf("⚠️ git isn't installed, skipping the layouts. %1", &[&hint])
+                )
+                .trim_end(),
+            );
             errors.push(tr("git not found"));
         } else {
             self.mate_layouts(&mut errors);
@@ -2378,7 +2590,9 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         }
 
         // 4. The look, only from what is really on disk.
-        self.post(&tr("🎨 Setting up the MATE appearance (Yaru-MATE, Ubuntu fonts)…"));
+        self.post(&tr(
+            "🎨 Setting up the MATE appearance (Yaru-MATE, Ubuntu fonts)…",
+        ));
         let look = self.mate_look();
         let mut all_set = true;
         for argv in plan::mate_user_settings_argv(&look) {
@@ -2391,7 +2605,10 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                 self.post(&line);
             }
         } else {
-            self.post(&format!("  {}", tr("⚠️ Some appearance settings couldn't be written (no MATE schemas?)")));
+            self.post(&format!(
+                "  {}",
+                tr("⚠️ Some appearance settings couldn't be written (no MATE schemas?)")
+            ));
             errors.push("mate look settings failed".to_string());
         }
         self.drop_legacy_mate_gschema();
@@ -2399,7 +2616,12 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         // 5. The lock screen like the desktop wallpaper, not the stock "stripes"
         //    (`wallpaper_engine::mate_lock_follows_desktop_argv`). The person's own
         //    picture stays.
-        let get = s(&["gsettings", "get", crate::wallpaper_engine::MATE_SCREENSAVER_SCHEMA, "picture-filename"]);
+        let get = s(&[
+            "gsettings",
+            "get",
+            crate::wallpaper_engine::MATE_SCREENSAVER_SCHEMA,
+            "picture-filename",
+        ]);
         let r = self.io.run(&get, None, false);
         if r.rc() == Some(0)
             && crate::wallpaper_engine::mate_lock_picture_is_stock(&r.stdout)
@@ -2420,7 +2642,10 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         let repo = match self.io.temp_dir("rexon_mate_settings_", None) {
             Ok(p) => p,
             Err(e) => {
-                self.post(&format!("  {}", trf("⚠️ Couldn't create a temporary folder: %1", &[&e])));
+                self.post(&format!(
+                    "  {}",
+                    trf("⚠️ Couldn't create a temporary folder: %1", &[&e])
+                ));
                 errors.push("mkdtemp failed".to_string());
                 return;
             }
@@ -2440,7 +2665,10 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         .chain(std::iter::once(repo.clone()))
         .collect::<Vec<_>>();
         if !self.run_ok(&clone) {
-            self.post(&format!("  {}", tr("⚠️ Couldn't clone ubuntu-mate-settings (no internet?)")));
+            self.post(&format!(
+                "  {}",
+                tr("⚠️ Couldn't clone ubuntu-mate-settings (no internet?)")
+            ));
             errors.push("git clone failed".to_string());
             self.io.remove_tree(&repo);
             return;
@@ -2470,7 +2698,10 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         let staged = match self.io.temp_dir("rexon_layouts_stage_", Some("/tmp")) {
             Ok(p) => p,
             Err(e) => {
-                self.post(&format!("  {}", trf("⚠️ Couldn't create a temporary folder: %1", &[&e])));
+                self.post(&format!(
+                    "  {}",
+                    trf("⚠️ Couldn't create a temporary folder: %1", &[&e])
+                ));
                 errors.push("mkdtemp stage failed".to_string());
                 self.io.remove_tree(&repo);
                 return;
@@ -2489,21 +2720,28 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                 }
             }
         }
-        let r2 = match self.sys.privileged_stage_cmd("mate-layouts", "rexon", &staged) {
+        let r2 = match self
+            .sys
+            .privileged_stage_cmd("mate-layouts", "rexon", &staged)
+        {
             // The window's privilege session (the layout directory as an archive over a
             // descriptor); without it, the old layout helper.
             Some(argv) => {
                 let op = PrivOp::Stage {
                     category: "mate-layouts".to_string(),
                     name: "rexon".to_string(),
-                    source: crate::privilege::op::LocalFile { slot: 0, label: staged.clone() },
+                    source: crate::privilege::op::LocalFile {
+                        slot: 0,
+                        label: staged.clone(),
+                    },
                 };
                 self.io
                     .run_priv(&op, std::slice::from_ref(&staged), None)
                     .unwrap_or_else(|| self.io.run(&argv, None, false))
             }
             None => {
-                let staged_files: Vec<String> = files.iter().map(|f| format!("{staged}/{f}")).collect();
+                let staged_files: Vec<String> =
+                    files.iter().map(|f| format!("{staged}/{f}")).collect();
                 let script = plan::mate_layouts_stage_script(layouts_dst, &staged_files);
                 self.run_root_script("rexon_layouts_", &script)
             }
@@ -2514,10 +2752,16 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
             let n_dock = files.iter().filter(|f| f.ends_with(".dock")).count();
             self.post(&format!(
                 "  {}",
-                // TRANSLATORS: %1 layout files and %2 dock files were copied.
-                trf("✅ Copied: %1 layouts, %2 dock files", &[&n_layout, &n_dock])
+                trf(
+                    // TRANSLATORS: %1 layout files and %2 dock files were copied.
+                    "✅ Copied: %1 layouts, %2 dock files",
+                    &[&n_layout, &n_dock]
+                )
             ));
-            self.post(&format!("  {}", tr("✅ Snap paths adapted for Arch/CachyOS")));
+            self.post(&format!(
+                "  {}",
+                tr("✅ Snap paths adapted for Arch/CachyOS")
+            ));
         } else {
             self.post(&format!(
                 "  {}",
@@ -2533,7 +2777,8 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
     /// password prompt (`system_plan::pkexec_script_argv`).
     fn run_root_script(&self, prefix: &str, script: &str) -> RunOut {
         let name = prefix.trim_end_matches('_').replace('_', "-");
-        self.io.run(&plan::pkexec_script_argv(script, &name, &[]), None, false)
+        self.io
+            .run(&plan::pkexec_script_argv(script, &name, &[]), None, false)
     }
 
     /// Port of `_ensure_extra_packages`.
@@ -2640,11 +2885,17 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         }
         let r = self.run_root_script("rexon_gschema_", &plan::mate_gschema_cleanup_script());
         if r.rc() == Some(0) {
-            self.post(&format!("  {}", tr("✅ Removed the system-wide schema override from older versions")));
+            self.post(&format!(
+                "  {}",
+                tr("✅ Removed the system-wide schema override from older versions")
+            ));
         } else {
             self.post(&format!(
                 "  {}",
-                trf("⚠️ The system-wide schema override from older versions is still there: %1", &[&path])
+                trf(
+                    "⚠️ The system-wide schema override from older versions is still there: %1",
+                    &[&path]
+                )
             ));
         }
     }
@@ -2807,10 +3058,12 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
     }
 
     fn desktop_file_exists(&self, desktop: &str) -> bool {
-        self.io.exists(&format!("/usr/share/applications/{desktop}"))
-            || self
-                .io
-                .exists(&format!("{}/.local/share/applications/{desktop}", self.home()))
+        self.io
+            .exists(&format!("/usr/share/applications/{desktop}"))
+            || self.io.exists(&format!(
+                "{}/.local/share/applications/{desktop}",
+                self.home()
+            ))
     }
 
     /// Port of `_set_default` together with `_set_terminal`.
@@ -2865,10 +3118,15 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         let cfg = self.config_home();
         for name in dfl::session_desktop_lists(&self.io.env("XDG_CURRENT_DESKTOP")) {
             let path = format!("{cfg}/{name}");
-            let Some(text) = self.io.read_text(&path) else { continue };
+            let Some(text) = self.io.read_text(&path) else {
+                continue;
+            };
             if let Some(next) = dfl::follow_choice_in_desktop_list(&text, mime, desktop) {
                 if self.io.write_text(&path, &next).is_ok() {
-                    crate::log_info!("desktops", "{name}: {mime} -> {desktop} (follows the choice)");
+                    crate::log_info!(
+                        "desktops",
+                        "{name}: {mime} -> {desktop} (follows the choice)"
+                    );
                 }
             }
         }
@@ -2880,8 +3138,11 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
     fn defaults_snapshot(&self) -> Result<usize, String> {
         self.io.make_dirs(&self.protector_dir())?;
         let rules = self.protector_rules();
-        let protected =
-            dfl::compute_snapshot(&self.defaults_current(), &rules, &self.protector_protected());
+        let protected = dfl::compute_snapshot(
+            &self.defaults_current(),
+            &rules,
+            &self.protector_protected(),
+        );
         let text = dfl::serialize_snapshot(&protected, &self.io.clock().iso);
         self.io.write_text(&self.protector_snapshot_file(), &text)?;
         Ok(protected.len())
@@ -2944,7 +3205,11 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         let cfg = self.config_home();
         for name in dfl::desktop_owned_files(de_id) {
             let path = format!("{cfg}/{name}");
-            if self.io.read_text(&path).is_some_and(|t| dfl::is_rexon_desktop_file(&t)) {
+            if self
+                .io
+                .read_text(&path)
+                .is_some_and(|t| dfl::is_rexon_desktop_file(&t))
+            {
                 self.io.remove_file(&path);
                 crate::log_info!("desktops", "{de_id} removed: removed our {path}");
             }
@@ -2960,7 +3225,10 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
                 // `exists` follows the link: false means its target is gone.
                 if !self.io.exists(&path) {
                     self.io.remove_file(&path);
-                    crate::log_info!("desktops", "{de_id} removed: removed dangling unit link {path}");
+                    crate::log_info!(
+                        "desktops",
+                        "{de_id} removed: removed dangling unit link {path}"
+                    );
                 }
             }
         }
@@ -2983,11 +3251,16 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         let mut writes = outcome.writes.iter().zip(outcome.valid_counts.iter());
         for (de_id, action) in &outcome.results {
             match action.as_str() {
-                "skipped" => crate::log_info!("desktops", "mimeapps {de_id}: no installed applications"),
+                "skipped" => {
+                    crate::log_info!("desktops", "mimeapps {de_id}: no installed applications")
+                }
                 "created" | "updated" => {
                     if let Some(((path, content), count)) = writes.next() {
                         let _ = self.io.write_text(path, content);
-                        crate::log_info!("desktops", "mimeapps {de_id}: {action} (entries: {count}) -> {path}");
+                        crate::log_info!(
+                            "desktops",
+                            "mimeapps {de_id}: {action} (entries: {count}) -> {path}"
+                        );
                         let name = system::DE_META
                             .iter()
                             .find(|m| m.id == de_id.as_str())
@@ -3027,7 +3300,10 @@ impl<'a, IO: DeOpsIo + ?Sized> DeOpsExec<'a, IO> {
         if written.is_empty() {
             Vec::new()
         } else {
-            vec![format!("  {}", mimeapps_written_message(&written.join(", ")))]
+            vec![format!(
+                "  {}",
+                mimeapps_written_message(&written.join(", "))
+            )]
         }
     }
 }
@@ -3092,7 +3368,10 @@ pub fn completeness_confirm_text(labels: &[String]) -> String {
 
 /// Result when not everything could be installed.
 pub fn completeness_partial_message(labels: &[String]) -> String {
-    trf("Not everything could be installed. Not installed: %1.", &[&labels.join("; ")])
+    trf(
+        "Not everything could be installed. Not installed: %1.",
+        &[&labels.join("; ")],
+    )
 }
 
 /// Result of a password refusal: the first line is the same as for the
@@ -3210,7 +3489,10 @@ impl<C: ComplianceIo, IO: DeOpsIo + ?Sized> FixRouter<'_, '_, C, IO> {
         // We wait for the lock before each command that may call the package
         // manager: after a neighbouring transaction its post-hooks hold it.
         if prog != "git" && !self.lock_paths.is_empty() {
-            match self.exec.wait_pkg_lock(&self.lock_paths, plan::PKG_LOCK_TIMEOUT_SECS) {
+            match self
+                .exec
+                .wait_pkg_lock(&self.lock_paths, plan::PKG_LOCK_TIMEOUT_SECS)
+            {
                 Ok((true, _)) => {}
                 Ok((false, message)) => {
                     self.stop = Some(Stop::Failed(message));
@@ -3228,7 +3510,8 @@ impl<C: ComplianceIo, IO: DeOpsIo + ?Sized> FixRouter<'_, '_, C, IO> {
         }
         self.started += 1;
         let fraction = self.started as f64 / (self.expected.max(self.started) + 1) as f64;
-        self.exec.emit("install", &fix_step_message(argv), Some(fraction));
+        self.exec
+            .emit("install", &fix_step_message(argv), Some(fraction));
 
         let r = session
             .and_then(|(op, files)| self.exec.io.run_priv(op, files, None))
@@ -3521,7 +3804,10 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
     ///
     /// `read_file`: contents of the effect module (a binary file: [`SystemIo`]
     /// reads only text).
-    pub fn aeroshell_survey(&self, read_file: &dyn Fn(&str) -> Option<Vec<u8>>) -> aeroshell::Report {
+    pub fn aeroshell_survey(
+        &self,
+        read_file: &dyn Fn(&str) -> Option<Vec<u8>>,
+    ) -> aeroshell::Report {
         let family = self.sys.family();
         if family != PkgFamily::Arch {
             return aeroshell::Report::empty();
@@ -3561,7 +3847,11 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
             if !has_ldd {
                 return None;
             }
-            let r = self.io.run(&["ldd".to_string(), "-r".to_string(), path.to_string()], Some(15), true);
+            let r = self.io.run(
+                &["ldd".to_string(), "-r".to_string(), path.to_string()],
+                Some(15),
+                true,
+            );
             (r.outcome != RunOutcome::Timeout && r.outcome != RunOutcome::Error)
                 .then(|| format!("{}\n{}", r.stdout, r.stderr))
         };
@@ -3627,7 +3917,11 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
         }
         let mut text = None;
         for grep in [true, false] {
-            let r = self.io.run(&pj::journal_argv(grep), Some(pj::JOURNAL_TIMEOUT_SECS), true);
+            let r = self.io.run(
+                &pj::journal_argv(grep),
+                Some(pj::JOURNAL_TIMEOUT_SECS),
+                true,
+            );
             match pj::journal_answer(grep, r.rc(), &r.stdout, &r.stderr) {
                 pj::JournalAnswer::Text => {
                     text = Some(r.stdout);
@@ -3665,7 +3959,9 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
         let foreign = |pkg: &str| {
             foreign_list
                 .get_or_init(|| {
-                    let Some(q) = plan::foreign_packages_query(family) else { return Vec::new() };
+                    let Some(q) = plan::foreign_packages_query(family) else {
+                        return Vec::new();
+                    };
                     if !self.io.which(&q.binary) {
                         return Vec::new();
                     }
@@ -3686,7 +3982,9 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
                 .map(|name| format!("{}/{name}", dir.trim_end_matches('/')))
                 .collect()
         };
-        let read = |path: &str| read_file(path).or_else(|| self.io.read_text(path).map(String::into_bytes));
+        let read = |path: &str| {
+            read_file(path).or_else(|| self.io.read_text(path).map(String::into_bytes))
+        };
         let env = pj::ResolveEnv {
             home: &home,
             data_home: &data_home,
@@ -3715,9 +4013,14 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
         let Some(updates) = self.pending_updates() else {
             return aeroshell::Advice::Nothing;
         };
-        let new_series = aeroshell::pending_plasma(&updates)
-            .is_some_and(|(from, to)| aeroshell::plasma_series(&from) != aeroshell::plasma_series(&to));
-        let fork = if new_series { self.aeroshell_fork_version(&report.rebuild) } else { None };
+        let new_series = aeroshell::pending_plasma(&updates).is_some_and(|(from, to)| {
+            aeroshell::plasma_series(&from) != aeroshell::plasma_series(&to)
+        });
+        let fork = if new_series {
+            self.aeroshell_fork_version(&report.rebuild)
+        } else {
+            None
+        };
         aeroshell::advise_before_update(report, &updates, fork.as_deref())
     }
 
@@ -3733,9 +4036,15 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
     /// `None`: no libplasma fork in the set, or it could not be found out
     /// (silently: without network the check is simply skipped). Read only, no
     /// password.
-    fn aeroshell_upstream(&self, report: &aeroshell::Report, packages: &[String]) -> Option<(String, String)> {
+    fn aeroshell_upstream(
+        &self,
+        report: &aeroshell::Report,
+        packages: &[String],
+    ) -> Option<(String, String)> {
         let family = self.sys.family();
-        packages.iter().find(|p| p.starts_with(aeroshell::LIBPLASMA_FORK_PREFIX))?;
+        packages
+            .iter()
+            .find(|p| p.starts_with(aeroshell::LIBPLASMA_FORK_PREFIX))?;
         // The Plasma the system is heading to: the installed one or one already in
         // the repository database (Discover pulls it in too), whichever is newer.
         let repo = plan::repo_version_query(family, "libplasma").and_then(|q| {
@@ -3743,7 +4052,9 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
                 return None;
             }
             let r = self.io.run(&q.cmd.argv, q.cmd.timeout_secs, q.cmd.lang_c);
-            (r.rc() == Some(0)).then(|| plan::parse_repo_version(family, &r.stdout)).flatten()
+            (r.rc() == Some(0))
+                .then(|| plan::parse_repo_version(family, &r.stdout))
+                .flatten()
         });
         let plasma = aeroshell::newest_version(&[report.plasma_version.clone(), repo])?;
         Some((plasma, self.aeroshell_fork_version(packages)?))
@@ -3758,10 +4069,11 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
         let fork = packages
             .iter()
             .find(|p| p.starts_with(aeroshell::LIBPLASMA_FORK_PREFIX))?;
-        let project_url = self
-            .sys
-            .pkg_meta_stdout(fork, family)
-            .and_then(|out| crate::system::parse_qi_field(&out, "URL").into_iter().next())?;
+        let project_url = self.sys.pkg_meta_stdout(fork, family).and_then(|out| {
+            crate::system::parse_qi_field(&out, "URL")
+                .into_iter()
+                .next()
+        })?;
         let git_url = aeroshell::upstream_git_url(&project_url)?;
         if !self.io.which("git") || !self.io.which("curl") {
             return None;
@@ -3771,7 +4083,15 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
         // No questions into the void: git must not ask for a login for a private
         // or moved repository.
         let head = self.io.run(
-            &argv(&["env", "GIT_TERMINAL_PROMPT=0", "git", "ls-remote", "--symref", &git_url, "HEAD"]),
+            &argv(&[
+                "env",
+                "GIT_TERMINAL_PROMPT=0",
+                "git",
+                "ls-remote",
+                "--symref",
+                &git_url,
+                "HEAD",
+            ]),
             timeout,
             true,
         );
@@ -3781,7 +4101,9 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
         let branch = aeroshell::default_branch(&head.stdout)?;
         let raw = aeroshell::raw_file_url(&project_url, &branch, "CMakeLists.txt")?;
         let secs = aeroshell::UPSTREAM_TIMEOUT_SECS.to_string();
-        let cmake = self.io.run(&argv(&["curl", "-fsSL", "-m", &secs, &raw]), timeout, true);
+        let cmake = self
+            .io
+            .run(&argv(&["curl", "-fsSL", "-m", &secs, &raw]), timeout, true);
         if cmake.rc() != Some(0) {
             return None;
         }
@@ -3799,7 +4121,11 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
 
     fn restore_stock_plasma_steps(&self, forks: &[String]) -> Step<String> {
         self.set_cancellable(true);
-        self.emit(aeroshell::REBUILD_START_STAGE, &aeroshell::restore_start_message(), Some(0.05));
+        self.emit(
+            aeroshell::REBUILD_START_STAGE,
+            &aeroshell::restore_start_message(),
+            Some(0.05),
+        );
         self.checkpoint()?;
         let lock_paths = self.io.pkg_lock_paths(self.sys.family());
         if !lock_paths.is_empty() {
@@ -3813,7 +4139,11 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
         if !ok {
             return Err(Stop::Failed(message));
         }
-        self.emit(aeroshell::REBUILD_DONE_STAGE, &aeroshell::restore_done_message(), Some(1.0));
+        self.emit(
+            aeroshell::REBUILD_DONE_STAGE,
+            &aeroshell::restore_done_message(),
+            Some(1.0),
+        );
         Ok(message)
     }
 
@@ -3821,10 +4151,19 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
     /// ([`crate::update_guard::watch_plan`]; old AeroThemePlasma units are
     /// removed). No root: only `~/.config/systemd/user` and `systemctl --user`.
     /// If everything matches, nothing is done and `systemctl` is not called.
-    pub fn update_watch(&self, wanted: bool, exec_start: Option<&str>, program: Option<&str>) -> Result<(), String> {
-        let plan = crate::update_guard::watch_plan(&self.config_home(), wanted, exec_start, program, &|p| {
-            self.io.read_text(p)
-        });
+    pub fn update_watch(
+        &self,
+        wanted: bool,
+        exec_start: Option<&str>,
+        program: Option<&str>,
+    ) -> Result<(), String> {
+        let plan = crate::update_guard::watch_plan(
+            &self.config_home(),
+            wanted,
+            exec_start,
+            program,
+            &|p| self.io.read_text(p),
+        );
         crate::update_guard::apply_watch_plan(self.io, &plan)
     }
 
@@ -3847,7 +4186,8 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
         } else {
             self.sys.polkit_missing_message()
         };
-        let rebuild = aeroshell::rebuild_plan(packages, helper.as_deref(), chroot, polkit_ok, &missing);
+        let rebuild =
+            aeroshell::rebuild_plan(packages, helper.as_deref(), chroot, polkit_ok, &missing);
         if let Some(error) = rebuild.error {
             return Err(Stop::Failed(error));
         }
@@ -3891,11 +4231,11 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
 
         match r.outcome {
             RunOutcome::Error => {
-                return Err(Stop::Failed(aeroshell::rebuild_spawn_failure(&helper, &r.stderr)))
+                return Err(Stop::Failed(aeroshell::rebuild_spawn_failure(
+                    &helper, &r.stderr,
+                )))
             }
-            RunOutcome::Timeout => {
-                return Err(Stop::Failed(aeroshell::rebuild_timeout_message()))
-            }
+            RunOutcome::Timeout => return Err(Stop::Failed(aeroshell::rebuild_timeout_message())),
             RunOutcome::Ok | RunOutcome::Failed => {}
         }
         let code = r.returncode.unwrap_or(-1);
@@ -3905,7 +4245,9 @@ impl<IO: DeOpsIo + ?Sized> DeOpsExec<'_, IO> {
         let from = lines.len().saturating_sub(aeroshell::REBUILD_TAIL_LINES);
         let outcome = aeroshell::rebuild_outcome(code, &lines[from..]);
         if !outcome.ok {
-            return Err(Stop::Failed(aeroshell::rebuild_failure_message(&outcome.message)));
+            return Err(Stop::Failed(aeroshell::rebuild_failure_message(
+                &outcome.message,
+            )));
         }
         if let (Some(stage), Some(message)) = (&outcome.log_stage, &outcome.log_message) {
             self.emit(stage, message, Some(1.0));
@@ -3940,7 +4282,12 @@ pub fn aeroshell_advice_live() -> (aeroshell::Report, aeroshell::Advice) {
 /// File modification time, epoch microseconds; None: no file.
 fn file_mtime_us_live(path: &str) -> Option<u64> {
     let modified = std::fs::metadata(path).ok()?.modified().ok()?;
-    Some(modified.duration_since(std::time::UNIX_EPOCH).ok()?.as_micros() as u64)
+    Some(
+        modified
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?
+            .as_micros() as u64,
+    )
 }
 
 /// Background check units on the live machine: needed on Arch (no password
@@ -3970,9 +4317,10 @@ pub fn update_watch_live() -> Result<(), String> {
 /// never asked here. → process exit code (0: the check ran, whatever it found).
 pub fn aeroshell_check_route_live(login: bool, out: &mut dyn FnMut(&str)) -> i32 {
     // The check was turned off in the settings: stay silent here too.
-    let saved = crate::settings::SettingsManager::new()
-        .ok()
-        .and_then(|m| m.get(aeroshell::CHECK_ON_START_SETTING).and_then(Value::as_bool));
+    let saved = crate::settings::SettingsManager::new().ok().and_then(|m| {
+        m.get(aeroshell::CHECK_ON_START_SETTING)
+            .and_then(Value::as_bool)
+    });
     if !aeroshell::check_on_start(saved) {
         out("aeroshell-check: disabled in settings");
         return 0;
@@ -4033,13 +4381,20 @@ pub fn aeroshell_check_route_live(login: bool, out: &mut dyn FnMut(&str)) -> i32
 /// Rexon window: a warning shown by the window is not repeated as a notification.
 fn aeroshell_notice_stamp_live() -> String {
     let home = std::env::var("HOME").unwrap_or_default();
-    let cache = utils::cache_home(std::env::var("XDG_CACHE_HOME").ok().as_deref().filter(|v| !v.is_empty()), &home);
+    let cache = utils::cache_home(
+        std::env::var("XDG_CACHE_HOME")
+            .ok()
+            .as_deref()
+            .filter(|v| !v.is_empty()),
+        &home,
+    );
     format!("{cache}/rexon/aeroshell-notified")
 }
 
 /// Whether this state was already reported (the Rexon window at startup and the notification).
 pub fn aeroshell_notice_seen_live(fingerprint: &str) -> bool {
-    std::fs::read_to_string(aeroshell_notice_stamp_live()).is_ok_and(|last| last.trim() == fingerprint)
+    std::fs::read_to_string(aeroshell_notice_stamp_live())
+        .is_ok_and(|last| last.trim() == fingerprint)
 }
 
 /// Remember that this state was reported.
@@ -4117,7 +4472,12 @@ pub fn install_de_live(
     }
     if session.is_some() {
         let io = LiveDeOpsIo::new();
-        return DeOpsExec::new(&io, sink, cancel).install_de_session(de_id, current_de, &[], session);
+        return DeOpsExec::new(&io, sink, cancel).install_de_session(
+            de_id,
+            current_de,
+            &[],
+            session,
+        );
     }
     install_de_packages_live(sink, cancel, de_id, current_de)
 }
@@ -4424,14 +4784,19 @@ impl DeOpsIo for LiveDeOpsIo {
         kind: LogTailKind,
         emit: Arc<dyn Fn(&str, &str) + Send + Sync>,
     ) -> Option<plan::LogTail> {
-        Some(plan::tail_log(path, kind, move |s: &str, m: &str| emit(s, m)))
+        Some(plan::tail_log(path, kind, move |s: &str, m: &str| {
+            emit(s, m)
+        }))
     }
 
     fn panel_snapshots(&self, reason: &str) -> Vec<(String, Result<(), String>)> {
         let mut out = Vec::new();
         for meta in system::DE_META {
             let bins = system::de_installed_binaries(meta.id);
-            if bins.is_empty() || !bins.iter().all(|b| system::binary_in_path(b)) || !backup::panel_supported_live(meta.id) {
+            if bins.is_empty()
+                || !bins.iter().all(|b| system::binary_in_path(b))
+                || !backup::panel_supported_live(meta.id)
+            {
                 continue;
             }
             let outcome = backup::panel_save_live(meta.id, reason).map(|_| ());
@@ -4459,8 +4824,13 @@ impl DeOpsIo for LiveDeOpsIo {
     fn de_config_backup(&self, de_id: &str, paths: &[String]) -> Result<(String, usize), String> {
         use std::path::Path;
         let home = self.env("HOME");
-        let xdg_data = std::env::var("XDG_DATA_HOME").ok().filter(|v| !v.is_empty());
-        let root = format!("{}/rexon/backups", utils::data_home(xdg_data.as_deref(), &home));
+        let xdg_data = std::env::var("XDG_DATA_HOME")
+            .ok()
+            .filter(|v| !v.is_empty());
+        let root = format!(
+            "{}/rexon/backups",
+            utils::data_home(xdg_data.as_deref(), &home)
+        );
         // Moving from the old location, like `BackupManager.__init__`.
         let old = format!("{home}/.rexon-backups");
         if Path::new(&old).is_dir() && !Path::new(&root).is_dir() {
@@ -4492,7 +4862,10 @@ impl DeOpsIo for LiveDeOpsIo {
             backup::copy_config_into(&src, &dst).map_err(|e| format!("{src}: {e}"))?;
             saved.push(src);
         }
-        metadata.insert(name.clone(), backup::de_meta_entry(de_id, &stamp, &saved, &path));
+        metadata.insert(
+            name.clone(),
+            backup::de_meta_entry(de_id, &stamp, &saved, &path),
+        );
         let text =
             serde_json::to_string_pretty(&Value::Object(metadata)).map_err(|e| e.to_string())?;
         // The core's shared door: half of the inventory is copies of desktop
@@ -4511,9 +4884,7 @@ impl DeOpsIo for LiveDeOpsIo {
             BridgeEvent::DeSwitch { from, to } => {
                 bridge.notify_de_switch(from, to, &clock.iso, clock.epoch_ms)
             }
-            BridgeEvent::DeRemoved(de) => {
-                bridge.notify_de_removed(de, &clock.iso, clock.epoch_ms)
-            }
+            BridgeEvent::DeRemoved(de) => bridge.notify_de_removed(de, &clock.iso, clock.epoch_ms),
         });
         if let Err(e) = sent {
             crate::log_warn!("bridge", "мост BonziBuddy: событие не отправлено — {e}");
@@ -4615,7 +4986,10 @@ pub(crate) mod tests {
     impl SystemIo for FakeIo {
         fn run_priv(&self, op: &PrivOp, _files: &[String], log: Option<&str>) -> Option<RunOut> {
             let r = self.session.clone()?;
-            self.note(format!("priv: {}", serde_json::to_string(op).unwrap_or_default()));
+            self.note(format!(
+                "priv: {}",
+                serde_json::to_string(op).unwrap_or_default()
+            ));
             if let Some(log) = log {
                 self.note(format!("priv_log: {log}"));
             }
@@ -4756,7 +5130,11 @@ pub(crate) mod tests {
         fn sync_session_env(&self) {
             self.note("sync_session_env".to_string());
         }
-        fn de_config_backup(&self, de_id: &str, paths: &[String]) -> Result<(String, usize), String> {
+        fn de_config_backup(
+            &self,
+            de_id: &str,
+            paths: &[String],
+        ) -> Result<(String, usize), String> {
             self.note(format!("config_backup: {de_id} {}", paths.len()));
             Ok((format!("{de_id}_20260912_100000"), paths.len()))
         }
@@ -4783,7 +5161,12 @@ pub(crate) mod tests {
 
     impl Recorder {
         pub(crate) fn stages(&self) -> Vec<String> {
-            self.events.lock().unwrap().iter().map(|e| e.0.clone()).collect()
+            self.events
+                .lock()
+                .unwrap()
+                .iter()
+                .map(|e| e.0.clone())
+                .collect()
         }
         pub(crate) fn count(&self, stage: &str) -> usize {
             self.stages().iter().filter(|s| *s == stage).count()
@@ -4824,7 +5207,8 @@ pub(crate) mod tests {
     /// warning that does not stop the installation.
     /// The package install wrapper run: `pkexec <bash> -c <text> rexon-pkg-install`.
     fn is_wrapper_run(r: &str) -> bool {
-        r.starts_with(&format!("pkexec {} -c ", plan::root_shell())) && r.ends_with(plan::ROOT_INSTALL_SCRIPT_NAME)
+        r.starts_with(&format!("pkexec {} -c ", plan::root_shell()))
+            && r.ends_with(plan::ROOT_INSTALL_SCRIPT_NAME)
     }
 
     #[test]
@@ -4834,11 +5218,20 @@ pub(crate) mod tests {
         io.env.insert("FAKE_PANEL_COPY_FAILS".into(), "1".into());
         let (outcome, rec) = run_install(&io, "xfce", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        let copies = io.index_of("panel_snapshots: before_install").expect("copies taken");
-        let run = io.index_of(&format!("run: pkexec {} -c", plan::root_shell())).unwrap();
+        let copies = io
+            .index_of("panel_snapshots: before_install")
+            .expect("copies taken");
+        let run = io
+            .index_of(&format!("run: pkexec {} -c", plan::root_shell()))
+            .unwrap();
         assert!(copies < run, "copies come before the package manager");
         let warnings = rec.messages(de_progress::STAGE_WARNING);
-        assert!(warnings.iter().any(|w| w.contains("MATE") && w.contains("disk full")), "{warnings:#?}");
+        assert!(
+            warnings
+                .iter()
+                .any(|w| w.contains("MATE") && w.contains("disk full")),
+            "{warnings:#?}"
+        );
         assert_eq!(rec.messages("panel_backup"), vec![panel_backup_message()]);
     }
 
@@ -4856,11 +5249,15 @@ pub(crate) mod tests {
         // the script is written before the run.
         // ⛔ The wrapper goes in argv, the `.sh` file is never written (TOCTOU).
         assert!(io.index_of("write_mode: /tmp/rexon_install_1.sh").is_none());
-        let run = io.index_of(&format!("run: pkexec {} -c", plan::root_shell())).unwrap();
+        let run = io
+            .index_of(&format!("run: pkexec {} -c", plan::root_shell()))
+            .unwrap();
         assert!(io.index_of("remove: /tmp/rexon_install_2.log").unwrap() > run);
         // The login screen is already enabled: no SDDM install, no systemctl enable.
         assert!(
-            !runs.iter().any(|r| r.contains("systemctl enable") || r.contains("-S sddm")),
+            !runs
+                .iter()
+                .any(|r| r.contains("systemctl enable") || r.contains("-S sddm")),
             "{runs:#?}"
         );
         assert_eq!(rec.stages().last().map(String::as_str), Some("done"));
@@ -4870,7 +5267,11 @@ pub(crate) mod tests {
         assert_eq!(flags.first(), Some(&true));
         assert_eq!(flags.last(), Some(&false));
         // The defaults snapshot is written before the package manager.
-        assert!(io.index_of("write: /home/t/.config/rexon/protected_defaults.json").unwrap() < run);
+        assert!(
+            io.index_of("write: /home/t/.config/rexon/protected_defaults.json")
+                .unwrap()
+                < run
+        );
         assert!(io.index_of("bridge: DeInstalled(\"xfce\")").is_some());
     }
 
@@ -4885,9 +5286,11 @@ pub(crate) mod tests {
         let io = FakeIo::arch(Box::new(move |argv: &[String]| {
             let a: Vec<&str> = argv.iter().map(String::as_str).collect();
             match a.as_slice() {
-                ["pacman", "-Si", p] if in_repo.contains(p) => {
-                    out(0, &format!("Repository      : cachyos\nName            : {p}\n"), "")
-                }
+                ["pacman", "-Si", p] if in_repo.contains(p) => out(
+                    0,
+                    &format!("Repository      : cachyos\nName            : {p}\n"),
+                    "",
+                ),
                 ["pacman", "-Si", _] => out(1, "", "error: package 'x' was not found"),
                 _ => healthy(argv),
             }
@@ -4896,10 +5299,18 @@ pub(crate) mod tests {
         assert!(outcome.ok, "{outcome:?}");
         let main = system::get_packages("cinnamon-mint", PkgFamily::Arch).len();
         let aur = system::get_aur_packages("cinnamon-mint", PkgFamily::Arch).len();
-        assert_eq!(rec.messages("install").first(), Some(&install_intro(main + 3, aur - 3)), "{:#?}", rec.events);
+        assert_eq!(
+            rec.messages("install").first(),
+            Some(&install_intro(main + 3, aur - 3)),
+            "{:#?}",
+            rec.events
+        );
         let runs = io.runs();
         for p in in_repo {
-            assert!(runs.iter().any(|r| r == &format!("pacman -Si {p}")), "{runs:#?}");
+            assert!(
+                runs.iter().any(|r| r == &format!("pacman -Si {p}")),
+                "{runs:#?}"
+            );
         }
 
         // None was found: everything stays in the AUR, as in the table.
@@ -4912,7 +5323,10 @@ pub(crate) mod tests {
         }));
         let (outcome, rec) = run_install(&io, "cinnamon-mint", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        assert_eq!(rec.messages("install").first(), Some(&install_intro(main, aur)));
+        assert_eq!(
+            rec.messages("install").first(),
+            Some(&install_intro(main, aur))
+        );
     }
 
     /// Password refusal (pkexec 126): the person sees the explanation ONCE, the
@@ -4924,7 +5338,11 @@ pub(crate) mod tests {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let io = FakeIo::arch(Box::new(|argv: &[String]| {
             if argv.first().map(String::as_str) == Some("pkexec") {
-                out(126, "", "Error executing command as another user: Request dismissed")
+                out(
+                    126,
+                    "",
+                    "Error executing command as another user: Request dismissed",
+                )
             } else {
                 healthy(argv)
             }
@@ -4932,12 +5350,30 @@ pub(crate) mod tests {
         let (outcome, rec) = run_install(&io, "xfce", CancelToken::new());
         assert!(!outcome.ok);
         assert!(!outcome.cancelled);
-        assert!(outcome.message.contains("The administrator password wasn't confirmed"), "{}", outcome.message);
-        assert_eq!(rec.count(de_progress::STAGE_ERROR), 1, "{:#?}", rec.stages());
+        assert!(
+            outcome
+                .message
+                .contains("The administrator password wasn't confirmed"),
+            "{}",
+            outcome.message
+        );
+        assert_eq!(
+            rec.count(de_progress::STAGE_ERROR),
+            1,
+            "{:#?}",
+            rec.stages()
+        );
         assert!(io.index_of("app_defaults:").is_none());
-        assert_eq!(io.runs().iter().filter(|r| r.starts_with("pkexec")).count(), 1);
+        assert_eq!(
+            io.runs().iter().filter(|r| r.starts_with("pkexec")).count(),
+            1
+        );
         // Temporary files are removed on refusal too.
-        assert!(!io.files.borrow().keys().any(|k| k.starts_with("/tmp/rexon_install_")));
+        assert!(!io
+            .files
+            .borrow()
+            .keys()
+            .any(|k| k.starts_with("/tmp/rexon_install_")));
     }
 
     /// "Is a password window running?" is asked of polkit itself, not by process
@@ -4947,7 +5383,10 @@ pub(crate) mod tests {
     fn denied_password_asks_polkit_whether_agent_runs() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         for (agent_answer, expected) in [
-            (out(0, "()\n", ""), "The service that shows the password window isn't running."),
+            (
+                out(0, "()\n", ""),
+                "The service that shows the password window isn't running.",
+            ),
             (
                 out(
                     1,
@@ -4959,14 +5398,22 @@ pub(crate) mod tests {
             ),
         ] {
             let mut io = FakeIo::arch(Box::new(move |argv: &[String]| match argv[0].as_str() {
-                "pkexec" => out(126, "", "Error executing command as another user: Not authorized"),
+                "pkexec" => out(
+                    126,
+                    "",
+                    "Error executing command as another user: Not authorized",
+                ),
                 "gdbus" => agent_answer.clone(),
                 _ => healthy(argv),
             }));
             io.env.insert("XDG_SESSION_ID".to_string(), "2".to_string());
             let (outcome, _) = run_install(&io, "xfce", CancelToken::new());
             assert!(outcome.message.starts_with(expected), "{}", outcome.message);
-            let probe = io.runs().into_iter().find(|r| r.starts_with("gdbus")).expect("polkit не спросили");
+            let probe = io
+                .runs()
+                .into_iter()
+                .find(|r| r.starts_with("gdbus"))
+                .expect("polkit не спросили");
             assert!(probe.contains("RegisterAuthenticationAgent"), "{probe}");
             assert!(probe.contains("<'2'>"), "{probe}");
             assert!(!io.runs().iter().any(|r| r.starts_with("pgrep")));
@@ -4985,10 +5432,16 @@ pub(crate) mod tests {
             _ => healthy(argv),
         }));
         let agent = "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1";
-        io.files.borrow_mut().insert(agent.to_string(), String::new());
+        io.files
+            .borrow_mut()
+            .insert(agent.to_string(), String::new());
         let (outcome, _) = run_install(&io, "xfce", CancelToken::new());
         // No "start it yourself in a terminal" (27.11.2026): log out and back in.
-        assert!(!outcome.message.contains(agent) && outcome.message.contains("Log out"), "{}", outcome.message);
+        assert!(
+            !outcome.message.contains(agent) && outcome.message.contains("Log out"),
+            "{}",
+            outcome.message
+        );
         assert!(!outcome.message.contains("KDE:"), "{}", outcome.message);
 
         // Not a single agent on the machine: general advice, without an invented path.
@@ -4997,7 +5450,11 @@ pub(crate) mod tests {
             _ => healthy(argv),
         }));
         let (outcome, _) = run_install(&io, "xfce", CancelToken::new());
-        assert!(outcome.message.contains("polkit-gnome"), "{}", outcome.message);
+        assert!(
+            outcome.message.contains("polkit-gnome"),
+            "{}",
+            outcome.message
+        );
         assert!(!outcome.message.contains("/usr/lib"), "{}", outcome.message);
     }
 
@@ -5011,10 +5468,21 @@ pub(crate) mod tests {
             .insert("/var/lib/pacman/db.lck".to_string(), String::new());
         let (outcome, rec) = run_install(&io, "xfce", CancelToken::new());
         assert!(!outcome.ok);
-        assert_eq!(outcome.message, plan::pkg_lock_timeout_message(plan::PKG_LOCK_TIMEOUT_SECS));
+        assert_eq!(
+            outcome.message,
+            plan::pkg_lock_timeout_message(plan::PKG_LOCK_TIMEOUT_SECS)
+        );
         assert!(!io.runs().iter().any(|r| r.starts_with("pkexec")));
-        assert_eq!(rec.count(plan::PKG_LOCK_WAIT_STAGE), 1, "ожидание объявлено один раз");
-        assert!(!io.files.borrow().keys().any(|k| k.starts_with("/tmp/rexon_install_")));
+        assert_eq!(
+            rec.count(plan::PKG_LOCK_WAIT_STAGE),
+            1,
+            "ожидание объявлено один раз"
+        );
+        assert!(!io
+            .files
+            .borrow()
+            .keys()
+            .any(|k| k.starts_with("/tmp/rexon_install_")));
     }
 
     /// Main step failure (the transaction did not go through): the package
@@ -5023,7 +5491,11 @@ pub(crate) mod tests {
     fn install_main_step_failure_reports_manager_error() {
         let io = FakeIo::arch(Box::new(|argv: &[String]| {
             if argv.first().map(String::as_str) == Some("pkexec") {
-                out(1, "", "error: failed to commit transaction (conflicting files)")
+                out(
+                    1,
+                    "",
+                    "error: failed to commit transaction (conflicting files)",
+                )
             } else {
                 healthy(argv)
             }
@@ -5065,7 +5537,11 @@ pub(crate) mod tests {
                 ..plan::PkgConflict::default()
             }])
         );
-        assert!(outcome.message.contains("KDE Plasma"), "{}", outcome.message);
+        assert!(
+            outcome.message.contains("KDE Plasma"),
+            "{}",
+            outcome.message
+        );
     }
 
     /// A conflict found by the probe BEFORE the password: refusal with an
@@ -5078,15 +5554,27 @@ pub(crate) mod tests {
             match a.as_slice() {
                 ["pacman", "-Sp", ..] => out(0, "deepin-kwin\nlightdm\n", ""),
                 ["pacman", "-Qq"] => out(0, "glibc\nkwin\n", ""),
-                ["pacman", "-Si", ..] => out(0, "Name            : deepin-kwin\nConflicts With  : kwin  kwin-x11\n", ""),
+                ["pacman", "-Si", ..] => out(
+                    0,
+                    "Name            : deepin-kwin\nConflicts With  : kwin  kwin-x11\n",
+                    "",
+                ),
                 ["pacman", "-Qi"] => out(0, "Name            : kwin\nConflicts With  : None\n", ""),
                 _ => healthy(argv),
             }
         }));
         let (outcome, rec) = run_install(&io, "pantheon", CancelToken::new());
         assert!(!outcome.ok);
-        assert!(outcome.message.contains("deepin-kwin") && outcome.message.contains("KDE Plasma"), "{}", outcome.message);
-        assert!(!io.runs().iter().any(|r| r.starts_with("pkexec")), "{:#?}", io.runs());
+        assert!(
+            outcome.message.contains("deepin-kwin") && outcome.message.contains("KDE Plasma"),
+            "{}",
+            outcome.message
+        );
+        assert!(
+            !io.runs().iter().any(|r| r.starts_with("pkexec")),
+            "{:#?}",
+            io.runs()
+        );
         assert_eq!(rec.count(de_progress::STAGE_ERROR), 1);
     }
 
@@ -5120,8 +5608,16 @@ pub(crate) mod tests {
         let io = FakeIo::arch(Box::new(river_over_05));
         let (outcome, rec) = run_install(&io, "river", CancelToken::new());
         assert!(!outcome.ok);
-        assert!(outcome.message.contains("River 0.5") && outcome.message.contains("river-classic"), "{}", outcome.message);
-        assert!(!io.runs().iter().any(|r| r.starts_with("pkexec")), "{:#?}", io.runs());
+        assert!(
+            outcome.message.contains("River 0.5") && outcome.message.contains("river-classic"),
+            "{}",
+            outcome.message
+        );
+        assert!(
+            !io.runs().iter().any(|r| r.starts_with("pkexec")),
+            "{:#?}",
+            io.runs()
+        );
         assert_eq!(rec.count(de_progress::STAGE_ERROR), 1);
     }
 
@@ -5153,7 +5649,11 @@ pub(crate) mod tests {
             match a.as_slice() {
                 ["pacman", "-Sp", ..] => out(0, "deepin-kwin\nlightdm\n", ""),
                 ["pacman", "-Qq"] => out(0, "glibc\nkwin\n", ""),
-                ["pacman", "-Si", ..] => out(0, "Name            : deepin-kwin\nConflicts With  : kwin  kwin-x11\n", ""),
+                ["pacman", "-Si", ..] => out(
+                    0,
+                    "Name            : deepin-kwin\nConflicts With  : kwin  kwin-x11\n",
+                    "",
+                ),
                 ["pacman", "-Qi"] => out(0, "Name            : kwin\nConflicts With  : None\n", ""),
                 _ => healthy(argv),
             }
@@ -5166,7 +5666,11 @@ pub(crate) mod tests {
             &["kwin".to_string()],
         );
         assert!(!outcome.ok);
-        assert!(!io.runs().iter().any(|r| r.starts_with("pkexec")), "{:#?}", io.runs());
+        assert!(
+            !io.runs().iter().any(|r| r.starts_with("pkexec")),
+            "{:#?}",
+            io.runs()
+        );
     }
 
     /// Answers of a machine with (or without) our own deepin-session build for
@@ -5178,7 +5682,11 @@ pub(crate) mod tests {
                 ["pacman", "-Q", "deepin-session-treeland" | "deepin-session"] if built => {
                     out(0, "deepin-session-treeland 2.0.33-1.1\n", "")
                 }
-                ["pacman", "-Sg", "deepin"] => out(0, "deepin ddm\ndeepin deepin-session\ndeepin treeland\n", ""),
+                ["pacman", "-Sg", "deepin"] => out(
+                    0,
+                    "deepin ddm\ndeepin deepin-session\ndeepin treeland\n",
+                    "",
+                ),
                 ["pacman", "-Sp", ..] => out(0, "ddm\ntreeland\n", ""),
                 _ => healthy(argv),
             }
@@ -5193,8 +5701,20 @@ pub(crate) mod tests {
         let io = FakeIo::arch(Box::new(deepin_machine(false)));
         let (outcome, rec) = run_install(&io, "deepin", CancelToken::new());
         assert!(!outcome.ok);
-        assert!(outcome.message.starts_with("Rexon supports Deepin only on Treeland"), "{}", outcome.message);
-        assert!(!io.runs().iter().any(|r| r.starts_with("pkexec") || r.contains("-Sp")), "{:#?}", io.runs());
+        assert!(
+            outcome
+                .message
+                .starts_with("Rexon supports Deepin only on Treeland"),
+            "{}",
+            outcome.message
+        );
+        assert!(
+            !io.runs()
+                .iter()
+                .any(|r| r.starts_with("pkexec") || r.contains("-Sp")),
+            "{:#?}",
+            io.runs()
+        );
         assert_eq!(rec.count(de_progress::STAGE_ERROR), 1);
     }
 
@@ -5206,10 +5726,21 @@ pub(crate) mod tests {
         let (outcome, _rec) = run_install(&io, "deepin", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
         let runs = io.runs();
-        let probe = runs.iter().find(|r| r.contains("pacman -Sp")).expect("проба набора");
+        let probe = runs
+            .iter()
+            .find(|r| r.contains("pacman -Sp"))
+            .expect("проба набора");
         let words: Vec<&str> = probe.split_whitespace().collect();
-        assert!(words.contains(&"treeland") && words.contains(&"ddm"), "{probe}");
-        assert!(!words.iter().any(|w| ["deepin", "deepin-session", "deepin-kwin"].contains(w)), "{probe}");
+        assert!(
+            words.contains(&"treeland") && words.contains(&"ddm"),
+            "{probe}"
+        );
+        assert!(
+            !words
+                .iter()
+                .any(|w| ["deepin", "deepin-session", "deepin-kwin"].contains(w)),
+            "{probe}"
+        );
         assert!(!runs.iter().any(|r| r.contains("deepin-kwin")), "{runs:#?}");
         assert!(runs.iter().any(|r| is_wrapper_run(r)), "{runs:#?}");
     }
@@ -5222,21 +5753,37 @@ pub(crate) mod tests {
         let io = with_session(FakeIo::arch(Box::new(deepin_machine(true))), out(0, "", ""));
         let (outcome, _rec) = run_install(&io, "deepin", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        assert!(!io.runs().iter().any(|r| r.starts_with("pkexec bash")), "{:#?}", io.runs());
+        assert!(
+            !io.runs().iter().any(|r| r.starts_with("pkexec bash")),
+            "{:#?}",
+            io.runs()
+        );
         let ops = io.priv_ops.borrow();
         let set = ops
             .iter()
             .find_map(|op| match op {
-                PrivOp::DeInstallSet { family: PkgFamily::Arch, de_id: Some(de), packages, deps_only, replace, update_first: true }
-                    if de == "deepin" && deps_only.is_empty() && replace.is_empty() =>
-                {
+                PrivOp::DeInstallSet {
+                    family: PkgFamily::Arch,
+                    de_id: Some(de),
+                    packages,
+                    deps_only,
+                    replace,
+                    update_first: true,
+                } if de == "deepin" && deps_only.is_empty() && replace.is_empty() => {
                     Some(packages.clone())
                 }
                 _ => None,
             })
             .unwrap_or_else(|| panic!("{ops:?}"));
-        assert!(set.contains(&"treeland".to_string()) && set.contains(&"ddm".to_string()), "{set:?}");
-        assert!(!set.iter().any(|p| ["deepin", "deepin-session", "deepin-kwin"].contains(&p.as_str())), "{set:?}");
+        assert!(
+            set.contains(&"treeland".to_string()) && set.contains(&"ddm".to_string()),
+            "{set:?}"
+        );
+        assert!(
+            !set.iter()
+                .any(|p| ["deepin", "deepin-session", "deepin-kwin"].contains(&p.as_str())),
+            "{set:?}"
+        );
     }
 
     /// There is a session: replacing River 0.5 with consent is `DeInstallSet`
@@ -5253,7 +5800,11 @@ pub(crate) mod tests {
             &["river".to_string(), "kwin".to_string()],
         );
         assert!(outcome.ok, "{outcome:?}");
-        assert!(!io.runs().iter().any(|r| r.starts_with("pkexec bash")), "{:#?}", io.runs());
+        assert!(
+            !io.runs().iter().any(|r| r.starts_with("pkexec bash")),
+            "{:#?}",
+            io.runs()
+        );
         let ops = io.priv_ops.borrow();
         assert!(
             ops.iter().any(|op| matches!(op,
@@ -5297,7 +5848,11 @@ pub(crate) mod tests {
         assert!(outcome.cancelled, "{outcome:?}");
         assert_eq!(outcome.message, cancelled_message());
         assert!(!io.runs().iter().any(|r| r.starts_with("pkexec")));
-        assert!(!io.files.borrow().keys().any(|k| k.starts_with("/tmp/rexon_install_")));
+        assert!(!io
+            .files
+            .borrow()
+            .keys()
+            .any(|k| k.starts_with("/tmp/rexon_install_")));
     }
 
     /// Cancellation pressed before the start: no snapshot, no panel copy, no commands.
@@ -5344,12 +5899,26 @@ pub(crate) mod tests {
         assert!(outcome.ok, "{outcome:?}");
         assert!(pkexec_runs(&io).is_empty(), "{:#?}", io.runs());
         let ops = io.priv_ops.borrow();
-        let [PrivOp::PkgInstall { family: PkgFamily::Arch, packages, source }] = ops.as_slice() else {
+        let [PrivOp::PkgInstall {
+            family: PkgFamily::Arch,
+            packages,
+            source,
+        }] = ops.as_slice()
+        else {
             panic!("{ops:?}");
         };
         assert!(!packages.is_empty());
-        assert_eq!(source, &PkgSource::Desktop { de_id: "xfce".into() });
-        assert!(io.index_of("priv_log: /tmp/rexon_install_").is_some(), "{:#?}", io.calls.borrow());
+        assert_eq!(
+            source,
+            &PkgSource::Desktop {
+                de_id: "xfce".into()
+            }
+        );
+        assert!(
+            io.index_of("priv_log: /tmp/rexon_install_").is_some(),
+            "{:#?}",
+            io.calls.borrow()
+        );
         assert_eq!(rec.stages().last().map(String::as_str), Some("done"));
     }
 
@@ -5358,16 +5927,29 @@ pub(crate) mod tests {
         let ops = io.priv_ops.borrow();
         ops.iter()
             .find_map(|op| match op {
-                PrivOp::PkgInstall { packages, source: PkgSource::Desktop { .. }, .. } => Some(packages.clone()),
+                PrivOp::PkgInstall {
+                    packages,
+                    source: PkgSource::Desktop { .. },
+                    ..
+                } => Some(packages.clone()),
                 _ => None,
             })
             .unwrap_or_else(|| panic!("{ops:?}"))
     }
 
-    fn run_install_session(io: &FakeIo, de: &str, session: Option<system::SessionKind>) -> (DeOpOutcome, Arc<Recorder>) {
+    fn run_install_session(
+        io: &FakeIo,
+        de: &str,
+        session: Option<system::SessionKind>,
+    ) -> (DeOpOutcome, Arc<Recorder>) {
         let rec = Arc::new(Recorder::default());
         let sink: Arc<dyn DeOpSink> = rec.clone();
-        let outcome = DeOpsExec::new(io, sink, CancelToken::new()).install_de_session(de, "kde", &[], session);
+        let outcome = DeOpsExec::new(io, sink, CancelToken::new()).install_de_session(
+            de,
+            "kde",
+            &[],
+            session,
+        );
         (outcome, rec)
     }
 
@@ -5390,14 +5972,20 @@ pub(crate) mod tests {
                 assert!(set.contains(p), "{session:?}: {set:?}");
             }
             for extra in ["labwc", "xorg-xwayland"] {
-                assert_eq!(set.iter().any(|p| p == extra), want_labwc, "{session:?}: {set:?}");
+                assert_eq!(
+                    set.iter().any(|p| p == extra),
+                    want_labwc,
+                    "{session:?}: {set:?}"
+                );
             }
         }
         // LXQt: its own session bundle.
         let io = with_session(FakeIo::arch(Box::new(healthy)), out(0, "", ""));
         let (outcome, _) = run_install_session(&io, "lxqt", Some(system::SessionKind::Wayland));
         assert!(outcome.ok, "{outcome:?}");
-        assert!(session_install_set(&io).iter().any(|p| p == "lxqt-wayland-session"));
+        assert!(session_install_set(&io)
+            .iter()
+            .any(|p| p == "lxqt-wayland-session"));
     }
 
     /// «➕ Add Wayland variant» for LXQt (live log of 08.11.2026): only the
@@ -5410,29 +5998,54 @@ pub(crate) mod tests {
         let io = with_session(FakeIo::arch(Box::new(healthy)), out(0, "", ""));
         let rec = Arc::new(Recorder::default());
         let sink: Arc<dyn DeOpSink> = rec.clone();
-        let outcome = DeOpsExec::new(&io, sink, CancelToken::new()).add_session("lxqt", system::SessionKind::Wayland);
+        let outcome = DeOpsExec::new(&io, sink, CancelToken::new())
+            .add_session("lxqt", system::SessionKind::Wayland);
         assert!(outcome.ok, "{outcome:?}");
         let set = session_install_set(&io);
         assert!(set.iter().any(|p| p == "lxqt-wayland-session"), "{set:?}");
-        assert!(!set.iter().any(|p| p == "lxqt" || p == "openbox" || p == "sddm"), "{set:?}");
+        assert!(
+            !set.iter()
+                .any(|p| p == "lxqt" || p == "openbox" || p == "sddm"),
+            "{set:?}"
+        );
         let stages = rec.stages();
-        for step in ["snapshot", "post_install", "dm_enable", "switcher", "restore", "mime"] {
+        for step in [
+            "snapshot",
+            "post_install",
+            "dm_enable",
+            "switcher",
+            "restore",
+            "mime",
+        ] {
             assert!(!stages.iter().any(|s| s == step), "{step}: {stages:?}");
         }
         let done = rec.messages("done");
         assert_eq!(done.len(), 1, "{done:?}");
-        assert!(done[0].contains("Wayland version of LXQt is added") && done[0].contains("“LXQt (Wayland)”"), "{done:?}");
+        assert!(
+            done[0].contains("Wayland version of LXQt is added")
+                && done[0].contains("“LXQt (Wayland)”"),
+            "{done:?}"
+        );
         let intro = rec.messages("install");
-        assert!(intro.iter().any(|m| m.contains("Adding the Wayland version of LXQt")), "{intro:?}");
+        assert!(
+            intro
+                .iter()
+                .any(|m| m.contains("Adding the Wayland version of LXQt")),
+            "{intro:?}"
+        );
 
         // X11: the desktop set (the X server is a dependency of its login screen).
         let io = with_session(FakeIo::arch(Box::new(healthy)), out(0, "", ""));
         let rec = Arc::new(Recorder::default());
         let sink: Arc<dyn DeOpSink> = rec.clone();
-        let outcome = DeOpsExec::new(&io, sink, CancelToken::new()).add_session("xfce", system::SessionKind::X11);
+        let outcome = DeOpsExec::new(&io, sink, CancelToken::new())
+            .add_session("xfce", system::SessionKind::X11);
         assert!(outcome.ok, "{outcome:?}");
         let set = session_install_set(&io);
-        assert!(set.iter().any(|p| p == "xfce4") && set.iter().any(|p| p == "lightdm"), "{set:?}");
+        assert!(
+            set.iter().any(|p| p == "xfce4") && set.iter().any(|p| p == "lightdm"),
+            "{set:?}"
+        );
         assert!(!set.iter().any(|p| p == "labwc"), "{set:?}");
     }
 
@@ -5453,10 +6066,19 @@ pub(crate) mod tests {
                 }
             };
             let io = with_session(FakeIo::arch(Box::new(not_in_repo)), out(0, "", ""));
-            let (outcome, rec) = run_install_session(&io, "mate", Some(system::SessionKind::Wayland));
+            let (outcome, rec) =
+                run_install_session(&io, "mate", Some(system::SessionKind::Wayland));
             assert!(!outcome.ok);
-            assert!(outcome.message.contains("yay or paru"), "{}", outcome.message);
-            assert!(io.priv_ops.borrow().is_empty(), "{:?}", io.priv_ops.borrow());
+            assert!(
+                outcome.message.contains("yay or paru"),
+                "{}",
+                outcome.message
+            );
+            assert!(
+                io.priv_ops.borrow().is_empty(),
+                "{:?}",
+                io.priv_ops.borrow()
+            );
             assert!(pkexec_runs(&io).is_empty(), "{:#?}", io.runs());
             assert_eq!(rec.count(de_progress::STAGE_ERROR), 1);
 
@@ -5466,7 +6088,9 @@ pub(crate) mod tests {
             assert!(outcome.ok, "{outcome:?}");
             assert!(session_install_set(&io).iter().any(|p| p == "wayfire"));
             assert!(
-                io.runs().iter().any(|r| r.starts_with("paru") && r.contains("mate-wayland-session")),
+                io.runs()
+                    .iter()
+                    .any(|r| r.starts_with("paru") && r.contains("mate-wayland-session")),
                 "{:#?}",
                 io.runs()
             );
@@ -5484,7 +6108,11 @@ pub(crate) mod tests {
         assert!(outcome.ok, "{outcome:?}");
         let set = session_install_set(&io);
         assert!(!set.iter().any(|p| p == "wayfire"), "{set:?}");
-        assert!(!io.runs().iter().any(|r| r.contains("mate-wayland-session")), "{:#?}", io.runs());
+        assert!(
+            !io.runs().iter().any(|r| r.contains("mate-wayland-session")),
+            "{:#?}",
+            io.runs()
+        );
     }
 
     /// The MATE Menu is built in a transaction of its own (24.11.2026): the AUR
@@ -5495,8 +6123,14 @@ pub(crate) mod tests {
     fn install_mate_builds_mate_menu_alone_and_survives_its_failure() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let menu_fails = |argv: &[String]| -> RunOut {
-            if argv.first().map(String::as_str) == Some("paru") && argv.iter().any(|a| a == "mate-menu") {
-                return out(1, "error: failed to commit transaction (conflicting files)", "");
+            if argv.first().map(String::as_str) == Some("paru")
+                && argv.iter().any(|a| a == "mate-menu")
+            {
+                return out(
+                    1,
+                    "error: failed to commit transaction (conflicting files)",
+                    "",
+                );
             }
             healthy(argv)
         };
@@ -5508,8 +6142,16 @@ pub(crate) mod tests {
         let paru: Vec<&String> = runs.iter().filter(|r| r.contains("paru ")).collect();
         let menu: Vec<&&String> = paru.iter().filter(|r| r.contains("mate-menu")).collect();
         assert_eq!(menu.len(), 1, "{paru:#?}");
-        assert!(menu[0].trim_end().ends_with(" mate-menu"), "mate-menu goes in a transaction of its own: {}", menu[0]);
-        assert!(paru.iter().any(|r| r.contains("ayatana-indicator-application")), "{paru:#?}");
+        assert!(
+            menu[0].trim_end().ends_with(" mate-menu"),
+            "mate-menu goes in a transaction of its own: {}",
+            menu[0]
+        );
+        assert!(
+            paru.iter()
+                .any(|r| r.contains("ayatana-indicator-application")),
+            "{paru:#?}"
+        );
         assert!(!runs.iter().any(|r| r.contains("brisk")), "{runs:#?}");
     }
 
@@ -5530,12 +6172,21 @@ pub(crate) mod tests {
         assert!(outcome.ok, "{outcome:?}");
         assert!(pkexec_runs(&io).is_empty(), "{:#?}", io.runs());
         let ops = io.priv_ops.borrow();
-        assert!(ops.contains(&PrivOp::PkgInstall {
-            family: PkgFamily::Arch,
-            packages: vec!["sddm".into()],
-            source: PkgSource::DisplayManager,
-        }), "{ops:?}");
-        assert!(ops.contains(&PrivOp::EnableDm { family: PkgFamily::Arch, unit: "sddm".into() }), "{ops:?}");
+        assert!(
+            ops.contains(&PrivOp::PkgInstall {
+                family: PkgFamily::Arch,
+                packages: vec!["sddm".into()],
+                source: PkgSource::DisplayManager,
+            }),
+            "{ops:?}"
+        );
+        assert!(
+            ops.contains(&PrivOp::EnableDm {
+                family: PkgFamily::Arch,
+                unit: "sddm".into()
+            }),
+            "{ops:?}"
+        );
     }
 
     /// A session helper refusal is an install error, and no old command follows
@@ -5563,9 +6214,17 @@ pub(crate) mod tests {
         let plain = FakeIo::arch(Box::new(removable));
         let (outcome, _) = run_remove(&plain, "xfce", "kde");
         assert!(outcome.ok);
-        let raw = plain.runs().into_iter().find(|r| r.starts_with("pkexec pacman -Rns --noconfirm")).unwrap();
-        let want: Vec<String> =
-            raw.split_whitespace().skip(4).filter(|w| *w != "--").map(str::to_string).collect();
+        let raw = plain
+            .runs()
+            .into_iter()
+            .find(|r| r.starts_with("pkexec pacman -Rns --noconfirm"))
+            .unwrap();
+        let want: Vec<String> = raw
+            .split_whitespace()
+            .skip(4)
+            .filter(|w| *w != "--")
+            .map(str::to_string)
+            .collect();
 
         let io = with_session(FakeIo::arch(Box::new(removable)), out(0, "", ""));
         let (outcome, rec) = run_remove(&io, "xfce", "kde");
@@ -5573,7 +6232,10 @@ pub(crate) mod tests {
         assert!(pkexec_runs(&io).is_empty(), "{:#?}", io.runs());
         assert_eq!(
             io.priv_ops.borrow().as_slice(),
-            [PrivOp::PkgRemove { family: PkgFamily::Arch, packages: want }]
+            [PrivOp::PkgRemove {
+                family: PkgFamily::Arch,
+                packages: want
+            }]
         );
         assert_eq!(rec.stages().last().map(String::as_str), Some("done"));
     }
@@ -5595,9 +6257,20 @@ pub(crate) mod tests {
         let (outcome, rec) = run_install(&io, "niri", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
         let runs = io.runs();
-        assert!(runs.iter().any(|r| r.starts_with("pkexec pacman -S") && r.contains("sddm")), "{runs:#?}");
-        assert!(runs.iter().any(|r| r == "pkexec systemctl enable sddm.service"), "{runs:#?}");
-        assert!(rec.messages("dm_ensure").iter().any(|m| m.contains("SDDM installed")));
+        assert!(
+            runs.iter()
+                .any(|r| r.starts_with("pkexec pacman -S") && r.contains("sddm")),
+            "{runs:#?}"
+        );
+        assert!(
+            runs.iter()
+                .any(|r| r == "pkexec systemctl enable sddm.service"),
+            "{runs:#?}"
+        );
+        assert!(rec
+            .messages("dm_ensure")
+            .iter()
+            .any(|m| m.contains("SDDM installed")));
         // There was no login screen: it only comes up at boot, so the result says
         // "reboot".
         assert!(outcome.restart_needed, "{outcome:?}");
@@ -5616,24 +6289,43 @@ pub(crate) mod tests {
         // plan: logging out is enough (the live install of 24.10.2026 asked for a reboot).
         assert!(!outcome.restart_needed, "{outcome:?}");
         let runs = io.runs();
-        assert!(runs.iter().any(|r| r.starts_with("pacman -Sp") && r.contains(" river-classic ")), "{runs:#?}");
+        assert!(
+            runs.iter()
+                .any(|r| r.starts_with("pacman -Sp") && r.contains(" river-classic ")),
+            "{runs:#?}"
+        );
         let init = "/home/t/.config/river/init";
         // The starter init plus the layout by language (the fake machine has LANG=ru).
         let kb = crate::keyboard_layout::detect(None, None, None, "ru_RU.UTF-8").unwrap();
         let expected = match crate::keyboard_layout::apply(
-            crate::keyboard_layout::Desk::River, plan::river_starter_init(), &[], &kb,
+            crate::keyboard_layout::Desk::River,
+            plan::river_starter_init(),
+            &[],
+            &kb,
         ) {
             crate::keyboard_layout::Apply::Write(t) => t,
             other => panic!("{other:?}"),
         };
-        assert_eq!(io.files.borrow().get(init).map(String::as_str), Some(expected.as_str()));
+        assert_eq!(
+            io.files.borrow().get(init).map(String::as_str),
+            Some(expected.as_str())
+        );
         assert!(expected.contains("riverctl keyboard-layout -options grp:alt_shift_toggle us,ru\n"));
-        assert!(io.calls.borrow().iter().any(|c| c == &format!("write_mode: {init} 755")), "{:#?}", io.calls.borrow());
+        assert!(
+            io.calls
+                .borrow()
+                .iter()
+                .any(|c| c == &format!("write_mode: {init} 755")),
+            "{:#?}",
+            io.calls.borrow()
+        );
 
         // The person's own init: they set the layout themselves, not touched at all.
         let mine = "#!/bin/sh\nriverctl keyboard-layout de\nmine\n";
         let io = FakeIo::arch(Box::new(healthy));
-        io.files.borrow_mut().insert(init.to_string(), mine.to_string());
+        io.files
+            .borrow_mut()
+            .insert(init.to_string(), mine.to_string());
         let (outcome, _) = run_install(&io, "river", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
         assert_eq!(io.files.borrow().get(init).map(String::as_str), Some(mine));
@@ -5648,9 +6340,24 @@ pub(crate) mod tests {
         let io = FakeIo::arch(Box::new(healthy));
         let (outcome, rec) = run_install(&io, "lxqt", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        assert!(io.runs().iter().any(|r| r.starts_with("pacman -Sp") && r.contains(" xscreensaver")), "{:#?}", io.runs());
-        assert_eq!(io.files.borrow().get(conf), plan::lxqt_lock_edit(None).as_ref());
-        assert!(rec.messages("post").iter().any(|m| m.contains("screen lock set up")), "{:#?}", rec.messages("post"));
+        assert!(
+            io.runs()
+                .iter()
+                .any(|r| r.starts_with("pacman -Sp") && r.contains(" xscreensaver")),
+            "{:#?}",
+            io.runs()
+        );
+        assert_eq!(
+            io.files.borrow().get(conf),
+            plan::lxqt_lock_edit(None).as_ref()
+        );
+        assert!(
+            rec.messages("post")
+                .iter()
+                .any(|m| m.contains("screen lock set up")),
+            "{:#?}",
+            rec.messages("post")
+        );
 
         let mine = "[General]\nlock_command=i3lock\nlock_command_wayland=waylock\n";
         let io = FakeIo::arch(Box::new(healthy));
@@ -5668,18 +6375,37 @@ pub(crate) mod tests {
     fn tiling_desktops_get_keyboard_layout() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let io = FakeIo::arch(Box::new(healthy));
-        io.files.borrow_mut().insert("/etc/sway/config".into(), "set $mod Mod4\n".into());
+        io.files
+            .borrow_mut()
+            .insert("/etc/sway/config".into(), "set $mod Mod4\n".into());
         let (outcome, _) = run_install(&io, "sway", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        let cfg = io.files.borrow().get("/home/t/.config/sway/config").cloned().unwrap_or_default();
+        let cfg = io
+            .files
+            .borrow()
+            .get("/home/t/.config/sway/config")
+            .cloned()
+            .unwrap_or_default();
         assert!(cfg.starts_with("include /etc/sway/config\n"), "{cfg}");
-        assert!(cfg.contains("xkb_layout \"us,ru\"") && cfg.contains("xkb_options \"grp:alt_shift_toggle\""), "{cfg}");
+        assert!(
+            cfg.contains("xkb_layout \"us,ru\"")
+                && cfg.contains("xkb_options \"grp:alt_shift_toggle\""),
+            "{cfg}"
+        );
 
         let io = FakeIo::arch(Box::new(healthy));
         let (outcome, _) = run_install(&io, "wayfire", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        let ini = io.files.borrow().get("/home/t/.config/wayfire.ini").cloned().unwrap_or_default();
-        assert!(ini.contains("\n[input]\n") && ini.contains("xkb_layout = us,ru\n"), "{ini}");
+        let ini = io
+            .files
+            .borrow()
+            .get("/home/t/.config/wayfire.ini")
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            ini.contains("\n[input]\n") && ini.contains("xkb_layout = us,ru\n"),
+            "{ini}"
+        );
         // Next to it, the screen lock (Wayfire has none by default).
         assert_eq!(plan::wayfire_lock_edit(&ini), None, "{ini}");
         assert!(ini.contains("command_lock = swaylock -f\n"), "{ini}");
@@ -5688,20 +6414,33 @@ pub(crate) mod tests {
         // added.
         let own = "[input]\nxkb_layout = de\n";
         let io = FakeIo::arch(Box::new(healthy));
-        io.files.borrow_mut().insert("/home/t/.config/wayfire.ini".into(), own.into());
+        io.files
+            .borrow_mut()
+            .insert("/home/t/.config/wayfire.ini".into(), own.into());
         let (outcome, _) = run_install(&io, "wayfire", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
         let expected = plan::wayfire_lock_edit(own).unwrap();
         assert!(expected.starts_with(own));
-        assert_eq!(io.files.borrow().get("/home/t/.config/wayfire.ini"), Some(&expected));
+        assert_eq!(
+            io.files.borrow().get("/home/t/.config/wayfire.ini"),
+            Some(&expected)
+        );
 
         // Own lock and own layout: the file is bit for bit the same.
         let own = "[input]\nxkb_layout = de\n\n[autostart]\nidle = swayidle before-sleep swaylock\n\n[command]\nbinding_lock = <super> KEY_L\ncommand_lock = swaylock\n";
         let io = FakeIo::arch(Box::new(healthy));
-        io.files.borrow_mut().insert("/home/t/.config/wayfire.ini".into(), own.into());
+        io.files
+            .borrow_mut()
+            .insert("/home/t/.config/wayfire.ini".into(), own.into());
         let (outcome, _) = run_install(&io, "wayfire", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        assert_eq!(io.files.borrow().get("/home/t/.config/wayfire.ini").map(String::as_str), Some(own));
+        assert_eq!(
+            io.files
+                .borrow()
+                .get("/home/t/.config/wayfire.ini")
+                .map(String::as_str),
+            Some(own)
+        );
 
         // English and an empty system: nothing to write for the layout, the file
         // has only the lock.
@@ -5709,14 +6448,21 @@ pub(crate) mod tests {
         io.env.insert("LANG".into(), "en_US.UTF-8".into());
         let (outcome, _) = run_install(&io, "wayfire", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        assert_eq!(io.files.borrow().get("/home/t/.config/wayfire.ini"), plan::wayfire_lock_edit("").as_ref());
+        assert_eq!(
+            io.files.borrow().get("/home/t/.config/wayfire.ini"),
+            plan::wayfire_lock_edit("").as_ref()
+        );
 
         // Hyprland without a config and without a template: the file is not created
         // (Hyprland puts its own at first login), the log has a hint.
         let io = FakeIo::arch(Box::new(healthy));
         let (outcome, _) = run_install(&io, "hyprland", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        assert!(!io.files.borrow().keys().any(|k| k.contains("/hypr/")), "{:?}", io.files.borrow().keys());
+        assert!(
+            !io.files.borrow().keys().any(|k| k.contains("/hypr/")),
+            "{:?}",
+            io.files.borrow().keys()
+        );
     }
 
     /// Tiling desktops lock after install: sway gets the key and swayidle in
@@ -5735,76 +6481,177 @@ pub(crate) mod tests {
 
         // sway: no user config — one is created with include of the system one.
         let io = with_bins(&["swaylock", "swayidle"]);
-        io.files.borrow_mut().insert("/etc/sway/config".into(), "set $mod Mod4\n# exec swayidle -w\n".into());
+        io.files.borrow_mut().insert(
+            "/etc/sway/config".into(),
+            "set $mod Mod4\n# exec swayidle -w\n".into(),
+        );
         let (outcome, rec) = run_install(&io, "sway", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        let cfg = io.files.borrow().get("/home/t/.config/sway/config").cloned().unwrap_or_default();
+        let cfg = io
+            .files
+            .borrow()
+            .get("/home/t/.config/sway/config")
+            .cloned()
+            .unwrap_or_default();
         assert!(cfg.starts_with("include /etc/sway/config\n"), "{cfg}");
-        assert!(cfg.contains("bindsym Mod4+Shift+Escape exec swaylock -f\n"), "{cfg}");
-        assert!(cfg.contains(&format!("exec {}\n", plan::SWAYIDLE_LOCK)), "{cfg}");
+        assert!(
+            cfg.contains("bindsym Mod4+Shift+Escape exec swaylock -f\n"),
+            "{cfg}"
+        );
+        assert!(
+            cfg.contains(&format!("exec {}\n", plan::SWAYIDLE_LOCK)),
+            "{cfg}"
+        );
         assert!(cfg.contains("xkb_layout \"us,ru\""), "{cfg}");
-        assert!(rec.messages("post").iter().any(|m| m.contains("screen lock set up")), "{:#?}", rec.messages("post"));
+        assert!(
+            rec.messages("post")
+                .iter()
+                .any(|m| m.contains("screen lock set up")),
+            "{:#?}",
+            rec.messages("post")
+        );
 
         // sway: the user's own settings — the file stays byte-for-byte.
         let mine = "include /etc/sway/config\nbindsym $mod+l exec gtklock\nexec swayidle -w timeout 600 gtklock\ninput * xkb_layout de\n";
         let io = with_bins(&["swaylock", "swayidle"]);
-        io.files.borrow_mut().insert("/home/t/.config/sway/config".into(), mine.into());
+        io.files
+            .borrow_mut()
+            .insert("/home/t/.config/sway/config".into(), mine.into());
         let (outcome, _) = run_install(&io, "sway", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        assert_eq!(io.files.borrow().get("/home/t/.config/sway/config").map(String::as_str), Some(mine));
+        assert_eq!(
+            io.files
+                .borrow()
+                .get("/home/t/.config/sway/config")
+                .map(String::as_str),
+            Some(mine)
+        );
 
         // sway: swayidle enabled as a systemd unit — only the key is added.
         let io = with_bins(&["swaylock", "swayidle"]);
-        io.files.borrow_mut().insert("/home/t/.config/sway/config".into(), "include /etc/sway/config\ninput * xkb_layout de\n".into());
-        io.files.borrow_mut().insert("/home/t/.config/systemd/user/sway-session.target.wants/swayidle.service".into(), String::new());
+        io.files.borrow_mut().insert(
+            "/home/t/.config/sway/config".into(),
+            "include /etc/sway/config\ninput * xkb_layout de\n".into(),
+        );
+        io.files.borrow_mut().insert(
+            "/home/t/.config/systemd/user/sway-session.target.wants/swayidle.service".into(),
+            String::new(),
+        );
         let (outcome, _) = run_install(&io, "sway", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        let cfg = io.files.borrow().get("/home/t/.config/sway/config").cloned().unwrap_or_default();
-        assert!(cfg.contains("bindsym Mod4+Shift+Escape") && !cfg.contains("exec swayidle"), "{cfg}");
+        let cfg = io
+            .files
+            .borrow()
+            .get("/home/t/.config/sway/config")
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            cfg.contains("bindsym Mod4+Shift+Escape") && !cfg.contains("exec swayidle"),
+            "{cfg}"
+        );
 
         // Hyprland (Lua) from the package sample: binding, hypridle and its config.
         let io = with_bins(&["hyprlock", "hypridle"]);
-        io.files.borrow_mut().insert("/usr/share/hypr/hyprland.lua".into(), "local mainMod = \"SUPER\"\nhl.bind(mainMod .. \" + Q\", hl.dsp.exec_cmd(\"kitty\"))\n".into());
+        io.files.borrow_mut().insert(
+            "/usr/share/hypr/hyprland.lua".into(),
+            "local mainMod = \"SUPER\"\nhl.bind(mainMod .. \" + Q\", hl.dsp.exec_cmd(\"kitty\"))\n"
+                .into(),
+        );
         let (outcome, _) = run_install(&io, "hyprland", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        let lua = io.files.borrow().get("/home/t/.config/hypr/hyprland.lua").cloned().unwrap_or_default();
-        assert!(lua.contains("hl.bind(\"SUPER + SHIFT + Escape\", hl.dsp.exec_cmd(\"hyprlock\"))\n"), "{lua}");
+        let lua = io
+            .files
+            .borrow()
+            .get("/home/t/.config/hypr/hyprland.lua")
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            lua.contains("hl.bind(\"SUPER + SHIFT + Escape\", hl.dsp.exec_cmd(\"hyprlock\"))\n"),
+            "{lua}"
+        );
         assert!(lua.contains("hl.exec_cmd(\"hypridle\")"), "{lua}");
-        assert_eq!(io.files.borrow().get("/home/t/.config/hypr/hypridle.conf"), Some(&plan::hypridle_conf()));
+        assert_eq!(
+            io.files.borrow().get("/home/t/.config/hypr/hypridle.conf"),
+            Some(&plan::hypridle_conf())
+        );
 
         // Hyprland: own hypridle.conf and own autostart — nothing is touched.
         let mine = "bind = $mainMod, L, exec, hyprlock\nexec-once = hypridle\n";
         let io = with_bins(&["hyprlock", "hypridle"]);
-        io.files.borrow_mut().insert("/home/t/.config/hypr/hyprland.conf".into(), mine.into());
-        io.files.borrow_mut().insert("/home/t/.config/hypr/hypridle.conf".into(), "general {}\n".into());
+        io.files
+            .borrow_mut()
+            .insert("/home/t/.config/hypr/hyprland.conf".into(), mine.into());
+        io.files.borrow_mut().insert(
+            "/home/t/.config/hypr/hypridle.conf".into(),
+            "general {}\n".into(),
+        );
         let mut io = io;
         io.env.insert("LANG".into(), "en_US.UTF-8".into());
         let (outcome, _) = run_install(&io, "hyprland", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        assert_eq!(io.files.borrow().get("/home/t/.config/hypr/hyprland.conf").map(String::as_str), Some(mine));
-        assert_eq!(io.files.borrow().get("/home/t/.config/hypr/hypridle.conf").map(String::as_str), Some("general {}\n"));
+        assert_eq!(
+            io.files
+                .borrow()
+                .get("/home/t/.config/hypr/hyprland.conf")
+                .map(String::as_str),
+            Some(mine)
+        );
+        assert_eq!(
+            io.files
+                .borrow()
+                .get("/home/t/.config/hypr/hypridle.conf")
+                .map(String::as_str),
+            Some("general {}\n")
+        );
 
         // Hyprland without hyprlock/hypridle (family without packages): the
         // config is untouched, the log says what is missing.
         let io = FakeIo::arch(Box::new(healthy));
         let conf = "input {\n    kb_layout = de\n}\n";
-        io.files.borrow_mut().insert("/home/t/.config/hypr/hyprland.conf".into(), conf.into());
+        io.files
+            .borrow_mut()
+            .insert("/home/t/.config/hypr/hyprland.conf".into(), conf.into());
         let (outcome, rec) = run_install(&io, "hyprland", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        assert_eq!(io.files.borrow().get("/home/t/.config/hypr/hyprland.conf").map(String::as_str), Some(conf));
-        assert!(rec.messages("post").iter().any(|m| m.contains("screen lock programs are missing (hyprlock, hypridle)")), "{:#?}", rec.messages("post"));
+        assert_eq!(
+            io.files
+                .borrow()
+                .get("/home/t/.config/hypr/hyprland.conf")
+                .map(String::as_str),
+            Some(conf)
+        );
+        assert!(
+            rec.messages("post")
+                .iter()
+                .any(|m| m.contains("screen lock programs are missing (hyprlock, hypridle)")),
+            "{:#?}",
+            rec.messages("post")
+        );
 
         // niri: swayidle goes into the user's config; a second run changes nothing.
         let io = with_bins(&["swaylock", "swayidle"]);
         let kdl = "input {\n    keyboard {\n        xkb {\n            layout \"de\"\n        }\n    }\n}\nspawn-at-startup \"waybar\"\n";
-        io.files.borrow_mut().insert("/home/t/.config/niri/config.kdl".into(), kdl.into());
+        io.files
+            .borrow_mut()
+            .insert("/home/t/.config/niri/config.kdl".into(), kdl.into());
         let (outcome, _) = run_install(&io, "niri", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        let out = io.files.borrow().get("/home/t/.config/niri/config.kdl").cloned().unwrap_or_default();
-        assert!(out.starts_with(kdl) && out.contains("spawn-at-startup \"swayidle\" \"-w\""), "{out}");
+        let out = io
+            .files
+            .borrow()
+            .get("/home/t/.config/niri/config.kdl")
+            .cloned()
+            .unwrap_or_default();
+        assert!(
+            out.starts_with(kdl) && out.contains("spawn-at-startup \"swayidle\" \"-w\""),
+            "{out}"
+        );
         let (outcome, _) = run_install(&io, "niri", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        assert_eq!(io.files.borrow().get("/home/t/.config/niri/config.kdl"), Some(&out));
+        assert_eq!(
+            io.files.borrow().get("/home/t/.config/niri/config.kdl"),
+            Some(&out)
+        );
     }
 
     /// Lock screen look after install: swaylock's config for every desktop
@@ -5827,17 +6674,37 @@ pub(crate) mod tests {
             let io = with_bins(&["swaylock", "swayidle"]);
             let (outcome, rec) = run_install(&io, de, CancelToken::new());
             assert!(outcome.ok, "{de}: {outcome:?}");
-            assert_eq!(io.files.borrow().get(sway_conf), Some(&plan::swaylock_config()), "{de}");
-            assert!(rec.messages("post").iter().any(|m| m.contains("the lock screen got a dark background")), "{de}: {:#?}", rec.messages("post"));
+            assert_eq!(
+                io.files.borrow().get(sway_conf),
+                Some(&plan::swaylock_config()),
+                "{de}"
+            );
+            assert!(
+                rec.messages("post")
+                    .iter()
+                    .any(|m| m.contains("the lock screen got a dark background")),
+                "{de}: {:#?}",
+                rec.messages("post")
+            );
         }
 
         // The user's own config (each place swaylock reads): kept, no second file.
-        for own in [sway_conf, "/home/t/.swaylock/config", "/etc/swaylock/config"] {
+        for own in [
+            sway_conf,
+            "/home/t/.swaylock/config",
+            "/etc/swaylock/config",
+        ] {
             let io = with_bins(&["swaylock", "swayidle"]);
-            io.files.borrow_mut().insert(own.into(), "color=ff00ff\n".into());
+            io.files
+                .borrow_mut()
+                .insert(own.into(), "color=ff00ff\n".into());
             let (outcome, _) = run_install(&io, "sway", CancelToken::new());
             assert!(outcome.ok, "{outcome:?}");
-            assert_eq!(io.files.borrow().get(own).map(String::as_str), Some("color=ff00ff\n"), "{own}");
+            assert_eq!(
+                io.files.borrow().get(own).map(String::as_str),
+                Some("color=ff00ff\n"),
+                "{own}"
+            );
             if own != sway_conf {
                 assert!(!io.files.borrow().contains_key(sway_conf), "{own}");
             }
@@ -5851,18 +6718,31 @@ pub(crate) mod tests {
 
         // Hyprland: hyprlock.conf next to hypridle.conf; own one is kept.
         let io = with_bins(&["hyprlock", "hypridle"]);
-        io.files.borrow_mut().insert("/home/t/.config/hypr/hyprland.conf".into(), "input {\n    kb_layout = de\n}\n".into());
+        io.files.borrow_mut().insert(
+            "/home/t/.config/hypr/hyprland.conf".into(),
+            "input {\n    kb_layout = de\n}\n".into(),
+        );
         let (outcome, _) = run_install(&io, "hyprland", CancelToken::new());
         assert!(outcome.ok, "{outcome:?}");
-        assert_eq!(io.files.borrow().get(hypr_conf), Some(&plan::hyprlock_conf()));
+        assert_eq!(
+            io.files.borrow().get(hypr_conf),
+            Some(&plan::hyprlock_conf())
+        );
         assert!(!io.files.borrow().contains_key(sway_conf));
 
         for own in [hypr_conf, "/etc/xdg/hypr/hyprlock.conf"] {
             let io = with_bins(&["hyprlock", "hypridle"]);
-            io.files.borrow_mut().insert(own.into(), "background {\n    path = screenshot\n}\n".into());
+            io.files.borrow_mut().insert(
+                own.into(),
+                "background {\n    path = screenshot\n}\n".into(),
+            );
             let (outcome, _) = run_install(&io, "hyprland", CancelToken::new());
             assert!(outcome.ok, "{outcome:?}");
-            assert_eq!(io.files.borrow().get(own).map(String::as_str), Some("background {\n    path = screenshot\n}\n"), "{own}");
+            assert_eq!(
+                io.files.borrow().get(own).map(String::as_str),
+                Some("background {\n    path = screenshot\n}\n"),
+                "{own}"
+            );
             if own != hypr_conf {
                 assert!(!io.files.borrow().contains_key(hypr_conf), "{own}");
             }
@@ -5871,9 +6751,14 @@ pub(crate) mod tests {
         // A second run changes nothing: the file is ours now, but it is a file.
         let io = with_bins(&["swaylock", "swayidle"]);
         run_install(&io, "sway", CancelToken::new());
-        io.files.borrow_mut().insert(sway_conf.into(), "color=000000\n".into());
+        io.files
+            .borrow_mut()
+            .insert(sway_conf.into(), "color=000000\n".into());
         run_install(&io, "sway", CancelToken::new());
-        assert_eq!(io.files.borrow().get(sway_conf).map(String::as_str), Some("color=000000\n"));
+        assert_eq!(
+            io.files.borrow().get(sway_conf).map(String::as_str),
+            Some("color=000000\n")
+        );
     }
 
     /// An unknown desktop does not reach a single command.
@@ -5933,7 +6818,11 @@ pub(crate) mod tests {
         let logout = io.index_of("run: dbus-send").unwrap();
         assert!(plasma < config && config < apps && apps < bridge && bridge < logout);
         let runs = io.runs();
-        assert_eq!(runs.iter().filter(|r| r.starts_with("dbus-send")).count(), 2, "{runs:#?}");
+        assert_eq!(
+            runs.iter().filter(|r| r.starts_with("dbus-send")).count(),
+            2,
+            "{runs:#?}"
+        );
         assert!(!runs.iter().any(|r| r.starts_with("loginctl")));
         assert_eq!(rec.messages("done"), vec![logout_message()]);
     }
@@ -5956,7 +6845,10 @@ pub(crate) mod tests {
         assert!(!outcome.ok);
         assert_eq!(outcome.message, "нет такой сессии");
         assert_eq!(rec.count(de_progress::STAGE_ERROR), 1);
-        assert!(io.runs().iter().any(|r| r == "loginctl terminate-session 7"));
+        assert!(io
+            .runs()
+            .iter()
+            .any(|r| r == "loginctl terminate-session 7"));
     }
 
     fn run_remove(io: &FakeIo, de: &str, current: &str) -> (DeOpOutcome, Arc<Recorder>) {
@@ -5971,9 +6863,7 @@ pub(crate) mod tests {
         let a: Vec<&str> = argv.iter().map(String::as_str).collect();
         match a.as_slice() {
             ["pacman", "-Q", _] => out(0, "", ""),
-            ["pacman", flag, ..] if flag.contains('g') || flag.contains('i') => {
-                out(1, "", "")
-            }
+            ["pacman", flag, ..] if flag.contains('g') || flag.contains('i') => out(1, "", ""),
             _ => healthy(argv),
         }
     }
@@ -5988,7 +6878,13 @@ pub(crate) mod tests {
         let io = FakeIo::arch(Box::new(removable));
         let (outcome, rec) = run_remove(&io, "kde", "kde");
         assert!(!outcome.ok);
-        assert!(outcome.message.starts_with("You can't remove your current desktop"), "{}", outcome.message);
+        assert!(
+            outcome
+                .message
+                .starts_with("You can't remove your current desktop"),
+            "{}",
+            outcome.message
+        );
         assert_eq!(rec.count(de_progress::STAGE_ERROR), 1);
         assert!(io.calls.borrow().is_empty(), "{:#?}", io.calls.borrow());
         let kinds: Vec<&str> = crate::qt_desktops::card_buttons(true, true, true)
@@ -6011,7 +6907,10 @@ pub(crate) mod tests {
             .filter(|r| r.starts_with("pkexec pacman -Rns --noconfirm"))
             .collect();
         assert_eq!(removes.len(), 1, "{runs:#?}");
-        assert!(io.index_of("bridge: DeRemoved(\"xfce\")").unwrap() > io.index_of("run: pkexec").unwrap());
+        assert!(
+            io.index_of("bridge: DeRemoved(\"xfce\")").unwrap()
+                > io.index_of("run: pkexec").unwrap()
+        );
         assert_eq!(rec.stages().last().map(String::as_str), Some("done"));
     }
 
@@ -6025,13 +6924,23 @@ pub(crate) mod tests {
         let (outcome, _) = run_remove(&io, "mate", "kde");
         assert!(outcome.ok, "{outcome:?}");
         let runs = io.runs();
-        let remove = runs.iter().find(|r| r.starts_with("pkexec pacman -Rns --noconfirm")).unwrap_or_else(|| panic!("{runs:#?}"));
-        assert!(remove.split_whitespace().any(|w| w == "mate-wayland-session"), "{remove}");
+        let remove = runs
+            .iter()
+            .find(|r| r.starts_with("pkexec pacman -Rns --noconfirm"))
+            .unwrap_or_else(|| panic!("{runs:#?}"));
+        assert!(
+            remove
+                .split_whitespace()
+                .any(|w| w == "mate-wayland-session"),
+            "{remove}"
+        );
 
         let not_there = |argv: &[String]| -> RunOut {
             let a: Vec<&str> = argv.iter().map(String::as_str).collect();
             match a.as_slice() {
-                ["pacman", "-Q", "mate-wayland-session"] => out(1, "", "error: package was not found"),
+                ["pacman", "-Q", "mate-wayland-session"] => {
+                    out(1, "", "error: package was not found")
+                }
                 _ => removable(argv),
             }
         };
@@ -6039,7 +6948,10 @@ pub(crate) mod tests {
         let (outcome, _) = run_remove(&io, "mate", "kde");
         assert!(outcome.ok, "{outcome:?}");
         let runs = io.runs();
-        let remove = runs.iter().find(|r| r.starts_with("pkexec pacman -Rns --noconfirm")).unwrap_or_else(|| panic!("{runs:#?}"));
+        let remove = runs
+            .iter()
+            .find(|r| r.starts_with("pkexec pacman -Rns --noconfirm"))
+            .unwrap_or_else(|| panic!("{runs:#?}"));
         assert!(!remove.contains("mate-wayland-session"), "{remove}");
     }
 
@@ -6048,25 +6960,47 @@ pub(crate) mod tests {
     #[test]
     fn remove_takes_our_desktop_files_along() {
         let io = FakeIo::arch(Box::new(removable));
-        let ours = dfl::serialize_mimeapps_list(&[("inode/directory".into(), "thunar.desktop".into())], "ts");
+        let ours = dfl::serialize_mimeapps_list(
+            &[("inode/directory".into(), "thunar.desktop".into())],
+            "ts",
+        );
         let cfg = "/home/t/.config";
-        io.files.borrow_mut().insert(format!("{cfg}/xfce-mimeapps.list"), ours.clone());
+        io.files
+            .borrow_mut()
+            .insert(format!("{cfg}/xfce-mimeapps.list"), ours.clone());
         io.files.borrow_mut().insert(
             format!("{cfg}/xfce-xdg-terminals.list"),
             dfl::desktop_terminals_list_text("xfce4-terminal.desktop", false),
         );
-        io.files.borrow_mut().insert(format!("{cfg}/kde-mimeapps.list"), ours.clone());
+        io.files
+            .borrow_mut()
+            .insert(format!("{cfg}/kde-mimeapps.list"), ours.clone());
         let (outcome, _rec) = run_remove(&io, "xfce", "kde");
         assert!(outcome.ok, "{outcome:?}");
-        assert!(!io.files.borrow().contains_key(&format!("{cfg}/xfce-mimeapps.list")));
-        assert!(!io.files.borrow().contains_key(&format!("{cfg}/xfce-xdg-terminals.list")));
-        assert!(io.files.borrow().contains_key(&format!("{cfg}/kde-mimeapps.list")));
+        assert!(!io
+            .files
+            .borrow()
+            .contains_key(&format!("{cfg}/xfce-mimeapps.list")));
+        assert!(!io
+            .files
+            .borrow()
+            .contains_key(&format!("{cfg}/xfce-xdg-terminals.list")));
+        assert!(io
+            .files
+            .borrow()
+            .contains_key(&format!("{cfg}/kde-mimeapps.list")));
 
         // The person's own list under the same name is not ours to remove.
         let io = FakeIo::arch(Box::new(removable));
-        io.files.borrow_mut().insert(format!("{cfg}/xfce-mimeapps.list"), "[Default Applications]\n".into());
+        io.files.borrow_mut().insert(
+            format!("{cfg}/xfce-mimeapps.list"),
+            "[Default Applications]\n".into(),
+        );
         run_remove(&io, "xfce", "kde");
-        assert!(io.files.borrow().contains_key(&format!("{cfg}/xfce-mimeapps.list")));
+        assert!(io
+            .files
+            .borrow()
+            .contains_key(&format!("{cfg}/xfce-mimeapps.list")));
     }
 
     /// Sitting in Xfce, removing Cinnamon does not remove the shared login
@@ -6084,7 +7018,10 @@ pub(crate) mod tests {
         let names: Vec<&str> = remove.split_whitespace().collect();
         assert!(names.iter().any(|n| n.starts_with("cinnamon")), "{remove}");
         assert!(!names.contains(&"lightdm"), "{remove}");
-        assert!(!names.iter().any(|n| system::is_lightdm_greeter(n)), "{remove}");
+        assert!(
+            !names.iter().any(|n| system::is_lightdm_greeter(n)),
+            "{remove}"
+        );
     }
 
     /// Password refusal: the core's hint, the desktop is not announced as removed.
@@ -6102,7 +7039,13 @@ pub(crate) mod tests {
         }));
         let (outcome, rec) = run_remove(&io, "xfce", "kde");
         assert!(!outcome.ok);
-        assert!(outcome.message.contains("The administrator password wasn't confirmed"), "{}", outcome.message);
+        assert!(
+            outcome
+                .message
+                .contains("The administrator password wasn't confirmed"),
+            "{}",
+            outcome.message
+        );
         assert_eq!(rec.count(de_progress::STAGE_ERROR), 1);
         assert!(io.index_of("bridge:").is_none());
     }
@@ -6132,7 +7075,10 @@ pub(crate) mod tests {
             }
         }
         assert_eq!(install_intro(1, 0), "📦 Installing: 1 package");
-        assert_eq!(install_intro(5, 2), "📦 Installing: 5 packages + 2 from the AUR");
+        assert_eq!(
+            install_intro(5, 2),
+            "📦 Installing: 5 packages + 2 from the AUR"
+        );
     }
 
     // ── Desktop completeness ─────────────────────────────────────────────
@@ -6172,7 +7118,10 @@ pub(crate) mod tests {
             self.runs.push(argv.join(" "));
             let a: Vec<&str> = argv.iter().map(String::as_str).collect();
             if let (["dconf", "dump", _], Some(panel)) = (a.as_slice(), &self.panel) {
-                return Some(comp::RunResult { ok: true, stdout: panel.clone() });
+                return Some(comp::RunResult {
+                    ok: true,
+                    stdout: panel.clone(),
+                });
             }
             let ok = match a.as_slice() {
                 ["pacman", "-Q", pkg] => self.installed.contains(*pkg),
@@ -6199,8 +7148,13 @@ pub(crate) mod tests {
             false
         }
         fn read_text(&mut self, path: &str) -> Option<String> {
-            let name = path.strip_prefix(crate::mate_panel::SYSTEM_APPLETS_DIR)?.trim_start_matches('/');
-            self.applets.iter().find(|(n, _)| n == name).map(|(_, t)| t.clone())
+            let name = path
+                .strip_prefix(crate::mate_panel::SYSTEM_APPLETS_DIR)?
+                .trim_start_matches('/');
+            self.applets
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, t)| t.clone())
         }
         fn scandir(&mut self, _: &str) -> Option<Vec<ScanEntry>> {
             None
@@ -6266,13 +7220,19 @@ pub(crate) mod tests {
     #[test]
     fn completeness_all_present_asks_nothing() {
         let io = cosmic_io(Box::new(healthy));
-        let mut checks =
-            FakeChecks::with(&["cosmic-wallpapers", "cosmic-icon-theme", "gnome-keyring"], &[]);
+        let mut checks = FakeChecks::with(
+            &["cosmic-wallpapers", "cosmic-icon-theme", "gnome-keyring"],
+            &[],
+        );
         let s = survey(&io, &mut checks);
         assert_eq!(s.de_id.as_deref(), Some("cosmic"));
         assert!(s.fixes.is_empty(), "{s:?}");
         assert!(s.results.iter().all(|(_, v)| v == "ok"), "{s:?}");
-        assert!(io.runs().is_empty(), "проверка без пароля что-то запустила: {:?}", io.runs());
+        assert!(
+            io.runs().is_empty(),
+            "проверка без пароля что-то запустила: {:?}",
+            io.runs()
+        );
     }
 
     /// Something missing → plan in words → «Yes» → success: the password is
@@ -6295,7 +7255,11 @@ pub(crate) mod tests {
         assert!(pkexec_runs(&io).is_empty(), "пароль спрошен до вопроса");
         let labels: Vec<String> = s.fixes.iter().map(|f| f.1.clone()).collect();
         let question = completeness_confirm_text(&labels);
-        let bullets = format!("• {}\n• {}", label("cosmic_wallpapers"), label("cosmic_icons"));
+        let bullets = format!(
+            "• {}\n• {}",
+            label("cosmic_wallpapers"),
+            label("cosmic_icons")
+        );
         assert!(question.contains(&bullets), "{question}");
         assert!(question.contains("administrator password"), "{question}");
 
@@ -6306,18 +7270,32 @@ pub(crate) mod tests {
         assert_eq!(runs.len(), 2, "{runs:#?}");
         assert!(runs[0].ends_with("cosmic-wallpapers"), "{runs:#?}");
         assert!(runs[1].ends_with("cosmic-icon-theme"), "{runs:#?}");
-        let status = |k: &str| done.results.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone());
+        let status = |k: &str| {
+            done.results
+                .iter()
+                .find(|(key, _)| key == k)
+                .map(|(_, v)| v.clone())
+        };
         assert_eq!(status("cosmic_wallpapers").as_deref(), Some("fixed"));
         assert_eq!(status("cosmic_icons").as_deref(), Some("fixed"));
         // Progress in words, without argv; cancellation was there and went out by the first password.
         let steps = rec.messages("install");
-        assert_eq!(steps, vec!["📦 Installing: cosmic-wallpapers", "📦 Installing: cosmic-icon-theme"]);
+        assert_eq!(
+            steps,
+            vec![
+                "📦 Installing: cosmic-wallpapers",
+                "📦 Installing: cosmic-icon-theme"
+            ]
+        );
         let flags = rec.cancellable.lock().unwrap().clone();
         assert_eq!(flags.first(), Some(&true));
         assert_eq!(flags.last(), Some(&false));
         assert_eq!(rec.count(de_progress::STAGE_ERROR), 0);
         // The package check went through the check executor, not through pkexec.
-        assert!(checks.runs.iter().any(|r| r == "pacman -Q cosmic-wallpapers"));
+        assert!(checks
+            .runs
+            .iter()
+            .any(|r| r == "pacman -Q cosmic-wallpapers"));
         assert!(!checks.runs.iter().any(|r| r.starts_with("pkexec")));
     }
 
@@ -6344,8 +7322,20 @@ pub(crate) mod tests {
         assert_eq!(io.priv_ops.borrow().as_slice(), want.as_slice());
         // Each name passes the helper's check against this table.
         for op in &want {
-            let PrivOp::PkgInstall { family, packages, source } = op else { unreachable!() };
-            assert!(crate::privilege::validate::check_install(*family, packages, source.install_source("cosmic")).is_ok());
+            let PrivOp::PkgInstall {
+                family,
+                packages,
+                source,
+            } = op
+            else {
+                unreachable!()
+            };
+            assert!(crate::privilege::validate::check_install(
+                *family,
+                packages,
+                source.install_source("cosmic")
+            )
+            .is_ok());
         }
     }
 
@@ -6356,7 +7346,11 @@ pub(crate) mod tests {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let io = cosmic_io(Box::new(|argv: &[String]| {
             if argv.first().map(String::as_str) == Some("pkexec") {
-                out(126, "", "Error executing command as another user: Request dismissed")
+                out(
+                    126,
+                    "",
+                    "Error executing command as another user: Request dismissed",
+                )
             } else {
                 healthy(argv)
             }
@@ -6367,12 +7361,20 @@ pub(crate) mod tests {
         assert!(!done.outcome.ok);
         assert!(!done.outcome.cancelled);
         assert_eq!(done.outcome.message, completeness_denied_message());
-        assert!(done.outcome.message.starts_with("The administrator password wasn't confirmed"));
+        assert!(done
+            .outcome
+            .message
+            .starts_with("The administrator password wasn't confirmed"));
         // The button caption comes from the «Settings» catalog in the UI language.
         let button = crate::qt_settings::text("compl.button", &[]).unwrap();
         assert!(done.outcome.message.contains(&format!("“{button}”")));
         assert_eq!(pkexec_runs(&io).len(), 1, "{:#?}", io.runs());
-        assert_eq!(rec.count(de_progress::STAGE_ERROR), 1, "{:#?}", rec.stages());
+        assert_eq!(
+            rec.count(de_progress::STAGE_ERROR),
+            1,
+            "{:#?}",
+            rec.stages()
+        );
     }
 
     /// A package failure: the second package is still installed, the result
@@ -6396,11 +7398,16 @@ pub(crate) mod tests {
         assert!(!done.outcome.ok);
         assert_eq!(
             done.outcome.message,
-            completeness_partial_message(&[comp::fix_label("cosmic_wallpapers").unwrap().to_string()])
+            completeness_partial_message(&[comp::fix_label("cosmic_wallpapers")
+                .unwrap()
+                .to_string()])
         );
         assert_eq!(pkexec_runs(&io).len(), 2);
         let warnings = rec.messages(de_progress::STAGE_WARNING);
-        assert_eq!(warnings, vec!["Didn't work: error: target not found: cosmic-wallpapers"]);
+        assert_eq!(
+            warnings,
+            vec!["Didn't work: error: target not found: cosmic-wallpapers"]
+        );
         assert_eq!(rec.count(de_progress::STAGE_ERROR), 1);
     }
 
@@ -6440,7 +7447,10 @@ pub(crate) mod tests {
         let s = survey(&io, &mut checks);
         let (done, _) = complete(&io, &mut checks, &s.fixes, CancelToken::new());
         assert!(!done.outcome.ok);
-        assert_eq!(done.outcome.message, plan::pkg_lock_timeout_message(plan::PKG_LOCK_TIMEOUT_SECS));
+        assert_eq!(
+            done.outcome.message,
+            plan::pkg_lock_timeout_message(plan::PKG_LOCK_TIMEOUT_SECS)
+        );
         assert!(pkexec_runs(&io).is_empty());
     }
 
@@ -6450,27 +7460,47 @@ pub(crate) mod tests {
     #[test]
     fn every_deferred_fix_has_a_label() {
         let mut deferred = std::collections::BTreeSet::new();
-        for de in ["mate", "kde", "gnome", "cosmic", "xfce", "cinnamon-mint", "budgie", "hyprland"] {
+        for de in [
+            "mate",
+            "kde",
+            "gnome",
+            "cosmic",
+            "xfce",
+            "cinnamon-mint",
+            "budgie",
+            "hyprland",
+        ] {
             assert!(comp::has_checks(de), "{de}");
             let mut checks = FakeChecks::with(&[], &["git", "yay"]);
             // A panel that still has a working Brisk menu (an earlier release put it there).
             checks.panel = Some(
                 "[general]\nobject-id-list=['brisk']\n\n[objects/brisk]\napplet-iid='BriskMenuFactory::BriskMenu'\n".into(),
             );
-            checks.applets =
-                vec![("brisk.mate-panel-applet".into(), "[Applet Factory]\nId=BriskMenuFactory\n\n[BriskMenu]\n".into())];
+            checks.applets = vec![(
+                "brisk.mate-panel-applet".into(),
+                "[Applet Factory]\nId=BriskMenuFactory\n\n[BriskMenu]\n".into(),
+            )];
             let mut log = Vec::new();
-            let results = comp::Compliance::new(&mut checks, "/home/t", PkgFamily::Arch, false, false, false)
-                .run_for_de(de, &mut log);
+            let results =
+                comp::Compliance::new(&mut checks, "/home/t", PkgFamily::Arch, false, false, false)
+                    .run_for_de(de, &mut log);
             for (key, label) in comp::deferred_fixes(&results) {
-                assert!(comp::fix_label(&key).is_some(), "{de}: у починки «{key}» нет подписи");
+                assert!(
+                    comp::fix_label(&key).is_some(),
+                    "{de}: у починки «{key}» нет подписи"
+                );
                 assert_ne!(key, label);
                 deferred.insert(key);
             }
         }
-        let labelled: std::collections::BTreeSet<String> =
-            comp::FIX_LABELS.iter().map(|(k, _)| k.to_string()).collect();
-        assert_eq!(deferred, labelled, "таблица подписей разошлась с проверками");
+        let labelled: std::collections::BTreeSet<String> = comp::FIX_LABELS
+            .iter()
+            .map(|(k, _)| k.to_string())
+            .collect();
+        assert_eq!(
+            deferred, labelled,
+            "таблица подписей разошлась с проверками"
+        );
     }
 
     /// English progress texts of desktop operations have no Russian letters and
@@ -6478,9 +7508,15 @@ pub(crate) mod tests {
     #[test]
     fn english_de_op_texts_have_no_russian() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let cyrillic = |s: &str| s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'));
+        let cyrillic = |s: &str| {
+            s.chars()
+                .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+        };
         let e = "E";
-        let failed = RunOut { outcome: RunOutcome::Timeout, ..out(1, "", "") };
+        let failed = RunOut {
+            outcome: RunOutcome::Timeout,
+            ..out(1, "", "")
+        };
         let labels = vec!["COSMIC wallpapers".to_string()];
         let texts = [
             unknown_de_message("xyz"),
@@ -6542,10 +7578,19 @@ pub(crate) mod tests {
             assert!(!cyrillic(text), "русское в английском интерфейсе: {text}");
         }
         assert_eq!(install_intro(1, 0), "📦 Installing: 1 package");
-        assert_eq!(install_intro(5, 2), "📦 Installing: 5 packages + 2 from the AUR");
-        assert_eq!(config_backup_done("kde-2026", 1), "✅ Copy saved: kde-2026 (1 file)");
+        assert_eq!(
+            install_intro(5, 2),
+            "📦 Installing: 5 packages + 2 from the AUR"
+        );
+        assert_eq!(
+            config_backup_done("kde-2026", 1),
+            "✅ Copy saved: kde-2026 (1 file)"
+        );
         assert_eq!(run_why(&out(3, "", "")), "code 3");
-        assert_eq!(unknown_de_message("xyz"), "Rexon doesn't know the “xyz” desktop.");
+        assert_eq!(
+            unknown_de_message("xyz"),
+            "Rexon doesn't know the “xyz” desktop."
+        );
     }
 
     /// Install-missing texts have no service words; progress does not show argv.
@@ -6553,7 +7598,10 @@ pub(crate) mod tests {
     fn completeness_texts_have_no_jargon() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-        let labels: Vec<String> = comp::FIX_LABELS.iter().map(|(_, l)| l.to_string()).collect();
+        let labels: Vec<String> = comp::FIX_LABELS
+            .iter()
+            .map(|(_, l)| l.to_string())
+            .collect();
         let texts = [
             completeness_confirm_text(&labels),
             completeness_partial_message(&labels),
@@ -6563,13 +7611,36 @@ pub(crate) mod tests {
             completeness_checking_message(),
             completeness_done_message(),
             fix_step_message(&s(&["git", "clone", "--depth", "1", "https://x", "/tmp/r"])),
-            fix_step_message(&s(&["pkexec", plan::STAGE_HELPER_PATH, "mate-layouts", "rexon", "/tmp/s"])),
+            fix_step_message(&s(&[
+                "pkexec",
+                plan::STAGE_HELPER_PATH,
+                "mate-layouts",
+                "rexon",
+                "/tmp/s",
+            ])),
             fix_step_message(&s(&["pkexec", "bash", "/tmp/rexon_layouts_1.sh"])),
             fix_step_message(&s(&["yay", "-S", "--needed", "--noconfirm", "mint-themes"])),
-            fix_step_message(&s(&["pkexec", plan::PKG_HELPER_PATH, "arch", "install", "budgie-extras"])),
+            fix_step_message(&s(&[
+                "pkexec",
+                plan::PKG_HELPER_PATH,
+                "arch",
+                "install",
+                "budgie-extras",
+            ])),
         ];
         for text in &texts {
-            for jargon in ["pkexec", "needs_action", "helper", "хелпер", "/tmp", "/usr", "--", "git", "DE", "compliance"] {
+            for jargon in [
+                "pkexec",
+                "needs_action",
+                "helper",
+                "хелпер",
+                "/tmp",
+                "/usr",
+                "--",
+                "git",
+                "DE",
+                "compliance",
+            ] {
                 assert!(!text.contains(jargon), "жаргон «{jargon}»: {text}");
             }
         }
@@ -6622,7 +7693,11 @@ pub(crate) mod tests {
         )
     }
 
-    fn aero_rebuild(io: &FakeIo, packages: &[String], cancel: CancelToken) -> (DeOpOutcome, Arc<Recorder>) {
+    fn aero_rebuild(
+        io: &FakeIo,
+        packages: &[String],
+        cancel: CancelToken,
+    ) -> (DeOpOutcome, Arc<Recorder>) {
         let rec = Arc::new(Recorder::default());
         let sink: Arc<dyn DeOpSink> = rec.clone();
         let outcome = DeOpsExec::new(io, sink, cancel).rebuild_aeroshell(packages);
@@ -6630,11 +7705,18 @@ pub(crate) mod tests {
     }
 
     fn builder_runs(io: &FakeIo) -> Vec<String> {
-        io.runs().into_iter().filter(|r| r.starts_with("env ")).collect()
+        io.runs()
+            .into_iter()
+            .filter(|r| r.starts_with("env "))
+            .collect()
     }
 
     fn built(_: &[String]) -> RunOut {
-        out(0, "==> Making package: aeroshell-libplasma-git\n\n==> Finished making\n", "")
+        out(
+            0,
+            "==> Making package: aeroshell-libplasma-git\n\n==> Finished making\n",
+            "",
+        )
     }
 
     /// A machine like the owner's on 04.10.2026: only the libplasma fork is left
@@ -6681,10 +7763,18 @@ pub(crate) mod tests {
         let io = lonely_io(true, Box::new(|_| out(0, "", "")));
         let (report, advice) = lonely_advice(&io);
         assert!(report.lonely_fork && !report.needs_rebuild, "{report:?}");
-        assert_eq!(advice, aeroshell::Advice::RestoreStock { forks: vec![LIBPLASMA.to_string()] });
+        assert_eq!(
+            advice,
+            aeroshell::Advice::RestoreStock {
+                forks: vec![LIBPLASMA.to_string()]
+            }
+        );
         let runs = io.runs();
         assert!(runs.iter().all(|r| r.starts_with("pacman ")), "{runs:#?}");
-        assert!(runs.iter().any(|r| r == "pacman -Si libplasma"), "{runs:#?}");
+        assert!(
+            runs.iter().any(|r| r == "pacman -Si libplasma"),
+            "{runs:#?}"
+        );
     }
 
     /// Session journal: KWin called the set's effect incompatible, although the
@@ -6702,10 +7792,7 @@ pub(crate) mod tests {
         .map(|v| v.to_string())
         .collect::<Vec<_>>()
         .join("\n");
-        let mut io = aero_io(
-            "6.7.4",
-            Box::new(|_| out(0, "", "")),
-        );
+        let mut io = aero_io("6.7.4", Box::new(|_| out(0, "", "")));
         let inner = std::mem::replace(&mut io.responder, Box::new(|_| out(0, "", "")));
         io.responder = Box::new(move |argv: &[String]| {
             let a: Vec<&str> = argv.iter().map(String::as_str).collect();
@@ -6716,27 +7803,64 @@ pub(crate) mod tests {
                     &format!("{KWIN_COMPONENTS}\n{LIBPLASMA}\naerothemeplasma-desktop-git\nkwin\n"),
                     "",
                 ),
-                ["pacman", "-Qo", ..] => out(0, &format!("{EFFECT_SO} is owned by {KWIN_COMPONENTS} 6.7.0_61-1\n"), ""),
-                ["pacman", "-Qm"] => out(0, &format!("{KWIN_COMPONENTS} 6.7.0_61-1\n{LIBPLASMA} 6.7.4-1\n"), ""),
+                ["pacman", "-Qo", ..] => out(
+                    0,
+                    &format!("{EFFECT_SO} is owned by {KWIN_COMPONENTS} 6.7.0_61-1\n"),
+                    "",
+                ),
+                ["pacman", "-Qm"] => out(
+                    0,
+                    &format!("{KWIN_COMPONENTS} 6.7.0_61-1\n{LIBPLASMA} 6.7.4-1\n"),
+                    "",
+                ),
                 _ => inner(argv),
             }
         });
         io.bins.insert("journalctl".to_string());
-        let (report, advice) = DeOpsExec::new(&io, Arc::new(Recorder::default()), CancelToken::new()).aeroshell_advice(
-            &|path: &str| (path == EFFECT_SO).then(|| b"\0org.kde.kwin.EffectPluginFactory6.7.4\0".to_vec()),
-            &|path: &str| (path == EFFECT_SO).then_some(100),
+        let (report, advice) =
+            DeOpsExec::new(&io, Arc::new(Recorder::default()), CancelToken::new())
+                .aeroshell_advice(
+                    &|path: &str| {
+                        (path == EFFECT_SO)
+                            .then(|| b"\0org.kde.kwin.EffectPluginFactory6.7.4\0".to_vec())
+                    },
+                    &|path: &str| (path == EFFECT_SO).then_some(100),
+                );
+        assert!(
+            report.stale.contains(&KWIN_COMPONENTS.to_string()),
+            "{report:#?}"
         );
-        assert!(report.stale.contains(&KWIN_COMPONENTS.to_string()), "{report:#?}");
-        let v = report.packages.iter().find(|p| p.package == KWIN_COMPONENTS).unwrap();
-        assert_eq!((v.built_for.as_deref(), v.installed.as_deref()), (Some("6.7.3"), Some("6.7.4")));
+        let v = report
+            .packages
+            .iter()
+            .find(|p| p.package == KWIN_COMPONENTS)
+            .unwrap();
+        assert_eq!(
+            (v.built_for.as_deref(), v.installed.as_deref()),
+            (Some("6.7.3"), Some("6.7.4"))
+        );
         assert_eq!(report.journal.len(), 2, "{:#?}", report.journal);
         let lines = aeroshell::journal_lines(&report);
-        assert!(lines[0].contains("KWin 6.7.3") && lines[0].contains(KWIN_COMPONENTS), "{lines:?}");
-        assert!(lines[1].contains("Nori.Weather") && lines[1].contains("isn't installed anymore"), "{lines:?}");
+        assert!(
+            lines[0].contains("KWin 6.7.3") && lines[0].contains(KWIN_COMPONENTS),
+            "{lines:?}"
+        );
+        assert!(
+            lines[1].contains("Nori.Weather") && lines[1].contains("isn't installed anymore"),
+            "{lines:?}"
+        );
         assert!(!matches!(advice, aeroshell::Advice::Nothing), "{advice:?}");
         let runs = io.runs();
-        assert!(runs.iter().all(|r| r.starts_with("pacman ") || r.starts_with("journalctl ")), "{runs:#?}");
-        assert!(runs.iter().any(|r| r.starts_with("journalctl --user -b") && r.contains("--grep=")), "{runs:#?}");
+        assert!(
+            runs.iter()
+                .all(|r| r.starts_with("pacman ") || r.starts_with("journalctl ")),
+            "{runs:#?}"
+        );
+        assert!(
+            runs.iter()
+                .any(|r| r.starts_with("journalctl --user -b") && r.contains("--grep=")),
+            "{runs:#?}"
+        );
     }
 
     /// Stock libplasma is not in the repositories: a refusal in words right away.
@@ -6744,7 +7868,10 @@ pub(crate) mod tests {
     fn lonely_fork_without_stock_package_is_blocked() {
         let io = lonely_io(false, Box::new(|_| out(0, "", "")));
         let (_, advice) = lonely_advice(&io);
-        assert!(matches!(advice, aeroshell::Advice::RestoreBlocked { .. }), "{advice:?}");
+        assert!(
+            matches!(advice, aeroshell::Advice::RestoreBlocked { .. }),
+            "{advice:?}"
+        );
     }
 
     /// «Yes» → one rollback transaction under one password, progress in the window.
@@ -6757,11 +7884,24 @@ pub(crate) mod tests {
         let done = DeOpsExec::new(&io, sink, CancelToken::new())
             .restore_stock_plasma(&[LIBPLASMA.to_string()]);
         assert!(done.ok, "{done:?}");
-        let pkexecs: Vec<String> = io.runs().into_iter().filter(|r| r.starts_with("pkexec")).collect();
+        let pkexecs: Vec<String> = io
+            .runs()
+            .into_iter()
+            .filter(|r| r.starts_with("pkexec"))
+            .collect();
         assert_eq!(pkexecs.len(), 1, "{pkexecs:#?}");
-        assert!(pkexecs[0].contains("pacman -S --noconfirm --needed libplasma"), "{pkexecs:?}");
-        assert_eq!(rec.messages("install"), vec![aeroshell::restore_start_message()]);
-        assert_eq!(rec.messages("done"), vec![aeroshell::restore_done_message()]);
+        assert!(
+            pkexecs[0].contains("pacman -S --noconfirm --needed libplasma"),
+            "{pkexecs:?}"
+        );
+        assert_eq!(
+            rec.messages("install"),
+            vec![aeroshell::restore_start_message()]
+        );
+        assert_eq!(
+            rec.messages("done"),
+            vec![aeroshell::restore_done_message()]
+        );
     }
 
     /// The shell is installed, Plasma moved to 6.8, and the fork branch is still
@@ -6801,21 +7941,34 @@ pub(crate) mod tests {
 
     #[test]
     fn rebuild_waits_while_fork_branch_lags_behind() {
-        let io = upstream_io(Some("cmake_minimum_required(VERSION 3.16)\nset(PROJECT_VERSION \"6.7.5\")\n"));
+        let io = upstream_io(Some(
+            "cmake_minimum_required(VERSION 3.16)\nset(PROJECT_VERSION \"6.7.5\")\n",
+        ));
         let (report, advice) = lonely_advice(&io);
         assert!(report.needs_rebuild && !report.lonely_fork, "{report:?}");
         assert_eq!(
             advice,
-            aeroshell::Advice::WaitForUpstream { plasma: "6.8.0".into(), fork: "6.7.5".into() }
+            aeroshell::Advice::WaitForUpstream {
+                plasma: "6.8.0".into(),
+                fork: "6.7.5".into()
+            }
         );
-        assert!(!io.runs().iter().any(|r| r.contains("pkexec") || r.starts_with("env LANG")));
+        assert!(!io
+            .runs()
+            .iter()
+            .any(|r| r.contains("pkexec") || r.starts_with("env LANG")));
     }
 
     #[test]
     fn rebuild_offered_once_fork_caught_up() {
         let io = upstream_io(Some("set(PROJECT_VERSION \"6.8.0\")\n"));
         let (_, advice) = lonely_advice(&io);
-        assert_eq!(advice, aeroshell::Advice::Rebuild { packages: vec![LIBPLASMA.to_string()] });
+        assert_eq!(
+            advice,
+            aeroshell::Advice::Rebuild {
+                packages: vec![LIBPLASMA.to_string()]
+            }
+        );
     }
 
     /// No network: the check is silently skipped, the advice is unchanged.
@@ -6823,13 +7976,21 @@ pub(crate) mod tests {
     fn rebuild_offered_without_network() {
         let io = upstream_io(None);
         let (_, advice) = lonely_advice(&io);
-        assert_eq!(advice, aeroshell::Advice::Rebuild { packages: vec![LIBPLASMA.to_string()] });
+        assert_eq!(
+            advice,
+            aeroshell::Advice::Rebuild {
+                packages: vec![LIBPLASMA.to_string()]
+            }
+        );
     }
 
     /// Everything works now (6.7.5), and `checkupdates` sees 6.8.0 in the
     /// repositories. `checkupdates` is its answer (None: no program),
     /// `fork_cmake` is the `CMakeLists.txt` of the fork's default branch.
-    fn before_update_io(checkupdates: Option<(i32, &'static str)>, fork_cmake: &'static str) -> FakeIo {
+    fn before_update_io(
+        checkupdates: Option<(i32, &'static str)>,
+        fork_cmake: &'static str,
+    ) -> FakeIo {
         let mut io = FakeIo::arch(Box::new(move |argv: &[String]| {
             let a: Vec<&str> = argv.iter().map(String::as_str).collect();
             match a.as_slice() {
@@ -6869,17 +8030,31 @@ pub(crate) mod tests {
         let io = before_update_io(Some((0, PENDING_68)), "set(PROJECT_VERSION \"6.7.5\")\n");
         let (report, advice) = lonely_advice(&io);
         assert!(!report.needs_rebuild && !report.lonely_fork, "{report:?}");
-        assert_eq!(advice, aeroshell::Advice::HoldUpdate { plasma: "6.8.0".into(), fork: "6.7.5".into() });
+        assert_eq!(
+            advice,
+            aeroshell::Advice::HoldUpdate {
+                plasma: "6.8.0".into(),
+                fork: "6.7.5".into()
+            }
+        );
         let runs = io.runs();
         assert!(runs.iter().any(|r| r == "checkupdates"), "{runs:?}");
-        assert!(!runs.iter().any(|r| r.contains("pkexec") || r.contains("sudo") || r.contains("-Sy")), "{runs:?}");
+        assert!(
+            !runs
+                .iter()
+                .any(|r| r.contains("pkexec") || r.contains("sudo") || r.contains("-Sy")),
+            "{runs:?}"
+        );
     }
 
     /// The authors are already on 6.8 or their version could not be found out:
     /// softly, a rebuild will be needed after the update.
     #[test]
     fn pending_plasma_series_caught_up_or_unknown_is_soft() {
-        let soft = aeroshell::Advice::RebuildAfterUpdate { from: "6.7.5".into(), to: "6.8.0".into() };
+        let soft = aeroshell::Advice::RebuildAfterUpdate {
+            from: "6.7.5".into(),
+            to: "6.8.0".into(),
+        };
         let io = before_update_io(Some((0, PENDING_68)), "set(PROJECT_VERSION \"6.8.0\")\n");
         assert_eq!(lonely_advice(&io).1, soft);
         // The branch's raw file did not parse (a foreign answer): the version is unknown.
@@ -6891,14 +8066,23 @@ pub(crate) mod tests {
     #[test]
     fn pending_point_release_is_soft_without_network() {
         let io = before_update_io(
-            Some((0, "kwin 6.7.5-1.1 -> 6.7.6-1\nplasma-workspace 6.7.5-1.1 -> 6.7.6-1\n")),
+            Some((
+                0,
+                "kwin 6.7.5-1.1 -> 6.7.6-1\nplasma-workspace 6.7.5-1.1 -> 6.7.6-1\n",
+            )),
             "set(PROJECT_VERSION \"6.7.5\")\n",
         );
         assert_eq!(
             lonely_advice(&io).1,
-            aeroshell::Advice::RebuildAfterUpdate { from: "6.7.5".into(), to: "6.7.6".into() }
+            aeroshell::Advice::RebuildAfterUpdate {
+                from: "6.7.5".into(),
+                to: "6.7.6".into()
+            }
         );
-        assert!(!io.runs().iter().any(|r| r.contains("git ls-remote") || r.starts_with("curl")));
+        assert!(!io
+            .runs()
+            .iter()
+            .any(|r| r.contains("git ls-remote") || r.starts_with("curl")));
     }
 
     /// No `checkupdates`, it failed (code 1) or there are no updates (code 2):
@@ -6907,8 +8091,15 @@ pub(crate) mod tests {
     fn no_checkupdates_or_failure_is_quiet() {
         for answer in [None, Some((1, "")), Some((2, ""))] {
             let io = before_update_io(answer, "set(PROJECT_VERSION \"6.7.5\")\n");
-            assert_eq!(lonely_advice(&io).1, aeroshell::Advice::Nothing, "{answer:?}");
-            assert!(!io.runs().iter().any(|r| r.contains("git ls-remote")), "{answer:?}");
+            assert_eq!(
+                lonely_advice(&io).1,
+                aeroshell::Advice::Nothing,
+                "{answer:?}"
+            );
+            assert!(
+                !io.runs().iter().any(|r| r.contains("git ls-remote")),
+                "{answer:?}"
+            );
         }
     }
 
@@ -6925,16 +8116,38 @@ pub(crate) mod tests {
         let exec = "/usr/lib/rexon/rexon-main-window --update-check";
         let program = Some("/usr/lib/rexon/rexon-main-window");
         ex.update_watch(true, Some(exec), program).unwrap();
-        let path_unit = io.files.borrow().get(&format!("{dir}/{}", ug::WATCH_PATH_UNIT)).cloned().unwrap();
-        assert!(path_unit.contains("PathChanged=/var/lib/pacman/local"), "{path_unit}");
-        let service = io.files.borrow().get(&format!("{dir}/{}", ug::WATCH_SERVICE_UNIT)).cloned().unwrap();
-        assert!(service.contains("ExecStart=/usr/lib/rexon/rexon-main-window --update-check"), "{service}");
-        let sc = |io: &FakeIo| io.runs().into_iter().filter(|r| r.starts_with("systemctl")).collect::<Vec<_>>();
+        let path_unit = io
+            .files
+            .borrow()
+            .get(&format!("{dir}/{}", ug::WATCH_PATH_UNIT))
+            .cloned()
+            .unwrap();
+        assert!(
+            path_unit.contains("PathChanged=/var/lib/pacman/local"),
+            "{path_unit}"
+        );
+        let service = io
+            .files
+            .borrow()
+            .get(&format!("{dir}/{}", ug::WATCH_SERVICE_UNIT))
+            .cloned()
+            .unwrap();
+        assert!(
+            service.contains("ExecStart=/usr/lib/rexon/rexon-main-window --update-check"),
+            "{service}"
+        );
+        let sc = |io: &FakeIo| {
+            io.runs()
+                .into_iter()
+                .filter(|r| r.starts_with("systemctl"))
+                .collect::<Vec<_>>()
+        };
         assert_eq!(
             sc(&io),
             vec![
                 "systemctl --user daemon-reload".to_string(),
-                "systemctl --user enable --now rexon-update-check.path rexon-update-check.timer".to_string(),
+                "systemctl --user enable --now rexon-update-check.path rexon-update-check.timer"
+                    .to_string(),
             ]
         );
         // A repeat with the same: no writes, no systemctl.
@@ -6943,19 +8156,33 @@ pub(crate) mod tests {
         // Removal.
         ex.update_watch(false, None, None).unwrap();
         let runs = sc(&io);
-        assert_eq!(runs[2], "systemctl --user disable --now rexon-update-check.path rexon-update-check.timer");
+        assert_eq!(
+            runs[2],
+            "systemctl --user disable --now rexon-update-check.path rexon-update-check.timer"
+        );
         assert_eq!(runs[3], "systemctl --user daemon-reload");
-        assert!(!io.files.borrow().contains_key(&format!("{dir}/{}", ug::WATCH_PATH_UNIT)));
+        assert!(!io
+            .files
+            .borrow()
+            .contains_key(&format!("{dir}/{}", ug::WATCH_PATH_UNIT)));
         // Nothing to remove: nothing is called.
         ex.update_watch(false, None, None).unwrap();
         assert_eq!(sc(&io).len(), 4);
         // Old AeroThemePlasma units are removed, the shared ones installed.
-        io.files.borrow_mut().insert(format!("{dir}/rexon-aeroshell-check.timer"), String::new());
+        io.files
+            .borrow_mut()
+            .insert(format!("{dir}/rexon-aeroshell-check.timer"), String::new());
         ex.update_watch(true, Some(exec), program).unwrap();
         let runs = sc(&io);
-        assert_eq!(runs[4], "systemctl --user disable --now rexon-aeroshell-check.timer");
+        assert_eq!(
+            runs[4],
+            "systemctl --user disable --now rexon-aeroshell-check.timer"
+        );
         assert_eq!(runs[5], "systemctl --user daemon-reload");
-        assert!(!io.files.borrow().contains_key(&format!("{dir}/rexon-aeroshell-check.timer")));
+        assert!(!io
+            .files
+            .borrow()
+            .contains_key(&format!("{dir}/rexon-aeroshell-check.timer")));
     }
 
     /// Everything is fresh: the check only asks pacman, no window, no build.
@@ -6996,9 +8223,15 @@ pub(crate) mod tests {
         let report = aero_survey(&io);
         assert!(report.needs_rebuild);
         assert_eq!(report.stale, vec![KWIN_COMPONENTS.to_string()]);
-        assert_eq!(report.rebuild, vec![KWIN_COMPONENTS.to_string(), LIBPLASMA.to_string()]);
+        assert_eq!(
+            report.rebuild,
+            vec![KWIN_COMPONENTS.to_string(), LIBPLASMA.to_string()]
+        );
         let details = aeroshell::report_details(&report);
-        assert!(details.contains("built for 6.7.4, installed 6.7.5 — outdated"), "{details}");
+        assert!(
+            details.contains("built for 6.7.4, installed 6.7.5 — outdated"),
+            "{details}"
+        );
         assert!(builder_runs(&io).is_empty(), "сборка до «Да»");
 
         let (done, rec) = aero_rebuild(&io, &report.rebuild, CancelToken::new());
@@ -7011,12 +8244,21 @@ pub(crate) mod tests {
                  --sudoflags  {KWIN_COMPONENTS} {LIBPLASMA}"
             )]
         );
-        assert_eq!(rec.messages("install"), vec![aeroshell::rebuild_start_message(2)]);
+        assert_eq!(
+            rec.messages("install"),
+            vec![aeroshell::rebuild_start_message(2)]
+        );
         assert_eq!(
             rec.messages(aeroshell::REBUILD_LINE_STAGE),
-            vec!["==> Making package: aeroshell-libplasma-git", "==> Finished making"]
+            vec![
+                "==> Making package: aeroshell-libplasma-git",
+                "==> Finished making"
+            ]
         );
-        assert_eq!(rec.messages("done"), vec![aeroshell::rebuild_done_message()]);
+        assert_eq!(
+            rec.messages("done"),
+            vec![aeroshell::rebuild_done_message()]
+        );
         assert_eq!(rec.count(de_progress::STAGE_ERROR), 0);
         let flags = rec.cancellable.lock().unwrap().clone();
         assert_eq!(flags.first(), Some(&true));
@@ -7029,12 +8271,16 @@ pub(crate) mod tests {
     #[test]
     fn aeroshell_rebuild_prefers_paru_chroot() {
         let mut io = aero_io("6.7.5", Box::new(built));
-        io.bins.extend(["yay", "paru", "mkarchroot"].map(String::from));
+        io.bins
+            .extend(["yay", "paru", "mkarchroot"].map(String::from));
         let (done, _) = aero_rebuild(&io, &[LIBPLASMA.to_string()], CancelToken::new());
         assert!(done.ok, "{done:?}");
         let runs = builder_runs(&io);
         assert_eq!(runs.len(), 1);
-        assert!(runs[0].starts_with("env LANG=C LC_ALL=C paru -S --rebuild --chroot --skipreview"), "{runs:?}");
+        assert!(
+            runs[0].starts_with("env LANG=C LC_ALL=C paru -S --rebuild --chroot --skipreview"),
+            "{runs:?}"
+        );
     }
 
     /// Neither paru nor yay: a refusal before the first side effect: no lock, no
@@ -7081,7 +8327,12 @@ pub(crate) mod tests {
         assert!(!done.ok && !done.cancelled, "{done:?}");
         assert_eq!(done.message, aeroshell::rebuild_denied_message());
         assert_eq!(builder_runs(&io).len(), 1);
-        assert_eq!(rec.count(de_progress::STAGE_ERROR), 1, "{:#?}", rec.stages());
+        assert_eq!(
+            rec.count(de_progress::STAGE_ERROR),
+            1,
+            "{:#?}",
+            rec.stages()
+        );
     }
 
     /// Build failure: first "the system is intact", then the output tail; without
@@ -7091,27 +8342,51 @@ pub(crate) mod tests {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let mut io = aero_io(
             "6.7.5",
-            Box::new(|_: &[String]| out(1, "==> ERROR: A failure occurred in build().\n    Aborting...\n", "")),
+            Box::new(|_: &[String]| {
+                out(
+                    1,
+                    "==> ERROR: A failure occurred in build().\n    Aborting...\n",
+                    "",
+                )
+            }),
         );
         io.bins.insert("yay".to_string());
         let (done, rec) = aero_rebuild(&io, &[LIBPLASMA.to_string()], CancelToken::new());
         assert!(!done.ok);
-        assert!(done.message.starts_with(&aeroshell::rebuild_failed_head()), "{}", done.message);
+        assert!(
+            done.message.starts_with(&aeroshell::rebuild_failed_head()),
+            "{}",
+            done.message
+        );
         // The main thing in a failure is that the system is intact; the text is the one aeroshell takes.
         let intact = crate::de_progress::aeroshell_fail_note();
         assert!(done.message.contains(&intact), "{}", done.message);
-        assert!(done.message.ends_with("==> ERROR: A failure occurred in build().\n    Aborting..."), "{}", done.message);
+        assert!(
+            done.message
+                .ends_with("==> ERROR: A failure occurred in build().\n    Aborting..."),
+            "{}",
+            done.message
+        );
         assert_eq!(rec.count(de_progress::STAGE_ERROR), 1);
 
         let mut io = aero_io("6.7.5", Box::new(|_: &[String]| out(2, "", "")));
         io.bins.insert("yay".to_string());
         let (done, _) = aero_rebuild(&io, &[LIBPLASMA.to_string()], CancelToken::new());
-        assert!(done.message.ends_with(&aeroshell::rebuild_exit_code_message(2)), "{}", done.message);
+        assert!(
+            done.message
+                .ends_with(&aeroshell::rebuild_exit_code_message(2)),
+            "{}",
+            done.message
+        );
 
         let mut io = aero_io("6.7.5", Box::new(|_: &[String]| RunOut::missing()));
         io.bins.insert("yay".to_string());
         let (done, _) = aero_rebuild(&io, &[LIBPLASMA.to_string()], CancelToken::new());
-        assert!(done.message.starts_with("Couldn't start yay"), "{}", done.message);
+        assert!(
+            done.message.starts_with("Couldn't start yay"),
+            "{}",
+            done.message
+        );
     }
 
     /// Cancellation before the build: nothing was run; and while waiting for
@@ -7150,7 +8425,10 @@ pub(crate) mod tests {
             .insert("/var/lib/pacman/db.lck".to_string(), String::new());
         let (done, _) = aero_rebuild(&io, &[LIBPLASMA.to_string()], CancelToken::new());
         assert!(!done.ok && !done.cancelled);
-        assert_eq!(done.message, plan::pkg_lock_timeout_message(plan::PKG_LOCK_TIMEOUT_SECS));
+        assert_eq!(
+            done.message,
+            plan::pkg_lock_timeout_message(plan::PKG_LOCK_TIMEOUT_SECS)
+        );
         assert!(builder_runs(&io).is_empty());
     }
 
@@ -7174,7 +8452,8 @@ pub(crate) mod tests {
             "/home/t/.config/xdg-terminals.list".to_string(),
             "konsole.desktop\n".to_string(),
         );
-        io.env.insert("XDG_CURRENT_DESKTOP".to_string(), "KDE".to_string());
+        io.env
+            .insert("XDG_CURRENT_DESKTOP".to_string(), "KDE".to_string());
         io
     }
 
@@ -7192,7 +8471,10 @@ pub(crate) mod tests {
         // Nothing remembered: capture.
         assert!(dfl::should_snapshot_at_startup(&rules, &[]));
         // A reference already exists: do not touch.
-        let remembered = vec![("file_manager".to_string(), Some("dolphin.desktop".to_string()))];
+        let remembered = vec![(
+            "file_manager".to_string(),
+            Some("dolphin.desktop".to_string()),
+        )];
         assert!(!dfl::should_snapshot_at_startup(&rules, &remembered));
         // Protection is off: do not capture, even if nothing is remembered.
         let off = rules.updated(&serde_json::from_str(r#"{"enabled": false}"#).unwrap());
@@ -7203,9 +8485,16 @@ pub(crate) mod tests {
     #[test]
     fn startup_snapshot_taken_on_clean_profile() {
         let io = protector_io();
-        let count = snapshot_if_never(&io).expect("на чистом профиле снимаем").unwrap();
+        let count = snapshot_if_never(&io)
+            .expect("на чистом профиле снимаем")
+            .unwrap();
         assert!(count > 0, "эталон пуст: {count}");
-        let text = io.files.borrow().get(SNAPSHOT_FILE).cloned().expect("файл эталона");
+        let text = io
+            .files
+            .borrow()
+            .get(SNAPSHOT_FILE)
+            .cloned()
+            .expect("файл эталона");
         let parsed: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(dfl::load_protected_apps(&parsed).len(), count);
         // The terminal is asked too, and it is from the xdg list.
@@ -7223,16 +8512,28 @@ pub(crate) mod tests {
     #[test]
     fn startup_snapshot_not_retaken() {
         let io = protector_io();
-        snapshot_if_never(&io).expect("первый запуск снимает").unwrap();
+        snapshot_if_never(&io)
+            .expect("первый запуск снимает")
+            .unwrap();
         let first = io.files.borrow().get(SNAPSHOT_FILE).cloned().unwrap();
         io.calls.borrow_mut().clear();
         // The fake executor's clock runs: on a recapture `last_updated` would
         // differ, and the content comparison would catch it.
         io.clock.set(io.clock.get() + 3600.0);
 
-        assert!(snapshot_if_never(&io).is_none(), "второй раз снимать нечего");
-        assert_eq!(io.files.borrow().get(SNAPSHOT_FILE).cloned().unwrap(), first);
-        assert!(io.runs().is_empty(), "лишние запросы к системе: {:#?}", io.runs());
+        assert!(
+            snapshot_if_never(&io).is_none(),
+            "второй раз снимать нечего"
+        );
+        assert_eq!(
+            io.files.borrow().get(SNAPSHOT_FILE).cloned().unwrap(),
+            first
+        );
+        assert!(
+            io.runs().is_empty(),
+            "лишние запросы к системе: {:#?}",
+            io.runs()
+        );
         assert!(
             !io.calls.borrow().iter().any(|c| c.starts_with("write:")),
             "эталон переписан: {:#?}",
@@ -7244,9 +8545,13 @@ pub(crate) mod tests {
     #[test]
     fn startup_snapshot_restored_after_deletion() {
         let io = protector_io();
-        snapshot_if_never(&io).expect("первый запуск снимает").unwrap();
+        snapshot_if_never(&io)
+            .expect("первый запуск снимает")
+            .unwrap();
         io.files.borrow_mut().remove(SNAPSHOT_FILE);
-        let count = snapshot_if_never(&io).expect("эталона нет — снимаем снова").unwrap();
+        let count = snapshot_if_never(&io)
+            .expect("эталона нет — снимаем снова")
+            .unwrap();
         assert!(count > 0);
         assert!(io.files.borrow().contains_key(SNAPSHOT_FILE));
     }
@@ -7261,14 +8566,24 @@ pub(crate) mod tests {
         let conf = io
             .index_of("environment.d/rexon-terminal.conf")
             .expect("rexon-terminal.conf записан");
-        let sync = io.index_of("sync_session_env").expect("переменные сеанса не синхронизированы");
-        assert!(conf < sync, "синхронизация раньше записи: {:#?}", io.calls.borrow());
+        let sync = io
+            .index_of("sync_session_env")
+            .expect("переменные сеанса не синхронизированы");
+        assert!(
+            conf < sync,
+            "синхронизация раньше записи: {:#?}",
+            io.calls.borrow()
+        );
 
         // An ordinary default application does not touch the session variables.
         let io = protector_io();
         DeOpsExec::new(&io, Arc::new(Recorder::default()), CancelToken::new())
             .set_default("browser", "firefox.desktop");
-        assert!(io.index_of("sync_session_env").is_none(), "{:#?}", io.calls.borrow());
+        assert!(
+            io.index_of("sync_session_env").is_none(),
+            "{:#?}",
+            io.calls.borrow()
+        );
     }
 
     /// Protection is off: the profile is not touched at all.
@@ -7307,9 +8622,18 @@ pub(crate) mod tests {
             cancelled,
             restart_needed: false,
         };
-        assert_eq!(outcome_footer_kind(&outcome(true, false)), FooterKind::Notice);
-        assert_eq!(outcome_footer_kind(&outcome(false, true)), FooterKind::Notice);
-        assert_eq!(outcome_footer_kind(&outcome(false, false)), FooterKind::Error);
+        assert_eq!(
+            outcome_footer_kind(&outcome(true, false)),
+            FooterKind::Notice
+        );
+        assert_eq!(
+            outcome_footer_kind(&outcome(false, true)),
+            FooterKind::Notice
+        );
+        assert_eq!(
+            outcome_footer_kind(&outcome(false, false)),
+            FooterKind::Error
+        );
         assert_eq!(result_footer_kind(true), FooterKind::Notice);
         assert_eq!(result_footer_kind(false), FooterKind::Error);
     }

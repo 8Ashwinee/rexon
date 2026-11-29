@@ -283,8 +283,12 @@ pub const WAYLAND_IDLE: Upstream = Upstream {
 };
 
 /// Compositor globals without which a Wayland inhibition cannot be set.
-pub const WAYLAND_GLOBALS_NEEDED: [&str; 4] =
-    ["wl_compositor", "wl_shm", "zwlr_layer_shell_v1", "zwp_idle_inhibit_manager_v1"];
+pub const WAYLAND_GLOBALS_NEEDED: [&str; 4] = [
+    "wl_compositor",
+    "wl_shm",
+    "zwlr_layer_shell_v1",
+    "zwp_idle_inhibit_manager_v1",
+];
 
 /// Compositors that honor an inhibition on an invisible layer surface —
 /// according to their sources. Key — the compositor's process name (`/proc/PID/comm`
@@ -318,8 +322,15 @@ pub fn wayland_idle_check(facts: Option<&WaylandFacts>) -> Result<(), String> {
     let Some(f) = facts else {
         return Err("not a Wayland session or the compositor did not answer".into());
     };
-    if !WAYLAND_IDLE_COMPOSITORS.iter().any(|(comm, _)| *comm == f.compositor) {
-        let name = if f.compositor.is_empty() { "?" } else { f.compositor.as_str() };
+    if !WAYLAND_IDLE_COMPOSITORS
+        .iter()
+        .any(|(comm, _)| *comm == f.compositor)
+    {
+        let name = if f.compositor.is_empty() {
+            "?"
+        } else {
+            f.compositor.as_str()
+        };
         return Err(format!(
             "compositor \"{name}\" not verified: unknown whether it honours an inhibitor on an invisible surface"
         ));
@@ -330,7 +341,11 @@ pub fn wayland_idle_check(facts: Option<&WaylandFacts>) -> Result<(), String> {
         .filter(|g| !f.globals.iter().any(|have| have == g))
         .collect();
     if !missing.is_empty() {
-        return Err(format!("compositor {} lacks {}", f.compositor, missing.join(", ")));
+        return Err(format!(
+            "compositor {} lacks {}",
+            f.compositor,
+            missing.join(", ")
+        ));
     }
     Ok(())
 }
@@ -421,7 +436,9 @@ pub fn decide(
     }
     let bus_upstream = match policy {
         DesktopPolicy::NoBusTarget(_) => None,
-        _ => UPSTREAMS.iter().find(|u| has_owner(u.service) == Some(true)),
+        _ => UPSTREAMS
+            .iter()
+            .find(|u| has_owner(u.service) == Some(true)),
     };
     if let Some(upstream) = bus_upstream {
         let companion = COMPANIONS
@@ -547,7 +564,9 @@ pub fn live_first_cookie() -> u32 {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();
-    let mixed = (now.as_secs() as u32).wrapping_mul(1000).wrapping_add(now.subsec_millis());
+    let mixed = (now.as_secs() as u32)
+        .wrapping_mul(1000)
+        .wrapping_add(now.subsec_millis());
     mixed.max(2)
 }
 
@@ -579,7 +598,10 @@ impl Book {
     /// bridge). Starting from one in every process is not allowed: a client that took cookie 1 from
     /// the previous Rexon would, after a restart, release someone else's inhibition in the new one with it.
     pub fn starting_at(plan: Plan, first: u32) -> Self {
-        Self { next_cookie: first.max(1), ..Self::new(plan) }
+        Self {
+            next_cookie: first.max(1),
+            ..Self::new(plan)
+        }
     }
 
     /// How many inhibitions are alive (for the log and tests).
@@ -597,8 +619,14 @@ impl Book {
         }
     }
 
-    fn call(&mut self, purpose: Purpose, target: Upstream, method: &'static str,
-            signature: &'static str, values: Vec<String>) -> Action {
+    fn call(
+        &mut self,
+        purpose: Purpose,
+        target: Upstream,
+        method: &'static str,
+        signature: &'static str,
+        values: Vec<String>,
+    ) -> Action {
         let ctx = self.next_ctx;
         self.next_ctx += 1;
         // The client is waiting for the screensaver's reply — the timeout is short. Nobody waits for
@@ -609,7 +637,14 @@ impl Book {
             Purpose::Inhibit(_) | Purpose::Release => CALL_TIMEOUT_DEFAULT,
         };
         self.calls.insert(ctx, purpose);
-        Action::Call { ctx, target, method, signature, values, timeout_ms }
+        Action::Call {
+            ctx,
+            target,
+            method,
+            signature,
+            values,
+            timeout_ms,
+        }
     }
 
     /// Wayland inhibition: hold it while at least one inhibition is alive.
@@ -658,7 +693,11 @@ impl Book {
         // QtDBus also hands the Introspect call to a QDBusVirtualObject subclass
         // (bench measurement 17.10.2026) — we reply with the node description.
         if iface == INTROSPECTABLE && member == "Introspect" {
-            out.push(Action::Reply { token, signature: "s", values: vec![introspection_node()] });
+            out.push(Action::Reply {
+                token,
+                signature: "s",
+                values: vec![introspection_node()],
+            });
             return out;
         }
         // The interface in a call is optional (D-Bus allows calling by the method
@@ -699,10 +738,22 @@ impl Book {
                 let cookie = args[0].parse::<u32>().unwrap_or(0);
                 self.uninhibit(token, cookie, &mut out);
             }
-            "GetActive" => self.ask_companion(token, "GetActive", "", vec![], CompanionReply::Bool, &mut out),
-            "GetActiveTime" => {
-                self.ask_companion(token, "GetActiveTime", "", vec![], CompanionReply::Uint, &mut out)
-            }
+            "GetActive" => self.ask_companion(
+                token,
+                "GetActive",
+                "",
+                vec![],
+                CompanionReply::Bool,
+                &mut out,
+            ),
+            "GetActiveTime" => self.ask_companion(
+                token,
+                "GetActiveTime",
+                "",
+                vec![],
+                CompanionReply::Uint,
+                &mut out,
+            ),
             "SetActive" => self.ask_companion(
                 token,
                 "SetActive",
@@ -719,20 +770,42 @@ impl Book {
                 CompanionReply::Empty,
                 &mut out,
             ),
-            "Lock" => self.ask_companion(token, "Lock", "", vec![], CompanionReply::EmptyOrError, &mut out),
+            "Lock" => self.ask_companion(
+                token,
+                "Lock",
+                "",
+                vec![],
+                CompanionReply::EmptyOrError,
+                &mut out,
+            ),
             _ => unreachable!("method checked above"),
         }
         out
     }
 
-    fn inhibit(&mut self, token: u64, sender: &str, app: &str, reason: &str, out: &mut Vec<Action>) {
+    fn inhibit(
+        &mut self,
+        token: u64,
+        sender: &str,
+        app: &str,
+        reason: &str,
+        out: &mut Vec<Action>,
+    ) {
         let cookie = self.alloc_cookie();
         let first_of_sender = !self.sender_has_entries(sender);
         // The session manager refuses an inhibition without an application name or without
         // a reason — we substitute what we know for sure: the client's bus name and
         // the application name.
-        let app_id = if app.trim().is_empty() { sender.to_string() } else { app.to_string() };
-        let why = if reason.trim().is_empty() { app_id.clone() } else { reason.to_string() };
+        let app_id = if app.trim().is_empty() {
+            sender.to_string()
+        } else {
+            app.to_string()
+        };
+        let why = if reason.trim().is_empty() {
+            app_id.clone()
+        } else {
+            reason.to_string()
+        };
         self.entries.insert(
             cookie,
             Entry {
@@ -742,7 +815,11 @@ impl Book {
             },
         );
         // Reply to the client right away: it needs a cookie, not the session manager's reply.
-        out.push(Action::Reply { token, signature: "u", values: vec![cookie.to_string()] });
+        out.push(Action::Reply {
+            token,
+            signature: "u",
+            values: vec![cookie.to_string()],
+        });
         if first_of_sender {
             out.push(Action::Watch(sender.to_string()));
         }
@@ -750,7 +827,12 @@ impl Book {
         let (signature, values) = match target.kind {
             UpstreamKind::GnomeSession => (
                 "susu",
-                vec![app_id.clone(), "0".into(), why.clone(), GSM_INHIBIT_IDLE.to_string()],
+                vec![
+                    app_id.clone(),
+                    "0".into(),
+                    why.clone(),
+                    GSM_INHIBIT_IDLE.to_string(),
+                ],
             ),
             UpstreamKind::PowerManagement | UpstreamKind::Companion => {
                 ("ss", vec![app_id.clone(), why.clone()])
@@ -763,7 +845,13 @@ impl Book {
             }
             self.sync_idle_hold(out);
         } else {
-            out.push(self.call(Purpose::Inhibit(cookie), target, "Inhibit", signature, values));
+            out.push(self.call(
+                Purpose::Inhibit(cookie),
+                target,
+                "Inhibit",
+                signature,
+                values,
+            ));
         }
         out.push(Action::Note(format!(
             "inhibition {cookie}: \"{app_id}\" ({why}) from {sender}"
@@ -773,7 +861,11 @@ impl Book {
     fn uninhibit(&mut self, token: u64, cookie: u32, out: &mut Vec<Action>) {
         // The specification defines no error for a foreign/unknown cookie; like
         // Plasma, we reply empty — the client has nothing to do with it.
-        out.push(Action::Reply { token, signature: "", values: vec![] });
+        out.push(Action::Reply {
+            token,
+            signature: "",
+            values: vec![],
+        });
         let Some(entry) = self.entries.remove(&cookie) else {
             out.push(Action::Note(format!("release {cookie}: no such cookie")));
             return;
@@ -783,7 +875,10 @@ impl Book {
         if !self.sender_has_entries(&entry.sender) {
             out.push(Action::Unwatch(entry.sender.clone()));
         }
-        out.push(Action::Note(format!("inhibition {cookie} (\"{}\") released by the client", entry.app)));
+        out.push(Action::Note(format!(
+            "inhibition {cookie} (\"{}\") released by the client",
+            entry.app
+        )));
     }
 
     fn ask_companion(
@@ -796,7 +891,13 @@ impl Book {
         out: &mut Vec<Action>,
     ) {
         match self.plan.companion {
-            Some(c) => out.push(self.call(Purpose::Companion { token, reply }, c, method, signature, values)),
+            Some(c) => out.push(self.call(
+                Purpose::Companion { token, reply },
+                c,
+                method,
+                signature,
+                values,
+            )),
             None => out.push(companion_reply(token, reply, None)),
         }
     }
@@ -813,11 +914,15 @@ impl Book {
                 match (self.entries.get_mut(&cookie), up) {
                     (Some(e), Some(up)) => {
                         e.held = Held::Upstream(up);
-                        out.push(Action::Note(format!("inhibition {cookie} forwarded to the session (cookie {up})")));
+                        out.push(Action::Note(format!(
+                            "inhibition {cookie} forwarded to the session (cookie {up})"
+                        )));
                     }
                     (Some(e), None) => {
                         e.held = Held::Failed;
-                        out.push(Action::Note(format!("the session refused inhibition {cookie}: {value}")));
+                        out.push(Action::Note(format!(
+                            "the session refused inhibition {cookie}: {value}"
+                        )));
                     }
                     // The client released the inhibition (or vanished) while the session
                     // was replying — release it at the session too, otherwise it will hang.
@@ -827,7 +932,9 @@ impl Book {
             }
             Purpose::Release => {
                 if !ok {
-                    out.push(Action::Note(format!("the session did not release the inhibition: {value}")));
+                    out.push(Action::Note(format!(
+                        "the session did not release the inhibition: {value}"
+                    )));
                 }
             }
             Purpose::Companion { token, reply } => {
@@ -847,7 +954,10 @@ impl Book {
         let all = std::mem::take(&mut self.entries);
         for (cookie, e) in all {
             self.release(e.held, &mut out);
-            out.push(Action::Note(format!("inhibition {cookie} (\"{}\") released: the bridge stepped down", e.app)));
+            out.push(Action::Note(format!(
+                "inhibition {cookie} (\"{}\") released: the bridge stepped down",
+                e.app
+            )));
         }
         self.sync_idle_hold(&mut out);
         out
@@ -892,16 +1002,27 @@ fn companion_reply(token: u64, reply: CompanionReply, value: Option<&str>) -> Ac
         CompanionReply::Uint => Action::Reply {
             token,
             signature: "u",
-            values: vec![value.and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).to_string()],
+            values: vec![value
+                .and_then(|v| v.parse::<u32>().ok())
+                .unwrap_or(0)
+                .to_string()],
         },
         CompanionReply::Success => Action::Reply {
             token,
             signature: "b",
             values: vec![value.is_some().to_string()],
         },
-        CompanionReply::Empty => Action::Reply { token, signature: "", values: vec![] },
+        CompanionReply::Empty => Action::Reply {
+            token,
+            signature: "",
+            values: vec![],
+        },
         CompanionReply::EmptyOrError => match value {
-            Some(_) => Action::Reply { token, signature: "", values: vec![] },
+            Some(_) => Action::Reply {
+                token,
+                signature: "",
+                values: vec![],
+            },
             None => Action::ReplyError {
                 token,
                 name: ERROR_NOT_SUPPORTED,
@@ -923,7 +1044,10 @@ mod tests {
     };
 
     fn plan(companion: Option<Upstream>) -> Plan {
-        Plan { upstream: GNOME_SESSION, companion }
+        Plan {
+            upstream: GNOME_SESSION,
+            companion,
+        }
     }
 
     fn s(v: &str) -> String {
@@ -935,7 +1059,12 @@ mod tests {
         actions
             .iter()
             .filter_map(|a| match a {
-                Action::Call { ctx, method, values, .. } => Some((*ctx, *method, values.clone())),
+                Action::Call {
+                    ctx,
+                    method,
+                    values,
+                    ..
+                } => Some((*ctx, *method, values.clone())),
                 _ => None,
             })
             .collect()
@@ -965,12 +1094,24 @@ mod tests {
     fn xfce_forwards_to_power_management() {
         let owners = ["org.freedesktop.PowerManagement", "org.xfce.ScreenSaver"];
         let d = decide(Some("xfce"), None, |n| Some(owners.contains(&n)), || None);
-        let Decision::Start(p) = d else { panic!("{d:?}") };
+        let Decision::Start(p) = d else {
+            panic!("{d:?}")
+        };
         assert_eq!(p.upstream, POWER_MANAGEMENT);
         let mut b = Book::new(p);
-        let a = b.on_message(1, ":1.2", INTERFACE, "Inhibit", "ss", &[s("Firefox"), s("video")]);
+        let a = b.on_message(
+            1,
+            ":1.2",
+            INTERFACE,
+            "Inhibit",
+            "ss",
+            &[s("Firefox"), s("video")],
+        );
         let c = calls(&a);
-        assert_eq!((c[0].1, c[0].2.clone()), ("Inhibit", vec![s("Firefox"), s("video")]));
+        assert_eq!(
+            (c[0].1, c[0].2.clone()),
+            ("Inhibit", vec![s("Firefox"), s("video")])
+        );
         b.on_call_done(c[0].0, true, "17");
         let a = b.on_message(2, ":1.2", INTERFACE, "UnInhibit", "u", &[s("1")]);
         let c = calls(&a);
@@ -983,7 +1124,12 @@ mod tests {
         let d = decide(Some("mate"), None, |n| Some(owners.contains(&n)), || None);
         assert_eq!(d, Decision::Start(plan(Some(MATE_SS))));
         // Live machine 17.10.2026: 1.28.0 — the bridge is needed.
-        let d = decide(Some("mate"), Some("mate-screensaver-command 1.28.0\n"), |n| Some(owners.contains(&n)), || None);
+        let d = decide(
+            Some("mate"),
+            Some("mate-screensaver-command 1.28.0\n"),
+            |n| Some(owners.contains(&n)),
+            || None,
+        );
         assert_eq!(d, Decision::Start(plan(Some(MATE_SS))));
     }
 
@@ -992,8 +1138,16 @@ mod tests {
         // Even if the name is free at this minute (the screensaver is not up yet or
         // is restarting): it takes the name without replacement, so it must not be taken.
         let owners = ["org.gnome.SessionManager", "org.mate.ScreenSaver"];
-        for v in ["mate-screensaver-command 1.28.1", "mate-screensaver-command 1.30.0"] {
-            let d = decide(Some("mate"), Some(v), |n| Some(owners.contains(&n)), || None);
+        for v in [
+            "mate-screensaver-command 1.28.1",
+            "mate-screensaver-command 1.30.0",
+        ] {
+            let d = decide(
+                Some("mate"),
+                Some(v),
+                |n| Some(owners.contains(&n)),
+                || None,
+            );
             assert!(matches!(d, Decision::Skip(_)), "{v}: {d:?}");
         }
         assert_eq!(parse_version("mate-screensaver 1.28"), Some((1, 28, 0)));
@@ -1006,10 +1160,20 @@ mod tests {
     #[test]
     fn stale_cookie_of_previous_bridge_releases_nothing() {
         let mut b = Book::starting_at(plan(None), 70_001);
-        let a = b.on_message(1, ":1.9", INTERFACE, "Inhibit", "ss", &[s("mpv"), s("video")]);
+        let a = b.on_message(
+            1,
+            ":1.9",
+            INTERFACE,
+            "Inhibit",
+            "ss",
+            &[s("mpv"), s("video")],
+        );
         b.on_call_done(calls(&a)[0].0, true, "50");
         let a = b.on_message(2, ":1.7", INTERFACE, "UnInhibit", "u", &[s("1")]);
-        assert!(calls(&a).is_empty(), "someone else's inhibition released: {a:?}");
+        assert!(
+            calls(&a).is_empty(),
+            "someone else's inhibition released: {a:?}"
+        );
         assert_eq!(b.active(), 1);
         // The live bridge starts neither from one nor from zero.
         assert!(live_first_cookie() > 1);
@@ -1025,7 +1189,9 @@ mod tests {
             actions
                 .iter()
                 .filter_map(|a| match a {
-                    Action::Call { method, timeout_ms, .. } => Some((*method, *timeout_ms)),
+                    Action::Call {
+                        method, timeout_ms, ..
+                    } => Some((*method, *timeout_ms)),
                     _ => None,
                 })
                 .collect()
@@ -1055,23 +1221,42 @@ mod tests {
 
     #[test]
     fn taken_name_or_no_bus_or_no_upstream_means_nothing() {
-        assert!(matches!(decide(Some("mate"), None, |_| Some(true), || None), Decision::Skip(_)));
-        assert!(matches!(decide(Some("mate"), None, |_| None, || None), Decision::Skip(_)));
+        assert!(matches!(
+            decide(Some("mate"), None, |_| Some(true), || None),
+            Decision::Skip(_)
+        ));
+        assert!(matches!(
+            decide(Some("mate"), None, |_| None, || None),
+            Decision::Skip(_)
+        ));
         // The name is free, but nothing can hold the screen — we do NOT take the name: otherwise
         // the client would get «inhibited» while the screen blanks.
-        assert!(matches!(decide(Some("sway"), None, |_| Some(false), || None), Decision::Skip(_)));
+        assert!(matches!(
+            decide(Some("sway"), None, |_| Some(false), || None),
+            Decision::Skip(_)
+        ));
     }
 
     #[test]
     fn inhibit_replies_cookie_at_once_and_forwards_idle_flag() {
         let mut b = Book::new(plan(None));
-        let a = b.on_message(7, ":1.42", INTERFACE, "Inhibit", "ss", &[s("Firefox"), s("video-playing")]);
+        let a = b.on_message(
+            7,
+            ":1.42",
+            INTERFACE,
+            "Inhibit",
+            "ss",
+            &[s("Firefox"), s("video-playing")],
+        );
         assert_eq!(reply_values(&a, 7), Some(vec![s("1")]));
         assert!(a.contains(&Action::Watch(s(":1.42"))));
         let c = calls(&a);
         assert_eq!(c.len(), 1);
         assert_eq!(c[0].1, "Inhibit");
-        assert_eq!(c[0].2, vec![s("Firefox"), s("0"), s("video-playing"), s("8")]);
+        assert_eq!(
+            c[0].2,
+            vec![s("Firefox"), s("0"), s("video-playing"), s("8")]
+        );
         assert_eq!(b.active(), 1);
     }
 
@@ -1096,7 +1281,10 @@ mod tests {
         let a = b.on_message(1, ":1.5", INTERFACE, "Inhibit", "ss", &[s("vlc"), s("x")]);
         let ctx = calls(&a)[0].0;
         let a = b.on_message(2, ":1.5", INTERFACE, "UnInhibit", "u", &[s("1")]);
-        assert!(calls(&a).is_empty(), "nothing to release at the session yet");
+        assert!(
+            calls(&a).is_empty(),
+            "nothing to release at the session yet"
+        );
         // The session replied after the release — its cookie must be returned.
         let a = b.on_call_done(ctx, true, "99");
         let c = calls(&a);
@@ -1137,7 +1325,11 @@ mod tests {
     fn rejected_by_session_is_kept_but_not_released() {
         let mut b = Book::new(plan(None));
         let a = b.on_message(1, ":1.3", INTERFACE, "Inhibit", "ss", &[s("a"), s("r")]);
-        b.on_call_done(calls(&a)[0].0, false, "org.gnome.SessionManager.GeneralError no");
+        b.on_call_done(
+            calls(&a)[0].0,
+            false,
+            "org.gnome.SessionManager.GeneralError no",
+        );
         let a = b.on_message(2, ":1.3", INTERFACE, "UnInhibit", "u", &[s("1")]);
         assert!(calls(&a).is_empty());
     }
@@ -1166,17 +1358,33 @@ mod tests {
         assert!(matches!(&a[0], Action::ReplyError { name, .. } if *name == ERROR_UNKNOWN_METHOD));
         let a = b.on_message(2, ":1.1", INTERFACE, "Inhibit", "s", &[s("a")]);
         assert!(matches!(&a[0], Action::ReplyError { name, .. } if *name == ERROR_INVALID_ARGS));
-        let a = b.on_message(3, ":1.1", "org.freedesktop.DBus.Properties", "Get", "ss", &[s("a"), s("b")]);
+        let a = b.on_message(
+            3,
+            ":1.1",
+            "org.freedesktop.DBus.Properties",
+            "Get",
+            "ss",
+            &[s("a"), s("b")],
+        );
         assert!(matches!(&a[0], Action::ReplyError { .. }));
     }
 
     #[test]
     fn without_companion_answers_are_honest_defaults() {
         let mut b = Book::new(plan(None));
-        assert_eq!(reply_values(&b.on_message(1, ":1.1", "", "GetActive", "", &[]), 1), Some(vec![s("false")]));
-        assert_eq!(reply_values(&b.on_message(2, ":1.1", "", "GetActiveTime", "", &[]), 2), Some(vec![s("0")]));
         assert_eq!(
-            reply_values(&b.on_message(3, ":1.1", "", "SetActive", "b", &[s("true")]), 3),
+            reply_values(&b.on_message(1, ":1.1", "", "GetActive", "", &[]), 1),
+            Some(vec![s("false")])
+        );
+        assert_eq!(
+            reply_values(&b.on_message(2, ":1.1", "", "GetActiveTime", "", &[]), 2),
+            Some(vec![s("0")])
+        );
+        assert_eq!(
+            reply_values(
+                &b.on_message(3, ":1.1", "", "SetActive", "b", &[s("true")]),
+                3
+            ),
             Some(vec![s("false")])
         );
         let a = b.on_message(4, ":1.1", "", "Lock", "", &[]);
@@ -1188,20 +1396,32 @@ mod tests {
         let mut b = Book::new(plan(Some(MATE_SS)));
         let a = b.on_message(1, ":1.1", "", "GetActive", "", &[]);
         let ctx = calls(&a)[0].0;
-        assert_eq!(reply_values(&b.on_call_done(ctx, true, "true"), 1), Some(vec![s("true")]));
+        assert_eq!(
+            reply_values(&b.on_call_done(ctx, true, "true"), 1),
+            Some(vec![s("true")])
+        );
         let a = b.on_message(2, ":1.1", "", "SetActive", "b", &[s("true")]);
         let c = calls(&a);
         assert_eq!(c[0].2, vec![s("true")]);
         // mate-screensaver's SetActive returns nothing: success is `true`.
-        assert_eq!(reply_values(&b.on_call_done(c[0].0, true, ""), 2), Some(vec![s("true")]));
+        assert_eq!(
+            reply_values(&b.on_call_done(c[0].0, true, ""), 2),
+            Some(vec![s("true")])
+        );
         let a = b.on_message(3, ":1.1", "", "GetActiveTime", "", &[]);
-        assert_eq!(reply_values(&b.on_call_done(calls(&a)[0].0, false, "err"), 3), Some(vec![s("0")]));
+        assert_eq!(
+            reply_values(&b.on_call_done(calls(&a)[0].0, false, "err"), 3),
+            Some(vec![s("0")])
+        );
     }
 
     fn wl(compositor: &str) -> Option<WaylandFacts> {
         Some(WaylandFacts {
             compositor: compositor.into(),
-            globals: WAYLAND_GLOBALS_NEEDED.iter().map(|g| g.to_string()).collect(),
+            globals: WAYLAND_GLOBALS_NEEDED
+                .iter()
+                .map(|g| g.to_string())
+                .collect(),
         })
     }
 
@@ -1209,14 +1429,34 @@ mod tests {
     /// — the bridge holds the screen with a Wayland inhibition.
     #[test]
     fn wayland_without_bus_target_holds_idle_inhibit() {
-        let wayland_plan = Decision::Start(Plan { upstream: WAYLAND_IDLE, companion: None });
-        for (de, comp) in [("sway", "sway"), ("budgie", "labwc"), ("lxqt", "labwc"), ("hyprland", "Hyprland")] {
-            assert_eq!(decide(Some(de), None, |_| Some(false), || wl(comp)), wayland_plan, "{de}/{comp}");
+        let wayland_plan = Decision::Start(Plan {
+            upstream: WAYLAND_IDLE,
+            companion: None,
+        });
+        for (de, comp) in [
+            ("sway", "sway"),
+            ("budgie", "labwc"),
+            ("lxqt", "labwc"),
+            ("hyprland", "Hyprland"),
+        ] {
+            assert_eq!(
+                decide(Some(de), None, |_| Some(false), || wl(comp)),
+                wayland_plan,
+                "{de}/{comp}"
+            );
         }
         // Budgie: budgie-session holds org.gnome.SessionManager, but swayidle
         // does not look at it — still Wayland.
         let owners = ["org.gnome.SessionManager"];
-        assert_eq!(decide(Some("budgie"), None, |n| Some(owners.contains(&n)), || wl("labwc")), wayland_plan);
+        assert_eq!(
+            decide(
+                Some("budgie"),
+                None,
+                |n| Some(owners.contains(&n)),
+                || wl("labwc")
+            ),
+            wayland_plan
+        );
     }
 
     /// A compositor whose honoring is unverified, or the needed globals are missing, or
@@ -1229,11 +1469,19 @@ mod tests {
             assert!(matches!(d, Decision::Skip(_)), "{comp}: {d:?}");
         }
         let partial = || {
-            Some(WaylandFacts { compositor: "sway".into(), globals: vec!["wl_compositor".into(), "wl_shm".into()] })
+            Some(WaylandFacts {
+                compositor: "sway".into(),
+                globals: vec!["wl_compositor".into(), "wl_shm".into()],
+            })
         };
-        let Decision::Skip(why) = decide(Some("sway"), None, |_| Some(false), partial) else { panic!() };
+        let Decision::Skip(why) = decide(Some("sway"), None, |_| Some(false), partial) else {
+            panic!()
+        };
         assert!(why.contains("zwp_idle_inhibit_manager_v1"), "{why}");
-        assert!(matches!(decide(Some("budgie"), None, |_| Some(false), || None), Decision::Skip(_)));
+        assert!(matches!(
+            decide(Some("budgie"), None, |_| Some(false), || None),
+            Decision::Skip(_)
+        ));
     }
 
     /// There is something to forward to on the bus (XFCE on Wayland) — the bus takes priority,
@@ -1241,16 +1489,36 @@ mod tests {
     #[test]
     fn bus_upstream_wins_over_wayland() {
         let owners = ["org.freedesktop.PowerManagement"];
-        let d = decide(Some("xfce"), None, |n| Some(owners.contains(&n)), || panic!("Wayland was asked"));
-        assert!(matches!(d, Decision::Start(Plan { upstream: POWER_MANAGEMENT, .. })), "{d:?}");
+        let d = decide(
+            Some("xfce"),
+            None,
+            |n| Some(owners.contains(&n)),
+            || panic!("Wayland was asked"),
+        );
+        assert!(
+            matches!(
+                d,
+                Decision::Start(Plan {
+                    upstream: POWER_MANAGEMENT,
+                    ..
+                })
+            ),
+            "{d:?}"
+        );
     }
 
     /// niri holds the name itself; a taken name and an environment owner — we do not ask
     /// Wayland at all.
     #[test]
     fn own_provider_or_taken_name_never_asks_wayland() {
-        assert!(matches!(decide(Some("niri"), None, |_| Some(false), || panic!()), Decision::Skip(_)));
-        assert!(matches!(decide(Some("sway"), None, |_| Some(true), || panic!()), Decision::Skip(_)));
+        assert!(matches!(
+            decide(Some("niri"), None, |_| Some(false), || panic!()),
+            Decision::Skip(_)
+        ));
+        assert!(matches!(
+            decide(Some("sway"), None, |_| Some(true), || panic!()),
+            Decision::Skip(_)
+        ));
     }
 
     fn holds(actions: &[Action]) -> Vec<bool> {
@@ -1267,13 +1535,33 @@ mod tests {
     /// with the last, not a single call to the bus.
     #[test]
     fn wayland_hold_follows_first_and_last_inhibitor() {
-        let mut b = Book::new(Plan { upstream: WAYLAND_IDLE, companion: None });
-        let a = b.on_message(1, ":1.20", INTERFACE, "Inhibit", "ss", &[s("firefox"), s("video")]);
+        let mut b = Book::new(Plan {
+            upstream: WAYLAND_IDLE,
+            companion: None,
+        });
+        let a = b.on_message(
+            1,
+            ":1.20",
+            INTERFACE,
+            "Inhibit",
+            "ss",
+            &[s("firefox"), s("video")],
+        );
         assert_eq!(reply_values(&a, 1), Some(vec![s("1")]));
         assert_eq!(holds(&a), [true]);
         assert!(calls(&a).is_empty(), "{a:?}");
-        let a = b.on_message(2, ":1.21", INTERFACE, "Inhibit", "ss", &[s("steam"), s("game")]);
-        assert!(holds(&a).is_empty(), "the second inhibition keeps the same inhibitor");
+        let a = b.on_message(
+            2,
+            ":1.21",
+            INTERFACE,
+            "Inhibit",
+            "ss",
+            &[s("steam"), s("game")],
+        );
+        assert!(
+            holds(&a).is_empty(),
+            "the second inhibition keeps the same inhibitor"
+        );
         let a = b.on_message(3, ":1.20", INTERFACE, "UnInhibit", "u", &[s("1")]);
         assert!(holds(&a).is_empty() && calls(&a).is_empty(), "{a:?}");
         // The last holder left the bus — release.
@@ -1281,7 +1569,14 @@ mod tests {
         assert_eq!(holds(&a), [false]);
         assert_eq!(b.active(), 0);
         // And again from scratch.
-        let a = b.on_message(4, ":1.22", INTERFACE, "Inhibit", "ss", &[s("mpv"), s("play")]);
+        let a = b.on_message(
+            4,
+            ":1.22",
+            INTERFACE,
+            "Inhibit",
+            "ss",
+            &[s("mpv"), s("play")],
+        );
         assert_eq!(holds(&a), [true]);
         let a = b.on_message(5, ":1.22", INTERFACE, "UnInhibit", "u", &[s("3")]);
         assert_eq!(holds(&a), [false]);
@@ -1290,7 +1585,10 @@ mod tests {
     /// The name was taken — the Wayland inhibition is released together with all inhibitions.
     #[test]
     fn wayland_hold_released_when_bridge_steps_down() {
-        let mut b = Book::new(Plan { upstream: WAYLAND_IDLE, companion: None });
+        let mut b = Book::new(Plan {
+            upstream: WAYLAND_IDLE,
+            companion: None,
+        });
         b.on_message(1, ":1.30", INTERFACE, "Inhibit", "ss", &[s("a"), s("r")]);
         let a = b.release_all();
         assert_eq!(holds(&a), [false]);
@@ -1308,11 +1606,25 @@ mod tests {
 
     #[test]
     fn introspection_declares_only_implemented_methods() {
-        for m in ["Inhibit", "UnInhibit", "GetActive", "SetActive", "GetActiveTime", "SimulateUserActivity", "Lock"] {
-            assert!(INTROSPECTION_XML.contains(&format!("<method name=\"{m}\">")), "{m}");
+        for m in [
+            "Inhibit",
+            "UnInhibit",
+            "GetActive",
+            "SetActive",
+            "GetActiveTime",
+            "SimulateUserActivity",
+            "Lock",
+        ] {
+            assert!(
+                INTROSPECTION_XML.contains(&format!("<method name=\"{m}\">")),
+                "{m}"
+            );
         }
         for m in ["Throttle", "GetSessionIdleTime", "ActiveChanged"] {
-            assert!(!INTROSPECTION_XML.contains(m), "{m} declared but not implemented");
+            assert!(
+                !INTROSPECTION_XML.contains(m),
+                "{m} declared but not implemented"
+            );
         }
     }
 }

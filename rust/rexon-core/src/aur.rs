@@ -138,7 +138,9 @@ impl AurPackage {
 /// A font package name by the Arch convention: `ttf-*`, `otf-*`, `woff2-*`.
 pub fn is_font_package_name(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
-    ["ttf-", "otf-", "woff-", "woff2-"].iter().any(|p| n.starts_with(p))
+    ["ttf-", "otf-", "woff-", "woff2-"]
+        .iter()
+        .any(|p| n.starts_with(p))
 }
 
 /// The marker "the tile picture is a font sample from Google Fonts"
@@ -174,14 +176,19 @@ pub fn google_font_family(name: &str) -> Option<String> {
     }
     let title = |w: &str| {
         let mut c = w.chars();
-        c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default()
+        c.next()
+            .map(|f| f.to_uppercase().chain(c).collect::<String>())
+            .unwrap_or_default()
     };
     Some(words.into_iter().map(title).collect::<Vec<_>>().join(" "))
 }
 
 /// Address of the family CSS request at Google Fonts (`css2?family=Fira+Sans`).
 pub fn google_font_css_url(family: &str) -> String {
-    format!("https://fonts.googleapis.com/css2?family={}", quote_plus(family))
+    format!(
+        "https://fonts.googleapis.com/css2?family={}",
+        quote_plus(family)
+    )
 }
 
 /// The first font file address from the Google Fonts CSS response
@@ -199,7 +206,9 @@ pub fn parse_google_font_css(css: &str) -> Option<String> {
 /// answer.
 pub fn resolve_google_font(net: &mut dyn NetIo, marker: &str) -> Option<String> {
     let family = marker.strip_prefix(GOOGLE_FONT_SCHEME)?;
-    let body = net.get(&google_font_css_url(family), USER_AGENT, TIMEOUT_SECS).ok()?;
+    let body = net
+        .get(&google_font_css_url(family), USER_AGENT, TIMEOUT_SECS)
+        .ok()?;
     parse_google_font_css(&String::from_utf8_lossy(&body))
 }
 
@@ -301,7 +310,10 @@ pub fn curated_category(name: &str) -> Option<&'static str> {
         | "candy-icons-git" => "icons",
         "aerothemeplasma-sounds-git" => "sounds",
         "bibata-cursor-theme" => "cursor",
-        "dracula-gtk-theme" | "nordic-theme" | "vimix-gtk-themes" | "catppuccin-gtk-theme-mocha" => "gtk",
+        "dracula-gtk-theme"
+        | "nordic-theme"
+        | "vimix-gtk-themes"
+        | "catppuccin-gtk-theme-mocha" => "gtk",
         _ => return None,
     })
 }
@@ -325,15 +337,20 @@ pub fn pin_curated(key: &str, curated: &[AurPackage], list: Vec<AurPackage>) -> 
         if curated_category(name) != Some(key) {
             continue;
         }
-        let found = list.iter().find(|p| p.name == *name).or_else(|| curated.iter().find(|p| p.name == *name));
+        let found = list
+            .iter()
+            .find(|p| p.name == *name)
+            .or_else(|| curated.iter().find(|p| p.name == *name));
         if let Some(p) = found {
             let mut p = p.clone();
             p.category = key.to_string();
             pinned.push(p);
         }
     }
-    let rest: Vec<AurPackage> =
-        list.into_iter().filter(|p| !pinned.iter().any(|q| q.name == p.name)).collect();
+    let rest: Vec<AurPackage> = list
+        .into_iter()
+        .filter(|p| !pinned.iter().any(|q| q.name == p.name))
+        .collect();
     pinned.extend(rest);
     pinned
 }
@@ -353,7 +370,11 @@ pub fn fetch_category_with_curated<IO: NetIo + ?Sized>(
     if key == "popular" || key == "new" || !has_curated(key) {
         return Ok(list);
     }
-    let names: Vec<&str> = CURATED.iter().copied().filter(|n| curated_category(n) == Some(key)).collect();
+    let names: Vec<&str> = CURATED
+        .iter()
+        .copied()
+        .filter(|n| curated_category(n) == Some(key))
+        .collect();
     match rpc_call(io, &info_url(&names)) {
         Ok(data) => Ok(pin_curated(key, &parse_results(&data), list)),
         Err(_) => Ok(list),
@@ -413,7 +434,10 @@ pub fn native_shelf_order(data: &Value, key: &str) -> Vec<AurPackage> {
 /// Put the whole themes of the desktop `native` in front of the section
 /// results `rest` (a package found in both stays once, in front).
 pub fn native_first(native: Vec<AurPackage>, rest: Vec<AurPackage>) -> Vec<AurPackage> {
-    let rest: Vec<AurPackage> = rest.into_iter().filter(|p| !native.iter().any(|n| n.name == p.name)).collect();
+    let rest: Vec<AurPackage> = rest
+        .into_iter()
+        .filter(|p| !native.iter().any(|n| n.name == p.name))
+        .collect();
     native.into_iter().chain(rest).collect()
 }
 
@@ -421,7 +445,10 @@ pub fn native_first(native: Vec<AurPackage>, rest: Vec<AurPackage>) -> Vec<AurPa
 /// description), as the AUR search does.
 pub fn matches_query(p: &AurPackage, query: &str) -> bool {
     let hay = format!("{} {}", p.name, p.description).to_lowercase();
-    query.to_lowercase().split_whitespace().all(|w| hay.contains(w))
+    query
+        .to_lowercase()
+        .split_whitespace()
+        .all(|w| hay.contains(w))
 }
 
 /// The AUR shelf of section `key` on desktop `de` without a search query:
@@ -434,7 +461,9 @@ pub fn fetch_category_for_de<IO: NetIo + ?Sized>(
     key: &str,
     de: &str,
 ) -> Result<Vec<AurPackage>, AurError> {
-    let Some(names) = native_shelf(key, de) else { return fetch_category_with_curated(io, key) };
+    let Some(names) = native_shelf(key, de) else {
+        return fetch_category_with_curated(io, key);
+    };
     let native = native_shelf_order(&rpc_call(io, &info_url(names))?, key);
     let rest = fetch_category_with_curated(io, key).unwrap_or_default();
     Ok(native_first(native, rest))
@@ -448,7 +477,9 @@ pub fn search_in_category_for_de<IO: NetIo + ?Sized>(
     key: &str,
     de: &str,
 ) -> Result<Vec<AurPackage>, AurError> {
-    let Some(names) = native_shelf(key, de) else { return search_in_category(io, query, key) };
+    let Some(names) = native_shelf(key, de) else {
+        return search_in_category(io, query, key);
+    };
     let native: Vec<AurPackage> = native_shelf_order(&rpc_call(io, &info_url(names))?, key)
         .into_iter()
         .filter(|p| matches_query(p, query))
@@ -474,7 +505,11 @@ pub fn category_queries(key: &str) -> &'static [(&'static str, &'static str)] {
         "colors" => &[("colorscheme", "name"), ("color-scheme", "name")],
         "aurorae" => &[("aurorae", "name")],
         "icons" => &[("icon-theme", "name"), ("icons", "name")],
-        "cursor" => &[("cursor-theme", "name"), ("cursors", "name"), ("xcursor", "name")],
+        "cursor" => &[
+            ("cursor-theme", "name"),
+            ("cursors", "name"),
+            ("xcursor", "name"),
+        ],
         "kvantum" => &[("kvantum", "name")],
         // "Application style": Kvantum themes and ready Qt styles. Styles have
         // no naming convention of their own (AUR snapshot 17.10.2026: `darkly`,
@@ -504,9 +539,10 @@ pub fn category_queries(key: &str) -> &'static [(&'static str, &'static str)] {
             ("gtk theme", "name-desc"),
         ],
         "wallpapers" => &[("wallpaper", "name")],
-        "wallpaper_plugins" => {
-            &[("plasma6-wallpapers", "name"), ("plasma wallpaper plugin", "name-desc")]
-        }
+        "wallpaper_plugins" => &[
+            ("plasma6-wallpapers", "name"),
+            ("plasma wallpaper plugin", "name-desc"),
+        ],
         "fonts" => &[("ttf-", "name"), ("otf-", "name")],
         // Not every package has a "*-sound-theme" name: sets like
         // `aerothemeplasma-sounds-git` and `xde-sounds` are named differently,
@@ -576,36 +612,111 @@ pub const NOT_THEMES: &[&str] = &[
 /// Prefixes of library packages and editor add-ons: such a package is
 /// never a desktop appearance theme, whatever category it surfaces in.
 const NOT_THEME_PREFIXES: &[&str] = &[
-    "vim-", "neovim-", "nvim-", "emacs-", "python-", "python2-", "perl-",
-    "ruby-", "nodejs-", "lua-", "haskell-", "rust-", "go-", "lib32-",
-    "pidgin-", "geany-", "freeswitch-", "svxlink-",
+    "vim-",
+    "neovim-",
+    "nvim-",
+    "emacs-",
+    "python-",
+    "python2-",
+    "perl-",
+    "ruby-",
+    "nodejs-",
+    "lua-",
+    "haskell-",
+    "rust-",
+    "go-",
+    "lib32-",
+    "pidgin-",
+    "geany-",
+    "freeswitch-",
+    "svxlink-",
     // Snapshot 04.10.2026: GNOME Shell extensions ("desktop icons", "Bing
     // wallpaper"), Android library builds and Themix theme builder add-ons
     // surfaced in "Icons", "Cursors" and "Wallpapers".
-    "gnome-shell-extension-", "android-", "themix-",
+    "gnome-shell-extension-",
+    "android-",
+    "themix-",
 ];
 
 /// Name words that make a package a program rather than a set (for wallpapers and sounds).
 const TOOL_NAME_TOKENS: &[&str] = &[
-    "cli", "gui", "engine", "wallpaperengine", "switch", "changer", "setter",
-    "picker", "manager", "editor", "generator", "plugin", "player", "daemon",
-    "lv2", "vst", "vst3", "bin-gui", "viewer", "fetcher", "downloader", "splitter",
-    "bing", "importer",
+    "cli",
+    "gui",
+    "engine",
+    "wallpaperengine",
+    "switch",
+    "changer",
+    "setter",
+    "picker",
+    "manager",
+    "editor",
+    "generator",
+    "plugin",
+    "player",
+    "daemon",
+    "lv2",
+    "vst",
+    "vst3",
+    "bin-gui",
+    "viewer",
+    "fetcher",
+    "downloader",
+    "splitter",
+    "bing",
+    "importer",
 ];
 
 /// Description words that make a package a program rather than a set.
 const TOOL_DESC_WORDS: &[&str] = &[
-    "setter", "setting utility", "wallpaper manager", "utility", "utilities", "a script",
-    "bash script", "simple script", "gui for", "renderer", "runtime",
-    "integration", "plugin", "daemon", "tool", "application", "client",
-    "implementation of", "a program", "manage ", "fetches", "player",
-    "editor", "engine", "voice recordings", "language pack", "effects app",
+    "setter",
+    "setting utility",
+    "wallpaper manager",
+    "utility",
+    "utilities",
+    "a script",
+    "bash script",
+    "simple script",
+    "gui for",
+    "renderer",
+    "runtime",
+    "integration",
+    "plugin",
+    "daemon",
+    "tool",
+    "application",
+    "client",
+    "implementation of",
+    "a program",
+    "manage ",
+    "fetches",
+    "player",
+    "editor",
+    "engine",
+    "voice recordings",
+    "language pack",
+    "effects app",
     // Wallpaper changing and downloading programs (snapshot 04.10.2026).
-    "chooser", "change your", "changes your", "changes the desktop",
-    "change wallpaper", "downloader", "download of", "fetch", "creator",
-    "maker", "split and span", "show up in", "powered by", "wallpaper helper",
-    "photo of the day", "use images", "as wallpaper", "live wallpaper",
-    "animated", "automatically set", "beautify",
+    "chooser",
+    "change your",
+    "changes your",
+    "changes the desktop",
+    "change wallpaper",
+    "downloader",
+    "download of",
+    "fetch",
+    "creator",
+    "maker",
+    "split and span",
+    "show up in",
+    "powered by",
+    "wallpaper helper",
+    "photo of the day",
+    "use images",
+    "as wallpaper",
+    "live wallpaper",
+    "animated",
+    "automatically set",
+    "beautify",
 ];
 
 /// Description words that make a package from the GTK section a program
@@ -614,8 +725,16 @@ const TOOL_DESC_WORDS: &[&str] = &[
 /// here: "engine" appears in the description of real themes ("theme for
 /// Clearlooks GTK+ engine").
 const GTK_TOOL_DESC_WORDS: &[&str] = &[
-    "chooser", "switcher", "theme manager", "gui for", "a gui ", "plugin",
-    "syncs ", "a tool", "utility", "extension",
+    "chooser",
+    "switcher",
+    "theme manager",
+    "gui for",
+    "a gui ",
+    "plugin",
+    "syncs ",
+    "a tool",
+    "utility",
+    "extension",
 ];
 
 /// Name parts split by `-`/`_`, in lower case.
@@ -635,8 +754,7 @@ fn name_tokens(name: &str) -> Vec<String> {
 pub fn is_relevant(key: &str, pkg: &AurPackage) -> bool {
     let name = pkg.name.to_lowercase();
     let desc = pkg.description.to_lowercase();
-    if NOT_THEMES.contains(&name.as_str())
-        || NOT_THEME_PREFIXES.iter().any(|p| name.starts_with(p))
+    if NOT_THEMES.contains(&name.as_str()) || NOT_THEME_PREFIXES.iter().any(|p| name.starts_with(p))
     {
         return false;
     }
@@ -650,12 +768,17 @@ pub fn is_relevant(key: &str, pkg: &AurPackage) -> bool {
             // AeroThemePlasma icons and sounds have their own sections ("Icons",
             // "Sounds"): in "Global themes" the icons card would promise a
             // global theme the package does not contain.
-            let family = name.starts_with("aerothemeplasma") || name.starts_with("vistathemeplasma");
+            let family =
+                name.starts_with("aerothemeplasma") || name.starts_with("vistathemeplasma");
             if family {
                 return !(has_token("icons") || has_token("sounds"));
             }
-            const NAME_MARKS: &[&str] =
-                &["look-and-feel", "lookandfeel", "global-theme", "plasma-theme"];
+            const NAME_MARKS: &[&str] = &[
+                "look-and-feel",
+                "lookandfeel",
+                "global-theme",
+                "plasma-theme",
+            ];
             if NAME_MARKS.iter().any(|m| name.contains(m)) {
                 return true;
             }
@@ -677,25 +800,29 @@ pub fn is_relevant(key: &str, pkg: &AurPackage) -> bool {
         // The catalog's colour schemes are KDE schemes (`.colors`); vim, Konsole,
         // terminal and TTY schemes have nothing to do with desktop appearance.
         "colors" => plasma_ish && !desc.contains("konsole"),
-        "aurorae" => {
-            name.contains("aurorae-theme") || desc.contains("aurorae theme") || plasma_ish
-        }
+        "aurorae" => name.contains("aurorae-theme") || desc.contains("aurorae theme") || plasma_ish,
         // "icons" as a substring catches akonadiconsole and icon fonts.
         "icons" => {
-            let font = ["ttf-", "otf-", "woff-", "woff2-"].iter().any(|p| name.starts_with(p));
+            let font = ["ttf-", "otf-", "woff-", "woff2-"]
+                .iter()
+                .any(|p| name.starts_with(p));
             let named = has_token("icons") || has_token("icon") || name.contains("icon-theme");
             let described = desc.contains("icon theme") || desc.contains("icons theme");
             // File manager add-ons, stencils, icons in the terminal.
             const ADDON_WORDS: &[&str] = &[
-                "extension that", "nautilus extension", "caja extension", "stencil",
-                "in terminal", "file manager", "emoticons", "browser addon",
+                "extension that",
+                "nautilus extension",
+                "caja extension",
+                "stencil",
+                "in terminal",
+                "file manager",
+                "emoticons",
+                "browser addon",
             ];
             let addon = ADDON_WORDS.iter().any(|w| desc.contains(w));
             !font && !tool_name && !addon && (named || described)
         }
-        "cursor" => {
-            !name.contains("multiple-cursors") && !desc.contains("selection") && !tool_name
-        }
+        "cursor" => !name.contains("multiple-cursors") && !desc.contains("selection") && !tool_name,
         // Wallpapers are sets of pictures; background programs and Plasma
         // plugins live in "Wallpaper plugins" or not in the catalog at all.
         "wallpapers" => {
@@ -721,12 +848,16 @@ pub fn is_relevant(key: &str, pkg: &AurPackage) -> bool {
         // styles, a tint2rc file, theme switchers and configurators, engines.
         "gtk" => {
             let gtk_tool = GTK_TOOL_DESC_WORDS.iter().any(|w| desc.contains(w))
-                || tokens.iter().any(|t| t.starts_with("switch") || t == "config" || t == "bridge");
+                || tokens
+                    .iter()
+                    .any(|t| t.starts_with("switch") || t == "config" || t == "bridge");
             if tool_name || gtk_tool || name.starts_with("lib") {
                 return false;
             }
-            const OTHER_PARTS: &[&str] =
-                &["icon", "icons", "cursor", "cursors", "folders", "aurorae", "xfwm4", "fluxbox", "tint2rc"];
+            const OTHER_PARTS: &[&str] = &[
+                "icon", "icons", "cursor", "cursors", "folders", "aurorae", "xfwm4", "fluxbox",
+                "tint2rc",
+            ];
             if OTHER_PARTS.iter().any(|t| has_token(t)) || desc.contains("fluxbox") {
                 return false;
             }
@@ -735,8 +866,10 @@ pub fn is_relevant(key: &str, pkg: &AurPackage) -> bool {
             if has_token("plasma") && !name.contains("gtk") {
                 return false;
             }
-            const GTK_DESKTOPS: &[&str] =
-                &["gtk", "gnome", "xfce", "mate", "cinnamon", "budgie", "metacity", "openbox", "unity"];
+            const GTK_DESKTOPS: &[&str] = &[
+                "gtk", "gnome", "xfce", "mate", "cinnamon", "budgie", "metacity", "openbox",
+                "unity",
+            ];
             // `*-themes` without "gtk" in the name and description are classic
             // sets found by the query on the Murrine dependency
             // (`ubuntu-themes`, `numix-frost-themes`).
@@ -1204,12 +1337,14 @@ impl std::fmt::Display for AurError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             AurError::Net(e) => write!(f, "{e}"),
-            AurError::NotJson(detail) => {
-                f.write_str(&crate::i18n::trf("AUR RPC returned something other than JSON: %1", &[detail]))
-            }
-            AurError::NotObject(ty) => {
-                f.write_str(&crate::i18n::trf("AUR RPC returned a %1 instead of an object", &[ty]))
-            }
+            AurError::NotJson(detail) => f.write_str(&crate::i18n::trf(
+                "AUR RPC returned something other than JSON: %1",
+                &[detail],
+            )),
+            AurError::NotObject(ty) => f.write_str(&crate::i18n::trf(
+                "AUR RPC returned a %1 instead of an object",
+                &[ty],
+            )),
             AurError::Rpc(msg) => write!(f, "{msg}"),
         }
     }
@@ -1294,8 +1429,7 @@ pub fn http_json<IO: NetIo + ?Sized>(io: &mut IO, url: &str) -> Result<Value, Au
     })
     .map_err(AurError::Net)?;
     let text = String::from_utf8_lossy(&raw);
-    let data: Value =
-        serde_json::from_str(&text).map_err(|e| AurError::NotJson(e.to_string()))?;
+    let data: Value = serde_json::from_str(&text).map_err(|e| AurError::NotJson(e.to_string()))?;
     if data.is_object() {
         Ok(data)
     } else {
@@ -1505,7 +1639,10 @@ pub fn parse_info(data: &Value, name: &str) -> Option<AurInfo> {
 }
 
 /// The passport of one package via an `info` request. `Ok(None)` means the AUR does not know it.
-pub fn fetch_info<IO: NetIo + ?Sized>(io: &mut IO, name: &str) -> Result<Option<AurInfo>, AurError> {
+pub fn fetch_info<IO: NetIo + ?Sized>(
+    io: &mut IO,
+    name: &str,
+) -> Result<Option<AurInfo>, AurError> {
     let data = rpc_call(io, &info_url(&[name]))?;
     Ok(parse_info(&data, name))
 }
@@ -1622,7 +1759,10 @@ fn parse_comaintainers(html: &str) -> Vec<String> {
     let Some(open) = text.find('(') else {
         return Vec::new();
     };
-    let close = text[open..].find(')').map(|c| open + c).unwrap_or(text.len());
+    let close = text[open..]
+        .find(')')
+        .map(|c| open + c)
+        .unwrap_or(text.len());
     text[open + 1..close]
         .split(',')
         .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
@@ -1642,7 +1782,9 @@ fn parse_comments(section: &str, pinned: bool) -> Vec<AurComment> {
     let mut rest = section;
     while let Some(pos) = rest.find(HEAD) {
         let after = &rest[pos..];
-        let Some(head_end) = after.find("</h4>") else { break };
+        let Some(head_end) = after.find("</h4>") else {
+            break;
+        };
         let head = &after[..head_end];
         let body_from = &after[head_end..];
         // The body is the first `article-content` block after the header.
@@ -1660,8 +1802,12 @@ fn parse_comments(section: &str, pinned: bool) -> Vec<AurComment> {
         // ("edited on …") does not belong to the date. `head` starts inside the
         // opening `<h4 …>` tag; its tail up to `>` is cut off.
         let head_body = head.split_once('>').map(|(_, b)| b).unwrap_or(head);
-        let head_text =
-            strip_tags(head_body.split("<span class=\"edited\">").next().unwrap_or(head_body));
+        let head_text = strip_tags(
+            head_body
+                .split("<span class=\"edited\">")
+                .next()
+                .unwrap_or(head_body),
+        );
         let author = head_text
             .split(" commented on ")
             .next()
@@ -1672,7 +1818,12 @@ fn parse_comments(section: &str, pinned: bool) -> Vec<AurComment> {
         let date = between(head, "class=\"date\">", "</a>")
             .map(|d| strip_tags(d).trim().to_string())
             .unwrap_or_default();
-        out.push(AurComment { author, date, text, pinned });
+        out.push(AurComment {
+            author,
+            date,
+            text,
+            pinned,
+        });
         rest = &after[head_end..];
     }
     out
@@ -1685,7 +1836,9 @@ fn div_inner(s: &str) -> &str {
     let mut i = 0;
     let lower = s.to_ascii_lowercase();
     while i < s.len() {
-        let Some(rel) = lower[i..].find("<") else { break };
+        let Some(rel) = lower[i..].find("<") else {
+            break;
+        };
         let at = i + rel;
         if lower[at..].starts_with("</div") {
             depth -= 1;
@@ -1863,12 +2016,19 @@ pub fn parse_og_image(html: &str, page_url: &str) -> Option<String> {
     let mut from = 0;
     while let Some(rel) = lower[from..].find("<meta") {
         let start = from + rel;
-        let end = lower[start..].find('>').map(|e| start + e).unwrap_or(lower.len());
+        let end = lower[start..]
+            .find('>')
+            .map(|e| start + e)
+            .unwrap_or(lower.len());
         let tag = &html[start..end];
         let tag_l = &lower[start..end];
-        let is_og = ["property=\"og:image\"", "property='og:image'", "name=\"og:image\""]
-            .iter()
-            .any(|m| tag_l.contains(m));
+        let is_og = [
+            "property=\"og:image\"",
+            "property='og:image'",
+            "name=\"og:image\"",
+        ]
+        .iter()
+        .any(|m| tag_l.contains(m));
         if is_og {
             if let Some(v) = attr_value(tag, tag_l, "content") {
                 let v = crate::translator::html_unescape(v.trim());
@@ -1935,9 +2095,25 @@ pub const README_PREVIEW_SCHEME: &str = "github-readme:";
 
 /// Badges and other small stuff that is not a picture of the project.
 const BADGE_MARKERS: &[&str] = &[
-    "shields.io", "badge", "badgen", "/workflows/", "travis-ci", "circleci", "codecov",
-    "ko-fi.com/img", "buymeacoffee", "liberapay", "paypal", "sponsor", "opencollective",
-    "star-history", "contrib.rocks", "visitor", "hits.", "count.getloli", "komarev",
+    "shields.io",
+    "badge",
+    "badgen",
+    "/workflows/",
+    "travis-ci",
+    "circleci",
+    "codecov",
+    "ko-fi.com/img",
+    "buymeacoffee",
+    "liberapay",
+    "paypal",
+    "sponsor",
+    "opencollective",
+    "star-history",
+    "contrib.rocks",
+    "visitor",
+    "hits.",
+    "count.getloli",
+    "komarev",
     "avatars.githubusercontent",
 ];
 
@@ -1953,7 +2129,11 @@ fn image_links(md: &str) -> Vec<String> {
             let after = &rest[close + 2..];
             if let Some(end) = after.find(')') {
                 let inner = after[..end].trim();
-                let link = inner.split_whitespace().next().unwrap_or("").trim_matches(['<', '>']);
+                let link = inner
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("")
+                    .trim_matches(['<', '>']);
                 if !link.is_empty() {
                     found.push((start, link.to_string()));
                 }
@@ -1965,7 +2145,10 @@ fn image_links(md: &str) -> Vec<String> {
     let mut j = 0;
     while let Some(p) = lower[j..].find("<img") {
         let start = j + p;
-        let tag_end = lower[start..].find('>').map(|e| start + e).unwrap_or(lower.len());
+        let tag_end = lower[start..]
+            .find('>')
+            .map(|e| start + e)
+            .unwrap_or(lower.len());
         let tag = &md[start..tag_end];
         let tag_l = &lower[start..tag_end];
         if let Some(sp) = tag_l.find("src=") {
@@ -1992,12 +2175,18 @@ pub fn absolutize(link: &str, full_name: &str, branch: &str) -> Option<String> {
     if link.is_empty() || link.starts_with('#') || link.starts_with("data:") {
         return None;
     }
-    if let Some(rest) = link.strip_prefix("https://github.com/").or_else(|| link.strip_prefix("http://github.com/")) {
+    if let Some(rest) = link
+        .strip_prefix("https://github.com/")
+        .or_else(|| link.strip_prefix("http://github.com/"))
+    {
         // owner/repo/blob/ref/path → raw
         let parts: Vec<&str> = rest.splitn(5, '/').collect();
         if parts.len() == 5 && (parts[2] == "blob" || parts[2] == "raw") {
             let path = parts[4].split(['?', '#']).next().unwrap_or("");
-            return Some(format!("https://raw.githubusercontent.com/{}/{}/{}/{}", parts[0], parts[1], parts[3], path));
+            return Some(format!(
+                "https://raw.githubusercontent.com/{}/{}/{}/{}",
+                parts[0], parts[1], parts[3], path
+            ));
         }
         return Some(link.to_string());
     }
@@ -2012,7 +2201,9 @@ pub fn absolutize(link: &str, full_name: &str, branch: &str) -> Option<String> {
     if path.is_empty() || path.starts_with("../") {
         return None;
     }
-    Some(format!("https://raw.githubusercontent.com/{full_name}/{branch}/{path}"))
+    Some(format!(
+        "https://raw.githubusercontent.com/{full_name}/{branch}/{path}"
+    ))
 }
 
 /// The first README picture that is not a badge: `None` means there are no
@@ -2027,8 +2218,17 @@ pub fn readme_first_image(md: &str, full_name: &str, branch: &str) -> Option<Str
         })
         .filter_map(|l| absolutize(&l, full_name, branch))
         .collect();
-    let is_svg = |u: &String| u.to_lowercase().split(['?', '#']).next().unwrap_or("").ends_with(".svg");
-    all.iter().find(|u| !is_svg(u)).or_else(|| all.first()).cloned()
+    let is_svg = |u: &String| {
+        u.to_lowercase()
+            .split(['?', '#'])
+            .next()
+            .unwrap_or("")
+            .ends_with(".svg")
+    };
+    all.iter()
+        .find(|u| !is_svg(u))
+        .or_else(|| all.first())
+        .cloned()
 }
 
 /// Find the picture for the `github-readme:owner/name` marker: read the
@@ -2081,22 +2281,40 @@ pub fn info_facts(info: &AurInfo, comaintainers: &[String]) -> Vec<AurFact> {
     let mut out: Vec<AurFact> = Vec::new();
     let mut push = |label: String, value: String| {
         if !value.trim().is_empty() {
-            out.push(AurFact { label, value, warn: false, link: false });
+            out.push(AurFact {
+                label,
+                value,
+                warn: false,
+                link: false,
+            });
         }
     };
     let list = |v: &[String]| v.join(", ");
     if info.out_of_date > 0 {
         // On the first line: this is the main thing to know before building.
-        push(tr("Status"), trf("⚠️ Flagged out-of-date since %1", &[&epoch_day(info.out_of_date)]));
+        push(
+            tr("Status"),
+            trf(
+                "⚠️ Flagged out-of-date since %1",
+                &[&epoch_day(info.out_of_date)],
+            ),
+        );
     }
     push(tr("Version"), info.version.clone());
     push(
         tr("Maintainer"),
-        if info.maintainer.is_empty() { tr("none (orphaned package)") } else { info.maintainer.clone() },
+        if info.maintainer.is_empty() {
+            tr("none (orphaned package)")
+        } else {
+            info.maintainer.clone()
+        },
     );
     push(tr("Co-maintainers"), list(comaintainers));
     push(tr("Votes"), info.votes.to_string());
-    push(tr("Popularity"), crate::i18n::format_decimal(info.popularity, 2));
+    push(
+        tr("Popularity"),
+        crate::i18n::format_decimal(info.popularity, 2),
+    );
     push(tr("First submitted"), epoch_day(info.first_submitted));
     push(tr("Last updated"), epoch_day(info.last_modified));
     push(tr("License"), list(&info.license));
@@ -2106,7 +2324,11 @@ pub fn info_facts(info: &AurInfo, comaintainers: &[String]) -> Vec<AurFact> {
     push(tr("Test dependencies"), list(&info.check_depends));
     push(
         tr("Optional"),
-        info.opt_depends.iter().map(|d| opt_depend_line(d)).collect::<Vec<_>>().join("\n"),
+        info.opt_depends
+            .iter()
+            .map(|d| opt_depend_line(d))
+            .collect::<Vec<_>>()
+            .join("\n"),
     );
     push(tr("Conflicts with"), list(&info.conflicts));
     push(tr("Provides"), list(&info.provides));

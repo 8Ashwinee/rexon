@@ -128,8 +128,7 @@ fn load_bad_or_missing_file_is_empty() {
 /// save→load returns the same store (atomic write via .tmp + rename).
 #[test]
 fn save_then_load_roundtrip() {
-    let path = std::env::temp_dir()
-        .join(format!("rexon_fav_rt_{}.json", std::process::id()));
+    let path = std::env::temp_dir().join(format!("rexon_fav_rt_{}.json", std::process::id()));
     let mut store: Map<String, Value> = Map::new();
     toggle(&mut store, &ocs_item());
     save_raw(&path, &store).unwrap();
@@ -161,8 +160,12 @@ fn real_installed_themes_roundtrip() {
     // 1. Adding in order → the same states and the same file bytes.
     let mut store: Map<String, Value> = Map::new();
     let states: Vec<bool> = items.iter().map(|it| toggle(&mut store, it)).collect();
-    let want_states: Vec<bool> =
-        g["toggle_states"].as_array().unwrap().iter().map(|v| v.as_bool().unwrap()).collect();
+    let want_states: Vec<bool> = g["toggle_states"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_bool().unwrap())
+        .collect();
     assert_eq!(states, want_states, "состояния toggle");
     // Python writes json.dump(..., indent=1) WITHOUT a trailing newline.
     assert_eq!(
@@ -171,8 +174,14 @@ fn real_installed_themes_roundtrip() {
         "favorites.json байт-в-байт"
     );
     let raw = g["raw"].as_str().unwrap();
-    assert!(raw.chars().any(|c| c as u32 > 127), "эталон без не-ASCII — нечего проверять");
-    assert!(!raw.contains("\\u"), "кириллица экранирована (ensure_ascii=False нарушен)");
+    assert!(
+        raw.chars().any(|c| c as u32 > 127),
+        "эталон без не-ASCII — нечего проверять"
+    );
+    assert!(
+        !raw.contains("\\u"),
+        "кириллица экранирована (ensure_ascii=False нарушен)"
+    );
 
     // 2. Restoring items: fields + the runtime `_local_kind` on local ones.
     let listed = list_items(&store);
@@ -181,7 +190,12 @@ fn real_installed_themes_roundtrip() {
     for (got, w) in listed.iter().zip(want_listed) {
         assert_eq!(got.id, w["id"].as_str().unwrap(), "id");
         assert_eq!(got.name, w["name"].as_str().unwrap(), "name {}", got.id);
-        assert_eq!(got.author, w["author"].as_str().unwrap(), "author {}", got.id);
+        assert_eq!(
+            got.author,
+            w["author"].as_str().unwrap(),
+            "author {}",
+            got.id
+        );
         assert_eq!(
             got.description_translated,
             w["description_translated"].as_str().unwrap(),
@@ -194,10 +208,18 @@ fn real_installed_themes_roundtrip() {
             "preview_local {}",
             got.id
         );
-        assert_eq!(got.local_kind.as_deref(), w["_local_kind"].as_str(), "_local_kind {}", got.id);
+        assert_eq!(
+            got.local_kind.as_deref(),
+            w["_local_kind"].as_str(),
+            "_local_kind {}",
+            got.id
+        );
     }
     // Local themes keep the preview path, the OCS theme does not (the cache goes stale).
-    assert!(listed[0].preview_local.is_empty(), "у OCS-темы preview_local не обнулён");
+    assert!(
+        listed[0].preview_local.is_empty(),
+        "у OCS-темы preview_local не обнулён"
+    );
     assert!(listed[1..].iter().all(|i| !i.preview_local.is_empty()));
 
     // 3. Removing the first item → the same state and the same bytes.

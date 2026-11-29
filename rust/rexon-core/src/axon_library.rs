@@ -57,7 +57,6 @@ pub const RESOURCE_CONFIG: &str = "ResourceConfig.txt";
 /// The default downloads directory (when `UserSetting` is silent).
 pub const DEFAULT_SOURCE_DIR: &str = "WallpaperSource";
 
-
 /// The mark of a ready file in the cache directory.
 pub const READY_STAMP: &str = "ready.json";
 
@@ -85,7 +84,11 @@ pub struct AxonEnv {
 impl AxonEnv {
     /// The live process environment.
     pub fn from_process() -> AxonEnv {
-        let dir = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+        let dir = |k: &str| {
+            std::env::var_os(k)
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+        };
         AxonEnv {
             home: dir("HOME").unwrap_or_default(),
             wineprefix: dir("WINEPREFIX"),
@@ -98,15 +101,22 @@ impl AxonEnv {
 
     /// A "home only" environment — for checks.
     pub fn with_home(home: impl Into<PathBuf>) -> AxonEnv {
-        AxonEnv { home: home.into(), ..AxonEnv::default() }
+        AxonEnv {
+            home: home.into(),
+            ..AxonEnv::default()
+        }
     }
 
     fn data_home(&self) -> PathBuf {
-        self.data_home.clone().unwrap_or_else(|| self.home.join(".local/share"))
+        self.data_home
+            .clone()
+            .unwrap_or_else(|| self.home.join(".local/share"))
     }
 
     fn config_home(&self) -> PathBuf {
-        self.config_home.clone().unwrap_or_else(|| self.home.join(".config"))
+        self.config_home
+            .clone()
+            .unwrap_or_else(|| self.home.join(".config"))
     }
 
     /// Backups of the original descriptions (`ResourceConfig.txt`) of wallpapers
@@ -137,7 +147,11 @@ fn is_prefix(dir: &Path) -> bool {
 /// Subdirectories of `dir` (one level, by name), without errors leaking out.
 fn children(dir: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = match fs::read_dir(dir) {
-        Ok(rd) => rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect(),
+        Ok(rd) => rd
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .collect(),
         Err(_) => Vec::new(),
     };
     out.sort();
@@ -151,7 +165,8 @@ fn steam_libraries(env: &AxonEnv) -> Vec<PathBuf> {
         env.data_home().join("Steam"),
         env.home.join(".steam/steam"),
         env.home.join(".steam/root"),
-        env.home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam"),
+        env.home
+            .join(".var/app/com.valvesoftware.Steam/.local/share/Steam"),
         env.home.join("snap/steam/common/.local/share/Steam"),
     ];
     let mut libs: Vec<PathBuf> = Vec::new();
@@ -177,8 +192,10 @@ fn lutris_prefixes(env: &AxonEnv) -> Vec<PathBuf> {
     let dirs = [
         env.config_home().join("lutris/games"),
         env.data_home().join("lutris/games"),
-        env.home.join(".var/app/net.lutris.Lutris/config/lutris/games"),
-        env.home.join(".var/app/net.lutris.Lutris/data/lutris/games"),
+        env.home
+            .join(".var/app/net.lutris.Lutris/config/lutris/games"),
+        env.home
+            .join(".var/app/net.lutris.Lutris/data/lutris/games"),
     ];
     let mut out = Vec::new();
     for dir in dirs {
@@ -224,7 +241,8 @@ pub fn candidate_prefixes(env: &AxonEnv) -> Vec<PathBuf> {
     let one_level = [
         data.join("wineprefixes"),
         data.join("bottles/bottles"),
-        env.home.join(".var/app/com.usebottles.bottles/data/bottles/bottles"),
+        env.home
+            .join(".var/app/com.usebottles.bottles/data/bottles/bottles"),
         env.home.join("Games"),
         env.home.join("Games/umu"),
         env.home.join("Games/Heroic/Prefixes"),
@@ -262,13 +280,19 @@ pub fn roots_in_prefix(prefix: &Path) -> Vec<AxonRoot> {
         .into_iter()
         .map(|user| AXON_SUBDIR.iter().fold(user, |p, part| p.join(part)))
         .filter(|root| root.is_dir())
-        .map(|root| AxonRoot { prefix: prefix.to_path_buf(), root })
+        .map(|root| AxonRoot {
+            prefix: prefix.to_path_buf(),
+            root,
+        })
         .collect()
 }
 
 /// Axon account directories with a library (`WallPaperData`).
 pub fn account_dirs(root: &Path) -> Vec<PathBuf> {
-    children(root).into_iter().filter(|d| d.join(LIBRARY_FILE).is_file()).collect()
+    children(root)
+        .into_iter()
+        .filter(|d| d.join(LIBRARY_FILE).is_file())
+        .collect()
 }
 
 /// All Axon directories with a library in known places.
@@ -339,7 +363,9 @@ fn launch_from_desktop(text: &str) -> Option<AxonLaunch> {
     if argv.is_empty() {
         return None;
     }
-    let dir = desktop_value(text, "Path").filter(|p| !p.is_empty()).map(PathBuf::from);
+    let dir = desktop_value(text, "Path")
+        .filter(|p| !p.is_empty())
+        .map(PathBuf::from);
     Some(AxonLaunch { argv, dir })
 }
 
@@ -376,11 +402,19 @@ pub fn launch_plan(env: &AxonEnv, prefixes: &[PathBuf]) -> Option<AxonLaunch> {
     for sub in children(&apps.join("wine/Programs")) {
         menus.extend(desktop_files(&sub));
     }
-    if let Some(l) = menus.iter().find_map(|p| fs::read_to_string(p).ok().and_then(|t| launch_from_desktop(&t))) {
+    if let Some(l) = menus.iter().find_map(|p| {
+        fs::read_to_string(p)
+            .ok()
+            .and_then(|t| launch_from_desktop(&t))
+    }) {
         return Some(l);
     }
     for prefix in prefixes {
-        if let Some(exe) = AXON_EXE_PATHS.iter().map(|p| prefix.join(p)).find(|p| p.is_file()) {
+        if let Some(exe) = AXON_EXE_PATHS
+            .iter()
+            .map(|p| prefix.join(p))
+            .find(|p| p.is_file())
+        {
             return Some(AxonLaunch {
                 argv: vec![
                     "env".into(),
@@ -399,7 +433,12 @@ pub fn launch_plan(env: &AxonEnv, prefixes: &[PathBuf]) -> Option<AxonLaunch> {
 /// wallpapers first, then all known Wine prefixes.
 pub fn launch_plan_for(env: &AxonEnv, lib: &AxonLibrary) -> Option<AxonLaunch> {
     let mut prefixes: Vec<PathBuf> = Vec::new();
-    for p in lib.wallpapers.iter().map(|w| w.prefix.clone()).chain(candidate_prefixes(env)) {
+    for p in lib
+        .wallpapers
+        .iter()
+        .map(|w| w.prefix.clone())
+        .chain(candidate_prefixes(env))
+    {
         if !p.as_os_str().is_empty() && !prefixes.contains(&p) {
             prefixes.push(p);
         }
@@ -467,7 +506,9 @@ fn find_case_insensitive(dir: &Path, name: &str) -> Option<PathBuf> {
 pub fn resource_relative(dir: &Path, rel: &str) -> Option<PathBuf> {
     let rel = rel.replace('\\', "/");
     let p = Path::new(&rel);
-    if p.components().any(|c| !matches!(c, Component::Normal(_) | Component::CurDir)) {
+    if p.components()
+        .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir))
+    {
         return None;
     }
     Some(dir.join(p))
@@ -514,9 +555,11 @@ impl AxonKind {
 
 /// The wallpaper type from a record: `WallPaperType` (new versions) or `Type` (old ones).
 pub fn kind_field(v: &Value) -> Option<&str> {
-    ["WallPaperType", "Type"]
-        .iter()
-        .find_map(|k| v.get(*k).and_then(Value::as_str).filter(|s| !s.trim().is_empty()))
+    ["WallPaperType", "Type"].iter().find_map(|k| {
+        v.get(*k)
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+    })
 }
 
 /// The text of an Axon file: without the BOM at the start.
@@ -683,7 +726,11 @@ fn parse_details(raw: &Value) -> AxonDetails {
 
 /// The record's tags (`AllTags`: `" Cyberpunk,Some Artist, 3D"`) as a list.
 pub fn tag_list(tags: &str) -> Vec<String> {
-    tags.split(',').map(str::trim).filter(|t| !t.is_empty()).map(str::to_string).collect()
+    tags.split(',')
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 /// `3840x2160` → (width, height).
@@ -698,7 +745,9 @@ pub fn parse_resolution(s: &str) -> Option<(u32, u32)> {
 /// a JSON array is an error (its text is for the log).
 pub fn parse_library(text: &str) -> Result<Vec<LibraryEntry>, String> {
     let v: Value = serde_json::from_str(strip_bom(text)).map_err(|e| e.to_string())?;
-    let list = v.as_array().ok_or_else(|| "WallPaperData: ожидался массив".to_string())?;
+    let list = v
+        .as_array()
+        .ok_or_else(|| "WallPaperData: ожидался массив".to_string())?;
     let mut out = Vec::with_capacity(list.len());
     for raw in list {
         let id = loose_str(raw.get("Id"));
@@ -714,7 +763,10 @@ pub fn parse_library(text: &str) -> Result<Vec<LibraryEntry>, String> {
             author,
             kind: kind_field(raw).unwrap_or("").trim().to_string(),
             effect: loose_str(raw.get("EffectType")),
-            audible: matches!(loose_str(raw.get("Audible")).as_str(), "1" | "true" | "True"),
+            audible: matches!(
+                loose_str(raw.get("Audible")).as_str(),
+                "1" | "true" | "True"
+            ),
             resolution: parse_resolution(&loose_str(raw.get("Resolution"))),
             status: loose_str(raw.get("WallPaperStatus")),
             play_path: loose_str(raw.get("PlayResoucePath")),
@@ -747,7 +799,9 @@ pub struct PlayList {
 impl PlayList {
     /// The wallpapers Axon is showing on this screen now.
     pub fn current(&self) -> Option<&str> {
-        self.wallpaper_ids.get(self.current_index).map(String::as_str)
+        self.wallpaper_ids
+            .get(self.current_index)
+            .map(String::as_str)
     }
 }
 
@@ -843,7 +897,11 @@ pub fn parse_playlist_setting(text: &str) -> Result<PlayListSetting, String> {
         _ => PlayMode::Separate,
     };
     Ok(PlayListSetting {
-        switch_interval_seconds: if interval <= 0 { SWITCH_NEVER } else { interval },
+        switch_interval_seconds: if interval <= 0 {
+            SWITCH_NEVER
+        } else {
+            interval
+        },
         is_custom_interval: loose_bool(v.get("IsCustomInterval")),
         play_order,
         play_mode,
@@ -857,9 +915,17 @@ pub fn parse_playlist_setting(text: &str) -> Result<PlayListSetting, String> {
                 wallpaper_ids: p
                     .get("WallpaperIds")
                     .and_then(Value::as_array)
-                    .map(|a| a.iter().map(|x| loose_str(Some(x))).filter(|s| !s.is_empty()).collect())
+                    .map(|a| {
+                        a.iter()
+                            .map(|x| loose_str(Some(x)))
+                            .filter(|s| !s.is_empty())
+                            .collect()
+                    })
                     .unwrap_or_default(),
-                current_index: p.get("CurrentPlayIndex").and_then(Value::as_u64).unwrap_or(0) as usize,
+                current_index: p
+                    .get("CurrentPlayIndex")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0) as usize,
                 mute: loose_bool(p.get("IsMute")),
                 volume: volume_of(p.get("MaxVolume"), 100),
                 stopped: loose_bool(p.get("IsStopped")),
@@ -949,9 +1015,19 @@ impl AxonWallpaper {
 fn sanitize_id(id: &str) -> String {
     let s: String = id
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
-    if s.is_empty() { "_".to_string() } else { s }
+    if s.is_empty() {
+        "_".to_string()
+    } else {
+        s
+    }
 }
 
 /// The downloaded wallpaper directory: the display path from the library, and without it —
@@ -977,8 +1053,13 @@ fn locate_resource_dir(prefix: &Path, store: &Path, e: &LibraryEntry) -> Option<
     // Axon layout; `{Id}` itself — the layout of third-party downloaders.
     let mut best: Option<PathBuf> = None;
     for d in children(store) {
-        let name = d.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let Some(rest) = name.strip_prefix(&e.id) else { continue };
+        let name = d
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let Some(rest) = name.strip_prefix(&e.id) else {
+            continue;
+        };
         if !rest.chars().all(|c| c.is_ascii_digit()) || !has_config(&d) {
             continue;
         }
@@ -997,7 +1078,11 @@ fn locate_resource_dir(prefix: &Path, store: &Path, e: &LibraryEntry) -> Option<
 fn store_dir(prefix: &Path, root: &Path, account: &Path) -> PathBuf {
     read_json(&account.join(USER_SETTING_FILE))
         .ok()
-        .and_then(|v| v.get("SourceSavedPath").and_then(Value::as_str).map(str::to_string))
+        .and_then(|v| {
+            v.get("SourceSavedPath")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
         .filter(|s| !s.trim().is_empty())
         .and_then(|s| windows_to_linux(prefix, &s))
         .filter(|p| p.is_dir())
@@ -1011,7 +1096,11 @@ fn local_cover(root: &Path, id: &str) -> Option<PathBuf> {
     rd.flatten()
         .map(|e| e.path())
         .filter(|p| p.is_file())
-        .find(|p| p.file_stem().map(|s| s.to_string_lossy() == id).unwrap_or(false))
+        .find(|p| {
+            p.file_stem()
+                .map(|s| s.to_string_lossy() == id)
+                .unwrap_or(false)
+        })
 }
 
 /// The description and container of downloaded wallpapers in the directory `dir`.
@@ -1063,7 +1152,11 @@ fn build(
         effect: e.effect,
         audible: e.audible,
         resolution,
-        cover_url: if e.thumbnail_url.is_empty() { e.preview_url } else { e.thumbnail_url },
+        cover_url: if e.thumbnail_url.is_empty() {
+            e.preview_url
+        } else {
+            e.thumbnail_url
+        },
         resource_dir,
         container,
         downloaded,
@@ -1078,7 +1171,12 @@ fn build(
 /// What Axon is showing now according to the account's playlists.
 fn playing_ids(account: &Path) -> Vec<String> {
     read_playlist_setting(account)
-        .map(|s| s.playlists.iter().filter_map(|p| p.current().map(str::to_string)).collect())
+        .map(|s| {
+            s.playlists
+                .iter()
+                .filter_map(|p| p.current().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -1088,7 +1186,11 @@ fn read_entries(account: &Path) -> Result<Vec<LibraryEntry>, String> {
 }
 
 /// The wallpapers of one account.
-pub fn read_account(prefix: &Path, root: &Path, account: &Path) -> Result<Vec<AxonWallpaper>, String> {
+pub fn read_account(
+    prefix: &Path,
+    root: &Path,
+    account: &Path,
+) -> Result<Vec<AxonWallpaper>, String> {
     let entries = read_entries(account)?;
     let playing = playing_ids(account);
     let store = store_dir(prefix, root, account);
@@ -1096,13 +1198,22 @@ pub fn read_account(prefix: &Path, root: &Path, account: &Path) -> Result<Vec<Ax
         .iter()
         .map(|e| {
             let dir = locate_resource_dir(prefix, &store, e);
-            build(prefix, Some(root), &e.id, Some(e), dir, playing.contains(&e.id))
+            build(
+                prefix,
+                Some(root),
+                &e.id,
+                Some(e),
+                dir,
+                playing.contains(&e.id),
+            )
         })
         .collect())
 }
 
 fn mtime(p: &Path) -> SystemTime {
-    fs::metadata(p).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH)
+    fs::metadata(p)
+        .and_then(|m| m.modified())
+        .unwrap_or(SystemTime::UNIX_EPOCH)
 }
 
 // ── A wallpaper folder specified by hand ───────────────────────────────
@@ -1114,7 +1225,12 @@ pub const SETTINGS_KEY: &str = "axon_wallpaper_dirs";
 /// Folders from Rexon's settings (strings only, empty ones and repeats dropped).
 pub fn saved_source_dirs(settings: &serde_json::Map<String, Value>) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
-    for v in settings.get(SETTINGS_KEY).and_then(Value::as_array).into_iter().flatten() {
+    for v in settings
+        .get(SETTINGS_KEY)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         if let Some(s) = v.as_str().map(str::trim).filter(|s| !s.is_empty()) {
             let p = PathBuf::from(s);
             if !out.contains(&p) {
@@ -1131,12 +1247,19 @@ pub fn with_source_dir(saved: &[PathBuf], dir: &Path) -> Value {
     if !list.iter().any(|p| p == dir) {
         list.push(dir.to_path_buf());
     }
-    Value::Array(list.iter().map(|p| Value::from(p.to_string_lossy().into_owned())).collect())
+    Value::Array(
+        list.iter()
+            .map(|p| Value::from(p.to_string_lossy().into_owned()))
+            .collect(),
+    )
 }
 
 /// Wallpaper directories (`{Id}{H}{W}` with `ResourceConfig.txt`) in a folder.
 fn resource_dirs_in(dir: &Path) -> Vec<PathBuf> {
-    children(dir).into_iter().filter(|d| d.join(RESOURCE_CONFIG).is_file()).collect()
+    children(dir)
+        .into_iter()
+        .filter(|d| d.join(RESOURCE_CONFIG).is_file())
+        .collect()
 }
 
 /// Check the folder the person chose: it must be an Axon wallpaper folder
@@ -1147,7 +1270,9 @@ pub fn check_source_dir(dir: &Path) -> Result<PathBuf, String> {
         return Err(folder_missing_text());
     }
     let dir = if dir.join(RESOURCE_CONFIG).is_file() {
-        dir.parent().map(Path::to_path_buf).unwrap_or_else(|| dir.to_path_buf())
+        dir.parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| dir.to_path_buf())
     } else {
         dir.to_path_buf()
     };
@@ -1159,8 +1284,12 @@ pub fn check_source_dir(dir: &Path) -> Result<PathBuf, String> {
 
 /// Screen heights and widths Axon names directories with
 /// (`{Id}{Height}{Width}`) — to separate the number when there is no library nearby.
-const HEIGHTS: &[u32] = &[720, 768, 800, 900, 1080, 1200, 1440, 1600, 1800, 2160, 2400, 2880, 4320];
-const WIDTHS: &[u32] = &[1280, 1366, 1440, 1600, 1920, 2048, 2560, 2880, 3440, 3840, 5120, 7680];
+const HEIGHTS: &[u32] = &[
+    720, 768, 800, 900, 1080, 1200, 1440, 1600, 1800, 2160, 2400, 2880, 4320,
+];
+const WIDTHS: &[u32] = &[
+    1280, 1366, 1440, 1600, 1920, 2048, 2560, 2880, 3440, 3840, 5120, 7680,
+];
 
 /// The wallpaper number from a `{Id}{H}{W}` directory name when there is no library: by
 /// the resolution from the file name, otherwise by known screen resolutions, otherwise
@@ -1213,12 +1342,18 @@ pub fn read_source_dir(dir: &Path) -> Result<Vec<AxonWallpaper>, String> {
     }
     let mut out: Vec<AxonWallpaper> = Vec::new();
     for res in resource_dirs_in(&dir) {
-        let name = res.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let name = res
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
         // A library record whose number is the start of the name, and the rest is digits;
         // of several — the one with the longest number.
         let entry = entries
             .iter()
-            .filter(|e| name.strip_prefix(&e.id).is_some_and(|r| r.chars().all(|c| c.is_ascii_digit())))
+            .filter(|e| {
+                name.strip_prefix(&e.id)
+                    .is_some_and(|r| r.chars().all(|c| c.is_ascii_digit()))
+            })
             .max_by_key(|e| e.id.len());
         let id = match entry {
             Some(e) => e.id.clone(),
@@ -1231,7 +1366,14 @@ pub fn read_source_dir(dir: &Path) -> Result<Vec<AxonWallpaper>, String> {
                 id_from_dir_name(&name, resolution)
             }
         };
-        let w = build(&prefix, root.as_deref(), &id, entry, Some(res), playing.contains(&id));
+        let w = build(
+            &prefix,
+            root.as_deref(),
+            &id,
+            entry,
+            Some(res),
+            playing.contains(&id),
+        );
         merge(&mut out, w);
     }
     Ok(out)
@@ -1242,7 +1384,10 @@ pub fn read_source_dir(dir: &Path) -> Result<Vec<AxonWallpaper>, String> {
 /// `{Id}{H}{W}` directory name), not a third-party `{Id}`.
 fn merge(list: &mut Vec<AxonWallpaper>, w: AxonWallpaper) {
     let name_len = |x: &AxonWallpaper| {
-        x.resource_dir.as_ref().and_then(|d| d.file_name()).map_or(0, |n| n.len())
+        x.resource_dir
+            .as_ref()
+            .and_then(|d| d.file_name())
+            .map_or(0, |n| n.len())
     };
     match list.iter().position(|x| x.id == w.id) {
         None => list.push(w),
@@ -1302,7 +1447,10 @@ pub fn read_roots(roots: &[AxonRoot]) -> AxonLibrary {
         }
     }
     accounts.sort_by(|a, b| b.0.cmp(&a.0));
-    let mut lib = AxonLibrary { found: !accounts.is_empty(), ..AxonLibrary::default() };
+    let mut lib = AxonLibrary {
+        found: !accounts.is_empty(),
+        ..AxonLibrary::default()
+    };
     for (_, r, acc) in accounts {
         if lib.play_setting.is_none() {
             lib.play_setting = read_playlist_setting(&acc);
@@ -1317,7 +1465,9 @@ pub fn read_roots(roots: &[AxonRoot]) -> AxonLibrary {
                     merge(&mut lib.wallpapers, w);
                 }
             }
-            Err(why) => lib.problems.push(format!("{}: {why}", acc.join(LIBRARY_FILE).display())),
+            Err(why) => lib
+                .problems
+                .push(format!("{}: {why}", acc.join(LIBRARY_FILE).display())),
         }
     }
     lib
@@ -1393,7 +1543,9 @@ impl AxonExtractor for BuiltinExtractor {
             ExtractError::Config(m) => AxonExtractError::Damaged(m),
             // An unknown scheme or the wrong password — we do not know this wallpaper kind
             // yet; anything else (not a ZIP, truncated) — the files are corrupted.
-            ExtractError::Format(m) if m.starts_with("unsupported") || m.contains("wrong password") => {
+            ExtractError::Format(m)
+                if m.starts_with("unsupported") || m.contains("wrong password") =>
+            {
                 AxonExtractError::Unsupported(m)
             }
             ExtractError::Format(m) => AxonExtractError::Damaged(m),
@@ -1415,7 +1567,10 @@ pub fn apply_format(path: &Path) -> Option<&'static str> {
     if ext == "gif" {
         return Some("animated");
     }
-    if crate::wallpaper_engine::VALID_VIDEO_EXTS.iter().any(|e| e.trim_start_matches('.') == ext) {
+    if crate::wallpaper_engine::VALID_VIDEO_EXTS
+        .iter()
+        .any(|e| e.trim_start_matches('.') == ext)
+    {
         return Some("video");
     }
     match ext.as_str() {
@@ -1439,7 +1594,12 @@ pub struct Prepared {
 /// The cache mark: which container the ready file was made from.
 fn stamp_of(container: &Path) -> Option<Value> {
     let m = fs::metadata(container).ok()?;
-    let secs = m.modified().ok()?.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_secs();
+    let secs = m
+        .modified()
+        .ok()?
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
     Some(serde_json::json!({
         "container": container.to_string_lossy(),
         "size": m.len(),
@@ -1481,7 +1641,12 @@ pub fn prepare(
     let audio = w.audible && w.kind == AxonKind::Video;
     if let Some(path) = cached(&out_dir, container) {
         if let Some(format) = apply_format(&path) {
-            return Ok(Prepared { path, format, audio, name });
+            return Ok(Prepared {
+                path,
+                format,
+                audio,
+                name,
+            });
         }
     }
     let Some(extractor) = extractor else {
@@ -1494,7 +1659,12 @@ pub fn prepare(
     let path = match extractor.extract(dir, &out_dir) {
         Ok(p) => p,
         Err(e) => {
-            crate::log_warn!("axon", "обои {} ({}) не подготовлены: {e}", w.id, dir.display());
+            crate::log_warn!(
+                "axon",
+                "обои {} ({}) не подготовлены: {e}",
+                w.id,
+                dir.display()
+            );
             return Err(match e {
                 AxonExtractError::Unavailable => unavailable_text(),
                 AxonExtractError::Unsupported(_) => kind_unsupported_text(&name),
@@ -1509,18 +1679,31 @@ pub fn prepare(
         _ => false,
     };
     if !inside {
-        crate::log_warn!("axon", "подготовка вернула негодный путь: {}", path.display());
+        crate::log_warn!(
+            "axon",
+            "подготовка вернула негодный путь: {}",
+            path.display()
+        );
         return Err(prepare_failed_text(&name));
     }
     let Some(format) = apply_format(&path) else {
-        crate::log_warn!("axon", "подготовленный файл неизвестного вида: {}", path.display());
+        crate::log_warn!(
+            "axon",
+            "подготовленный файл неизвестного вида: {}",
+            path.display()
+        );
         return Err(kind_unsupported_text(&name));
     };
     if let (Some(mut stamp), Some(file)) = (stamp_of(container), path.file_name()) {
         stamp["file"] = Value::from(file.to_string_lossy().into_owned());
         let _ = fs::write(out_dir.join(READY_STAMP), stamp.to_string());
     }
-    Ok(Prepared { path, format, audio, name })
+    Ok(Prepared {
+        path,
+        format,
+        audio,
+        name,
+    })
 }
 
 // ============================================================================
@@ -1540,7 +1723,8 @@ pub fn display_title(w: &AxonWallpaper) -> String {
 /// width×height): `2160x3840` in Axon is a vertical video. Without a
 /// resolution it is unknown.
 pub fn orientation(w: &AxonWallpaper) -> Option<WallpaperOrientation> {
-    w.resolution.and_then(|(x, y)| WallpaperOrientation::of(x, y))
+    w.resolution
+        .and_then(|(x, y)| WallpaperOrientation::of(x, y))
 }
 
 /// The line under the tile title: kind, sound, "Vertical" for vertical
@@ -1565,21 +1749,30 @@ pub fn tile_line(w: &AxonWallpaper) -> String {
 /// Filtering by the search string: title, author.
 pub fn matches(w: &AxonWallpaper, query: &str) -> bool {
     let q = query.trim().to_lowercase();
-    q.is_empty() || format!("{} {}", w.title, w.author).to_lowercase().contains(&q)
+    q.is_empty()
+        || format!("{} {}", w.title, w.author)
+            .to_lowercase()
+            .contains(&q)
 }
 
 // ── Texts ──────────────────────────────────────────────────────────────
 
 /// The wallpaper is not downloaded in Axon yet.
 pub fn not_downloaded_text(name: &str) -> String {
-    // TRANSLATORS: %1 is the name of a Razer Axon wallpaper.
-    trf("“%1” is not downloaded yet. Download it in Razer Axon first.", &[&name])
+    trf(
+        // TRANSLATORS: %1 is the name of a Razer Axon wallpaper.
+        "“%1” is not downloaded yet. Download it in Razer Axon first.",
+        &[&name],
+    )
 }
 
 /// Rexon does not show web wallpapers.
 pub fn web_unsupported_text(name: &str) -> String {
-    // TRANSLATORS: %1 is the name of a Razer Axon wallpaper.
-    trf("“%1” is a web page wallpaper — Rexon can't show this kind from Razer Axon yet.", &[&name])
+    trf(
+        // TRANSLATORS: %1 is the name of a Razer Axon wallpaper.
+        "“%1” is a web page wallpaper — Rexon can't show this kind from Razer Axon yet.",
+        &[&name],
+    )
 }
 
 /// Nothing to prepare with.
@@ -1589,14 +1782,20 @@ pub fn unavailable_text() -> String {
 
 /// The preparation does not know the wallpaper kind.
 pub fn kind_unsupported_text(name: &str) -> String {
-    // TRANSLATORS: %1 is the name of a Razer Axon wallpaper.
-    trf("“%1”: this kind of Razer Axon wallpaper is not supported yet.", &[&name])
+    trf(
+        // TRANSLATORS: %1 is the name of a Razer Axon wallpaper.
+        "“%1”: this kind of Razer Axon wallpaper is not supported yet.",
+        &[&name],
+    )
 }
 
 /// The wallpaper files are incomplete.
 pub fn damaged_text(name: &str) -> String {
-    // TRANSLATORS: %1 is the name of a Razer Axon wallpaper.
-    trf("The files of “%1” look incomplete. Download the wallpaper again in Razer Axon.", &[&name])
+    trf(
+        // TRANSLATORS: %1 is the name of a Razer Axon wallpaper.
+        "The files of “%1” look incomplete. Download the wallpaper again in Razer Axon.",
+        &[&name],
+    )
 }
 
 /// Any other preparation failure.
@@ -1618,8 +1817,10 @@ pub fn empty_text() -> String {
 
 /// There is no library either in known places or in the specified folders.
 pub fn not_found_text() -> String {
-    tr("Razer Axon library not found. If Razer Axon is installed under Wine, \
-        choose the folder with its wallpapers (WallpaperSource).")
+    tr(
+        "Razer Axon library not found. If Razer Axon is installed under Wine, \
+        choose the folder with its wallpapers (WallpaperSource).",
+    )
 }
 
 /// The folder selection button.
@@ -1655,8 +1856,10 @@ pub fn folder_missing_text() -> String {
 
 /// The chosen folder has no Axon wallpapers.
 pub fn folder_not_axon_text() -> String {
-    tr("No Razer Axon wallpapers in this folder. Choose the WallpaperSource folder \
-        (…/AppData/Local/Razer/RazerAxon/WallpaperSource).")
+    tr(
+        "No Razer Axon wallpapers in this folder. Choose the WallpaperSource folder \
+        (…/AppData/Local/Razer/RazerAxon/WallpaperSource).",
+    )
 }
 
 /// The folder was added.
@@ -1681,12 +1884,23 @@ mod tests {
         fs::create_dir_all(&wine_dir).unwrap();
         let prefix = home.join(".wine");
         let exe = prefix.join(AXON_EXE_PATHS[0]);
-        assert_eq!(launch_plan(&env, &[prefix.clone()]), None, "nothing to launch with — no button");
+        assert_eq!(
+            launch_plan(&env, &[prefix.clone()]),
+            None,
+            "nothing to launch with — no button"
+        );
 
         fs::create_dir_all(exe.parent().unwrap()).unwrap();
         fs::write(&exe, b"MZ").unwrap();
         let by_exe = launch_plan(&env, &[prefix.clone()]).unwrap();
-        assert_eq!(by_exe.argv[..3], ["env".to_string(), format!("WINEPREFIX={}", prefix.display()), "wine".into()]);
+        assert_eq!(
+            by_exe.argv[..3],
+            [
+                "env".to_string(),
+                format!("WINEPREFIX={}", prefix.display()),
+                "wine".into()
+            ]
+        );
         assert_eq!(by_exe.dir.as_deref(), exe.parent());
 
         fs::write(
@@ -1703,14 +1917,22 @@ mod tests {
         assert_eq!(by_wine.argv, ["env", "WINEPREFIX=/w", "wine", "C:\\x.lnk"]);
         assert_eq!(by_wine.dir, Some(PathBuf::from("/w/drive_c")));
 
-        fs::write(apps.join("hidden.desktop"), "[Desktop Entry]\nName=Razer Axon\nExec=nope\nNoDisplay=true\n").unwrap();
+        fs::write(
+            apps.join("hidden.desktop"),
+            "[Desktop Entry]\nName=Razer Axon\nExec=nope\nNoDisplay=true\n",
+        )
+        .unwrap();
         fs::write(
             apps.join("razer-axon.desktop"),
             "[Desktop Entry]\nName=Razer Axon\nName[de]=Andere\nExec=/home/u/.local/bin/razer-axon %U\n\n[Desktop Action x]\nName=Razer Axon\nExec=other\n",
         )
         .unwrap();
         let own = launch_plan(&env, &[prefix]).unwrap();
-        assert_eq!(own.argv, ["/home/u/.local/bin/razer-axon"], "the person's entry comes first, field codes dropped");
+        assert_eq!(
+            own.argv,
+            ["/home/u/.local/bin/razer-axon"],
+            "the person's entry comes first, field codes dropped"
+        );
         assert_eq!(own.dir, None);
         let _ = fs::remove_dir_all(&home);
     }
@@ -1733,7 +1955,10 @@ mod tests {
     #[test]
     fn relative_never_escapes() {
         let d = Path::new("/a/b");
-        assert_eq!(resource_relative(d, "Resource\\x.mp4"), Some(PathBuf::from("/a/b/Resource/x.mp4")));
+        assert_eq!(
+            resource_relative(d, "Resource\\x.mp4"),
+            Some(PathBuf::from("/a/b/Resource/x.mp4"))
+        );
         assert_eq!(resource_relative(d, "..\\x.mp4"), None);
         assert_eq!(resource_relative(d, "/etc/passwd"), None);
     }

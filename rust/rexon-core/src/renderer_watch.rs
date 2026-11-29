@@ -120,7 +120,8 @@ impl CrashBudget {
     /// false — the limit for the window is exhausted, the wallpaper is marked
     /// "do not restart any more".
     pub fn spend(&mut self, now: u64, id: &str, max: usize, window: u64) -> bool {
-        self.recoveries.retain(|(at, _)| now.saturating_sub(*at) <= window);
+        self.recoveries
+            .retain(|(at, _)| now.saturating_sub(*at) <= window);
         let recent = self.recoveries.iter().filter(|(_, was)| was == id).count();
         if recent >= max {
             self.given_up = Some(id.to_string());
@@ -171,7 +172,12 @@ impl Watch {
         self.budget.forget_if_changed(current_id);
 
         // Vanished processes go into waiting for a crash record.
-        let gone: Vec<u32> = self.seen.keys().copied().filter(|pid| !alive.contains(pid)).collect();
+        let gone: Vec<u32> = self
+            .seen
+            .keys()
+            .copied()
+            .filter(|pid| !alive.contains(pid))
+            .collect();
         for pid in gone {
             if let Some(id) = self.seen.remove(&pid) {
                 self.pending.push((pid, id, CRASH_WAIT_TICKS));
@@ -179,7 +185,9 @@ impl Watch {
         }
         // New processes are remembered with the wallpaper chosen now.
         for pid in alive {
-            self.seen.entry(*pid).or_insert_with(|| current_id.to_string());
+            self.seen
+                .entry(*pid)
+                .or_insert_with(|| current_id.to_string());
         }
 
         // Which of the vanished ones actually crashed.
@@ -194,7 +202,9 @@ impl Watch {
         }
         self.pending = still_waiting;
 
-        let Some(id) = crashed_id else { return Step::Nothing };
+        let Some(id) = crashed_id else {
+            return Step::Nothing;
+        };
         // We restart only what the person still wants to see: the same
         // wallpaper, no renderer (the daemon did not restart it by itself, the
         // person did not choose another one), and we have not given up on this
@@ -205,7 +215,10 @@ impl Watch {
         if self.budget.is_given_up(&id) {
             return Step::Nothing;
         }
-        if !self.budget.spend(now, &id, MAX_RECOVERIES, RECOVERY_WINDOW_SECS) {
+        if !self
+            .budget
+            .spend(now, &id, MAX_RECOVERIES, RECOVERY_WINDOW_SECS)
+        {
             return Step::GiveUp { id };
         }
         Step::Recover { id }
@@ -334,10 +347,15 @@ impl HostWatch {
         } else {
             self.hung(now, &t.beats).then_some(HostTrouble::Hung)
         };
-        let Some(why) = trouble else { return HostStep::Nothing };
+        let Some(why) = trouble else {
+            return HostStep::Nothing;
+        };
         self.woke_at = None;
         self.gpu_reset = false;
-        if !self.budget.spend(now, &subject, HOST_MAX_RESTARTS, RECOVERY_WINDOW_SECS) {
+        if !self
+            .budget
+            .spend(now, &subject, HOST_MAX_RESTARTS, RECOVERY_WINDOW_SECS)
+        {
             return HostStep::StillFrame { subject };
         }
         // A new process must first check in by itself.
@@ -357,18 +375,28 @@ impl HostWatch {
                 return true; // never checked in after sleep
             }
         }
-        beats.iter().flatten().any(|beat| now.saturating_sub(*beat) > HEARTBEAT_STALE_SECS)
+        beats
+            .iter()
+            .flatten()
+            .any(|beat| now.saturating_sub(*beat) > HEARTBEAT_STALE_SECS)
     }
 }
 
 /// Heartbeat mark file of host process `pid` in the session directory.
 pub fn heartbeat_path(runtime_dir: &str, pid: i64) -> String {
-    format!("{}/{HEARTBEAT_PREFIX}{pid}", runtime_dir.trim_end_matches('/'))
+    format!(
+        "{}/{HEARTBEAT_PREFIX}{pid}",
+        runtime_dir.trim_end_matches('/')
+    )
 }
 
 /// Process number from a mark file name; not a mark — `None`.
 pub fn heartbeat_pid(file_name: &str) -> Option<i64> {
-    file_name.strip_prefix(HEARTBEAT_PREFIX)?.parse().ok().filter(|pid| *pid > 0)
+    file_name
+        .strip_prefix(HEARTBEAT_PREFIX)?
+        .parse()
+        .ok()
+        .filter(|pid| *pid > 0)
 }
 
 /// Time from a mark file; half-written or empty — `None`.
@@ -381,7 +409,10 @@ pub fn parse_heartbeat(text: &str) -> Option<u64> {
 /// to it runs in local time and gets adjusted). One clock for the host and the
 /// watchdog — the marks are comparable.
 pub fn boottime_secs() -> u64 {
-    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
     if unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut ts) } != 0 {
         return 0;
     }
@@ -392,7 +423,9 @@ pub fn boottime_secs() -> u64 {
 /// nothing: without it the watchdog could not find the mark anyway. The host
 /// calls this from the interface thread.
 pub fn write_heartbeat_live() {
-    let Ok(dir) = std::env::var("XDG_RUNTIME_DIR") else { return };
+    let Ok(dir) = std::env::var("XDG_RUNTIME_DIR") else {
+        return;
+    };
     if dir.is_empty() {
         return;
     }
@@ -444,7 +477,10 @@ pub fn still_frame_candidates(path: &str, project_json: Option<&str>) -> Vec<Str
         return Vec::new();
     }
     let lower = local.to_lowercase();
-    let dir = if [".html", ".htm", ".swf"].iter().any(|ext| lower.ends_with(ext)) {
+    let dir = if [".html", ".htm", ".swf"]
+        .iter()
+        .any(|ext| lower.ends_with(ext))
+    {
         local.rsplit_once('/').map(|(d, _)| d).unwrap_or(local)
     } else {
         local
@@ -489,8 +525,10 @@ pub fn recovered_text() -> String {
 
 /// The wallpaper crashed again — we no longer restart it.
 pub fn gave_up_text() -> String {
-    tr("Your wallpaper keeps stopping unexpectedly, so Rexon no longer restarts it. \
-        Choose another wallpaper in the Wallpaper Engine tab.")
+    tr(
+        "Your wallpaper keeps stopping unexpectedly, so Rexon no longer restarts it. \
+        Choose another wallpaper in the Wallpaper Engine tab.",
+    )
 }
 
 /// Bringing the wallpaper back failed (the daemon refused).
@@ -525,7 +563,9 @@ pub fn is_renderer_exe(argv0: &str) -> bool {
 /// `s "16352"` → `16352`. Not a string or empty — an empty string.
 pub fn busctl_string(output: &str) -> String {
     let line = output.trim();
-    let Some(rest) = line.strip_prefix("s ") else { return String::new() };
+    let Some(rest) = line.strip_prefix("s ") else {
+        return String::new();
+    };
     rest.trim().trim_matches('"').to_string()
 }
 
@@ -564,11 +604,21 @@ fn run_capture(argv: &[&str]) -> Option<(i32, String)> {
 
 /// Numbers of this user's live renderer processes.
 fn live_renderer_pids() -> Vec<u32> {
-    let Ok(dir) = std::fs::read_dir("/proc") else { return Vec::new() };
+    let Ok(dir) = std::fs::read_dir("/proc") else {
+        return Vec::new();
+    };
     let mut pids = Vec::new();
     for entry in dir.flatten() {
-        let Some(pid) = entry.file_name().to_str().and_then(|s| s.parse::<u32>().ok()) else { continue };
-        let Ok(cmdline) = std::fs::read(entry.path().join("cmdline")) else { continue };
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|s| s.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        let Ok(cmdline) = std::fs::read(entry.path().join("cmdline")) else {
+            continue;
+        };
         let argv0 = cmdline.split(|b| *b == 0).next().unwrap_or_default();
         if is_renderer_exe(&String::from_utf8_lossy(argv0)) {
             pids.push(pid);
@@ -586,25 +636,53 @@ pub fn renderers_running() -> bool {
 /// The wallpaper chosen in the daemon; empty — the daemon does not answer or
 /// there is no wallpaper.
 fn live_current_id() -> String {
-    run_capture(&["busctl", "--user", "get-property", DAEMON_BUS, DAEMON_PATH, DAEMON_IFACE, "CurrentWallpaperId"])
-        .filter(|(code, _)| *code == 0)
-        .map(|(_, out)| busctl_string(&out))
-        .unwrap_or_default()
+    run_capture(&[
+        "busctl",
+        "--user",
+        "get-property",
+        DAEMON_BUS,
+        DAEMON_PATH,
+        DAEMON_IFACE,
+        "CurrentWallpaperId",
+    ])
+    .filter(|(code, _)| *code == 0)
+    .map(|(_, out)| busctl_string(&out))
+    .unwrap_or_default()
 }
 
 /// Whether the journal has a record of an abnormal exit of process `pid`.
 fn live_crashed(pid: u32) -> bool {
     let by_id = format!("MESSAGE_ID={COREDUMP_MESSAGE_ID}");
     let by_pid = format!("COREDUMP_PID={pid}");
-    run_capture(&["journalctl", "--user", "--no-pager", "-o", "json", "--since", "-15min", &by_id, &by_pid])
-        .map(|(_, out)| journal_names_renderer_crash(&out))
-        .unwrap_or(false)
+    run_capture(&[
+        "journalctl",
+        "--user",
+        "--no-pager",
+        "-o",
+        "json",
+        "--since",
+        "-15min",
+        &by_id,
+        &by_pid,
+    ])
+    .map(|(_, out)| journal_names_renderer_crash(&out))
+    .unwrap_or(false)
 }
 
 /// Ask the daemon to apply wallpaper `id` again.
 fn live_apply(id: &str) -> bool {
-    run_capture(&["busctl", "--user", "call", DAEMON_BUS, DAEMON_PATH, DAEMON_IFACE, "ApplyById", "s", id])
-        .is_some_and(|(code, _)| code == 0)
+    run_capture(&[
+        "busctl",
+        "--user",
+        "call",
+        DAEMON_BUS,
+        DAEMON_PATH,
+        DAEMON_IFACE,
+        "ApplyById",
+        "s",
+        id,
+    ])
+    .is_some_and(|(code, _)| code == 0)
 }
 
 fn now_secs() -> u64 {
@@ -628,7 +706,8 @@ pub fn open_actions() -> Vec<(String, String)> {
 /// watchdog keeps watching.
 fn ask_open_wallpaper_engine(text: String) {
     std::thread::spawn(move || {
-        let answer = crate::utils::notify_ask_live(&notice_title(), &text, &open_actions(), "", 24 * 3600);
+        let answer =
+            crate::utils::notify_ask_live(&notice_title(), &text, &open_actions(), "", 24 * 3600);
         if answer.as_deref() == Some(ACTION_OPEN) {
             let section = format!("{}wallpaper_engine", crate::cli::SECTION_FLAG);
             if let Err(e) = crate::installer::open_rexon_live(&[&section]) {
@@ -673,7 +752,11 @@ fn spawn_line_monitor(
     use std::io::BufRead;
     use std::os::unix::process::CommandExt;
     let Some(bin) = crate::utils::which(argv[0], std::env::var("PATH").ok().as_deref()) else {
-        crate::log_info!("wallpaper", "сторож живых обоев: нет {}, это событие не ловится", argv[0]);
+        crate::log_info!(
+            "wallpaper",
+            "сторож живых обоев: нет {}, это событие не ловится",
+            argv[0]
+        );
         return;
     };
     let _ = std::thread::Builder::new()
@@ -705,17 +788,33 @@ fn spawn_line_monitor(
             }
             let _ = child.kill();
             let _ = child.wait();
-            crate::log_info!("wallpaper", "сторож живых обоев: {} завершился, событие больше не ловится", argv[0]);
+            crate::log_info!(
+                "wallpaper",
+                "сторож живых обоев: {} завершился, событие больше не ловится",
+                argv[0]
+            );
         });
 }
 
 /// logind's signal about resuming from sleep — the system bus, without root.
 const SLEEP_MONITOR: &[&str] = &[
-    "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1",
+    "gdbus",
+    "monitor",
+    "--system",
+    "--dest",
+    "org.freedesktop.login1",
+    "--object-path",
+    "/org/freedesktop/login1",
 ];
 /// Kernel events from DRM devices (`WEDGED=` after a reset) — the netlink socket
 /// is read without root.
-const DRM_MONITOR: &[&str] = &["udevadm", "monitor", "--kernel", "--property", "--subsystem-match=drm"];
+const DRM_MONITOR: &[&str] = &[
+    "udevadm",
+    "monitor",
+    "--kernel",
+    "--property",
+    "--subsystem-match=drm",
+];
 /// Memory image records of devices: after a reset a GPU gets `devcdN` here (it
 /// lives for ~5 minutes, readable without root).
 const DEVCOREDUMP_DIR: &str = "/sys/class/devcoredump";
@@ -723,7 +822,9 @@ const DEVCOREDUMP_DIR: &str = "/sys/class/devcoredump";
 /// `devcoredump` records now: (name, is it a GPU — the device has a `drm`
 /// directory).
 fn live_devcoredumps() -> Vec<(String, bool)> {
-    let Ok(dir) = std::fs::read_dir(DEVCOREDUMP_DIR) else { return Vec::new() };
+    let Ok(dir) = std::fs::read_dir(DEVCOREDUMP_DIR) else {
+        return Vec::new();
+    };
     dir.flatten()
         .filter_map(|e| {
             let name = e.file_name().to_str()?.to_string();
@@ -738,24 +839,32 @@ fn live_devcoredumps() -> Vec<(String, bool)> {
 /// Whether the process's executable matches our host (checked by path, never by
 /// name).
 fn pid_runs(pid: i64, binary: &str) -> bool {
-    let Ok(exe) = std::fs::read_link(format!("/proc/{pid}/exe")) else { return false };
+    let Ok(exe) = std::fs::read_link(format!("/proc/{pid}/exe")) else {
+        return false;
+    };
     let want = std::fs::canonicalize(binary).unwrap_or_else(|_| binary.into());
     exe == want
 }
 
 /// A process mark from the session directory.
 fn live_beat(runtime: &str, pid: i64) -> Option<u64> {
-    std::fs::read_to_string(heartbeat_path(runtime, pid)).ok().and_then(|t| parse_heartbeat(&t))
+    std::fs::read_to_string(heartbeat_path(runtime, pid))
+        .ok()
+        .and_then(|t| parse_heartbeat(&t))
 }
 
 /// Host processes started by the shell extension: a mark in the session
 /// directory, the process is alive and it is our binary. Marks of dead processes
 /// are removed.
 fn live_extension_hosts(runtime: &str, binary: &str) -> Vec<i64> {
-    let Ok(dir) = std::fs::read_dir(runtime) else { return Vec::new() };
+    let Ok(dir) = std::fs::read_dir(runtime) else {
+        return Vec::new();
+    };
     let mut pids = Vec::new();
     for entry in dir.flatten() {
-        let Some(pid) = entry.file_name().to_str().and_then(heartbeat_pid) else { continue };
+        let Some(pid) = entry.file_name().to_str().and_then(heartbeat_pid) else {
+            continue;
+        };
         if pid_runs(pid, binary) {
             pids.push(pid);
         } else if !std::path::Path::new(&format!("/proc/{pid}")).exists() {
@@ -772,7 +881,9 @@ fn live_host_pass(watch: &mut HostWatch) {
     let slot = exec::live_slot();
     // The executor is busy (an apply or a supervisor measurement is in progress) —
     // next time.
-    let Some(snap) = exec::try_with_slot(&slot, |e| e.host_snapshot()) else { return };
+    let Some(snap) = exec::try_with_slot(&slot, |e| e.host_snapshot()) else {
+        return;
+    };
     let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_default();
     // The marks are walked on every pass: along the way marks of dead
     // processes are removed (our children's too — they do not clean up after
@@ -782,18 +893,34 @@ fn live_host_pass(watch: &mut HostWatch) {
     } else {
         live_extension_hosts(&runtime, snap.host_binary.as_deref().unwrap_or(""))
     };
-    let pids = if snap.via_extension { marked } else { snap.pids.clone() };
+    let pids = if snap.via_extension {
+        marked
+    } else {
+        snap.pids.clone()
+    };
     let tick = HostTick {
         subject: snap.subject.clone(),
         exited: snap.exited,
-        beats: pids.iter().map(|pid| if runtime.is_empty() { None } else { live_beat(&runtime, *pid) }).collect(),
+        beats: pids
+            .iter()
+            .map(|pid| {
+                if runtime.is_empty() {
+                    None
+                } else {
+                    live_beat(&runtime, *pid)
+                }
+            })
+            .collect(),
         paused: snap.paused,
         by_heartbeat_only: snap.via_extension,
     };
     match watch.tick(boottime_secs(), &tick) {
         HostStep::Nothing => {}
         HostStep::Restart { subject, why } => {
-            crate::log_warn!("wallpaper", "хост обоев {subject}: {why:?} — поднимаю обои заново");
+            crate::log_warn!(
+                "wallpaper",
+                "хост обоев {subject}: {why:?} — поднимаю обои заново"
+            );
             if snap.via_extension {
                 // A hung child of the shell: we take it down ourselves — verified by
                 // path that it is our binary. Our own children are taken down by the
@@ -805,7 +932,15 @@ fn live_host_pass(watch: &mut HostWatch) {
                 }
             }
             let res = exec::run_in_slot(&slot, |e| e.restart_host());
-            crate::log_info!("wallpaper", "хост обоев {subject}: подъём {}", if res.ok { "удался" } else { "не удался" });
+            crate::log_info!(
+                "wallpaper",
+                "хост обоев {subject}: подъём {}",
+                if res.ok {
+                    "удался"
+                } else {
+                    "не удался"
+                }
+            );
             if !res.ok {
                 // Bringing it back failed (no file, the host refused) — from here on
                 // the same as after repeated crashes.
@@ -822,9 +957,17 @@ fn give_up_host(slot: &crate::wallpaper_exec::LiveSlot, subject: &str) {
     crate::log_warn!(
         "wallpaper",
         "хост обоев {subject} падает подряд — больше не поднимаю; {}",
-        if still { "поставлен неподвижный кадр" } else { "возвращена прежняя картинка" }
+        if still {
+            "поставлен неподвижный кадр"
+        } else {
+            "возвращена прежняя картинка"
+        }
     );
-    let text = if still { host_still_frame_text() } else { host_previous_picture_text() };
+    let text = if still {
+        host_still_frame_text()
+    } else {
+        host_previous_picture_text()
+    };
     crate::utils::notify_live(&notice_title(), &text);
 }
 
@@ -838,21 +981,38 @@ pub fn run_forever() {
     let renderers = ["journalctl", "busctl"].iter().all(|tool| {
         let found = crate::utils::which(tool, path.as_deref()).is_some();
         if !found {
-            crate::log_info!("wallpaper", "сторож рисовальщика waywallen не работает: нет {tool}");
+            crate::log_info!(
+                "wallpaper",
+                "сторож рисовальщика waywallen не работает: нет {tool}"
+            );
         }
         found
     });
     let (tx, rx) = std::sync::mpsc::channel();
-    spawn_line_monitor(SLEEP_MONITOR, |l| (parse_prepare_for_sleep(l) == Some(false)).then_some(SystemEvent::Woke), tx.clone());
-    spawn_line_monitor(DRM_MONITOR, |l| parse_drm_wedged(l).then_some(SystemEvent::GpuReset), tx);
-    crate::log_info!("wallpaper", "сторож живых обоев запущен: проход раз в {POLL_SECS} с");
+    spawn_line_monitor(
+        SLEEP_MONITOR,
+        |l| (parse_prepare_for_sleep(l) == Some(false)).then_some(SystemEvent::Woke),
+        tx.clone(),
+    );
+    spawn_line_monitor(
+        DRM_MONITOR,
+        |l| parse_drm_wedged(l).then_some(SystemEvent::GpuReset),
+        tx,
+    );
+    crate::log_info!(
+        "wallpaper",
+        "сторож живых обоев запущен: проход раз в {POLL_SECS} с"
+    );
     let mut watch = Watch::default();
     let mut host = HostWatch::default();
     let mut dumps: Option<Vec<String>> = None;
     loop {
         match rx.recv_timeout(std::time::Duration::from_secs(POLL_SECS)) {
             Ok(SystemEvent::Woke) => {
-                crate::log_info!("wallpaper", "система вышла из сна — проверю, рисуют ли обои");
+                crate::log_info!(
+                    "wallpaper",
+                    "система вышла из сна — проверю, рисуют ли обои"
+                );
                 host.woke(boottime_secs());
                 continue; // the check — after RESUME_GRACE_SECS, in an ordinary pass
             }
@@ -867,7 +1027,10 @@ pub fn run_forever() {
             }
         }
         if new_gpu_dump(&mut dumps, &live_devcoredumps()) {
-            crate::log_warn!("wallpaper", "видеокарта сброшена (новая запись devcoredump)");
+            crate::log_warn!(
+                "wallpaper",
+                "видеокарта сброшена (новая запись devcoredump)"
+            );
             host.gpu_reset();
         }
         live_host_pass(&mut host);
@@ -884,9 +1047,20 @@ pub fn run_forever() {
         match watch.tick(now_secs(), &alive, &current, &live_crashed) {
             Step::Nothing => {}
             Step::Recover { id } => {
-                crate::log_warn!("wallpaper", "рисовальщик обоев {id} аварийно завершился — применяю обои заново");
+                crate::log_warn!(
+                    "wallpaper",
+                    "рисовальщик обоев {id} аварийно завершился — применяю обои заново"
+                );
                 let ok = live_apply(&id);
-                crate::log_info!("wallpaper", "повторное применение обоев {id}: {}", if ok { "принято демоном" } else { "демон отказал" });
+                crate::log_info!(
+                    "wallpaper",
+                    "повторное применение обоев {id}: {}",
+                    if ok {
+                        "принято демоном"
+                    } else {
+                        "демон отказал"
+                    }
+                );
                 if ok {
                     crate::utils::notify_live(&notice_title(), &recovered_text());
                 } else {
@@ -894,7 +1068,10 @@ pub fn run_forever() {
                 }
             }
             Step::GiveUp { id } => {
-                crate::log_warn!("wallpaper", "рисовальщик обоев {id} упал повторно — больше не перезапускаю");
+                crate::log_warn!(
+                    "wallpaper",
+                    "рисовальщик обоев {id} упал повторно — больше не перезапускаю"
+                );
                 ask_open_wallpaper_engine(gave_up_text());
             }
         }
@@ -917,17 +1094,29 @@ mod tests {
         // The process vanished, there is no crash record yet — we wait.
         assert_eq!(w.tick(10, &[], "16352", &none), Step::Nothing);
         // The record appeared on the next pass — we restart.
-        assert_eq!(w.tick(20, &[], "16352", &crashed_set(&[100])), Step::Recover { id: "16352".into() });
+        assert_eq!(
+            w.tick(20, &[], "16352", &crashed_set(&[100])),
+            Step::Recover { id: "16352".into() }
+        );
         // The daemon started a new process; it crashed again in the same window — refusal.
         assert_eq!(w.tick(30, &[200], "16352", &none), Step::Nothing);
-        assert_eq!(w.tick(40, &[], "16352", &crashed_set(&[200])), Step::GiveUp { id: "16352".into() });
+        assert_eq!(
+            w.tick(40, &[], "16352", &crashed_set(&[200])),
+            Step::GiveUp { id: "16352".into() }
+        );
         // After a refusal we no longer touch the same wallpaper, even if it was applied
         // by hand and crashed once more.
         assert_eq!(w.tick(50, &[300], "16352", &none), Step::Nothing);
-        assert_eq!(w.tick(60, &[], "16352", &crashed_set(&[300])), Step::Nothing);
+        assert_eq!(
+            w.tick(60, &[], "16352", &crashed_set(&[300])),
+            Step::Nothing
+        );
         // Another wallpaper — the count starts over.
         assert_eq!(w.tick(70, &[400], "777", &none), Step::Nothing);
-        assert_eq!(w.tick(80, &[], "777", &crashed_set(&[400])), Step::Recover { id: "777".into() });
+        assert_eq!(
+            w.tick(80, &[], "777", &crashed_set(&[400])),
+            Step::Recover { id: "777".into() }
+        );
     }
 
     #[test]
@@ -939,7 +1128,10 @@ mod tests {
         for at in 1..=5 {
             assert_eq!(w.tick(at * 10, &[], "1", &none), Step::Nothing);
         }
-        assert!(w.pending.is_empty(), "ожидание записи об аварии не кончилось");
+        assert!(
+            w.pending.is_empty(),
+            "ожидание записи об аварии не кончилось"
+        );
 
         // Crashed, but the person has already chosen another wallpaper — we do not
         // bring the old one back.
@@ -963,19 +1155,33 @@ mod tests {
         let mut w = Watch::default();
         let none = crashed_set(&[]);
         w.tick(0, &[1], "9", &none);
-        assert_eq!(w.tick(10, &[], "9", &crashed_set(&[1])), Step::Recover { id: "9".into() });
+        assert_eq!(
+            w.tick(10, &[], "9", &crashed_set(&[1])),
+            Step::Recover { id: "9".into() }
+        );
         // The next crash — an hour later: this is no longer "in a row".
         let later = 10 + RECOVERY_WINDOW_SECS + 3000;
         w.tick(later, &[2], "9", &none);
-        assert_eq!(w.tick(later + 10, &[], "9", &crashed_set(&[2])), Step::Recover { id: "9".into() });
+        assert_eq!(
+            w.tick(later + 10, &[], "9", &crashed_set(&[2])),
+            Step::Recover { id: "9".into() }
+        );
     }
 
     fn alive(subject: &str, beats: &[Option<u64>]) -> HostTick {
-        HostTick { subject: Some(subject.into()), beats: beats.to_vec(), ..HostTick::default() }
+        HostTick {
+            subject: Some(subject.into()),
+            beats: beats.to_vec(),
+            ..HostTick::default()
+        }
     }
 
     fn exited(subject: &str) -> HostTick {
-        HostTick { subject: Some(subject.into()), exited: true, ..HostTick::default() }
+        HostTick {
+            subject: Some(subject.into()),
+            exited: true,
+            ..HostTick::default()
+        }
     }
 
     #[test]
@@ -983,17 +1189,38 @@ mod tests {
         let mut w = HostWatch::default();
         let s = "video:/v.mp4";
         assert_eq!(w.tick(100, &alive(s, &[Some(99)])), HostStep::Nothing);
-        assert_eq!(w.tick(110, &exited(s)), HostStep::Restart { subject: s.into(), why: HostTrouble::Crashed });
+        assert_eq!(
+            w.tick(110, &exited(s)),
+            HostStep::Restart {
+                subject: s.into(),
+                why: HostTrouble::Crashed
+            }
+        );
         assert_eq!(w.tick(120, &alive(s, &[Some(119)])), HostStep::Nothing);
-        assert_eq!(w.tick(130, &exited(s)), HostStep::Restart { subject: s.into(), why: HostTrouble::Crashed });
+        assert_eq!(
+            w.tick(130, &exited(s)),
+            HostStep::Restart {
+                subject: s.into(),
+                why: HostTrouble::Crashed
+            }
+        );
         // The third crash in a row — a frame, not a crash loop.
-        assert_eq!(w.tick(140, &exited(s)), HostStep::StillFrame { subject: s.into() });
+        assert_eq!(
+            w.tick(140, &exited(s)),
+            HostStep::StillFrame { subject: s.into() }
+        );
         // This wallpaper was given up on: from now on we stay silent until the person
         // changes it.
         assert_eq!(w.tick(150, &exited(s)), HostStep::Nothing);
         // Another wallpaper — the count starts over.
         let other = "web:/page/index.html";
-        assert_eq!(w.tick(160, &exited(other)), HostStep::Restart { subject: other.into(), why: HostTrouble::Crashed });
+        assert_eq!(
+            w.tick(160, &exited(other)),
+            HostStep::Restart {
+                subject: other.into(),
+                why: HostTrouble::Crashed
+            }
+        );
     }
 
     #[test]
@@ -1002,7 +1229,14 @@ mod tests {
         let s = "swf:/a.swf";
         for k in 0..6u64 {
             let at = 100 + k * (RECOVERY_WINDOW_SECS + 1);
-            assert_eq!(w.tick(at, &exited(s)), HostStep::Restart { subject: s.into(), why: HostTrouble::Crashed }, "падение {k}");
+            assert_eq!(
+                w.tick(at, &exited(s)),
+                HostStep::Restart {
+                    subject: s.into(),
+                    why: HostTrouble::Crashed
+                },
+                "падение {k}"
+            );
         }
     }
 
@@ -1013,7 +1247,10 @@ mod tests {
         w.woke(10);
         assert_eq!(w.tick(100, &HostTick::default()), HostStep::Nothing);
         // Events without our own wallpaper do not apply to the next wallpaper.
-        assert_eq!(w.tick(110, &alive("video:/v.mp4", &[Some(109)])), HostStep::Nothing);
+        assert_eq!(
+            w.tick(110, &alive("video:/v.mp4", &[Some(109)])),
+            HostStep::Nothing
+        );
     }
 
     #[test]
@@ -1027,14 +1264,20 @@ mod tests {
         // The period is over, the mark is still from before sleep — hung.
         assert_eq!(
             w.tick(1000 + RESUME_GRACE_SECS, &alive(s, &[Some(100)])),
-            HostStep::Restart { subject: s.into(), why: HostTrouble::Hung }
+            HostStep::Restart {
+                subject: s.into(),
+                why: HostTrouble::Hung
+            }
         );
 
         // Checked in after sleep — alive, we do nothing.
         let mut w = HostWatch::default();
         w.tick(100, &alive(s, &[Some(100)]));
         w.woke(1000);
-        assert_eq!(w.tick(1000 + RESUME_GRACE_SECS, &alive(s, &[Some(1003)])), HostStep::Nothing);
+        assert_eq!(
+            w.tick(1000 + RESUME_GRACE_SECS, &alive(s, &[Some(1003)])),
+            HostStep::Nothing
+        );
     }
 
     #[test]
@@ -1051,10 +1294,16 @@ mod tests {
         assert_eq!(w.tick(10_000, &t), HostStep::Nothing);
         // Without sleep the mark becomes stale only after a long period.
         let mut w = HostWatch::default();
-        assert_eq!(w.tick(100 + HEARTBEAT_STALE_SECS, &alive(s, &[Some(100)])), HostStep::Nothing);
+        assert_eq!(
+            w.tick(100 + HEARTBEAT_STALE_SECS, &alive(s, &[Some(100)])),
+            HostStep::Nothing
+        );
         assert_eq!(
             w.tick(101 + HEARTBEAT_STALE_SECS, &alive(s, &[Some(100)])),
-            HostStep::Restart { subject: s.into(), why: HostTrouble::Hung }
+            HostStep::Restart {
+                subject: s.into(),
+                why: HostTrouble::Hung
+            }
         );
     }
 
@@ -1064,7 +1313,13 @@ mod tests {
         let s = "web:https://example.com";
         w.tick(100, &alive(s, &[Some(100)]));
         w.gpu_reset();
-        assert_eq!(w.tick(101, &alive(s, &[Some(101)])), HostStep::Restart { subject: s.into(), why: HostTrouble::GpuReset });
+        assert_eq!(
+            w.tick(101, &alive(s, &[Some(101)])),
+            HostStep::Restart {
+                subject: s.into(),
+                why: HostTrouble::GpuReset
+            }
+        );
         // The reset is handled once.
         assert_eq!(w.tick(102, &alive(s, &[Some(102)])), HostStep::Nothing);
     }
@@ -1085,7 +1340,13 @@ mod tests {
         assert_eq!(w.tick(110, &ext(&[])), HostStep::Nothing);
         assert_eq!(w.tick(120, &ext(&[Some(120)])), HostStep::Nothing);
         // It was alive — it vanished.
-        assert_eq!(w.tick(130, &ext(&[])), HostStep::Restart { subject: s.into(), why: HostTrouble::Crashed });
+        assert_eq!(
+            w.tick(130, &ext(&[])),
+            HostStep::Restart {
+                subject: s.into(),
+                why: HostTrouble::Crashed
+            }
+        );
         // The new host has not checked in yet — we wait again rather than restart in
         // a loop.
         assert_eq!(w.tick(140, &ext(&[])), HostStep::Nothing);
@@ -1105,17 +1366,29 @@ mod tests {
 
     #[test]
     fn host_signals_are_parsed() {
-        let woke = "/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (false,)";
-        let sleeping = "/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (true,)";
+        let woke =
+            "/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (false,)";
+        let sleeping =
+            "/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (true,)";
         assert_eq!(parse_prepare_for_sleep(woke), Some(false));
         assert_eq!(parse_prepare_for_sleep(sleeping), Some(true));
-        assert_eq!(parse_prepare_for_sleep("/org/freedesktop/login1: org.freedesktop.login1.Manager.SessionNew ('3',)"), None);
+        assert_eq!(
+            parse_prepare_for_sleep(
+                "/org/freedesktop/login1: org.freedesktop.login1.Manager.SessionNew ('3',)"
+            ),
+            None
+        );
         assert!(parse_drm_wedged("WEDGED=none"));
         assert!(parse_drm_wedged("  WEDGED=rebind,bus-reset"));
         assert!(!parse_drm_wedged("ACTION=change"));
-        assert!(!parse_drm_wedged("KERNEL[12.3] change /devices/x/drm/card1 (drm)"));
+        assert!(!parse_drm_wedged(
+            "KERNEL[12.3] change /devices/x/drm/card1 (drm)"
+        ));
 
-        assert_eq!(heartbeat_path("/run/user/1000/", 42), "/run/user/1000/rexon-wp-heartbeat-42");
+        assert_eq!(
+            heartbeat_path("/run/user/1000/", 42),
+            "/run/user/1000/rexon-wp-heartbeat-42"
+        );
         assert_eq!(heartbeat_pid("rexon-wp-heartbeat-42"), Some(42));
         assert_eq!(heartbeat_pid("rexon-wp-heartbeat-"), None);
         assert_eq!(heartbeat_pid("rexon-wp-frame.rgba"), None);
@@ -1127,7 +1400,10 @@ mod tests {
         assert!(!new_gpu_dump(&mut known, &[("devcd1".into(), true)]));
         assert!(!new_gpu_dump(&mut known, &[("devcd1".into(), true)]));
         // A new record not from the GPU — not our case.
-        assert!(!new_gpu_dump(&mut known, &[("devcd1".into(), true), ("devcd2".into(), false)]));
+        assert!(!new_gpu_dump(
+            &mut known,
+            &[("devcd1".into(), true), ("devcd2".into(), false)]
+        ));
         assert!(new_gpu_dump(&mut known, &[("devcd3".into(), true)]));
     }
 
@@ -1137,19 +1413,36 @@ mod tests {
         let c = still_frame_candidates("/lib/123/index.html", Some(project));
         assert_eq!(c[0], "/lib/123/preview.gif");
         assert!(c.contains(&"/lib/123/preview.jpg".to_string()));
-        assert_eq!(still_frame_candidates("file:///lib/7/Page.HTML", None)[0], "/lib/7/preview.jpg");
-        assert_eq!(still_frame_candidates("/flash/a.swf", None)[0], "/flash/preview.jpg");
-        assert_eq!(still_frame_candidates("/lib/123/", None)[0], "/lib/123/preview.jpg");
+        assert_eq!(
+            still_frame_candidates("file:///lib/7/Page.HTML", None)[0],
+            "/lib/7/preview.jpg"
+        );
+        assert_eq!(
+            still_frame_candidates("/flash/a.swf", None)[0],
+            "/flash/preview.jpg"
+        );
+        assert_eq!(
+            still_frame_candidates("/lib/123/", None)[0],
+            "/lib/123/preview.jpg"
+        );
         assert!(still_frame_candidates("https://example.com", None).is_empty());
         // We do not take a foreign path into the preview (escaping the directory).
         let evil = r#"{"preview":"../../etc/x.png"}"#;
-        assert_eq!(still_frame_candidates("/lib/1/index.html", Some(evil))[0], "/lib/1/preview.jpg");
-        assert_eq!(still_frame_dir("/lib/1/index.html").as_deref(), Some("/lib/1"));
+        assert_eq!(
+            still_frame_candidates("/lib/1/index.html", Some(evil))[0],
+            "/lib/1/preview.jpg"
+        );
+        assert_eq!(
+            still_frame_dir("/lib/1/index.html").as_deref(),
+            Some("/lib/1")
+        );
     }
 
     #[test]
     fn system_answers_are_parsed() {
-        assert!(is_renderer_exe("/home/u/.local/share/waywallen/plugins/x/bin/waywallen-wescene-renderer"));
+        assert!(is_renderer_exe(
+            "/home/u/.local/share/waywallen/plugins/x/bin/waywallen-wescene-renderer"
+        ));
         assert!(is_renderer_exe("waywallen-weweb-renderer"));
         assert!(!is_renderer_exe("/tmp/.mount_x/usr/bin/waywallen"));
         assert!(!is_renderer_exe("rexon-wallpaper-host"));
@@ -1158,7 +1451,9 @@ mod tests {
         assert_eq!(busctl_string("u 5\n"), "");
         let entry = r#"{"COREDUMP_PID":"729862","COREDUMP_EXE":"/home/u/p/bin/waywallen-wescene-renderer","COREDUMP_SIGNAL_NAME":"SIGABRT"}"#;
         assert!(journal_names_renderer_crash(entry));
-        assert!(!journal_names_renderer_crash(r#"{"COREDUMP_PID":"5","COREDUMP_EXE":"/usr/bin/firefox"}"#));
+        assert!(!journal_names_renderer_crash(
+            r#"{"COREDUMP_PID":"5","COREDUMP_EXE":"/usr/bin/firefox"}"#
+        ));
         assert!(!journal_names_renderer_crash(""));
     }
 }

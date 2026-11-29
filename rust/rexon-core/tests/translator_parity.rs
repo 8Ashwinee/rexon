@@ -54,7 +54,10 @@ fn html_segmentation_matches_python() {
     // Translating look names/descriptions — a Russian-speaking UI, so the
     // reference MUST contain Cyrillic (segmentation cuts by characters, not
     // bytes), mixed strings and empty/whitespace input.
-    assert!(is_cyrillic_covered(cases, "input") >= 10, "мало кириллических кейсов");
+    assert!(
+        is_cyrillic_covered(cases, "input") >= 10,
+        "мало кириллических кейсов"
+    );
     assert!(
         cases.iter().any(|c| {
             let s = c["input"].as_str().unwrap();
@@ -63,13 +66,16 @@ fn html_segmentation_matches_python() {
         "нет смешанных латиница+кириллица кейсов"
     );
     assert!(
-        cases.iter().any(|c| c["input"].as_str().unwrap().is_empty()),
+        cases
+            .iter()
+            .any(|c| c["input"].as_str().unwrap().is_empty()),
         "нет кейса пустого входа"
     );
     assert!(
-        cases
-            .iter()
-            .any(|c| { let s = c["input"].as_str().unwrap(); !s.is_empty() && s.trim().is_empty() }),
+        cases.iter().any(|c| {
+            let s = c["input"].as_str().unwrap();
+            !s.is_empty() && s.trim().is_empty()
+        }),
         "нет кейса из одних пробелов"
     );
 }
@@ -101,7 +107,10 @@ fn cache_key_matches_python() {
     let hashes = g["hashes"].as_array().unwrap();
     // Key = SHA-1 of the UTF-8 bytes: Cyrillic/emoji must be in the reference,
     // otherwise an encoding mismatch would go unnoticed.
-    assert!(is_cyrillic_covered(hashes, "text") >= 4, "мало кириллицы в ключах кеша");
+    assert!(
+        is_cyrillic_covered(hashes, "text") >= 4,
+        "мало кириллицы в ключах кеша"
+    );
     for c in hashes {
         let src = c["src"].as_str().unwrap();
         let tgt = c["tgt"].as_str().unwrap();
@@ -168,7 +177,11 @@ fn user_lang_matches_python() {
 fn looks_like_html_matches_python() {
     for c in golden()["looks"].as_array().unwrap() {
         let input = c["input"].as_str().unwrap();
-        assert_eq!(looks_like_html(input), c["html"].as_bool().unwrap(), "looks для {input:?}");
+        assert_eq!(
+            looks_like_html(input),
+            c["html"].as_bool().unwrap(),
+            "looks для {input:?}"
+        );
     }
 }
 
@@ -179,9 +192,16 @@ fn probe_text_matches_python() {
     let cases = g["probes"].as_array().unwrap();
     for c in cases {
         let input = c["input"].as_str().unwrap();
-        assert_eq!(probe_text(input), c["probe"].as_str().unwrap(), "probe для {input:?}");
+        assert_eq!(
+            probe_text(input),
+            c["probe"].as_str().unwrap(),
+            "probe для {input:?}"
+        );
     }
-    assert!(is_cyrillic_covered(cases, "input") >= 4, "мало кириллицы в probe-кейсах");
+    assert!(
+        is_cyrillic_covered(cases, "input") >= 4,
+        "мало кириллицы в probe-кейсах"
+    );
 }
 
 /// Language detection heuristic (without langdetect).
@@ -207,8 +227,8 @@ fn plan_translate_text_matches_python() {
         let text = c["text"].as_str().unwrap();
         let target = c["target"].as_str().unwrap();
         let detected = c["detected_src"].as_str(); // None → null
-        // The reference field is still called `argos_available` (captured from the
-        // former engine); the core parameter is the neutral `engine_available`.
+                                                   // The reference field is still called `argos_available` (captured from the
+                                                   // former engine); the core parameter is the neutral `engine_available`.
         let engine = c["argos_available"].as_bool().unwrap();
         let pair = c["src_pair_ensurable"].as_bool().unwrap();
         let got = plan_translate_text(text, target, detected, engine, pair);

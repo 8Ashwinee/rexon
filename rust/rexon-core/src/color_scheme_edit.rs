@@ -59,7 +59,12 @@ pub fn is_user_scheme(path: &str, home: &str) -> bool {
 /// The KDE editor command for scheme `name` (the file name without
 /// `.colors`), as in `KCMColors::editScheme`. `None` means the program is
 /// missing (`has_editor`); then Rexon's own editor is used.
-pub fn kde_editor_argv(name: &str, user_scheme: bool, mode: EditMode, has_editor: bool) -> Option<Vec<String>> {
+pub fn kde_editor_argv(
+    name: &str,
+    user_scheme: bool,
+    mode: EditMode,
+    has_editor: bool,
+) -> Option<Vec<String>> {
     if !has_editor || name.trim().is_empty() {
         return None;
     }
@@ -124,14 +129,22 @@ pub fn edit_open(
             overwrite: String::new(),
         });
     }
-    let shown = if display.trim().is_empty() { name.as_str() } else { display.trim() };
+    let shown = if display.trim().is_empty() {
+        name.as_str()
+    } else {
+        display.trim()
+    };
     Some(EditOpen {
         mode: "own".into(),
         argv: Vec::new(),
         name: suggested_name(shown, mode, user),
         roles: read_roles(base_text),
         base: file,
-        overwrite: if mode == EditMode::Edit && user { name } else { String::new() },
+        overwrite: if mode == EditMode::Edit && user {
+            name
+        } else {
+            String::new()
+        },
     })
 }
 
@@ -152,12 +165,48 @@ struct RoleDef {
 /// (`[WM]`); the others use the "normal" background and text of their
 /// `Colors:*` group.
 const ROLES: &[RoleDef] = &[
-    RoleDef { key: "window", label: n_("Window"), group: "Colors:Window", bg_key: "BackgroundNormal", fg_key: "ForegroundNormal" },
-    RoleDef { key: "view", label: n_("View (lists and text fields)"), group: "Colors:View", bg_key: "BackgroundNormal", fg_key: "ForegroundNormal" },
-    RoleDef { key: "button", label: n_("Button"), group: "Colors:Button", bg_key: "BackgroundNormal", fg_key: "ForegroundNormal" },
-    RoleDef { key: "selection", label: n_("Selection"), group: "Colors:Selection", bg_key: "BackgroundNormal", fg_key: "ForegroundNormal" },
-    RoleDef { key: "tooltip", label: n_("Tooltip"), group: "Colors:Tooltip", bg_key: "BackgroundNormal", fg_key: "ForegroundNormal" },
-    RoleDef { key: "titlebar", label: n_("Window title bar"), group: "WM", bg_key: "activeBackground", fg_key: "activeForeground" },
+    RoleDef {
+        key: "window",
+        label: n_("Window"),
+        group: "Colors:Window",
+        bg_key: "BackgroundNormal",
+        fg_key: "ForegroundNormal",
+    },
+    RoleDef {
+        key: "view",
+        label: n_("View (lists and text fields)"),
+        group: "Colors:View",
+        bg_key: "BackgroundNormal",
+        fg_key: "ForegroundNormal",
+    },
+    RoleDef {
+        key: "button",
+        label: n_("Button"),
+        group: "Colors:Button",
+        bg_key: "BackgroundNormal",
+        fg_key: "ForegroundNormal",
+    },
+    RoleDef {
+        key: "selection",
+        label: n_("Selection"),
+        group: "Colors:Selection",
+        bg_key: "BackgroundNormal",
+        fg_key: "ForegroundNormal",
+    },
+    RoleDef {
+        key: "tooltip",
+        label: n_("Tooltip"),
+        group: "Colors:Tooltip",
+        bg_key: "BackgroundNormal",
+        fg_key: "ForegroundNormal",
+    },
+    RoleDef {
+        key: "titlebar",
+        label: n_("Window title bar"),
+        group: "WM",
+        bg_key: "activeBackground",
+        fg_key: "activeForeground",
+    },
 ];
 
 /// A role with its colors for the editor window (`#rrggbb`).
@@ -216,14 +265,31 @@ pub fn build_scheme(base: &str, name: &str, stem: &str, roles: &[SchemeRole]) ->
         .filter(|l| !l.trim_start().starts_with("Name["))
         .collect();
     let mut edits = vec![
-        IniEdit { group: "General".into(), key: "Name".into(), value: Some(name.to_string()) },
-        IniEdit { group: "General".into(), key: "ColorScheme".into(), value: Some(stem.to_string()) },
+        IniEdit {
+            group: "General".into(),
+            key: "Name".into(),
+            value: Some(name.to_string()),
+        },
+        IniEdit {
+            group: "General".into(),
+            key: "ColorScheme".into(),
+            value: Some(stem.to_string()),
+        },
     ];
     for role in roles {
-        let Some(def) = ROLES.iter().find(|r| r.key == role.key) else { continue };
-        for (key, color) in [(def.bg_key, &role.background), (def.fg_key, &role.foreground)] {
+        let Some(def) = ROLES.iter().find(|r| r.key == role.key) else {
+            continue;
+        };
+        for (key, color) in [
+            (def.bg_key, &role.background),
+            (def.fg_key, &role.foreground),
+        ] {
             if let Some(c) = Rgb::parse(color) {
-                edits.push(IniEdit { group: def.group.into(), key: key.into(), value: Some(c.kde()) });
+                edits.push(IniEdit {
+                    group: def.group.into(),
+                    key: key.into(),
+                    value: Some(c.kde()),
+                });
             }
         }
     }
@@ -251,7 +317,11 @@ pub fn save_scheme(
     overwrite: Option<&str>,
     system_dirs: &[String],
 ) -> SaveResult {
-    let fail = |message: String| SaveResult { ok: false, message, path: String::new() };
+    let fail = |message: String| SaveResult {
+        ok: false,
+        message,
+        path: String::new(),
+    };
     let name = name.trim();
     let Some(stem) = file_stem_for(name) else {
         return fail(tr("Enter a name for the color scheme."));
@@ -264,7 +334,10 @@ pub fn save_scheme(
         .iter()
         .any(|d| Path::new(d).join(format!("{stem}.colors")).exists());
     if taken_by_user || taken_by_system {
-        return fail(trf("A color scheme named “%1” already exists — choose another name.", &[&stem]));
+        return fail(trf(
+            "A color scheme named “%1” already exists — choose another name.",
+            &[&stem],
+        ));
     }
     let base = std::fs::read_to_string(base_path).unwrap_or_default();
     let text = build_scheme(&base, name, &stem, roles);
@@ -285,7 +358,9 @@ pub fn save_scheme(
 
 /// System scheme directories (`$XDG_DATA_DIRS/color-schemes`).
 pub fn system_scheme_dirs(xdg_data_dirs: Option<&str>) -> Vec<String> {
-    let dirs = xdg_data_dirs.filter(|s| !s.trim().is_empty()).unwrap_or("/usr/local/share:/usr/share");
+    let dirs = xdg_data_dirs
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("/usr/local/share:/usr/share");
     dirs.split(':')
         .filter(|d| !d.is_empty())
         .map(|d| format!("{}/color-schemes", d.trim_end_matches('/')))
@@ -328,7 +403,9 @@ pub fn editor_texts(has_kde_editor: bool) -> EditorTexts {
         foreground: tr("Text"),
         save: tr("Save"),
         cancel: tr("Cancel"),
-        hint: tr("The scheme is saved to your color schemes and appears in the list; apply it as usual."),
+        hint: tr(
+            "The scheme is saved to your color schemes and appears in the list; apply it as usual.",
+        ),
     }
 }
 

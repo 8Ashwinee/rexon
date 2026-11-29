@@ -98,10 +98,11 @@ pub const PROFILE_CONTENT_PADDING: u32 = 12;
 pub const SHOWCASE_BLOCK_PADDING: u32 = 10;
 /// Left edge of the first cell's PICTURE on a 1920 px background: 472 + 12 + 10 + 1.
 /// Checked on 12.10.2026 against the live page: 495.
-pub const SHOWCASE_X: u32 = (PROFILE_BG_WIDTH - PROFILE_CONTENT_WIDTH - 2 * PROFILE_CONTENT_PADDING) / 2
-    + PROFILE_CONTENT_PADDING
-    + SHOWCASE_BLOCK_PADDING
-    + SLOT_BORDER;
+pub const SHOWCASE_X: u32 =
+    (PROFILE_BG_WIDTH - PROFILE_CONTENT_WIDTH - 2 * PROFILE_CONTENT_PADDING) / 2
+        + PROFILE_CONTENT_PADDING
+        + SHOWCASE_BLOCK_PADDING
+        + SLOT_BORDER;
 /// Top of the FIRST showcase's picture under the profile header. Each showcase
 /// above shifts the following ones down — that is why the preview has an
 /// offset. Matched the live page on 12.10.2026 (first showcase block at 240,
@@ -186,7 +187,12 @@ pub struct PartSpec {
 }
 
 const ARTWORK_PARTS: &[PartSpec] = &[
-    PartSpec { role: PartRole::Main, x: 0, width: ARTWORK_MAIN_WIDTH, bottom_trim: 0 },
+    PartSpec {
+        role: PartRole::Main,
+        x: 0,
+        width: ARTWORK_MAIN_WIDTH,
+        bottom_trim: 0,
+    },
     PartSpec {
         role: PartRole::Side,
         x: ARTWORK_MAIN_WIDTH + ARTWORK_GAP,
@@ -195,8 +201,12 @@ const ARTWORK_PARTS: &[PartSpec] = &[
     },
 ];
 
-const FEATURED_PARTS: &[PartSpec] =
-    &[PartSpec { role: PartRole::Featured, x: 0, width: FEATURED_WIDTH, bottom_trim: 0 }];
+const FEATURED_PARTS: &[PartSpec] = &[PartSpec {
+    role: PartRole::Featured,
+    x: 0,
+    width: FEATURED_WIDTH,
+    bottom_trim: 0,
+}];
 
 /// All kinds in display order.
 pub const KINDS: &[ShowcaseKind] = &[ShowcaseKind::Artwork, ShowcaseKind::Featured];
@@ -224,7 +234,9 @@ impl ShowcaseKind {
     /// Explanation line under the kind choice.
     pub fn hint(self) -> String {
         match self {
-            ShowcaseKind::Artwork => tr("Two pictures side by side: a wide one (506 px) and a narrow one (100 px)."),
+            ShowcaseKind::Artwork => {
+                tr("Two pictures side by side: a wide one (506 px) and a narrow one (100 px).")
+            }
             ShowcaseKind::Featured => tr("One wide picture (630 px)."),
         }
     }
@@ -239,7 +251,11 @@ impl ShowcaseKind {
     /// Width of the whole showcase (the frame), from the left edge of the first part
     /// to the right edge of the last.
     pub fn layout_width(self) -> u32 {
-        self.parts().iter().map(|p| p.x + p.width).max().unwrap_or(0)
+        self.parts()
+            .iter()
+            .map(|p| p.x + p.width)
+            .max()
+            .unwrap_or(0)
     }
 }
 
@@ -287,7 +303,11 @@ pub struct Placement {
 
 impl Default for Placement {
     fn default() -> Self {
-        Placement { zoom: 1.0, pan_x: 0.5, pan_y: 0.5 }
+        Placement {
+            zoom: 1.0,
+            pan_x: 0.5,
+            pan_y: 0.5,
+        }
     }
 }
 
@@ -365,7 +385,12 @@ pub fn layout(kind: ShowcaseKind, src_w: u32, src_h: u32, placement: Placement) 
     let (sw, sh) = (src_w as f64, src_h as f64);
     let cw = sw / p.zoom;
     let ch = sh / p.zoom;
-    let crop = CropRect { x: (sw - cw) * p.pan_x, y: (sh - ch) * p.pan_y, w: cw, h: ch };
+    let crop = CropRect {
+        x: (sw - cw) * p.pan_x,
+        y: (sh - ch) * p.pan_y,
+        w: cw,
+        h: ch,
+    };
     let parts = kind
         .parts()
         .iter()
@@ -377,7 +402,15 @@ pub fn layout(kind: ShowcaseKind, src_w: u32, src_h: u32, placement: Placement) 
             height: fh.saturating_sub(s.bottom_trim).max(1),
         })
         .collect();
-    Some(Layout { kind, frame_width: fw, frame_height: fh, crop, upscale: fw as f64 / cw, zoom: p.zoom, parts })
+    Some(Layout {
+        kind,
+        frame_width: fw,
+        frame_height: fh,
+        crop,
+        upscale: fw as f64 / cw,
+        zoom: p.zoom,
+        parts,
+    })
 }
 
 /// Stretching from which the person is warned (a bit more than one — so as not
@@ -437,14 +470,18 @@ pub fn sniff_format(head: &[u8]) -> Option<SourceFormat> {
 /// Validate the source: format, dimensions, frames. An error is a ready phrase
 /// for the person.
 pub fn inspect(path: &Path) -> Result<SourceInfo, String> {
-    let bytes = fs::metadata(path).map(|m| m.len()).map_err(|_| tr("The file cannot be read."))?;
+    let bytes = fs::metadata(path)
+        .map(|m| m.len())
+        .map_err(|_| tr("The file cannot be read."))?;
     let data = fs::read(path).map_err(|_| tr("The file cannot be read."))?;
     let format = sniff_format(&data).ok_or_else(|| tr("This is not a PNG, JPG or GIF picture."))?;
     match format {
         SourceFormat::Gif => {
             let mut opts = gif::DecodeOptions::new();
             opts.set_color_output(gif::ColorOutput::Indexed);
-            let mut dec = opts.read_info(Cursor::new(&data)).map_err(|_| tr("The GIF file is damaged."))?;
+            let mut dec = opts
+                .read_info(Cursor::new(&data))
+                .map_err(|_| tr("The GIF file is damaged."))?;
             let (w, h) = (dec.width() as u32, dec.height() as u32);
             let mut frames = 0u32;
             let mut duration_ms = 0u64;
@@ -464,14 +501,32 @@ pub fn inspect(path: &Path) -> Result<SourceInfo, String> {
             if w == 0 || h == 0 || frames == 0 {
                 return Err(tr("The GIF file is damaged."));
             }
-            Ok(SourceInfo { format, width: w, height: h, frames, duration_ms, bytes, animated: frames > 1 })
+            Ok(SourceInfo {
+                format,
+                width: w,
+                height: h,
+                frames,
+                duration_ms,
+                bytes,
+                animated: frames > 1,
+            })
         }
         _ => {
             let reader = image::ImageReader::new(Cursor::new(&data))
                 .with_guessed_format()
                 .map_err(|_| tr("The file cannot be read."))?;
-            let (w, h) = reader.into_dimensions().map_err(|_| tr("The picture is damaged."))?;
-            Ok(SourceInfo { format, width: w, height: h, frames: 1, duration_ms: 0, bytes, animated: false })
+            let (w, h) = reader
+                .into_dimensions()
+                .map_err(|_| tr("The picture is damaged."))?;
+            Ok(SourceInfo {
+                format,
+                width: w,
+                height: h,
+                frames: 1,
+                duration_ms: 0,
+                bytes,
+                animated: false,
+            })
         }
     }
 }
@@ -482,11 +537,16 @@ pub fn source_notes(info: &SourceInfo) -> Vec<String> {
     if info.animated {
         out.push(trf(
             "Animated GIF: %1 frames, %2 s per loop.",
-            &[&info.frames, &crate::i18n::format_decimal(info.duration_ms as f64 / 1000.0, 1)],
+            &[
+                &info.frames,
+                &crate::i18n::format_decimal(info.duration_ms as f64 / 1000.0, 1),
+            ],
         ));
     }
     if info.bytes > FILE_LIMIT_BYTES {
-        out.push(tr("The file is larger than 5 MB; Rexon will compress the parts to fit Steam's limit."));
+        out.push(tr(
+            "The file is larger than 5 MB; Rexon will compress the parts to fit Steam's limit.",
+        ));
     }
     out
 }
@@ -528,10 +588,19 @@ pub fn output_root(pictures: &Path) -> PathBuf {
 /// Set name from the source name: without the extension, without "/" and
 /// control characters, no longer than 60 characters.
 pub fn set_name_from_source(path: &Path) -> String {
-    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let clean: String = stem
         .chars()
-        .map(|c| if c == '/' || c == '\\' || c.is_control() { '_' } else { c })
+        .map(|c| {
+            if c == '/' || c == '\\' || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
         .take(60)
         .collect();
     let clean = clean.trim().trim_start_matches('.').trim().to_string();
@@ -585,14 +654,38 @@ pub struct GifStep {
 
 /// Stages in order: first the palette, then the frames, then the palette again.
 pub const GIF_STEPS: &[GifStep] = &[
-    GifStep { colors: 256, keep_every: 1 },
-    GifStep { colors: 128, keep_every: 1 },
-    GifStep { colors: 128, keep_every: 2 },
-    GifStep { colors: 64, keep_every: 2 },
-    GifStep { colors: 64, keep_every: 3 },
-    GifStep { colors: 32, keep_every: 3 },
-    GifStep { colors: 32, keep_every: 4 },
-    GifStep { colors: 16, keep_every: 6 },
+    GifStep {
+        colors: 256,
+        keep_every: 1,
+    },
+    GifStep {
+        colors: 128,
+        keep_every: 1,
+    },
+    GifStep {
+        colors: 128,
+        keep_every: 2,
+    },
+    GifStep {
+        colors: 64,
+        keep_every: 2,
+    },
+    GifStep {
+        colors: 64,
+        keep_every: 3,
+    },
+    GifStep {
+        colors: 32,
+        keep_every: 3,
+    },
+    GifStep {
+        colors: 32,
+        keep_every: 4,
+    },
+    GifStep {
+        colors: 16,
+        keep_every: 6,
+    },
 ];
 
 /// Quality loss warning for a stage (empty for the first).
@@ -605,9 +698,15 @@ pub fn gif_step_warning(step: GifStep, frames_before: usize, frames_after: usize
         parts.push(trf("colours reduced to %1", &[&step.colors]));
     }
     if step.keep_every > 1 {
-        parts.push(trf("frames reduced from %1 to %2 (motion is less smooth)", &[&frames_before, &frames_after]));
+        parts.push(trf(
+            "frames reduced from %1 to %2 (motion is less smooth)",
+            &[&frames_before, &frames_after],
+        ));
     }
-    trf("To fit Steam's 5 MB limit the GIF was compressed: %1. Quality is lower than the original.", &[&parts.join(", ")])
+    trf(
+        "To fit Steam's 5 MB limit the GIF was compressed: %1. Quality is lower than the original.",
+        &[&parts.join(", ")],
+    )
 }
 
 /// Indices of the frames remaining after thinning, and their delays
@@ -699,7 +798,14 @@ fn render_frame(src: &RgbaImage, l: &Layout, filter: FilterType) -> RgbaImage {
 
 /// A part out of the frame.
 fn cut_part(frame: &RgbaImage, part: &LayoutPart) -> RgbaImage {
-    image::imageops::crop_imm(frame, part.x, 0, part.width, part.height.min(frame.height())).to_image()
+    image::imageops::crop_imm(
+        frame,
+        part.x,
+        0,
+        part.width,
+        part.height.min(frame.height()),
+    )
+    .to_image()
 }
 
 /// Slice the source into showcase parts, fit each into 5 MB and put a how-to
@@ -744,7 +850,9 @@ fn slice_still(
     l: &Layout,
     ctl: &SliceControl,
 ) -> Result<(Vec<OutFile>, Vec<String>), String> {
-    let img = image::open(&req.source).map_err(|_| tr("The picture is damaged."))?.to_rgba8();
+    let img = image::open(&req.source)
+        .map_err(|_| tr("The picture is damaged."))?
+        .to_rgba8();
     (ctl.progress)(0.2);
     let frame = render_frame(&img, l, FilterType::Lanczos3);
     let mut files = Vec::new();
@@ -783,7 +891,10 @@ fn slice_still(
 /// JPEG quality by stages when the PNG didn't fit.
 pub const JPEG_QUALITIES: &[u8] = &[92, 85, 75, 60, 45];
 
-fn encode_still(piece: &RgbaImage, format: SourceFormat) -> Result<(Vec<u8>, &'static str, Option<String>), String> {
+fn encode_still(
+    piece: &RgbaImage,
+    format: SourceFormat,
+) -> Result<(Vec<u8>, &'static str, Option<String>), String> {
     if format == SourceFormat::Png {
         let mut buf = Vec::new();
         let enc = image::codecs::png::PngEncoder::new_with_quality(
@@ -809,7 +920,9 @@ fn encode_still(piece: &RgbaImage, format: SourceFormat) -> Result<(Vec<u8>, &'s
             .map_err(|e| trf("Cannot save the file: %1", &[&e]))?;
         if buf.len() as u64 <= FILE_LIMIT_BYTES {
             let note = if format == SourceFormat::Png {
-                Some(tr("A part did not fit into 5 MB as PNG and was saved as JPG."))
+                Some(tr(
+                    "A part did not fit into 5 MB as PNG and was saved as JPG.",
+                ))
             } else if i > 0 {
                 Some(trf("JPG quality lowered to %1 to fit into 5 MB.", &[q]))
             } else {
@@ -841,9 +954,16 @@ fn slice_gif(
         return Err(tr("This GIF is too long or too large to process. Shorten it or make it smaller and try again."));
     }
     let file = fs::File::open(&req.source).map_err(|_| tr("The file cannot be read."))?;
-    let dec = image::codecs::gif::GifDecoder::new(BufReader::new(file)).map_err(|_| tr("The GIF file is damaged."))?;
-    let mut parts: Vec<PartFrames> =
-        l.parts.iter().map(|p| PartFrames { part: p.clone(), frames: Vec::new() }).collect();
+    let dec = image::codecs::gif::GifDecoder::new(BufReader::new(file))
+        .map_err(|_| tr("The GIF file is damaged."))?;
+    let mut parts: Vec<PartFrames> = l
+        .parts
+        .iter()
+        .map(|p| PartFrames {
+            part: p.clone(),
+            frames: Vec::new(),
+        })
+        .collect();
     let mut delays: Vec<u16> = Vec::new();
     // Stretching GIF frames with a triangle filter: Lanczos on hundreds of frames
     // is many times slower, and the difference is invisible on a 256-color palette.
@@ -859,7 +979,11 @@ fn slice_gif(
             Err(_) => return Err(tr("The GIF file is damaged.")),
         };
         let (num, den) = frame.delay().numer_denom_ms();
-        let ms = if den == 0 { 0 } else { u64::from(num) / u64::from(den) };
+        let ms = if den == 0 {
+            0
+        } else {
+            u64::from(num) / u64::from(den)
+        };
         delays.push(delay_cs_from_ms(ms));
         let full = render_frame(frame.buffer(), l, filter);
         for pf in &mut parts {
@@ -927,9 +1051,13 @@ fn slice_gif(
 /// Encode the frames of a part into a GIF with one shared palette of `colors`
 /// colors (transparency is a separate palette color).
 fn encode_gif(frames: &[RgbaImage], kept: &[(usize, u16)], colors: u16) -> Result<Vec<u8>, String> {
-    let first = frames.first().ok_or_else(|| tr("The GIF file is damaged."))?;
+    let first = frames
+        .first()
+        .ok_or_else(|| tr("The GIF file is damaged."))?;
     let (w, h) = (first.width(), first.height());
-    let has_alpha = kept.iter().any(|(i, _)| frames[*i].pixels().any(|p| p.0[3] < 128));
+    let has_alpha = kept
+        .iter()
+        .any(|(i, _)| frames[*i].pixels().any(|p| p.0[3] < 128));
     let quant_colors = (colors as usize - usize::from(has_alpha)).clamp(2, 256);
 
     // The palette is learned on a sample of pixels from all remaining frames — up
@@ -969,7 +1097,8 @@ fn encode_gif(frames: &[RgbaImage], kept: &[(usize, u16)], colors: u16) -> Resul
     {
         let mut enc = gif::Encoder::new(&mut out, w as u16, h as u16, &palette)
             .map_err(|e| trf("Cannot save the file: %1", &[&e]))?;
-        enc.set_repeat(gif::Repeat::Infinite).map_err(|e| trf("Cannot save the file: %1", &[&e]))?;
+        enc.set_repeat(gif::Repeat::Infinite)
+            .map_err(|e| trf("Cannot save the file: %1", &[&e]))?;
         for (i, delay) in kept {
             let img = &frames[*i];
             let mut idx = Vec::with_capacity((w * h) as usize);
@@ -984,8 +1113,13 @@ fn encode_gif(frames: &[RgbaImage], kept: &[(usize, u16)], colors: u16) -> Resul
             f.delay = *delay;
             // Each frame is whole: the previous frame is cleared to the background,
             // otherwise transparent areas would accumulate traces of old frames.
-            f.dispose = if transparent.is_some() { gif::DisposalMethod::Background } else { gif::DisposalMethod::Keep };
-            enc.write_frame(&f).map_err(|e| trf("Cannot save the file: %1", &[&e]))?;
+            f.dispose = if transparent.is_some() {
+                gif::DisposalMethod::Background
+            } else {
+                gif::DisposalMethod::Keep
+            };
+            enc.write_frame(&f)
+                .map_err(|e| trf("Cannot save the file: %1", &[&e]))?;
         }
     }
     Ok(out)
@@ -994,7 +1128,9 @@ fn encode_gif(frames: &[RgbaImage], kept: &[(usize, u16)], colors: u16) -> Resul
 fn write_file(path: &Path, data: &[u8]) -> Result<(), String> {
     let f = fs::File::create(path).map_err(|e| trf("Cannot save the file: %1", &[&e]))?;
     let mut w = BufWriter::new(f);
-    w.write_all(data).and_then(|_| w.flush()).map_err(|e| trf("Cannot save the file: %1", &[&e]))
+    w.write_all(data)
+        .and_then(|_| w.flush())
+        .map_err(|e| trf("Cannot save the file: %1", &[&e]))
 }
 
 // ============================================================================
@@ -1056,9 +1192,18 @@ pub fn readme_text(kind: ShowcaseKind, files: &[OutFile]) -> String {
 /// "1.2 MB" / "340 KB" — the file size for the person.
 pub fn human_size(bytes: u64) -> String {
     if bytes >= 1_000_000 {
-        trf("%1 MB", &[&crate::i18n::format_decimal(bytes as f64 / 1_000_000.0, 1)])
+        trf(
+            "%1 MB",
+            &[&crate::i18n::format_decimal(bytes as f64 / 1_000_000.0, 1)],
+        )
     } else {
-        trf("%1 KB", &[&crate::i18n::format_decimal(((bytes + 999) / 1000) as f64, 0)])
+        trf(
+            "%1 KB",
+            &[&crate::i18n::format_decimal(
+                ((bytes + 999) / 1000) as f64,
+                0,
+            )],
+        )
     }
 }
 
@@ -1255,7 +1400,8 @@ pub fn save_wizard_state(dir: &Path, state: &WizardState) -> Result<(), String> 
     let text = serde_json::to_string_pretty(state).map_err(|e| e.to_string())?;
     let tmp = dir.join(format!("{WIZARD_STATE_FILE}.part"));
     fs::write(&tmp, text).map_err(|e| trf("Cannot save the file: %1", &[&e]))?;
-    fs::rename(&tmp, dir.join(WIZARD_STATE_FILE)).map_err(|e| trf("Cannot save the file: %1", &[&e]))
+    fs::rename(&tmp, dir.join(WIZARD_STATE_FILE))
+        .map_err(|e| trf("Cannot save the file: %1", &[&e]))
 }
 
 /// A helper step for display.
@@ -1413,7 +1559,9 @@ fn parse_slot(chunk: &str, primary: bool) -> Option<ProfileSlot> {
     };
     Some(ProfileSlot {
         primary,
-        file_id: between(chunk, "data-publishedfileid=\"", "\"").unwrap_or("").to_string(),
+        file_id: between(chunk, "data-publishedfileid=\"", "\"")
+            .unwrap_or("")
+            .to_string(),
         max_width: number_after(img, "max-width:"),
         shown_width: number_after(&image_url, "imw="),
         shown_height: number_after(&image_url, "imh="),
@@ -1436,7 +1584,9 @@ fn parse_slot(chunk: &str, primary: bool) -> Option<ProfileSlot> {
 pub fn parse_profile_page(html: &str) -> ProfilePage {
     let mut page = ProfilePage {
         private: html.contains("profile_private_info")
-            || between(html, "<body", ">").map(|b| b.contains("private_profile")).unwrap_or(false),
+            || between(html, "<body", ">")
+                .map(|b| b.contains("private_profile"))
+                .unwrap_or(false),
         ..ProfilePage::default()
     };
     // Showcases follow one another as `<div ... class="profile_customization…">` blocks.
@@ -1464,12 +1614,17 @@ pub fn parse_profile_page(html: &str) -> ProfilePage {
         if !classes.split_whitespace().any(|c| c == "myart") {
             continue;
         }
-        let mut showcase = ProfileArtShowcase { position: n, ..ProfileArtShowcase::default() };
+        let mut showcase = ProfileArtShowcase {
+            position: n,
+            ..ProfileArtShowcase::default()
+        };
         const PRIMARY: &str = "class=\"screenshot_showcase_primary";
         const SMALL: &str = "class=\"screenshot_showcase_smallscreenshot showcase_slot";
         if let Some(i) = block.find(PRIMARY) {
             let rest = &block[i..];
-            let cut = rest.find("screenshot_showcase_rightcol").unwrap_or(rest.len());
+            let cut = rest
+                .find("screenshot_showcase_rightcol")
+                .unwrap_or(rest.len());
             let chunk = &rest[..cut];
             showcase.single = between(chunk, "class=\"", "\"")
                 .map(|c| c.split_whitespace().any(|w| w == "single"))
@@ -1483,7 +1638,9 @@ pub fn parse_profile_page(html: &str) -> ProfilePage {
         while let Some(i) = block[from..].find(SMALL) {
             let pos = from + i;
             let rest = &block[pos + SMALL.len()..];
-            let cut = rest.find("class=\"screenshot_showcase_smallscreenshot").unwrap_or(rest.len());
+            let cut = rest
+                .find("class=\"screenshot_showcase_smallscreenshot")
+                .unwrap_or(rest.len());
             if let Some(slot) = parse_slot(&rest[..cut], false) {
                 showcase.slots.push(slot);
             }
@@ -1559,8 +1716,13 @@ pub fn check_profile(state: &WizardState, page: &ProfilePage) -> CheckReport {
     else {
         return fail(
             "no_showcase",
-            trf("There is no \"%1\" on your profile page yet.", &[&kind.label()]),
-            vec![tr("Do step 2: add the showcase in the profile editor and press \"Save\".")],
+            trf(
+                "There is no \"%1\" on your profile page yet.",
+                &[&kind.label()],
+            ),
+            vec![tr(
+                "Do step 2: add the showcase in the profile editor and press \"Save\".",
+            )],
         );
     };
     let mut parts = Vec::new();
@@ -1568,9 +1730,19 @@ pub fn check_profile(state: &WizardState, page: &ProfilePage) -> CheckReport {
     let primary = showcase.slots.iter().find(|s| s.primary);
     for p in &state.parts {
         let role = role_from_key(&p.role).unwrap_or(PartRole::Main);
-        let slot = if role == PartRole::Side { small.next() } else { primary };
+        let slot = if role == PartRole::Side {
+            small.next()
+        } else {
+            primary
+        };
         let (found, w, h, url, title) = match slot {
-            Some(s) => (true, s.shown_width, s.shown_height, s.image_url.clone(), s.title.clone()),
+            Some(s) => (
+                true,
+                s.shown_width,
+                s.shown_height,
+                s.image_url.clone(),
+                s.title.clone(),
+            ),
             None => (false, 0, 0, String::new(), String::new()),
         };
         parts.push(CheckPart {
@@ -1600,11 +1772,20 @@ pub fn check_profile(state: &WizardState, page: &ProfilePage) -> CheckReport {
     let mut lines = Vec::new();
     for p in &parts {
         if !p.found {
-            lines.push(trf("%1: the slot is empty — pick the part in the profile editor.", &[&p.label]));
+            lines.push(trf(
+                "%1: the slot is empty — pick the part in the profile editor.",
+                &[&p.label],
+            ));
         } else if !p.ok {
             lines.push(trf(
                 "%1: Steam shows it as %2×%3 px, the part is %4×%5 px.",
-                &[&p.label, &p.shown_width, &p.shown_height, &p.expected_width, &p.expected_height],
+                &[
+                    &p.label,
+                    &p.shown_width,
+                    &p.shown_height,
+                    &p.expected_width,
+                    &p.expected_height,
+                ],
             ));
         }
     }
@@ -1657,7 +1838,10 @@ mod tests {
         let seen = Mutex::new(Vec::new());
         let cancel = AtomicBool::new(false);
         let progress = |p: f32| seen.lock().unwrap().push(p);
-        let ctl = SliceControl { progress: &progress, cancel: &cancel };
+        let ctl = SliceControl {
+            progress: &progress,
+            cancel: &cancel,
+        };
         let r = f(&ctl);
         (r, seen.into_inner().unwrap())
     }
@@ -1669,17 +1853,28 @@ mod tests {
             s ^= s << 13;
             s ^= s >> 17;
             s ^= s << 5;
-            Rgba([(x * 255 / w.max(1)) as u8, (y * 255 / h.max(1)) as u8, (s & 0xff) as u8, 255])
+            Rgba([
+                (x * 255 / w.max(1)) as u8,
+                (y * 255 / h.max(1)) as u8,
+                (s & 0xff) as u8,
+                255,
+            ])
         })
     }
 
     fn write_gif(path: &Path, frames: &[(RgbaImage, u32)]) {
         let f = fs::File::create(path).unwrap();
         let mut enc = image::codecs::gif::GifEncoder::new_with_speed(f, 30);
-        enc.set_repeat(image::codecs::gif::Repeat::Infinite).unwrap();
+        enc.set_repeat(image::codecs::gif::Repeat::Infinite)
+            .unwrap();
         for (img, ms) in frames {
-            enc.encode_frame(Frame::from_parts(img.clone(), 0, 0, Delay::from_numer_denom_ms(*ms, 1)))
-                .unwrap();
+            enc.encode_frame(Frame::from_parts(
+                img.clone(),
+                0,
+                0,
+                Delay::from_numer_denom_ms(*ms, 1),
+            ))
+            .unwrap();
         }
     }
 
@@ -1689,7 +1884,10 @@ mod tests {
         assert_eq!(ShowcaseKind::Featured.layout_width(), 630);
         let side = ShowcaseKind::Artwork.parts()[1];
         assert_eq!((side.x, side.width, side.bottom_trim), (515, 100, 70));
-        assert_eq!(ShowcaseKind::from_key("featured"), Some(ShowcaseKind::Featured));
+        assert_eq!(
+            ShowcaseKind::from_key("featured"),
+            Some(ShowcaseKind::Featured)
+        );
         assert_eq!(ShowcaseKind::from_key("workshop"), None);
     }
 
@@ -1701,12 +1899,27 @@ mod tests {
         assert_eq!(l.parts[0].height, 1000);
         assert_eq!(l.parts[1].height, 930);
         assert!((l.upscale - 0.5).abs() < 1e-9);
-        let z = layout(ShowcaseKind::Artwork, 1230, 2000, Placement { zoom: 2.0, pan_x: 1.0, pan_y: 0.0 }).unwrap();
+        let z = layout(
+            ShowcaseKind::Artwork,
+            1230,
+            2000,
+            Placement {
+                zoom: 2.0,
+                pan_x: 1.0,
+                pan_y: 0.0,
+            },
+        )
+        .unwrap();
         assert!((z.crop.w / z.crop.h - 615.0 / 1000.0).abs() < 1e-3);
         assert!((z.crop.x - 615.0).abs() < 1e-9 && z.crop.y.abs() < 1e-9);
         assert!((z.upscale - 1.0).abs() < 1e-9);
         // Garbage in the offsets — to the default, the zoom — into the limits.
-        let n = Placement { zoom: 99.0, pan_x: f64::NAN, pan_y: -3.0 }.normalized();
+        let n = Placement {
+            zoom: 99.0,
+            pan_x: f64::NAN,
+            pan_y: -3.0,
+        }
+        .normalized();
         assert_eq!((n.zoom, n.pan_x, n.pan_y), (MAX_ZOOM, 0.5, 0.0));
     }
 
@@ -1734,11 +1947,23 @@ mod tests {
 
     #[test]
     fn pictures_dir_follows_xdg() {
-        assert_eq!(pictures_dir(Some("/x/P"), None, "/h"), PathBuf::from("/x/P"));
+        assert_eq!(
+            pictures_dir(Some("/x/P"), None, "/h"),
+            PathBuf::from("/x/P")
+        );
         let ud = "# c\nXDG_PICTURES_DIR=\"$HOME/Изображения\"\n";
-        assert_eq!(pictures_dir(None, Some(ud), "/h"), PathBuf::from("/h/Изображения"));
-        assert_eq!(pictures_dir(None, Some("XDG_PICTURES_DIR=\"$HOME/\""), "/h"), PathBuf::from("/h/Pictures"));
-        assert_eq!(output_root(Path::new("/h/P")), PathBuf::from("/h/P/Rexon/steam-showcase"));
+        assert_eq!(
+            pictures_dir(None, Some(ud), "/h"),
+            PathBuf::from("/h/Изображения")
+        );
+        assert_eq!(
+            pictures_dir(None, Some("XDG_PICTURES_DIR=\"$HOME/\""), "/h"),
+            PathBuf::from("/h/Pictures")
+        );
+        assert_eq!(
+            output_root(Path::new("/h/P")),
+            PathBuf::from("/h/P/Rexon/steam-showcase")
+        );
     }
 
     #[test]
@@ -1758,7 +1983,10 @@ mod tests {
         let src = d.join("pic.png");
         noisy(1230, 1800, 7).save(&src).unwrap();
         let info = inspect(&src).unwrap();
-        assert_eq!((info.format, info.width, info.height, info.frames), (SourceFormat::Png, 1230, 1800, 1));
+        assert_eq!(
+            (info.format, info.width, info.height, info.frames),
+            (SourceFormat::Png, 1230, 1800, 1)
+        );
         let req = SliceRequest {
             source: src,
             kind: ShowcaseKind::Artwork,
@@ -1806,11 +2034,15 @@ mod tests {
     fn gif_keeps_frames_and_delays() {
         let d = tmpdir("gif");
         let src = d.join("anim.gif");
-        let frames: Vec<(RgbaImage, u32)> =
-            (0..6).map(|i| (noisy(400, 300, i + 1), if i == 0 { 200 } else { 50 })).collect();
+        let frames: Vec<(RgbaImage, u32)> = (0..6)
+            .map(|i| (noisy(400, 300, i + 1), if i == 0 { 200 } else { 50 }))
+            .collect();
         write_gif(&src, &frames);
         let info = inspect(&src).unwrap();
-        assert_eq!((info.frames, info.duration_ms, info.animated), (6, 450, true));
+        assert_eq!(
+            (info.frames, info.duration_ms, info.animated),
+            (6, 450, true)
+        );
         let req = SliceRequest {
             source: src,
             kind: ShowcaseKind::Artwork,
@@ -1825,7 +2057,10 @@ mod tests {
             let mut o = gif::DecodeOptions::new();
             o.set_color_output(gif::ColorOutput::Indexed);
             let mut dec = o.read_info(fs::File::open(&f.path).unwrap()).unwrap();
-            assert_eq!((dec.width() as u32, dec.height() as u32), (f.width, f.height));
+            assert_eq!(
+                (dec.width() as u32, dec.height() as u32),
+                (f.width, f.height)
+            );
             let mut delays = Vec::new();
             while let Some(fr) = dec.read_next_frame().unwrap() {
                 delays.push(fr.delay);
@@ -1845,7 +2080,8 @@ mod tests {
         // A noisy 630×800 GIF of 24 frames: ~12 MB without compression.
         let d = tmpdir("heavygif");
         let src = d.join("heavy.gif");
-        let frames: Vec<(RgbaImage, u32)> = (0..24).map(|i| (noisy(630, 800, i + 11), 40)).collect();
+        let frames: Vec<(RgbaImage, u32)> =
+            (0..24).map(|i| (noisy(630, 800, i + 11), 40)).collect();
         write_gif(&src, &frames);
         let req = SliceRequest {
             source: src,
@@ -1935,7 +2171,10 @@ mod tests {
     fn artwork_state() -> WizardState {
         WizardState::for_files(
             ShowcaseKind::Artwork,
-            &[out_file("1-main.png", PartRole::Main, 506, 900), out_file("2-side.png", PartRole::Side, 100, 830)],
+            &[
+                out_file("1-main.png", PartRole::Main, 506, 900),
+                out_file("2-side.png", PartRole::Side, 100, 830),
+            ],
         )
     }
 
@@ -1945,8 +2184,14 @@ mod tests {
         let mut st = artwork_state();
         assert_eq!(st.current_step(), "upload");
         let steps = wizard_steps(&st);
-        assert_eq!(steps.iter().map(|s| s.key).collect::<Vec<_>>(), ["upload", "place", "check"]);
-        assert_eq!(steps.iter().map(|s| s.current).collect::<Vec<_>>(), [true, false, false]);
+        assert_eq!(
+            steps.iter().map(|s| s.key).collect::<Vec<_>>(),
+            ["upload", "place", "check"]
+        );
+        assert_eq!(
+            steps.iter().map(|s| s.current).collect::<Vec<_>>(),
+            [true, false, false]
+        );
         assert!(steps.iter().all(|s| !s.done && !s.lines.is_empty()));
 
         // Can't be placed until everything is uploaded.
@@ -1979,13 +2224,19 @@ mod tests {
             &[out_file("1-featured.png", PartRole::Featured, 630, 900)],
         );
         let steps = wizard_steps(&featured);
-        assert!(steps[1].lines.iter().any(|l| l.contains("Featured Artwork Showcase")));
+        assert!(steps[1]
+            .lines
+            .iter()
+            .any(|l| l.contains("Featured Artwork Showcase")));
         assert!(!steps[1].lines.iter().any(|l| l.contains("side part")));
         // No step suggests pasting code into the browser console.
         for step in art.iter().chain(steps.iter()) {
             for line in &step.lines {
                 let low = line.to_lowercase();
-                assert!(!low.contains("console") && !low.contains("javascript"), "{line}");
+                assert!(
+                    !low.contains("console") && !low.contains("javascript"),
+                    "{line}"
+                );
             }
         }
     }
@@ -2012,7 +2263,10 @@ mod tests {
             edit_showcases_url("76561190000000000"),
             "https://steamcommunity.com/profiles/76561190000000000/edit/showcases"
         );
-        assert_eq!(edit_showcases_url(""), "https://steamcommunity.com/my/edit/showcases");
+        assert_eq!(
+            edit_showcases_url(""),
+            "https://steamcommunity.com/my/edit/showcases"
+        );
         assert_eq!(
             steam_client_url(UPLOAD_PAGE_URL),
             "steam://openurl/https://steamcommunity.com/sharedfiles/edititem/767/3/"
@@ -2030,7 +2284,8 @@ mod tests {
 
     // ── Public profile page ──
 
-    const PROFILE_SAMPLE: &str = include_str!("../tests/golden/steam_profile_showcases_sample.html");
+    const PROFILE_SAMPLE: &str =
+        include_str!("../tests/golden/steam_profile_showcases_sample.html");
 
     #[test]
     fn profile_page_is_parsed() {
@@ -2038,7 +2293,12 @@ mod tests {
         assert!(!page.private);
         assert_eq!(
             page.headers,
-            ["Rarest Achievement Showcase", "Screenshot Showcase", "Artwork Showcase", "Review Showcase"]
+            [
+                "Rarest Achievement Showcase",
+                "Screenshot Showcase",
+                "Artwork Showcase",
+                "Review Showcase"
+            ]
         );
         // The screenshot showcase is built the same way, but doesn't count as artwork.
         assert_eq!(page.art.len(), 1);
@@ -2048,14 +2308,26 @@ mod tests {
         assert_eq!(art.slots.len(), 2);
         let main = &art.slots[0];
         assert!(main.primary);
-        assert_eq!((main.max_width, main.shown_width, main.shown_height), (506, 506, 900));
+        assert_eq!(
+            (main.max_width, main.shown_width, main.shown_height),
+            (506, 506, 900)
+        );
         assert_eq!(main.file_id, "200000001");
         assert_eq!(main.title, "Showcase & main");
-        assert!(main.image_url.starts_with("https://images.steamusercontent.com/ugc/200000000000000001/"));
-        assert!(main.image_url.contains("?imw=506&imh=900&"), "{}", main.image_url);
+        assert!(main
+            .image_url
+            .starts_with("https://images.steamusercontent.com/ugc/200000000000000001/"));
+        assert!(
+            main.image_url.contains("?imw=506&imh=900&"),
+            "{}",
+            main.image_url
+        );
         let side = &art.slots[1];
         assert!(!side.primary);
-        assert_eq!((side.max_width, side.shown_width, side.shown_height), (100, 100, 830));
+        assert_eq!(
+            (side.max_width, side.shown_width, side.shown_height),
+            (100, 100, 830)
+        );
         assert_eq!(side.file_id, "200000002");
         assert_eq!(side.title, "");
     }
@@ -2080,7 +2352,13 @@ mod tests {
         assert_eq!(page.art.len(), 1);
         assert!(page.art[0].single);
         assert_eq!(page.art[0].slots.len(), 1);
-        assert_eq!((page.art[0].slots[0].shown_width, page.art[0].slots[0].shown_height), (630, 400));
+        assert_eq!(
+            (
+                page.art[0].slots[0].shown_width,
+                page.art[0].slots[0].shown_height
+            ),
+            (630, 400)
+        );
     }
 
     #[test]
@@ -2108,15 +2386,29 @@ mod tests {
         let report = check_profile(&other, &page);
         assert_eq!(report.status, "mismatch");
         assert!(!report.ok);
-        assert!(report.lines[0].contains("506×900") && report.lines[0].contains("506×1200"), "{:?}", report.lines);
+        assert!(
+            report.lines[0].contains("506×900") && report.lines[0].contains("506×1200"),
+            "{:?}",
+            report.lines
+        );
         assert!(!report.parts[0].ok && report.parts[1].ok);
 
         // A private profile, no showcase, empty cells.
-        let private = ProfilePage { private: true, ..ProfilePage::default() };
+        let private = ProfilePage {
+            private: true,
+            ..ProfilePage::default()
+        };
         assert_eq!(check_profile(&st, &private).status, "private");
-        assert_eq!(check_profile(&st, &ProfilePage::default()).status, "no_showcase");
+        assert_eq!(
+            check_profile(&st, &ProfilePage::default()).status,
+            "no_showcase"
+        );
         let empty = ProfilePage {
-            art: vec![ProfileArtShowcase { position: 0, single: false, slots: Vec::new() }],
+            art: vec![ProfileArtShowcase {
+                position: 0,
+                single: false,
+                slots: Vec::new(),
+            }],
             ..ProfilePage::default()
         };
         let report = check_profile(&st, &empty);
@@ -2129,6 +2421,10 @@ mod tests {
         let report = check_profile(&st, &half);
         assert_eq!(report.status, "mismatch");
         assert!(report.parts[0].ok && !report.parts[1].found);
-        assert!(report.lines[0].starts_with("Side (100 px)"), "{:?}", report.lines);
+        assert!(
+            report.lines[0].starts_with("Side (100 px)"),
+            "{:?}",
+            report.lines
+        );
     }
 }

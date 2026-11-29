@@ -222,7 +222,12 @@ pub fn panel_backup_supported(current_de: &str, have: &dyn Fn(&str) -> bool) -> 
     let none = |_: &str| false;
     crate::backup::panel_copy_spec(
         current_de,
-        &crate::backup::PanelProbe { have, home_exists: &none, gnome_extensions: &[], system_exists: &none },
+        &crate::backup::PanelProbe {
+            have,
+            home_exists: &none,
+            gnome_extensions: &[],
+            system_exists: &none,
+        },
     )
     .is_some()
 }
@@ -235,7 +240,9 @@ pub fn tool_buttons(_current_de: &str, panel_backup: bool) -> Vec<ToolButton> {
         ToolButton {
             kind: "compare",
             text: tr("⚔️ Compare Desktops"),
-            tooltip: tr("A side-by-side comparison of desktops, quick matchups and recommendations"),
+            tooltip: tr(
+                "A side-by-side comparison of desktops, quick matchups and recommendations",
+            ),
         },
         ToolButton {
             kind: "repair_current",
@@ -248,8 +255,10 @@ pub fn tool_buttons(_current_de: &str, panel_backup: bool) -> Vec<ToolButton> {
         out.push(ToolButton {
             kind: "panel_backup",
             text: tr("🛟 Save Panel"),
-            tooltip: tr("Save a copy of your panel settings — in case experimenting \
-                with themes breaks it"),
+            tooltip: tr(
+                "Save a copy of your panel settings — in case experimenting \
+                with themes breaks it",
+            ),
         });
         out.push(ToolButton {
             kind: "panel_restore",
@@ -311,7 +320,9 @@ pub struct LookTile {
 pub fn look_tiles(lang: &str, applied: &dyn Fn(&str) -> bool) -> Vec<LookTile> {
     let mut out = Vec::new();
     for id in dl::builtin_ids() {
-        let Some(Ok(look)) = dl::builtin(id) else { continue };
+        let Some(Ok(look)) = dl::builtin(id) else {
+            continue;
+        };
         let is_applied = applied(id);
         let buttons = if is_applied {
             vec![CardButton {
@@ -331,9 +342,18 @@ pub fn look_tiles(lang: &str, applied: &dyn Fn(&str) -> bool) -> Vec<LookTile> {
         out.push(LookTile {
             id: id.to_string(),
             name: look.pkg.name.get(lang).to_string(),
-            description: look.pkg.description.as_ref().map(|d| d.get(lang).to_string()).unwrap_or_default(),
+            description: look
+                .pkg
+                .description
+                .as_ref()
+                .map(|d| d.get(lang).to_string())
+                .unwrap_or_default(),
             applied: is_applied,
-            badge: if is_applied { tr("✓ Applied") } else { String::new() },
+            badge: if is_applied {
+                tr("✓ Applied")
+            } else {
+                String::new()
+            },
             buttons,
         });
     }
@@ -343,7 +363,11 @@ pub fn look_tiles(lang: &str, applied: &dyn Fn(&str) -> bool) -> Vec<LookTile> {
 /// Name of the look `id` from the manifest in the interface language (if there is none, the id itself).
 pub fn look_name(id: &str) -> String {
     match dl::builtin(id) {
-        Some(Ok(look)) => look.pkg.name.get(&crate::i18n::current_language()).to_string(),
+        Some(Ok(look)) => look
+            .pkg
+            .name
+            .get(&crate::i18n::current_language())
+            .to_string(),
         _ => id.to_string(),
     }
 }
@@ -439,22 +463,35 @@ fn esc(s: &str) -> String {
 /// a reason (for example, an AUR package is needed). If the desktop does not
 /// understand such a part at all, there is no checkbox.
 fn opt_in_offered(variant: &dl::OfferVariant) -> bool {
-    let Some(dl::Prepared::Ready(p)) = &variant.opt_in else { return false };
+    let Some(dl::Prepared::Ready(p)) = &variant.opt_in else {
+        return false;
+    };
     let opt = |k: &str| dl::OPT_IN_KINDS.contains(&k);
-    p.items.iter().any(|i| opt(&i.kind)) || p.skipped.iter().any(|s| opt(&s.kind) && s.reason != dl::not_chosen_reason())
+    p.items.iter().any(|i| opt(&i.kind))
+        || p.skipped
+            .iter()
+            .any(|s| opt(&s.kind) && s.reason != dl::not_chosen_reason())
 }
 
 /// Option switchers with the chosen values `values`.
 fn look_choices(offer: &dl::Offer, values: &dl::OfferVariant, lang: &str) -> Vec<LookSelect> {
     let mut out = Vec::new();
     for (name, prop) in dl::choice_properties(&offer.look) {
-        let current = values.values.get(name).and_then(serde_json::Value::as_str).unwrap_or_default().to_string();
+        let current = values
+            .values
+            .get(name)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_string();
         let options: Vec<LookSelectOption> = prop
             .options
             .iter()
             .filter(|o| {
                 let mut want = values.values.clone();
-                want.insert(name.to_string(), serde_json::Value::String(o.value().to_string()));
+                want.insert(
+                    name.to_string(),
+                    serde_json::Value::String(o.value().to_string()),
+                );
                 let v = offer.variant(&want);
                 v.values.get(name).and_then(serde_json::Value::as_str) == Some(o.value())
                     && matches!(v.base, dl::Prepared::Ready(_))
@@ -471,7 +508,11 @@ fn look_choices(offer: &dl::Offer, values: &dl::OfferVariant, lang: &str) -> Vec
         }
         out.push(LookSelect {
             name: name.to_string(),
-            label: prop.label.as_ref().map(|l| l.get(lang).to_string()).unwrap_or_else(|| name.to_string()),
+            label: prop
+                .label
+                .as_ref()
+                .map(|l| l.get(lang).to_string())
+                .unwrap_or_else(|| name.to_string()),
             options,
             current,
         });
@@ -486,7 +527,11 @@ fn look_choices(offer: &dl::Offer, values: &dl::OfferVariant, lang: &str) -> Vec
 /// are installed right away (the system password dialog is the protection),
 /// AUR ones never: such packages are listed to the person. If something
 /// mandatory cannot be installed, a refusal dialog, nothing is applied.
-pub fn look_confirm(offer: &dl::Offer, values: &crate::rxn_manifest::PropValues, opt_in: bool) -> LookConfirm {
+pub fn look_confirm(
+    offer: &dl::Offer,
+    values: &crate::rxn_manifest::PropValues,
+    opt_in: bool,
+) -> LookConfirm {
     let lang = crate::i18n::current_language();
     let name = offer.look.pkg.name.get(&lang).to_string();
     let variant = offer.variant(values);
@@ -502,16 +547,25 @@ pub fn look_confirm(offer: &dl::Offer, values: &crate::rxn_manifest::PropValues,
                 text.push_str("<br><br>");
                 text.push_str(&esc(&dl::aur_text(aur)));
             }
-            return LookConfirm::Blocked { title: trf("“%1” can't be applied", &[&name]), text };
+            return LookConfirm::Blocked {
+                title: trf("“%1” can't be applied", &[&name]),
+                text,
+            };
         }
         dl::Prepared::Ready(p) => p,
     };
     let opt = |k: &str| dl::OPT_IN_KINDS.contains(&k);
     let mut lines: Vec<String> = Vec::new();
-    // TRANSLATORS: %1 is the name of a look, e.g. “Like SteamOS”.
-    lines.push(trf("The look <b>%1</b> will be applied to your desktop.", &[&esc(&name)]));
+    lines.push(trf(
+        // TRANSLATORS: %1 is the name of a look, e.g. “Like SteamOS”.
+        "The look <b>%1</b> will be applied to your desktop.",
+        &[&esc(&name)],
+    ));
     for (_, other) in &offer.replaces {
-        lines.push(trf("First, “%1” will be put back as it was.", &[&esc(other)]));
+        lines.push(trf(
+            "First, “%1” will be put back as it was.",
+            &[&esc(other)],
+        ));
     }
     let mut kinds: Vec<String> = Vec::new();
     for it in &plan.items {
@@ -526,7 +580,11 @@ pub fn look_confirm(offer: &dl::Offer, values: &crate::rxn_manifest::PropValues,
     // Say plainly what Rexon assembles itself from parts of this desktop (instead
     // of taking the author's files): it is close to the intent, but not the same.
     let mut built: Vec<String> = Vec::new();
-    for it in plan.items.iter().filter(|i| matches!(i.choice, crate::rxn_manifest::Choice::Generate { .. })) {
+    for it in plan
+        .items
+        .iter()
+        .filter(|i| matches!(i.choice, crate::rxn_manifest::Choice::Generate { .. }))
+    {
         let label = dl::kind_label(&it.kind);
         if !built.contains(&label) {
             built.push(label);
@@ -550,10 +608,16 @@ pub fn look_confirm(offer: &dl::Offer, values: &crate::rxn_manifest::PropValues,
         }
     }
     for c in &plan.covered {
-        lines.push(trf("Covered by the other parts: %1 — %2", &[&esc(&dl::kind_label(&c.kind)), &esc(&c.reason)]));
+        lines.push(trf(
+            "Covered by the other parts: %1 — %2",
+            &[&esc(&dl::kind_label(&c.kind)), &esc(&c.reason)],
+        ));
     }
     for l in &plan.limits {
-        lines.push(trf("Partly: %1 — %2", &[&esc(&dl::kind_label(&l.kind)), &esc(&l.reason)]));
+        lines.push(trf(
+            "Partly: %1 — %2",
+            &[&esc(&dl::kind_label(&l.kind)), &esc(&l.reason)],
+        ));
     }
     let mut install: Vec<String> = Vec::new();
     for d in &plan.install {
@@ -585,12 +649,17 @@ pub fn look_confirm(offer: &dl::Offer, values: &crate::rxn_manifest::PropValues,
         if s.reason == dl::not_chosen_reason() {
             continue;
         }
-        lines.push(trf("Won't be applied: %1 — %2", &[&esc(&dl::kind_label(&s.kind)), &esc(&s.reason)]));
+        lines.push(trf(
+            "Won't be applied: %1 — %2",
+            &[&esc(&dl::kind_label(&s.kind)), &esc(&s.reason)],
+        ));
     }
     if !plan.aur.is_empty() {
         lines.push(esc(&dl::aur_text(&plan.aur)));
     }
-    lines.push(tr("You can put everything back at any time with the “Put Back as It Was” button."));
+    lines.push(tr(
+        "You can put everything back at any time with the “Put Back as It Was” button.",
+    ));
     let option = offered.then(|| {
         let kind = offer
             .look
@@ -619,7 +688,11 @@ pub fn look_confirm(offer: &dl::Offer, values: &crate::rxn_manifest::PropValues,
 
 /// The plan that will be applied with this checkbox choice; `None` means
 /// nothing to apply (refusal).
-pub fn look_chosen_plan<'a>(offer: &'a dl::Offer, values: &crate::rxn_manifest::PropValues, opt_in: bool) -> Option<&'a dl::LookPlan> {
+pub fn look_chosen_plan<'a>(
+    offer: &'a dl::Offer,
+    values: &crate::rxn_manifest::PropValues,
+    opt_in: bool,
+) -> Option<&'a dl::LookPlan> {
     let variant = offer.variant(values);
     let prepared = match (&variant.opt_in, opt_in && opt_in_offered(variant)) {
         (Some(p), true) => p,
@@ -890,7 +963,12 @@ pub fn packages_view(
         } else {
             packages_text(main_count, aur_count)
         };
-        return PackagesView { text, notice: String::new(), install_blocked: false, status_override: String::new() };
+        return PackagesView {
+            text,
+            notice: String::new(),
+            install_blocked: false,
+            status_override: String::new(),
+        };
     };
 
     let notice = packages_notice(p);
@@ -934,8 +1012,12 @@ pub fn packages_view(
         // (19.10.2026: MATE said "2 packages missing" about the installed
         // mate-applets and mate-netbook). The desktop's own packages are named;
         // there is no point listing dependency updates.
-        let mut updates: Vec<String> =
-            p.updates.iter().filter(|u| p.members.contains(u)).cloned().collect();
+        let mut updates: Vec<String> = p
+            .updates
+            .iter()
+            .filter(|u| p.members.contains(u))
+            .cloned()
+            .collect();
         if updates.is_empty() {
             updates = p.updates.clone();
         }
@@ -971,7 +1053,11 @@ pub fn packages_view(
             .iter()
             .map(|(group, count)| {
                 fill(
-                    &ntr("“%1” group: %n package", "“%1” group: %n packages", *count as u64),
+                    &ntr(
+                        "“%1” group: %n package",
+                        "“%1” group: %n packages",
+                        *count as u64,
+                    ),
                     &[group],
                 )
             })
@@ -998,7 +1084,12 @@ pub fn packages_view(
     } else {
         String::new()
     };
-    PackagesView { text, notice, install_blocked: !p.conflicts.is_empty(), status_override }
+    PackagesView {
+        text,
+        notice,
+        install_blocked: !p.conflicts.is_empty(),
+        status_override,
+    }
 }
 
 /// Warning of the "packages" block: what from the set cannot be installed right now.
@@ -1022,7 +1113,9 @@ pub fn packages_notice(p: &crate::system_plan::InstallPreview) -> String {
     }
     let mut lines: Vec<String> = Vec::new();
     if !p.conflict_skipped.is_empty() {
-        lines.push(crate::system_plan::conflict_skip_explanation(&p.conflict_skipped));
+        lines.push(crate::system_plan::conflict_skip_explanation(
+            &p.conflict_skipped,
+        ));
     }
     if !p.skipped.is_empty() {
         lines.push(fill(
@@ -1076,7 +1169,9 @@ pub fn card_buttons(installed: bool, available: bool, is_current: bool) -> Vec<C
         out.push(CardButton {
             kind: "switch",
             text: tr("🔄 Switch"),
-            tooltip: tr("Switch to this desktop (a copy of your current desktop's settings will be saved)"),
+            tooltip: tr(
+                "Switch to this desktop (a copy of your current desktop's settings will be saved)",
+            ),
             style: "primary",
         });
     }
@@ -1115,7 +1210,12 @@ pub fn is_package_action(kind: &str) -> bool {
 /// Rebuilding the image of the desktop the person is working in RIGHT NOW
 /// («Check / Repair» on its card and «Check My Desktop») is not offered:
 /// swapping the image under a live session has not been tested in the VM.
-pub fn steamos_button_block(kind: &str, de_id: &str, is_current: bool, steamos: bool) -> Option<String> {
+pub fn steamos_button_block(
+    kind: &str,
+    de_id: &str,
+    is_current: bool,
+    steamos: bool,
+) -> Option<String> {
     use crate::distro_compat::{steamos_desktop_card_block, SteamOsBlock};
     if !steamos || !is_package_action(kind) {
         return None;
@@ -1218,7 +1318,11 @@ pub fn version_line(version: &str) -> String {
 /// `repo_newer` means the repository version is newer than the installed one
 /// (`Some(true)`), not newer (`Some(false)`) or there is nothing to compare
 /// with (`None`: then on a mismatch the second version is simply named).
-pub fn installed_version_line(installed: &str, available: &str, repo_newer: Option<bool>) -> String {
+pub fn installed_version_line(
+    installed: &str,
+    available: &str,
+    repo_newer: Option<bool>,
+) -> String {
     if installed.is_empty() {
         return String::new();
     }
@@ -1226,9 +1330,15 @@ pub fn installed_version_line(installed: &str, available: &str, repo_newer: Opti
         return trf("Installed version: %1", &[&installed]);
     }
     if repo_newer == Some(true) {
-        trf("Installed version: %1, available: %2", &[&installed, &available])
+        trf(
+            "Installed version: %1, available: %2",
+            &[&installed, &available],
+        )
     } else {
-        trf("Installed version: %1, in the repository: %2", &[&installed, &available])
+        trf(
+            "Installed version: %1, in the repository: %2",
+            &[&installed, &available],
+        )
     }
 }
 
@@ -1696,13 +1806,19 @@ pub fn zoom_hint(index: usize, count: usize) -> String {
         return tr("× in the corner, click or Esc to close");
     }
     let nav = if count > 1 {
-        // TRANSLATORS: %1 is the number of the shown screenshot, %2 how many there are.
-        // Also: arrows ← → point the way they should in your language: in right-to-left languages swap them.
-        format!(" · {}", trf("←/→ to browse  ·  %1/%2", &[&(index + 1), &count]))
+        format!(
+            " · {}",
+            // TRANSLATORS: %1 is the number of the shown screenshot, %2 how many there are.
+            // Also: arrows ← → point the way they should in your language: in right-to-left languages swap them.
+            trf("←/→ to browse  ·  %1/%2", &[&(index + 1), &count])
+        )
     } else {
         String::new()
     };
-    format!("{}{nav}", tr("× in the corner, click the picture or Esc to close"))
+    format!(
+        "{}{nav}",
+        tr("× in the corner, click the picture or Esc to close")
+    )
 }
 
 // ============================================================================
@@ -1781,7 +1897,9 @@ pub fn session_pick_effective(
     aur_helper: bool,
 ) -> crate::system::SessionPick {
     match crate::system::session_variants(de_id, family) {
-        Some(v) if pick.needs_wayland() && !wayland_offerable(v, aur_helper) => crate::system::SessionPick::X11,
+        Some(v) if pick.needs_wayland() && !wayland_offerable(v, aur_helper) => {
+            crate::system::SessionPick::X11
+        }
         _ => pick,
     }
 }
@@ -1789,7 +1907,8 @@ pub fn session_pick_effective(
 /// The explanation under the «Wayland» card: why it is better, whether it is
 /// experimental for the desktop and who manages windows (simple HTML).
 fn wayland_card_text(v: &crate::system::SessionVariants, name: &str) -> String {
-    let mut out = tr("The picture is smoother, without tearing, and sharper on high-resolution screens.");
+    let mut out =
+        tr("The picture is smoother, without tearing, and sharper on high-resolution screens.");
     if v.wayland_experimental() {
         out.push(' ');
         out.push_str(&trf(
@@ -1864,7 +1983,9 @@ pub fn session_choice(
         name: SESSION_CHOICE_NAME.to_string(),
         label: tr("How the desktop will run"),
         options: SessionPick::ALL.into_iter().map(option).collect(),
-        current: session_pick_effective(de_id, family, current, aur_helper).as_str().to_string(),
+        current: session_pick_effective(de_id, family, current, aur_helper)
+            .as_str()
+            .to_string(),
     })
 }
 
@@ -1905,8 +2026,10 @@ pub fn session_choice_html(
                     &[&name],
                 )
             } else {
-                tr("<b>Wayland</b> is newer: the picture is smoother and sharper on \
-                    high-resolution screens.")
+                tr(
+                    "<b>Wayland</b> is newer: the picture is smoother and sharper on \
+                    high-resolution screens.",
+                )
             };
             if !v.wayland_compositor.is_empty() {
                 out.push(' ');
@@ -1961,7 +2084,11 @@ fn session_aur_warning(de_id: &str, family: PkgFamily, aur_risk: &str) -> String
 }
 
 /// Result line: which session to pick on the login screen.
-pub fn session_done_line(de_id: &str, family: PkgFamily, kind: crate::system::SessionKind) -> String {
+pub fn session_done_line(
+    de_id: &str,
+    family: PkgFamily,
+    kind: crate::system::SessionKind,
+) -> String {
     use crate::system::SessionKind;
     let Some(v) = crate::system::session_variants(de_id, family) else {
         return String::new();
@@ -1976,7 +2103,11 @@ pub fn session_done_line(de_id: &str, family: PkgFamily, kind: crate::system::Se
 
 /// Result line by the dialog option: for «Both», both names, as the login
 /// screen writes them.
-pub fn session_pick_done_line(de_id: &str, family: PkgFamily, pick: crate::system::SessionPick) -> String {
+pub fn session_pick_done_line(
+    de_id: &str,
+    family: PkgFamily,
+    pick: crate::system::SessionPick,
+) -> String {
     use crate::system::SessionPick;
     match (pick, crate::system::session_variants(de_id, family)) {
         (SessionPick::Both, Some(v)) => trf(
@@ -2006,7 +2137,9 @@ pub fn install_texts_with_session(
     let explain = if !wayland_offerable(v, aur_helper) {
         session_x11_only_text(&display_name(de_id))
     } else if pick.needs_wayland() {
-        session_aur_warning(de_id, family, aur_risk).trim_start_matches("<br><br>").to_string()
+        session_aur_warning(de_id, family, aur_risk)
+            .trim_start_matches("<br><br>")
+            .to_string()
     } else {
         String::new()
     };
@@ -2035,13 +2168,21 @@ pub fn session_status_line(de_id: &str, family: PkgFamily, sessions: (bool, bool
     let experimental = v.wayland_experimental();
     match sessions {
         (true, true) => {
-            let both = if experimental { tr("X11 + Wayland (experimental)") } else { tr("X11 + Wayland") };
+            let both = if experimental {
+                tr("X11 + Wayland (experimental)")
+            } else {
+                tr("X11 + Wayland")
+            };
             // TRANSLATORS: %1 is a list of sessions, e.g. "X11 + Wayland".
             trf("Sessions: %1", &[&both])
         }
         (true, false) => trf("Session: %1", &[&"X11"]),
         (false, true) => {
-            let way = if experimental { tr("Wayland (experimental)") } else { "Wayland".to_string() };
+            let way = if experimental {
+                tr("Wayland (experimental)")
+            } else {
+                "Wayland".to_string()
+            };
             // TRANSLATORS: %1 is a session, e.g. "X11" or "Wayland (experimental)".
             trf("Session: %1", &[&way])
         }
@@ -2160,11 +2301,18 @@ mod aur_session_tests {
             let enabled: Vec<bool> = c.options.iter().map(|o| o.enabled).collect();
             assert_eq!(enabled, [true, false, false]);
             assert_eq!(c.current, "x11");
-            assert!(c.options[1].description.contains("yay or paru"), "{:?}", c.options[1]);
+            assert!(
+                c.options[1].description.contains("yay or paru"),
+                "{:?}",
+                c.options[1]
+            );
             let with_helper = session_choice(SAMPLE, arch, SessionPick::Wayland, true).unwrap();
             assert!(with_helper.options.iter().all(|o| o.enabled));
             for pick in SessionPick::ALL {
-                assert_eq!(session_pick_effective(SAMPLE, arch, pick, false), SessionPick::X11);
+                assert_eq!(
+                    session_pick_effective(SAMPLE, arch, pick, false),
+                    SessionPick::X11
+                );
                 assert_eq!(session_pick_effective(SAMPLE, arch, pick, true), pick);
             }
             let aur = crate::system::session_aur_packages(SAMPLE, arch, SessionKind::Wayland);
@@ -2172,7 +2320,10 @@ mod aur_session_tests {
             assert!(crate::system::session_aur_packages(SAMPLE, arch, SessionKind::X11).is_empty());
             let all = crate::system::desktop_packages(SAMPLE, arch);
             assert!(all.iter().any(|p| p == "mate-wayland-session"), "{all:?}");
-            assert_eq!(crate::system::session_removal_packages(SAMPLE, arch), ["mate-wayland-session"]);
+            assert_eq!(
+                crate::system::session_removal_packages(SAMPLE, arch),
+                ["mate-wayland-session"]
+            );
         });
         // Outside the sample MATE has no session choice.
         assert!(crate::system::session_variants(SAMPLE, arch).is_none());
@@ -2194,17 +2345,32 @@ mod aur_session_tests {
             let (question, password) = plain.split_once("<br><br>").unwrap();
             for pick in [SessionPick::Wayland, SessionPick::Both] {
                 let t = install_texts_with_session(SAMPLE, arch, pick, true, "RISK-LINE");
-                assert!(t.confirm_html.contains("AUR") && t.confirm_html.contains("RISK-LINE"), "{}", t.confirm_html);
+                assert!(
+                    t.confirm_html.contains("AUR") && t.confirm_html.contains("RISK-LINE"),
+                    "{}",
+                    t.confirm_html
+                );
                 // The question starts with the former «Install …?», the password line last.
                 assert!(t.confirm_html.starts_with(question), "{}", t.confirm_html);
                 assert!(t.confirm_html.ends_with(password), "{}", t.confirm_html);
             }
-            assert!(!install_texts_with_session(SAMPLE, arch, SessionPick::X11, true, "RISK-LINE")
-                .confirm_html
-                .contains("RISK-LINE"));
-            let no_helper = install_texts_with_session(SAMPLE, arch, SessionPick::Wayland, false, "");
-            assert!(no_helper.confirm_html.contains("yay or paru"), "{}", no_helper.confirm_html);
-            assert!(no_helper.done_text.contains("“MATE”"), "{}", no_helper.done_text);
+            assert!(
+                !install_texts_with_session(SAMPLE, arch, SessionPick::X11, true, "RISK-LINE")
+                    .confirm_html
+                    .contains("RISK-LINE")
+            );
+            let no_helper =
+                install_texts_with_session(SAMPLE, arch, SessionPick::Wayland, false, "");
+            assert!(
+                no_helper.confirm_html.contains("yay or paru"),
+                "{}",
+                no_helper.confirm_html
+            );
+            assert!(
+                no_helper.done_text.contains("“MATE”"),
+                "{}",
+                no_helper.done_text
+            );
             let meta = DE_META.iter().find(|m| m.id == SAMPLE).unwrap();
             assert_eq!(meta.session_text(), "X11 + Wayland (experimental, AUR)");
         });
@@ -2375,7 +2541,10 @@ pub fn panel_backup_result(ok: bool, message: &str) -> PanelTexts {
     if ok {
         PanelTexts {
             title: tr("Panel Saved"),
-            text: format!("{}\n{message}", tr("A copy of your panel settings has been saved.")),
+            text: format!(
+                "{}\n{message}",
+                tr("A copy of your panel settings has been saved.")
+            ),
         }
     } else {
         PanelTexts {
@@ -2390,7 +2559,10 @@ pub fn panel_restore_result(ok: bool, message: &str) -> PanelTexts {
     if ok {
         PanelTexts {
             title: tr("Panel Restored"),
-            text: format!("{}\n{message}", tr("The panel has been restored from the copy.")),
+            text: format!(
+                "{}\n{message}",
+                tr("The panel has been restored from the copy.")
+            ),
         }
     } else {
         PanelTexts {
@@ -2423,8 +2595,7 @@ pub const SHELLS_HEADER_POINT_SIZE: i32 = 12;
 /// measurement 03.10.2026 (ru and de): on the standard 1100×750 window the card
 /// gets about 590 points, so the block goes down; on a 1400×1000 window about
 /// 880, and the block stands on the right without overlaps.
-pub const SHELLS_SIDE_BY_SIDE_MIN_WIDTH: i32 =
-    SHELLS_PANEL_WIDTH + CARD_SPACING + 546;
+pub const SHELLS_SIDE_BY_SIDE_MIN_WIDTH: i32 = SHELLS_PANEL_WIDTH + CARD_SPACING + 546;
 
 /// Block heading.
 pub fn shells_header() -> String {
@@ -2435,8 +2606,10 @@ pub fn shells_header() -> String {
 
 /// Heading tooltip: what a shell is, without jargon.
 pub fn shells_header_tooltip() -> String {
-    tr("A shell adds a panel, an app launcher and notifications on top of the desktop. \
-        The desktop itself stays as it is: you can log in with the shell or without it.")
+    tr(
+        "A shell adds a panel, an app launcher and notifications on top of the desktop. \
+        The desktop itself stays as it is: you can log in with the shell or without it.",
+    )
 }
 
 /// One line about what the shell gives.
@@ -2567,14 +2740,22 @@ pub fn shell_rows(
 /// The warning before installing, in one phrase for a person.
 pub fn shell_warning_text(warning: Warning) -> String {
     match warning {
-        Warning::OwnWallpaper => tr("The shell draws its own wallpaper, on top of the wallpaper set in Rexon."),
-        Warning::ColorScheme => tr("The shell switches the system between light and dark mode itself \
-            and can override the choice made in Rexon."),
-        Warning::NotificationsAndTray => tr("The shell takes over notifications and tray icons: another \
-            panel (for example, waybar) may stop showing them."),
-        Warning::DmsMovesHyprlandConf => tr("You have both hyprland.lua and hyprland.conf. Each time \
+        Warning::OwnWallpaper => {
+            tr("The shell draws its own wallpaper, on top of the wallpaper set in Rexon.")
+        }
+        Warning::ColorScheme => tr(
+            "The shell switches the system between light and dark mode itself \
+            and can override the choice made in Rexon.",
+        ),
+        Warning::NotificationsAndTray => tr(
+            "The shell takes over notifications and tray icons: another \
+            panel (for example, waybar) may stop showing them.",
+        ),
+        Warning::DmsMovesHyprlandConf => {
+            tr("You have both hyprland.lua and hyprland.conf. Each time \
             DankMaterialShell starts, it moves hyprland.conf (and the files in hypr/dms) into the \
-            .dms-backups folder."),
+            .dms-backups folder.")
+        }
     }
 }
 
@@ -2612,7 +2793,9 @@ pub fn shell_install_texts(
     }
     html.push_str("<br><br>");
     if packages.is_empty() {
-        html.push_str(&tr("The packages are already installed — no password is needed."));
+        html.push_str(&tr(
+            "The packages are already installed — no password is needed.",
+        ));
     } else {
         html.push_str(&trf(
             // TRANSLATORS: %1 is a list of package names.

@@ -252,11 +252,19 @@ impl InstallLayout {
     }
 
     pub fn wallpaper_host(&self) -> String {
-        format!("{}/{}", self.bin_dir, crate::wallpaper_engine::WALLPAPER_HOST_BINARY)
+        format!(
+            "{}/{}",
+            self.bin_dir,
+            crate::wallpaper_engine::WALLPAPER_HOST_BINARY
+        )
     }
 
     pub fn splash_overlay(&self) -> String {
-        format!("{}/{}", self.bin_dir, crate::session_splash::SPLASH_OVERLAY_BINARY)
+        format!(
+            "{}/{}",
+            self.bin_dir,
+            crate::session_splash::SPLASH_OVERLAY_BINARY
+        )
     }
 
     /// The product command `rexon` — a launcher for the window binary
@@ -337,10 +345,13 @@ impl PayloadSource {
             let p = format!("{root}/{release}/{name}");
             io.is_file(&p).then_some(p)
         };
-        let qml_modules = [utils::data_home(xdg_data_home, home), utils::data_home(None, home)]
-            .into_iter()
-            .map(|base| format!("{base}/{}", qm::MODULES_REL))
-            .find(|dir| io.is_file(&format!("{dir}/{}", qm::QCM_MATERIAL_REL)));
+        let qml_modules = [
+            utils::data_home(xdg_data_home, home),
+            utils::data_home(None, home),
+        ]
+        .into_iter()
+        .map(|base| format!("{base}/{}", qm::MODULES_REL))
+        .find(|dir| io.is_file(&format!("{dir}/{}", qm::QCM_MATERIAL_REL)));
         PayloadSource {
             package_dir: format!("{root}/{}", inst::DEV_TREE_DATA_DIR),
             icon_dir: root.to_string(),
@@ -470,8 +481,15 @@ pub trait InstallIo: SystemIo {
 /// One staged file or directory with what root checks on its copy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StagedEntry {
-    Dir { rel: String, mode: u32 },
-    File { rel: String, mode: u32, sha256: String },
+    Dir {
+        rel: String,
+        mode: u32,
+    },
+    File {
+        rel: String,
+        mode: u32,
+        sha256: String,
+    },
 }
 
 impl StagedEntry {
@@ -534,15 +552,36 @@ pub fn single_file_installs(p: &SystemScriptParams) -> Vec<(&'static str, String
     let mut out: Vec<(&'static str, String, String, u32)> = Vec::new();
     out.push(("launcher", stage.launcher(), p.target.launcher(), 0o755));
     if p.with_wallpaper_host {
-        out.push(("launcher", stage.wallpaper_host(), p.target.wallpaper_host(), 0o755));
+        out.push((
+            "launcher",
+            stage.wallpaper_host(),
+            p.target.wallpaper_host(),
+            0o755,
+        ));
     }
     if p.with_splash_overlay {
-        out.push(("launcher", stage.splash_overlay(), p.target.splash_overlay(), 0o755));
+        out.push((
+            "launcher",
+            stage.splash_overlay(),
+            p.target.splash_overlay(),
+            0o755,
+        ));
     }
     let desktop = p.desktop_dir.trim_end_matches('/');
-    out.push(("menu", p.stage.desktop(), format!("{desktop}/{DESKTOP_FILE}"), 0o644));
-    out.push(("menu", p.stage.recover_desktop(), format!("{desktop}/{RECOVER_DESKTOP_FILE}"), 0o644));
-    for (src, dst) in inst::icon_targets(&p.icons, "/usr/share/icons/hicolor", "/usr/share/pixmaps") {
+    out.push((
+        "menu",
+        p.stage.desktop(),
+        format!("{desktop}/{DESKTOP_FILE}"),
+        0o644,
+    ));
+    out.push((
+        "menu",
+        p.stage.recover_desktop(),
+        format!("{desktop}/{RECOVER_DESKTOP_FILE}"),
+        0o644,
+    ));
+    for (src, dst) in inst::icon_targets(&p.icons, "/usr/share/icons/hicolor", "/usr/share/pixmaps")
+    {
         out.push(("icons", src, dst, 0o644));
     }
     let h = p.stage.helpers();
@@ -559,17 +598,35 @@ pub fn single_file_installs(p: &SystemScriptParams) -> Vec<(&'static str, String
         out.push(("helpers", src.clone(), dst.to_string(), mode));
     }
     if p.with_priv_helper {
-        out.push(("helpers", p.stage.priv_helper(), plan::SESSION_HELPER_PATH.to_string(), 0o755));
-        out.push(("helpers", p.stage.session_policy(), plan::SESSION_POLICY_PATH.to_string(), 0o644));
+        out.push((
+            "helpers",
+            p.stage.priv_helper(),
+            plan::SESSION_HELPER_PATH.to_string(),
+            0o755,
+        ));
+        out.push((
+            "helpers",
+            p.stage.session_policy(),
+            plan::SESSION_POLICY_PATH.to_string(),
+            0o644,
+        ));
     }
     if p.passwordless_rule {
-        out.push(("rule", h.tmp_de_rules.clone(), plan::REXON_POLKIT_RULES_PATH.to_string(), 0o644));
+        out.push((
+            "rule",
+            h.tmp_de_rules.clone(),
+            plan::REXON_POLKIT_RULES_PATH.to_string(),
+            0o644,
+        ));
     }
     out
 }
 
 /// Take the sums of the prepared stage — the last step before the password.
-pub fn stage_manifest<IO: InstallIo + ?Sized>(io: &IO, p: &SystemScriptParams) -> Result<StageManifest, String> {
+pub fn stage_manifest<IO: InstallIo + ?Sized>(
+    io: &IO,
+    p: &SystemScriptParams,
+) -> Result<StageManifest, String> {
     let tree = io.staged_entries(&p.stage.layout().lib_dir)?;
     let mut files = std::collections::BTreeMap::new();
     for (_, src, _, _) in single_file_installs(p) {
@@ -729,7 +786,10 @@ pub const SCRIPT_MARKS: &[(&str, InstallStep)] = &[
 ];
 
 fn mark_step(id: &str) -> Option<InstallStep> {
-    SCRIPT_MARKS.iter().find(|(m, _)| *m == id.trim()).map(|(_, s)| *s)
+    SCRIPT_MARKS
+        .iter()
+        .find(|(m, _)| *m == id.trim())
+        .map(|(_, s)| *s)
 }
 
 fn basename(path: &str) -> &str {
@@ -745,7 +805,9 @@ pub struct StagePaths {
 
 impl StagePaths {
     pub fn new(root: &str) -> Self {
-        StagePaths { root: root.trim_end_matches('/').to_string() }
+        StagePaths {
+            root: root.trim_end_matches('/').to_string(),
+        }
     }
 
     /// The same layout as the target: `lib/` goes to `lib_dir`, `bin/` — to
@@ -797,7 +859,11 @@ impl StagePaths {
 
     /// The `org.rexon.session` policy in the temporary directory.
     pub fn session_policy(&self) -> String {
-        format!("{}/{}", self.polkit_dir(), basename(plan::SESSION_POLICY_PATH))
+        format!(
+            "{}/{}",
+            self.polkit_dir(),
+            basename(plan::SESSION_POLICY_PATH)
+        )
     }
 
     pub fn script(&self) -> String {
@@ -887,10 +953,19 @@ pub const CINNAMON_EXTENSION_SRC: &str = "cinnamon-extension";
 /// for the system and home folder installs. Mutter and Muffin can't do
 /// wlr-layer-shell: the wallpaper there is drawn by the extension; it is
 /// always installed — in case of switching to GNOME or Cinnamon.
-pub fn extension_targets(gnome_ext_dir: &str, cinnamon_ext_dir: &str) -> [(&'static str, String); 2] {
+pub fn extension_targets(
+    gnome_ext_dir: &str,
+    cinnamon_ext_dir: &str,
+) -> [(&'static str, String); 2] {
     [
-        (GNOME_EXTENSION_SRC, gnome_ext_dir.trim_end_matches('/').to_string()),
-        (CINNAMON_EXTENSION_SRC, cinnamon_ext_dir.trim_end_matches('/').to_string()),
+        (
+            GNOME_EXTENSION_SRC,
+            gnome_ext_dir.trim_end_matches('/').to_string(),
+        ),
+        (
+            CINNAMON_EXTENSION_SRC,
+            cinnamon_ext_dir.trim_end_matches('/').to_string(),
+        ),
     ]
 }
 
@@ -912,7 +987,10 @@ pub fn cache_refresh_groups(desktop_dir: &str, icon_root: &str) -> Vec<Vec<Vec<S
             argv(&["gtk4-update-icon-cache", "-f", "-t", icon_root]),
             argv(&["gtk-update-icon-cache", "-f", "-t", icon_root]),
         ],
-        vec![argv(&["kbuildsycoca6", "--noincremental"]), argv(&["kbuildsycoca5", "--noincremental"])],
+        vec![
+            argv(&["kbuildsycoca6", "--noincremental"]),
+            argv(&["kbuildsycoca5", "--noincremental"]),
+        ],
     ]
 }
 
@@ -933,7 +1011,9 @@ pub fn install_script(p: &SystemScriptParams) -> String {
     line("exec </dev/null".into());
     line("REXON_STEP=start".into());
     line(format!("trap 'echo \"{FAIL_MARK}$REXON_STEP\" >&2' ERR"));
-    line(format!("rexon_step() {{ REXON_STEP=\"$1\"; echo \"{STEP_MARK}$1\"; }}"));
+    line(format!(
+        "rexon_step() {{ REXON_STEP=\"$1\"; echo \"{STEP_MARK}$1\"; }}"
+    ));
     line(ROOT_PUT_FUNCS.into());
 
     line(step("deps"));
@@ -954,7 +1034,12 @@ pub fn install_script(p: &SystemScriptParams) -> String {
             .iter()
             .filter(|(s, ..)| *s == step_id)
             .map(|(_, src, dst, mode)| {
-                let sum = p.manifest.files.get(src).map(String::as_str).unwrap_or(NO_SUM);
+                let sum = p
+                    .manifest
+                    .files
+                    .get(src)
+                    .map(String::as_str)
+                    .unwrap_or(NO_SUM);
                 format!("rexon_put {mode:o} {sum} {} {}", q(src), q(dst))
             })
             .collect()
@@ -996,7 +1081,12 @@ pub fn install_script(p: &SystemScriptParams) -> String {
     for group in cache_refresh_groups(&p.desktop_dir, &p.icon_root) {
         let alternatives: Vec<String> = group
             .iter()
-            .map(|argv| format!("{} 2>/dev/null", argv.iter().map(|a| q(a)).collect::<Vec<_>>().join(" ")))
+            .map(|argv| {
+                format!(
+                    "{} 2>/dev/null",
+                    argv.iter().map(|a| q(a)).collect::<Vec<_>>().join(" ")
+                )
+            })
             .collect();
         line(format!("{} || true", alternatives.join(" || ")));
     }
@@ -1009,7 +1099,11 @@ pub fn install_script(p: &SystemScriptParams) -> String {
     line(format!("for de_pair in {}; do", pairs.join(" ")));
     line("    DE_DIR=\"${de_pair%|*}\"".into());
     line("    DEST_BASE=\"${de_pair#*|}\"".into());
-    line(format!("    EXT_SRC={}/\"$DE_DIR\"/{}", q(&p.target.package_dir()), inst::EXT_ID));
+    line(format!(
+        "    EXT_SRC={}/\"$DE_DIR\"/{}",
+        q(&p.target.package_dir()),
+        inst::EXT_ID
+    ));
     line(format!("    EXT_DEST=\"$DEST_BASE\"/{}", inst::EXT_ID));
     line(format!("    rm -rf \"$DEST_BASE\"/{}", inst::EXT_ID_LEGACY));
     line("    if [ -d \"$EXT_SRC\" ]; then".into());
@@ -1020,7 +1114,9 @@ pub fn install_script(p: &SystemScriptParams) -> String {
     line(
         format!("        if command -v {GLIB_COMPILE_SCHEMAS} >/dev/null 2>&1 && [ -d \"$EXT_DEST/schemas\" ]; then"),
     );
-    line(format!("            {GLIB_COMPILE_SCHEMAS} \"$EXT_DEST/schemas/\" 2>/dev/null || true"));
+    line(format!(
+        "            {GLIB_COMPILE_SCHEMAS} \"$EXT_DEST/schemas/\" 2>/dev/null || true"
+    ));
     line("        fi".into());
     line("    fi".into());
     line("done".into());
@@ -1032,7 +1128,11 @@ pub fn install_script(p: &SystemScriptParams) -> String {
 /// [`inst::SYSTEM_INSTALL_TIMEOUT_SECS`]. Nothing of it lies in a file.
 pub fn install_cmd(p: &SystemScriptParams) -> Cmd {
     Cmd {
-        argv: plan::pkexec_script_argv(&install_script(p), INSTALL_SCRIPT_NAME, &manifest_args(&p.manifest)),
+        argv: plan::pkexec_script_argv(
+            &install_script(p),
+            INSTALL_SCRIPT_NAME,
+            &manifest_args(&p.manifest),
+        ),
         timeout_secs: Some(inst::SYSTEM_INSTALL_TIMEOUT_SECS),
         lang_c: false,
     }
@@ -1049,7 +1149,9 @@ pub fn install_plan(p: &SystemScriptParams) -> Vec<PlanStep> {
             needs_root: true,
             description: InstallStep::SystemInstall.progress_line(Lang::Ru),
         },
-        PlanStep::RemoveFiles { paths: vec![p.stage.root.clone()] },
+        PlanStep::RemoveFiles {
+            paths: vec![p.stage.root.clone()],
+        },
     ]
 }
 
@@ -1057,7 +1159,11 @@ fn check_plan(steps: &[PlanStep]) -> bool {
     steps.iter().all(|s| {
         matches!(
             s,
-            PlanStep::RemoveFiles { .. } | PlanStep::Run { id: RunStepId::AppInstall, .. }
+            PlanStep::RemoveFiles { .. }
+                | PlanStep::Run {
+                    id: RunStepId::AppInstall,
+                    ..
+                }
         )
     })
 }
@@ -1084,7 +1190,10 @@ pub fn script_marks(out: &RunOut) -> (Vec<InstallStep>, Option<InstallStep>) {
 }
 
 fn script_started(out: &RunOut) -> bool {
-    out.stdout.lines().chain(out.stderr.lines()).any(|l| l.trim().starts_with(STEP_MARK))
+    out.stdout
+        .lines()
+        .chain(out.stderr.lines())
+        .any(|l| l.trim().starts_with(STEP_MARK))
 }
 
 /// The last output lines without markers — details for the developer.
@@ -1136,8 +1245,13 @@ pub fn classify_script_run(out: &RunOut, timeout_secs: u64) -> Result<(), Instal
     let tail = output_tail(out, 15);
     if script_started(out) {
         let (started, failed) = script_marks(out);
-        let step = failed.or(started.last().copied()).unwrap_or(InstallStep::SystemInstall);
-        return Err(InstallFailure::StepFailed { step, detail: detail_with_code(code, &tail) });
+        let step = failed
+            .or(started.last().copied())
+            .unwrap_or(InstallStep::SystemInstall);
+        return Err(InstallFailure::StepFailed {
+            step,
+            detail: detail_with_code(code, &tail),
+        });
     }
     let c = code.unwrap_or(-1);
     if c == 127 || plan::pkexec_auth_denied(c, &out.stderr) {
@@ -1200,7 +1314,11 @@ fn runtime_deps_present<IO: InstallIo + ?Sized>(io: &IO, payload: &PayloadSource
 
 /// Desktop entry target AFTER the install: the rule is the same as on the live
 /// machine, the candidate is the window binary in its future place.
-pub fn installed_entry(entry_env: Option<&str>, target: &InstallLayout, has_main_window: bool) -> LaunchEntry {
+pub fn installed_entry(
+    entry_env: Option<&str>,
+    target: &InstallLayout,
+    has_main_window: bool,
+) -> LaunchEntry {
     inst::choose_launch_entry(entry_env, &[target.main_window()], |_| has_main_window)
 }
 
@@ -1323,12 +1441,20 @@ fn finish<IO: InstallIo + ?Sized>(
         Err(None) => {
             let message = crate::system_de_exec::cancelled_message();
             sink.progress(crate::system_de_exec::STATUS_CANCELLED, &message, None);
-            InstallResult { outcome: None, entry: None, message }
+            InstallResult {
+                outcome: None,
+                entry: None,
+                message,
+            }
         }
         Err(Some(failure)) => {
             let message = failure.log_line(lang);
             sink.progress(de_progress::STAGE_ERROR, &message, None);
-            InstallResult { outcome: Some(WizardOutcome::Failed(failure)), entry: None, message }
+            InstallResult {
+                outcome: Some(WizardOutcome::Failed(failure)),
+                entry: None,
+                message,
+            }
         }
     }
 }
@@ -1341,14 +1467,23 @@ pub fn profile_dirs(home: &str, xdg_config_home: &str, xdg_data_home: &str) -> V
     let roots = inst::user_data_roots(home, xdg_config_home, xdg_data_home, "");
     [inst::UserDataKind::Settings, inst::UserDataKind::Backups]
         .into_iter()
-        .filter_map(|kind| roots.iter().find(|(k, _)| *k == kind).map(|(_, p)| p.clone()))
+        .filter_map(|kind| {
+            roots
+                .iter()
+                .find(|(k, _)| *k == kind)
+                .map(|(_, p)| p.clone())
+        })
         .collect()
 }
 
 /// Create the profile folders. No harm if it fails: Rust creates them itself on
 /// first access.
 fn make_profile_dirs<IO: InstallIo + ?Sized>(io: &IO) {
-    for dir in profile_dirs(&io.env("HOME"), &io.env("XDG_CONFIG_HOME"), &io.env("XDG_DATA_HOME")) {
+    for dir in profile_dirs(
+        &io.env("HOME"),
+        &io.env("XDG_CONFIG_HOME"),
+        &io.env("XDG_DATA_HOME"),
+    ) {
         let _ = io.make_dirs(&dir, None);
     }
 }
@@ -1364,23 +1499,43 @@ fn stage_program_files<IO: InstallIo + ?Sized>(
 ) -> Result<(), InstallFailure> {
     use InstallStep::CopyFiles;
     prep(CopyFiles, io.make_dirs(&staged.lib_dir, Some(0o755)))?;
-    prep(CopyFiles, io.copy_tree(&pay.package_dir, &staged.package_dir(), &payload_skip, &payload_mode))?;
+    prep(
+        CopyFiles,
+        io.copy_tree(
+            &pay.package_dir,
+            &staged.package_dir(),
+            &payload_skip,
+            &payload_mode,
+        ),
+    )?;
     if let Some(src) = &pay.main_window {
-        prep(CopyFiles, io.copy_file_mode(src, &staged.main_window(), 0o755))?;
+        prep(
+            CopyFiles,
+            io.copy_file_mode(src, &staged.main_window(), 0o755),
+        )?;
         // The style snapshot helper is built and lies next to the window in any
         // payload; without it the tiles get drawn samples.
         let helper = std::path::Path::new(src).with_file_name(crate::widget_shot::HELPER_BINARY);
         let helper = helper.to_string_lossy();
         if io.is_file(&helper) {
-            prep(CopyFiles, io.copy_file_mode(&helper, &staged.theme_shot(), 0o755))?;
+            prep(
+                CopyFiles,
+                io.copy_file_mode(&helper, &staged.theme_shot(), 0o755),
+            )?;
         }
     }
     if let Some(src) = &pay.qml_modules {
-        prep(CopyFiles, io.copy_tree(src, &staged.qml_modules(), &payload_skip, &payload_mode))?;
+        prep(
+            CopyFiles,
+            io.copy_tree(src, &staged.qml_modules(), &payload_skip, &payload_mode),
+        )?;
     }
     if let Some(src) = &pay.filter_lib {
         prep(CopyFiles, io.make_dirs(&staged.rust_lib_dir(), Some(0o755)))?;
-        prep(CopyFiles, io.copy_file_mode(src, &staged.filter_lib(), 0o755))?;
+        prep(
+            CopyFiles,
+            io.copy_file_mode(src, &staged.filter_lib(), 0o755),
+        )?;
     }
     Ok(())
 }
@@ -1402,7 +1557,14 @@ pub fn install_to_system<IO: InstallIo + ?Sized>(
     let lang = req.lang;
     let target = InstallLayout::system();
     let done = |res: Result<LaunchEntry, Option<InstallFailure>>| {
-        finish(io, sink.as_ref(), lang, InstallMode::System, Some(target.bin_dir.as_str()), res.map(Some))
+        finish(
+            io,
+            sink.as_ref(),
+            lang,
+            InstallMode::System,
+            Some(target.bin_dir.as_str()),
+            res.map(Some),
+        )
     };
 
     // Immutable system: we shouldn't get here — "into the home folder" is chosen
@@ -1414,12 +1576,19 @@ pub fn install_to_system<IO: InstallIo + ?Sized>(
         })));
     }
     sink.cancellable(true);
-    sink.progress(STAGE_PREPARE, &InstallStep::CopyFiles.progress_line(lang), Some(0.02));
+    sink.progress(
+        STAGE_PREPARE,
+        &InstallStep::CopyFiles.progress_line(lang),
+        Some(0.02),
+    );
     let root = match io.temp_dir(STAGE_PREFIX, None) {
         Ok(r) => r,
         Err(e) => {
             sink.cancellable(false);
-            return done(Err(Some(InstallFailure::StepFailed { step: InstallStep::CopyFiles, detail: e })));
+            return done(Err(Some(InstallFailure::StepFailed {
+                step: InstallStep::CopyFiles,
+                detail: e,
+            })));
         }
     };
     let res = run_staged(io, req, sink.as_ref(), cancel, &StagePaths::new(&root));
@@ -1444,7 +1613,10 @@ fn run_staged<IO: InstallIo + ?Sized>(
     if !stage_path_is_plain(&stage.root) {
         return Err(Some(InstallFailure::StepFailed {
             step: InstallStep::CopyFiles,
-            detail: trf("the temporary folder path has spaces or special characters: %1", &[&stage.root]),
+            detail: trf(
+                "the temporary folder path has spaces or special characters: %1",
+                &[&stage.root],
+            ),
         }));
     }
     let mut params = system_script_params(io, req, stage);
@@ -1475,23 +1647,38 @@ fn run_staged<IO: InstallIo + ?Sized>(
     }
     prep(
         Launcher,
-        io.write_file_mode(&staged.launcher(), &inst::system_launcher(&target.lib_dir), 0o755),
+        io.write_file_mode(
+            &staged.launcher(),
+            &inst::system_launcher(&target.lib_dir),
+            0o755,
+        ),
     )?;
 
     // ── Desktop entry ───────────────────────────────────────────────
     say(MenuShortcuts, 0.18);
     prep(MenuShortcuts, io.make_dirs(&stage.menu_dir(), Some(0o755)))?;
-    prep(MenuShortcuts, io.write_file_mode(&stage.desktop(), &inst::desktop_content_for(&entry), 0o644))?;
     prep(
         MenuShortcuts,
-        io.write_file_mode(&stage.recover_desktop(), &inst::recover_desktop_content_for(&entry), 0o644),
+        io.write_file_mode(&stage.desktop(), &inst::desktop_content_for(&entry), 0o644),
+    )?;
+    prep(
+        MenuShortcuts,
+        io.write_file_mode(
+            &stage.recover_desktop(),
+            &inst::recover_desktop_content_for(&entry),
+            0o644,
+        ),
     )?;
 
     // ── Icons ───────────────────────────────────────────────────────
     say(Icons, 0.24);
     let (_, icon_copies) = icon_plan(io, &pay.icon_dir, stage);
     if icon_copies.is_empty() {
-        sink.progress(de_progress::STAGE_WARNING, &inst::icons_missing_notice(lang), None);
+        sink.progress(
+            de_progress::STAGE_WARNING,
+            &inst::icons_missing_notice(lang),
+            None,
+        );
     } else {
         prep(Icons, io.make_dirs(&stage.icons_dir(), Some(0o755)))?;
         for (src, dst) in &icon_copies {
@@ -1502,7 +1689,10 @@ fn run_staged<IO: InstallIo + ?Sized>(
     // ── Helpers and (with consent) the rule ─────────────────────────
     say(FewerPasswords, 0.3);
     let h = stage.helpers();
-    prep(FewerPasswords, io.make_dirs(&stage.polkit_dir(), Some(0o755)))?;
+    prep(
+        FewerPasswords,
+        io.make_dirs(&stage.polkit_dir(), Some(0o755)),
+    )?;
     let texts: [(&str, String, u32); 8] = [
         (&h.tmp_helper, inst::system_helper_script(), 0o755),
         (&h.tmp_policy, inst::system_policy_xml(), 0o644),
@@ -1517,17 +1707,31 @@ fn run_staged<IO: InstallIo + ?Sized>(
         prep(FewerPasswords, io.write_file_mode(path, text, *mode))?;
     }
     if let Some(src) = &pay.priv_helper {
-        prep(FewerPasswords, io.copy_file_mode(src, &stage.priv_helper(), 0o755))?;
-        prep(FewerPasswords, io.write_file_mode(&stage.session_policy(), &plan::session_policy_xml(), 0o644))?;
+        prep(
+            FewerPasswords,
+            io.copy_file_mode(src, &stage.priv_helper(), 0o755),
+        )?;
+        prep(
+            FewerPasswords,
+            io.write_file_mode(&stage.session_policy(), &plan::session_policy_xml(), 0o644),
+        )?;
     }
     if req.passwordless_rule {
         prep(
             FewerPasswords,
-            io.write_file_mode(&h.tmp_de_rules, &plan::passwordless_rules_js(req.family), 0o644),
+            io.write_file_mode(
+                &h.tmp_de_rules,
+                &plan::passwordless_rules_js(req.family),
+                0o644,
+            ),
         )?;
     }
     if !params.dep_lines.is_empty() {
-        sink.progress(STAGE_PREPARE, &inst::dependencies_with_rexon_notice(lang), None);
+        sink.progress(
+            STAGE_PREPARE,
+            &inst::dependencies_with_rexon_notice(lang),
+            None,
+        );
     }
     if cancelled() {
         return Err(None);
@@ -1556,9 +1760,17 @@ fn run_staged<IO: InstallIo + ?Sized>(
         match step {
             PlanStep::Run { cmd, .. } => {
                 sink.cancellable(false);
-                sink.progress(STAGE_INSTALL, &SystemInstall.progress_line(lang), Some(0.45));
+                sink.progress(
+                    STAGE_INSTALL,
+                    &SystemInstall.progress_line(lang),
+                    Some(0.45),
+                );
                 let out = io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c);
-                run_out = Some((out, cmd.timeout_secs.unwrap_or(inst::SYSTEM_INSTALL_TIMEOUT_SECS)));
+                run_out = Some((
+                    out,
+                    cmd.timeout_secs
+                        .unwrap_or(inst::SYSTEM_INSTALL_TIMEOUT_SECS),
+                ));
             }
             // Cleanup is done by `install_to_system` on any outcome.
             PlanStep::RemoveFiles { .. } => {}
@@ -1570,15 +1782,24 @@ fn run_staged<IO: InstallIo + ?Sized>(
             }
         }
     }
-    let (out, timeout) = run_out.unwrap_or_else(|| (RunOut::missing(), inst::SYSTEM_INSTALL_TIMEOUT_SECS));
+    let (out, timeout) =
+        run_out.unwrap_or_else(|| (RunOut::missing(), inst::SYSTEM_INSTALL_TIMEOUT_SECS));
     // Log: the steps the script completed.
     let verdict = classify_script_run(&out, timeout);
     let (started, _) = script_marks(&out);
-    let finished = if verdict.is_ok() { started.len() } else { started.len().saturating_sub(1) };
+    let finished = if verdict.is_ok() {
+        started.len()
+    } else {
+        started.len().saturating_sub(1)
+    };
     let mut last: Option<InstallStep> = None;
     for st in started.iter().take(finished) {
         if last != Some(*st) {
-            sink.progress(STAGE_INSTALL, &format!("✅ {}", st.progress_line(lang).trim_end_matches('…')), None);
+            sink.progress(
+                STAGE_INSTALL,
+                &format!("✅ {}", st.progress_line(lang).trim_end_matches('…')),
+                None,
+            );
         }
         last = Some(*st);
     }
@@ -1635,7 +1856,11 @@ pub struct UserInstallRequest {
 
 impl UserInstallRequest {
     pub fn new(payload: PayloadSource, lang: Lang) -> Self {
-        UserInstallRequest { payload, entry_env: None, lang }
+        UserInstallRequest {
+            payload,
+            entry_env: None,
+            lang,
+        }
     }
 }
 
@@ -1668,7 +1893,9 @@ pub fn is_redirected<IO: SystemIo + ?Sized>(io: &IO, path: &str) -> bool {
         return false;
     }
     match (io.realpath(path), io.realpath(parent_dir(path))) {
-        (Some(real), Some(parent)) => real != format!("{}/{}", parent.trim_end_matches('/'), basename(path)),
+        (Some(real), Some(parent)) => {
+            real != format!("{}/{}", parent.trim_end_matches('/'), basename(path))
+        }
         _ => false,
     }
 }
@@ -1676,16 +1903,28 @@ pub fn is_redirected<IO: SystemIo + ?Sized>(io: &IO, path: &str) -> bool {
 /// Install a file via a temporary name next to it and a rename: a running
 /// binary can't be opened for overwriting (`ETXTBSY`), and a rename replaces a
 /// link in place without entering its target (fixes 12, 13).
-fn place_file<IO: InstallIo + ?Sized>(io: &IO, src: &str, dst: &str, mode: u32) -> Result<(), String> {
+fn place_file<IO: InstallIo + ?Sized>(
+    io: &IO,
+    src: &str,
+    dst: &str,
+    mode: u32,
+) -> Result<(), String> {
     let tmp = format!("{dst}.rexon-new");
-    io.copy_file_mode(src, &tmp, mode).and_then(|()| io.rename(&tmp, dst)).inspect_err(|_| {
-        io.remove_file(&tmp);
-    })
+    io.copy_file_mode(src, &tmp, mode)
+        .and_then(|()| io.rename(&tmp, dst))
+        .inspect_err(|_| {
+            io.remove_file(&tmp);
+        })
 }
 
 /// Write a text file in place of an existing one: the old path is removed
 /// first so the write doesn't go into the link's target (fix 12).
-fn replace_text<IO: InstallIo + ?Sized>(io: &IO, path: &str, content: &str, mode: u32) -> Result<(), String> {
+fn replace_text<IO: InstallIo + ?Sized>(
+    io: &IO,
+    path: &str,
+    content: &str,
+    mode: u32,
+) -> Result<(), String> {
     io.remove_file(path);
     io.write_file_mode(path, content, mode)
 }
@@ -1705,7 +1944,11 @@ fn refresh_caches<IO: InstallIo + ?Sized>(
         let present: Vec<&Vec<String>> = group.iter().filter(|argv| io.which(&argv[0])).collect();
         if present.is_empty() {
             if let (Some(sink), true) = (sink, group[0][0] == UPDATE_DESKTOP_DATABASE) {
-                sink.progress(de_progress::STAGE_WARNING, &inst::menu_refresh_later_notice(lang), None);
+                sink.progress(
+                    de_progress::STAGE_WARNING,
+                    &inst::menu_refresh_later_notice(lang),
+                    None,
+                );
             }
             continue;
         }
@@ -1720,9 +1963,18 @@ fn refresh_caches<IO: InstallIo + ?Sized>(
 /// The wallpaper extension of one shell in `dest_base`: the old name (another
 /// project's domain) is always removed, otherwise the wallpaper is applied
 /// twice; our own extension missing from the payload is not an error.
-fn install_extension<IO: InstallIo + ?Sized>(io: &IO, package_dir: &str, src_name: &str, dest_base: &str) -> Result<(), String> {
+fn install_extension<IO: InstallIo + ?Sized>(
+    io: &IO,
+    package_dir: &str,
+    src_name: &str,
+    dest_base: &str,
+) -> Result<(), String> {
     io.remove_tree(&format!("{dest_base}/{}", inst::EXT_ID_LEGACY));
-    let src = format!("{}/{src_name}/{}", package_dir.trim_end_matches('/'), inst::EXT_ID);
+    let src = format!(
+        "{}/{src_name}/{}",
+        package_dir.trim_end_matches('/'),
+        inst::EXT_ID
+    );
     if !io.is_dir(&src) {
         return Ok(());
     }
@@ -1732,7 +1984,11 @@ fn install_extension<IO: InstallIo + ?Sized>(io: &IO, package_dir: &str, src_nam
     io.copy_tree(&src, &dst, &payload_skip, &payload_mode)?;
     let schemas = format!("{dst}/schemas");
     if io.is_dir(&schemas) && io.which(GLIB_COMPILE_SCHEMAS) {
-        io.run(&[GLIB_COMPILE_SCHEMAS.to_string(), schemas], Some(CACHE_TIMEOUT_SECS), false);
+        io.run(
+            &[GLIB_COMPILE_SCHEMAS.to_string(), schemas],
+            Some(CACHE_TIMEOUT_SECS),
+            false,
+        );
     }
     Ok(())
 }
@@ -1767,27 +2023,54 @@ pub fn install_for_user<IO: InstallIo + ?Sized>(
             None,
             Err(Some(InstallFailure::StepFailed {
                 step: InstallStep::CopyFiles,
-                detail: trf("the home folder is not known (HOME=%1)", &[&format!("{home:?}")]),
+                detail: trf(
+                    "the home folder is not known (HOME=%1)",
+                    &[&format!("{home:?}")],
+                ),
             })),
         );
     };
     let paths = inst::install_paths(InstallMode::User, &home, xdg_data);
     let done = |res: Result<LaunchEntry, Option<InstallFailure>>| {
-        finish(io, sink.as_ref(), lang, InstallMode::User, Some(target.bin_dir.as_str()), res.map(Some))
+        finish(
+            io,
+            sink.as_ref(),
+            lang,
+            InstallMode::User,
+            Some(target.bin_dir.as_str()),
+            res.map(Some),
+        )
     };
 
     sink.cancellable(true);
-    sink.progress(STAGE_PREPARE, &InstallStep::CopyFiles.progress_line(lang), Some(0.02));
+    sink.progress(
+        STAGE_PREPARE,
+        &InstallStep::CopyFiles.progress_line(lang),
+        Some(0.02),
+    );
     let parent = parent_dir(&target.lib_dir).to_string();
-    let root = io.make_dirs(&parent, None).and_then(|()| io.temp_dir(USER_STAGE_PREFIX, Some(&parent)));
+    let root = io
+        .make_dirs(&parent, None)
+        .and_then(|()| io.temp_dir(USER_STAGE_PREFIX, Some(&parent)));
     let root = match root {
         Ok(r) => r,
         Err(detail) => {
             sink.cancellable(false);
-            return done(Err(Some(InstallFailure::StepFailed { step: InstallStep::CopyFiles, detail })));
+            return done(Err(Some(InstallFailure::StepFailed {
+                step: InstallStep::CopyFiles,
+                detail,
+            })));
         }
     };
-    let res = run_user(io, req, sink.as_ref(), cancel, &paths, &target, &StagePaths::new(&root));
+    let res = run_user(
+        io,
+        req,
+        sink.as_ref(),
+        cancel,
+        &paths,
+        &target,
+        &StagePaths::new(&root),
+    );
     io.remove_tree(&root);
     sink.cancellable(false);
     done(res)
@@ -1841,7 +2124,10 @@ fn run_user<IO: InstallIo + ?Sized>(
         if had_previous {
             let _ = io.rename(&previous, &target.lib_dir);
         }
-        return Err(Some(InstallFailure::StepFailed { step: CopyFiles, detail }));
+        return Err(Some(InstallFailure::StepFailed {
+            step: CopyFiles,
+            detail,
+        }));
     }
 
     // ── Launch commands ─────────────────────────────────────────────
@@ -1856,7 +2142,10 @@ fn run_user<IO: InstallIo + ?Sized>(
         }
     }
     let launcher = inst::user_launcher(&target.lib_dir);
-    prep(Launcher, replace_text(io, &target.launcher(), &launcher, 0o755))?;
+    prep(
+        Launcher,
+        replace_text(io, &target.launcher(), &launcher, 0o755),
+    )?;
 
     // ── Desktop entries ─────────────────────────────────────────────
     say(MenuShortcuts, 0.5);
@@ -1864,17 +2153,31 @@ fn run_user<IO: InstallIo + ?Sized>(
     prep(MenuShortcuts, io.make_dirs(&desktop_dir, None))?;
     for (name, text) in [
         (DESKTOP_FILE, inst::desktop_content_for(&entry)),
-        (RECOVER_DESKTOP_FILE, inst::recover_desktop_content_for(&entry)),
+        (
+            RECOVER_DESKTOP_FILE,
+            inst::recover_desktop_content_for(&entry),
+        ),
     ] {
-        prep(MenuShortcuts, replace_text(io, &format!("{desktop_dir}/{name}"), &text, 0o644))?;
+        prep(
+            MenuShortcuts,
+            replace_text(io, &format!("{desktop_dir}/{name}"), &text, 0o644),
+        )?;
     }
 
     // ── Icons ───────────────────────────────────────────────────────
     say(Icons, 0.6);
     let icon_root = dir(&paths.icon_root);
-    let icons = inst::icon_targets(&payload_icons(io, &pay.icon_dir), &icon_root, &dir(&paths.pixmap_dir));
+    let icons = inst::icon_targets(
+        &payload_icons(io, &pay.icon_dir),
+        &icon_root,
+        &dir(&paths.pixmap_dir),
+    );
     if icons.is_empty() {
-        sink.progress(de_progress::STAGE_WARNING, &inst::icons_missing_notice(lang), None);
+        sink.progress(
+            de_progress::STAGE_WARNING,
+            &inst::icons_missing_notice(lang),
+            None,
+        );
     }
     for (src, dst) in &icons {
         prep(Icons, io.make_dirs(parent_dir(dst), None))?;
@@ -1887,8 +2190,13 @@ fn run_user<IO: InstallIo + ?Sized>(
 
     // ── GNOME and Cinnamon wallpaper add-ons ────────────────────────
     say(WallpaperAddons, 0.8);
-    for (src_name, dest_base) in extension_targets(&dir(&paths.gnome_ext_dir), &dir(&paths.cinnamon_ext_dir)) {
-        prep(WallpaperAddons, install_extension(io, &target.package_dir(), src_name, &dest_base))?;
+    for (src_name, dest_base) in
+        extension_targets(&dir(&paths.gnome_ext_dir), &dir(&paths.cinnamon_ext_dir))
+    {
+        prep(
+            WallpaperAddons,
+            install_extension(io, &target.package_dir(), src_name, &dest_base),
+        )?;
     }
 
     // ── Check: Rexon is in place ────────────────────────────────────
@@ -1900,7 +2208,10 @@ fn run_user<IO: InstallIo + ?Sized>(
     if !in_place {
         return Err(Some(InstallFailure::StepFailed {
             step: CopyFiles,
-            detail: trf("%1 or %2 was not found after the installation", &[&target.launcher(), &target.lib_dir]),
+            detail: trf(
+                "%1 or %2 was not found after the installation",
+                &[&target.launcher(), &target.lib_dir],
+            ),
         }));
     }
 
@@ -1912,8 +2223,16 @@ fn run_user<IO: InstallIo + ?Sized>(
 
 /// Portable mode — port of `_install_portable`: nothing to install, only the
 /// profile folders are prepared. Summary — [`inst::portable_no_install_notice`].
-pub fn install_portable<IO: InstallIo + ?Sized>(io: &IO, lang: Lang, sink: &dyn DeOpSink) -> InstallResult {
-    sink.progress(STAGE_PREPARE, &InstallStep::UserFolders.progress_line(lang), Some(0.5));
+pub fn install_portable<IO: InstallIo + ?Sized>(
+    io: &IO,
+    lang: Lang,
+    sink: &dyn DeOpSink,
+) -> InstallResult {
+    sink.progress(
+        STAGE_PREPARE,
+        &InstallStep::UserFolders.progress_line(lang),
+        Some(0.5),
+    );
     make_profile_dirs(io);
     finish(io, sink, lang, InstallMode::Portable, None, Ok(None))
 }
@@ -1962,17 +2281,19 @@ pub fn install<IO: InstallIo + ?Sized>(
     match mode {
         InstallMode::Portable => install_portable(io, req.lang, sink.as_ref()),
         InstallMode::User => install_for_user(io, &req.for_user(), sink, cancel),
-        InstallMode::System => match inst::system_mode_blocked_reason_in(&req.distro_id, req.lang) {
-            None => install_to_system(io, req, sink, cancel),
-            Some(reason) => {
-                sink.progress(STAGE_PREPARE, &reason, None);
-                let mut result = install_for_user(io, &req.for_user(), sink, cancel);
-                if let Some(WizardOutcome::Installed { fell_back, .. }) = &mut result.outcome {
-                    *fell_back = Some(reason);
+        InstallMode::System => {
+            match inst::system_mode_blocked_reason_in(&req.distro_id, req.lang) {
+                None => install_to_system(io, req, sink, cancel),
+                Some(reason) => {
+                    sink.progress(STAGE_PREPARE, &reason, None);
+                    let mut result = install_for_user(io, &req.for_user(), sink, cancel);
+                    if let Some(WizardOutcome::Installed { fell_back, .. }) = &mut result.outcome {
+                        *fell_back = Some(reason);
+                    }
+                    result
                 }
-                result
             }
-        },
+        }
     }
 }
 
@@ -2058,7 +2379,11 @@ fn user_install_paths<IO: SystemIo + ?Sized>(io: &IO) -> Option<inst::InstallPat
     let home = io.env("HOME").trim_end_matches('/').to_string();
     inst::user_install_lib_dir(&home)?;
     let xdg = io.env("XDG_DATA_HOME");
-    Some(inst::install_paths(InstallMode::User, &home, Some(xdg.as_str()).filter(|x| !x.is_empty())))
+    Some(inst::install_paths(
+        InstallMode::User,
+        &home,
+        Some(xdg.as_str()).filter(|x| !x.is_empty()),
+    ))
 }
 
 fn installed_at<IO: SystemIo + ?Sized>(io: &IO, paths: &inst::InstallPaths) -> bool {
@@ -2075,7 +2400,13 @@ impl UninstallRequest {
     ) -> Self {
         let system = installed_at(io, &inst::install_paths(InstallMode::System, "", None));
         let user = user_install_paths(io).is_some_and(|p| installed_at(io, &p));
-        UninstallRequest { package, system, user, keep_profile, lang }
+        UninstallRequest {
+            package,
+            system,
+            user,
+            keep_profile,
+            lang,
+        }
     }
 
     fn nothing_installed(&self) -> bool {
@@ -2177,11 +2508,17 @@ pub fn uninstall_files<IO: SystemIo + ?Sized>(io: &IO, req: &UninstallRequest) -
     let user_data = user_data_entries(io)
         .into_iter()
         .filter(|(kind, p)| {
-            !matches!(kind, inst::UserDataKind::Settings | inst::UserDataKind::Backups)
-                || !is_redirected(io, p)
+            !matches!(
+                kind,
+                inst::UserDataKind::Settings | inst::UserDataKind::Backups
+            ) || !is_redirected(io, p)
         })
         .collect();
-    UninstallListing { program, user_data, kept_fixes: kept_protective_files(io) }
+    UninstallListing {
+        program,
+        user_data,
+        kept_fixes: kept_protective_files(io),
+    }
 }
 
 /// [`crate::appdefaults::protective_files`] on this machine (empty if the home
@@ -2192,7 +2529,10 @@ fn kept_protective_files<IO: SystemIo + ?Sized>(io: &IO) -> Vec<String> {
         return Vec::new();
     }
     let xdg = io.env("XDG_CONFIG_HOME");
-    let cfg = crate::utils::config_home(Some(xdg.as_str()).filter(|x| x.starts_with('/')), home.trim_end_matches('/'));
+    let cfg = crate::utils::config_home(
+        Some(xdg.as_str()).filter(|x| x.starts_with('/')),
+        home.trim_end_matches('/'),
+    );
     crate::appdefaults::protective_files(&cfg, &|p| io.read_text(p))
 }
 
@@ -2200,13 +2540,17 @@ fn kept_protective_files<IO: SystemIo + ?Sized>(io: &IO) -> Vec<String> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UninstallOutcome {
     /// Removed; `kept_links` — links to foreign folders that were left alone.
-    Removed { kept_links: Vec<String> },
+    Removed {
+        kept_links: Vec<String>,
+    },
     /// Nothing to remove — nothing touched.
     NotInstalled,
     /// Cancelled before the password prompt — nothing touched.
     Cancelled,
     /// A package Rexon doesn't know how to remove — nothing touched.
-    PackageUnsupported { name: String },
+    PackageUnsupported {
+        name: String,
+    },
     Failed(InstallFailure),
 }
 
@@ -2230,7 +2574,10 @@ fn check_uninstall_plan(steps: &[PlanStep]) -> bool {
     steps.iter().all(|s| {
         matches!(
             s,
-            PlanStep::Run { id: RunStepId::AppUninstall, .. }
+            PlanStep::Run {
+                id: RunStepId::AppUninstall,
+                ..
+            }
         )
     })
 }
@@ -2287,7 +2634,9 @@ pub fn uninstall<IO: InstallIo + ?Sized>(
         match res {
             Ok(removal) => {
                 unlinked = removal.unlinked;
-                UninstallOutcome::Removed { kept_links: removal.kept }
+                UninstallOutcome::Removed {
+                    kept_links: removal.kept,
+                }
             }
             Err(outcome) => outcome,
         }
@@ -2305,15 +2654,22 @@ pub fn uninstall<IO: InstallIo + ?Sized>(
             }
             (STAGE_DONE, message)
         }
-        UninstallOutcome::NotInstalled => (de_progress::STAGE_WARNING, inst::uninstall_nothing_line(lang)),
+        UninstallOutcome::NotInstalled => (
+            de_progress::STAGE_WARNING,
+            inst::uninstall_nothing_line(lang),
+        ),
         UninstallOutcome::Cancelled => (
             crate::system_de_exec::STATUS_CANCELLED,
             crate::system_de_exec::cancelled_message(),
         ),
-        UninstallOutcome::PackageUnsupported { name } => {
-            (de_progress::STAGE_ERROR, inst::uninstall_package_unsupported_line(name, lang))
-        }
-        UninstallOutcome::Failed(f) => (de_progress::STAGE_ERROR, inst::uninstall_failure_line(f, lang)),
+        UninstallOutcome::PackageUnsupported { name } => (
+            de_progress::STAGE_ERROR,
+            inst::uninstall_package_unsupported_line(name, lang),
+        ),
+        UninstallOutcome::Failed(f) => (
+            de_progress::STAGE_ERROR,
+            inst::uninstall_failure_line(f, lang),
+        ),
     };
     let fraction = matches!(outcome, UninstallOutcome::Removed { .. }).then_some(1.0);
     sink.progress(stage, &message, fraction);
@@ -2334,7 +2690,11 @@ fn run_uninstall<IO: InstallIo + ?Sized>(
     let package_cmd = match &req.package {
         Some(pkg) => match inst::distro_pkg_remove(pkg.family) {
             Some(remove) => Some(inst::pkg_remove_cmd(&remove, &pkg.name)),
-            None => return Err(UninstallOutcome::PackageUnsupported { name: pkg.name.clone() }),
+            None => {
+                return Err(UninstallOutcome::PackageUnsupported {
+                    name: pkg.name.clone(),
+                })
+            }
         },
         None => None,
     };
@@ -2348,7 +2708,8 @@ fn run_uninstall<IO: InstallIo + ?Sized>(
         sink.cancellable(false);
         say(inst::UninstallPart::Package, 0.1);
         let out = io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c);
-        classify_script_run(&out, cmd.timeout_secs.unwrap_or(0)).map_err(UninstallOutcome::Failed)?;
+        classify_script_run(&out, cmd.timeout_secs.unwrap_or(0))
+            .map_err(UninstallOutcome::Failed)?;
     }
 
     // ── 2. Install for everyone: one root script under a password ───
@@ -2379,7 +2740,9 @@ fn run_uninstall<IO: InstallIo + ?Sized>(
     // ── 4. Temporary files — with ANY choice ────────────────────────
     let data = user_data_entries(io);
     let mut unlinked = Vec::new();
-    let (always, on_full): (Vec<_>, Vec<_>) = data.into_iter().partition(|(k, _)| k.removed_when_keeping());
+    let (always, on_full): (Vec<_>, Vec<_>) = data
+        .into_iter()
+        .partition(|(k, _)| k.removed_when_keeping());
     if !always.is_empty() {
         say(inst::UninstallPart::Cache, 0.8);
         for (_, p) in &always {
@@ -2412,7 +2775,10 @@ fn run_uninstall<IO: InstallIo + ?Sized>(
             .into_iter()
             .filter(|(k, _)| *k == inst::UserDataKind::Content)
         {
-            if io.is_dir(&root) && !is_redirected(io, &root) && io.list_dir(&root).is_some_and(|l| l.is_empty()) {
+            if io.is_dir(&root)
+                && !is_redirected(io, &root)
+                && io.list_dir(&root).is_some_and(|l| l.is_empty())
+            {
                 io.remove_tree(&root);
             }
         }
@@ -2433,14 +2799,21 @@ fn release_session_guard<IO: InstallIo + ?Sized>(io: &IO) {
     let abs = |v: String| Some(v).filter(|v| v.starts_with('/'));
     let config = crate::utils::config_home(abs(io.env("XDG_CONFIG_HOME")).as_deref(), &home);
     let state = crate::utils::state_home(abs(io.env("XDG_STATE_HOME")).as_deref(), &home);
-    let paths = crate::session_guard::GuardPaths::new(&config, std::path::Path::new(&state).join("rexon/session-guard"));
+    let paths = crate::session_guard::GuardPaths::new(
+        &config,
+        std::path::Path::new(&state).join("rexon/session-guard"),
+    );
     match crate::session_guard::release_for_uninstall(&paths) {
         Ok(done) => {
             if done.restored.had_saved {
                 crate::log_info!("session-guard", "удаление Rexon: возвращено {done:?}");
             }
             if !done.restored.effects.is_empty() && io.which("dbus-send") {
-                io.run(&crate::session_guard::reconfigure_kwin_argv(), Some(5), true);
+                io.run(
+                    &crate::session_guard::reconfigure_kwin_argv(),
+                    Some(5),
+                    true,
+                );
             }
         }
         Err(e) => crate::log_warn!("session-guard", "удаление Rexon: {e}"),
@@ -2462,9 +2835,13 @@ fn release_session_guard<IO: InstallIo + ?Sized>(io: &IO) {
     // The notification daemon choice (`notifications_slot`): without Rexon nobody
     // will update it. We remove only OUR file (the marker in the first line); a
     // foreign one put there by the person stays. The bus only rereads its configuration.
-    let slot = crate::notifications_slot::SlotPaths::from_env(&home, &io.env("XDG_DATA_HOME")).user_file;
+    let slot =
+        crate::notifications_slot::SlotPaths::from_env(&home, &io.env("XDG_DATA_HOME")).user_file;
     let slot = slot.to_string_lossy();
-    if io.read_text(&slot).is_some_and(|t| crate::notifications_slot::is_ours(&t)) {
+    if io
+        .read_text(&slot)
+        .is_some_and(|t| crate::notifications_slot::is_ours(&t))
+    {
         io.remove_file(&slot);
         if io.which("busctl") {
             io.run(&crate::appdefaults::busctl_reload_cmd(), Some(10), true);
@@ -2479,7 +2856,10 @@ fn release_session_guard<IO: InstallIo + ?Sized>(io: &IO) {
             continue;
         }
         let path = format!("{config}/{name}");
-        if io.read_text(&path).is_some_and(|t| crate::defaults::is_rexon_mimeapps(&t)) {
+        if io
+            .read_text(&path)
+            .is_some_and(|t| crate::defaults::is_rexon_mimeapps(&t))
+        {
             io.remove_file(&path);
             crate::log_info!("install", "uninstall: removed our {path}");
         }
@@ -2497,15 +2877,24 @@ fn release_session_guard<IO: InstallIo + ?Sized>(io: &IO) {
     for l in crate::screensaver_guard::LAUNCHERS {
         let copy = launchers.join(l.file);
         let copy = copy.to_string_lossy();
-        if io.read_text(&copy).is_some_and(|t| crate::screensaver_guard::is_ours(&t)) {
+        if io
+            .read_text(&copy)
+            .is_some_and(|t| crate::screensaver_guard::is_ours(&t))
+        {
             io.remove_file(&copy);
         }
     }
     // Light and dark on a schedule: the timer, the service and autostart would
     // wake up nothing without Rexon. The Plasma setting (its own «Automatically»)
     // is left alone — it is Plasma's own setting.
-    let dn = crate::day_night::Paths { config_home: config, state_home: state };
-    let present: Vec<String> = crate::day_night::uninstall_paths(&dn).into_iter().filter(|p| io.exists(p)).collect();
+    let dn = crate::day_night::Paths {
+        config_home: config,
+        state_home: state,
+    };
+    let present: Vec<String> = crate::day_night::uninstall_paths(&dn)
+        .into_iter()
+        .filter(|p| io.exists(p))
+        .collect();
     if !present.is_empty() {
         let has_systemctl = io.which("systemctl");
         let sc = |args: &[&str]| {
@@ -2582,8 +2971,15 @@ fn run_system_script<IO: InstallIo + ?Sized>(
                     return Err(UninstallOutcome::Cancelled);
                 }
                 sink.cancellable(false);
-                sink.progress(STAGE_UNINSTALL, &inst::UninstallPart::System.progress_line(lang), Some(0.4));
-                run_out = Some((io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c), cmd.timeout_secs.unwrap_or(0)));
+                sink.progress(
+                    STAGE_UNINSTALL,
+                    &inst::UninstallPart::System.progress_line(lang),
+                    Some(0.4),
+                );
+                run_out = Some((
+                    io.run(&cmd.argv, cmd.timeout_secs, cmd.lang_c),
+                    cmd.timeout_secs.unwrap_or(0),
+                ));
             }
             _ => return Err(foreign_step()),
         }
@@ -2614,7 +3010,9 @@ pub struct LiveInstallIo {
 
 impl LiveInstallIo {
     pub fn new() -> Self {
-        LiveInstallIo { de: LiveDeOpsIo::new() }
+        LiveInstallIo {
+            de: LiveDeOpsIo::new(),
+        }
     }
 }
 
@@ -2690,9 +3088,13 @@ fn walk_copy(
         }
         let path = entry.path();
         let target = dst.join(&name);
-        let Ok(link) = std::fs::symlink_metadata(&path) else { continue };
+        let Ok(link) = std::fs::symlink_metadata(&path) else {
+            continue;
+        };
         // A dangling symlink — skipped (like `ignore_dangling_symlinks`).
-        let Ok(meta) = std::fs::metadata(&path) else { continue };
+        let Ok(meta) = std::fs::metadata(&path) else {
+            continue;
+        };
         if meta.is_dir() {
             // A symlink to a directory — skipped: a loop or a path outside the payload.
             if link.file_type().is_symlink() {
@@ -2711,15 +3113,26 @@ fn walk_copy(
 /// sha256 of bytes in lowercase hex digits.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
-    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// [`InstallIo::staged_entries`] on the real file system.
 pub fn staged_entries_live(path: &str) -> Result<Vec<StagedEntry>, String> {
     use std::os::unix::fs::PermissionsExt;
-    fn file(path: &std::path::Path, rel: String, meta: &std::fs::Metadata) -> Result<StagedEntry, String> {
+    fn file(
+        path: &std::path::Path,
+        rel: String,
+        meta: &std::fs::Metadata,
+    ) -> Result<StagedEntry, String> {
         let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        Ok(StagedEntry::File { rel, mode: meta.permissions().mode() & 0o7777, sha256: sha256_hex(&bytes) })
+        Ok(StagedEntry::File {
+            rel,
+            mode: meta.permissions().mode() & 0o7777,
+            sha256: sha256_hex(&bytes),
+        })
     }
     fn walk(dir: &std::path::Path, prefix: &str, out: &mut Vec<StagedEntry>) -> Result<(), String> {
         let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -2727,16 +3140,30 @@ pub fn staged_entries_live(path: &str) -> Result<Vec<StagedEntry>, String> {
             let entry = entry.map_err(|e| format!("{}: {e}", dir.display()))?;
             let name = entry.file_name();
             let Some(name) = name.to_str() else {
-                return Err(format!("{}: a name that is not UTF-8", entry.path().display()));
+                return Err(format!(
+                    "{}: a name that is not UTF-8",
+                    entry.path().display()
+                ));
             };
             if name.contains('\n') {
-                return Err(format!("{}: a name with a line break", entry.path().display()));
+                return Err(format!(
+                    "{}: a name with a line break",
+                    entry.path().display()
+                ));
             }
-            let rel = if prefix.is_empty() { name.to_string() } else { format!("{prefix}/{name}") };
+            let rel = if prefix.is_empty() {
+                name.to_string()
+            } else {
+                format!("{prefix}/{name}")
+            };
             let path = entry.path();
-            let meta = std::fs::symlink_metadata(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let meta =
+                std::fs::symlink_metadata(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             if meta.is_dir() {
-                out.push(StagedEntry::Dir { rel: rel.clone(), mode: meta.permissions().mode() & 0o7777 });
+                out.push(StagedEntry::Dir {
+                    rel: rel.clone(),
+                    mode: meta.permissions().mode() & 0o7777,
+                });
                 walk(&path, &rel, out)?;
             } else if meta.is_file() {
                 out.push(file(&path, rel, &meta)?);
@@ -2804,7 +3231,13 @@ impl InstallIo for LiveInstallIo {
         mode: &dyn Fn(bool, bool) -> u32,
     ) -> Result<usize, String> {
         let mut count = 0;
-        walk_copy(std::path::Path::new(src), std::path::Path::new(dst), skip, mode, &mut count)?;
+        walk_copy(
+            std::path::Path::new(src),
+            std::path::Path::new(dst),
+            skip,
+            mode,
+            &mut count,
+        )?;
         Ok(count)
     }
 
@@ -2872,7 +3305,11 @@ mod tests {
 
     fn out(code: i32, stdout: &str, stderr: &str) -> RunOut {
         RunOut {
-            outcome: if code == 0 { RunOutcome::Ok } else { RunOutcome::Failed },
+            outcome: if code == 0 {
+                RunOutcome::Ok
+            } else {
+                RunOutcome::Failed
+            },
             returncode: Some(code),
             stdout: stdout.to_string(),
             stderr: stderr.to_string(),
@@ -2884,7 +3321,16 @@ mod tests {
     }
 
     fn all_marks() -> String {
-        marks(&["deps", "files", "launcher", "menu", "icons", "helpers", "caches", "extensions"])
+        marks(&[
+            "deps",
+            "files",
+            "launcher",
+            "menu",
+            "icons",
+            "helpers",
+            "caches",
+            "extensions",
+        ])
     }
 
     impl FakeIo {
@@ -2918,7 +3364,11 @@ mod tests {
             );
             trees.insert(
                 "/src/qml_modules".to_string(),
-                vec![("Qcm/Material/libqml_materialplugin.so".to_string(), false, true)],
+                vec![(
+                    "Qcm/Material/libqml_materialplugin.so".to_string(),
+                    false,
+                    true,
+                )],
             );
             let env: HashMap<String, String> = [
                 ("HOME".to_string(), "/scratch/home".to_string()),
@@ -2999,7 +3449,12 @@ mod tests {
             self.target_visible(path)
         }
         fn realpath(&self, path: &str) -> Option<String> {
-            Some(self.links.get(path).cloned().unwrap_or_else(|| path.to_string()))
+            Some(
+                self.links
+                    .get(path)
+                    .cloned()
+                    .unwrap_or_else(|| path.to_string()),
+            )
         }
         fn read_text(&self, path: &str) -> Option<String> {
             self.texts.get(path).cloned()
@@ -3042,18 +3497,33 @@ mod tests {
 
     impl InstallIo for FakeIo {
         fn staged_entries(&self, path: &str) -> Result<Vec<StagedEntry>, String> {
-            if self.fail_entries.as_deref().is_some_and(|f| path.contains(f)) {
+            if self
+                .fail_entries
+                .as_deref()
+                .is_some_and(|f| path.contains(f))
+            {
                 return Err(format!("{path}: a link or a special file"));
             }
             // The program folder: a directory and a file; any other path — a
             // file whose sum is the sum of its path (stable and distinct).
             if path == StagePaths::new(STAGE).layout().lib_dir {
                 return Ok(vec![
-                    StagedEntry::Dir { rel: "rexon".into(), mode: 0o755 },
-                    StagedEntry::File { rel: "rexon/themes.json".into(), mode: 0o644, sha256: sha256_hex(b"themes") },
+                    StagedEntry::Dir {
+                        rel: "rexon".into(),
+                        mode: 0o755,
+                    },
+                    StagedEntry::File {
+                        rel: "rexon/themes.json".into(),
+                        mode: 0o644,
+                        sha256: sha256_hex(b"themes"),
+                    },
                 ]);
             }
-            Ok(vec![StagedEntry::File { rel: String::new(), mode: 0o644, sha256: sha256_hex(path.as_bytes()) }])
+            Ok(vec![StagedEntry::File {
+                rel: String::new(),
+                mode: 0o644,
+                sha256: sha256_hex(path.as_bytes()),
+            }])
         }
         fn temp_dir(&self, _prefix: &str, parent: Option<&str>) -> Result<String, String> {
             self.log(Call::TempDir);
@@ -3061,7 +3531,10 @@ mod tests {
                 Err("нет места".into())
             } else {
                 // A directory inside `parent`, as with the live one; without it — the previous one.
-                Ok(parent.map_or_else(|| STAGE.to_string(), |p| format!("{p}/{}", basename(STAGE))))
+                Ok(
+                    parent
+                        .map_or_else(|| STAGE.to_string(), |p| format!("{p}/{}", basename(STAGE))),
+                )
             }
         }
         fn rename(&self, src: &str, dst: &str) -> Result<(), String> {
@@ -3123,7 +3596,10 @@ mod tests {
 
     impl DeOpSink for RecSink {
         fn progress(&self, stage: &str, message: &str, _fraction: Option<f64>) {
-            self.lines.lock().unwrap().push((stage.to_string(), message.to_string()));
+            self.lines
+                .lock()
+                .unwrap()
+                .push((stage.to_string(), message.to_string()));
         }
         fn cancellable(&self, allowed: bool) {
             self.cancellable.lock().unwrap().push(allowed);
@@ -3155,7 +3631,11 @@ mod tests {
 
     /// The root script text: it goes in argv after `pkexec <bash> -c` (item 22).
     fn script_of(io: &FakeIo) -> String {
-        let (argv, _) = io.runs().into_iter().next().expect("запуск под паролем был");
+        let (argv, _) = io
+            .runs()
+            .into_iter()
+            .next()
+            .expect("запуск под паролем был");
         assert_eq!(argv[2], "-c", "{:?}", &argv[..3]);
         argv[3].clone()
     }
@@ -3163,20 +3643,28 @@ mod tests {
     /// Cleanup: the temporary directory is removed AFTER all side effects in it.
     fn cleaned_last(io: &FakeIo) {
         let calls = io.calls();
-        let remove = calls.iter().rposition(|c| *c == Call::RemoveTree(STAGE.into()));
+        let remove = calls
+            .iter()
+            .rposition(|c| *c == Call::RemoveTree(STAGE.into()));
         let last_side = calls.iter().rposition(|c| match c {
-            Call::Write(p, ..) | Call::CopyFile(_, p, _) | Call::CopyTree(_, p) | Call::MakeDirs(p, _) => {
-                p.starts_with(STAGE)
-            }
+            Call::Write(p, ..)
+            | Call::CopyFile(_, p, _)
+            | Call::CopyTree(_, p)
+            | Call::MakeDirs(p, _) => p.starts_with(STAGE),
             Call::Run(a, _) => a[0] == "pkexec",
             _ => false,
         });
         assert!(remove.is_some(), "временный каталог убран: {calls:#?}");
-        assert!(remove > last_side, "уборка — после всех действий во временном каталоге");
+        assert!(
+            remove > last_side,
+            "уборка — после всех действий во временном каталоге"
+        );
     }
 
     fn failure(r: &InstallResult) -> InstallFailure {
-        r.failure().cloned().unwrap_or_else(|| panic!("ждали неудачу: {r:?}"))
+        r.failure()
+            .cloned()
+            .unwrap_or_else(|| panic!("ждали неудачу: {r:?}"))
     }
 
     // ── Success ─────────────────────────────────────────────────────
@@ -3204,12 +3692,24 @@ mod tests {
         assert_eq!(io.runs(), vec![(install_cmd(&params).argv, Some(600))]);
         let argv = &io.runs()[0].0;
         assert_eq!(&argv[..3], ["pkexec", plan::root_shell(), "-c"]);
-        assert_eq!(argv[3], install_script(&params), "the core's text for these parameters");
+        assert_eq!(
+            argv[3],
+            install_script(&params),
+            "the core's text for these parameters"
+        );
         assert_eq!(argv[4], INSTALL_SCRIPT_NAME);
-        assert!(argv[5..].iter().all(|a| a.starts_with('L') || a.starts_with('S')), "{:?}", &argv[5..]);
+        assert!(
+            argv[5..]
+                .iter()
+                .all(|a| a.starts_with('L') || a.starts_with('S')),
+            "{:?}",
+            &argv[5..]
+        );
         // ⛔ No script file: nothing of the root step lies where it could be swapped.
         assert!(
-            !io.calls().iter().any(|c| matches!(c, Call::Write(p, ..) if p.ends_with(".sh"))),
+            !io.calls()
+                .iter()
+                .any(|c| matches!(c, Call::Write(p, ..) if p.ends_with(".sh"))),
             "{:#?}",
             io.calls()
         );
@@ -3218,7 +3718,10 @@ mod tests {
         // substitute HOME: the executor itself touches neither /usr nor /etc.
         for c in io.calls() {
             let dst = match &c {
-                Call::Write(p, ..) | Call::CopyFile(_, p, _) | Call::CopyTree(_, p) | Call::MakeDirs(p, _) => p,
+                Call::Write(p, ..)
+                | Call::CopyFile(_, p, _)
+                | Call::CopyTree(_, p)
+                | Call::MakeDirs(p, _) => p,
                 _ => continue,
             };
             assert!(
@@ -3228,7 +3731,12 @@ mod tests {
         }
         cleaned_last(&io);
 
-        assert!(sink.has(&format!("✅ {}", InstallStep::CopyFiles.progress_line(RU).trim_end_matches('…'))));
+        assert!(sink.has(&format!(
+            "✅ {}",
+            InstallStep::CopyFiles
+                .progress_line(RU)
+                .trim_end_matches('…')
+        )));
         let lines = sink.lines.lock().unwrap().clone();
         assert_eq!(lines.last().unwrap().0, STAGE_DONE);
         assert_eq!(sink.cancellable.lock().unwrap().first(), Some(&true));
@@ -3236,7 +3744,10 @@ mod tests {
 
         let calls = io.calls();
         assert!(calls.contains(&Call::MakeDirs("/scratch/home/.config/rexon".into(), None)));
-        assert!(calls.contains(&Call::MakeDirs("/scratch/home/.local/share/rexon/backups".into(), None)));
+        assert!(calls.contains(&Call::MakeDirs(
+            "/scratch/home/.local/share/rexon/backups".into(),
+            None
+        )));
     }
 
     /// Item 22: a staged file that can't be summed (a link, a special file)
@@ -3246,7 +3757,9 @@ mod tests {
         let mut io = FakeIo::ok();
         io.fail_entries = Some(basename(inst::SYSTEM_HELPER_PATH).to_string());
         let (r, _) = install(&io, &request());
-        let InstallFailure::StepFailed { step, detail } = failure(&r) else { panic!("{r:?}") };
+        let InstallFailure::StepFailed { step, detail } = failure(&r) else {
+            panic!("{r:?}")
+        };
         assert_eq!(step, InstallStep::SystemInstall);
         assert!(detail.contains("a link or a special file"), "{detail}");
         assert!(io.runs().is_empty(), "the password was not asked");
@@ -3267,22 +3780,42 @@ mod tests {
         let files = single_file_installs(&params);
         assert!(files.len() >= 14, "{files:#?}");
         for (_, src, dst, mode) in &files {
-            let line = format!("rexon_put {mode:o} {} {src} {dst}", sha256_hex(src.as_bytes()));
-            assert!(script.lines().any(|l| l == line), "no checked put for {dst}:\n{script}");
+            let line = format!(
+                "rexon_put {mode:o} {} {src} {dst}",
+                sha256_hex(src.as_bytes())
+            );
+            assert!(
+                script.lines().any(|l| l == line),
+                "no checked put for {dst}:\n{script}"
+            );
         }
         assert!(!script.contains(NO_SUM));
         // The whole text parses as bash.
-        if let Ok(o) = std::process::Command::new("bash").arg("-n").arg("-c").arg(&script).output() {
+        if let Ok(o) = std::process::Command::new("bash")
+            .arg("-n")
+            .arg("-c")
+            .arg(&script)
+            .output()
+        {
             assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
         }
         // Nothing reaches /usr past the check: no bare install/cp from the stage.
         for l in script.lines() {
             let t = l.trim_start();
-            assert!(!(t.starts_with("install -D") && t.contains(STAGE)), "unchecked install: {l}");
-            assert!(!(t.starts_with("cp ") && t.contains(STAGE)), "unchecked copy: {l}");
+            assert!(
+                !(t.starts_with("install -D") && t.contains(STAGE)),
+                "unchecked install: {l}"
+            );
+            assert!(
+                !(t.starts_with("cp ") && t.contains(STAGE)),
+                "unchecked copy: {l}"
+            );
         }
         let argv = &io.runs()[0].0;
-        let list: String = argv[5..].iter().filter_map(|a| a.strip_prefix('L')).collect();
+        let list: String = argv[5..]
+            .iter()
+            .filter_map(|a| a.strip_prefix('L'))
+            .collect();
         assert_eq!(list, "d 755 rexon\nf 644 rexon/themes.json\n");
     }
 
@@ -3301,7 +3834,13 @@ mod tests {
 
     #[test]
     fn closed_password_window_is_password_denied_not_a_failed_install() {
-        let io = FakeIo::new(|| out(126, "", "Error executing command as another user: Request dismissed"));
+        let io = FakeIo::new(|| {
+            out(
+                126,
+                "",
+                "Error executing command as another user: Request dismissed",
+            )
+        });
         let (r, _) = install(&io, &request());
         assert_eq!(failure(&r), InstallFailure::PasswordDenied);
         assert_eq!(r.message, InstallFailure::PasswordDenied.log_line(RU));
@@ -3311,7 +3850,13 @@ mod tests {
 
     #[test]
     fn denied_password_without_started_script_is_password_denied() {
-        let io = FakeIo::new(|| out(127, "", "Error executing command as another user: Not authorized"));
+        let io = FakeIo::new(|| {
+            out(
+                127,
+                "",
+                "Error executing command as another user: Not authorized",
+            )
+        });
         let (r, _) = install(&io, &request());
         assert_eq!(failure(&r), InstallFailure::PasswordDenied);
         cleaned_last(&io);
@@ -3329,7 +3874,9 @@ mod tests {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let (r, sink) = install(&io, &request());
         let f = failure(&r);
-        let InstallFailure::StepFailed { step, detail } = &f else { panic!("{f:?}") };
+        let InstallFailure::StepFailed { step, detail } = &f else {
+            panic!("{f:?}")
+        };
         assert_eq!(*step, InstallStep::Dependencies);
         assert!(
             detail.contains("exit code 1") && detail.contains("target not found: layer-shell-qt"),
@@ -3339,7 +3886,11 @@ mod tests {
         // ⭐ 16.09.2026: a refusal at this step NAMES to the person what was missing
         // and says the system is untouched — the generic phrase "failed: installing
         // missing components" is no longer here.
-        assert!(r.message.contains(&inst::dependencies_failed_problem(RU)), "{}", r.message);
+        assert!(
+            r.message.contains(&inst::dependencies_failed_problem(RU)),
+            "{}",
+            r.message
+        );
         // The words are English (the catalog's source language); the Russian is
         // checked word for word by `tests/installer_parity.rs`.
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
@@ -3347,20 +3898,45 @@ mod tests {
         for word in ["Qt6", "wallpaper layer", "video player", "Vulkan loader"] {
             assert!(message.contains(word), "не названо «{word}»: {message}");
         }
-        assert!(message.contains("Nothing in the system was changed"), "{message}");
+        assert!(
+            message.contains("Nothing in the system was changed"),
+            "{message}"
+        );
         // The raw package name — only in the developer details.
         assert!(!r.message.contains("layer-shell-qt"), "{}", r.message);
-        assert!(!sink.has(&format!("✅ {}", InstallStep::Dependencies.progress_line(RU).trim_end_matches('…'))));
+        assert!(!sink.has(&format!(
+            "✅ {}",
+            InstallStep::Dependencies
+                .progress_line(RU)
+                .trim_end_matches('…')
+        )));
         cleaned_last(&io);
     }
 
     #[test]
     fn code_127_from_inside_started_script_is_a_step_failure() {
         // "command not found" inside the script also gives 127 — but the script ran.
-        let io = FakeIo::new(|| out(127, &marks(&["deps", "files"]), &format!("cp: not found\n{FAIL_MARK}files\n")));
+        let io = FakeIo::new(|| {
+            out(
+                127,
+                &marks(&["deps", "files"]),
+                &format!("cp: not found\n{FAIL_MARK}files\n"),
+            )
+        });
         let (r, sink) = install(&io, &request());
-        assert!(matches!(failure(&r), InstallFailure::StepFailed { step: InstallStep::CopyFiles, .. }));
-        assert!(sink.has(&format!("✅ {}", InstallStep::Dependencies.progress_line(RU).trim_end_matches('…'))));
+        assert!(matches!(
+            failure(&r),
+            InstallFailure::StepFailed {
+                step: InstallStep::CopyFiles,
+                ..
+            }
+        ));
+        assert!(sink.has(&format!(
+            "✅ {}",
+            InstallStep::Dependencies
+                .progress_line(RU)
+                .trim_end_matches('…')
+        )));
         cleaned_last(&io);
     }
 
@@ -3387,7 +3963,13 @@ mod tests {
         let mut io = FakeIo::ok();
         io.lands = false;
         let (r, _) = install(&io, &request());
-        assert!(matches!(failure(&r), InstallFailure::StepFailed { step: InstallStep::SystemInstall, .. }));
+        assert!(matches!(
+            failure(&r),
+            InstallFailure::StepFailed {
+                step: InstallStep::SystemInstall,
+                ..
+            }
+        ));
         cleaned_last(&io);
     }
 
@@ -3397,14 +3979,27 @@ mod tests {
         assert_eq!(c(out(0, &all_marks(), "")), Ok(()));
         assert_eq!(c(out(126, "", "")), Err(InstallFailure::PasswordDenied));
         assert_eq!(c(out(127, "", "")), Err(InstallFailure::PasswordDenied));
-        assert_eq!(c(out(1, "", "Error executing command as another user: Not authorized")), Err(InstallFailure::PasswordDenied));
+        assert_eq!(
+            c(out(
+                1,
+                "",
+                "Error executing command as another user: Not authorized"
+            )),
+            Err(InstallFailure::PasswordDenied)
+        );
         assert!(matches!(
             c(out(3, "", "boom")),
-            Err(InstallFailure::StepFailed { step: InstallStep::SystemInstall, .. })
+            Err(InstallFailure::StepFailed {
+                step: InstallStep::SystemInstall,
+                ..
+            })
         ));
         assert!(matches!(
             c(out(126, &marks(&["deps", "files"]), "")),
-            Err(InstallFailure::StepFailed { step: InstallStep::CopyFiles, .. })
+            Err(InstallFailure::StepFailed {
+                step: InstallStep::CopyFiles,
+                ..
+            })
         ));
     }
 
@@ -3417,7 +4012,10 @@ mod tests {
         let (r, _) = install(&io, &request());
         assert_eq!(
             failure(&r),
-            InstallFailure::StepFailed { step: InstallStep::CopyFiles, detail: "диск переполнен".into() }
+            InstallFailure::StepFailed {
+                step: InstallStep::CopyFiles,
+                detail: "диск переполнен".into()
+            }
         );
         assert!(io.runs().is_empty(), "пароль не спрашивали");
         cleaned_last(&io);
@@ -3428,7 +4026,13 @@ mod tests {
         let mut io = FakeIo::ok();
         io.fail_temp_dir = true;
         let (r, _) = install(&io, &request());
-        assert!(matches!(failure(&r), InstallFailure::StepFailed { step: InstallStep::CopyFiles, .. }));
+        assert!(matches!(
+            failure(&r),
+            InstallFailure::StepFailed {
+                step: InstallStep::CopyFiles,
+                ..
+            }
+        ));
         assert_eq!(io.calls(), vec![Call::TempDir]);
     }
 
@@ -3473,7 +4077,11 @@ mod tests {
         };
         assert_eq!(item("themes.json"), Some(0o644));
         assert_eq!(item("app.py"), None, "исходники Python не ставятся");
-        assert_eq!(item(".hidden.json"), Some(0o644), "скрытые файлы не теряются");
+        assert_eq!(
+            item(".hidden.json"),
+            Some(0o644),
+            "скрытые файлы не теряются"
+        );
         assert_eq!(item("tools"), Some(0o755));
         assert_eq!(item("tools/run.sh"), Some(0o755));
         assert_eq!(item("__pycache__"), None, "кеши байткода не ставятся");
@@ -3487,10 +4095,17 @@ mod tests {
         };
         let st = StagePaths::new(STAGE);
         assert_eq!(copied(&st.layout().main_window()), Some(0o755));
-        assert_eq!(copied(&st.layout().theme_shot()), Some(0o755), "помощник снимков — рядом с окном");
+        assert_eq!(
+            copied(&st.layout().theme_shot()),
+            Some(0o755),
+            "помощник снимков — рядом с окном"
+        );
         assert_eq!(copied(&st.layout().filter_lib()), Some(0o755));
         assert_eq!(copied(&st.layout().wallpaper_host()), Some(0o755));
-        assert_eq!(copied(&format!("{}/rexon_icon_16.png", st.icons_dir())), Some(0o644));
+        assert_eq!(
+            copied(&format!("{}/rexon_icon_16.png", st.icons_dir())),
+            Some(0o644)
+        );
         assert_eq!(io.written(&st.desktop()).unwrap().1, 0o644);
         assert_eq!(io.written(&st.layout().launcher()).unwrap().1, 0o755);
         let h = st.helpers();
@@ -3508,7 +4123,9 @@ mod tests {
         assert!(!script.contains("chmod -R 755"));
         // The program folder: copied with permissions, handed to root and
         // checked on the copy (item 22) — `rexon_put_tree`.
-        assert!(script.contains(&format!("rexon_put_tree {STAGE}/lib /usr/local/lib/rexon\n")));
+        assert!(script.contains(&format!(
+            "rexon_put_tree {STAGE}/lib /usr/local/lib/rexon\n"
+        )));
         assert!(script.contains("cp -R -P --preserve=mode -- \"$1/.\" \"$new/\"\n"));
         assert!(script.contains("chown -R 0:0 -- \"$new\"\n"));
     }
@@ -3522,13 +4139,20 @@ mod tests {
         let target = InstallLayout::system();
         assert_eq!(r.entry, Some(LaunchEntry::MainWindow(target.main_window())));
         let desktop = io.written(&StagePaths::new(STAGE).desktop()).unwrap().0;
-        assert!(desktop.contains(&format!("Exec={}\n", target.main_window())), "{desktop}");
+        assert!(
+            desktop.contains(&format!("Exec={}\n", target.main_window())),
+            "{desktop}"
+        );
         // 16.09.2026: there is no "classic window" item in the desktop entry any
         // more — nothing to install it with, the `rexon` command leads to the same Rust window.
         assert!(!desktop.contains("Classic"), "{desktop}");
 
         let script = script_of(&io);
-        for dst in [target.launcher(), target.wallpaper_host(), target.splash_overlay()] {
+        for dst in [
+            target.launcher(),
+            target.wallpaper_host(),
+            target.splash_overlay(),
+        ] {
             assert!(script.contains(&format!(" {dst}\n")), "{dst} ставится");
         }
     }
@@ -3548,7 +4172,13 @@ mod tests {
             let r = super::install(&io, mode, &req, sink, &CancelToken::new());
             assert!(!r.ok() && !r.cancelled(), "{mode:?}: {r:?}");
             assert!(
-                matches!(r.failure(), Some(InstallFailure::StepFailed { step: InstallStep::CopyFiles, .. })),
+                matches!(
+                    r.failure(),
+                    Some(InstallFailure::StepFailed {
+                        step: InstallStep::CopyFiles,
+                        ..
+                    })
+                ),
                 "{mode:?}: {r:?}"
             );
             assert_eq!(r.entry, None);
@@ -3572,10 +4202,16 @@ mod tests {
         let io = FakeIo::ok();
         let (_, _) = install(&io, &request());
         let target = InstallLayout::system();
-        let text = io.written(&StagePaths::new(STAGE).layout().launcher()).unwrap().0;
+        let text = io
+            .written(&StagePaths::new(STAGE).layout().launcher())
+            .unwrap()
+            .0;
         assert_eq!(text, inst::system_launcher(&target.lib_dir));
         assert!(text.starts_with("#!/bin/sh\n"), "{text}");
-        assert!(text.contains(&format!("exec {} \"$@\"\n", target.main_window())), "{text}");
+        assert!(
+            text.contains(&format!("exec {} \"$@\"\n", target.main_window())),
+            "{text}"
+        );
         assert!(!text.contains(inst::PACKAGED_ENV), "{text}");
         assert!(!text.contains("python"), "{text}");
 
@@ -3587,7 +4223,9 @@ mod tests {
         let (r, _) = install(&io, &req);
         assert_eq!(r.entry, Some(LaunchEntry::Python));
         assert_eq!(
-            io.written(&StagePaths::new(STAGE).layout().launcher()).unwrap().0,
+            io.written(&StagePaths::new(STAGE).layout().launcher())
+                .unwrap()
+                .0,
             inst::system_launcher(&target.lib_dir)
         );
     }
@@ -3602,7 +4240,10 @@ mod tests {
         assert!(inst::package_data_dir_candidates("", "/h").contains(&pkg.package_dir()));
 
         let sys = InstallLayout::system();
-        assert_eq!(Some(sys.clone()), InstallLayout::for_mode(InstallMode::System, "/h", None));
+        assert_eq!(
+            Some(sys.clone()),
+            InstallLayout::for_mode(InstallMode::System, "/h", None)
+        );
         assert!(
             inst::package_data_dir_candidates("", "/h").contains(&sys.package_dir()),
             "Rust-окно находит данные установки в систему"
@@ -3642,7 +4283,9 @@ mod tests {
             "Rust-окно находит данные установки в домашнюю папку"
         );
         assert!(
-            !inst::main_window_candidates(None, "", &[]).iter().any(|c| c.contains(".local")),
+            !inst::main_window_candidates(None, "", &[])
+                .iter()
+                .any(|c| c.contains(".local")),
             "без домашней папки кандидата нет — относительный путь не ищется"
         );
         assert!(InstallLayout::for_mode(InstallMode::Portable, "/h", None).is_none());
@@ -3650,20 +4293,30 @@ mod tests {
         // The package puts our .so in the same place (scripts/package-build), and
         // doesn't ship the former rexon-gui library at all.
         let pkgbuild = include_str!("../../../scripts/package-build");
-        assert!(pkgbuild.contains(&format!("\"$qmod/{}/{}\"", qm::RUST_LIB_SUBDIR, qm::FILTER_LIB_NAME)));
+        assert!(pkgbuild.contains(&format!(
+            "\"$qmod/{}/{}\"",
+            qm::RUST_LIB_SUBDIR,
+            qm::FILTER_LIB_NAME
+        )));
         assert!(!pkgbuild.contains(RETIRED_GUI_LIB));
 
         // Extensions are taken from the package inside <lib>, not from <lib> directly.
         let io = FakeIo::ok();
         install(&io, &request());
-        assert!(script_of(&io).contains(&format!("EXT_SRC=/usr/local/lib/rexon/rexon/\"$DE_DIR\"/{}", inst::EXT_ID)));
+        assert!(script_of(&io).contains(&format!(
+            "EXT_SRC=/usr/local/lib/rexon/rexon/\"$DE_DIR\"/{}",
+            inst::EXT_ID
+        )));
     }
 
     #[test]
     fn payload_from_bundle_follows_the_same_layout() {
         let io = FakeIo::ok();
         assert_eq!(PayloadSource::from_bundle(&io, "/src"), payload());
-        assert_eq!(PayloadSource::for_running(&io, "/src/rexon-main-window", "", "/h", None), payload());
+        assert_eq!(
+            PayloadSource::for_running(&io, "/src/rexon-main-window", "", "/h", None),
+            payload()
+        );
     }
 
     // ── The no-password rule — only with consent (fix 7) ────────────
@@ -3676,11 +4329,21 @@ mod tests {
         let (r, _) = install(&io, &req);
         assert!(r.ok());
         let st = StagePaths::new(STAGE);
-        assert!(io.written(&st.helpers().tmp_de_rules).is_none(), "файла правила нет");
+        assert!(
+            io.written(&st.helpers().tmp_de_rules).is_none(),
+            "файла правила нет"
+        );
         let script = script_of(&io);
-        assert!(!script.contains(&format!("{} {}", st.helpers().tmp_de_rules, plan::REXON_POLKIT_RULES_PATH)));
+        assert!(!script.contains(&format!(
+            "{} {}",
+            st.helpers().tmp_de_rules,
+            plan::REXON_POLKIT_RULES_PATH
+        )));
         assert!(!script.contains("rexon_step rule"));
-        assert!(script.contains(&format!("rm -f {}", plan::REXON_POLKIT_RULES_PATH)), "молчаливое прежнее снимается");
+        assert!(
+            script.contains(&format!("rm -f {}", plan::REXON_POLKIT_RULES_PATH)),
+            "молчаливое прежнее снимается"
+        );
         // All helpers are installed in this case: eight old files and two of the
         // privilege session (binary and policy).
         assert_eq!(script.matches(&format!("{}/", st.polkit_dir())).count(), 10);
@@ -3699,7 +4362,10 @@ mod tests {
             Call::CopyFile(src, dst, m) if dst == st.priv_helper() => Some((src, m)),
             _ => None,
         });
-        assert_eq!(copied, Some(("/src/bin/rexon-priv-helper".to_string(), 0o755)));
+        assert_eq!(
+            copied,
+            Some(("/src/bin/rexon-priv-helper".to_string(), 0o755))
+        );
         let (policy, mode) = io.written(&st.session_policy()).expect("политика записана");
         assert_eq!(mode, 0o644);
         assert_eq!(policy, plan::session_policy_xml());
@@ -3708,9 +4374,20 @@ mod tests {
         let at = script.find("rexon_step helpers").expect("шаг помощников");
         let tail = &script[at..script.find("rexon_step caches").unwrap()];
         // Copied and checked against the sum taken before the password (item 22).
-        let put = |mode: &str, src: &str, dst: &str| format!("rexon_put {mode} {} {src} {dst}\n", sha256_hex(src.as_bytes()));
-        assert!(tail.contains(&put("755", &st.priv_helper(), plan::SESSION_HELPER_PATH)), "{tail}");
-        assert!(tail.contains(&put("644", &st.session_policy(), plan::SESSION_POLICY_PATH)), "{tail}");
+        let put = |mode: &str, src: &str, dst: &str| {
+            format!(
+                "rexon_put {mode} {} {src} {dst}\n",
+                sha256_hex(src.as_bytes())
+            )
+        };
+        assert!(
+            tail.contains(&put("755", &st.priv_helper(), plan::SESSION_HELPER_PATH)),
+            "{tail}"
+        );
+        assert!(
+            tail.contains(&put("644", &st.session_policy(), plan::SESSION_POLICY_PATH)),
+            "{tail}"
+        );
         assert!(!script.contains(&format!("rm -f {}", plan::SESSION_HELPER_PATH)));
     }
 
@@ -3727,7 +4404,10 @@ mod tests {
         let st = StagePaths::new(STAGE);
         assert!(io.written(&st.session_policy()).is_none());
         let script = script_of(&io);
-        assert!(script.contains(&format!("rm -f {}\n", plan::SESSION_HELPER_PATH)), "{script}");
+        assert!(
+            script.contains(&format!("rm -f {}\n", plan::SESSION_HELPER_PATH)),
+            "{script}"
+        );
         assert!(!script.contains(plan::SESSION_POLICY_PATH), "{script}");
     }
 
@@ -3740,9 +4420,18 @@ mod tests {
         let dev = format!("/repo/{release}/{}", plan::SESSION_HELPER_NAME);
         io.files.insert(dev.clone());
         io.files.insert("/b/bin/rexon-priv-helper".into());
-        assert_eq!(PayloadSource::from_dev_tree(&io, "/repo", "/home/u", None).priv_helper, Some(dev));
-        assert_eq!(PayloadSource::from_bundle(&io, "/b").priv_helper, Some("/b/bin/rexon-priv-helper".into()));
-        assert_eq!(PayloadSource::from_bundle(&io, "/nothing").priv_helper, None);
+        assert_eq!(
+            PayloadSource::from_dev_tree(&io, "/repo", "/home/u", None).priv_helper,
+            Some(dev)
+        );
+        assert_eq!(
+            PayloadSource::from_bundle(&io, "/b").priv_helper,
+            Some("/b/bin/rexon-priv-helper".into())
+        );
+        assert_eq!(
+            PayloadSource::from_bundle(&io, "/nothing").priv_helper,
+            None
+        );
     }
 
     #[test]
@@ -3753,12 +4442,18 @@ mod tests {
         let (r, _) = install(&io, &req);
         assert!(r.ok());
         let st = StagePaths::new(STAGE);
-        let (rules, mode) = io.written(&st.helpers().tmp_de_rules).expect("правило записано");
+        let (rules, mode) = io
+            .written(&st.helpers().tmp_de_rules)
+            .expect("правило записано");
         assert_eq!(mode, 0o644);
         assert_eq!(rules, plan::passwordless_rules_js(PkgFamily::Arch));
         let script = script_of(&io);
         let at = script.find("rexon_step rule").expect("отдельный шаг");
-        assert!(script[at..].contains(&format!("{} {}", st.helpers().tmp_de_rules, plan::REXON_POLKIT_RULES_PATH)));
+        assert!(script[at..].contains(&format!(
+            "{} {}",
+            st.helpers().tmp_de_rules,
+            plan::REXON_POLKIT_RULES_PATH
+        )));
         assert!(!script.contains(&format!("rm -f {}", plan::REXON_POLKIT_RULES_PATH)));
     }
 
@@ -3768,12 +4463,21 @@ mod tests {
         for action in plan::PASSWORDLESS_ACTIONS {
             assert!(arch.contains(&format!("\"{action}\"")));
         }
-        assert!(!arch.contains(plan::PKG_ACTION), "пакеты по имени — только с паролем");
-        assert!(!arch.contains("indexOf(\"org.rexon.\") === 0"), "не всё семейство org.rexon.*");
+        assert!(
+            !arch.contains(plan::PKG_ACTION),
+            "пакеты по имени — только с паролем"
+        );
+        assert!(
+            !arch.contains("indexOf(\"org.rexon.\") === 0"),
+            "не всё семейство org.rexon.*"
+        );
         assert!(arch.contains("subject.isInGroup(\"wheel\")") && !arch.contains("\"sudo\""));
         let debian = plan::passwordless_rules_js(PkgFamily::Debian);
         assert!(debian.contains("subject.isInGroup(\"sudo\") || subject.isInGroup(\"admin\")"));
-        assert!(!debian.contains("\"wheel\""), "в Debian группы wheel у администраторов нет");
+        assert!(
+            !debian.contains("\"wheel\""),
+            "в Debian группы wheel у администраторов нет"
+        );
         assert_eq!(plan::polkit_admin_groups(PkgFamily::Solus), &["sudo"]);
         assert_eq!(plan::polkit_admin_groups(PkgFamily::Fedora), &["wheel"]);
         assert_eq!(plan::polkit_admin_groups(PkgFamily::Unknown), &["wheel"]);
@@ -3795,11 +4499,18 @@ mod tests {
             dep_cmd: String::new(),
             passwordless_rule: false,
         };
-        let install_line = format!("install -Dm644 {} {}", h.tmp_de_rules, plan::REXON_POLKIT_RULES_PATH);
+        let install_line = format!(
+            "install -Dm644 {} {}",
+            h.tmp_de_rules,
+            plan::REXON_POLKIT_RULES_PATH
+        );
         assert!(!inst::system_install_script(&p).contains(&install_line));
         p.passwordless_rule = true;
         assert!(inst::system_install_script(&p).contains(&install_line));
-        assert_eq!(inst::system_install_cmd("/tmp/x.sh").timeout_secs, Some(600));
+        assert_eq!(
+            inst::system_install_cmd("/tmp/x.sh").timeout_secs,
+            Some(600)
+        );
     }
 
     // ── Miscellaneous ───────────────────────────────────────────────
@@ -3854,7 +4565,9 @@ mod tests {
         });
         assert!(!runtime_deps_present(&io, &payload()));
         let st = StagePaths::new(STAGE);
-        assert!(!system_script_params(&io, &request(), &st).dep_lines.is_empty());
+        assert!(!system_script_params(&io, &request(), &st)
+            .dep_lines
+            .is_empty());
 
         // The payload has no binaries — nothing to check.
         let mut io = FakeIo::ok();
@@ -3874,9 +4587,16 @@ mod tests {
     fn deps_lines_port_install_deps_cmd() {
         assert_eq!(deps_script_lines(PkgFamily::Arch, true, true), "");
         let all = deps_script_lines(PkgFamily::Arch, false, false);
-        assert_eq!(all.lines().next(), Some(inst::dep_install_cmd(PkgFamily::Arch).as_str()));
+        assert_eq!(
+            all.lines().next(),
+            Some(inst::dep_install_cmd(PkgFamily::Arch).as_str())
+        );
         assert!(all.lines().nth(1).unwrap().ends_with(" || true"));
-        assert_eq!(deps_script_lines(PkgFamily::Nix, false, false), "", "NixOS: ставить нечем");
+        assert_eq!(
+            deps_script_lines(PkgFamily::Nix, false, false),
+            "",
+            "NixOS: ставить нечем"
+        );
     }
 
     /// ⭐⭐ Guard of the 16.09.2026 split, and it is checked for ALL families, not
@@ -3888,9 +4608,18 @@ mod tests {
     #[test]
     fn every_family_sends_must_have_and_nice_to_have_in_separate_lines() {
         for family in [
-            PkgFamily::Arch, PkgFamily::Debian, PkgFamily::Fedora, PkgFamily::Suse,
-            PkgFamily::Gentoo, PkgFamily::Alpine, PkgFamily::Void, PkgFamily::Nix,
-            PkgFamily::Solus, PkgFamily::Clear, PkgFamily::Alt, PkgFamily::Unknown,
+            PkgFamily::Arch,
+            PkgFamily::Debian,
+            PkgFamily::Fedora,
+            PkgFamily::Suse,
+            PkgFamily::Gentoo,
+            PkgFamily::Alpine,
+            PkgFamily::Void,
+            PkgFamily::Nix,
+            PkgFamily::Solus,
+            PkgFamily::Clear,
+            PkgFamily::Alt,
+            PkgFamily::Unknown,
         ] {
             let name = family.as_str();
             // The style switcher is already installed — only the two dependency tiers
@@ -3901,7 +4630,10 @@ mod tests {
             if must.is_empty() {
                 // NixOS and "manager not recognised" — nothing to install either tier with;
                 // inventing a command is not allowed.
-                assert!(want.is_empty(), "{name}: желательные есть, а обязательных нет");
+                assert!(
+                    want.is_empty(),
+                    "{name}: желательные есть, а обязательных нет"
+                );
                 assert_eq!(text, "", "{name}: ставить нечем — строк нет");
                 continue;
             }
@@ -3912,7 +4644,11 @@ mod tests {
                 !lines[0].contains("|| true"),
                 "{name}: обязательные прикрыты — отказ стал бы молчаливым"
             );
-            assert_eq!(lines[1], format!("{want} || true"), "{name}: вторая строка — желательные");
+            assert_eq!(
+                lines[1],
+                format!("{want} || true"),
+                "{name}: вторая строка — желательные"
+            );
             // The lines don't overlap: no name is installed twice.
             for pkg in inst::optional_dep_packages(family) {
                 assert!(
@@ -3931,7 +4667,10 @@ mod tests {
         assert_eq!(deps_script_lines(PkgFamily::Arch, true, true), "");
         // Only the style switcher is needed — and it alone has `|| true`.
         let only_style = deps_script_lines(PkgFamily::Arch, true, false);
-        assert_eq!(only_style, format!("{} || true", inst::qt_style_install_cmd(PkgFamily::Arch)));
+        assert_eq!(
+            only_style,
+            format!("{} || true", inst::qt_style_install_cmd(PkgFamily::Arch))
+        );
         // Everything at once — three lines, the last two covered.
         let all = deps_script_lines(PkgFamily::Arch, false, false);
         let lines: Vec<&str> = all.lines().collect();
@@ -3946,8 +4685,15 @@ mod tests {
         let io = FakeIo::ok();
         let steps = install_plan(&system_script_params(&io, &request(), &st));
         assert!(check_plan(&steps));
-        assert_eq!(steps.last(), Some(&PlanStep::RemoveFiles { paths: vec![STAGE.to_string()] }));
-        assert!(!check_plan(&[PlanStep::EnsureGentooOverlay { overlay: "x".into() }]));
+        assert_eq!(
+            steps.last(),
+            Some(&PlanStep::RemoveFiles {
+                paths: vec![STAGE.to_string()]
+            })
+        );
+        assert!(!check_plan(&[PlanStep::EnsureGentooOverlay {
+            overlay: "x".into()
+        }]));
         assert!(!stage_path_is_plain("/tmp/with space/x"));
         // Every script marker is a known step, and all markers from the table are in the script.
         let script = install_script(&system_script_params(&io, &request(), &st));
@@ -3957,10 +4703,15 @@ mod tests {
         // Caches in the script come from the same table as for the home folder install.
         for group in cache_refresh_groups(inst::DESKTOP_DIR, "/usr/share/icons/hicolor") {
             for argv in &group {
-                assert!(script.contains(&format!("{} 2>/dev/null", argv.join(" "))), "{argv:?}");
+                assert!(
+                    script.contains(&format!("{} 2>/dev/null", argv.join(" "))),
+                    "{argv:?}"
+                );
             }
         }
-        assert!(script.contains(&format!("'{GNOME_EXTENSION_SRC}|/usr/share/gnome-shell/extensions'")));
+        assert!(script.contains(&format!(
+            "'{GNOME_EXTENSION_SRC}|/usr/share/gnome-shell/extensions'"
+        )));
     }
 
     #[test]
@@ -3969,9 +4720,20 @@ mod tests {
         let (_, sink) = install(&io, &request());
         let io2 = FakeIo::ok();
         let (_, sink2) = install(&io2, &request());
-        for (stage, m) in sink.lines.lock().unwrap().iter().chain(sink2.lines.lock().unwrap().iter()) {
-            for bad in ["pkexec", "polkit", "sudo", ".desktop", "PySide", "/usr", "rules.d"] {
-                assert!(!m.contains(bad), "жаргон «{bad}» в строке хода [{stage}] «{m}»");
+        for (stage, m) in sink
+            .lines
+            .lock()
+            .unwrap()
+            .iter()
+            .chain(sink2.lines.lock().unwrap().iter())
+        {
+            for bad in [
+                "pkexec", "polkit", "sudo", ".desktop", "PySide", "/usr", "rules.d",
+            ] {
+                assert!(
+                    !m.contains(bad),
+                    "жаргон «{bad}» в строке хода [{stage}] «{m}»"
+                );
             }
         }
     }
@@ -4002,7 +4764,8 @@ mod tests {
     impl ScratchIo {
         fn new() -> Self {
             let n = SCRATCH_N.fetch_add(1, Ordering::SeqCst);
-            let base = std::env::temp_dir().join(format!("rexon-g3b-test-{}-{n}", std::process::id()));
+            let base =
+                std::env::temp_dir().join(format!("rexon-g3b-test-{}-{n}", std::process::id()));
             let _ = std::fs::remove_dir_all(&base);
             std::fs::create_dir_all(&base).expect("временный каталог теста");
             let base = base.canonicalize().unwrap().to_string_lossy().into_owned();
@@ -4014,10 +4777,15 @@ mod tests {
             ]
             .into_iter()
             .collect();
-            let tools = ["update-desktop-database", "gtk-update-icon-cache", "kbuildsycoca6", GLIB_COMPILE_SCHEMAS]
-                .iter()
-                .map(|s| s.to_string())
-                .collect();
+            let tools = [
+                "update-desktop-database",
+                "gtk-update-icon-cache",
+                "kbuildsycoca6",
+                GLIB_COMPILE_SCHEMAS,
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
             let io = ScratchIo {
                 base,
                 env,
@@ -4057,7 +4825,10 @@ mod tests {
         }
 
         fn xdg(&self) -> Option<&str> {
-            self.env.get("XDG_DATA_HOME").map(String::as_str).filter(|x| !x.is_empty())
+            self.env
+                .get("XDG_DATA_HOME")
+                .map(String::as_str)
+                .filter(|x| !x.is_empty())
         }
 
         fn layout(&self) -> InstallLayout {
@@ -4069,7 +4840,10 @@ mod tests {
         }
 
         fn request(&self) -> UserInstallRequest {
-            UserInstallRequest::new(PayloadSource::from_bundle(self, &format!("{}/src", self.base)), RU)
+            UserInstallRequest::new(
+                PayloadSource::from_bundle(self, &format!("{}/src", self.base)),
+                RU,
+            )
         }
 
         fn guard(&self, path: &str) {
@@ -4111,17 +4885,25 @@ mod tests {
             Path::new(path).is_dir()
         }
         fn is_executable(&self, path: &str) -> bool {
-            std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+            std::fs::metadata(path)
+                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
         }
         fn realpath(&self, path: &str) -> Option<String> {
-            std::fs::canonicalize(path).ok().map(|p| p.to_string_lossy().into_owned())
+            std::fs::canonicalize(path)
+                .ok()
+                .map(|p| p.to_string_lossy().into_owned())
         }
         fn read_text(&self, path: &str) -> Option<String> {
             std::fs::read_to_string(path).ok()
         }
         fn list_dir(&self, dir: &str) -> Option<Vec<String>> {
             let entries = std::fs::read_dir(dir).ok()?;
-            Some(entries.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+            Some(
+                entries
+                    .flatten()
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect(),
+            )
         }
         fn which(&self, name: &str) -> bool {
             self.tools.contains(name)
@@ -4150,7 +4932,9 @@ mod tests {
             staged_entries_live(path)
         }
         fn temp_dir(&self, prefix: &str, parent: Option<&str>) -> Result<String, String> {
-            let parent = parent.map(str::to_string).unwrap_or_else(|| format!("{}/tmp", self.base));
+            let parent = parent
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("{}/tmp", self.base));
             self.guard(&format!("{parent}/{prefix}"));
             std::fs::create_dir_all(&parent).map_err(|e| e.to_string())?;
             for k in 0.. {
@@ -4198,7 +4982,11 @@ mod tests {
             mode: &dyn Fn(bool, bool) -> u32,
         ) -> Result<usize, String> {
             self.guard(dst);
-            if self.fail_copy_tree_into.as_deref().is_some_and(|f| dst.contains(f)) {
+            if self
+                .fail_copy_tree_into
+                .as_deref()
+                .is_some_and(|f| dst.contains(f))
+            {
                 return Err("диск переполнен".into());
             }
             let mut count = 0;
@@ -4256,11 +5044,16 @@ mod tests {
             .filter(|n| n.starts_with(USER_STAGE_PREFIX))
             .collect();
         assert!(left.is_empty(), "временный каталог остался: {left:?}");
-        assert!(tree(&io.home()).iter().all(|f| !f.ends_with(".rexon-new")), "временные имена файлов убраны");
+        assert!(
+            tree(&io.home()).iter().all(|f| !f.ends_with(".rexon-new")),
+            "временные имена файлов убраны"
+        );
     }
 
     fn user_failure(r: &InstallResult) -> InstallFailure {
-        r.failure().cloned().unwrap_or_else(|| panic!("ждали неудачу: {r:?}"))
+        r.failure()
+            .cloned()
+            .unwrap_or_else(|| panic!("ждали неудачу: {r:?}"))
     }
 
     #[test]
@@ -4272,7 +5065,11 @@ mod tests {
         assert!(r.ok(), "{r:?}");
         assert_eq!(
             r.outcome,
-            Some(WizardOutcome::Installed { mode: InstallMode::User, fell_back: None, command_dir_not_in_path: None })
+            Some(WizardOutcome::Installed {
+                mode: InstallMode::User,
+                fell_back: None,
+                command_dir_not_in_path: None
+            })
         );
         assert_eq!(r.message, inst::install_done_line(InstallMode::User, RU));
         let l = io.layout();
@@ -4283,17 +5080,31 @@ mod tests {
         let pkg = l.package_dir();
         assert_eq!(mode_of(&format!("{pkg}/themes.json")), 0o644);
         assert_eq!(mode_of(&format!("{pkg}/tools/run.sh")), 0o755);
-        assert!(io.is_file(&format!("{pkg}/.hidden.json")), "скрытые файлы не теряются");
-        assert!(!io.exists(&format!("{pkg}/__pycache__")), "кеши байткода не ставятся");
+        assert!(
+            io.is_file(&format!("{pkg}/.hidden.json")),
+            "скрытые файлы не теряются"
+        );
+        assert!(
+            !io.exists(&format!("{pkg}/__pycache__")),
+            "кеши байткода не ставятся"
+        );
         // There are no Python sources in the install, yet the data directory is
         // still recognised — by the vendored QML of the wallpaper tab.
-        assert!(!io.exists(&format!("{pkg}/app.py")), "исходники Python не ставятся");
+        assert!(
+            !io.exists(&format!("{pkg}/app.py")),
+            "исходники Python не ставятся"
+        );
         assert!(io.is_file(&format!("{pkg}/{}", inst::PACKAGE_MARKER_REL)));
         assert!(
             inst::package_data_dir_candidates("", &io.home()).contains(&pkg),
             "окно ищет данные там, куда установка их положила"
         );
-        for exe in [l.main_window(), l.wallpaper_host(), l.splash_overlay(), l.filter_lib()] {
+        for exe in [
+            l.main_window(),
+            l.wallpaper_host(),
+            l.splash_overlay(),
+            l.filter_lib(),
+        ] {
             assert!(io.is_executable(&exe), "{exe}");
         }
         // A stale former rexon-gui library in the payload's module directory doesn't
@@ -4306,20 +5117,34 @@ mod tests {
         assert!(read(&l.launcher()).contains(&format!("exec {} \"$@\"", l.main_window())));
         assert_eq!(mode_of(&l.launcher()), 0o755);
         let desktop_dir = p.desktop_dir.clone().unwrap();
-        assert!(desktop_dir.starts_with(&xdg), "ярлыки уважают XDG_DATA_HOME: {desktop_dir}");
+        assert!(
+            desktop_dir.starts_with(&xdg),
+            "ярлыки уважают XDG_DATA_HOME: {desktop_dir}"
+        );
         let desktop = read(&format!("{desktop_dir}/{DESKTOP_FILE}"));
-        assert!(desktop.contains(&format!("Exec={}\n", l.main_window())), "{desktop}");
+        assert!(
+            desktop.contains(&format!("Exec={}\n", l.main_window())),
+            "{desktop}"
+        );
         assert!(io.is_file(&format!("{desktop_dir}/{RECOVER_DESKTOP_FILE}")));
 
         // Icons and pixmap — by the common rule.
-        for rel in ["icons/hicolor/16x16/apps/rexon.png", "icons/hicolor/128x128/apps/rexon.png", "icons/hicolor/scalable/apps/rexon.svg", "pixmaps/rexon.png"] {
+        for rel in [
+            "icons/hicolor/16x16/apps/rexon.png",
+            "icons/hicolor/128x128/apps/rexon.png",
+            "icons/hicolor/scalable/apps/rexon.svg",
+            "pixmaps/rexon.png",
+        ] {
             assert!(io.is_file(&format!("{xdg}/{rel}")), "{rel}");
         }
 
         // Wallpaper add-ons into the user directories.
         let gnome = format!("{}/{}", p.gnome_ext_dir.clone().unwrap(), inst::EXT_ID);
         let cinnamon = format!("{}/{}", p.cinnamon_ext_dir.clone().unwrap(), inst::EXT_ID);
-        assert!(io.is_file(&format!("{gnome}/extension.js")) && io.is_file(&format!("{cinnamon}/extension.js")));
+        assert!(
+            io.is_file(&format!("{gnome}/extension.js"))
+                && io.is_file(&format!("{cinnamon}/extension.js"))
+        );
 
         // Fix 8: this mode has the backups folder too.
         assert!(io.is_dir(&format!("{}/.config/rexon", io.home())));
@@ -4347,14 +5172,27 @@ mod tests {
         }
         let uncovered: Vec<String> = tree(&io.home())
             .into_iter()
-            .filter(|f| !removable.iter().any(|r| f == r || f.starts_with(&format!("{r}/"))))
+            .filter(|f| {
+                !removable
+                    .iter()
+                    .any(|r| f == r || f.starts_with(&format!("{r}/")))
+            })
             .collect();
         assert_eq!(uncovered, Vec::<String>::new());
-        assert!(inst::system_or_user_installed(&p, |x| io.exists(x), |x| io.is_dir(x)), "первый запуск увидит установку");
+        assert!(
+            inst::system_or_user_installed(&p, |x| io.exists(x), |x| io.is_dir(x)),
+            "первый запуск увидит установку"
+        );
 
         for (stage, m) in sink.lines.lock().unwrap().iter() {
-            for bad in ["pkexec", "polkit", ".desktop", "PySide", "/usr", "~/.local", "$PATH", "User-", "Portable"] {
-                assert!(!m.contains(bad), "жаргон «{bad}» в строке хода [{stage}] «{m}»");
+            for bad in [
+                "pkexec", "polkit", ".desktop", "PySide", "/usr", "~/.local", "$PATH", "User-",
+                "Portable",
+            ] {
+                assert!(
+                    !m.contains(bad),
+                    "жаргон «{bad}» в строке хода [{stage}] «{m}»"
+                );
             }
         }
         assert_eq!(sink.cancellable.lock().unwrap().first(), Some(&true));
@@ -4382,7 +5220,10 @@ mod tests {
         assert!(r.ok(), "{r:?}");
         assert!(io.runs().is_empty(), "запускать нечего — и не запускали");
         let lines = sink.lines.lock().unwrap().clone();
-        assert!(lines.contains(&(de_progress::STAGE_WARNING.to_string(), inst::menu_refresh_later_notice(RU))));
+        assert!(lines.contains(&(
+            de_progress::STAGE_WARNING.to_string(),
+            inst::menu_refresh_later_notice(RU)
+        )));
     }
 
     #[test]
@@ -4396,14 +5237,22 @@ mod tests {
             matches!(&outcome, WizardOutcome::Installed { command_dir_not_in_path: Some(d), .. } if *d == bin),
             "{outcome:?}"
         );
-        assert!(inst::result_texts(&outcome, RU).notes.contains(&inst::command_path_notice(RU)));
+        assert!(inst::result_texts(&outcome, RU)
+            .notes
+            .contains(&inst::command_path_notice(RU)));
 
         // A trailing slash in a PATH element — still "included".
         let mut io = ScratchIo::new();
         let bin = io.layout().bin_dir;
         io.env.insert("PATH".into(), format!("/usr/bin:{bin}/"));
         let (r, _) = user_install(&io);
-        assert!(matches!(r.outcome, Some(WizardOutcome::Installed { command_dir_not_in_path: None, .. })));
+        assert!(matches!(
+            r.outcome,
+            Some(WizardOutcome::Installed {
+                command_dir_not_in_path: None,
+                ..
+            })
+        ));
     }
 
     #[test]
@@ -4415,12 +5264,21 @@ mod tests {
         io.fail_copy_tree_into = Some(QML_MODULES_DIR_NAME.into());
         let (r, sink) = user_install(&io);
         let f = user_failure(&r);
-        assert_eq!(f, InstallFailure::StepFailed { step: InstallStep::CopyFiles, detail: "диск переполнен".into() });
+        assert_eq!(
+            f,
+            InstallFailure::StepFailed {
+                step: InstallStep::CopyFiles,
+                detail: "диск переполнен".into()
+            }
+        );
         assert_eq!(r.message, f.log_line(RU));
         assert_eq!(read(&old), "old", "починка 9: прежняя копия цела");
         assert!(!io.exists(&l.launcher()));
         assert!(io.runs().is_empty());
-        assert_eq!(sink.lines.lock().unwrap().last().unwrap().0, de_progress::STAGE_ERROR);
+        assert_eq!(
+            sink.lines.lock().unwrap().last().unwrap().0,
+            de_progress::STAGE_ERROR
+        );
         no_stage_left(&io);
 
         // A copy swap failure — the previous one goes back in place.
@@ -4430,7 +5288,13 @@ mod tests {
         io.put(&old[io.base.len() + 1..], "old", 0o644);
         *io.fail_rename_once_into.borrow_mut() = Some(l.lib_dir.clone());
         let (r, _) = user_install(&io);
-        assert!(matches!(user_failure(&r), InstallFailure::StepFailed { step: InstallStep::CopyFiles, .. }));
+        assert!(matches!(
+            user_failure(&r),
+            InstallFailure::StepFailed {
+                step: InstallStep::CopyFiles,
+                ..
+            }
+        ));
         assert_eq!(read(&old), "old", "прежняя копия возвращена");
         no_stage_left(&io);
     }
@@ -4462,10 +5326,22 @@ mod tests {
         std::fs::create_dir_all(parent_dir(&l.lib_dir)).unwrap();
         std::os::unix::fs::symlink(format!("{}/devtree", io.base), &l.lib_dir).unwrap();
         let (r, _) = user_install(&io);
-        assert!(matches!(user_failure(&r), InstallFailure::StepFailed { step: InstallStep::CopyFiles, .. }));
-        assert!(std::fs::symlink_metadata(&l.lib_dir).unwrap().file_type().is_symlink());
+        assert!(matches!(
+            user_failure(&r),
+            InstallFailure::StepFailed {
+                step: InstallStep::CopyFiles,
+                ..
+            }
+        ));
+        assert!(std::fs::symlink_metadata(&l.lib_dir)
+            .unwrap()
+            .file_type()
+            .is_symlink());
         assert_eq!(read(&format!("{}/devtree/rexon/app.py", io.base)), "dev");
-        assert!(tree(&format!("{}/devtree", io.base)).len() == 1, "в дерево ничего не легло");
+        assert!(
+            tree(&format!("{}/devtree", io.base)).len() == 1,
+            "в дерево ничего не легло"
+        );
         no_stage_left(&io);
 
         // The launcher and the wallpaper host are links: replaced themselves, the target untouched.
@@ -4475,17 +5351,25 @@ mod tests {
         let l = io.layout();
         std::fs::create_dir_all(&l.bin_dir).unwrap();
         std::os::unix::fs::symlink(format!("{}/devtree/launcher", io.base), l.launcher()).unwrap();
-        std::os::unix::fs::symlink(format!("{}/devtree/host", io.base), l.wallpaper_host()).unwrap();
+        std::os::unix::fs::symlink(format!("{}/devtree/host", io.base), l.wallpaper_host())
+            .unwrap();
         let (r, _) = user_install(&io);
         assert!(r.ok(), "{r:?}");
         assert_eq!(read(&format!("{}/devtree/launcher", io.base)), "dev");
         assert_eq!(read(&format!("{}/devtree/host", io.base)), "dev");
-        assert!(!std::fs::symlink_metadata(l.launcher()).unwrap().file_type().is_symlink());
+        assert!(!std::fs::symlink_metadata(l.launcher())
+            .unwrap()
+            .file_type()
+            .is_symlink());
         assert_eq!(read(&l.wallpaper_host()), "ELF");
 
         // A link higher up the path (Bazzite: /home → /var/home) is no reason to refuse.
         io.put("realhome/x/y", "", 0o644);
-        std::os::unix::fs::symlink(format!("{}/realhome", io.base), format!("{}/linkhome", io.base)).unwrap();
+        std::os::unix::fs::symlink(
+            format!("{}/realhome", io.base),
+            format!("{}/linkhome", io.base),
+        )
+        .unwrap();
         assert!(!is_redirected(&io, &format!("{}/linkhome/x", io.base)));
         assert!(is_redirected(&io, &format!("{}/linkhome", io.base)));
     }
@@ -4497,7 +5381,13 @@ mod tests {
         let sink = Arc::new(RecSink::default());
         let req = UserInstallRequest::new(payload(), RU);
         let r = install_for_user(&io, &req, sink, &CancelToken::new());
-        assert!(matches!(user_failure(&r), InstallFailure::StepFailed { step: InstallStep::CopyFiles, .. }));
+        assert!(matches!(
+            user_failure(&r),
+            InstallFailure::StepFailed {
+                step: InstallStep::CopyFiles,
+                ..
+            }
+        ));
         assert!(io.runs().is_empty());
     }
 
@@ -4508,20 +5398,38 @@ mod tests {
         io.env.insert("XDG_DATA_HOME".into(), String::new());
         let req = InstallRequest::new(payload(), PkgFamily::Arch, "cachyos", RU);
         let sink = Arc::new(RecSink::default());
-        let r = super::install(&io, InstallMode::Portable, &req, sink.clone(), &CancelToken::new());
+        let r = super::install(
+            &io,
+            InstallMode::Portable,
+            &req,
+            sink.clone(),
+            &CancelToken::new(),
+        );
         assert!(r.ok(), "{r:?}");
         assert_eq!(
             r.outcome,
-            Some(WizardOutcome::Installed { mode: InstallMode::Portable, fell_back: None, command_dir_not_in_path: None })
+            Some(WizardOutcome::Installed {
+                mode: InstallMode::Portable,
+                fell_back: None,
+                command_dir_not_in_path: None
+            })
         );
         assert_eq!(r.message, inst::portable_no_install_notice(RU));
         assert_eq!(r.entry, None);
         let home = io.home();
         assert!(io.is_dir(&format!("{home}/.config/rexon")));
         assert!(io.is_dir(&format!("{home}/.local/share/rexon/backups")));
-        assert!(!io.exists(&format!("{home}/.local/lib")) && !io.exists(&format!("{home}/.local/bin")));
+        assert!(
+            !io.exists(&format!("{home}/.local/lib")) && !io.exists(&format!("{home}/.local/bin"))
+        );
         assert!(io.runs().is_empty());
-        assert_eq!(profile_dirs("/h", "", ""), vec!["/h/.config/rexon".to_string(), "/h/.local/share/rexon/backups".into()]);
+        assert_eq!(
+            profile_dirs("/h", "", ""),
+            vec![
+                "/h/.config/rexon".to_string(),
+                "/h/.local/share/rexon/backups".into()
+            ]
+        );
         assert!(profile_dirs("", "", "").is_empty() && profile_dirs("rel", "", "").is_empty());
     }
 
@@ -4531,9 +5439,19 @@ mod tests {
         let payload = PayloadSource::from_bundle(&io, &format!("{}/src", io.base));
         let req = InstallRequest::new(payload, PkgFamily::Arch, "steamos", RU);
         let sink = Arc::new(RecSink::default());
-        let r = super::install(&io, InstallMode::System, &req, sink.clone(), &CancelToken::new());
+        let r = super::install(
+            &io,
+            InstallMode::System,
+            &req,
+            sink.clone(),
+            &CancelToken::new(),
+        );
         let reason = inst::system_mode_blocked_reason_in("steamos", RU).unwrap();
-        assert_eq!(Some(reason.clone()), inst::system_mode_blocked_reason("steamos"), "то же решение, что у первого запуска");
+        assert_eq!(
+            Some(reason.clone()),
+            inst::system_mode_blocked_reason("steamos"),
+            "то же решение, что у первого запуска"
+        );
         assert!(r.ok(), "{r:?}");
         assert_eq!(
             r.outcome,
@@ -4543,9 +5461,14 @@ mod tests {
                 command_dir_not_in_path: None,
             })
         );
-        assert!(io.runs().iter().all(|a| a[0] != "pkexec"), "пароль не спрашивали");
+        assert!(
+            io.runs().iter().all(|a| a[0] != "pkexec"),
+            "пароль не спрашивали"
+        );
         assert!(sink.has(&reason));
-        assert!(inst::result_texts(r.outcome.as_ref().unwrap(), RU).notes.contains(&reason));
+        assert!(inst::result_texts(r.outcome.as_ref().unwrap(), RU)
+            .notes
+            .contains(&reason));
         assert!(io.is_executable(&io.layout().main_window()));
         no_stage_left(&io);
     }
@@ -4553,16 +5476,39 @@ mod tests {
     #[test]
     fn dispatcher_routes_system_and_user_modes() {
         let io = FakeIo::ok();
-        let r = super::install(&io, InstallMode::System, &request(), Arc::new(RecSink::default()), &CancelToken::new());
+        let r = super::install(
+            &io,
+            InstallMode::System,
+            &request(),
+            Arc::new(RecSink::default()),
+            &CancelToken::new(),
+        );
         assert!(r.ok(), "{r:?}");
-        assert_eq!(io.runs().len(), 1, "обычная система — установка в систему под паролем");
+        assert_eq!(
+            io.runs().len(),
+            1,
+            "обычная система — установка в систему под паролем"
+        );
 
         let io = FakeIo::ok();
-        super::install(&io, InstallMode::User, &request(), Arc::new(RecSink::default()), &CancelToken::new());
+        super::install(
+            &io,
+            InstallMode::User,
+            &request(),
+            Arc::new(RecSink::default()),
+            &CancelToken::new(),
+        );
         assert!(io.runs().is_empty(), "в домашнюю папку — без пароля");
         for c in io.calls() {
-            if let Call::Write(p, ..) | Call::CopyFile(_, p, _) | Call::CopyTree(_, p) | Call::MakeDirs(p, _) = &c {
-                assert!(p.starts_with("/scratch/home/"), "запись вне домашней папки: {c:?}");
+            if let Call::Write(p, ..)
+            | Call::CopyFile(_, p, _)
+            | Call::CopyTree(_, p)
+            | Call::MakeDirs(p, _) = &c
+            {
+                assert!(
+                    p.starts_with("/scratch/home/"),
+                    "запись вне домашней папки: {c:?}"
+                );
             }
         }
     }
@@ -4581,7 +5527,8 @@ mod tests {
     /// An install for everyone was found, the profile is in place.
     fn with_system(mut io: FakeIo) -> FakeIo {
         io.files.insert("/usr/local/bin/rexon".into());
-        io.files.insert("/usr/share/applications/rexon.desktop".into());
+        io.files
+            .insert("/usr/share/applications/rexon.desktop".into());
         io.dirs.insert(SYS_LIB.into());
         io.dirs.insert(CONFIG.into());
         io.dirs.insert(BACKUPS.into());
@@ -4599,7 +5546,10 @@ mod tests {
     }
 
     fn uninstall_script(io: &FakeIo) -> String {
-        let (argv, _) = io.runs().into_iter().find(|(a, _)| a.get(2).map(String::as_str) == Some("-c"))
+        let (argv, _) = io
+            .runs()
+            .into_iter()
+            .find(|(a, _)| a.get(2).map(String::as_str) == Some("-c"))
             .expect("скрипт удаления передан под паролем");
         argv[3].clone()
     }
@@ -4620,7 +5570,12 @@ mod tests {
         let req = UninstallRequest::detect(&io, None, false, RU);
         assert_eq!((req.system, req.user), (true, false));
         let (r, sink) = un(&io, &req);
-        assert_eq!(r.outcome, UninstallOutcome::Removed { kept_links: vec![] }, "{}", r.message);
+        assert_eq!(
+            r.outcome,
+            UninstallOutcome::Removed { kept_links: vec![] },
+            "{}",
+            r.message
+        );
         assert!(r.ok());
         assert_eq!(r.message, inst::uninstall_done_line(false, RU));
 
@@ -4628,9 +5583,19 @@ mod tests {
         let sys = inst::install_paths(InstallMode::System, "", None);
         let want = inst::uninstall_system_cmd(&inst::uninstall_system_script(&sys)).argv;
         assert_eq!(io.runs(), vec![(want, Some(300))]);
-        assert!(!io.calls().iter().any(|c| matches!(c, Call::TempDir | Call::Write(..))), "{:#?}", io.calls());
+        assert!(
+            !io.calls()
+                .iter()
+                .any(|c| matches!(c, Call::TempDir | Call::Write(..))),
+            "{:#?}",
+            io.calls()
+        );
         let text = uninstall_script(&io);
-        assert_eq!(text, inst::uninstall_system_script(&sys), "ссылок нет — скрипт целиком из ядра");
+        assert_eq!(
+            text,
+            inst::uninstall_system_script(&sys),
+            "ссылок нет — скрипт целиком из ядра"
+        );
         let layout = InstallLayout::system();
         // The wallpaper host and the splash (fix 15), the "no password" rule, the program folder.
         for must in [
@@ -4639,19 +5604,31 @@ mod tests {
             plan::REXON_POLKIT_RULES_PATH.to_string(),
             SYS_LIB.to_string(),
         ] {
-            assert!(text.lines().any(|l| l == format!("rm -rf {must}")), "скрипт не снимает {must}:\n{text}");
+            assert!(
+                text.lines().any(|l| l == format!("rm -rf {must}")),
+                "скрипт не снимает {must}:\n{text}"
+            );
         }
 
         // The profile — after the run, last.
         let calls = io.calls();
-        let run_at = calls.iter().position(|c| matches!(c, Call::Run(a, _) if a[0] == "pkexec")).unwrap();
-        let profile_at = calls.iter().position(|c| *c == Call::RemoveTree(CONFIG.into())).unwrap();
+        let run_at = calls
+            .iter()
+            .position(|c| matches!(c, Call::Run(a, _) if a[0] == "pkexec"))
+            .unwrap();
+        let profile_at = calls
+            .iter()
+            .position(|c| *c == Call::RemoveTree(CONFIG.into()))
+            .unwrap();
         assert!(profile_at > run_at);
         assert_eq!(removed(&io), vec![CONFIG.to_string(), BACKUPS.into()]);
 
         for (stage, m) in sink.lines.lock().unwrap().iter() {
             for bad in ["pkexec", "polkit", "system", "/usr", "код "] {
-                assert!(!m.contains(bad), "жаргон «{bad}» в строке хода [{stage}] «{m}»");
+                assert!(
+                    !m.contains(bad),
+                    "жаргон «{bad}» в строке хода [{stage}] «{m}»"
+                );
             }
         }
         assert_eq!(sink.cancellable.lock().unwrap().first(), Some(&true));
@@ -4673,12 +5650,36 @@ mod tests {
         let our_list = format!("{CFG}/x-cinnamon-mimeapps.list");
         let fill = |mut io: FakeIo| {
             let texts = [
-                (kept[0].clone(), format!("[Desktop Entry]\nExec=fcitx5\nOnlyShowIn=Deepin;DDE;\n{}\n", crate::appdefaults::CONFINED_AUTOSTART_MARK)),
-                (kept[1].clone(), format!("{}\n[preferred]\ndefault=wlr;*\n", crate::appdefaults::PORTALS_MARK)),
-                (our_list.clone(), format!("{}\n[Default Applications]\n", crate::defaults::MIMEAPPS_MARK)),
+                (
+                    kept[0].clone(),
+                    format!(
+                        "[Desktop Entry]\nExec=fcitx5\nOnlyShowIn=Deepin;DDE;\n{}\n",
+                        crate::appdefaults::CONFINED_AUTOSTART_MARK
+                    ),
+                ),
+                (
+                    kept[1].clone(),
+                    format!(
+                        "{}\n[preferred]\ndefault=wlr;*\n",
+                        crate::appdefaults::PORTALS_MARK
+                    ),
+                ),
+                (
+                    our_list.clone(),
+                    format!(
+                        "{}\n[Default Applications]\n",
+                        crate::defaults::MIMEAPPS_MARK
+                    ),
+                ),
                 // The person's own: no mark — not ours to name.
-                (format!("{CFG}/autostart/fcitx5-helper.desktop"), "[Desktop Entry]\nExec=x\n".to_string()),
-                (format!("{CFG}/xdg-desktop-portal/portals.conf"), "[preferred]\ndefault=gtk\n".to_string()),
+                (
+                    format!("{CFG}/autostart/fcitx5-helper.desktop"),
+                    "[Desktop Entry]\nExec=x\n".to_string(),
+                ),
+                (
+                    format!("{CFG}/xdg-desktop-portal/portals.conf"),
+                    "[preferred]\ndefault=gtk\n".to_string(),
+                ),
             ];
             io.texts.extend(texts);
             io
@@ -4690,14 +5691,24 @@ mod tests {
             assert_eq!(listing.kept_fixes, kept.to_vec());
             let gone = listing.removed(keep);
             for k in &kept {
-                assert!(gone.iter().all(|p| !k.starts_with(p.as_str())), "{k} is in the removal list: {gone:?}");
+                assert!(
+                    gone.iter().all(|p| !k.starts_with(p.as_str())),
+                    "{k} is in the removal list: {gone:?}"
+                );
             }
             let (r, _) = un(&io, &req);
             assert!(r.ok(), "{r:?}");
             let script = uninstall_script(&io);
             for k in &kept {
-                assert!(removed(&io).iter().all(|p| !k.starts_with(p.as_str())), "{k} was removed: {:?}", removed(&io));
-                assert!(!script.contains(k.as_str()) && !script.contains(CFG), "the script touches {k}:\n{script}");
+                assert!(
+                    removed(&io).iter().all(|p| !k.starts_with(p.as_str())),
+                    "{k} was removed: {:?}",
+                    removed(&io)
+                );
+                assert!(
+                    !script.contains(k.as_str()) && !script.contains(CFG),
+                    "the script touches {k}:\n{script}"
+                );
             }
             assert!(removed(&io).contains(&our_list), "{:?}", removed(&io));
         }
@@ -4713,9 +5724,15 @@ mod tests {
         assert!(r.ok(), "{r:?}");
         assert_eq!(r.message, inst::uninstall_done_line(true, RU));
         let gone = removed(&io);
-        assert!(gone.is_empty(), "ничего своего не снято (временной папки больше нет): {gone:?}");
+        assert!(
+            gone.is_empty(),
+            "ничего своего не снято (временной папки больше нет): {gone:?}"
+        );
         for kept in [CONFIG, BACKUPS] {
-            assert!(gone.iter().all(|p| !kept.starts_with(p.as_str())), "задета {kept}: {gone:?}");
+            assert!(
+                gone.iter().all(|p| !kept.starts_with(p.as_str())),
+                "задета {kept}: {gone:?}"
+            );
         }
         // Since the settings aren't removed, there must be no "Removing settings…" line.
         assert!(!sink.has(&inst::UninstallPart::Profile.progress_line(RU)));
@@ -4726,7 +5743,10 @@ mod tests {
         let (r, sink) = un(&io, &UninstallRequest::detect(&io, None, false, RU));
         assert_eq!(r.message, inst::uninstall_done_line(false, RU));
         let gone = removed(&io);
-        assert!(gone.contains(&CONFIG.to_string()) && gone.contains(&BACKUPS.to_string()), "{gone:?}");
+        assert!(
+            gone.contains(&CONFIG.to_string()) && gone.contains(&BACKUPS.to_string()),
+            "{gone:?}"
+        );
         assert!(sink.has(&inst::UninstallPart::Profile.progress_line(RU)));
     }
 
@@ -4734,20 +5754,49 @@ mod tests {
     #[test]
     fn link_into_developer_tree_is_neither_removed_nor_followed() {
         let mut io = with_system(FakeIo::new(removed_ok));
-        io.links.insert(SYS_LIB.into(), "/home/dev/rexon_v5/rexon".into());
+        io.links
+            .insert(SYS_LIB.into(), "/home/dev/rexon_v5/rexon".into());
         let req = UninstallRequest::detect(&io, None, false, RU);
         assert!(req.system, "установка видна — тем важнее не снести ссылку");
         let listed = uninstall_files(&io, &req).removed(false);
-        assert!(!listed.contains(&SYS_LIB.to_string()), "перечень обещает удалить ссылку: {listed:?}");
-        assert!(listed.contains(&"/usr/local/bin/rexon".to_string()), "{listed:?}");
+        assert!(
+            !listed.contains(&SYS_LIB.to_string()),
+            "перечень обещает удалить ссылку: {listed:?}"
+        );
+        assert!(
+            listed.contains(&"/usr/local/bin/rexon".to_string()),
+            "{listed:?}"
+        );
 
         let (r, _) = un(&io, &req);
-        assert_eq!(r.outcome, UninstallOutcome::Removed { kept_links: vec![SYS_LIB.to_string()] });
-        assert!(r.message.contains(&inst::uninstall_kept_link_note(SYS_LIB, RU)), "{}", r.message);
+        assert_eq!(
+            r.outcome,
+            UninstallOutcome::Removed {
+                kept_links: vec![SYS_LIB.to_string()]
+            }
+        );
+        assert!(
+            r.message
+                .contains(&inst::uninstall_kept_link_note(SYS_LIB, RU)),
+            "{}",
+            r.message
+        );
         let text = uninstall_script(&io);
-        assert!(!text.lines().any(|l| l == format!("rm -rf {SYS_LIB}")), "{text}");
-        assert!(text.contains("rm -rf /usr/local/lib/rexon-system-helper\n"), "{text}");
-        assert!(text.contains(&format!("rm -rf {}\n", InstallLayout::system().wallpaper_host())), "{text}");
+        assert!(
+            !text.lines().any(|l| l == format!("rm -rf {SYS_LIB}")),
+            "{text}"
+        );
+        assert!(
+            text.contains("rm -rf /usr/local/lib/rexon-system-helper\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains(&format!(
+                "rm -rf {}\n",
+                InstallLayout::system().wallpaper_host()
+            )),
+            "{text}"
+        );
         for p in removed(&io) {
             assert!(!p.starts_with("/home/dev") && p != SYS_LIB, "задет {p}");
         }
@@ -4755,19 +5804,42 @@ mod tests {
 
     #[test]
     fn denied_password_stops_removal_cleans_up_and_keeps_profile() {
-        let io = with_system(FakeIo::new(|| out(126, "", "Error executing command as another user: Not authorized")));
+        let io = with_system(FakeIo::new(|| {
+            out(
+                126,
+                "",
+                "Error executing command as another user: Not authorized",
+            )
+        }));
         let (r, sink) = un(&io, &UninstallRequest::detect(&io, None, false, RU));
-        assert_eq!(r.outcome, UninstallOutcome::Failed(InstallFailure::PasswordDenied));
-        assert_eq!(r.message, inst::uninstall_failure_line(&InstallFailure::PasswordDenied, RU));
-        assert!(removed(&io).is_empty(), "ничего не снято: {:?}", removed(&io));
-        assert_eq!(sink.lines.lock().unwrap().last().unwrap().0, de_progress::STAGE_ERROR);
+        assert_eq!(
+            r.outcome,
+            UninstallOutcome::Failed(InstallFailure::PasswordDenied)
+        );
+        assert_eq!(
+            r.message,
+            inst::uninstall_failure_line(&InstallFailure::PasswordDenied, RU)
+        );
+        assert!(
+            removed(&io).is_empty(),
+            "ничего не снято: {:?}",
+            removed(&io)
+        );
+        assert_eq!(
+            sink.lines.lock().unwrap().last().unwrap().0,
+            de_progress::STAGE_ERROR
+        );
     }
 
     #[test]
     fn failed_removal_is_not_a_denied_password_and_other_outcomes_are_named() {
         // The script started (the marker is there) and failed — even with code 127 it is an uninstall failure.
         let io = with_system(FakeIo::new(|| {
-            out(127, &marks(&[inst::UNINSTALL_SCRIPT_MARK]), "rm: cannot remove: Read-only file system")
+            out(
+                127,
+                &marks(&[inst::UNINSTALL_SCRIPT_MARK]),
+                "rm: cannot remove: Read-only file system",
+            )
         }));
         let (r, _) = un(&io, &UninstallRequest::detect(&io, None, false, RU));
         let UninstallOutcome::Failed(InstallFailure::StepFailed { detail, .. }) = &r.outcome else {
@@ -4780,12 +5852,27 @@ mod tests {
         let failing = |run: RunOut| {
             let io = with_system(FakeIo::new(move || run.clone()));
             let (r, _) = un(&io, &UninstallRequest::detect(&io, None, false, RU));
-            assert!(removed(&io).is_empty(), "ничего не снято на любом исходе: {:?}", removed(&io));
+            assert!(
+                removed(&io).is_empty(),
+                "ничего не снято на любом исходе: {:?}",
+                removed(&io)
+            );
             r.outcome
         };
-        let blank = |outcome| RunOut { outcome, returncode: None, stdout: String::new(), stderr: String::new() };
-        assert_eq!(failing(blank(RunOutcome::Error)), UninstallOutcome::Failed(InstallFailure::PasswordPromptMissing));
-        assert_eq!(failing(blank(RunOutcome::Timeout)), UninstallOutcome::Failed(InstallFailure::TimedOut { secs: 300 }));
+        let blank = |outcome| RunOut {
+            outcome,
+            returncode: None,
+            stdout: String::new(),
+            stderr: String::new(),
+        };
+        assert_eq!(
+            failing(blank(RunOutcome::Error)),
+            UninstallOutcome::Failed(InstallFailure::PasswordPromptMissing)
+        );
+        assert_eq!(
+            failing(blank(RunOutcome::Timeout)),
+            UninstallOutcome::Failed(InstallFailure::TimedOut { secs: 300 })
+        );
     }
 
     #[test]
@@ -4794,36 +5881,90 @@ mod tests {
     fn uninstall_writes_no_script_file() {
         struct NoWrite(FakeIo);
         impl SystemIo for NoWrite {
-            fn exists(&self, p: &str) -> bool { self.0.exists(p) }
-            fn is_file(&self, p: &str) -> bool { self.0.is_file(p) }
-            fn is_dir(&self, p: &str) -> bool { self.0.is_dir(p) }
-            fn is_executable(&self, p: &str) -> bool { self.0.is_executable(p) }
-            fn realpath(&self, p: &str) -> Option<String> { self.0.realpath(p) }
-            fn read_text(&self, p: &str) -> Option<String> { self.0.read_text(p) }
-            fn list_dir(&self, p: &str) -> Option<Vec<String>> { self.0.list_dir(p) }
-            fn which(&self, n: &str) -> bool { self.0.which(n) }
-            fn run(&self, a: &[String], t: Option<u64>, l: bool) -> RunOut { self.0.run(a, t, l) }
-            fn env(&self, n: &str) -> String { self.0.env(n) }
-            fn which_path(&self, n: &str) -> Option<String> { self.0.which_path(n) }
-            fn write_text(&self, p: &str, c: &str) -> Result<(), String> { self.0.write_text(p, c) }
-            fn copy_file(&self, s: &str, d: &str) -> Result<(), String> { self.0.copy_file(s, d) }
+            fn exists(&self, p: &str) -> bool {
+                self.0.exists(p)
+            }
+            fn is_file(&self, p: &str) -> bool {
+                self.0.is_file(p)
+            }
+            fn is_dir(&self, p: &str) -> bool {
+                self.0.is_dir(p)
+            }
+            fn is_executable(&self, p: &str) -> bool {
+                self.0.is_executable(p)
+            }
+            fn realpath(&self, p: &str) -> Option<String> {
+                self.0.realpath(p)
+            }
+            fn read_text(&self, p: &str) -> Option<String> {
+                self.0.read_text(p)
+            }
+            fn list_dir(&self, p: &str) -> Option<Vec<String>> {
+                self.0.list_dir(p)
+            }
+            fn which(&self, n: &str) -> bool {
+                self.0.which(n)
+            }
+            fn run(&self, a: &[String], t: Option<u64>, l: bool) -> RunOut {
+                self.0.run(a, t, l)
+            }
+            fn env(&self, n: &str) -> String {
+                self.0.env(n)
+            }
+            fn which_path(&self, n: &str) -> Option<String> {
+                self.0.which_path(n)
+            }
+            fn write_text(&self, p: &str, c: &str) -> Result<(), String> {
+                self.0.write_text(p, c)
+            }
+            fn copy_file(&self, s: &str, d: &str) -> Result<(), String> {
+                self.0.copy_file(s, d)
+            }
         }
         impl InstallIo for NoWrite {
-            fn temp_dir(&self, p: &str, par: Option<&str>) -> Result<String, String> { self.0.temp_dir(p, par) }
-            fn rename(&self, s: &str, d: &str) -> Result<(), String> { self.0.rename(s, d) }
-            fn make_dirs(&self, p: &str, m: Option<u32>) -> Result<(), String> { self.0.make_dirs(p, m) }
-            fn write_file_mode(&self, _p: &str, _c: &str, _m: u32) -> Result<(), String> { Err("нет места".into()) }
-            fn copy_file_mode(&self, s: &str, d: &str, m: u32) -> Result<(), String> { self.0.copy_file_mode(s, d, m) }
-            fn copy_tree(&self, s: &str, d: &str, sk: &dyn Fn(&str) -> bool, m: &dyn Fn(bool, bool) -> u32) -> Result<usize, String> { self.0.copy_tree(s, d, sk, m) }
-            fn remove_file(&self, p: &str) { self.0.remove_file(p) }
-            fn remove_tree(&self, p: &str) { self.0.remove_tree(p) }
-            fn staged_entries(&self, p: &str) -> Result<Vec<StagedEntry>, String> { self.0.staged_entries(p) }
+            fn temp_dir(&self, p: &str, par: Option<&str>) -> Result<String, String> {
+                self.0.temp_dir(p, par)
+            }
+            fn rename(&self, s: &str, d: &str) -> Result<(), String> {
+                self.0.rename(s, d)
+            }
+            fn make_dirs(&self, p: &str, m: Option<u32>) -> Result<(), String> {
+                self.0.make_dirs(p, m)
+            }
+            fn write_file_mode(&self, _p: &str, _c: &str, _m: u32) -> Result<(), String> {
+                Err("нет места".into())
+            }
+            fn copy_file_mode(&self, s: &str, d: &str, m: u32) -> Result<(), String> {
+                self.0.copy_file_mode(s, d, m)
+            }
+            fn copy_tree(
+                &self,
+                s: &str,
+                d: &str,
+                sk: &dyn Fn(&str) -> bool,
+                m: &dyn Fn(bool, bool) -> u32,
+            ) -> Result<usize, String> {
+                self.0.copy_tree(s, d, sk, m)
+            }
+            fn remove_file(&self, p: &str) {
+                self.0.remove_file(p)
+            }
+            fn remove_tree(&self, p: &str) {
+                self.0.remove_tree(p)
+            }
+            fn staged_entries(&self, p: &str) -> Result<Vec<StagedEntry>, String> {
+                self.0.staged_entries(p)
+            }
         }
         let io = NoWrite(with_system(FakeIo::new(removed_ok)));
         let (r, _) = un(&io, &UninstallRequest::detect(&io, None, false, RU));
         assert!(r.ok(), "{r:?}");
         assert_eq!(io.0.runs().len(), 1);
-        assert!(!io.0.calls().iter().any(|c| matches!(c, Call::TempDir)), "{:#?}", io.0.calls());
+        assert!(
+            !io.0.calls().iter().any(|c| matches!(c, Call::TempDir)),
+            "{:#?}",
+            io.0.calls()
+        );
     }
 
     #[test]
@@ -4832,7 +5973,12 @@ mod tests {
         let cancel = CancelToken::new();
         cancel.cancel();
         let sink = Arc::new(RecSink::default());
-        let r = uninstall(&io, &UninstallRequest::detect(&io, None, false, RU), sink.clone(), &cancel);
+        let r = uninstall(
+            &io,
+            &UninstallRequest::detect(&io, None, false, RU),
+            sink.clone(),
+            &cancel,
+        );
         assert_eq!(r.outcome, UninstallOutcome::Cancelled);
         assert!(!r.ok());
         assert!(io.calls().is_empty(), "{:?}", io.calls());
@@ -4843,14 +5989,20 @@ mod tests {
     #[test]
     fn package_goes_first_through_its_manager_then_system() {
         let io = with_system(FakeIo::new(removed_ok));
-        let pkg = DistroPackage { family: PkgFamily::Arch, name: "rexon-git".into() };
+        let pkg = DistroPackage {
+            family: PkgFamily::Arch,
+            name: "rexon-git".into(),
+        };
         let req = UninstallRequest::detect(&io, Some(pkg), false, RU);
         assert!(uninstall_files(&io, &req).program[0].contains("rexon-git"));
         let (r, sink) = un(&io, &req);
         assert!(r.ok(), "{r:?}");
         let argv: Vec<Vec<String>> = io.runs().into_iter().map(|(a, _)| a).collect();
         assert_eq!(argv.len(), 2, "{argv:?}");
-        assert_eq!(argv[0], vec!["pkexec", "pacman", "-R", "--noconfirm", "rexon-git"]);
+        assert_eq!(
+            argv[0],
+            vec!["pkexec", "pacman", "-R", "--noconfirm", "rexon-git"]
+        );
         assert_eq!(argv[1][..3], ["pkexec", plan::root_shell(), "-c"]);
         assert!(sink.has(&inst::UninstallPart::Package.progress_line(RU)));
     }
@@ -4858,9 +6010,15 @@ mod tests {
     #[test]
     fn denied_password_for_package_stops_before_everything_else() {
         let io = with_system(FakeIo::new(|| out(126, "", "")));
-        let pkg = DistroPackage { family: PkgFamily::Arch, name: "rexon".into() };
+        let pkg = DistroPackage {
+            family: PkgFamily::Arch,
+            name: "rexon".into(),
+        };
         let (r, _) = un(&io, &UninstallRequest::detect(&io, Some(pkg), false, RU));
-        assert_eq!(r.outcome, UninstallOutcome::Failed(InstallFailure::PasswordDenied));
+        assert_eq!(
+            r.outcome,
+            UninstallOutcome::Failed(InstallFailure::PasswordDenied)
+        );
         assert_eq!(io.runs().len(), 1, "скрипт удаления не запускали");
         assert!(removed(&io).is_empty(), "{:?}", io.calls());
     }
@@ -4868,10 +6026,21 @@ mod tests {
     #[test]
     fn package_without_known_remover_is_refused_before_any_side_effect() {
         let io = with_system(FakeIo::ok());
-        let pkg = DistroPackage { family: PkgFamily::Unknown, name: "rexon".into() };
+        let pkg = DistroPackage {
+            family: PkgFamily::Unknown,
+            name: "rexon".into(),
+        };
         let (r, _) = un(&io, &UninstallRequest::detect(&io, Some(pkg), false, RU));
-        assert_eq!(r.outcome, UninstallOutcome::PackageUnsupported { name: "rexon".into() });
-        assert_eq!(r.message, inst::uninstall_package_unsupported_line("rexon", RU));
+        assert_eq!(
+            r.outcome,
+            UninstallOutcome::PackageUnsupported {
+                name: "rexon".into()
+            }
+        );
+        assert_eq!(
+            r.message,
+            inst::uninstall_package_unsupported_line("rexon", RU)
+        );
         assert!(io.calls().is_empty(), "{:?}", io.calls());
     }
 
@@ -4894,7 +6063,9 @@ mod tests {
         let sys = inst::install_paths(InstallMode::System, "", None);
         let mut steps = inst::uninstall_system_plan(&sys);
         assert!(check_uninstall_plan(&steps));
-        steps.push(PlanStep::EnsureGentooOverlay { overlay: "чужой".into() });
+        steps.push(PlanStep::EnsureGentooOverlay {
+            overlay: "чужой".into(),
+        });
         assert!(!check_uninstall_plan(&steps));
         // An install run in the uninstall plan is a foreign step too.
         let install_run = PlanStep::Run {
@@ -4919,7 +6090,13 @@ mod tests {
             }
         });
         let got = detect_distro_package(&io, PkgFamily::Arch, Some("/opt/rexon/rexon-main-window"));
-        assert_eq!(got, Some(DistroPackage { family: PkgFamily::Arch, name: "rexon-git".into() }));
+        assert_eq!(
+            got,
+            Some(DistroPackage {
+                family: PkgFamily::Arch,
+                name: "rexon-git".into()
+            })
+        );
         let asked: Vec<(Vec<String>, Option<u64>)> = io
             .calls()
             .into_iter()
@@ -4928,18 +6105,38 @@ mod tests {
                 _ => None,
             })
             .collect();
-        let q = |p: &str| (vec!["pacman".to_string(), "-Qoq".into(), p.into()], Some(OWNER_QUERY_TIMEOUT_SECS));
-        assert_eq!(asked, vec![q("/opt/rexon/rexon-main-window"), q("/usr/bin/rexon")]);
+        let q = |p: &str| {
+            (
+                vec!["pacman".to_string(), "-Qoq".into(), p.into()],
+                Some(OWNER_QUERY_TIMEOUT_SECS),
+            )
+        };
+        assert_eq!(
+            asked,
+            vec![q("/opt/rexon/rexon-main-window"), q("/usr/bin/rexon")]
+        );
 
         // No manager — we don't ask; the family has no detection — likewise.
         let io = FakeIo::ok();
-        assert_eq!(detect_distro_package(&io, PkgFamily::Arch, Some("/x")), None);
-        assert_eq!(detect_distro_package(&io, PkgFamily::Gentoo, Some("/x")), None);
+        assert_eq!(
+            detect_distro_package(&io, PkgFamily::Arch, Some("/x")),
+            None
+        );
+        assert_eq!(
+            detect_distro_package(&io, PkgFamily::Gentoo, Some("/x")),
+            None
+        );
         assert!(io.calls().is_empty());
     }
 
     fn user_request(keep_profile: bool) -> UninstallRequest {
-        UninstallRequest { package: None, system: false, user: true, keep_profile, lang: RU }
+        UninstallRequest {
+            package: None,
+            system: false,
+            user: true,
+            keep_profile,
+            lang: RU,
+        }
     }
 
     #[test]
@@ -4947,21 +6144,43 @@ mod tests {
         let io = ScratchIo::new();
         assert!(user_install(&io).0.ok());
         io.put("home/.config/rexon/settings.json", "{}", 0o644);
-        io.put("home/.local/share/rexon/backups/plasma-panel/1.json", "{}", 0o644);
+        io.put(
+            "home/.local/share/rexon/backups/plasma-panel/1.json",
+            "{}",
+            0o644,
+        );
         let l = io.layout();
         let listed = uninstall_files(&io, &user_request(false)).removed(false);
         for exe in l.extra_bin_paths() {
             assert!(io.is_file(&exe), "{exe}");
-            assert!(listed.contains(&exe), "перечень не называет {exe}: {listed:?}");
+            assert!(
+                listed.contains(&exe),
+                "перечень не называет {exe}: {listed:?}"
+            );
         }
         let runs_before = io.runs().len();
         let (r, sink) = un(&io, &user_request(false));
-        assert_eq!(r.outcome, UninstallOutcome::Removed { kept_links: vec![] }, "{}", r.message);
-        assert_eq!(tree(&io.home()), Vec::<String>::new(), "в домашней папке не осталось файлов Rexon");
+        assert_eq!(
+            r.outcome,
+            UninstallOutcome::Removed { kept_links: vec![] },
+            "{}",
+            r.message
+        );
+        assert_eq!(
+            tree(&io.home()),
+            Vec::<String>::new(),
+            "в домашней папке не осталось файлов Rexon"
+        );
         assert!(!io.exists(&l.lib_dir));
         let after = io.runs()[runs_before..].to_vec();
-        assert!(after.iter().all(|a| a[0] != "pkexec"), "без пароля: {after:?}");
-        assert!(after.iter().any(|a| a[0] == UPDATE_DESKTOP_DATABASE), "меню обновлено: {after:?}");
+        assert!(
+            after.iter().all(|a| a[0] != "pkexec"),
+            "без пароля: {after:?}"
+        );
+        assert!(
+            after.iter().any(|a| a[0] == UPDATE_DESKTOP_DATABASE),
+            "меню обновлено: {after:?}"
+        );
         assert!(sink.has(&inst::UninstallPart::User.progress_line(RU)));
         assert!(!sink.has(&inst::menu_refresh_later_notice(RU)));
     }
@@ -4969,28 +6188,80 @@ mod tests {
     #[test]
     fn uninstall_during_aero_fallback_returns_the_look_and_removes_the_watch_unit() {
         let mut io = ScratchIo::new();
-        io.tools.extend(["systemctl".to_string(), "dbus-send".to_string()]);
+        io.tools
+            .extend(["systemctl".to_string(), "dbus-send".to_string()]);
         assert!(user_install(&io).0.ok());
         let home = io.home();
-        let paths = crate::session_guard::GuardPaths::new(format!("{home}/.config"), format!("{home}/.local/state/rexon/session-guard"));
-        io.put("home/.config/kwinrc", "[Plugins]\nsmodglowEnabled=true\n", 0o644);
-        let plan = crate::session_guard::FallbackPlan { effects: vec!["smodglow".into()], applets: vec![], why: vec![] };
-        crate::session_guard::fall_back_to_stock(&paths, &plan, crate::session_guard::FallbackCause::Requested { reason: "x".into() }).unwrap();
+        let paths = crate::session_guard::GuardPaths::new(
+            format!("{home}/.config"),
+            format!("{home}/.local/state/rexon/session-guard"),
+        );
+        io.put(
+            "home/.config/kwinrc",
+            "[Plugins]\nsmodglowEnabled=true\n",
+            0o644,
+        );
+        let plan = crate::session_guard::FallbackPlan {
+            effects: vec!["smodglow".into()],
+            applets: vec![],
+            why: vec![],
+        };
+        crate::session_guard::fall_back_to_stock(
+            &paths,
+            &plan,
+            crate::session_guard::FallbackCause::Requested { reason: "x".into() },
+        )
+        .unwrap();
         assert!(read(&format!("{home}/.config/kwinrc")).contains("smodglowEnabled=false"));
         let unit = crate::session_watch::unit_path(&format!("{home}/.config"));
-        io.put(&format!("home/.config/systemd/user/{}", crate::session_watch::UNIT_NAME), "[Unit]\n", 0o644);
-        io.put(&format!("home/.config/plasma-workspace/env/{}", crate::session_guard::ENV_SCRIPT_NAME), "guard", 0o644);
+        io.put(
+            &format!(
+                "home/.config/systemd/user/{}",
+                crate::session_watch::UNIT_NAME
+            ),
+            "[Unit]\n",
+            0o644,
+        );
+        io.put(
+            &format!(
+                "home/.config/plasma-workspace/env/{}",
+                crate::session_guard::ENV_SCRIPT_NAME
+            ),
+            "guard",
+            0o644,
+        );
 
         let (r, _) = un(&io, &user_request(true));
         assert!(r.ok(), "{}", r.message);
-        assert!(read(&format!("{home}/.config/kwinrc")).contains("smodglowEnabled=true"), "эффект вернулся");
+        assert!(
+            read(&format!("{home}/.config/kwinrc")).contains("smodglowEnabled=true"),
+            "эффект вернулся"
+        );
         assert!(!io.exists(&unit), "юнит сторожа сеанса снят");
-        assert!(!paths.env_script().exists(), "раскладка не подменялась — сценарию незачем оставаться");
+        assert!(
+            !paths.env_script().exists(),
+            "раскладка не подменялась — сценарию незачем оставаться"
+        );
         let runs = io.runs();
-        let sc = |a: &[&str]| runs.iter().any(|r| r.iter().map(String::as_str).eq(a.iter().copied()));
-        assert!(sc(&["systemctl", "--user", "disable", crate::session_watch::UNIT_NAME]), "{runs:?}");
+        let sc = |a: &[&str]| {
+            runs.iter()
+                .any(|r| r.iter().map(String::as_str).eq(a.iter().copied()))
+        };
+        assert!(
+            sc(&[
+                "systemctl",
+                "--user",
+                "disable",
+                crate::session_watch::UNIT_NAME
+            ]),
+            "{runs:?}"
+        );
         assert!(sc(&["systemctl", "--user", "daemon-reload"]), "{runs:?}");
-        assert!(runs.iter().any(|r| r == &crate::session_guard::reconfigure_kwin_argv()), "KWin перечитал настройки: {runs:?}");
+        assert!(
+            runs.iter()
+                .any(|r| r == &crate::session_guard::reconfigure_kwin_argv()),
+            "KWin перечитал настройки: {runs:?}"
+        );
     }
 
     #[test]
@@ -5000,12 +6271,25 @@ mod tests {
         assert!(user_install(&io).0.ok());
         let ours = "home/.local/share/applications/xscreensaver-settings.desktop";
         let mine = "home/.local/share/applications/xscreensaver.desktop";
-        io.put(ours, &format!("[Desktop Entry]\n{}\nExec=xscreensaver-settings\n", sg::MARKER_LINE), 0o644);
+        io.put(
+            ours,
+            &format!(
+                "[Desktop Entry]\n{}\nExec=xscreensaver-settings\n",
+                sg::MARKER_LINE
+            ),
+            0o644,
+        );
         io.put(mine, "[Desktop Entry]\nExec=xscreensaver\n", 0o644);
         let (r, _) = un(&io, &user_request(true));
         assert!(r.ok(), "{}", r.message);
-        assert!(!io.exists(&format!("{}/{ours}", io.base)), "our copy is removed");
-        assert!(io.exists(&format!("{}/{mine}", io.base)), "the person's own copy stays");
+        assert!(
+            !io.exists(&format!("{}/{ours}", io.base)),
+            "our copy is removed"
+        );
+        assert!(
+            io.exists(&format!("{}/{mine}", io.base)),
+            "the person's own copy stays"
+        );
     }
 
     #[test]
@@ -5019,10 +6303,21 @@ mod tests {
         io.tools.insert("busctl".to_string());
         assert!(user_install(&io).0.ok());
         let path = format!("{}/{rel}", io.base);
-        io.put(rel, &format!("{}\n[D-BUS Service]\nName={}\nExec=/bin/false\n", ns::MARKER, ns::BUS_NAME), 0o644);
+        io.put(
+            rel,
+            &format!(
+                "{}\n[D-BUS Service]\nName={}\nExec=/bin/false\n",
+                ns::MARKER,
+                ns::BUS_NAME
+            ),
+            0o644,
+        );
         let (r, _) = un(&io, &user_request(true));
         assert!(r.ok(), "{}", r.message);
-        assert!(!io.exists(&path), "наш файл выбора демона уведомлений убран");
+        assert!(
+            !io.exists(&path),
+            "наш файл выбора демона уведомлений убран"
+        );
         assert!(io.runs().contains(&busctl), "{:?}", io.runs());
 
         // A foreign file — stays in place, the bus is not poked.
@@ -5030,7 +6325,10 @@ mod tests {
         io.tools.insert("busctl".to_string());
         assert!(user_install(&io).0.ok());
         let path = format!("{}/{rel}", io.base);
-        let foreign = format!("[D-BUS Service]\nName={}\nExec=/usr/bin/mako\n", ns::BUS_NAME);
+        let foreign = format!(
+            "[D-BUS Service]\nName={}\nExec=/usr/bin/mako\n",
+            ns::BUS_NAME
+        );
         io.put(rel, &foreign, 0o644);
         let (r, _) = un(&io, &user_request(true));
         assert!(r.ok(), "{}", r.message);
@@ -5044,7 +6342,11 @@ mod tests {
         assert!(user_install(&io).0.ok());
         io.put("home/.config/rexon/settings.json", "мои настройки", 0o644);
         io.put("home/.config/rexon/ocs_installed.json", "журнал тем", 0o644);
-        io.put("home/.local/share/rexon/backups/plasma-panel/1.json", "копия", 0o644);
+        io.put(
+            "home/.local/share/rexon/backups/plasma-panel/1.json",
+            "копия",
+            0o644,
+        );
         let (r, sink) = un(&io, &user_request(true));
         assert!(r.ok(), "{}", r.message);
         assert_eq!(r.message, inst::uninstall_done_line(true, RU));
@@ -5054,7 +6356,11 @@ mod tests {
         let copy = format!("{home}/.local/share/rexon/backups/plasma-panel/1.json");
         let mut want = vec![settings.clone(), journal.clone(), copy.clone()];
         want.sort();
-        assert_eq!(tree(&home), want, "остались настройки и резервная копия, файлов программы нет");
+        assert_eq!(
+            tree(&home),
+            want,
+            "остались настройки и резервная копия, файлов программы нет"
+        );
         assert_eq!(read(&settings), "мои настройки");
         assert_eq!(read(&journal), "журнал тем");
         assert_eq!(read(&copy), "копия");
@@ -5071,8 +6377,10 @@ mod tests {
     fn profile_follows_xdg_dirs_in_both_choices() {
         for keep in [true, false] {
             let mut io = ScratchIo::new();
-            io.env.insert("XDG_CONFIG_HOME".into(), format!("{}/xdg-config", io.base));
-            io.env.insert("XDG_DATA_HOME".into(), format!("{}/xdg-data", io.base));
+            io.env
+                .insert("XDG_CONFIG_HOME".into(), format!("{}/xdg-config", io.base));
+            io.env
+                .insert("XDG_DATA_HOME".into(), format!("{}/xdg-data", io.base));
             assert!(user_install(&io).0.ok());
             io.put("xdg-config/rexon/settings.json", "мои", 0o644);
             io.put("xdg-data/rexon/backups/plasma-panel/1.json", "копия", 0o644);
@@ -5084,21 +6392,37 @@ mod tests {
             let backups = format!("{}/xdg-data/rexon/backups", io.base);
             let listed = uninstall_files(&io, &user_request(keep)).removed(false);
             assert!(
-                listed.contains(&config) && listed.contains(&old_config) && listed.contains(&backups),
+                listed.contains(&config)
+                    && listed.contains(&old_config)
+                    && listed.contains(&backups),
                 "{listed:?}"
             );
 
             let (r, _) = un(&io, &user_request(keep));
             assert!(r.ok(), "{}", r.message);
-            assert_eq!(io.exists(&format!("{config}/settings.json")), keep, "настройки, keep={keep}");
+            assert_eq!(
+                io.exists(&format!("{config}/settings.json")),
+                keep,
+                "настройки, keep={keep}"
+            );
             assert_eq!(
                 io.exists(&format!("{old_config}/settings.json")),
                 keep,
                 "прежние настройки, keep={keep}"
             );
-            assert_eq!(io.exists(&format!("{backups}/plasma-panel/1.json")), keep, "копии, keep={keep}");
-            assert_eq!(read(&format!("{}/home/.config/not-ours.json", io.base)), "чужое место");
-            assert!(!io.exists(&io.layout().lib_dir), "программа удалена, keep={keep}");
+            assert_eq!(
+                io.exists(&format!("{backups}/plasma-panel/1.json")),
+                keep,
+                "копии, keep={keep}"
+            );
+            assert_eq!(
+                read(&format!("{}/home/.config/not-ours.json", io.base)),
+                "чужое место"
+            );
+            assert!(
+                !io.exists(&io.layout().lib_dir),
+                "программа удалена, keep={keep}"
+            );
         }
     }
 
@@ -5106,25 +6430,51 @@ mod tests {
     /// installed content, plus foreign neighbours the uninstall must not touch.
     /// Returns (what always goes, what goes only with «Remove Everything», what
     /// isn't ours).
-    fn put_user_data(io: &ScratchIo, cache_root: &str, data_root: &str) -> (Vec<String>, Vec<String>, Vec<String>) {
+    fn put_user_data(
+        io: &ScratchIo,
+        cache_root: &str,
+        data_root: &str,
+    ) -> (Vec<String>, Vec<String>, Vec<String>) {
         let b = &io.base;
         let files = [
             (format!("{cache_root}/rexon/youtube/abc.mp4"), true),
             ("home/.cache/rexon/ocs_cache.db".to_string(), true),
             ("home/.config/rexon/settings.json".to_string(), false),
-            (format!("{data_root}/rexon/backups/plasma-panel/1.json"), false),
-            (format!("{data_root}/rexon/wallpapers/волны/scene.json"), false),
-            (format!("{data_root}/rexon/login-themes/тема/Main.qml"), false),
-            (format!("{data_root}/rexon/plymouth-themes/p/p.plymouth"), false),
+            (
+                format!("{data_root}/rexon/backups/plasma-panel/1.json"),
+                false,
+            ),
+            (
+                format!("{data_root}/rexon/wallpapers/волны/scene.json"),
+                false,
+            ),
+            (
+                format!("{data_root}/rexon/login-themes/тема/Main.qml"),
+                false,
+            ),
+            (
+                format!("{data_root}/rexon/plymouth-themes/p/p.plymouth"),
+                false,
+            ),
             (format!("{data_root}/rexon/bundles/b.rxn"), false),
-            (format!("{data_root}/rexon/extensions/e/metadata.json"), false),
+            (
+                format!("{data_root}/rexon/extensions/e/metadata.json"),
+                false,
+            ),
             (format!("{data_root}/rexon/qml_modules/Qcm/qmldir"), false),
-            ("home/.local/share/rexon/bin/realesrgan/realesrgan-ncnn-vulkan".to_string(), false),
+            (
+                "home/.local/share/rexon/bin/realesrgan/realesrgan-ncnn-vulkan".to_string(),
+                false,
+            ),
         ];
         let (mut always, mut full) = (Vec::new(), Vec::new());
         for (rel, is_cache) in files {
             io.put(&rel, "данные", 0o644);
-            if is_cache { always.push(format!("{b}/{rel}")) } else { full.push(format!("{b}/{rel}")) }
+            if is_cache {
+                always.push(format!("{b}/{rel}"))
+            } else {
+                full.push(format!("{b}/{rel}"))
+            }
         }
         let foreign = [
             format!("{cache_root}/other-app/c"),
@@ -5136,7 +6486,11 @@ mod tests {
         for rel in &foreign {
             io.put(rel, "чужое", 0o644);
         }
-        (always, full, foreign.iter().map(|r| format!("{b}/{r}")).collect())
+        (
+            always,
+            full,
+            foreign.iter().map(|r| format!("{b}/{r}")).collect(),
+        )
     }
 
     /// ⭐ Decision of 15.09.2026: «keep» — the cache is removed, settings, backups
@@ -5154,20 +6508,51 @@ mod tests {
             let listing = uninstall_files(&io, &user_request(keep));
             use inst::UserDataKind as K;
             let kinds_of = |k: K| -> Vec<String> {
-                listing.user_data.iter().filter(|(kind, _)| *kind == k).map(|(_, p)| p.clone()).collect()
+                listing
+                    .user_data
+                    .iter()
+                    .filter(|(kind, _)| *kind == k)
+                    .map(|(_, p)| p.clone())
+                    .collect()
             };
             assert_eq!(kinds_of(K::Cache), vec![format!("{home}/.cache/rexon")]);
             assert_eq!(kinds_of(K::Settings), vec![format!("{home}/.config/rexon")]);
-            assert_eq!(kinds_of(K::Backups), vec![format!("{home}/.local/share/rexon/backups")]);
-            let content: Vec<String> = ["bin", "bundles", "extensions", "login-themes", "plymouth-themes", "qml_modules", "wallpapers"]
-                .iter()
-                .map(|n| format!("{home}/.local/share/rexon/{n}"))
-                .collect();
-            assert_eq!(kinds_of(K::Content), content, "содержимое без резервных копий, по имени");
+            assert_eq!(
+                kinds_of(K::Backups),
+                vec![format!("{home}/.local/share/rexon/backups")]
+            );
+            let content: Vec<String> = [
+                "bin",
+                "bundles",
+                "extensions",
+                "login-themes",
+                "plymouth-themes",
+                "qml_modules",
+                "wallpapers",
+            ]
+            .iter()
+            .map(|n| format!("{home}/.local/share/rexon/{n}"))
+            .collect();
+            assert_eq!(
+                kinds_of(K::Content),
+                content,
+                "содержимое без резервных копий, по имени"
+            );
             let removed = listing.removed(keep);
-            assert!(removed.contains(&format!("{home}/.cache/rexon")), "кэш уходит при любом выборе");
-            assert_eq!(removed.iter().any(|p| p.contains("/.local/share/rexon")), !keep, "{removed:?}");
-            assert_eq!(removed.iter().any(|p| p.contains("/.config/rexon")), !keep, "{removed:?}");
+            assert!(
+                removed.contains(&format!("{home}/.cache/rexon")),
+                "кэш уходит при любом выборе"
+            );
+            assert_eq!(
+                removed.iter().any(|p| p.contains("/.local/share/rexon")),
+                !keep,
+                "{removed:?}"
+            );
+            assert_eq!(
+                removed.iter().any(|p| p.contains("/.config/rexon")),
+                !keep,
+                "{removed:?}"
+            );
 
             let (r, sink) = un(&io, &user_request(keep));
             assert!(r.ok(), "{}", r.message);
@@ -5175,16 +6560,26 @@ mod tests {
             for p in &always {
                 assert!(!io.exists(p), "кэш остался, keep={keep}: {p}");
             }
-            assert!(!io.exists(&format!("{home}/.cache/rexon")), "корень кэша остался");
+            assert!(
+                !io.exists(&format!("{home}/.cache/rexon")),
+                "корень кэша остался"
+            );
             for p in &full {
                 assert_eq!(io.exists(p), keep, "keep={keep}: {p}");
             }
             for p in &foreign {
                 assert_eq!(read(p), "чужое", "задето чужое: {p}");
             }
-            assert_eq!(io.exists(&format!("{home}/.local/share/rexon")), keep, "корень данных, keep={keep}");
+            assert_eq!(
+                io.exists(&format!("{home}/.local/share/rexon")),
+                keep,
+                "корень данных, keep={keep}"
+            );
             assert!(sink.has(&inst::UninstallPart::Cache.progress_line(RU)));
-            assert_eq!(sink.has(&inst::UninstallPart::Profile.progress_line(RU)), !keep);
+            assert_eq!(
+                sink.has(&inst::UninstallPart::Profile.progress_line(RU)),
+                !keep
+            );
         }
     }
 
@@ -5194,12 +6589,17 @@ mod tests {
     fn cache_and_content_follow_xdg_and_literal_roots() {
         for keep in [true, false] {
             let mut io = ScratchIo::new();
-            io.env.insert("XDG_CACHE_HOME".into(), format!("{}/xdg-cache", io.base));
-            io.env.insert("XDG_DATA_HOME".into(), format!("{}/xdg-data", io.base));
+            io.env
+                .insert("XDG_CACHE_HOME".into(), format!("{}/xdg-cache", io.base));
+            io.env
+                .insert("XDG_DATA_HOME".into(), format!("{}/xdg-data", io.base));
             assert!(user_install(&io).0.ok());
             let (always, full, foreign) = put_user_data(&io, "xdg-cache", "xdg-data");
             let listed = uninstall_files(&io, &user_request(keep)).removed(true);
-            for root in [format!("{}/xdg-cache/rexon", io.base), format!("{}/.cache/rexon", io.home())] {
+            for root in [
+                format!("{}/xdg-cache/rexon", io.base),
+                format!("{}/.cache/rexon", io.home()),
+            ] {
                 assert!(listed.contains(&root), "{root}: {listed:?}");
             }
             let (r, _) = un(&io, &user_request(keep));
@@ -5214,7 +6614,11 @@ mod tests {
                 assert_eq!(read(p), "чужое", "задето чужое: {p}");
             }
             for root in ["xdg-data/rexon", "home/.local/share/rexon"] {
-                assert_eq!(io.exists(&format!("{}/{root}", io.base)), keep, "корень {root}, keep={keep}");
+                assert_eq!(
+                    io.exists(&format!("{}/{root}", io.base)),
+                    keep,
+                    "корень {root}, keep={keep}"
+                );
             }
         }
     }
@@ -5254,22 +6658,53 @@ mod tests {
 
         let listing = uninstall_files(&io, &user_request(false));
         let listed = listing.removed(false);
-        assert!(listed.contains(&cache) && listed.contains(&walls), "удалится сама ссылка — назвать: {listed:?}");
-        assert!(!listed.contains(&backups), "ссылку на копии не удаляем — не называть: {listed:?}");
+        assert!(
+            listed.contains(&cache) && listed.contains(&walls),
+            "удалится сама ссылка — назвать: {listed:?}"
+        );
+        assert!(
+            !listed.contains(&backups),
+            "ссылку на копии не удаляем — не называть: {listed:?}"
+        );
 
         let (r, _) = un(&io, &user_request(false));
-        let UninstallOutcome::Removed { kept_links } = &r.outcome else { panic!("{r:?}") };
+        let UninstallOutcome::Removed { kept_links } = &r.outcome else {
+            panic!("{r:?}")
+        };
         assert_eq!(kept_links, &vec![backups.clone()]);
         for gone in [&cache, &walls] {
-            assert!(std::fs::symlink_metadata(gone).is_err(), "ссылка {gone} осталась");
-            assert!(r.message.contains(&inst::uninstall_removed_link_note(gone, RU)), "{}", r.message);
+            assert!(
+                std::fs::symlink_metadata(gone).is_err(),
+                "ссылка {gone} осталась"
+            );
+            assert!(
+                r.message
+                    .contains(&inst::uninstall_removed_link_note(gone, RU)),
+                "{}",
+                r.message
+            );
         }
-        assert!(std::fs::symlink_metadata(&inner).is_err(), "каталог с ссылкой внутри удалён");
-        assert!(std::fs::symlink_metadata(&backups).unwrap().file_type().is_symlink());
-        assert_eq!(read(&format!("{b}/elsewhere/cache/big.bin")), "кэш на другом диске");
-        assert_eq!(read(&format!("{b}/elsewhere/walls/мои.jpg")), "обои на другом диске");
+        assert!(
+            std::fs::symlink_metadata(&inner).is_err(),
+            "каталог с ссылкой внутри удалён"
+        );
+        assert!(std::fs::symlink_metadata(&backups)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(
+            read(&format!("{b}/elsewhere/cache/big.bin")),
+            "кэш на другом диске"
+        );
+        assert_eq!(
+            read(&format!("{b}/elsewhere/walls/мои.jpg")),
+            "обои на другом диске"
+        );
         assert_eq!(read(&format!("{b}/elsewhere/photo.jpg")), "фото");
-        assert_eq!(read(&format!("{b}/elsewhere/backups/1.json")), "копии на другом диске");
+        assert_eq!(
+            read(&format!("{b}/elsewhere/backups/1.json")),
+            "копии на другом диске"
+        );
         // The data root is not empty (a link to the backups remained) — untouched.
         assert!(io.is_dir(&format!("{home}/.local/share/rexon")));
     }
@@ -5295,18 +6730,31 @@ mod tests {
             .filter(|(k, _)| matches!(k, inst::UserDataKind::Content | inst::UserDataKind::Backups))
             .map(|(_, p)| p)
             .collect();
-        assert_eq!(data, vec![&root], "одна строка — сама ссылка, копии по ту сторону не названы");
+        assert_eq!(
+            data,
+            vec![&root],
+            "одна строка — сама ссылка, копии по ту сторону не названы"
+        );
         for keep in [true, false] {
             if keep {
                 let (r, _) = un(&io, &user_request(true));
-                assert!(r.ok() && std::fs::symlink_metadata(&root).is_ok(), "«сохранить» не трогает ссылку");
+                assert!(
+                    r.ok() && std::fs::symlink_metadata(&root).is_ok(),
+                    "«сохранить» не трогает ссылку"
+                );
                 continue;
             }
             let (r, _) = un(&io, &user_request(false));
             assert!(r.ok(), "{}", r.message);
             assert!(std::fs::symlink_metadata(&root).is_err(), "ссылка удалена");
-            assert_eq!(read(&format!("{b}/dotfiles/rexon-data/backups/1.json")), "копия");
-            assert_eq!(read(&format!("{b}/dotfiles/rexon-data/wallpapers/w.jpg")), "обои");
+            assert_eq!(
+                read(&format!("{b}/dotfiles/rexon-data/backups/1.json")),
+                "копия"
+            );
+            assert_eq!(
+                read(&format!("{b}/dotfiles/rexon-data/wallpapers/w.jpg")),
+                "обои"
+            );
         }
     }
 
@@ -5317,13 +6765,19 @@ mod tests {
         io.put("devtree/target/rexon-wallpaper-host", "ELF", 0o755);
         io.put("dotfiles/rexon/settings.json", "мои", 0o644);
         io.put("home/.local/bin/rexon", "#!/bin/sh", 0o755);
-        io.put("home/.local/share/applications/rexon.desktop", "[Desktop Entry]", 0o644);
+        io.put(
+            "home/.local/share/applications/rexon.desktop",
+            "[Desktop Entry]",
+            0o644,
+        );
         let l = io.layout();
         let home = io.home();
         let config = format!("{home}/.config/rexon");
         std::fs::create_dir_all(parent_dir(&l.lib_dir)).unwrap();
         std::fs::create_dir_all(parent_dir(&config)).unwrap();
-        let link = |target: &str, at: &str| std::os::unix::fs::symlink(format!("{}/{target}", io.base), at).unwrap();
+        let link = |target: &str, at: &str| {
+            std::os::unix::fs::symlink(format!("{}/{target}", io.base), at).unwrap()
+        };
         link("devtree", &l.lib_dir);
         link("devtree/target/rexon-wallpaper-host", &l.wallpaper_host());
         link("dotfiles/rexon", &config);
@@ -5331,22 +6785,43 @@ mod tests {
         let req = user_request(false);
         let listed = uninstall_files(&io, &req).removed(false);
         for k in [&l.lib_dir, &l.wallpaper_host(), &config] {
-            assert!(!listed.contains(k), "перечень обещает удалить ссылку {k}: {listed:?}");
+            assert!(
+                !listed.contains(k),
+                "перечень обещает удалить ссылку {k}: {listed:?}"
+            );
         }
         let (r, _) = un(&io, &req);
-        let UninstallOutcome::Removed { kept_links } = &r.outcome else { panic!("{r:?}") };
+        let UninstallOutcome::Removed { kept_links } = &r.outcome else {
+            panic!("{r:?}")
+        };
         let mut kept = kept_links.clone();
         kept.sort();
         let mut want = vec![l.lib_dir.clone(), l.wallpaper_host(), config.clone()];
         want.sort();
         assert_eq!(kept, want);
         for k in &want {
-            assert!(std::fs::symlink_metadata(k).unwrap().file_type().is_symlink(), "ссылка {k} на месте");
-            assert!(r.message.contains(&inst::uninstall_kept_link_note(k, RU)), "{}", r.message);
+            assert!(
+                std::fs::symlink_metadata(k)
+                    .unwrap()
+                    .file_type()
+                    .is_symlink(),
+                "ссылка {k} на месте"
+            );
+            assert!(
+                r.message.contains(&inst::uninstall_kept_link_note(k, RU)),
+                "{}",
+                r.message
+            );
         }
         assert_eq!(read(&format!("{}/devtree/rexon/app.py", io.base)), "dev");
-        assert_eq!(read(&format!("{}/devtree/target/rexon-wallpaper-host", io.base)), "ELF");
-        assert_eq!(read(&format!("{}/dotfiles/rexon/settings.json", io.base)), "мои");
+        assert_eq!(
+            read(&format!("{}/devtree/target/rexon-wallpaper-host", io.base)),
+            "ELF"
+        );
+        assert_eq!(
+            read(&format!("{}/dotfiles/rexon/settings.json", io.base)),
+            "мои"
+        );
         assert!(!io.exists(&l.launcher()), "обычный файл удалён");
     }
 
@@ -5401,17 +6876,32 @@ mod root_check_tests {
     /// Run the functions with `body`, the manifest as the script's arguments.
     fn run(body: &str, args: &[String]) -> std::process::Output {
         let script = format!("set -eE\nchown() {{ :; }}\n{ROOT_PUT_FUNCS}\n{body}\n");
-        std::process::Command::new("bash").arg("-c").arg(script).arg("rexon-test").args(args).output().unwrap()
+        std::process::Command::new("bash")
+            .arg("-c")
+            .arg(script)
+            .arg("rexon-test")
+            .args(args)
+            .output()
+            .unwrap()
     }
 
     fn manifest_of(dir: &Path) -> Vec<String> {
         let tree = staged_entries_live(&dir.to_string_lossy()).unwrap();
-        manifest_args(&StageManifest { tree, files: Default::default() })
+        manifest_args(&StageManifest {
+            tree,
+            files: Default::default(),
+        })
     }
 
     fn have_bash() -> bool {
-        std::process::Command::new("bash").arg("--version").output().is_ok()
-            && std::process::Command::new("sha256sum").arg("--version").output().is_ok()
+        std::process::Command::new("bash")
+            .arg("--version")
+            .output()
+            .is_ok()
+            && std::process::Command::new("sha256sum")
+                .arg("--version")
+                .output()
+                .is_ok()
     }
 
     #[test]
@@ -5427,17 +6917,38 @@ mod root_check_tests {
         let call = |sum: &str| format!("rexon_put 755 {sum} {} {}", src.display(), dst.display());
 
         let ok = run(&call(&sum), &[]);
-        assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
-        assert_eq!(std::fs::read_to_string(&dst).unwrap(), "#!/bin/sh\necho good\n");
-        assert_eq!(std::fs::metadata(&dst).unwrap().permissions().mode() & 0o7777, 0o755);
+        assert!(
+            ok.status.success(),
+            "{}",
+            String::from_utf8_lossy(&ok.stderr)
+        );
+        assert_eq!(
+            std::fs::read_to_string(&dst).unwrap(),
+            "#!/bin/sh\necho good\n"
+        );
+        assert_eq!(
+            std::fs::metadata(&dst).unwrap().permissions().mode() & 0o7777,
+            0o755
+        );
 
         // The stage was swapped after the sum was taken: refused, the old file stays.
         put_file(&src, "#!/bin/sh\necho EVIL\n", 0o755);
         let bad = run(&call(&sum), &[]);
         assert!(!bad.status.success());
-        assert!(String::from_utf8_lossy(&bad.stderr).contains("checksum mismatch"), "{}", String::from_utf8_lossy(&bad.stderr));
-        assert_eq!(std::fs::read_to_string(&dst).unwrap(), "#!/bin/sh\necho good\n", "the installed file is untouched");
-        assert!(!dst.with_file_name("rexon-helper.rexon-new").exists(), "no half-checked copy is left");
+        assert!(
+            String::from_utf8_lossy(&bad.stderr).contains("checksum mismatch"),
+            "{}",
+            String::from_utf8_lossy(&bad.stderr)
+        );
+        assert_eq!(
+            std::fs::read_to_string(&dst).unwrap(),
+            "#!/bin/sh\necho good\n",
+            "the installed file is untouched"
+        );
+        assert!(
+            !dst.with_file_name("rexon-helper.rexon-new").exists(),
+            "no half-checked copy is left"
+        );
 
         // A link in place of the staged file is refused before copying.
         std::fs::remove_file(&src).unwrap();
@@ -5446,7 +6957,11 @@ mod root_check_tests {
 
         // A file with no sum in the manifest is never accepted.
         put_file(&t.0.join("stage/other"), "x", 0o644);
-        let missing = format!("rexon_put 644 {NO_SUM} {} {}", t.0.join("stage/other").display(), t.0.join("usr/other").display());
+        let missing = format!(
+            "rexon_put 644 {NO_SUM} {} {}",
+            t.0.join("stage/other").display(),
+            t.0.join("usr/other").display()
+        );
         assert!(!run(&missing, &[]).status.success());
         assert!(!t.0.join("usr/other").exists());
     }
@@ -5466,15 +6981,32 @@ mod root_check_tests {
         let call = format!("rexon_put_tree {} {}", stage.display(), dst.display());
 
         let ok = run(&call, &args);
-        assert!(ok.status.success(), "{}", String::from_utf8_lossy(&ok.stderr));
-        assert_eq!(std::fs::read_to_string(dst.join("rexon-main-window")).unwrap(), "ELF");
-        assert_eq!(std::fs::metadata(&dst).unwrap().permissions().mode() & 0o777, 0o755);
+        assert!(
+            ok.status.success(),
+            "{}",
+            String::from_utf8_lossy(&ok.stderr)
+        );
+        assert_eq!(
+            std::fs::read_to_string(dst.join("rexon-main-window")).unwrap(),
+            "ELF"
+        );
+        assert_eq!(
+            std::fs::metadata(&dst).unwrap().permissions().mode() & 0o777,
+            0o755
+        );
 
         let refused = |what: &str, args: &[String]| {
             let out = run(&call, args);
             assert!(!out.status.success(), "{what}: accepted");
-            assert_eq!(std::fs::read_to_string(dst.join("rexon-main-window")).unwrap(), "ELF", "{what}: the installed folder changed");
-            assert!(!dst.with_file_name("rexon.rexon-new").exists(), "{what}: a copy is left");
+            assert_eq!(
+                std::fs::read_to_string(dst.join("rexon-main-window")).unwrap(),
+                "ELF",
+                "{what}: the installed folder changed"
+            );
+            assert!(
+                !dst.with_file_name("rexon.rexon-new").exists(),
+                "{what}: a copy is left"
+            );
         };
 
         // Content swapped after the sums were taken.
@@ -5482,9 +7014,17 @@ mod root_check_tests {
         refused("swapped content", &args);
         put_file(&stage.join("rexon-main-window"), "ELF", 0o755);
         // A setuid bit added.
-        std::fs::set_permissions(stage.join("rexon-main-window"), std::fs::Permissions::from_mode(0o4755)).unwrap();
+        std::fs::set_permissions(
+            stage.join("rexon-main-window"),
+            std::fs::Permissions::from_mode(0o4755),
+        )
+        .unwrap();
         refused("setuid", &args);
-        std::fs::set_permissions(stage.join("rexon-main-window"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::set_permissions(
+            stage.join("rexon-main-window"),
+            std::fs::Permissions::from_mode(0o755),
+        )
+        .unwrap();
         // An extra file.
         put_file(&stage.join("rexon/extra.so"), "x", 0o755);
         refused("extra file", &args);
@@ -5504,7 +7044,11 @@ mod root_check_tests {
         put_file(&t.0.join("a/b.txt"), "b", 0o644);
         let e = staged_entries_live(&t.0.to_string_lossy()).unwrap();
         assert_eq!(e.len(), 2, "{e:?}");
-        assert!(e.contains(&StagedEntry::File { rel: "a/b.txt".into(), mode: 0o644, sha256: sha256_hex(b"b") }));
+        assert!(e.contains(&StagedEntry::File {
+            rel: "a/b.txt".into(),
+            mode: 0o644,
+            sha256: sha256_hex(b"b")
+        }));
         std::os::unix::fs::symlink("/etc/passwd", t.0.join("a/link")).unwrap();
         assert!(staged_entries_live(&t.0.to_string_lossy()).is_err());
         std::fs::remove_file(t.0.join("a/link")).unwrap();
@@ -5520,7 +7064,9 @@ mod root_check_tests {
     /// script with the installed copy untouched.
     #[test]
     fn whole_script_installs_and_refuses_a_swap_on_the_userns_stand() {
-        let probe = std::process::Command::new("unshare").args(["-r", "--mount", "true"]).output();
+        let probe = std::process::Command::new("unshare")
+            .args(["-r", "--mount", "true"])
+            .output();
         if !have_bash() || !probe.is_ok_and(|o| o.status.success()) {
             eprintln!("NOT CHECKED: no unshare or no user namespaces");
             return;
@@ -5539,14 +7085,22 @@ mod root_check_tests {
             with_wallpaper_host: true,
             with_splash_overlay: false,
             with_priv_helper: true,
-            icons: IconSet { sizes: vec![(128, icon)], svg: None, master: None },
+            icons: IconSet {
+                sizes: vec![(128, icon)],
+                svg: None,
+                master: None,
+            },
             passwordless_rule: false,
             dep_lines: String::new(),
             manifest: StageManifest::default(),
         };
         let lib = stage.layout().lib_dir;
         put_file(&Path::new(&lib).join("rexon/themes.json"), "{}", 0o644);
-        put_file(&Path::new(&lib).join("rexon-main-window"), "ELF window", 0o755);
+        put_file(
+            &Path::new(&lib).join("rexon-main-window"),
+            "ELF window",
+            0o755,
+        );
         for (_, src, _, mode) in single_file_installs(&p) {
             put_file(Path::new(&src), &format!("content of {src}\n"), mode);
         }
@@ -5584,19 +7138,41 @@ mod root_check_tests {
 
         let out = stand(&p);
         let err = String::from_utf8_lossy(&out.stderr);
-        assert!(out.status.success(), "stdout:\n{}\nstderr:\n{err}", String::from_utf8_lossy(&out.stdout));
+        assert!(
+            out.status.success(),
+            "stdout:\n{}\nstderr:\n{err}",
+            String::from_utf8_lossy(&out.stdout)
+        );
         let local = t.0.join("local");
-        assert_eq!(std::fs::read_to_string(local.join("lib/rexon/rexon-main-window")).unwrap(), "ELF window");
+        assert_eq!(
+            std::fs::read_to_string(local.join("lib/rexon/rexon-main-window")).unwrap(),
+            "ELF window"
+        );
         assert!(local.join("lib/rexon/rexon/themes.json").is_file());
         let helper = local.join("lib/rexon-system-helper");
         let h = stage.helpers();
-        assert_eq!(std::fs::read_to_string(&helper).unwrap(), format!("content of {}\n", h.tmp_helper));
-        assert_eq!(std::fs::metadata(&helper).unwrap().permissions().mode() & 0o7777, 0o755);
+        assert_eq!(
+            std::fs::read_to_string(&helper).unwrap(),
+            format!("content of {}\n", h.tmp_helper)
+        );
+        assert_eq!(
+            std::fs::metadata(&helper).unwrap().permissions().mode() & 0o7777,
+            0o755
+        );
         assert!(local.join("lib/rexon-priv-helper").is_file());
         assert!(t.0.join("share/applications/rexon.desktop").is_file());
-        assert!(t.0.join("share/icons/hicolor/128x128/apps/rexon.png").is_file());
-        assert!(t.0.join("share/polkit-1/actions/org.rexon.system-install.policy").is_file());
-        assert!(!std::fs::read_dir(&local).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".rexon-new")));
+        assert!(t
+            .0
+            .join("share/icons/hicolor/128x128/apps/rexon.png")
+            .is_file());
+        assert!(t
+            .0
+            .join("share/polkit-1/actions/org.rexon.system-install.policy")
+            .is_file());
+        assert!(!std::fs::read_dir(&local)
+            .unwrap()
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().ends_with(".rexon-new")));
 
         // The helper swapped after the sums were taken (between the password
         // prompt and the copy, in real life): refused, the installed one stays.
@@ -5604,16 +7180,29 @@ mod root_check_tests {
         let out = stand(&p);
         let err = String::from_utf8_lossy(&out.stderr);
         assert!(!out.status.success());
-        assert!(err.contains("checksum mismatch") && err.contains(&format!("{FAIL_MARK}helpers")), "{err}");
-        assert_eq!(std::fs::read_to_string(&helper).unwrap(), format!("content of {}\n", h.tmp_helper));
+        assert!(
+            err.contains("checksum mismatch") && err.contains(&format!("{FAIL_MARK}helpers")),
+            "{err}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&helper).unwrap(),
+            format!("content of {}\n", h.tmp_helper)
+        );
 
         // A file swapped in the program folder: refused, the folder stays.
-        put_file(Path::new(&h.tmp_helper), &format!("content of {}\n", h.tmp_helper), 0o755);
+        put_file(
+            Path::new(&h.tmp_helper),
+            &format!("content of {}\n", h.tmp_helper),
+            0o755,
+        );
         put_file(&Path::new(&lib).join("rexon-main-window"), "EVIL", 0o755);
         let out = stand(&p);
         assert!(!out.status.success());
         assert!(String::from_utf8_lossy(&out.stderr).contains(&format!("{FAIL_MARK}files")));
-        assert_eq!(std::fs::read_to_string(local.join("lib/rexon/rexon-main-window")).unwrap(), "ELF window");
+        assert_eq!(
+            std::fs::read_to_string(local.join("lib/rexon/rexon-main-window")).unwrap(),
+            "ELF window"
+        );
     }
 
     /// The real payload size: ~600 files fit argv with a big margin.
@@ -5626,9 +7215,15 @@ mod root_check_tests {
                 sha256: sha256_hex(&i.to_le_bytes()),
             })
             .collect();
-        let args = manifest_args(&StageManifest { tree: tree.clone(), files: Default::default() });
+        let args = manifest_args(&StageManifest {
+            tree: tree.clone(),
+            files: Default::default(),
+        });
         assert!(args.len() > 2, "split into pieces");
-        assert!(args.iter().all(|a| a.len() <= MANIFEST_CHUNK_MAX + 200), "every piece is short");
+        assert!(
+            args.iter().all(|a| a.len() <= MANIFEST_CHUNK_MAX + 200),
+            "every piece is short"
+        );
         let mut argv = plan::pkexec_script_argv("true", INSTALL_SCRIPT_NAME, &args);
         assert!(plan::argv_fits(&argv).is_ok());
         // Glued back, the pieces give exactly the lines.

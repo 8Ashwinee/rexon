@@ -69,8 +69,8 @@ use crate::privilege::op::{PkgSource, PrivOp};
 
 /// Extensions of single wallpaper files — port of `_IMAGE_EXTS`.
 pub const IMAGE_EXTS: &[&str] = &[
-    ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".avif",
-    ".jxl", ".apng", ".svg",
+    ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".avif", ".jxl", ".apng",
+    ".svg",
 ];
 
 /// Magic signatures of common picture formats — port of `_IMAGE_MAGIC`.
@@ -79,9 +79,9 @@ pub const IMAGE_MAGIC: &[&[u8]] = &[
     b"\xff\xd8\xff",      // JPEG
     b"GIF87a",
     b"GIF89a",
-    b"BM",       // BMP
-    b"II*\x00",  // TIFF LE
-    b"MM\x00*",  // TIFF BE
+    b"BM",      // BMP
+    b"II*\x00", // TIFF LE
+    b"MM\x00*", // TIFF BE
 ];
 
 /// KDE color scheme extensions: a scheme is ONE file, and the Store serves it
@@ -90,8 +90,7 @@ pub const COLOR_SCHEME_EXTS: &[&str] = &[".colors"];
 
 /// Font file extensions: a font is also self-contained in one file.
 pub const FONT_EXTS: &[&str] = &[
-    ".ttf", ".otf", ".ttc", ".otc", ".pfb", ".pfa", ".pcf", ".bdf", ".woff",
-    ".woff2",
+    ".ttf", ".otf", ".ttc", ".otc", ".pfb", ".pfa", ".pcf", ".bdf", ".woff", ".woff2",
 ];
 
 /// Kvantum theme extensions: `.kvconfig` describes the whole theme.
@@ -195,7 +194,10 @@ pub fn kind_to_rexon_type(apply_kind: &str) -> &'static str {
         "plymouth" => "theme-plymouth",
         // Desktop sections (KWin scripts and effects, the window switcher from
         // the store): the type is the same as the section's in the matrix, no second list.
-        k if crate::categories::DE_SECTIONS.iter().any(|(_, key)| *key == k) => {
+        k if crate::categories::DE_SECTIONS
+            .iter()
+            .any(|(_, key)| *key == k) =>
+        {
             crate::categories::category_kind(k).unwrap_or("plugin")
         }
         _ => "plugin",
@@ -239,7 +241,9 @@ pub fn kind_has_active_state(apply_kind: &str) -> bool {
 /// Extensions and Conky are not included: they have a list of enabled items
 /// rather than one name.
 fn de_section_has_active_theme(apply_kind: &str) -> bool {
-    crate::categories::DE_SECTIONS.iter().any(|(_, key)| *key == apply_kind)
+    crate::categories::DE_SECTIONS
+        .iter()
+        .any(|(_, key)| *key == apply_kind)
         && crate::categories::category_kind(apply_kind)
             .and_then(crate::de_apply::mode)
             .is_some_and(|m| matches!(m, crate::de_apply::Mode::Theme(_)))
@@ -357,8 +361,15 @@ pub fn detect_actual_kde_type(fs: &FsSnapshot, content_root: &str) -> Option<Str
 
     // Bundle: ≥2 KDE components as top-level FOLDERS.
     const BUNDLE_MARKERS: &[&str] = &[
-        "aurorae", "color-schemes", "kvantum", "Kvantum", "plasma", "icons",
-        "wallpaper", "wallpapers", "sddm",
+        "aurorae",
+        "color-schemes",
+        "kvantum",
+        "Kvantum",
+        "plasma",
+        "icons",
+        "wallpaper",
+        "wallpapers",
+        "sddm",
     ];
     let subdir_marker_hits = files
         .iter()
@@ -375,7 +386,10 @@ pub fn detect_actual_kde_type(fs: &FsSnapshot, content_root: &str) -> Option<Str
 
     // Aurorae — the characteristic window SVGs in the root.
     const AURORAE_MARKERS: &[&str] = &[
-        "decoration.svg", "decoration.svgz", "close.svg", "minimize.svg",
+        "decoration.svg",
+        "decoration.svgz",
+        "close.svg",
+        "minimize.svg",
         "maximize.svg",
     ];
     if files.iter().any(|f| AURORAE_MARKERS.contains(&f.as_str())) {
@@ -390,7 +404,12 @@ pub fn detect_actual_kde_type(fs: &FsSnapshot, content_root: &str) -> Option<Str
     // Icon theme — index.theme + a typical icon subfolder.
     if files.iter().any(|f| f == "index.theme") {
         const ICON_SUBDIRS: &[&str] = &[
-            "apps", "places", "mimetypes", "actions", "categories", "devices",
+            "apps",
+            "places",
+            "mimetypes",
+            "actions",
+            "categories",
+            "devices",
             "status",
         ];
         if files
@@ -474,8 +493,10 @@ pub fn find_content_root(fs: &FsSnapshot, extract_dir: &str) -> String {
 
 /// Kinds for which installation looks for theme roots ([`find_theme_roots`]).
 pub fn kind_uses_theme_roots(apply_kind: &str) -> bool {
-    matches!(apply_kind, "sounds" | "icons" | "cursor" | "gtk" | "aurorae")
-        || de_theme_marker(apply_kind).is_some()
+    matches!(
+        apply_kind,
+        "sounds" | "icons" | "cursor" | "gtk" | "aurorae"
+    ) || de_theme_marker(apply_kind).is_some()
 }
 
 /// How the theme root of a desktop section is recognized.
@@ -504,7 +525,10 @@ const LXQT_THEME_FILE: &str = "lxqt-panel.qss";
 /// Chr*/xfwm4`; `Marble-shell`; `QTStep`) landed as a single `extracted` folder
 /// or as the wrapper, and neither Rexon nor the desktop itself saw the themes in it.
 pub fn de_theme_marker(apply_kind: &str) -> Option<DeThemeMarker> {
-    if !crate::categories::DE_SECTIONS.iter().any(|(_, key)| *key == apply_kind) {
+    if !crate::categories::DE_SECTIONS
+        .iter()
+        .any(|(_, key)| *key == apply_kind)
+    {
         return None;
     }
     let kind = crate::categories::category_kind(apply_kind)?;
@@ -518,7 +542,12 @@ pub fn de_theme_marker(apply_kind: &str) -> Option<DeThemeMarker> {
 
 /// Directories by which a GTK theme is recognized (they sit right in its root).
 const GTK_THEME_MARKERS: &[&str] = &[
-    "gtk-2.0", "gtk-3.0", "gtk-4.0", "gnome-shell", "xfwm4", "metacity-1",
+    "gtk-2.0",
+    "gtk-3.0",
+    "gtk-4.0",
+    "gnome-shell",
+    "xfwm4",
+    "metacity-1",
     "cinnamon",
 ];
 
@@ -619,7 +648,9 @@ fn file_taken(fs: &FsSnapshot, replaceable: Option<&[String]>, src: &str, dest: 
         return false;
     }
     let same = !fs.is_dir(dest)
-        && fs.read_text(src).is_some_and(|t| !t.is_empty() && fs.read_text(dest) == Some(t));
+        && fs
+            .read_text(src)
+            .is_some_and(|t| !t.is_empty() && fs.read_text(dest) == Some(t));
     !same
 }
 
@@ -685,7 +716,9 @@ fn plan_theme_roots(
     replaceable: Option<&[String]>,
     reclassified: Option<String>,
 ) -> InstallOutcome {
-    let mut steps = vec![ExtStep::MakeDirs { path: dest_base.to_string() }];
+    let mut steps = vec![ExtStep::MakeDirs {
+        path: dest_base.to_string(),
+    }];
     let mut names: Vec<String> = Vec::new();
     let mut paths: Vec<String> = Vec::new();
     let mut notes: Vec<String> = Vec::new();
@@ -708,7 +741,9 @@ fn plan_theme_roots(
         let dest = join(dest_base, &name);
         // A window frame (shell) named like an already installed GTK theme: goes
         // as a subfolder inside it, as in Mint and Xubuntu (`Arc/xfwm4`).
-        if let Some(nest) = plan_nested_part(fs, root, &name, &dest, dest_base, apply_kind, replaceable) {
+        if let Some(nest) =
+            plan_nested_part(fs, root, &name, &dest, dest_base, apply_kind, replaceable)
+        {
             match nest {
                 Ok((part_steps, part)) => {
                     steps.extend(part_steps);
@@ -727,9 +762,16 @@ fn plan_theme_roots(
                     continue;
                 }
             }
-            steps.push(ExtStep::RemoveTree { path: dest.clone(), safe: false, ignore_errors: true });
+            steps.push(ExtStep::RemoveTree {
+                path: dest.clone(),
+                safe: false,
+                ignore_errors: true,
+            });
         }
-        steps.push(ExtStep::CopyTree { src: root.clone(), dest: dest.clone() });
+        steps.push(ExtStep::CopyTree {
+            src: root.clone(),
+            dest: dest.clone(),
+        });
         if apply_kind == "icons" || apply_kind == "cursor" {
             steps.push(ExtStep::Run {
                 argv: vec![
@@ -799,7 +841,9 @@ fn plan_nested_part(
     apply_kind: &str,
     replaceable: Option<&[String]>,
 ) -> Option<Result<(Vec<ExtStep>, String), SkipReason>> {
-    let Some(DeThemeMarker::Subdir(sub)) = de_theme_marker(apply_kind) else { return None };
+    let Some(DeThemeMarker::Subdir(sub)) = de_theme_marker(apply_kind) else {
+        return None;
+    };
     let own = |p: &str| replaceable.is_some_and(|own| own.iter().any(|o| rstrip_slashes(o) == p));
     if own(dest) {
         return None; // our own separate folder — reinstalled whole
@@ -814,9 +858,16 @@ fn plan_nested_part(
         if replaceable.is_some() && !own(&part) {
             return Some(Err(SkipReason::TakenByOther));
         }
-        steps.push(ExtStep::RemoveTree { path: part.clone(), safe: false, ignore_errors: true });
+        steps.push(ExtStep::RemoveTree {
+            path: part.clone(),
+            safe: false,
+            ignore_errors: true,
+        });
     }
-    steps.push(ExtStep::CopyTree { src: join(root, sub), dest: part.clone() });
+    steps.push(ExtStep::CopyTree {
+        src: join(root, sub),
+        dest: part.clone(),
+    });
     Some(Ok((steps, part)))
 }
 
@@ -834,7 +885,11 @@ pub fn theme_id_from(fs: &FsSnapshot, content_root: &str) -> String {
                     let val = line.split_once('=').map(|(_, v)| v).unwrap_or("").trim();
                     // A name from foreign metadata — only as a single directory name:
                     // "../.." would lead the installation out of the kind's directory.
-                    return if is_single_path_component(val) { val.to_string() } else { theme_id };
+                    return if is_single_path_component(val) {
+                        val.to_string()
+                    } else {
+                        theme_id
+                    };
                 }
             }
         }
@@ -1018,8 +1073,16 @@ impl InstallOutcome {
 /// switcher — a KPackage with `metadata.json`) are exact too: only the category
 /// knows their place — they are checked by [`keeps_category`], not by this list.
 const NO_RECLASSIFY: &[&str] = &[
-    "colors", "none", "wallpapers", "wallpaper_plugins", "fonts", "sounds",
-    "plasmoids", "lockwallpaper", "splash", "lockscreen",
+    "colors",
+    "none",
+    "wallpapers",
+    "wallpaper_plugins",
+    "fonts",
+    "sounds",
+    "plasmoids",
+    "lockwallpaper",
+    "splash",
+    "lockscreen",
 ];
 
 /// Whether a kind is installed as a KPackage — the matrix decides (`Payload::KPackage`):
@@ -1070,7 +1133,10 @@ fn kpackage_refusal(fs: &FsSnapshot, apply_kind: &str, content_root: &str) -> Op
 /// (it skips service names starting with a dot) — so we also look one level
 /// up. Traversal depth is limited: sources sit at the very top of the archive.
 fn has_build_sources(fs: &FsSnapshot, content_root: &str) -> bool {
-    let parent = rstrip_slashes(content_root).rsplit_once('/').map(|(d, _)| d).unwrap_or("");
+    let parent = rstrip_slashes(content_root)
+        .rsplit_once('/')
+        .map(|(d, _)| d)
+        .unwrap_or("");
     let pacman = fs.is_file(&join(content_root, ".PKGINFO"))
         || (!parent.is_empty() && fs.is_file(&join(parent, ".PKGINFO")));
     if pacman {
@@ -1106,9 +1172,11 @@ fn author_page_hint() -> String {
 pub fn not_a_package_message() -> String {
     format!(
         "{} {}",
-        tr("This isn't a ready-to-use package: the author published source code (or a \
+        tr(
+            "This isn't a ready-to-use package: the author published source code (or a \
             package built for one particular system), and it has to be built first. \
-            Rexon can't install it as is."),
+            Rexon can't install it as is."
+        ),
         author_page_hint()
     )
 }
@@ -1118,8 +1186,10 @@ pub fn not_a_package_message() -> String {
 pub fn no_package_inside_message() -> String {
     format!(
         "{} {}",
-        tr("There's no ready-to-install package of this kind in this download, so Rexon \
-            can't tell what to install from it."),
+        tr(
+            "There's no ready-to-install package of this kind in this download, so Rexon \
+            can't tell what to install from it."
+        ),
         author_page_hint()
     )
 }
@@ -1127,7 +1197,9 @@ pub fn no_package_inside_message() -> String {
 /// Whether reclassification by content is forbidden for the kind.
 fn keeps_category(apply_kind: &str) -> bool {
     NO_RECLASSIFY.contains(&apply_kind)
-        || crate::categories::DE_SECTIONS.iter().any(|(_, key)| *key == apply_kind)
+        || crate::categories::DE_SECTIONS
+            .iter()
+            .any(|(_, key)| *key == apply_kind)
 }
 
 /// Port of the "archive" branch of `ThemeInstaller.install` (after unpacking): choosing
@@ -1233,7 +1305,9 @@ fn plan_install_inner(
 ) -> InstallOutcome {
     // Name of root `dir`: the unpack directory has no name of its own.
     let name_of = |dir: &str, own: String| match origin {
-        Some(o) if rstrip_slashes(dir) == rstrip_slashes(o.extract_dir) => o.fallback_name.to_string(),
+        Some(o) if rstrip_slashes(dir) == rstrip_slashes(o.extract_dir) => {
+            o.fallback_name.to_string()
+        }
         _ => own,
     };
     let actual = detect_actual_kde_type(fs, content_root);
@@ -1260,7 +1334,9 @@ fn plan_install_inner(
         return InstallOutcome::err(refusal);
     }
 
-    let mut steps = vec![ExtStep::MakeDirs { path: dest_base.clone() }];
+    let mut steps = vec![ExtStep::MakeDirs {
+        path: dest_base.clone(),
+    }];
 
     // color-scheme: copy .colors files — from ANY depth of the archive (the same
     // nesting defect as with theme roots: a scheme in `Pack/colors/X.colors`
@@ -1284,7 +1360,10 @@ fn plan_install_inner(
                     notes.push(skipped_note(stem, SkipReason::TakenByOther));
                     continue;
                 }
-                steps.push(ExtStep::CopyFile { src, dest: dst.clone() });
+                steps.push(ExtStep::CopyFile {
+                    src,
+                    dest: dst.clone(),
+                });
                 names.push(stem.to_string());
                 paths.push(dst);
             }
@@ -1333,14 +1412,29 @@ fn plan_install_inner(
         if !roots.is_empty() && (!single_top || replaceable.is_some()) {
             let pairs: Vec<(String, String)> = if single_top {
                 // A theme in the root itself: the old name (metadata or folder).
-                vec![(content_root.to_string(), name_of(content_root, theme_id_from(fs, content_root)))]
+                vec![(
+                    content_root.to_string(),
+                    name_of(content_root, theme_id_from(fs, content_root)),
+                )]
             } else {
                 roots
                     .iter()
-                    .map(|r| (r.clone(), name_of(r, basename(rstrip_slashes(r)).to_string())))
+                    .map(|r| {
+                        (
+                            r.clone(),
+                            name_of(r, basename(rstrip_slashes(r)).to_string()),
+                        )
+                    })
                     .collect()
             };
-            return plan_theme_roots(fs, &pairs, &dest_base, &apply_kind, replaceable, reclassified);
+            return plan_theme_roots(
+                fs,
+                &pairs,
+                &dest_base,
+                &apply_kind,
+                replaceable,
+                reclassified,
+            );
         }
         // No roots found (icons without index.theme and the like) — the old path.
     }
@@ -1352,7 +1446,9 @@ fn plan_install_inner(
         let search_from = origin.map(|o| o.extract_dir).unwrap_or(content_root);
         let parts = conky_pack_parts(fs, search_from);
         if !parts.is_empty() {
-            let pack = origin.map(|o| o.fallback_name).unwrap_or_else(|| basename(rstrip_slashes(content_root)));
+            let pack = origin
+                .map(|o| o.fallback_name)
+                .unwrap_or_else(|| basename(rstrip_slashes(content_root)));
             return plan_conky_pack(home, fs, search_from, &parts, &dest_base, pack, replaceable);
         }
     }
@@ -1381,7 +1477,11 @@ fn plan_install_inner(
         if !own(&dest) {
             return InstallOutcome::err(skipped_note(&theme_id, SkipReason::TakenByOther));
         }
-        steps.push(ExtStep::RemoveTree { path: dest.clone(), safe: false, ignore_errors: true });
+        steps.push(ExtStep::RemoveTree {
+            path: dest.clone(),
+            safe: false,
+            ignore_errors: true,
+        });
     }
     steps.push(ExtStep::CopyTree {
         src: content_root.to_string(),
@@ -1396,7 +1496,10 @@ fn plan_install_inner(
     // removes exactly these files (the folder is recorded in the log next to the widget).
     if apply_kind == "conky" {
         let fonts = conky_archive_fonts(fs, content_root);
-        let font_dir = format!("{}/.local/share/fonts/rexon-conky-{theme_id}", home.to_string_lossy());
+        let font_dir = format!(
+            "{}/.local/share/fonts/rexon-conky-{theme_id}",
+            home.to_string_lossy()
+        );
         // A fonts folder with the same name from another purchase (or the person) is not
         // removed and not added to: the widget is installed without fonts, with
         // a note, and the foreign folder does not get into this purchase's log.
@@ -1405,16 +1508,25 @@ fn plan_install_inner(
             notes.push(skipped_note(basename(&font_dir), SkipReason::TakenByOther));
         } else if !fonts.is_empty() {
             if fs.is_dir(&font_dir) {
-                steps.push(ExtStep::RemoveTree { path: font_dir.clone(), safe: false, ignore_errors: true });
+                steps.push(ExtStep::RemoveTree {
+                    path: font_dir.clone(),
+                    safe: false,
+                    ignore_errors: true,
+                });
             }
-            steps.push(ExtStep::MakeDirs { path: font_dir.clone() });
+            steps.push(ExtStep::MakeDirs {
+                path: font_dir.clone(),
+            });
             let mut taken: Vec<String> = Vec::new();
             for src in fonts {
                 let name = basename(&src).to_string();
                 if taken.contains(&name) {
                     continue;
                 }
-                steps.push(ExtStep::CopyFile { src, dest: join(&font_dir, &name) });
+                steps.push(ExtStep::CopyFile {
+                    src,
+                    dest: join(&font_dir, &name),
+                });
                 taken.push(name);
             }
             steps.push(ExtStep::Run {
@@ -1478,7 +1590,17 @@ pub struct ConkyPackPart {
 /// A document, not a widget: `README`, `LICENSE`, `*.txt`…
 fn is_pack_document(name: &str) -> bool {
     let l = name.to_ascii_lowercase();
-    ["readme", "license", "licence", "copying", "changelog", "credits", "source"].iter().any(|p| l.starts_with(p))
+    [
+        "readme",
+        "license",
+        "licence",
+        "copying",
+        "changelog",
+        "credits",
+        "source",
+    ]
+    .iter()
+    .any(|p| l.starts_with(p))
         || l.ends_with(".txt")
         || l.ends_with(".nfo")
 }
@@ -1519,13 +1641,21 @@ pub fn conky_pack_parts(fs: &FsSnapshot, root: &str) -> Vec<ConkyPackPart> {
                     if only_fonts {
                         continue;
                     }
-                    out.push(ConkyPackPart { src, name: name.clone(), loose_file: false });
+                    out.push(ConkyPackPart {
+                        src,
+                        name: name.clone(),
+                        loose_file: false,
+                    });
                 } else if fs.is_file(&src)
                     && !crate::conky_scan::skipped_name(name)
                     && !crate::constants::is_supported_font(name)
                     && !is_pack_document(name)
                 {
-                    out.push(ConkyPackPart { src, name: name.clone(), loose_file: true });
+                    out.push(ConkyPackPart {
+                        src,
+                        name: name.clone(),
+                        loose_file: true,
+                    });
                 }
             }
         }
@@ -1547,7 +1677,9 @@ fn plan_conky_pack(
     pack: &str,
     replaceable: Option<&[String]>,
 ) -> InstallOutcome {
-    let mut steps = vec![ExtStep::MakeDirs { path: dest_base.to_string() }];
+    let mut steps = vec![ExtStep::MakeDirs {
+        path: dest_base.to_string(),
+    }];
     let mut names: Vec<String> = Vec::new();
     let mut paths: Vec<String> = Vec::new();
     let mut notes: Vec<String> = Vec::new();
@@ -1567,13 +1699,23 @@ fn plan_conky_pack(
                 notes.push(skipped_note(&part.name, SkipReason::TakenByOther));
                 continue;
             }
-            steps.push(ExtStep::RemoveTree { path: dest.clone(), safe: false, ignore_errors: true });
+            steps.push(ExtStep::RemoveTree {
+                path: dest.clone(),
+                safe: false,
+                ignore_errors: true,
+            });
         }
         if part.loose_file {
             steps.push(ExtStep::MakeDirs { path: dest.clone() });
-            steps.push(ExtStep::CopyFile { src: part.src.clone(), dest: join(&dest, &part.name) });
+            steps.push(ExtStep::CopyFile {
+                src: part.src.clone(),
+                dest: join(&dest, &part.name),
+            });
         } else {
-            steps.push(ExtStep::CopyTree { src: part.src.clone(), dest: dest.clone() });
+            steps.push(ExtStep::CopyTree {
+                src: part.src.clone(),
+                dest: dest.clone(),
+            });
         }
         names.push(part.name.clone());
         paths.push(dest);
@@ -1583,10 +1725,18 @@ fn plan_conky_pack(
     }
     let fonts = conky_archive_fonts(fs, root);
     let pack = pack.strip_suffix(".cmtp").unwrap_or(pack);
-    let pack = if is_single_path_component(pack) { pack } else { names[0].as_str() };
-    let font_dir = format!("{}/.local/share/fonts/rexon-conky-{pack}", home.to_string_lossy());
+    let pack = if is_single_path_component(pack) {
+        pack
+    } else {
+        names[0].as_str()
+    };
+    let font_dir = format!(
+        "{}/.local/share/fonts/rexon-conky-{pack}",
+        home.to_string_lossy()
+    );
     let font_dir_present = fs.is_dir(&font_dir) || fs.is_file(&font_dir);
-    let font_dir_own = replaceable.is_none_or(|own| own.iter().any(|p| rstrip_slashes(p) == font_dir));
+    let font_dir_own =
+        replaceable.is_none_or(|own| own.iter().any(|p| rstrip_slashes(p) == font_dir));
     if !fonts.is_empty() && font_dir_present && !font_dir_own {
         // Someone else's fonts folder with the same name (another purchase, the person) is not
         // added to and not written into this purchase's log — previously fonts
@@ -1594,16 +1744,25 @@ fn plan_conky_pack(
         notes.push(skipped_note(basename(&font_dir), SkipReason::TakenByOther));
     } else if !fonts.is_empty() {
         if fs.is_dir(&font_dir) {
-            steps.push(ExtStep::RemoveTree { path: font_dir.clone(), safe: false, ignore_errors: true });
+            steps.push(ExtStep::RemoveTree {
+                path: font_dir.clone(),
+                safe: false,
+                ignore_errors: true,
+            });
         }
-        steps.push(ExtStep::MakeDirs { path: font_dir.clone() });
+        steps.push(ExtStep::MakeDirs {
+            path: font_dir.clone(),
+        });
         let mut taken: Vec<String> = Vec::new();
         for src in fonts {
             let name = basename(&src).to_string();
             if taken.contains(&name) {
                 continue;
             }
-            steps.push(ExtStep::CopyFile { src, dest: join(&font_dir, &name) });
+            steps.push(ExtStep::CopyFile {
+                src,
+                dest: join(&font_dir, &name),
+            });
             taken.push(name);
         }
         steps.push(ExtStep::Run {
@@ -1662,7 +1821,11 @@ fn conky_archive_fonts(fs: &FsSnapshot, root: &str) -> Vec<String> {
 /// `archive_path` — the downloaded file: it is the copy source (explicit in the step,
 /// rather than "empty source = what was downloaded", as it was before the installers
 /// were merged).
-pub fn plan_single_file(item: &ThemeItem, cat: &ThemeCategory, archive_path: &str) -> InstallOutcome {
+pub fn plan_single_file(
+    item: &ThemeItem,
+    cat: &ThemeCategory,
+    archive_path: &str,
+) -> InstallOutcome {
     plan_single_file_with(item, cat, archive_path, &|_| false)
 }
 
@@ -1696,7 +1859,11 @@ pub fn plan_single_file_with(
     // The log gets what uninstalling will remove: for an own folder — the whole
     // folder, otherwise the file itself. Leave the file here with own_dir — and after
     // uninstalling an empty theme folder would be left dangling in the kind's directory.
-    let recorded = if rule.own_dir { dest_base.clone() } else { dest.clone() };
+    let recorded = if rule.own_dir {
+        dest_base.clone()
+    } else {
+        dest.clone()
+    };
     let name = if rule.name_is_stem { stem } else { fname };
     if taken(&recorded) {
         return InstallOutcome::err(skipped_note(&name, SkipReason::TakenByOther));
@@ -1704,7 +1871,10 @@ pub fn plan_single_file_with(
 
     let steps = vec![
         ExtStep::MakeDirs { path: dest_base },
-        ExtStep::CopyFile { src: archive_path.to_string(), dest },
+        ExtStep::CopyFile {
+            src: archive_path.to_string(),
+            dest,
+        },
     ];
     InstallOutcome {
         ok: true,
@@ -1753,7 +1923,11 @@ pub fn single_file_fname(item: &ThemeItem, cat: &ThemeCategory) -> String {
     if !rule.exts.contains(&file_ext(&fname).as_str()) {
         let id_part = if item.id.is_empty() { "kde" } else { &item.id };
         let fallback = format!("{}-{}", rule.fallback_stem, id_part);
-        let stem_src = if fname.is_empty() { fallback.clone() } else { fname };
+        let stem_src = if fname.is_empty() {
+            fallback.clone()
+        } else {
+            fname
+        };
         let stem = py_splitext(&stem_src).0;
         let stem = if stem.is_empty() { fallback } else { stem };
         fname = format!("{stem}{}", rule.exts[0]);
@@ -1789,9 +1963,11 @@ pub fn root_system_part_missing_message() -> String {
     // ⭐ 28.09.2026: the advice "reinstall into the system" and the promise "one password
     // per session" were removed — the system part ships in the package too, and the password lasts
     // minutes, not a session.
-    tr("Login screen (SDDM) and boot splash (Plymouth) themes are installed by Rexon's \
+    tr(
+        "Login screen (SDDM) and boot splash (Plymouth) themes are installed by Rexon's \
         system component, and it isn't installed. Nothing was changed.\nUpdate or \
-        reinstall Rexon — the system component comes with it.")
+        reinstall Rexon — the system component comes with it.",
+    )
 }
 
 /// The `_install_root` gates BEFORE unpacking. `Some(outcome)` — an early refusal with
@@ -1829,7 +2005,9 @@ pub fn root_preflight(env: &RootEnv, cat: &ThemeCategory) -> Option<InstallOutco
     // package." — a service word and advice that did not work on Debian and
     // Ubuntu. The text is shared with fork restore, Plymouth and SDDM.
     if !env.has_pkexec {
-        return Some(InstallOutcome::err(crate::system_plan::pkexec_missing_message()));
+        return Some(InstallOutcome::err(
+            crate::system_plan::pkexec_missing_message(),
+        ));
     }
     // ⭐ Fix of 15.09.2026: previously "The Rexon system helper is not installed
     // (<path>)…" — a service word and a file path in text meant for the buyer.
@@ -1895,9 +2073,16 @@ pub fn plan_root_install_with(
 
     let dest = join(&cat.install_dir, &theme_id);
     if taken(&dest) {
-        return Err(Box::new(InstallOutcome::err(skipped_note(&theme_id, SkipReason::TakenByOther))));
+        return Err(Box::new(InstallOutcome::err(skipped_note(
+            &theme_id,
+            SkipReason::TakenByOther,
+        ))));
     }
-    let family_arg = if env.family_is_debian { "debian" } else { "arch" };
+    let family_arg = if env.family_is_debian {
+        "debian"
+    } else {
+        "arch"
+    };
     let applied_note = if kind == "sddm" {
         tr("Takes effect the next time you log in (SDDM screen).")
     } else {
@@ -1971,14 +2156,24 @@ pub fn system_theme_apply_with(
         return (false, pre.message);
     }
     let kind = cat.apply_kind.as_str();
-    if !crate::ext_manager::is_safe_sys_name(theme) || !theme_dir_exists(&join(&cat.install_dir, theme)) {
+    if !crate::ext_manager::is_safe_sys_name(theme)
+        || !theme_dir_exists(&join(&cat.install_dir, theme))
+    {
         return (
             false,
-            trf("“%1” isn't installed in the system — install it first.", &[&theme]),
+            trf(
+                "“%1” isn't installed in the system — install it first.",
+                &[&theme],
+            ),
         );
     }
-    let family = if env.family_is_debian { "debian" } else { "arch" };
-    let argv = crate::de_apply::system_apply_argv(env.system_helper_path, lang_args, kind, theme, family);
+    let family = if env.family_is_debian {
+        "debian"
+    } else {
+        "arch"
+    };
+    let argv =
+        crate::de_apply::system_apply_argv(env.system_helper_path, lang_args, kind, theme, family);
     let report = run(&argv, 900);
     if report.outcome == RunOutcome::Timeout {
         return (false, tr("Applying timed out (rebuilding initramfs?)"));
@@ -1987,13 +2182,27 @@ pub fn system_theme_apply_with(
         return (false, trf("Couldn't apply: %1", &[&report.error]));
     };
     if rc == 126 || rc == 127 {
-        return (false, tr("Not applied: the administrator password was not confirmed."));
+        return (
+            false,
+            tr("Not applied: the administrator password was not confirmed."),
+        );
     }
     if rc != 0 {
         let err = crate::utils::decode_text(&report.stderr);
         let err = err.trim();
-        let tail: Vec<&str> = err.lines().rev().take(3).collect::<Vec<_>>().into_iter().rev().collect();
-        let detail = if tail.is_empty() { tr("see the log") } else { tail.join(" / ") };
+        let tail: Vec<&str> = err
+            .lines()
+            .rev()
+            .take(3)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        let detail = if tail.is_empty() {
+            tr("see the log")
+        } else {
+            tail.join(" / ")
+        };
         return (false, trf("Couldn't apply (code %1): %2", &[&rc, &detail]));
     }
     let note = if kind == "sddm" {
@@ -2001,7 +2210,10 @@ pub fn system_theme_apply_with(
     } else {
         tr("Takes effect after a REBOOT (initramfs was rebuilt).")
     };
-    (true, format!("{}. {note}", trf("✅ Applied: %1", &[&theme])))
+    (
+        true,
+        format!("{}. {note}", trf("✅ Applied: %1", &[&theme])),
+    )
 }
 
 /// Result of "Apply" for an SDDM theme when the login screen is currently shown by another
@@ -2039,7 +2251,10 @@ pub fn system_theme_remove_with(
 ) -> (bool, String) {
     let kind = cat.apply_kind.as_str();
     if !crate::ext_manager::is_safe_sys_name(theme) {
-        return (false, trf("Couldn't remove “%1”: unexpected theme name.", &[&theme]));
+        return (
+            false,
+            trf("Couldn't remove “%1”: unexpected theme name.", &[&theme]),
+        );
     }
     if active.iter().any(|a| a == theme) {
         let text = if kind == "plymouth" {
@@ -2060,23 +2275,45 @@ pub fn system_theme_remove_with(
     if let Some(pre) = root_preflight(env, cat) {
         return (false, pre.message);
     }
-    let family = if env.family_is_debian { "debian" } else { "arch" };
-    let argv = crate::de_apply::system_remove_argv(env.system_helper_path, lang_args, kind, theme, family);
+    let family = if env.family_is_debian {
+        "debian"
+    } else {
+        "arch"
+    };
+    let argv =
+        crate::de_apply::system_remove_argv(env.system_helper_path, lang_args, kind, theme, family);
     let report = run(&argv, crate::installer::SYSTEM_INSTALL_TIMEOUT_SECS);
     if report.outcome == RunOutcome::Timeout {
-        return (false, trf("Couldn't remove “%1”: it took too long.", &[&theme]));
+        return (
+            false,
+            trf("Couldn't remove “%1”: it took too long.", &[&theme]),
+        );
     }
     let Some(rc) = report.returncode else {
         return (false, trf("Couldn't remove: %1", &[&report.error]));
     };
     if rc == 126 || rc == 127 {
-        return (false, tr("Not removed: the administrator password was not confirmed."));
+        return (
+            false,
+            tr("Not removed: the administrator password was not confirmed."),
+        );
     }
     if rc != 0 {
         let err = crate::utils::decode_text(&report.stderr);
         let err = err.trim();
-        let tail: Vec<&str> = err.lines().rev().take(3).collect::<Vec<_>>().into_iter().rev().collect();
-        let detail = if tail.is_empty() { tr("see the log") } else { tail.join(" / ") };
+        let tail: Vec<&str> = err
+            .lines()
+            .rev()
+            .take(3)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        let detail = if tail.is_empty() {
+            tr("see the log")
+        } else {
+            tail.join(" / ")
+        };
         return (false, trf("Couldn't remove (code %1): %2", &[&rc, &detail]));
     }
     (true, String::new())
@@ -2196,10 +2433,12 @@ pub fn is_wallpaper_image(cat: Option<&ThemeCategory>, theme_name: &str) -> bool
 /// list (rule #12): once a section gets "Apply", installing its
 /// type stops turning the theme on by itself.
 pub fn applied_by_button(rxn_kind: &str) -> bool {
-    crate::categories::categories(Path::new("/")).iter().any(|cat| {
-        crate::categories::category_kind(&cat.key) == Some(rxn_kind)
-            && apply_action_for(Some(cat), "") != ApplyAction::Noop
-    })
+    crate::categories::categories(Path::new("/"))
+        .iter()
+        .any(|cat| {
+            crate::categories::category_kind(&cat.key) == Some(rxn_kind)
+                && apply_action_for(Some(cat), "") != ApplyAction::Noop
+        })
 }
 
 /// Message of a delegating apply_kind by the `ok` result — port of the `apply` lines
@@ -2209,13 +2448,25 @@ pub fn applied_by_button(rxn_kind: &str) -> bool {
 pub fn apply_message(action: &ApplyAction, ok: bool) -> String {
     match action {
         ApplyAction::KdeGlobal => {
-            if ok { tr("Global Theme applied") } else { tr("Couldn't apply the Global Theme") }
+            if ok {
+                tr("Global Theme applied")
+            } else {
+                tr("Couldn't apply the Global Theme")
+            }
         }
         ApplyAction::KdePlasma => {
-            if ok { tr("Plasma Style applied") } else { tr("Couldn't apply the Plasma Style") }
+            if ok {
+                tr("Plasma Style applied")
+            } else {
+                tr("Couldn't apply the Plasma Style")
+            }
         }
         ApplyAction::KdeColors => {
-            if ok { tr("Color scheme applied") } else { tr("Couldn't apply the scheme") }
+            if ok {
+                tr("Color scheme applied")
+            } else {
+                tr("Couldn't apply the scheme")
+            }
         }
         ApplyAction::Cursor => {
             if ok {
@@ -2225,16 +2476,32 @@ pub fn apply_message(action: &ApplyAction, ok: bool) -> String {
             }
         }
         ApplyAction::Icons => {
-            if ok { tr("Icons applied") } else { tr("Icons not applied (invalid theme)") }
+            if ok {
+                tr("Icons applied")
+            } else {
+                tr("Icons not applied (invalid theme)")
+            }
         }
         ApplyAction::Kvantum => {
-            if ok { tr("Kvantum applied") } else { tr("Couldn't apply Kvantum") }
+            if ok {
+                tr("Kvantum applied")
+            } else {
+                tr("Couldn't apply Kvantum")
+            }
         }
         ApplyAction::Aurorae => {
-            if ok { tr("Window decoration applied") } else { tr("Couldn't apply Aurorae") }
+            if ok {
+                tr("Window decoration applied")
+            } else {
+                tr("Couldn't apply Aurorae")
+            }
         }
         ApplyAction::Gtk => {
-            if ok { tr("GTK theme applied") } else { tr("Couldn't apply the GTK theme") }
+            if ok {
+                tr("GTK theme applied")
+            } else {
+                tr("Couldn't apply the GTK theme")
+            }
         }
         ApplyAction::WidgetStyle => {
             if ok {
@@ -2265,7 +2532,11 @@ pub fn apply_message(action: &ApplyAction, ok: bool) -> String {
             }
         }
         ApplyAction::NativeGlobal => {
-            if ok { tr("Theme applied") } else { tr("Couldn't apply the theme") }
+            if ok {
+                tr("Theme applied")
+            } else {
+                tr("Couldn't apply the theme")
+            }
         }
         ApplyAction::Noop => tr("Installed (this type doesn't need to be applied)"),
         ApplyAction::LockWallpaper
@@ -2298,7 +2569,11 @@ const PACK_IMAGES_SUBDIR: &str = "contents/images";
 pub fn pack_images(fs: &FsSnapshot, pack_dir: &str) -> Vec<String> {
     let pack_dir = rstrip_slashes(pack_dir);
     let standard = join(pack_dir, PACK_IMAGES_SUBDIR);
-    let root = if fs.is_dir(&standard) { standard } else { pack_dir.to_string() };
+    let root = if fs.is_dir(&standard) {
+        standard
+    } else {
+        pack_dir.to_string()
+    };
     let mut out = Vec::new();
     collect_images(fs, &root, &mut out);
     out
@@ -2362,7 +2637,10 @@ fn natural_key(name: &str) -> Vec<(u64, String)> {
             }
             // Numbers longer than u64 are taken by their tail — picture names never have them,
             // but crashing on such a name is not allowed.
-            out.push((num.parse::<u64>().unwrap_or(u64::MAX), std::mem::take(&mut text)));
+            out.push((
+                num.parse::<u64>().unwrap_or(u64::MAX),
+                std::mem::take(&mut text),
+            ));
         } else {
             text.push(c);
             chars.next();
@@ -2453,7 +2731,9 @@ pub struct CfgCmd {
 }
 
 fn cfg(parts: &[&str]) -> CfgCmd {
-    CfgCmd { argv: parts.iter().map(|s| (*s).to_string()).collect() }
+    CfgCmd {
+        argv: parts.iter().map(|s| (*s).to_string()).collect(),
+    }
 }
 
 /// Port of `_apply_widget_style` — the plan form for KDE (`kwriteconfig6` +
@@ -2469,13 +2749,25 @@ pub struct WidgetStylePlan {
 pub fn widget_style_plan(name: &str) -> WidgetStylePlan {
     let plan = crate::themes::apply_qt_style_plan(
         name,
-        &crate::themes::KvantumEnv { de_id: "kde", home: "", xdg_config_home: "", platform_theme: "", icon_theme: String::new(), qt_desktop_installed: false },
+        &crate::themes::KvantumEnv {
+            de_id: "kde",
+            home: "",
+            xdg_config_home: "",
+            platform_theme: "",
+            icon_theme: String::new(),
+            qt_desktop_installed: false,
+        },
     );
     let argv = |i: usize| match &plan.steps[i] {
-        ApplyStep::Primary(c) | ApplyStep::IfOk(c) => CfgCmd { argv: c.argv.clone() },
+        ApplyStep::Primary(c) | ApplyStep::IfOk(c) => CfgCmd {
+            argv: c.argv.clone(),
+        },
         other => unreachable!("KDE-путь стиля Qt — только команды, а не {other:?}"),
     };
-    WidgetStylePlan { primary: argv(0), notify_if_ok: argv(1) }
+    WidgetStylePlan {
+        primary: argv(0),
+        notify_if_ok: argv(1),
+    }
 }
 
 /// Port of `_apply_lnf_component`: writing the theme name into ksplashrc[KSplash]Theme
@@ -2483,13 +2775,25 @@ pub fn widget_style_plan(name: &str) -> WidgetStylePlan {
 pub fn lnf_component_plan(component: &str, name: &str) -> CfgCmd {
     if component == "splash" {
         cfg(&[
-            "kwriteconfig6", "--file", "ksplashrc", "--group", "KSplash",
-            "--key", "Theme", name,
+            "kwriteconfig6",
+            "--file",
+            "ksplashrc",
+            "--group",
+            "KSplash",
+            "--key",
+            "Theme",
+            name,
         ])
     } else {
         cfg(&[
-            "kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter",
-            "--key", "Theme", name,
+            "kwriteconfig6",
+            "--file",
+            "kscreenlockerrc",
+            "--group",
+            "Greeter",
+            "--key",
+            "Theme",
+            name,
         ])
     }
 }
@@ -2524,8 +2828,14 @@ pub fn splash_engine_for(theme: &str) -> &'static str {
 /// other splash would come back: startplasma looks at `Engine`.
 pub fn splash_engine_plan(theme: &str) -> CfgCmd {
     cfg(&[
-        "kwriteconfig6", "--file", "ksplashrc", "--group", "KSplash",
-        "--key", "Engine", splash_engine_for(theme),
+        "kwriteconfig6",
+        "--file",
+        "ksplashrc",
+        "--group",
+        "KSplash",
+        "--key",
+        "Engine",
+        splash_engine_for(theme),
     ])
 }
 
@@ -2572,11 +2882,18 @@ pub fn splash_demo_tooltip() -> String {
 pub fn splash_demo_failed(detail: &str) -> String {
     let head = tr("Failed to show the splash screen preview.");
     // The program can be verbose: the person gets the last lines, where the cause is.
-    let lines: Vec<&str> = detail.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let lines: Vec<&str> = detail
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
     if lines.is_empty() {
         head
     } else {
-        format!("{head}\n{}", lines[lines.len().saturating_sub(5)..].join("\n"))
+        format!(
+            "{head}\n{}",
+            lines[lines.len().saturating_sub(5)..].join("\n")
+        )
     }
 }
 
@@ -2614,9 +2931,14 @@ pub fn aurorae_plan(name: &str) -> AuroraePlan {
     AuroraePlan {
         primary: CfgCmd {
             argv: vec![
-                "kwriteconfig6".into(), "--file".into(), "kwinrc".into(),
-                "--group".into(), "org.kde.kdecoration2".into(), "--key".into(),
-                "theme".into(), theme_val,
+                "kwriteconfig6".into(),
+                "--file".into(),
+                "kwinrc".into(),
+                "--group".into(),
+                "org.kde.kdecoration2".into(),
+                "--key".into(),
+                "theme".into(),
+                theme_val,
             ],
         },
         reconfigure_if_ok: vec![
@@ -2682,7 +3004,9 @@ pub fn lock_wallpaper_plan_in(
     let success_message =
         tr("Lock screen wallpaper applied — you'll see it the next time the screen locks.");
     let failure_message = tr("Couldn't write the lock screen wallpaper");
-    if crate::de_customization::de_from_id(de) == Some(crate::de_customization::De::Deepin) && treeland {
+    if crate::de_customization::de_from_id(de) == Some(crate::de_customization::De::Deepin)
+        && treeland
+    {
         return Ok(LockWallpaperPlan {
             image: CfgCmd { argv: crate::dde::control_center_wallpaper_argv(&path, true) },
             extra: Vec::new(),
@@ -2696,10 +3020,19 @@ pub fn lock_wallpaper_plan_in(
     }
     let w = |key: &str, value: &str| CfgCmd {
         argv: vec![
-            "kwriteconfig6".into(), "--file".into(), "kscreenlockerrc".into(),
-            "--group".into(), "Greeter".into(), "--group".into(),
-            "Wallpaper".into(), "--group".into(), "org.kde.image".into(),
-            "--group".into(), "General".into(), "--key".into(), key.into(),
+            "kwriteconfig6".into(),
+            "--file".into(),
+            "kscreenlockerrc".into(),
+            "--group".into(),
+            "Greeter".into(),
+            "--group".into(),
+            "Wallpaper".into(),
+            "--group".into(),
+            "org.kde.image".into(),
+            "--group".into(),
+            "General".into(),
+            "--key".into(),
+            key.into(),
             value.into(),
         ],
     };
@@ -2708,8 +3041,14 @@ pub fn lock_wallpaper_plan_in(
         extra: vec![
             w("PreviewImage", &uri),
             cfg(&[
-                "kwriteconfig6", "--file", "kscreenlockerrc", "--group", "Greeter",
-                "--key", "WallpaperPlugin", "org.kde.image",
+                "kwriteconfig6",
+                "--file",
+                "kscreenlockerrc",
+                "--group",
+                "Greeter",
+                "--key",
+                "WallpaperPlugin",
+                "org.kde.image",
             ]),
         ],
         success_message,
@@ -2736,11 +3075,7 @@ pub fn path_as_uri(abs_path: &str) -> String {
 /// Whether the installed Global Theme is outdated (Plasma 5 without metadata.json) — port of
 /// `_global_theme_missing_metadata_json`. Checks the system and
 /// user look-and-feel directories from the snapshot.
-pub fn global_theme_missing_metadata_json(
-    fs: &FsSnapshot,
-    home: &str,
-    theme_name: &str,
-) -> bool {
+pub fn global_theme_missing_metadata_json(fs: &FsSnapshot, home: &str, theme_name: &str) -> bool {
     let roots = [
         "/usr/share/plasma/look-and-feel".to_string(),
         format!("{home}/.local/share/plasma/look-and-feel"),
@@ -2769,7 +3104,11 @@ pub fn plan_uninstall(
     let mut steps = Vec::new();
     for p in paths {
         if is_dir(p) {
-            steps.push(ExtStep::RemoveTree { path: p.clone(), safe: false, ignore_errors: true });
+            steps.push(ExtStep::RemoveTree {
+                path: p.clone(),
+                safe: false,
+                ignore_errors: true,
+            });
         } else if is_file(p) {
             steps.push(ExtStep::RemoveFile { path: p.clone() });
         }
@@ -2825,7 +3164,9 @@ pub fn ocs_preview_dest(
     if name.is_empty() {
         return None;
     }
-    Some(crate::installed_scan::sidecar_preview_path(home, apply_kind, &name))
+    Some(crate::installed_scan::sidecar_preview_path(
+        home, apply_kind, &name,
+    ))
 }
 
 // ============================================================================
@@ -2878,7 +3219,11 @@ use crate::utils::{RunOutcome, RunOutput, RunReport, RunSpec};
 /// [`plan_install`] will not see an already installed theme and will not remove it before copying.
 /// The divergence guard against the table is the `actual_types_have_dirs` check.
 const ACTUAL_TYPES_WITH_DIR: &[&str] = &[
-    "look-and-feel", "plasma-theme", "color-scheme", "aurorae", "kvantum",
+    "look-and-feel",
+    "plasma-theme",
+    "color-scheme",
+    "aurorae",
+    "kvantum",
     "icons",
 ];
 
@@ -2909,7 +3254,8 @@ fn path_env() -> Option<String> {
 /// by them the disk scan recognises system themes installed by Rexon
 /// ([`crate::installed_scan::scan_rexon_system`]).
 pub fn installed_log_paths() -> Vec<String> {
-    let log = crate::ocs_store::install_log_path_xdg(xdg_config_home().as_deref(), &env_str("HOME"));
+    let log =
+        crate::ocs_store::install_log_path_xdg(xdg_config_home().as_deref(), &env_str("HOME"));
     // Read through the common install log (step 3 of merging the installers).
     crate::install_journal::store_log_view(&log)
         .values()
@@ -2922,13 +3268,21 @@ pub fn installed_log_paths() -> Vec<String> {
 /// `$XDG_CONFIG_HOME`, if it is set.
 fn xdg_config_home() -> Option<String> {
     let v = env_str("XDG_CONFIG_HOME");
-    if v.is_empty() { None } else { Some(v) }
+    if v.is_empty() {
+        None
+    } else {
+        Some(v)
+    }
 }
 
 /// `$XDG_DATA_HOME`, if it is set.
 fn xdg_data_home() -> Option<String> {
     let v = env_str("XDG_DATA_HOME");
-    if v.is_empty() { None } else { Some(v) }
+    if v.is_empty() {
+        None
+    } else {
+        Some(v)
+    }
 }
 
 /// The installed log timestamp: a port of
@@ -2942,7 +3296,11 @@ fn now_local_iso() -> String {
     // `timespec="seconds"`: `isoformat` prints the fraction only when there
     // is one.
     match crate::qt_app::Timestamp::now_local() {
-        Some(now) => crate::qt_app::Timestamp { microsecond: 0, ..now }.isoformat(),
+        Some(now) => crate::qt_app::Timestamp {
+            microsecond: 0,
+            ..now
+        }
+        .isoformat(),
         None => {
             // The zone cannot be read: better UTC with a marker than an empty string.
             let secs = std::time::SystemTime::now()
@@ -3031,7 +3389,8 @@ pub fn live_standard_theme(de: &str, role: &str) -> Option<String> {
     if report.returncode != Some(0) {
         return None;
     }
-    let name = crate::themes::parse_native_role_output(de, &crate::utils::decode_text(&report.stdout));
+    let name =
+        crate::themes::parse_native_role_output(de, &crate::utils::decode_text(&report.stdout));
     (!name.is_empty()).then_some(name)
 }
 
@@ -3049,11 +3408,18 @@ pub(crate) fn live_deps_family() -> String {
 
 /// The installed set for a theme's request, on the live disk
 /// ([`crate::themes::find_installed_dep`]).
-pub(crate) fn live_find_dep(role: crate::themes::DepRole, wanted: &str, roots: &[String]) -> Option<String> {
+pub(crate) fn live_find_dep(
+    role: crate::themes::DepRole,
+    wanted: &str,
+    roots: &[String],
+) -> Option<String> {
     let is_dir = |p: &str| Path::new(p).is_dir();
     let list = |p: &str| -> Vec<String> {
         std::fs::read_dir(p)
-            .map(|rd| rd.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect())
+            .map(|rd| {
+                rd.filter_map(|e| e.ok()?.file_name().into_string().ok())
+                    .collect()
+            })
             .unwrap_or_default()
     };
     let read = |p: &str| read_text_lossy(p);
@@ -3079,25 +3445,43 @@ pub(crate) fn live_install_dep_packages(packages: &[String]) -> Result<(), Strin
 ///
 /// `source` is the core table the names come from ([`PkgSource`]): the
 /// window's privilege session helper checks them against it.
-pub(crate) fn live_install_repo_packages(packages: &[String], source: PkgSource) -> Result<(), String> {
+pub(crate) fn live_install_repo_packages(
+    packages: &[String],
+    source: PkgSource,
+) -> Result<(), String> {
     live_install_packages(packages, false, source)
 }
 
 /// The privilege session operation for repository packages: the same names
 /// and the same family as the old command [`crate::system_plan::install_argv`].
 fn repo_install_op(family: crate::system::PkgFamily, repo: &[String], source: PkgSource) -> PrivOp {
-    PrivOp::PkgInstall { family, packages: repo.to_vec(), source }
+    PrivOp::PkgInstall {
+        family,
+        packages: repo.to_vec(),
+        source,
+    }
 }
 
-fn live_install_packages(packages: &[String], allow_aur: bool, source: PkgSource) -> Result<(), String> {
+fn live_install_packages(
+    packages: &[String],
+    allow_aur: bool,
+    source: PkgSource,
+) -> Result<(), String> {
     use crate::system_plan as sp;
     let family = crate::system::DistroDetector::detect_live().family_live();
     let mut waiter = sp::LiveLockWait::new(|_: &str, _: &str| {});
-    let (free, why) = sp::wait_for_pkg_lock(&mut waiter, &sp::lock_paths_live(family), sp::PKG_LOCK_TIMEOUT_SECS);
+    let (free, why) = sp::wait_for_pkg_lock(
+        &mut waiter,
+        &sp::lock_paths_live(family),
+        sp::PKG_LOCK_TIMEOUT_SECS,
+    );
     if !free {
         return Err(why);
     }
-    let (repo, aur): (Vec<String>, Vec<String>) = packages.iter().cloned().partition(|p| in_official_for(family, p));
+    let (repo, aur): (Vec<String>, Vec<String>) = packages
+        .iter()
+        .cloned()
+        .partition(|p| in_official_for(family, p));
     let helper_ok = have("pkexec")
         && sp::is_exec_file(sp::pkg_helper_path())
         && Path::new(sp::PKG_POLICY_PATH).exists();
@@ -3151,8 +3535,11 @@ fn live_install_packages(packages: &[String], allow_aur: bool, source: PkgSource
         }
     }
     if !aur.is_empty() && !allow_aur {
-        // TRANSLATORS: %1 is a list of packages.
-        return Err(trf("not in the official repositories: %1", &[&aur.join(", ")]));
+        return Err(trf(
+            // TRANSLATORS: %1 is a list of packages.
+            "not in the official repositories: %1",
+            &[&aur.join(", ")],
+        ));
     }
     Ok(())
 }
@@ -3165,12 +3552,18 @@ fn in_official_for(family: crate::system::PkgFamily, package: &str) -> bool {
     if family != crate::system::PkgFamily::Arch {
         return true;
     }
-    run_ok(&["pacman".to_string(), "-Si".to_string(), package.to_string()], Some(30))
+    run_ok(
+        &["pacman".to_string(), "-Si".to_string(), package.to_string()],
+        Some(30),
+    )
 }
 
 /// [`in_official_for`] of this system.
 pub(crate) fn live_in_official(package: &str) -> bool {
-    in_official_for(crate::system::DistroDetector::detect_live().family_live(), package)
+    in_official_for(
+        crate::system::DistroDetector::detect_live().family_live(),
+        package,
+    )
 }
 
 /// Whether an AUR package builder is installed (`compliance::AUR_HELPERS`).
@@ -3189,8 +3582,11 @@ pub fn live_aur_answer() -> Option<crate::themes::AurAnswer> {
 /// parts AUR window. `Err` is a reason for the person.
 pub fn remember_aur_answer(answer: Option<crate::themes::AurAnswer>) -> Result<(), String> {
     let mut m = crate::settings::SettingsManager::new().map_err(|e| e.to_string())?;
-    let value = answer.map_or(serde_json::Value::Null, |a| serde_json::Value::from(a.as_str()));
-    m.set(crate::themes::THEME_DEPS_AUR_KEY, value).map_err(|e| e.to_string())
+    let value = answer.map_or(serde_json::Value::Null, |a| {
+        serde_json::Value::from(a.as_str())
+    });
+    m.set(crate::themes::THEME_DEPS_AUR_KEY, value)
+        .map_err(|e| e.to_string())
 }
 
 /// The reason a package installation failed when the polkit password
@@ -3215,15 +3611,20 @@ fn mkdtemp_in(base: &Path, prefix: &str) -> Result<PathBuf, String> {
         .unwrap_or(0);
     for attempt in 0..64u64 {
         let n = SEQ.fetch_add(1, Ordering::Relaxed);
-        let path =
-            base.join(format!("{prefix}{}_{stamp}_{}", std::process::id(), n + attempt));
+        let path = base.join(format!(
+            "{prefix}{}_{stamp}_{}",
+            std::process::id(),
+            n + attempt
+        ));
         match std::fs::create_dir_all(&path) {
             Ok(()) => return Ok(path),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(trf("couldn't create a temporary folder: %1", &[&e])),
         }
     }
-    Err(tr("couldn't create a temporary folder: all names are taken"))
+    Err(tr(
+        "couldn't create a temporary folder: all names are taken",
+    ))
 }
 
 /// The file text with invalid bytes replaced (`errors="replace"`); `None`
@@ -3250,16 +3651,20 @@ pub fn exec_install_steps(steps: &[ExtStep]) -> Result<(), String> {
     use crate::install_plan::{exec, Ctx, Failure};
     let plan: Vec<crate::install_plan::Step> = steps.iter().cloned().map(Into::into).collect();
     let ctx = Ctx::live(true, false, None, false);
-    exec(&plan, &mut Vec::new(), &ctx).map(|_| ()).map_err(|f| match f {
-        Failure::MakeDirs { path, err } | Failure::Remove { path, err } => format!("{path}: {err}"),
-        Failure::Copy { src, dest, err } => format!("{src} → {dest}: {err}"),
-        // The store plan has no other steps; the text is the same as for the rest.
-        Failure::Text(text) => text,
-        Failure::Symlink { link: path, err }
-        | Failure::Write { path, err }
-        | Failure::Unpack { archive: path, err }
-        | Failure::Prepare { source: path, err } => format!("{path}: {err}"),
-    })
+    exec(&plan, &mut Vec::new(), &ctx)
+        .map(|_| ())
+        .map_err(|f| match f {
+            Failure::MakeDirs { path, err } | Failure::Remove { path, err } => {
+                format!("{path}: {err}")
+            }
+            Failure::Copy { src, dest, err } => format!("{src} → {dest}: {err}"),
+            // The store plan has no other steps; the text is the same as for the rest.
+            Failure::Text(text) => text,
+            Failure::Symlink { link: path, err }
+            | Failure::Write { path, err }
+            | Failure::Unpack { archive: path, err }
+            | Failure::Prepare { source: path, err } => format!("{path}: {err}"),
+        })
 }
 
 // ── snapshot of the unpacked tree ───────────────────────────────────────────
@@ -3302,15 +3707,18 @@ pub fn install_tree_snapshot(root: &str, dest_dirs: &[String]) -> FsSnapshot {
         dirs.insert(dir.to_string(), Value::from(names.clone()));
         for name in names {
             let path = join(dir, &name);
-            let Ok(md) = std::fs::symlink_metadata(&path) else { continue };
+            let Ok(md) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
             if md.is_dir() {
                 rec(&path, dirs, files);
             } else {
-                let text = if SNAPSHOT_META_NAMES.contains(&name.as_str()) || name.ends_with(".colors") {
-                    read_text_lossy(&path).unwrap_or_default()
-                } else {
-                    String::new()
-                };
+                let text =
+                    if SNAPSHOT_META_NAMES.contains(&name.as_str()) || name.ends_with(".colors") {
+                        read_text_lossy(&path).unwrap_or_default()
+                    } else {
+                        String::new()
+                    };
                 files.insert(path, Value::from(text));
             }
         }
@@ -3322,22 +3730,28 @@ pub fn install_tree_snapshot(root: &str, dest_dirs: &[String]) -> FsSnapshot {
         if base.is_empty() {
             continue;
         }
-        let Some(names) = names_of(base) else { continue };
+        let Some(names) = names_of(base) else {
+            continue;
+        };
         dirs.entry(base.clone())
             .or_insert_with(|| Value::from(names.clone()));
         for name in names {
             let path = join(base, &name);
-            let Ok(md) = std::fs::symlink_metadata(&path) else { continue };
+            let Ok(md) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
             // A folder (and a link to a folder: our `~/.themes/<name>` links)
             // comes with its first-level names: by them window frames decide
             // whether to land as a subfolder in a GTK theme ([`plan_nested_part`]).
-            let dir_like = md.is_dir() || (md.file_type().is_symlink() && Path::new(&path).is_dir());
+            let dir_like =
+                md.is_dir() || (md.file_type().is_symlink() && Path::new(&path).is_dir());
             if dir_like {
                 let inner = names_of(&path).unwrap_or_default();
                 for child in &inner {
                     let child_path = join(&path, child);
                     if Path::new(&child_path).is_dir() {
-                        dirs.entry(child_path).or_insert_with(|| Value::Array(Vec::new()));
+                        dirs.entry(child_path)
+                            .or_insert_with(|| Value::Array(Vec::new()));
                     } else {
                         files.entry(child_path).or_insert_with(|| Value::from(""));
                     }
@@ -3444,7 +3858,10 @@ pub fn plan_nested_wrapper(
 
 /// The migration log: `<data>/rexon/theme-migration.log`.
 pub fn nested_migration_log_path(data_home: &str) -> String {
-    format!("{}/rexon/theme-migration.log", data_home.trim_end_matches('/'))
+    format!(
+        "{}/rexon/theme-migration.log",
+        data_home.trim_end_matches('/')
+    )
 }
 
 /// Where wrapper leftovers go: `<data>/rexon/theme-leftovers`.
@@ -3460,8 +3877,7 @@ pub fn nested_leftovers_dir(data_home: &str) -> String {
 /// appended to [`nested_migration_log_path`].
 pub fn live_migrate_nested_themes(home: &str) -> Vec<String> {
     let data = crate::utils::data_home(xdg_data_home().as_deref(), home);
-    let log_path =
-        crate::ocs_store::install_log_path_xdg(xdg_config_home().as_deref(), home);
+    let log_path = crate::ocs_store::install_log_path_xdg(xdg_config_home().as_deref(), home);
     migrate_nested_themes_at(home, &data, &log_path)
 }
 
@@ -3486,13 +3902,17 @@ pub fn migrate_nested_themes_at(home: &str, data: &str, log_path: &str) -> Vec<S
     let mut journal_changed = false;
     let mut seen_bases: Vec<String> = Vec::new();
     for kind in ["sounds", "icons", "gtk", "aurorae"] {
-        let Some(cat) = category_by_kind(home_p, kind) else { continue };
+        let Some(cat) = category_by_kind(home_p, kind) else {
+            continue;
+        };
         let base = rstrip_slashes(&cat.install_dir).to_string();
         if base.is_empty() || seen_bases.contains(&base) {
             continue;
         }
         seen_bases.push(base.clone());
-        let Ok(rd) = std::fs::read_dir(&base) else { continue };
+        let Ok(rd) = std::fs::read_dir(&base) else {
+            continue;
+        };
         let mut names: Vec<String> = rd
             .flatten()
             .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
@@ -3510,7 +3930,8 @@ pub fn migrate_nested_themes_at(home: &str, data: &str, log_path: &str) -> Vec<S
             let snap = install_tree_snapshot(&wrapper, &[]);
             let leftovers = unique_path(&format!("{}/{kind}/{name}", nested_leftovers_dir(&data)));
             let exists = |p: &str| Path::new(p).exists();
-            let Some(mut plan) = plan_nested_wrapper(&snap, &base, &name, kind, &exists, &leftovers)
+            let Some(mut plan) =
+                plan_nested_wrapper(&snap, &base, &name, kind, &exists, &leftovers)
             else {
                 continue;
             };
@@ -3534,12 +3955,17 @@ pub fn migrate_nested_themes_at(home: &str, data: &str, log_path: &str) -> Vec<S
                 }
             }
             for c in &plan.conflicts {
-                lines.push(format!("конфликт, оставлено на месте: {} (занято {})", c.from, c.to));
+                lines.push(format!(
+                    "конфликт, оставлено на месте: {} (занято {})",
+                    c.from, c.to
+                ));
             }
             let mut wrapper_now = wrapper.clone();
             if let Some(dest) = &plan.leftovers_to {
                 let parent = Path::new(dest).parent().map(Path::to_path_buf);
-                let ok = parent.map(|p| std::fs::create_dir_all(p).is_ok()).unwrap_or(false)
+                let ok = parent
+                    .map(|p| std::fs::create_dir_all(p).is_ok())
+                    .unwrap_or(false)
                     && std::fs::rename(&wrapper, dest).is_ok();
                 if ok {
                     lines.push(format!("остаток обёртки: {wrapper} → {dest}"));
@@ -3553,7 +3979,10 @@ pub fn migrate_nested_themes_at(home: &str, data: &str, log_path: &str) -> Vec<S
                 let Some(paths) = entry.get_mut("paths").and_then(Value::as_array_mut) else {
                     continue;
                 };
-                if !paths.iter().any(|p| p.as_str().map(rstrip_slashes) == Some(wrapper.as_str())) {
+                if !paths
+                    .iter()
+                    .any(|p| p.as_str().map(rstrip_slashes) == Some(wrapper.as_str()))
+                {
                     continue;
                 }
                 let mut next: Vec<Value> = paths
@@ -3593,7 +4022,10 @@ fn unique_path(path: &str) -> String {
     if !Path::new(path).exists() {
         return path.to_string();
     }
-    (2..).map(|n| format!("{path}-{n}")).find(|p| !Path::new(p).exists()).unwrap()
+    (2..)
+        .map(|n| format!("{path}-{n}"))
+        .find(|p| !Path::new(p).exists())
+        .unwrap()
 }
 
 /// [`live_migrate_nested_themes`] no more than once per `home` per
@@ -3602,7 +4034,9 @@ pub fn migrate_nested_themes_once(home: &str) -> Vec<String> {
     use std::sync::Mutex;
     static DONE: Mutex<Vec<String>> = Mutex::new(Vec::new());
     {
-        let Ok(mut done) = DONE.lock() else { return Vec::new() };
+        let Ok(mut done) = DONE.lock() else {
+            return Vec::new();
+        };
         if done.iter().any(|h| h == home) {
             return Vec::new();
         }
@@ -3755,7 +4189,11 @@ pub fn have_seven_zip_tool() -> bool {
 /// install: the file is not `.7z`, the unpacker exists, or Rexon cannot
 /// install it here (then the installation refuses with the words of
 /// [`seven_zip_missing`]).
-pub fn seven_zip_install_package(file: &str, have_tool: bool, package: Option<&str>) -> Option<String> {
+pub fn seven_zip_install_package(
+    file: &str,
+    have_tool: bool,
+    package: Option<&str>,
+) -> Option<String> {
     if have_tool || !file.to_lowercase().ends_with(".7z") {
         return None;
     }
@@ -3771,7 +4209,10 @@ pub fn install_seven_zip_tool_live() -> Result<(), String> {
     };
     live_install_repo_packages(&[package.to_string()], PkgSource::Tools)?;
     if !have_seven_zip_tool() {
-        return Err(trf("the %1 package was installed, but the bsdtar program didn't appear", &[&package]));
+        return Err(trf(
+            "the %1 package was installed, but the bsdtar program didn't appear",
+            &[&package],
+        ));
     }
     Ok(())
 }
@@ -3787,7 +4228,10 @@ pub fn seven_zip_install_failed(why: &str) -> String {
              program. Install again and enter the password — Rexon will install bsdtar first.",
         );
     }
-    trf("Nothing was installed: couldn't install bsdtar to unpack the .7z archive: %1.", &[&why])
+    trf(
+        "Nothing was installed: couldn't install bsdtar to unpack the .7z archive: %1.",
+        &[&why],
+    )
 }
 
 /// Entries of a 7z archive.
@@ -3818,10 +4262,27 @@ fn seven_zip_entries_with(tool: &str, archive: &str) -> Option<Vec<(String, bool
         let names = listing(vec![tool.into(), "-tf".into(), archive.into()])?;
         let long = listing(vec![tool.into(), "-tvf".into(), archive.into()])?;
         let names: Vec<&str> = names.lines().filter(|l| !l.is_empty()).collect();
-        let modes: Vec<bool> = long.lines().filter(|l| !l.is_empty()).map(|l| l.starts_with('l')).collect();
-        return Some(names.iter().enumerate().map(|(i, n)| (n.to_string(), modes.get(i) == Some(&true))).collect());
+        let modes: Vec<bool> = long
+            .lines()
+            .filter(|l| !l.is_empty())
+            .map(|l| l.starts_with('l'))
+            .collect();
+        return Some(
+            names
+                .iter()
+                .enumerate()
+                .map(|(i, n)| (n.to_string(), modes.get(i) == Some(&true)))
+                .collect(),
+        );
     }
-    let text = listing(vec![tool.into(), "l".into(), "-ba".into(), "-slt".into(), "--".into(), archive.into()])?;
+    let text = listing(vec![
+        tool.into(),
+        "l".into(),
+        "-ba".into(),
+        "-slt".into(),
+        "--".into(),
+        archive.into(),
+    ])?;
     Some(parse_seven_zip_slt(&text, archive))
 }
 
@@ -3836,7 +4297,9 @@ fn parse_seven_zip_slt(text: &str, archive: &str) -> Vec<(String, bool)> {
                 out.push((name.to_string(), false));
             }
         } else if let Some(attrs) = line.strip_prefix("Attributes = ") {
-            let link = attrs.split_whitespace().any(|w| w.len() == 10 && w.starts_with('l'));
+            let link = attrs
+                .split_whitespace()
+                .any(|w| w.len() == 10 && w.starts_with('l'));
             if let Some(last) = out.last_mut() {
                 last.1 |= link;
             }
@@ -3849,9 +4312,16 @@ fn parse_seven_zip_slt(text: &str, archive: &str) -> Vec<(String, bool)> {
 /// archive (`d -> /somewhere`, then `d/file`): the unpacker would write the
 /// file outside the unpack directory. `None` means there are none.
 pub fn entry_under_archive_link(entries: &[(String, bool)]) -> Option<String> {
-    let links: Vec<String> =
-        entries.iter().filter(|(_, l)| *l).map(|(n, _)| format!("{}/", n.trim_end_matches('/'))).collect();
-    entries.iter().map(|(n, _)| n).find(|n| links.iter().any(|l| n.starts_with(l.as_str()))).cloned()
+    let links: Vec<String> = entries
+        .iter()
+        .filter(|(_, l)| *l)
+        .map(|(n, _)| format!("{}/", n.trim_end_matches('/')))
+        .collect();
+    entries
+        .iter()
+        .map(|(n, _)| n)
+        .find(|n| links.iter().any(|l| n.starts_with(l.as_str())))
+        .cloned()
 }
 
 /// Whether a link leads outside the unpack directory `dest_abs`: `link` is
@@ -3875,9 +4345,13 @@ fn escaping_link_in(dest_abs: &str) -> Option<(String, String)> {
     fn walk(dest_abs: &str, dir: &Path, depth: usize) -> Option<(String, String)> {
         for entry in std::fs::read_dir(dir).ok()?.flatten() {
             let path = entry.path();
-            let Ok(md) = std::fs::symlink_metadata(&path) else { continue };
+            let Ok(md) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
             if md.file_type().is_symlink() {
-                let target = std::fs::read_link(&path).map(|t| t.to_string_lossy().into_owned()).unwrap_or_default();
+                let target = std::fs::read_link(&path)
+                    .map(|t| t.to_string_lossy().into_owned())
+                    .unwrap_or_default();
                 let p = path.to_string_lossy().into_owned();
                 if link_escapes(dest_abs, &p, &target) {
                     return Some((p, target));
@@ -3899,7 +4373,9 @@ fn escaping_link_in(dest_abs: &str) -> Option<(String, String)> {
 /// archive, not a "bare theme file", and unpacking will say what is
 /// missing).
 fn is_archive_file(archive: &str) -> bool {
-    zip_entry_names(archive).is_some() || tar_entry_names(archive).is_some() || is_seven_zip(archive)
+    zip_entry_names(archive).is_some()
+        || tar_entry_names(archive).is_some()
+        || is_seven_zip(archive)
 }
 
 /// Safely unpack zip/tar.* into `dest`: a live port of `_safe_extract`.
@@ -3941,7 +4417,13 @@ fn live_safe_extract_any(archive: &str, dest: &str) -> Result<(), String> {
     }
 
     if let Some(entries) = seven_zip_entries(archive) {
-        return seven_zip_extract(seven_zip_tool().unwrap_or("bsdtar"), &entries, archive, dest, &dest_abs);
+        return seven_zip_extract(
+            seven_zip_tool().unwrap_or("bsdtar"),
+            &entries,
+            archive,
+            dest,
+            &dest_abs,
+        );
     }
 
     // 7z, but nothing to unpack it with: say WHAT to install, not "unknown
@@ -3955,7 +4437,13 @@ fn live_safe_extract_any(archive: &str, dest: &str) -> Result<(), String> {
 
 /// Unpack 7z with program `tool`: names (path traversal), entries through
 /// an archive link, after unpacking, links leading outside.
-fn seven_zip_extract(tool: &str, entries: &[(String, bool)], archive: &str, dest: &str, dest_abs: &str) -> Result<(), String> {
+fn seven_zip_extract(
+    tool: &str,
+    entries: &[(String, bool)],
+    archive: &str,
+    dest: &str,
+    dest_abs: &str,
+) -> Result<(), String> {
     for (name, _) in entries {
         if !safe_extract_entry(dest_abs, name) {
             return Err(trf("unsafe entry in the archive: %1", &[name]));
@@ -3966,25 +4454,60 @@ fn seven_zip_extract(tool: &str, entries: &[(String, bool)], archive: &str, dest
         return Err(trf("unsafe entry in the archive: %1", &[&name]));
     }
     let argv: Vec<String> = if tool == "bsdtar" {
-        vec![tool.into(), "-xf".into(), archive.into(), "-C".into(), dest.into(), "--no-same-owner".into()]
+        vec![
+            tool.into(),
+            "-xf".into(),
+            archive.into(),
+            "-C".into(),
+            dest.into(),
+            "--no-same-owner".into(),
+        ]
     } else {
-        vec![tool.into(), "x".into(), "-y".into(), format!("-o{dest}"), "--".into(), archive.into()]
+        vec![
+            tool.into(),
+            "x".into(),
+            "-y".into(),
+            format!("-o{dest}"),
+            "--".into(),
+            archive.into(),
+        ]
     };
     let report = run_capture(&argv, Some(300));
     // A link leading outside is a refusal, like path traversal: 7-Zip also
     // exits with code 2 on such a link ("Dangerous link path was
     // ignored"), and the person cares about the reason, not the code.
     if let Some((link, target)) = escaping_link_in(dest_abs) {
-        let rel = link.strip_prefix(&format!("{dest_abs}/")).unwrap_or(&link).to_string();
-        return Err(trf("unsafe entry in the archive: %1", &[&format!("{rel} → {target}")]));
+        let rel = link
+            .strip_prefix(&format!("{dest_abs}/"))
+            .unwrap_or(&link)
+            .to_string();
+        return Err(trf(
+            "unsafe entry in the archive: %1",
+            &[&format!("{rel} → {target}")],
+        ));
     }
     if report.returncode == Some(0) {
         return Ok(());
     }
     let out = crate::utils::decode_text(&report.stderr);
-    let out = if out.trim().is_empty() { crate::utils::decode_text(&report.stdout) } else { out };
-    let why = out.lines().filter(|l| l.contains("ERROR")).collect::<Vec<_>>().join("; ");
-    Err(format!("{tool}: {}", if why.is_empty() { out.trim().to_string() } else { why }))
+    let out = if out.trim().is_empty() {
+        crate::utils::decode_text(&report.stdout)
+    } else {
+        out
+    };
+    let why = out
+        .lines()
+        .filter(|l| l.contains("ERROR"))
+        .collect::<Vec<_>>()
+        .join("; ");
+    Err(format!(
+        "{tool}: {}",
+        if why.is_empty() {
+            out.trim().to_string()
+        } else {
+            why
+        }
+    ))
 }
 
 /// The tar branch of [`live_safe_extract`].
@@ -4122,9 +4645,13 @@ pub fn gtk_notes_at(home: &str, cfg: &str, data: &str) -> Vec<String> {
     let mut notes = Vec::new();
     for ver in gsan::GTK_VERSIONS {
         let ini = gsan::gtk_ini_path(cfg, ver);
-        let Some(text) = read_text_lossy(&ini) else { continue };
+        let Some(text) = read_text_lossy(&ini) else {
+            continue;
+        };
         let settings = gsan::read_ini_settings(Some(&text));
-        notes.extend(gsan::plan_gtk_ini_notes(&mut fs, &ini, &settings, home, data));
+        notes.extend(gsan::plan_gtk_ini_notes(
+            &mut fs, &ini, &settings, home, data,
+        ));
     }
     notes
 }
@@ -4151,7 +4678,10 @@ fn qt_style_env<'a>(
     home: &'a str,
     xdg: Option<&'a str>,
 ) -> crate::themes::KvantumEnv<'a> {
-    let platform_theme = ["qt6ct", "qt5ct"].into_iter().find(|t| have(t)).unwrap_or("");
+    let platform_theme = ["qt6ct", "qt5ct"]
+        .into_iter()
+        .find(|t| have(t))
+        .unwrap_or("");
     // The environment's current icons, for a new qt6ct config (D2). Read only
     // when this config is really going to be needed.
     let icon_theme = if !platform_theme.is_empty()
@@ -4186,10 +4716,12 @@ fn current_icon_theme(de: &str, home: &str, xdg: Option<&str>) -> String {
             }
             crate::themes::parse_icon_theme_output(&crate::utils::decode_text(&r.stdout))
         }
-        S::GtkIni(path) => crate::gtk_sanitizer::read_ini_settings(read_text_lossy(&path).as_deref())
-            .get("gtk-icon-theme-name")
-            .cloned()
-            .unwrap_or_default(),
+        S::GtkIni(path) => {
+            crate::gtk_sanitizer::read_ini_settings(read_text_lossy(&path).as_deref())
+                .get("gtk-icon-theme-name")
+                .cloned()
+                .unwrap_or_default()
+        }
     }
 }
 
@@ -4271,7 +4803,16 @@ impl<'r> ApplyRun<'r> {
         have: &'r dyn Fn(&str) -> bool,
         sync_env: &'r dyn Fn(&mut crate::install_plan::Undo),
     ) -> Self {
-        ApplyRun { report: Default::default(), ok: false, env_written: false, treeland, run, have, sync_env, guarded: Vec::new() }
+        ApplyRun {
+            report: Default::default(),
+            ok: false,
+            env_written: false,
+            treeland,
+            run,
+            have,
+            sync_env,
+            guarded: Vec::new(),
+        }
     }
 
     fn ok_run(&self, argv: &[String], timeout_secs: Option<u64>) -> bool {
@@ -4292,10 +4833,16 @@ impl<'r> ApplyRun<'r> {
     ) -> Result<bool, crate::install_plan::Failure> {
         use crate::install_plan::Failure;
         fn write(path: &str) -> impl FnOnce(std::io::Error) -> Failure + '_ {
-            move |e| Failure::Write { path: path.to_string(), err: e.to_string() }
+            move |e| Failure::Write {
+                path: path.to_string(),
+                err: e.to_string(),
+            }
         }
         fn mkdir(path: &str) -> impl FnOnce(std::io::Error) -> Failure + '_ {
-            move |e| Failure::MakeDirs { path: path.to_string(), err: e.to_string() }
+            move |e| Failure::MakeDirs {
+                path: path.to_string(),
+                err: e.to_string(),
+            }
         }
         match step {
             ApplyStep::DdeTreelandGate => {
@@ -4306,7 +4853,9 @@ impl<'r> ApplyRun<'r> {
             // Commands that change desktop values (`gsettings`, `dconf`,
             // `xfconf-query`) go through the rollback: the previous value is taken
             // before them ([`crate::install_plan::Undo::run_kept`]).
-            ApplyStep::Primary(c) => self.ok = undo.run_kept(self.run, &c.argv, c.timeout).returncode == Some(0),
+            ApplyStep::Primary(c) => {
+                self.ok = undo.run_kept(self.run, &c.argv, c.timeout).returncode == Some(0)
+            }
             ApplyStep::BestEffort(c) => {
                 let _ = undo.run_kept(self.run, &c.argv, c.timeout);
             }
@@ -4321,9 +4870,15 @@ impl<'r> ApplyRun<'r> {
                 }
             }
             ApplyStep::GtkIni { path, key, value } => {
-                let existing = if Path::new(path).is_file() { read_text_lossy(path) } else { None };
-                let content = crate::themes::update_gtk_settings_ini(existing.as_deref(), key, value);
-                undo.write_text(Path::new(path), &content, false).map_err(write(path))?;
+                let existing = if Path::new(path).is_file() {
+                    read_text_lossy(path)
+                } else {
+                    None
+                };
+                let content =
+                    crate::themes::update_gtk_settings_ini(existing.as_deref(), key, value);
+                undo.write_text(Path::new(path), &content, false)
+                    .map_err(write(path))?;
             }
             ApplyStep::HyprctlCursor { theme, size } => {
                 if (self.have)("hyprctl") {
@@ -4351,27 +4906,51 @@ impl<'r> ApplyRun<'r> {
             ApplyStep::WriteIfOk { dir, path, content } => {
                 if self.ok {
                     undo.make_dirs(Path::new(dir)).map_err(mkdir(dir))?;
-                    undo.write_text(Path::new(path), content, false).map_err(write(path))?;
+                    undo.write_text(Path::new(path), content, false)
+                        .map_err(write(path))?;
                     self.env_written |= crate::compositor_autostart::is_environment_d_path(path);
                 }
             }
             ApplyStep::WriteSetsOk { dir, path, content } => {
                 undo.make_dirs(Path::new(dir)).map_err(mkdir(dir))?;
-                undo.write_text(Path::new(path), content, true).map_err(write(path))?;
+                undo.write_text(Path::new(path), content, true)
+                    .map_err(write(path))?;
                 self.ok = true;
                 self.env_written |= crate::compositor_autostart::is_environment_d_path(path);
             }
-            ApplyStep::IniSetIfOk { path, section, key, value } => {
+            ApplyStep::IniSetIfOk {
+                path,
+                section,
+                key,
+                value,
+            } => {
                 if self.ok {
                     // We do not own the file: editing one key, not rewriting it.
-                    let existing = if Path::new(path).exists() { read_text_lossy(path) } else { None };
-                    let content = crate::defaults::set_ini_value(existing.as_deref(), section, key, value);
-                    undo.write_text(Path::new(path), &content, false).map_err(write(path))?;
+                    let existing = if Path::new(path).exists() {
+                        read_text_lossy(path)
+                    } else {
+                        None
+                    };
+                    let content =
+                        crate::defaults::set_ini_value(existing.as_deref(), section, key, value);
+                    undo.write_text(Path::new(path), &content, false)
+                        .map_err(write(path))?;
                 }
             }
-            ApplyStep::IniSetGuarded { path, section, key, value, only_if_file, keep_existing } => {
+            ApplyStep::IniSetGuarded {
+                path,
+                section,
+                key,
+                value,
+                only_if_file,
+                keep_existing,
+            } => {
                 if self.ok {
-                    let existing = if Path::new(path).exists() { read_text_lossy(path) } else { None };
+                    let existing = if Path::new(path).exists() {
+                        read_text_lossy(path)
+                    } else {
+                        None
+                    };
                     if let Some(text) = crate::themes::ini_guarded_text(
                         existing.as_deref(),
                         section,
@@ -4380,7 +4959,8 @@ impl<'r> ApplyRun<'r> {
                         *only_if_file,
                         *keep_existing,
                     ) {
-                        undo.write_text(Path::new(path), &text, false).map_err(write(path))?;
+                        undo.write_text(Path::new(path), &text, false)
+                            .map_err(write(path))?;
                     }
                 }
             }
@@ -4393,14 +4973,18 @@ impl<'r> ApplyRun<'r> {
                     if let Some(text) = read_text_lossy(path)
                         .and_then(|t| crate::themes::remove_gtk_settings_key(&t, key))
                     {
-                        undo.write_text(Path::new(path), &text, true).map_err(write(path))?;
+                        undo.write_text(Path::new(path), &text, true)
+                            .map_err(write(path))?;
                     }
                 }
             }
             ApplyStep::RemoveIfOk { path } => {
                 if self.ok {
                     undo.remove_file(Path::new(path))
-                        .map_err(|e| Failure::Remove { path: path.clone(), err: e.to_string() })?;
+                        .map_err(|e| Failure::Remove {
+                            path: path.clone(),
+                            err: e.to_string(),
+                        })?;
                     // A removed variables file must disappear from the mirrors too.
                     self.env_written |= crate::compositor_autostart::is_environment_d_path(path);
                 }
@@ -4417,7 +5001,8 @@ impl<'r> ApplyRun<'r> {
                 } else {
                     String::new()
                 };
-                self.ok = report.returncode == Some(0) && crate::qt_settings::parse_sound_theme(&raw) == *expect;
+                self.ok = report.returncode == Some(0)
+                    && crate::qt_settings::parse_sound_theme(&raw) == *expect;
             }
         }
         Ok(true)
@@ -4430,7 +5015,10 @@ impl<'r> ApplyRun<'r> {
         undo.after_external(std::mem::take(&mut self.guarded));
     }
 
-    pub(crate) fn finish(mut self, undo: &mut crate::install_plan::Undo) -> crate::themes::CursorReport {
+    pub(crate) fn finish(
+        mut self,
+        undo: &mut crate::install_plan::Undo,
+    ) -> crate::themes::CursorReport {
         self.settle(undo);
         if self.env_written {
             (self.sync_env)(undo);
@@ -4456,7 +5044,11 @@ fn exec_wm_config(
     undo: &mut crate::install_plan::Undo,
 ) -> (crate::themes::WmConfigOutcome, String) {
     use crate::themes::WmConfigOutcome as O;
-    let first_path = plan.candidates.first().map(|c| c.path.clone()).unwrap_or_default();
+    let first_path = plan
+        .candidates
+        .first()
+        .map(|c| c.path.clone())
+        .unwrap_or_default();
     // 1. The version: an old compositor will not read the include line.
     if let Some(gate) = &plan.min_version {
         if have(&gate.argv[0]) {
@@ -4470,9 +5062,16 @@ fn exec_wm_config(
         }
     }
     // 2. Which config the compositor will read.
-    let mut chosen = plan.candidates.iter().find(|c| Path::new(&c.path).is_file());
+    let mut chosen = plan
+        .candidates
+        .iter()
+        .find(|c| Path::new(&c.path).is_file());
     if chosen.is_none() {
-        if let Some(f) = plan.foreign.iter().find(|f| Path::new(f.as_str()).is_file()) {
+        if let Some(f) = plan
+            .foreign
+            .iter()
+            .find(|f| Path::new(f.as_str()).is_file())
+        {
             return (O::Foreign, f.clone());
         }
         match &plan.seed {
@@ -4483,7 +5082,10 @@ fn exec_wm_config(
                 let Some(text) = read_text_lossy(&seed.from) else {
                     return (O::Failed, target.path.clone());
                 };
-                if undo.write_text(Path::new(&target.path), &text, true).is_err() {
+                if undo
+                    .write_text(Path::new(&target.path), &text, true)
+                    .is_err()
+                {
                     return (O::Failed, target.path.clone());
                 }
                 chosen = Some(target);
@@ -4496,7 +5098,10 @@ fn exec_wm_config(
     };
     let path = file.path.clone();
     // 3. Our file, then the include line.
-    if undo.write_text(Path::new(&file.own_path), &file.own_content, true).is_err() {
+    if undo
+        .write_text(Path::new(&file.own_path), &file.own_content, true)
+        .is_err()
+    {
         return (O::Failed, path);
     }
     let Some(before) = read_text_lossy(&path) else {
@@ -4537,7 +5142,12 @@ fn exec_wm_config(
 /// The current theme (`size == false`) or cursor size in this environment:
 /// the first answer from the core's list of sources
 /// ([`crate::themes::cursor_queries`]).
-pub(crate) fn live_cursor_value(de: &str, home: &str, xdg: Option<&str>, size: bool) -> Option<String> {
+pub(crate) fn live_cursor_value(
+    de: &str,
+    home: &str,
+    xdg: Option<&str>,
+    size: bool,
+) -> Option<String> {
     use crate::themes::CursorQuery as Q;
     for q in crate::themes::cursor_queries(de, home, xdg, size) {
         let value = match q {
@@ -4553,9 +5163,12 @@ pub(crate) fn live_cursor_value(de: &str, home: &str, xdg: Option<&str>, size: b
             }
             Q::Ini { path, section, key } => read_text_lossy(&path)
                 .and_then(|t| crate::themes::ini_key_value(&t, &section, &key)),
-            Q::EnvFile { path, key } => read_text_lossy(&path)
-                .and_then(|t| crate::themes::env_file_key_value(&t, &key)),
-            Q::Env(name) => std::env::var(&name).ok().and_then(|v| crate::themes::clean_cursor_value(&v)),
+            Q::EnvFile { path, key } => {
+                read_text_lossy(&path).and_then(|t| crate::themes::env_file_key_value(&t, &key))
+            }
+            Q::Env(name) => std::env::var(&name)
+                .ok()
+                .and_then(|v| crate::themes::clean_cursor_value(&v)),
         };
         let value = match value {
             Some(v) if size && crate::themes::parse_cursor_size(&v).is_none() => None,
@@ -4578,11 +5191,20 @@ pub(crate) fn live_cursor_value(de: &str, home: &str, xdg: Option<&str>, size: b
 /// copy of its own here.
 fn kwin_reconfigure_argv() -> Option<Vec<String>> {
     let path = path_env();
-    crate::utils::DBUS_TOOL_PREFERENCE.iter().find_map(|(tool, kind)| {
-        let exe = crate::utils::resolve_tool(tool, &[], path.as_deref())?;
-        let (dest, obj, method) = crate::utils::KWIN_RECONFIGURE;
-        Some(crate::utils::dbus_call_argv(*kind, &exe, dest, obj, method, &[]))
-    })
+    crate::utils::DBUS_TOOL_PREFERENCE
+        .iter()
+        .find_map(|(tool, kind)| {
+            let exe = crate::utils::resolve_tool(tool, &[], path.as_deref())?;
+            let (dest, obj, method) = crate::utils::KWIN_RECONFIGURE;
+            Some(crate::utils::dbus_call_argv(
+                *kind,
+                &exe,
+                dest,
+                obj,
+                method,
+                &[],
+            ))
+        })
 }
 
 // ── The plan of pressing "Apply" (step 5a) ──────────────────────────────────
@@ -4602,7 +5224,10 @@ pub enum PressPlan {
     /// plan, commands through the substitutable `de_apply` machine; the result
     /// is not the command codes but the check "what the environment returns
     /// after the write" ([`crate::de_apply::check`]).
-    Desktop { steps: Vec<crate::install_plan::Step>, check: crate::de_apply::Check },
+    Desktop {
+        steps: Vec<crate::install_plan::Step>,
+        check: crate::de_apply::Check,
+    },
     /// A refusal before the first step: nothing is launched or written.
     /// `None` means the common "not applied" ([`apply_message`]).
     Refused(Option<String>),
@@ -4661,13 +5286,25 @@ pub struct LockFacts {
 /// (`--file name` -> `<config>/name`), once each, in command order. Their
 /// "what was there" is taken by [`crate::themes::ApplyStep::Guard`]: the
 /// commands themselves bypass the rollback.
-pub fn kconfig_files<'a>(cmds: impl IntoIterator<Item = &'a [String]>, config: &str) -> Vec<String> {
+pub fn kconfig_files<'a>(
+    cmds: impl IntoIterator<Item = &'a [String]>,
+    config: &str,
+) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for argv in cmds {
-        let is_kwrite = argv.first().is_some_and(|a| basename(a).starts_with("kwriteconfig"));
-        let file = argv.iter().position(|a| a == "--file").and_then(|i| argv.get(i + 1));
+        let is_kwrite = argv
+            .first()
+            .is_some_and(|a| basename(a).starts_with("kwriteconfig"));
+        let file = argv
+            .iter()
+            .position(|a| a == "--file")
+            .and_then(|i| argv.get(i + 1));
         if let (true, Some(file)) = (is_kwrite, file) {
-            let path = if file.starts_with('/') { file.clone() } else { format!("{}/{file}", config.trim_end_matches('/')) };
+            let path = if file.starts_with('/') {
+                file.clone()
+            } else {
+                format!("{}/{file}", config.trim_end_matches('/'))
+            };
             if !out.contains(&path) {
                 out.push(path);
             }
@@ -4754,13 +5391,19 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
         icon_theme: facts.qt_icon_theme.clone(),
         qt_desktop_installed: facts.qt_desktop_installed,
     };
-    let steps = |plan: Vec<crate::themes::ApplyStep>| plan.into_iter().map(Step::from).collect::<Vec<_>>();
+    let steps =
+        |plan: Vec<crate::themes::ApplyStep>| plan.into_iter().map(Step::from).collect::<Vec<_>>();
     let with_history = |plan: crate::themes::Plan, de: &str| PressPlan::Steps {
         steps: steps(plan.steps),
         history: Some((plan.history_kind, de.to_string())),
         say: PressSay::Plain,
     };
-    let primary = |argv: Vec<String>| Step::from(crate::themes::ApplyStep::Primary(Cmd { argv, timeout: None }));
+    let primary = |argv: Vec<String>| {
+        Step::from(crate::themes::ApplyStep::Primary(Cmd {
+            argv,
+            timeout: None,
+        }))
+    };
     match action {
         ApplyAction::KdeGlobal => {
             if !facts.global_theme_ok {
@@ -4784,18 +5427,23 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
                 return PressPlan::Refused(Some(if skipped.is_empty() {
                     tr("Nothing is selected to apply.")
                 } else {
-                    trf("Nothing from the Global Theme was applied: %1.", &[&skipped])
+                    trf(
+                        "Nothing from the Global Theme was applied: %1.",
+                        &[&skipped],
+                    )
                 }));
             }
             match with_history(got.plan, de) {
-                PressPlan::Steps { steps, history, .. } if !skipped.is_empty() => PressPlan::Steps {
-                    steps,
-                    history,
-                    say: PressSay::Pair {
-                        done: trf("⚠️ Global Theme applied, except: %1.", &[&skipped]),
-                        failed: apply_message(action, false),
-                    },
-                },
+                PressPlan::Steps { steps, history, .. } if !skipped.is_empty() => {
+                    PressPlan::Steps {
+                        steps,
+                        history,
+                        say: PressSay::Pair {
+                            done: trf("⚠️ Global Theme applied, except: %1.", &[&skipped]),
+                            failed: apply_message(action, false),
+                        },
+                    }
+                }
                 other => other,
             }
         }
@@ -4806,13 +5454,29 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
                 None => PressPlan::Refused(None),
             }
         }
-        ApplyAction::Kvantum => with_history(crate::themes::apply_kvantum_plan(theme, &qt_env()), "kde"),
+        ApplyAction::Kvantum => {
+            with_history(crate::themes::apply_kvantum_plan(theme, &qt_env()), "kde")
+        }
         ApplyAction::Gtk => {
-            let plan = with_history(crate::themes::apply_gtk_plan_scheme(theme, de, home, xdg, Some(facts.gtk_dark)), de);
+            let plan = with_history(
+                crate::themes::apply_gtk_plan_scheme(theme, de, home, xdg, Some(facts.gtk_dark)),
+                de,
+            );
             match (plan, &facts.gtk4) {
-                (PressPlan::Steps { mut steps, history, say }, Some(gtk4)) => {
+                (
+                    PressPlan::Steps {
+                        mut steps,
+                        history,
+                        say,
+                    },
+                    Some(gtk4),
+                ) => {
                     crate::gtk4_theme::extend_press(&mut steps, theme, de, gtk4);
-                    PressPlan::Steps { steps, history, say }
+                    PressPlan::Steps {
+                        steps,
+                        history,
+                        say,
+                    }
                 }
                 (plan, _) => plan,
             }
@@ -4832,12 +5496,22 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
             let [write_library, write_theme] = crate::kdecoration::write_argv(theme, library);
             let mut plan = vec![
                 primary(write_library),
-                Step::from(crate::themes::ApplyStep::IfOk(Cmd { argv: write_theme, timeout: None })),
+                Step::from(crate::themes::ApplyStep::IfOk(Cmd {
+                    argv: write_theme,
+                    timeout: None,
+                })),
             ];
             if let Some(argv) = facts.kwin_reconfigure.clone() {
-                plan.push(Step::from(crate::themes::ApplyStep::IfOk(Cmd { argv, timeout: Some(10) })));
+                plan.push(Step::from(crate::themes::ApplyStep::IfOk(Cmd {
+                    argv,
+                    timeout: Some(10),
+                })));
             }
-            PressPlan::Steps { steps: plan, history: None, say: PressSay::Plain }
+            PressPlan::Steps {
+                steps: plan,
+                history: None,
+                say: PressSay::Plain,
+            }
         }
         ApplyAction::WidgetStyle => PressPlan::Steps {
             steps: steps(crate::themes::apply_qt_style_plan(theme, &qt_env()).steps),
@@ -4850,10 +5524,17 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
         ApplyAction::Splash => PressPlan::Steps {
             steps: vec![
                 primary(lnf_component_plan("splash", theme).argv),
-                Step::from(crate::themes::ApplyStep::IfOk(Cmd { argv: splash_engine_plan(theme).argv, timeout: None })),
+                Step::from(crate::themes::ApplyStep::IfOk(Cmd {
+                    argv: splash_engine_plan(theme).argv,
+                    timeout: None,
+                })),
             ],
             history: None,
-            say: if theme == SPLASH_NONE { PressSay::Done(splash_off_message()) } else { PressSay::Plain },
+            say: if theme == SPLASH_NONE {
+                PressSay::Done(splash_off_message())
+            } else {
+                PressSay::Plain
+            },
         },
         ApplyAction::Lockscreen => PressPlan::Steps {
             steps: vec![primary(lnf_component_plan("lockscreen", theme).argv)],
@@ -4862,30 +5543,43 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
         },
         ApplyAction::NativeGlobal => {
             let Some(press) = &facts.native else {
-                return PressPlan::Refused(Some(trf("The theme “%1” is no longer on disk.", &[&theme])));
+                return PressPlan::Refused(Some(trf(
+                    "The theme “%1” is no longer on disk.",
+                    &[&theme],
+                )));
             };
             // A change of the dark variant of GTK programs is said after the outcome:
             // it shows in Plasma too.
             let note = press.dark.and_then(|d| d.change_note());
             match crate::native_global::press_steps(press) {
                 Err(why) => PressPlan::Refused(Some(why)),
-                Ok((steps, skipped)) if skipped.is_empty() && note.is_none() => {
-                    PressPlan::Steps { steps, history: None, say: PressSay::Plain }
-                }
+                Ok((steps, skipped)) if skipped.is_empty() && note.is_none() => PressPlan::Steps {
+                    steps,
+                    history: None,
+                    say: PressSay::Plain,
+                },
                 Ok((steps, skipped)) => {
                     let done = match (skipped.is_empty(), note) {
                         // TRANSLATORS: %1 what changes for GTK apps (a sentence).
                         (true, note) => trf("Theme applied. %1", &[&note.unwrap_or_default()]),
-                        // TRANSLATORS: %1 the list of skipped parts with reasons.
-                        (false, None) => trf("⚠️ Theme applied, except: %1.", &[&skipped.join("; ")]),
+                        (false, None) => {
+                            // TRANSLATORS: %1 the list of skipped parts with reasons.
+                            trf("⚠️ Theme applied, except: %1.", &[&skipped.join("; ")])
+                        }
                         (false, Some(note)) => {
-                            format!("{} {note}", trf("⚠️ Theme applied, except: %1.", &[&skipped.join("; ")]))
+                            format!(
+                                "{} {note}",
+                                trf("⚠️ Theme applied, except: %1.", &[&skipped.join("; ")])
+                            )
                         }
                     };
                     PressPlan::Steps {
                         steps,
                         history: None,
-                        say: PressSay::Pair { done, failed: apply_message(action, false) },
+                        say: PressSay::Pair {
+                            done,
+                            failed: apply_message(action, false),
+                        },
                     }
                 }
             }
@@ -4900,9 +5594,16 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
             let standard = (!facts.cursor_safe && facts.cursor_standard)
                 .then(|| crate::themes::standard_cursor_plan(de, size, home, xdg))
                 .flatten();
-            match standard
-                .or_else(|| crate::themes::apply_cursor_plan_sized(theme, size, de, home, xdg, facts.cursor_safe))
-            {
+            match standard.or_else(|| {
+                crate::themes::apply_cursor_plan_sized(
+                    theme,
+                    size,
+                    de,
+                    home,
+                    xdg,
+                    facts.cursor_safe,
+                )
+            }) {
                 Some(plan) => PressPlan::Steps {
                     steps: steps(plan.steps),
                     history: Some((plan.history_kind, de.to_string())),
@@ -4930,11 +5631,21 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
         // play `freedesktop`, while the tab would say "applied" (a live case on
         // 03.10: kdeglobals named the theme "Sounds", which does not exist).
         ApplyAction::SoundTheme => {
-            let Some(sf) = &facts.sound else { return PressPlan::Refused(None) };
+            let Some(sf) = &facts.sound else {
+                return PressPlan::Refused(None);
+            };
             if !sf.exists {
-                return PressPlan::Refused(Some(crate::qt_settings::sound_theme_missing_message(theme)));
+                return PressPlan::Refused(Some(crate::qt_settings::sound_theme_missing_message(
+                    theme,
+                )));
             }
-            let plan = crate::qt_settings::sound_theme_plan(de, theme, &sf.kwrite, &sf.kread, sf.has_gsettings);
+            let plan = crate::qt_settings::sound_theme_plan(
+                de,
+                theme,
+                &sf.kwrite,
+                &sf.kread,
+                sf.has_gsettings,
+            );
             if plan.write.is_empty() {
                 return PressPlan::Refused(Some(tr(
                     "Nothing to write the sound theme with: neither kwriteconfig6 nor \
@@ -4948,12 +5659,18 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
                 v.push(Step::from(crate::themes::ApplyStep::Guard { paths: guard }));
             }
             v.extend(plan.write.iter().map(|argv| {
-                Step::from(crate::themes::ApplyStep::BestEffort(Cmd { argv: argv.clone(), timeout: None }))
+                Step::from(crate::themes::ApplyStep::BestEffort(Cmd {
+                    argv: argv.clone(),
+                    timeout: None,
+                }))
             }));
             let say = match plan.verify {
                 Some(read) => {
                     v.push(Step::from(crate::themes::ApplyStep::ReadBackSetsOk {
-                        read: Cmd { argv: read, timeout: None },
+                        read: Cmd {
+                            argv: read,
+                            timeout: None,
+                        },
                         expect: theme.to_string(),
                     }));
                     PressSay::Plain
@@ -4966,14 +5683,20 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
                     ),
                 },
             };
-            PressPlan::Steps { steps: v, history: None, say }
+            PressPlan::Steps {
+                steps: v,
+                history: None,
+                say,
+            }
         }
         // Lock screen wallpaper: the picture (`ok` depends on it), then the
         // auxiliary keys: they run even on failure, as in the old own path.
         // `kscreenlockerrc` will be rewritten by `kwriteconfig6` bypassing the
         // rollback, so its "what was there" is taken by `Guard`.
         ApplyAction::LockWallpaper => {
-            let Some(lf) = &facts.lock else { return PressPlan::Refused(None) };
+            let Some(lf) = &facts.lock else {
+                return PressPlan::Refused(None);
+            };
             match lock_wallpaper_plan_in(de, lf.treeland, &lf.install_dir, theme, lf.is_file) {
                 Err(e) => PressPlan::Refused(Some(e)),
                 Ok(plan) => {
@@ -4986,12 +5709,18 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
                     }
                     v.push(primary(plan.image.argv.clone()));
                     v.extend(plan.extra.iter().map(|c| {
-                        Step::from(crate::themes::ApplyStep::BestEffort(Cmd { argv: c.argv.clone(), timeout: None }))
+                        Step::from(crate::themes::ApplyStep::BestEffort(Cmd {
+                            argv: c.argv.clone(),
+                            timeout: None,
+                        }))
                     }));
                     PressPlan::Steps {
                         steps: v,
                         history: None,
-                        say: PressSay::Pair { done: plan.success_message, failed: plan.failure_message },
+                        say: PressSay::Pair {
+                            done: plan.success_message,
+                            failed: plan.failure_message,
+                        },
                     }
                 }
             }
@@ -5000,7 +5729,9 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
         // plan with an environment check; Conky (processes) goes its own way.
         ApplyAction::DeSection => match facts.desktop.clone() {
             Some(crate::de_apply::Plan::Refused(m)) => PressPlan::Refused(Some(m)),
-            Some(crate::de_apply::Plan::Steps { steps, check }) => PressPlan::Desktop { steps, check },
+            Some(crate::de_apply::Plan::Steps { steps, check }) => {
+                PressPlan::Desktop { steps, check }
+            }
             Some(crate::de_apply::Plan::Own) | None => PressPlan::Own,
         },
         ApplyAction::WallpaperBackground
@@ -5008,7 +5739,6 @@ pub fn press_plan_with(action: &ApplyAction, theme: &str, facts: &PressFacts) ->
         | ApplyAction::SystemTheme => PressPlan::Own,
     }
 }
-
 
 // ── environment detectors for system installation ───────────────────────────
 
@@ -5186,7 +5916,11 @@ impl LiveInstaller {
         let extract_dir_s = extract_dir.to_string_lossy().into_owned();
         let result = match live_safe_extract(archive_path, &extract_dir_s) {
             Ok(()) => self.install_archive(item, &cat, &extract_dir_s),
-            Err(e) => (false, trf("Couldn't unpack the archive: %1", &[&e]), Vec::new()),
+            Err(e) => (
+                false,
+                trf("Couldn't unpack the archive: %1", &[&e]),
+                Vec::new(),
+            ),
         };
         let _ = std::fs::remove_dir_all(&work);
         result
@@ -5238,7 +5972,10 @@ impl LiveInstaller {
         let mut dest_dirs = vec![cat.install_dir.clone()];
         // Window frames and shells also land inside a GTK theme with the same
         // name (`plan_nested_part`): its directory goes into the snapshot too.
-        if matches!(de_theme_marker(&cat.apply_kind), Some(DeThemeMarker::Subdir(_))) {
+        if matches!(
+            de_theme_marker(&cat.apply_kind),
+            Some(DeThemeMarker::Subdir(_))
+        ) {
             dest_dirs.push(crate::installed_scan::xdg_themes_dir(&self.home));
         }
         for actual in ACTUAL_TYPES_WITH_DIR {
@@ -5262,7 +5999,10 @@ impl LiveInstaller {
         // installed again, not something taken by a foreign theme.
         let own = self.recorded_paths(&item.id);
         let fallback_name = archive_theme_name(&item.download_name, &item.name);
-        let origin = ArchiveOrigin { extract_dir, fallback_name: &fallback_name };
+        let origin = ArchiveOrigin {
+            extract_dir,
+            fallback_name: &fallback_name,
+        };
         let out = plan_install_archive(&home, &snap, cat, origin, Some(&own));
         if !out.ok {
             return (false, out.message, Vec::new());
@@ -5274,11 +6014,18 @@ impl LiveInstaller {
             let dir = record
                 .paths
                 .first()
-                .map(|p| rstrip_slashes(p).rsplit_once('/').map(|(d, _)| d.to_string()))
+                .map(|p| {
+                    rstrip_slashes(p)
+                        .rsplit_once('/')
+                        .map(|(d, _)| d.to_string())
+                })
                 .unwrap_or_default()
                 .unwrap_or_default();
-            // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
-            let line = trf("Store category %1, actually %2 → %3", &[&cat.key, &actual, &dir]);
+            let line = trf(
+                // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
+                "Store category %1, actually %2 → %3",
+                &[&cat.key, &actual, &dir],
+            );
             self.say(&line);
         }
         if let Err(e) = exec_install_steps(&out.steps) {
@@ -5322,12 +6069,16 @@ impl LiveInstaller {
         // same file byte for byte.
         let own = self.recorded_paths(&item.id);
         let taken = |p: &str| -> bool {
-            let Ok(md) = std::fs::symlink_metadata(p) else { return false };
+            let Ok(md) = std::fs::symlink_metadata(p) else {
+                return false;
+            };
             if own.iter().any(|o| rstrip_slashes(o) == p) {
                 return false;
             }
             let same = md.file_type().is_file()
-                && std::fs::read(p).ok().is_some_and(|b| std::fs::read(archive_path).ok() == Some(b));
+                && std::fs::read(p)
+                    .ok()
+                    .is_some_and(|b| std::fs::read(archive_path).ok() == Some(b));
             !same
         };
         let plan = plan_single_file_with(item, cat, archive_path, &taken);
@@ -5378,7 +6129,11 @@ impl LiveInstaller {
         let extract_dir_s = extract_dir.to_string_lossy().into_owned();
         let result = match live_safe_extract(archive_path, &extract_dir_s) {
             Ok(()) => self.install_root_staged(item, cat, &env, &extract_dir_s),
-            Err(e) => (false, trf("Couldn't unpack the archive: %1", &[&e]), Vec::new()),
+            Err(e) => (
+                false,
+                trf("Couldn't unpack the archive: %1", &[&e]),
+                Vec::new(),
+            ),
         };
         let _ = std::fs::remove_dir_all(&work);
         result
@@ -5483,7 +6238,12 @@ impl LiveInstaller {
         data.get(content_id)
             .and_then(|e| e.get("paths"))
             .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
@@ -5494,17 +6254,15 @@ impl LiveInstaller {
     /// list did not see it: the card showed "not installed", and there was
     /// nothing to remove the theme with. Now the failure is visible to the
     /// person.
-    fn record(
-        &mut self,
-        item: &crate::models::ThemeItem,
-        apply_kind: &str,
-        paths: &[String],
-    ) {
+    fn record(&mut self, item: &crate::models::ThemeItem, apply_kind: &str, paths: &[String]) {
         // The theme went into `~/.local/share/themes`: right away a link in
         // `~/.themes` too, for those who read only that (MATE's "Appearance"
         // window).
         let xdg_themes = crate::installed_scan::xdg_themes_dir(&self.home);
-        if paths.iter().any(|p| p.rsplit_once('/').is_some_and(|(d, _)| d == xdg_themes)) {
+        if paths
+            .iter()
+            .any(|p| p.rsplit_once('/').is_some_and(|(d, _)| d == xdg_themes))
+        {
             for line in crate::installed_scan::sync_theme_links(&self.home) {
                 crate::log_info!("theme", "{line}");
             }
@@ -5636,7 +6394,10 @@ impl LiveInstaller {
         for d in &dirs {
             let idx = format!("{d}/{theme}/index.theme");
             if Path::new(&idx).is_file() {
-                files.insert(idx.clone(), Value::from(read_text_lossy(&idx).unwrap_or_default()));
+                files.insert(
+                    idx.clone(),
+                    Value::from(read_text_lossy(&idx).unwrap_or_default()),
+                );
             }
         }
         let fs = FsSnapshot::from_json(&serde_json::json!({ "dirs": {}, "files": files }));
@@ -5666,7 +6427,10 @@ impl LiveInstaller {
             }
             let idx = format!("{d}/index.theme");
             if Path::new(&idx).is_file() {
-                files.insert(idx.clone(), Value::from(read_text_lossy(&idx).unwrap_or_default()));
+                files.insert(
+                    idx.clone(),
+                    Value::from(read_text_lossy(&idx).unwrap_or_default()),
+                );
             }
         }
         let fs = FsSnapshot::from_json(&serde_json::json!({ "dirs": dirs, "files": files }));
@@ -5699,7 +6463,10 @@ impl LiveInstaller {
         let plan = press_plan_with(&action, theme, &facts);
         let cat = crate::categories::category_by_kind(&self.home_path(), "cursor");
         let (ok, msg) = self.run_press("", cat.as_ref(), theme, &action, plan);
-        (ok, msg.unwrap_or_else(|| apply_message(&action, ok).to_string()))
+        (
+            ok,
+            msg.unwrap_or_else(|| apply_message(&action, ok).to_string()),
+        )
     }
 
     /// Change only the cursor size: the theme stays current. The same path as
@@ -5709,7 +6476,8 @@ impl LiveInstaller {
     pub fn apply_cursor_size(&mut self, size: u32) -> (bool, String) {
         let xdg = xdg_config_home();
         let Some(theme) = live_cursor_value(&self.de, &self.home, xdg.as_deref(), false) else {
-            let text = tr("Couldn't find out which cursor theme is in use — pick a cursor theme first.");
+            let text =
+                tr("Couldn't find out which cursor theme is in use — pick a cursor theme first.");
             self.say(&text);
             return (false, text);
         };
@@ -5790,14 +6558,20 @@ impl LiveInstaller {
     /// icons question, or nothing (the theme asks for nothing, everything is
     /// in place or comes from the official repositories without a question,
     /// the answers are remembered).
-    pub fn theme_deps_ask(&self, item: &crate::models::ThemeItem, theme_name: &str) -> crate::themes::DepsAsk {
+    pub fn theme_deps_ask(
+        &self,
+        item: &crate::models::ThemeItem,
+        theme_name: &str,
+    ) -> crate::themes::DepsAsk {
         use crate::themes::DepsAsk;
         let cat = crate::categories::category_by_id(&self.home_path(), item.category_id);
         if !brings_theme_sets(&apply_action_for(cat.as_ref(), theme_name)) {
             return DepsAsk::Nothing;
         }
         let plan = self.theme_deps_plan(theme_name);
-        if plan.iter().all(|i| matches!(i.state, crate::themes::DepState::Installed(_)))
+        if plan
+            .iter()
+            .all(|i| matches!(i.state, crate::themes::DepState::Installed(_)))
             && !plan.iter().any(|i| i.role == crate::themes::DepRole::Icons)
         {
             return DepsAsk::Nothing;
@@ -5825,7 +6599,9 @@ impl LiveInstaller {
             .into_iter()
             .map(|root| format!("{root}/{theme}/index.theme"))
             .find_map(|p| read_text_lossy(&p));
-        let Some(index) = index else { return Vec::new() };
+        let Some(index) = index else {
+            return Vec::new();
+        };
         let deps = crate::themes::theme_deps(&index);
         let roots = crate::themes::dep_search_roots(&self.home, &data, &dirs);
         crate::themes::plan_theme_deps(&deps, &live_deps_family(), &|role, wanted| {
@@ -5846,7 +6622,7 @@ impl LiveInstaller {
     /// it, and the result names it. What got installed is decided by the
     /// disk, not by the exit code.
     pub fn prepare_theme_deps(&mut self, item: &crate::models::ThemeItem, theme: &str) {
-        use crate::themes::{DepState, deps_to_prepare};
+        use crate::themes::{deps_to_prepare, DepState};
         self.dep_skips.clear();
         let cat = crate::categories::category_by_id(&self.home_path(), item.category_id);
         if !brings_theme_sets(&apply_action_for(cat.as_ref(), theme)) {
@@ -5855,7 +6631,10 @@ impl LiveInstaller {
         if self.icons_choice.is_none() {
             self.icons_choice = crate::theme_watch::live_icons_choice(theme);
         }
-        let wanted = deps_to_prepare(&self.theme_deps_plan(theme), self.icons_choice == Some(true));
+        let wanted = deps_to_prepare(
+            &self.theme_deps_plan(theme),
+            self.icons_choice == Some(true),
+        );
         if wanted.is_empty() {
             return;
         }
@@ -5872,7 +6651,12 @@ impl LiveInstaller {
         }
         let consent = crate::themes::aur_consent(self.aur_choice, live_aur_answer());
         let in_official = |p: &str| live_in_official(p);
-        let packages = crate::themes::split_dep_packages(&need_package, &in_official, consent, live_aur_builder());
+        let packages = crate::themes::split_dep_packages(
+            &need_package,
+            &in_official,
+            consent,
+            live_aur_builder(),
+        );
         let mut repo_err: Option<String> = None;
         let mut aur_err: Option<String> = None;
         if !packages.repo.is_empty() {
@@ -5893,8 +6677,10 @@ impl LiveInstaller {
         }
         // Everything installed is in place: from here "Apply" takes what is ready.
         let now = self.theme_deps_plan(theme);
-        let installed =
-            |w: &crate::themes::DepItem| now.iter().any(|n| n.role == w.role && matches!(n.state, DepState::Installed(_)));
+        let installed = |w: &crate::themes::DepItem| {
+            now.iter()
+                .any(|n| n.role == w.role && matches!(n.state, DepState::Installed(_)))
+        };
         self.dep_skips = crate::themes::deps_left_out(
             &wanted,
             &installed,
@@ -5904,7 +6690,13 @@ impl LiveInstaller {
             home_err.as_deref(),
         );
         for (i, skip) in &self.dep_skips {
-            crate::log_warn!("theme", "\"{theme}\" applied without {:?} \"{}\": {}", i.role, i.wanted, skip.reason());
+            crate::log_warn!(
+                "theme",
+                "\"{theme}\" applied without {:?} \"{}\": {}",
+                i.role,
+                i.wanted,
+                skip.reason()
+            );
         }
         // The rest of "Apply" installs nothing: what was to be installed is done.
         self.deps_install = true;
@@ -5912,7 +6704,10 @@ impl LiveInstaller {
 
     /// Why [`Self::prepare_theme_deps`] left out the set of role `role`.
     fn dep_skip(&self, role: crate::themes::DepRole) -> Option<&crate::themes::DepSkip> {
-        self.dep_skips.iter().find(|(i, _)| i.role == role).map(|(_, s)| s)
+        self.dep_skips
+            .iter()
+            .find(|(i, _)| i.role == role)
+            .map(|(_, s)| s)
     }
 
     /// Apply the icons and cursor GTK theme `theme` comes with (installing
@@ -5959,7 +6754,10 @@ impl LiveInstaller {
         // ([`Self::prepare_theme_deps`]) is not installed a second time: one
         // line with the reason.
         items.retain(|i| {
-            let skipped = self.dep_skips.iter().find(|(s, _)| s.role == i.role && s.wanted == i.wanted);
+            let skipped = self
+                .dep_skips
+                .iter()
+                .find(|(s, _)| s.role == i.role && s.wanted == i.wanted);
             if let Some((_, skip)) = skipped {
                 if !matches!(i.state, crate::themes::DepState::Installed(_)) {
                     lines.push(crate::themes::dep_skipped_line(i.role, &i.wanted, skip));
@@ -5971,7 +6769,10 @@ impl LiveInstaller {
         let icons_ok = self.icons_choice == Some(true);
         if !icons_ok {
             if self.icons_choice == Some(false) {
-                for i in items.iter().filter(|i| i.role == crate::themes::DepRole::Icons) {
+                for i in items
+                    .iter()
+                    .filter(|i| i.role == crate::themes::DepRole::Icons)
+                {
                     lines.push(crate::themes::dep_icons_kept_line(&i.wanted));
                 }
             }
@@ -5980,7 +6781,9 @@ impl LiveInstaller {
         // Consent to installation: icons by the answer to their own question,
         // the rest by the common question about packages.
         let deps_install = self.deps_install;
-        let consent = move |role: crate::themes::DepRole| deps_install || (icons_ok && role == crate::themes::DepRole::Icons);
+        let consent = move |role: crate::themes::DepRole| {
+            deps_install || (icons_ok && role == crate::themes::DepRole::Icons)
+        };
         let auto_home = crate::theme_watch::auto_home_enabled();
         {
             for item in items.iter_mut() {
@@ -5993,7 +6796,10 @@ impl LiveInstaller {
                 match self.install_home_set(item.role, &item.wanted) {
                     Ok(name) => item.state = crate::themes::DepState::Installed(name),
                     Err(e) => {
-                        let line = trf("⚠️ Couldn't download %1: %2", &[&crate::themes::dep_label(item.role, &item.wanted), &e]);
+                        let line = trf(
+                            "⚠️ Couldn't download %1: %2",
+                            &[&crate::themes::dep_label(item.role, &item.wanted), &e],
+                        );
                         self.say(&line);
                     }
                 }
@@ -6043,7 +6849,9 @@ impl LiveInstaller {
             let name = match &item.state {
                 DepState::Installed(name) => Some(name.clone()),
                 // The truth is the disk after installation, not the helper's exit code.
-                DepState::Installable(_) if consent(item.role) => live_find_dep(item.role, &item.wanted, &roots),
+                DepState::Installable(_) if consent(item.role) => {
+                    live_find_dep(item.role, &item.wanted, &roots)
+                }
                 _ => None,
             };
             let Some(name) = name else {
@@ -6052,7 +6860,8 @@ impl LiveInstaller {
                     _ => crate::themes::dep_not_installed_line(
                         item.role,
                         &item.wanted,
-                        consent(item.role).then_some(install_error.as_deref().unwrap_or(&didnt_bring)),
+                        consent(item.role)
+                            .then_some(install_error.as_deref().unwrap_or(&didnt_bring)),
                     ),
                 });
                 continue;
@@ -6081,13 +6890,26 @@ impl LiveInstaller {
         let valid = self.icon_theme_valid(name) || {
             let read = |p: &str| read_text_lossy(p);
             let is_dir = |p: &str| Path::new(p).is_dir();
-            crate::themes::find_installed_dep(crate::themes::DepRole::Icons, name, roots, &is_dir, &|_| Vec::new(), &read)
-                .as_deref()
+            crate::themes::find_installed_dep(
+                crate::themes::DepRole::Icons,
+                name,
+                roots,
+                &is_dir,
+                &|_| Vec::new(),
+                &read,
+            )
+            .as_deref()
                 == Some(name)
         };
         let de = self.de.clone();
         let home = self.home.clone();
-        match crate::themes::apply_icon_plan_xdg(name, &de, &home, xdg_config_home().as_deref(), valid) {
+        match crate::themes::apply_icon_plan_xdg(
+            name,
+            &de,
+            &home,
+            xdg_config_home().as_deref(),
+            valid,
+        ) {
             Some(plan) => self.run_theme_plan(&plan, name, &de),
             None => false,
         }
@@ -6100,7 +6922,11 @@ impl LiveInstaller {
     ///
     /// It is installed by the same installer as store themes, with an entry
     /// in the installed log, so "Remove" in "Appearance" will remove it.
-    pub fn install_home_set(&mut self, role: crate::themes::DepRole, wanted: &str) -> Result<String, String> {
+    pub fn install_home_set(
+        &mut self,
+        role: crate::themes::DepRole,
+        wanted: &str,
+    ) -> Result<String, String> {
         use crate::themes::HomeSource;
         let Some(source) = crate::themes::dep_home_source(role, wanted) else {
             return Err(tr("Rexon doesn't know where to download it"));
@@ -6110,7 +6936,9 @@ impl LiveInstaller {
         let failed = || tr("the download failed");
         match source {
             HomeSource::None => return Err(tr("Rexon doesn't know where to download it")),
-            HomeSource::Ocs { content_id, file, .. } => {
+            HomeSource::Ocs {
+                content_id, file, ..
+            } => {
                 let category = match role {
                     crate::themes::DepRole::Icons => 132,
                     crate::themes::DepRole::Cursor => 107,
@@ -6118,12 +6946,13 @@ impl LiveInstaller {
                 let io = crate::ocs::LiveOcsIo::new(&self.home);
                 let preview_dir = io.preview_dir();
                 let mut client = crate::ocs::OcsClient::new(io, &preview_dir);
-                let work = mkdtemp_in(&std::env::temp_dir(), "rexon-deps-").map_err(|e| e.to_string())?;
+                let work =
+                    mkdtemp_in(&std::env::temp_dir(), "rexon-deps-").map_err(|e| e.to_string())?;
                 let dest = work.join(file).to_string_lossy().into_owned();
                 let link_of = |item: &crate::models::ThemeItem| {
-                    item.download_links
-                        .iter()
-                        .position(|l| l.get("name").and_then(serde_json::Value::as_str) == Some(file))
+                    item.download_links.iter().position(|l| {
+                        l.get("name").and_then(serde_json::Value::as_str) == Some(file)
+                    })
                 };
                 // Details come from the store cache (a day), gently on the site. The
                 // store's file links are signed and expire over time: if the download
@@ -6135,7 +6964,9 @@ impl LiveInstaller {
                     } else {
                         client.get_item_cached(content_id, crate::ocs::DETAIL_TTL_SECS)
                     };
-                    let Some(mut item) = content.map(|c| c.item) else { continue };
+                    let Some(mut item) = content.map(|c| c.item) else {
+                        continue;
+                    };
                     item.category_id = category;
                     let Some(idx) = link_of(&item) else { continue };
                     if client.download(&item, &dest, idx as isize, false) {
@@ -6147,7 +6978,11 @@ impl LiveInstaller {
                     None => Err(failed()),
                     Some(item) => {
                         let (ok, msg, _names) = self.install(&item, &dest);
-                        if ok { Ok(()) } else { Err(msg) }
+                        if ok {
+                            Ok(())
+                        } else {
+                            Err(msg)
+                        }
                     }
                 };
                 let _ = std::fs::remove_dir_all(&work);
@@ -6211,11 +7046,7 @@ impl LiveInstaller {
     /// login screen) go to [`Self::apply_own`]. After ANY application the GTK
     /// sanitizer must run: it repairs broken `gtk-{3,4}.0` links that would
     /// otherwise crash GTK4 applications.
-    pub fn apply(
-        &mut self,
-        item: &crate::models::ThemeItem,
-        theme_name: &str,
-    ) -> (bool, String) {
+    pub fn apply(&mut self, item: &crate::models::ThemeItem, theme_name: &str) -> (bool, String) {
         let home = self.home_path();
         let cat = crate::categories::category_by_id(&home, item.category_id);
         let action = apply_action_for(cat.as_ref(), theme_name);
@@ -6230,9 +7061,16 @@ impl LiveInstaller {
         // not leave a terminal that takes the theme's colours unreadable: pin
         // the pair under the same section's entry, and "Restore as it was" will
         // restore it too.
-        if ok && matches!(action, ApplyAction::Gtk | ApplyAction::KdeColors | ApplyAction::KdeGlobal) {
+        if ok
+            && matches!(
+                action,
+                ApplyAction::Gtk | ApplyAction::KdeColors | ApplyAction::KdeGlobal
+            )
+        {
             if let Some(cat) = cat.as_ref() {
-                if let Some(line) = crate::terminal_guard::guard_live(&self.de, &cat.key, theme_name, None) {
+                if let Some(line) =
+                    crate::terminal_guard::guard_live(&self.de, &cat.key, theme_name, None)
+                {
                     message.push('\n');
                     message.push_str(&line);
                 }
@@ -6259,7 +7097,12 @@ impl LiveInstaller {
     /// theme is valid, whether the GTK theme is dark, the Qt style switcher,
     /// what to call KWin with) are taken here and only for their own action;
     /// [`press_plan_with`] builds the plan from them.
-    pub fn press_plan(&self, cat: Option<&ThemeCategory>, action: &ApplyAction, theme_name: &str) -> PressPlan {
+    pub fn press_plan(
+        &self,
+        cat: Option<&ThemeCategory>,
+        action: &ApplyAction,
+        theme_name: &str,
+    ) -> PressPlan {
         let de = self.de.as_str();
         let home = self.home.as_str();
         let xdg = xdg_config_home();
@@ -6276,12 +7119,21 @@ impl LiveInstaller {
                 // without the window (a press not from "Appearance"), the look that
                 // carries over.
                 let choice = self.global_choice.or_else(|| {
-                    (de != "kde").then_some(crate::themes::GlobalChoice { appearance: true, layout: false, parts: None })
+                    (de != "kde").then_some(crate::themes::GlobalChoice {
+                        appearance: true,
+                        layout: false,
+                        parts: None,
+                    })
                 });
                 facts.global = choice.map(|choice| {
                     let io = crate::animations::SystemIo;
-                    let contents = crate::themes::lnf_contents_live(&io, home, theme_name).unwrap_or_default();
-                    let mut press = crate::themes::GlobalPress { choice, contents, ..Default::default() };
+                    let contents =
+                        crate::themes::lnf_contents_live(&io, home, theme_name).unwrap_or_default();
+                    let mut press = crate::themes::GlobalPress {
+                        choice,
+                        contents,
+                        ..Default::default()
+                    };
                     press.sections = self.global_sections(&press);
                     press
                 });
@@ -6290,7 +7142,11 @@ impl LiveInstaller {
             ApplyAction::NativeGlobal => facts.native = self.native_press(theme_name),
             ApplyAction::Gtk => {
                 facts.gtk_dark = gtk_theme_dark_live(theme_name, home);
-                facts.gtk4 = Some(crate::gtk4_theme::facts_live(theme_name, home, xdg.as_deref()));
+                facts.gtk4 = Some(crate::gtk4_theme::facts_live(
+                    theme_name,
+                    home,
+                    xdg.as_deref(),
+                ));
             }
             ApplyAction::Kvantum | ApplyAction::WidgetStyle => {
                 let env = qt_style_env(de, home, xdg.as_deref());
@@ -6309,7 +7165,9 @@ impl LiveInstaller {
                     .and_then(|v| crate::themes::parse_cursor_size(&v));
             }
             ApplyAction::DeSection => {
-                let kind = cat.and_then(|c| crate::categories::category_kind(&c.key)).unwrap_or("");
+                let kind = cat
+                    .and_then(|c| crate::categories::category_kind(&c.key))
+                    .unwrap_or("");
                 facts.desktop = Some(crate::de_apply::press_plan(
                     &crate::animations::SystemIo,
                     &crate::de_apply::Ctx::live(),
@@ -6320,7 +7178,11 @@ impl LiveInstaller {
             ApplyAction::LockWallpaper => {
                 let install_dir = cat.map(|c| c.install_dir.clone()).unwrap_or_default();
                 let is_file = Path::new(&join(&install_dir, theme_name)).is_file();
-                facts.lock = Some(LockFacts { install_dir, is_file, treeland: crate::dde::treeland_session_live() });
+                facts.lock = Some(LockFacts {
+                    install_dir,
+                    is_file,
+                    treeland: crate::dde::treeland_session_live(),
+                });
             }
             ApplyAction::SoundTheme => {
                 let dirs = crate::qt_settings::live_xdg_sound_theme_dirs();
@@ -6328,7 +7190,9 @@ impl LiveInstaller {
                 // `kwriteconfig6` and refused to write at all on Plasma 5, though
                 // `kwriteconfig5` exists there. We use the common synonym resolver.
                 let path = path_env();
-                let tool = |t: &str| crate::utils::resolve_tool(t, &[], path.as_deref()).unwrap_or_default();
+                let tool = |t: &str| {
+                    crate::utils::resolve_tool(t, &[], path.as_deref()).unwrap_or_default()
+                };
                 facts.sound = Some(SoundFacts {
                     exists: crate::qt_settings::sound_theme_exists(&dirs, theme_name),
                     kwrite: tool("kwriteconfig6"),
@@ -6337,7 +7201,9 @@ impl LiveInstaller {
                 });
             }
             ApplyAction::KdeColors => {
-                if let crate::shell_palette::SchemeWay::Layer { lxqt } = crate::shell_palette::scheme_way(de) {
+                if let crate::shell_palette::SchemeWay::Layer { lxqt } =
+                    crate::shell_palette::scheme_way(de)
+                {
                     let ctx = crate::shell_palette::SchemeCtx::live(de);
                     facts.colors = Some(crate::shell_palette::scheme_layer_press(
                         &crate::animations::SystemIo,
@@ -6376,7 +7242,9 @@ impl LiveInstaller {
                 // size. The previous size is in the press snapshot like every other
                 // written key, so «Restore as it was» brings it back.
                 let plan = |action: &ApplyAction| match action {
-                    ApplyAction::Cursor => self.cursor_press(&name, ng::pointer_size(&theme, self.cursor_size())),
+                    ApplyAction::Cursor => {
+                        self.cursor_press(&name, ng::pointer_size(&theme, self.cursor_size()))
+                    }
                     _ => self.press_plan(None, action, &name),
                 };
                 let dep_role = match part {
@@ -6384,14 +7252,22 @@ impl LiveInstaller {
                     Part::Pointer => Some(crate::themes::DepRole::Cursor),
                     _ => None,
                 };
-                let skipped = dep_role.filter(|_| !disk.has(part, &name)).and_then(|r| self.dep_skip(r));
+                let skipped = dep_role
+                    .filter(|_| !disk.has(part, &name))
+                    .and_then(|r| self.dep_skip(r));
                 let got = match action {
-                    Some(_) if part == Part::Icons && self.icons_choice == Some(false) => Err(ng::kept_icons_reason()),
+                    Some(_) if part == Part::Icons && self.icons_choice == Some(false) => {
+                        Err(ng::kept_icons_reason())
+                    }
                     // "Apply" tried to install the set and left it out: the reason, not a bare refusal.
-                    Some(_) if skipped.is_some() => Err(skipped.map(|s| s.reason()).unwrap_or_default()),
+                    Some(_) if skipped.is_some() => {
+                        Err(skipped.map(|s| s.reason()).unwrap_or_default())
+                    }
                     Some(action) => match plan(&action) {
                         PressPlan::Steps { steps, .. } => Ok(steps),
-                        PressPlan::Refused(why) => Err(why.unwrap_or_else(|| apply_message(&action, false))),
+                        PressPlan::Refused(why) => {
+                            Err(why.unwrap_or_else(|| apply_message(&action, false)))
+                        }
                         _ => Err(apply_message(&action, false)),
                     },
                     None if !disk.has(part, &name) => Err(ng::missing_reason(part, &name)),
@@ -6421,7 +7297,10 @@ impl LiveInstaller {
     fn global_sections(
         &self,
         press: &crate::themes::GlobalPress,
-    ) -> std::collections::BTreeMap<crate::themes::LnfPart, Result<Vec<crate::themes::ApplyStep>, String>> {
+    ) -> std::collections::BTreeMap<
+        crate::themes::LnfPart,
+        Result<Vec<crate::themes::ApplyStep>, String>,
+    > {
         use crate::themes::LnfPart;
         let de = self.de.as_str();
         let sel = crate::themes::global_selection(press, de);
@@ -6442,7 +7321,8 @@ impl LiveInstaller {
                     LnfPart::Icons => ApplyAction::Icons,
                     _ => ApplyAction::Cursor,
                 };
-                let name = crate::themes::lnf_section_value(&press.contents, part).unwrap_or_default();
+                let name =
+                    crate::themes::lnf_section_value(&press.contents, part).unwrap_or_default();
                 match self.press_plan(None, &action, &name) {
                     PressPlan::Steps { steps, .. } => Ok(steps
                         .into_iter()
@@ -6451,7 +7331,9 @@ impl LiveInstaller {
                             crate::install_plan::Step::File(_) => None,
                         })
                         .collect()),
-                    PressPlan::Refused(why) => Err(why.unwrap_or_else(|| apply_message(&action, false))),
+                    PressPlan::Refused(why) => {
+                        Err(why.unwrap_or_else(|| apply_message(&action, false)))
+                    }
                     _ => Err(apply_message(&action, false)),
                 }
             };
@@ -6494,12 +7376,18 @@ impl LiveInstaller {
         plan: PressPlan,
     ) -> (bool, Option<String>) {
         match plan {
-            PressPlan::Steps { steps, history, say } => {
+            PressPlan::Steps {
+                steps,
+                history,
+                say,
+            } => {
                 let report = self.exec_press(item_id, cat, theme_name, &steps);
                 let ok = report.ok;
                 let mut msg = match say {
                     PressSay::Plain => report.reason.clone().filter(|_| !ok),
-                    PressSay::Cursor => Some(crate::themes::cursor_apply_message(&self.de, &report)),
+                    PressSay::Cursor => {
+                        Some(crate::themes::cursor_apply_message(&self.de, &report))
+                    }
                     PressSay::Done(text) if ok => Some(text),
                     PressSay::Done(_) => report.reason.clone(),
                     PressSay::Pair { done, .. } if ok => Some(done),
@@ -6595,7 +7483,9 @@ impl LiveInstaller {
             }
             Ok(report) => {
                 match cat {
-                    Some(cat) if report.apply.ok => self.record_press(item_id, cat, theme_name, undo),
+                    Some(cat) if report.apply.ok => {
+                        self.record_press(item_id, cat, theme_name, undo)
+                    }
                     _ => undo.finish(true),
                 }
                 report.apply
@@ -6607,9 +7497,19 @@ impl LiveInstaller {
     /// entry in the common log ([`crate::install_journal::Applied`]): files and
     /// the previous desktop values (`gsettings`/`dconf`, `xfconf`). If the
     /// press touched neither, there is nothing to record.
-    fn record_press(&mut self, item_id: &str, cat: &ThemeCategory, theme: &str, mut undo: crate::install_plan::Undo) {
+    fn record_press(
+        &mut self,
+        item_id: &str,
+        cat: &ThemeCategory,
+        theme: &str,
+        mut undo: crate::install_plan::Undo,
+    ) {
         use crate::install_journal as journal;
-        let rexon = PathBuf::from(crate::utils::config_home(xdg_config_home().as_deref(), &self.home)).join("rexon");
+        let rexon = PathBuf::from(crate::utils::config_home(
+            xdg_config_home().as_deref(),
+            &self.home,
+        ))
+        .join("rexon");
         let dir = journal::applied_snapshot_dir(&rexon, &cat.key);
         let first = std::fs::read_dir(&dir)
             .map(|rd| {
@@ -6625,7 +7525,8 @@ impl LiveInstaller {
             return;
         }
         let key = journal::key_of(journal::Source::Store, item_id);
-        let item = (!item_id.is_empty() && journal::view_at(&rexon).items.contains_key(&key)).then_some(key);
+        let item = (!item_id.is_empty() && journal::view_at(&rexon).items.contains_key(&key))
+            .then_some(key);
         let text = |p: &Path| p.to_string_lossy().into_owned();
         let applied = journal::Applied {
             section: cat.key.clone(),
@@ -6635,12 +7536,23 @@ impl LiveInstaller {
             snapshot: text(&dir),
             files: touched
                 .iter()
-                .map(|t| journal::AppliedFile { path: text(&t.path), before: t.before.as_deref().map(text), dir: t.dir })
+                .map(|t| journal::AppliedFile {
+                    path: text(&t.path),
+                    before: t.before.as_deref().map(text),
+                    dir: t.dir,
+                })
                 .collect(),
         };
-        let values = values.into_iter().map(journal::AppliedValue::from).collect();
+        let values = values
+            .into_iter()
+            .map(journal::AppliedValue::from)
+            .collect();
         if let Err(e) = journal::record_applied_values_at(&rexon, applied, values) {
-            crate::log_warn!("install", "«Применить» не записано в общий журнал ({}) — {e}", rexon.display());
+            crate::log_warn!(
+                "install",
+                "«Применить» не записано в общий журнал ({}) — {e}",
+                rexon.display()
+            );
         }
     }
 
@@ -6748,7 +7660,10 @@ impl LiveInstaller {
         );
         if ok && cat.apply_kind == "sddm" {
             if let Some(note) = sddm_elsewhere_note(&active_login_manager()) {
-                return (true, format!("{}. {note}", trf("✅ Applied: %1", &[&theme])));
+                return (
+                    true,
+                    format!("{}. {note}", trf("✅ Applied: %1", &[&theme])),
+                );
             }
         }
         (ok, msg)
@@ -6811,7 +7726,10 @@ impl LiveInstaller {
     fn apply_wallpaper_pack(&mut self, install_dir: &str, theme_name: &str) -> (bool, String) {
         let pack_dir = join(install_dir, theme_name);
         if !Path::new(&pack_dir).is_dir() {
-            return (false, trf("Wallpaper pack folder not found: %1", &[&pack_dir]));
+            return (
+                false,
+                trf("Wallpaper pack folder not found: %1", &[&pack_dir]),
+            );
         }
         let snap = install_tree_snapshot(&pack_dir, &[]);
         let images = pack_images(&snap, &pack_dir);
@@ -6873,7 +7791,10 @@ impl LiveInstaller {
     pub fn remove_loose_system_theme(&mut self, path: &str) -> (bool, String) {
         let cats = crate::categories::categories(Path::new(&self.home));
         let Some((cat, theme)) = system_theme_of_path(&cats, path) else {
-            return (false, trf("Couldn't remove “%1”: unexpected theme name.", &[&path]));
+            return (
+                false,
+                trf("Couldn't remove “%1”: unexpected theme name.", &[&path]),
+            );
         };
         let (ok, why) = self.remove_system_theme(&cat, &theme);
         if !ok {
@@ -6922,7 +7843,9 @@ pub fn system_theme_of_path(cats: &[ThemeCategory], path: &str) -> Option<(Theme
         return None;
     }
     cats.iter()
-        .find(|c| c.requires_root && !c.install_dir.is_empty() && rstrip_slashes(&c.install_dir) == parent)
+        .find(|c| {
+            c.requires_root && !c.install_dir.is_empty() && rstrip_slashes(&c.install_dir) == parent
+        })
         .map(|c| (c.clone(), name.to_string()))
 }
 
@@ -6934,7 +7857,10 @@ fn path_present(p: &str) -> bool {
 /// This machine's home trash (`$XDG_DATA_HOME/Trash`).
 fn home_trash_live() -> String {
     let xdg_data = std::env::var("XDG_DATA_HOME").ok();
-    crate::utils::home_trash_dir(xdg_data.as_deref(), &std::env::var("HOME").unwrap_or_default())
+    crate::utils::home_trash_dir(
+        xdg_data.as_deref(),
+        &std::env::var("HOME").unwrap_or_default(),
+    )
 }
 
 /// Remove purchase `content_id` by log `log_path`: a port of
@@ -7002,17 +7928,23 @@ pub fn uninstall_from_log(
     // already removed by the helper above, so their steps are not repeated.
     // No entry (the common log was not read): the old way, by disk.
     let journal = crate::install_journal::store_view(log_path);
-    let entry = journal.items.get(&crate::install_journal::key_of(crate::install_journal::Source::Store, content_id));
+    let entry = journal.items.get(&crate::install_journal::key_of(
+        crate::install_journal::Source::Store,
+        content_id,
+    ));
     let by_journal = entry.is_some();
     let steps: Vec<ExtStep> = match entry {
         Some(e) => crate::install_journal::removal_plan(e, &crate::install_journal::probe_live)
             .steps
             .into_iter()
             .filter(|st| {
-                crate::install_journal::removal_path(st).is_some_and(|p| system_theme_of_path(cats, &p).is_none())
+                crate::install_journal::removal_path(st)
+                    .is_some_and(|p| system_theme_of_path(cats, &p).is_none())
             })
             .collect(),
-        None => plan_uninstall(&local, &|p| Path::new(p).is_dir(), &|p| Path::new(p).is_file()),
+        None => plan_uninstall(&local, &|p| Path::new(p).is_dir(), &|p| {
+            Path::new(p).is_file()
+        }),
     };
     // The removed purchase paths are counted in "Removed (N paths)"; the
     // service link `~/.themes` is not (cleanup removed it before as well,
@@ -7024,7 +7956,10 @@ pub fn uninstall_from_log(
     // A Conky widget goes to the trash rather than being erased, as with the
     // "Remove" of its tile (`theme_removal::commit`): a widget may carry the
     // person's edits.
-    let conky_root = format!("{}/", crate::de_apply::conky_root(&crate::de_apply::Ctx::live()));
+    let conky_root = format!(
+        "{}/",
+        crate::de_apply::conky_root(&crate::de_apply::Ctx::live())
+    );
     let trash = home_trash_live();
     let date = crate::utils::trash_deletion_date_now();
     for step in &steps {
@@ -7036,8 +7971,8 @@ pub fn uninstall_from_log(
         if path.starts_with(&conky_root) {
             match crate::utils::move_to_trash(Path::new(path), Path::new(&trash), &date) {
                 Ok(_) => removed += usize::from(counted(path)),
-                // TRANSLATORS: %1 is a Conky widget name, %2 the system error.
                 Err(e) => problems.push(trf(
+                    // TRANSLATORS: %1 is a Conky widget name, %2 the system error.
                     "Couldn't move “%1” to the trash: %2. The widget stays where it was.",
                     &[&name, &e],
                 )),
@@ -7073,7 +8008,14 @@ pub fn uninstall_from_log(
     let left: Vec<&String> = paths.iter().filter(|p| path_present(p)).collect();
     if !problems.is_empty() || !left.is_empty() {
         let mut message = if problems.is_empty() {
-            trf("Couldn't remove %1.", &[&left.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")])
+            trf(
+                "Couldn't remove %1.",
+                &[&left
+                    .iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")],
+            )
         } else {
             problems.join(" ")
         };
@@ -7092,9 +8034,16 @@ pub fn uninstall_from_log(
     let gone_inside: Vec<String> = data
         .iter()
         .filter(|(_, rec)| {
-            let inner: Vec<&str> = rec["paths"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+            let inner: Vec<&str> = rec["paths"]
+                .as_array()
+                .map(|a| a.iter().filter_map(Value::as_str).collect())
+                .unwrap_or_default();
             !inner.is_empty()
-                && inner.iter().any(|q| paths.iter().any(|p| q.starts_with(&format!("{}/", rstrip_slashes(p)))))
+                && inner.iter().any(|q| {
+                    paths
+                        .iter()
+                        .any(|p| q.starts_with(&format!("{}/", rstrip_slashes(p))))
+                })
                 && !inner.iter().any(|q| path_present(q))
         })
         .map(|(id, _)| id.clone())
@@ -7225,7 +8174,11 @@ mod tests {
     impl crate::wallpaper_exec::WpSys for WpFake {
         fn run(&mut self, argv: &[String], _t: f64) -> Option<crate::session_splash::RunOut> {
             self.log.push(format!("run {}", argv.join(" ")));
-            Some(crate::session_splash::RunOut { rc: 0, stdout: String::new(), stderr: String::new() })
+            Some(crate::session_splash::RunOut {
+                rc: 0,
+                stdout: String::new(),
+                stderr: String::new(),
+            })
         }
         fn spawn(&mut self, argv: &[String], _new_session: bool) -> Result<i64, String> {
             self.log.push(format!("spawn {}", argv.join(" ")));
@@ -7261,7 +8214,11 @@ mod tests {
         fn write_text(&mut self, _path: &str, _content: &str) {}
         fn remove_file(&mut self, _path: &str) {}
         fn env(&mut self, name: &str) -> String {
-            if name == "HOME" { "/fake-home".into() } else { String::new() }
+            if name == "HOME" {
+                "/fake-home".into()
+            } else {
+                String::new()
+            }
         }
         fn monotonic(&mut self) -> f64 {
             self.clock += 1.0;
@@ -7273,9 +8230,19 @@ mod tests {
         fn bridge_notify(&mut self, _live: bool, _name: &str, _announce: bool) {}
     }
 
-    fn wp_slot(de: &str, tools: &[&'static str], path: &str) -> crate::wallpaper_exec::ExecSlot<WpFake> {
-        let sys = WpFake { tools: tools.to_vec(), files: vec![path.to_string()], ..WpFake::default() };
-        std::sync::Arc::new(std::sync::Mutex::new(Some(crate::wallpaper_exec::WallpaperExec::with_env(sys, de, "wayland"))))
+    fn wp_slot(
+        de: &str,
+        tools: &[&'static str],
+        path: &str,
+    ) -> crate::wallpaper_exec::ExecSlot<WpFake> {
+        let sys = WpFake {
+            tools: tools.to_vec(),
+            files: vec![path.to_string()],
+            ..WpFake::default()
+        };
+        std::sync::Arc::new(std::sync::Mutex::new(Some(
+            crate::wallpaper_exec::WallpaperExec::with_env(sys, de, "wayland"),
+        )))
     }
 
     fn wp_log(slot: &crate::wallpaper_exec::ExecSlot<WpFake>) -> Vec<String> {
@@ -7294,18 +8261,31 @@ mod tests {
             let (ok, _) = apply_static_with_slot(&slot, pic);
             assert!(ok, "{de}");
             let log = wp_log(&slot);
-            assert!(log.iter().any(|l| l == &format!("spawn swaybg -i {pic} -m fill")), "{de}: {log:?}");
+            assert!(
+                log.iter()
+                    .any(|l| l == &format!("spawn swaybg -i {pic} -m fill")),
+                "{de}: {log:?}"
+            );
             // A second picture replaces the previous background holder rather
             // than putting a second swaybg on top.
             let (ok, _) = apply_static_with_slot(&slot, pic);
             assert!(ok);
-            assert!(wp_log(&slot).iter().any(|l| l.starts_with("kill ")), "{de}: держатель не снят");
+            assert!(
+                wp_log(&slot).iter().any(|l| l.starts_with("kill ")),
+                "{de}: держатель не снят"
+            );
 
             let slot = wp_slot(de, &["swww"], pic);
             assert!(apply_static_with_slot(&slot, pic).0, "{de}");
             let log = wp_log(&slot);
-            assert!(log.iter().any(|l| l == "run swww query"), "{de}: демон swww не проверен: {log:?}");
-            assert!(log.iter().any(|l| l == &format!("run swww img {pic}")), "{de}: {log:?}");
+            assert!(
+                log.iter().any(|l| l == "run swww query"),
+                "{de}: демон swww не проверен: {log:?}"
+            );
+            assert!(
+                log.iter().any(|l| l == &format!("run swww img {pic}")),
+                "{de}: {log:?}"
+            );
         }
         // Nothing to set it with: an honest refusal with a hint about what to install.
         let slot = wp_slot("niri", &[], pic);
@@ -7315,7 +8295,9 @@ mod tests {
         // Full environments use the same executor, with the native key.
         let slot = wp_slot("gnome", &[], pic);
         assert!(apply_static_with_slot(&slot, pic).0);
-        assert!(wp_log(&slot).iter().any(|l| l.starts_with("run gsettings set org.gnome.desktop.background picture-uri")));
+        assert!(wp_log(&slot)
+            .iter()
+            .any(|l| l.starts_with("run gsettings set org.gnome.desktop.background picture-uri")));
     }
 
     /// Deepin themes: a stop before any write in any session, `ok = false`, not
@@ -7327,14 +8309,21 @@ mod tests {
         let path = dir.join("written").to_string_lossy().into_owned();
         let steps = vec![
             ApplyStep::DdeTreelandGate,
-            ApplyStep::WriteSetsOk { dir: dir.to_string_lossy().into_owned(), path: path.clone(), content: "x".into() },
+            ApplyStep::WriteSetsOk {
+                dir: dir.to_string_lossy().into_owned(),
+                path: path.clone(),
+                content: "x".into(),
+            },
         ];
         for treeland in [true, false] {
             let r = exec_apply_plan_report_in(&steps, treeland);
             assert!(!r.ok);
             assert_eq!(r.reason, Some(crate::dde::refusal(treeland)));
             assert!(!Path::new(&path).exists(), "в Deepin ничего не пишем");
-            assert_eq!(crate::themes::cursor_apply_message("deepin", &r), crate::dde::refusal(treeland));
+            assert_eq!(
+                crate::themes::cursor_apply_message("deepin", &r),
+                crate::dde::refusal(treeland)
+            );
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -7344,12 +8333,27 @@ mod tests {
     #[test]
     fn deepin_lock_wallpaper_in_treeland_goes_to_control_center() {
         let wl = lock_wallpaper_plan_in("deepin", true, "/h/Обои", "a b.png", true).unwrap();
-        assert_eq!(wl.image.argv, crate::dde::control_center_wallpaper_argv("/h/Обои/a b.png", true));
+        assert_eq!(
+            wl.image.argv,
+            crate::dde::control_center_wallpaper_argv("/h/Обои/a b.png", true)
+        );
         let page = wl.image.argv.last().unwrap();
         assert!(page.ends_with("&type=lock"), "{page}");
-        assert!(page.contains("url=file:///h/%D0%9E%D0%B1%D0%BE%D0%B8/a%20b.png"), "{page}");
-        assert_eq!(lock_wallpaper_plan_in("deepin", false, "/h", "a.png", true).err(), Some(crate::dde::not_treeland_message()));
-        assert_eq!(lock_wallpaper_plan_in("kde", true, "/h", "a.png", true).unwrap().image.argv[0], "kwriteconfig6");
+        assert!(
+            page.contains("url=file:///h/%D0%9E%D0%B1%D0%BE%D0%B8/a%20b.png"),
+            "{page}"
+        );
+        assert_eq!(
+            lock_wallpaper_plan_in("deepin", false, "/h", "a.png", true).err(),
+            Some(crate::dde::not_treeland_message())
+        );
+        assert_eq!(
+            lock_wallpaper_plan_in("kde", true, "/h", "a.png", true)
+                .unwrap()
+                .image
+                .argv[0],
+            "kwriteconfig6"
+        );
     }
 
     /// Its own directory for the check in `std::env::temp_dir()`.
@@ -7357,10 +8361,8 @@ mod tests {
         use std::sync::atomic::{AtomicU64, Ordering};
         static SEQ: AtomicU64 = AtomicU64::new(0);
         let n = SEQ.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "rexon_ainst_{tag}_{}_{n}",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("rexon_ainst_{tag}_{}_{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).expect("временный каталог создан");
         path
@@ -7388,7 +8390,14 @@ mod tests {
     fn write_log(root: &Path, paths: &[&Path]) -> String {
         let log = s(&root.join("installed_themes.json"));
         let list: Vec<String> = paths.iter().map(|p| format!("\"{}\"", s(p))).collect();
-        std::fs::write(&log, format!("{{\"777\": {{\"name\": \"Neon\", \"paths\": [{}]}}}}", list.join(","))).unwrap();
+        std::fs::write(
+            &log,
+            format!(
+                "{{\"777\": {{\"name\": \"Neon\", \"paths\": [{}]}}}}",
+                list.join(",")
+            ),
+        )
+        .unwrap();
         log
     }
 
@@ -7410,14 +8419,19 @@ mod tests {
         std::fs::set_permissions(&theme, std::fs::Permissions::from_mode(0o555)).unwrap();
         let log = write_log(&root, &[&theme]);
         let cats = sandbox_cats(&root);
-        let (ok, msg) = uninstall_from_log(&s(&root), &log, "777", &cats, &mut |_, _| panic!("не системная тема"));
+        let (ok, msg) = uninstall_from_log(&s(&root), &log, "777", &cats, &mut |_, _| {
+            panic!("не системная тема")
+        });
         let stays = theme.is_dir();
         std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o755)).unwrap();
         std::fs::set_permissions(&theme, std::fs::Permissions::from_mode(0o755)).unwrap();
         // Under root permissions do not get in the way, so there is nothing to check.
         if stays {
             assert!(!ok, "{msg}");
-            assert!(log_has_entry(&log), "запись журнала стёрта при оставшейся теме");
+            assert!(
+                log_has_entry(&log),
+                "запись журнала стёрта при оставшейся теме"
+            );
             assert!(msg.contains("stays in the list"), "{msg}");
         }
         let _ = std::fs::remove_dir_all(&root);
@@ -7439,11 +8453,23 @@ mod tests {
         let other = root.join(".themes/Other");
         std::os::unix::fs::symlink("/usr/share/themes/Other", &other).unwrap();
         let log = write_log(&root, &[&theme]);
-        let (ok, msg) = uninstall_from_log(&home, &log, "777", &sandbox_cats(&root), &mut |_, _| panic!());
+        let (ok, msg) = uninstall_from_log(
+            &home,
+            &log,
+            "777",
+            &sandbox_cats(&root),
+            &mut |_, _| panic!(),
+        );
         assert!(ok, "{msg}");
         assert!(!theme.exists(), "тема осталась");
-        assert!(std::fs::symlink_metadata(&link).is_err(), "висячая ссылка ~/.themes/Neon осталась");
-        assert!(std::fs::symlink_metadata(&other).is_ok(), "снята чужая ссылка");
+        assert!(
+            std::fs::symlink_metadata(&link).is_err(),
+            "висячая ссылка ~/.themes/Neon осталась"
+        );
+        assert!(
+            std::fs::symlink_metadata(&other).is_ok(),
+            "снята чужая ссылка"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -7458,7 +8484,13 @@ mod tests {
         std::fs::write(&file, "x").unwrap();
         let gone = root.join("icons/gone");
         let log = write_log(&root, &[&theme, &file, &gone]);
-        let (ok, msg) = uninstall_from_log(&s(&root), &log, "777", &sandbox_cats(&root), &mut |_, _| panic!());
+        let (ok, msg) = uninstall_from_log(
+            &s(&root),
+            &log,
+            "777",
+            &sandbox_cats(&root),
+            &mut |_, _| panic!(),
+        );
         assert!(ok, "{msg}");
         assert_eq!(msg, uninstall_message(2, "Neon"));
         assert!(!theme.exists() && !file.exists());
@@ -7480,10 +8512,15 @@ mod tests {
             calls.push((c.apply_kind.clone(), n.to_string()));
             (false, "REFUSED".to_string())
         });
-        assert!(!ok && msg.contains("REFUSED") && log_has_entry(&log), "{msg}");
+        assert!(
+            !ok && msg.contains("REFUSED") && log_has_entry(&log),
+            "{msg}"
+        );
         assert_eq!(calls, vec![("plymouth".to_string(), "neon".to_string())]);
         // The helper answered "done", but the directory remained: that is not success.
-        let (ok, _) = uninstall_from_log(&s(&root), &log, "777", &cats, &mut |_, _| (true, String::new()));
+        let (ok, _) = uninstall_from_log(&s(&root), &log, "777", &cats, &mut |_, _| {
+            (true, String::new())
+        });
         assert!(!ok && log_has_entry(&log));
         // The helper removed the directory: the entry is forgotten.
         let (ok, msg) = uninstall_from_log(&s(&root), &log, "777", &cats, &mut |_, _| {
@@ -7539,33 +8576,59 @@ mod tests {
             ..Default::default()
         };
         // An active one: refusal before the password window, the helper is not called.
-        let (ok, msg) = system_theme_remove_with(&env, sddm, "sugar", &[], &["sugar".into()], &|a, _| {
-            seen.borrow_mut().push(a.to_vec());
-            reply(0, "")
-        });
+        let (ok, msg) =
+            system_theme_remove_with(&env, sddm, "sugar", &[], &["sugar".into()], &|a, _| {
+                seen.borrow_mut().push(a.to_vec());
+                reply(0, "")
+            });
         assert!(!ok && msg.contains("current login screen theme"), "{msg}");
-        let (ok, msg) = system_theme_remove_with(&env, ply, "neon", &[], &["neon".into()], &|_, _| reply(0, ""));
+        let (ok, msg) =
+            system_theme_remove_with(&env, ply, "neon", &[], &["neon".into()], &|_, _| {
+                reply(0, "")
+            });
         assert!(!ok && msg.contains("current boot splash theme"), "{msg}");
         assert!(seen.borrow().is_empty());
         // The normal path: the helper call line.
-        let (ok, _) = system_theme_remove_with(&env, ply, "neon", &["--lang=ru".into()], &["other".into()], &|a, _| {
-            seen.borrow_mut().push(a.to_vec());
-            reply(0, "")
-        });
+        let (ok, _) = system_theme_remove_with(
+            &env,
+            ply,
+            "neon",
+            &["--lang=ru".into()],
+            &["other".into()],
+            &|a, _| {
+                seen.borrow_mut().push(a.to_vec());
+                reply(0, "")
+            },
+        );
         assert!(ok);
         assert_eq!(
             seen.borrow()[0],
-            vec!["pkexec", "/usr/lib/rexon-system-helper", "--lang=ru", "remove-plymouth", "neon", "-", "arch"]
+            vec![
+                "pkexec",
+                "/usr/lib/rexon-system-helper",
+                "--lang=ru",
+                "remove-plymouth",
+                "neon",
+                "-",
+                "arch"
+            ]
         );
         // The password was not confirmed; the helper refused with a reason.
-        let (ok, msg) = system_theme_remove_with(&env, ply, "neon", &[], &[], &|_, _| reply(126, ""));
+        let (ok, msg) =
+            system_theme_remove_with(&env, ply, "neon", &[], &[], &|_, _| reply(126, ""));
         assert!(!ok && msg.contains("password"), "{msg}");
         let (ok, msg) = system_theme_remove_with(&env, ply, "neon", &[], &[], &|_, _| {
-            reply(2, "rexon-helper: the theme neon belongs to a system package")
+            reply(
+                2,
+                "rexon-helper: the theme neon belongs to a system package",
+            )
         });
         assert!(!ok && msg.contains("system package"), "{msg}");
         // No helper; an invalid name.
-        let no_helper = RootEnv { system_helper_exists: false, ..env };
+        let no_helper = RootEnv {
+            system_helper_exists: false,
+            ..env
+        };
         let (ok, _) = system_theme_remove_with(&no_helper, ply, "neon", &[], &[], &|_, _| panic!());
         assert!(!ok);
         let (ok, _) = system_theme_remove_with(&env, ply, "../x", &[], &[], &|_, _| panic!());
@@ -7605,10 +8668,16 @@ mod tests {
             b"\x89PNG\r\n\x1a\n",
             "скачанный файл скопирован"
         );
-        assert!(dest_dir.join("theme/inner/a.txt").is_file(), "дерево скопировано");
+        assert!(
+            dest_dir.join("theme/inner/a.txt").is_file(),
+            "дерево скопировано"
+        );
         let link = dest_dir.join("theme/inner/link.txt");
         assert!(
-            link.symlink_metadata().expect("ссылка на месте").file_type().is_symlink(),
+            link.symlink_metadata()
+                .expect("ссылка на месте")
+                .file_type()
+                .is_symlink(),
             "символьная ссылка осталась ссылкой, а не копией"
         );
 
@@ -7623,11 +8692,18 @@ mod tests {
         let base = tmp_dir("rmtree");
         let marker = base.join("after");
         let steps = vec![
-            ExtStep::RemoveTree { path: s(&base.join("нет-такого")), safe: false, ignore_errors: true },
+            ExtStep::RemoveTree {
+                path: s(&base.join("нет-такого")),
+                safe: false,
+                ignore_errors: true,
+            },
             ExtStep::MakeDirs { path: s(&marker) },
         ];
         exec_install_steps(&steps).expect("план исполнен целиком");
-        assert!(marker.is_dir(), "шаг после снятия отсутствующего пути выполнен");
+        assert!(
+            marker.is_dir(),
+            "шаг после снятия отсутствующего пути выполнен"
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -7668,9 +8744,14 @@ mod tests {
             Some(crate::ocs_store::serialize_installed_log(&data).as_str())
         );
         let reread = crate::install_journal::store_log_view(&log_path);
-        let rec = reread.get("12345").expect("запись найдена после перечитывания");
+        let rec = reread
+            .get("12345")
+            .expect("запись найдена после перечитывания");
         assert_eq!(rec["name"].as_str(), Some("Тема «Пример»"));
-        assert_eq!(rec["rexon_type"].as_str(), Some(kind_to_rexon_type("icons")));
+        assert_eq!(
+            rec["rexon_type"].as_str(),
+            Some(kind_to_rexon_type("icons"))
+        );
         assert_eq!(rec["paths"][0].as_str(), Some(paths[0].as_str()));
 
         let _ = std::fs::remove_dir_all(&base);
@@ -7689,7 +8770,8 @@ mod tests {
             let file = std::fs::File::create(&archive).expect("архив создан");
             let mut zip = zip::ZipWriter::new(file);
             let options = zip::write::SimpleFileOptions::default();
-            zip.start_file("../побег.txt", options).expect("запись начата");
+            zip.start_file("../побег.txt", options)
+                .expect("запись начата");
             zip.write_all("побег".as_bytes()).expect("запись удалась");
             zip.finish().expect("архив закрыт");
         }
@@ -7709,7 +8791,9 @@ mod tests {
             "наружу каталога распаковки не записано ничего"
         );
         assert_eq!(
-            std::fs::read_dir(&dest).expect("каталог распаковки создан").count(),
+            std::fs::read_dir(&dest)
+                .expect("каталог распаковки создан")
+                .count(),
             0,
             "внутри каталога распаковки тоже пусто"
         );
@@ -7763,7 +8847,10 @@ mod tests {
             Some(""),
             "содержимое обычного файла в снимок не тянется"
         );
-        assert!(snap.is_dir(&s(&dest.join("Старая"))), "уже стоящая тема видна");
+        assert!(
+            snap.is_dir(&s(&dest.join("Старая"))),
+            "уже стоящая тема видна"
+        );
         // The first level inside a theme is visible (a frame subfolder in a GTK
         // theme, `plan_nested_part`), deeper levels are not.
         assert!(snap.is_dir(&s(&dest.join("Старая/глубоко"))));
@@ -7783,7 +8870,11 @@ mod tests {
     /// File permissions on disk without the file type.
     fn mode_of(path: &Path) -> u32 {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::symlink_metadata(path).expect("файл на месте").permissions().mode() & 0o7777
+        std::fs::symlink_metadata(path)
+            .expect("файл на месте")
+            .permissions()
+            .mode()
+            & 0o7777
     }
 
     /// ZIP: the executable bit of a script from the archive reaches the disk
@@ -7803,11 +8894,16 @@ mod tests {
             let plain = zip::write::SimpleFileOptions::default().unix_permissions(0o644);
             let exec = zip::write::SimpleFileOptions::default().unix_permissions(0o755);
             zip.add_directory("skyrim/scripts/", exec).expect("каталог");
-            zip.start_file("skyrim/scripts/run.sh", exec).expect("запись начата");
-            zip.write_all(b"#!/bin/sh\necho ok\n").expect("запись удалась");
-            zip.start_file("skyrim/conky.conf", plain).expect("запись начата");
-            zip.write_all(b"conky.config = {}\n").expect("запись удалась");
-            zip.start_file("skyrim/scripts/suid.sh", exec).expect("запись начата");
+            zip.start_file("skyrim/scripts/run.sh", exec)
+                .expect("запись начата");
+            zip.write_all(b"#!/bin/sh\necho ok\n")
+                .expect("запись удалась");
+            zip.start_file("skyrim/conky.conf", plain)
+                .expect("запись начата");
+            zip.write_all(b"conky.config = {}\n")
+                .expect("запись удалась");
+            zip.start_file("skyrim/scripts/suid.sh", exec)
+                .expect("запись начата");
             zip.write_all(b"#!/bin/sh\n").expect("запись удалась");
             zip.finish().expect("архив закрыт");
         }
@@ -7827,10 +8923,18 @@ mod tests {
         live_safe_extract(&s(&archive), &s(&dest)).expect("архив распакован");
         let run = mode_of(&dest.join("skyrim/scripts/run.sh"));
         assert_eq!(run & 0o111, 0o111, "скрипт исполняемый: {run:o}");
-        assert_eq!(mode_of(&dest.join("skyrim/conky.conf")) & 0o111, 0, "настройки не исполняемые");
+        assert_eq!(
+            mode_of(&dest.join("skyrim/conky.conf")) & 0o111,
+            0,
+            "настройки не исполняемые"
+        );
         let suid = mode_of(&dest.join("skyrim/scripts/suid.sh"));
         assert_eq!(suid & 0o7000, 0, "setuid снят: {suid:o}");
-        assert_eq!(suid & 0o022, 0, "запись для группы и прочих снята: {suid:o}");
+        assert_eq!(
+            suid & 0o022,
+            0,
+            "запись для группы и прочих снята: {suid:o}"
+        );
         assert_eq!(suid & 0o111, 0o111, "бит исполнения остался: {suid:o}");
 
         let _ = std::fs::remove_dir_all(&base);
@@ -7847,9 +8951,11 @@ mod tests {
         let src = base.join("src/skyrim/scripts");
         std::fs::create_dir_all(&src).expect("каталог создан");
         std::fs::write(src.join("run.sh"), "#!/bin/sh\n").expect("файл записан");
-        std::fs::set_permissions(src.join("run.sh"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::set_permissions(src.join("run.sh"), std::fs::Permissions::from_mode(0o755))
+            .unwrap();
         std::fs::write(src.join("suid.sh"), "#!/bin/sh\n").expect("файл записан");
-        std::fs::set_permissions(src.join("suid.sh"), std::fs::Permissions::from_mode(0o6777)).unwrap();
+        std::fs::set_permissions(src.join("suid.sh"), std::fs::Permissions::from_mode(0o6777))
+            .unwrap();
         let archive = base.join("widget.tar.gz");
         let argv = vec![
             "tar".to_string(),
@@ -7867,7 +8973,11 @@ mod tests {
         assert_eq!(run & 0o111, 0o111, "скрипт исполняемый: {run:o}");
         let suid = mode_of(&dest.join("skyrim/scripts/suid.sh"));
         assert_eq!(suid & 0o7000, 0, "setuid/setgid сняты: {suid:o}");
-        assert_eq!(suid & 0o022, 0, "запись для группы и прочих снята: {suid:o}");
+        assert_eq!(
+            suid & 0o022,
+            0,
+            "запись для группы и прочих снята: {suid:o}"
+        );
         assert_eq!(suid & 0o111, 0o111, "бит исполнения остался: {suid:o}");
 
         let _ = std::fs::remove_dir_all(&base);
@@ -7908,10 +9018,19 @@ mod tests {
     /// archive link, where a link leads.
     #[test]
     fn seven_zip_links_are_judged() {
-        let slt = "Path = T\nAttributes = D drwxr-xr-x\n\nPath = T/a\nAttributes = A lrwxrwxrwx\n\n\
+        let slt =
+            "Path = T\nAttributes = D drwxr-xr-x\n\nPath = T/a\nAttributes = A lrwxrwxrwx\n\n\
                    Path = T/f\nAttributes = A -rw-r--r--\n\nPath = T/w\nAttributes = A\n";
         let e = parse_seven_zip_slt(slt, "x.7z");
-        assert_eq!(e, [("T".into(), false), ("T/a".into(), true), ("T/f".into(), false), ("T/w".into(), false)]);
+        assert_eq!(
+            e,
+            [
+                ("T".into(), false),
+                ("T/a".into(), true),
+                ("T/f".into(), false),
+                ("T/w".into(), false)
+            ]
+        );
         assert_eq!(entry_under_archive_link(&e), None);
         let bad = vec![("T/d".to_string(), true), ("T/d/pwned".to_string(), false)];
         assert_eq!(entry_under_archive_link(&bad).as_deref(), Some("T/d/pwned"));
@@ -7920,7 +9039,10 @@ mod tests {
         assert!(!link_escapes(d, "/tmp/x/T-dark/gtk-2.0", "../T/gtk-2.0"));
         assert!(link_escapes(d, "/tmp/x/T/up", "../../../etc"));
         assert!(link_escapes(d, "/tmp/x/T/abs", "/etc/passwd"));
-        assert!(link_escapes(d, "/tmp/x/T/abs", "/tmp/x/T/f"), "абсолютная — всегда наружу");
+        assert!(
+            link_escapes(d, "/tmp/x/T/abs", "/tmp/x/T/f"),
+            "абсолютная — всегда наружу"
+        );
     }
 
     /// Live 7z unpacking with links by every installed program (bsdtar, 7-Zip
@@ -7941,8 +9063,16 @@ mod tests {
             std::fs::create_dir_all(&src).unwrap();
             setup(&src);
             let archive = base.join(format!("{name}.7z"));
-            let argv: Vec<String> =
-                vec!["bsdtar".into(), "--format".into(), "7zip".into(), "-cf".into(), s(&archive), "-C".into(), s(&src), "T".into()];
+            let argv: Vec<String> = vec![
+                "bsdtar".into(),
+                "--format".into(),
+                "7zip".into(),
+                "-cf".into(),
+                s(&archive),
+                "-C".into(),
+                s(&src),
+                "T".into(),
+            ];
             assert!(run_ok(&argv, Some(60)), "архив {name} собран");
             archive
         };
@@ -7968,34 +9098,76 @@ mod tests {
             std::os::unix::fs::symlink(&outside, src.join("T/d")).unwrap();
             let src2 = base.join("src-through2");
             put(&src2.join("T/d/pwned"), "x");
-            assert!(run_ok(&["bsdtar".into(), "-cf".into(), s(&tarball), "-C".into(), s(&src), "T".into()], Some(60)));
-            assert!(run_ok(&["bsdtar".into(), "-rf".into(), s(&tarball), "-C".into(), s(&src2), "T/d/pwned".into()], Some(60)));
+            assert!(run_ok(
+                &[
+                    "bsdtar".into(),
+                    "-cf".into(),
+                    s(&tarball),
+                    "-C".into(),
+                    s(&src),
+                    "T".into()
+                ],
+                Some(60)
+            ));
+            assert!(run_ok(
+                &[
+                    "bsdtar".into(),
+                    "-rf".into(),
+                    s(&tarball),
+                    "-C".into(),
+                    s(&src2),
+                    "T/d/pwned".into()
+                ],
+                Some(60)
+            ));
             let archive = base.join("through.7z");
             assert!(run_ok(
-                &["bsdtar".into(), "--format".into(), "7zip".into(), "-cf".into(), s(&archive), format!("@{}", s(&tarball))],
+                &[
+                    "bsdtar".into(),
+                    "--format".into(),
+                    "7zip".into(),
+                    "-cf".into(),
+                    s(&archive),
+                    format!("@{}", s(&tarball))
+                ],
                 Some(60)
             ));
             archive
         };
-        let tools: Vec<&str> = ["bsdtar", "7z", "7za", "7zz"].into_iter().filter(|t| have(t)).collect();
+        let tools: Vec<&str> = ["bsdtar", "7z", "7za", "7zz"]
+            .into_iter()
+            .filter(|t| have(t))
+            .collect();
         for tool in &tools {
             let run = |archive: &Path, tag: &str| {
                 let dest = base.join(format!("out-{tool}-{tag}"));
                 std::fs::create_dir_all(&dest).unwrap();
                 let entries = seven_zip_entries_with(tool, &s(archive)).expect("список записей");
                 let dest_abs = abs_dest(&s(&dest));
-                (seven_zip_extract(tool, &entries, &s(archive), &s(&dest), &dest_abs), dest)
+                (
+                    seven_zip_extract(tool, &entries, &s(archive), &s(&dest), &dest_abs),
+                    dest,
+                )
             };
             let (res, dest) = run(&inside, "inside");
             res.unwrap_or_else(|e| panic!("{tool}: ссылка внутри темы — не отказ: {e}"));
             let link = dest.join("T/gtk-3.0/link.css");
-            assert!(link.symlink_metadata().unwrap().file_type().is_symlink(), "{tool}: ссылка сохранилась");
+            assert!(
+                link.symlink_metadata().unwrap().file_type().is_symlink(),
+                "{tool}: ссылка сохранилась"
+            );
             assert_eq!(std::fs::read_to_string(&link).unwrap(), "css");
             for (archive, tag) in [(&up, "up"), (&abs, "abs"), (&through, "through")] {
                 let (res, _) = run(archive, tag);
-                assert!(res.as_ref().is_err_and(|e| e.contains("T/")), "{tool} {tag}: {res:?}");
+                assert!(
+                    res.as_ref().is_err_and(|e| e.contains("T/")),
+                    "{tool} {tag}: {res:?}"
+                );
             }
-            assert!(!outside.join("pwned").exists(), "{tool}: запись сквозь ссылку ушла наружу");
+            assert!(
+                !outside.join("pwned").exists(),
+                "{tool}: запись сквозь ссылку ушла наружу"
+            );
         }
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -8012,9 +9184,23 @@ mod tests {
         let archive = base.join("159304-NumixHolo.7z");
         let tool = seven_zip_tool().expect("на машине есть bsdtar или 7z");
         let argv: Vec<String> = if tool == "bsdtar" {
-            vec![tool.into(), "--format".into(), "7zip".into(), "-cf".into(), s(&archive), "-C".into(), s(&src), "NumixHolo".into()]
+            vec![
+                tool.into(),
+                "--format".into(),
+                "7zip".into(),
+                "-cf".into(),
+                s(&archive),
+                "-C".into(),
+                s(&src),
+                "NumixHolo".into(),
+            ]
         } else {
-            vec![tool.into(), "a".into(), s(&archive), s(&src.join("NumixHolo"))]
+            vec![
+                tool.into(),
+                "a".into(),
+                s(&archive),
+                s(&src.join("NumixHolo")),
+            ]
         };
         assert!(run_ok(&argv, Some(60)), "архив собран: {tool}");
         assert!(is_archive_file(&s(&archive)), "7z опознан архивом");
@@ -8035,25 +9221,52 @@ mod tests {
     #[test]
     fn seven_zip_without_tool_says_what_to_install() {
         let debian = seven_zip_missing("debian");
-        assert!(debian.contains("bsdtar") && debian.contains("libarchive-tools") && debian.contains("7zip"), "{debian}");
+        assert!(
+            debian.contains("bsdtar")
+                && debian.contains("libarchive-tools")
+                && debian.contains("7zip"),
+            "{debian}"
+        );
         assert!(seven_zip_missing("arch").contains("libarchive"));
         assert_eq!(seven_zip_package("arch"), Some("libarchive"));
         assert_eq!(seven_zip_package("debian"), Some("libarchive-tools"));
         assert_eq!(seven_zip_package("fedora"), Some("bsdtar"));
         assert_eq!(seven_zip_package("suse"), Some("bsdtar"));
-        assert_eq!(seven_zip_package("gentoo"), None, "незнакомое семейство — установку не предлагаем");
+        assert_eq!(
+            seven_zip_package("gentoo"),
+            None,
+            "незнакомое семейство — установку не предлагаем"
+        );
 
         // No unpacker: it is installed by itself, without a "Yes/No" question.
-        assert_eq!(seven_zip_install_package("159304-NumixHolo.7z", false, Some("bsdtar")).as_deref(), Some("bsdtar"));
-        assert!(seven_zip_install_package("A.7Z", false, Some("bsdtar")).is_some(), "расширение без регистра");
-        assert!(seven_zip_install_package("a.7z", true, Some("bsdtar")).is_none(), "распаковщик есть");
+        assert_eq!(
+            seven_zip_install_package("159304-NumixHolo.7z", false, Some("bsdtar")).as_deref(),
+            Some("bsdtar")
+        );
+        assert!(
+            seven_zip_install_package("A.7Z", false, Some("bsdtar")).is_some(),
+            "расширение без регистра"
+        );
+        assert!(
+            seven_zip_install_package("a.7z", true, Some("bsdtar")).is_none(),
+            "распаковщик есть"
+        );
         assert!(seven_zip_install_package("a.tar.xz", false, Some("bsdtar")).is_none());
-        assert!(seven_zip_install_package("a.7z", false, None).is_none(), "поставить нечем");
+        assert!(
+            seven_zip_install_package("a.7z", false, None).is_none(),
+            "поставить нечем"
+        );
         // It did not install: the item is not installed; password window closed: advice to retry.
         let canceled = seven_zip_install_failed(&password_not_confirmed());
-        assert!(canceled.contains("bsdtar") && !canceled.contains(&password_not_confirmed()), "{canceled}");
+        assert!(
+            canceled.contains("bsdtar") && !canceled.contains(&password_not_confirmed()),
+            "{canceled}"
+        );
         let failed = seven_zip_install_failed("pacman: error");
-        assert!(failed.contains("bsdtar") && failed.contains("pacman: error"), "{failed}");
+        assert!(
+            failed.contains("bsdtar") && failed.contains("pacman: error"),
+            "{failed}"
+        );
 
         // 7z by signature is an archive even when there is nothing to unpack it
         // with (not a "bare theme file").
@@ -8075,12 +9288,23 @@ mod tests {
 
     /// Plan + execution of an archive installation the way the live installer
     /// calls it: from the unpack directory, with the name from the store.
-    fn install_archive_tree(home: &Path, ex: &Path, kind: &str, download_name: &str) -> InstallOutcome {
+    fn install_archive_tree(
+        home: &Path,
+        ex: &Path,
+        kind: &str,
+        download_name: &str,
+    ) -> InstallOutcome {
         install_archive_tree_own(home, ex, kind, download_name, &[])
     }
 
     /// [`install_archive_tree`] with the paths this purchase installed before.
-    fn install_archive_tree_own(home: &Path, ex: &Path, kind: &str, download_name: &str, own: &[String]) -> InstallOutcome {
+    fn install_archive_tree_own(
+        home: &Path,
+        ex: &Path,
+        kind: &str,
+        download_name: &str,
+        own: &[String],
+    ) -> InstallOutcome {
         let cat = category_by_kind(home, kind).expect("раздел окружения");
         let mut dest_dirs = vec![cat.install_dir.clone()];
         if matches!(de_theme_marker(kind), Some(DeThemeMarker::Subdir(_))) {
@@ -8088,7 +9312,10 @@ mod tests {
         }
         let snap = install_tree_snapshot(&s(ex), &dest_dirs);
         let fallback = archive_theme_name(download_name, "Товар");
-        let origin = ArchiveOrigin { extract_dir: &s(ex), fallback_name: &fallback };
+        let origin = ArchiveOrigin {
+            extract_dir: &s(ex),
+            fallback_name: &fallback,
+        };
         let out = plan_install_archive(home, &snap, &cat, origin, Some(own));
         if out.ok {
             exec_install_steps(&out.steps).expect("шаги исполнены");
@@ -8106,7 +9333,10 @@ mod tests {
         let base = tmp_dir("conky_fonts");
         let home = base.join("home");
         let ex = base.join("ex");
-        put(&ex.join("victorConky/ArchLarge"), "TEXT\n${font Zekton:size=13}x\n");
+        put(
+            &ex.join("victorConky/ArchLarge"),
+            "TEXT\n${font Zekton:size=13}x\n",
+        );
         put(&ex.join("fonts/Zekton.ttf"), "ttf");
         put(&ex.join("fonts/readme.txt"), "r");
         put(&ex.join(".fonts/Ubuntu.otf"), "otf");
@@ -8114,27 +9344,44 @@ mod tests {
         let cat = category_by_kind(&home, "conky").expect("раздел Conky");
         let plan = |ex: &Path, name: &str| {
             let snap = install_tree_snapshot(&s(ex), &[cat.install_dir.clone()]);
-            let origin = ArchiveOrigin { extract_dir: &s(ex), fallback_name: name };
+            let origin = ArchiveOrigin {
+                extract_dir: &s(ex),
+                fallback_name: name,
+            };
             plan_install_archive(&home, &snap, &cat, origin, Some(&[]))
         };
         let out = plan(&ex, "victorConky1.1");
         assert!(out.ok, "{}", out.message);
         let fonts = s(&home.join(".local/share/fonts/rexon-conky-victorConky1.1"));
         let widget = s(&home.join(".config/conky/victorConky1.1"));
-        assert_eq!(out.record.as_ref().expect("запись").paths, [widget, fonts.clone()]);
+        assert_eq!(
+            out.record.as_ref().expect("запись").paths,
+            [widget, fonts.clone()]
+        );
         for f in ["fonts/Zekton.ttf", ".fonts/Ubuntu.otf"] {
             let name = f.rsplit('/').next().unwrap();
-            let want = ExtStep::CopyFile { src: s(&ex.join(f)), dest: format!("{fonts}/{name}") };
+            let want = ExtStep::CopyFile {
+                src: s(&ex.join(f)),
+                dest: format!("{fonts}/{name}"),
+            };
             assert!(out.steps.contains(&want), "{f}: {:#?}", out.steps);
         }
-        assert!(!out.steps.iter().any(|st| matches!(st, ExtStep::CopyFile { dest, .. } if dest.ends_with("readme.txt"))));
-        assert!(out.steps.iter().any(|st| matches!(st, ExtStep::Run { argv, .. } if argv[0] == "fc-cache")));
+        assert!(!out.steps.iter().any(
+            |st| matches!(st, ExtStep::CopyFile { dest, .. } if dest.ends_with("readme.txt"))
+        ));
+        assert!(out
+            .steps
+            .iter()
+            .any(|st| matches!(st, ExtStep::Run { argv, .. } if argv[0] == "fc-cache")));
 
         // Without fonts: no fonts folder in the log and no fc-cache.
         let bare = base.join("bare");
         put(&bare.join("Gotham/conky.conf"), "conky.text = [[x]]\n");
         let out = plan(&bare, "Gotham");
-        assert_eq!(out.record.expect("запись").paths, [s(&home.join(".config/conky/Gotham"))]);
+        assert_eq!(
+            out.record.expect("запись").paths,
+            [s(&home.join(".config/conky/Gotham"))]
+        );
         assert!(!out.steps.iter().any(|st| matches!(st, ExtStep::Run { .. })));
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -8152,15 +9399,24 @@ mod tests {
         put(&ex.join(".conky/Gotham/Gotham"), "conky.text = [[x]]\n");
         put(&ex.join(".conky/Conky Seamod/conky_seamod"), "TEXT\nx\n");
         put(&ex.join(".conky/Conky Seamod/rings.lua"), "-- lua\n");
-        put(&ex.join(".conky/Green Apple Desktop/Green Apple Desktop.cmtheme"), "~/.conky/Green Apple Desktop/Gotham\n");
+        put(
+            &ex.join(".conky/Green Apple Desktop/Green Apple Desktop.cmtheme"),
+            "~/.conky/Green Apple Desktop/Gotham\n",
+        );
         put(&ex.join(".conky/fonts/Ubuntu.ttf"), "ttf");
         put(&ex.join(".conky/README"), "r");
         put(&ex.join(".Conky/conkyx"), "TEXT\ny\n");
         put(&ex.join(".fonts/symbols.ttf"), "ttf");
-        put(&home.join(".config/conky/Gotham/mine.conf"), "conky.text = [[mine]]\n");
+        put(
+            &home.join(".config/conky/Gotham/mine.conf"),
+            "conky.text = [[mine]]\n",
+        );
         let cat = category_by_kind(&home, "conky").expect("раздел Conky");
         let snap = install_tree_snapshot(&s(&ex), &[cat.install_dir.clone()]);
-        let origin = ArchiveOrigin { extract_dir: &s(&ex), fallback_name: "default-themes-2.1.cmtp" };
+        let origin = ArchiveOrigin {
+            extract_dir: &s(&ex),
+            fallback_name: "default-themes-2.1.cmtp",
+        };
         let out = plan_install_archive(&home, &snap, &cat, origin, Some(&[]));
         assert!(out.ok, "{}", out.message);
         let conky = s(&home.join(".config/conky"));
@@ -8177,23 +9433,38 @@ mod tests {
         );
         // The person's own "Gotham" is not touched, and this is said.
         assert!(out.message.contains("Gotham"), "{}", out.message);
-        assert!(!out.steps.iter().any(|st| matches!(st, ExtStep::RemoveTree { path, .. } if path.ends_with("/Gotham"))));
-        let loose = ExtStep::CopyFile { src: s(&ex.join(".Conky/conkyx")), dest: format!("{conky}/conkyx/conkyx") };
+        assert!(!out
+            .steps
+            .iter()
+            .any(|st| matches!(st, ExtStep::RemoveTree { path, .. } if path.ends_with("/Gotham"))));
+        let loose = ExtStep::CopyFile {
+            src: s(&ex.join(".Conky/conkyx")),
+            dest: format!("{conky}/conkyx/conkyx"),
+        };
         assert!(out.steps.contains(&loose), "{:#?}", out.steps);
         for f in [".conky/fonts/Ubuntu.ttf", ".fonts/symbols.ttf"] {
             let name = f.rsplit('/').next().unwrap();
-            let want = ExtStep::CopyFile { src: s(&ex.join(f)), dest: format!("{fonts}/{name}") };
+            let want = ExtStep::CopyFile {
+                src: s(&ex.join(f)),
+                dest: format!("{fonts}/{name}"),
+            };
             assert!(out.steps.contains(&want), "{f}: {:#?}", out.steps);
         }
         exec_install_steps(&out.steps).expect("шаги исполнены");
         assert!(home.join(".config/conky/Conky Seamod/rings.lua").is_file());
-        assert!(!home.join(".config/conky/fonts").exists() && !home.join(".config/conky/README").exists());
+        assert!(
+            !home.join(".config/conky/fonts").exists()
+                && !home.join(".config/conky/README").exists()
+        );
 
         // An archive without package folders is still one widget.
         let one = base.join("one");
         put(&one.join("Mimosa/Mimosa.conf"), "conky.text = [[x]]\n");
         let snap = install_tree_snapshot(&s(&one), &[cat.install_dir.clone()]);
-        let origin = ArchiveOrigin { extract_dir: &s(&one), fallback_name: "Mimosa" };
+        let origin = ArchiveOrigin {
+            extract_dir: &s(&one),
+            fallback_name: "Mimosa",
+        };
         let out = plan_install_archive(&home, &snap, &cat, origin, Some(&[]));
         assert_eq!(out.names, ["Mimosa"]);
         let _ = std::fs::remove_dir_all(&base);
@@ -8208,16 +9479,35 @@ mod tests {
     fn fallback_branch_keeps_foreign_dir() {
         let base = tmp_dir("fallback_owner");
         let home = base.join("home");
-        for (kind, dir) in [("wallpapers", ".local/share/wallpapers"), ("fonts", ".local/share/fonts")] {
+        for (kind, dir) in [
+            ("wallpapers", ".local/share/wallpapers"),
+            ("fonts", ".local/share/fonts"),
+        ] {
             let ex = base.join(format!("ex-{kind}"));
             put(&ex.join("Gold/contents/a.jpg"), "v2");
             let dest = home.join(dir).join("Gold");
             put(&dest.join("mine.txt"), "моё");
             let out = install_tree(&home, &ex, kind, Some(&[]));
-            assert!(!out.ok, "{kind}: чужой каталог перезаписан: {}", out.message);
-            assert_eq!(out.message, skipped_note("Gold", SkipReason::TakenByOther), "{kind}");
-            assert!(out.steps.is_empty() && out.record.is_none(), "{kind}: {:#?}", out.steps);
-            assert_eq!(std::fs::read_to_string(dest.join("mine.txt")).unwrap(), "моё", "{kind}");
+            assert!(
+                !out.ok,
+                "{kind}: чужой каталог перезаписан: {}",
+                out.message
+            );
+            assert_eq!(
+                out.message,
+                skipped_note("Gold", SkipReason::TakenByOther),
+                "{kind}"
+            );
+            assert!(
+                out.steps.is_empty() && out.record.is_none(),
+                "{kind}: {:#?}",
+                out.steps
+            );
+            assert_eq!(
+                std::fs::read_to_string(dest.join("mine.txt")).unwrap(),
+                "моё",
+                "{kind}"
+            );
 
             // A link in place is also foreign.
             std::fs::remove_dir_all(&dest).unwrap();
@@ -8232,8 +9522,15 @@ mod tests {
             let out = install_tree(&home, &ex, kind, Some(&own));
             assert!(out.ok, "{kind}: своя прежняя не заменена: {}", out.message);
             assert_eq!(out.record.expect("запись").paths, own, "{kind}");
-            assert!(!dest.join("old.jpg").exists(), "{kind}: прежняя копия не снята");
-            assert_eq!(std::fs::read_to_string(dest.join("contents/a.jpg")).unwrap(), "v2", "{kind}");
+            assert!(
+                !dest.join("old.jpg").exists(),
+                "{kind}: прежняя копия не снята"
+            );
+            assert_eq!(
+                std::fs::read_to_string(dest.join("contents/a.jpg")).unwrap(),
+                "v2",
+                "{kind}"
+            );
 
             // Without a log (`None`, the Python reference): the old "is overwritten".
             let out = install_tree(&home, &ex, kind, None);
@@ -8253,8 +9550,12 @@ mod tests {
         let cat = category_by_kind(&home, "conky").expect("раздел Conky");
         let fonts_base = s(&home.join(".local/share/fonts"));
         let plan = |ex: &Path, name: &str, own: &[String]| {
-            let snap = install_tree_snapshot(&s(ex), &[cat.install_dir.clone(), fonts_base.clone()]);
-            let origin = ArchiveOrigin { extract_dir: &s(ex), fallback_name: name };
+            let snap =
+                install_tree_snapshot(&s(ex), &[cat.install_dir.clone(), fonts_base.clone()]);
+            let origin = ArchiveOrigin {
+                extract_dir: &s(ex),
+                fallback_name: name,
+            };
             plan_install_archive(&home, &snap, &cat, origin, Some(own))
         };
         let one = base.join("one");
@@ -8263,17 +9564,29 @@ mod tests {
         let pack = base.join("pack");
         put(&pack.join(".conky/Gotham/Gotham"), "conky.text = [[x]]\n");
         put(&pack.join(".fonts/symbols.ttf"), "ttf");
-        for (ex, name, font_name) in [(&one, "victor", "rexon-conky-victor"), (&pack, "themes.cmtp", "rexon-conky-themes")] {
+        for (ex, name, font_name) in [
+            (&one, "victor", "rexon-conky-victor"),
+            (&pack, "themes.cmtp", "rexon-conky-themes"),
+        ] {
             let font_dir = home.join(".local/share/fonts").join(font_name);
             put(&font_dir.join("other.ttf"), "чужой");
             let out = plan(ex, name, &[]);
             assert!(out.ok, "{name}: {}", out.message);
-            assert!(out.message.contains(&skipped_note(font_name, SkipReason::TakenByOther)), "{name}: {}", out.message);
+            assert!(
+                out.message
+                    .contains(&skipped_note(font_name, SkipReason::TakenByOther)),
+                "{name}: {}",
+                out.message
+            );
             let paths = out.record.expect("запись").paths;
-            assert!(!paths.contains(&s(&font_dir)), "{name}: чужая папка шрифтов в журнале: {paths:?}");
+            assert!(
+                !paths.contains(&s(&font_dir)),
+                "{name}: чужая папка шрифтов в журнале: {paths:?}"
+            );
             assert!(
                 !out.steps.iter().any(|st| match st {
-                    ExtStep::RemoveTree { path, .. } | ExtStep::MakeDirs { path } => path == &s(&font_dir),
+                    ExtStep::RemoveTree { path, .. } | ExtStep::MakeDirs { path } =>
+                        path == &s(&font_dir),
                     ExtStep::CopyFile { dest, .. } => dest.starts_with(&s(&font_dir)),
                     _ => false,
                 }),
@@ -8283,8 +9596,18 @@ mod tests {
             // Our own (recorded in the log) is removed and installed again.
             let out = plan(ex, name, &[s(&font_dir)]);
             assert!(out.ok, "{name}: {}", out.message);
-            assert!(out.record.expect("запись").paths.contains(&s(&font_dir)), "{name}");
-            assert!(out.steps.contains(&ExtStep::RemoveTree { path: s(&font_dir), safe: false, ignore_errors: true }), "{name}");
+            assert!(
+                out.record.expect("запись").paths.contains(&s(&font_dir)),
+                "{name}"
+            );
+            assert!(
+                out.steps.contains(&ExtStep::RemoveTree {
+                    path: s(&font_dir),
+                    safe: false,
+                    ignore_errors: true
+                }),
+                "{name}"
+            );
         }
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -8298,7 +9621,10 @@ mod tests {
         let base = tmp_dir("root_owner");
         let home = base.join("home");
         let ex = base.join("ex");
-        put(&ex.join("MyTheme/metadata.desktop"), "[SddmGreeterTheme]\nName=My\n");
+        put(
+            &ex.join("MyTheme/metadata.desktop"),
+            "[SddmGreeterTheme]\nName=My\n",
+        );
         put(&ex.join("MyTheme/Main.qml"), "Item {}\n");
         let cat = category_by_kind(&home, "sddm").expect("раздел SDDM");
         let env = RootEnv {
@@ -8314,31 +9640,66 @@ mod tests {
         let root = s(&ex.join("MyTheme"));
         let dest = join(&cat.install_dir, "MyTheme");
         let err = plan_root_install_with(&env, &snap, &cat, &root, &|p| p == dest).unwrap_err();
-        assert_eq!(err.message, skipped_note("MyTheme", SkipReason::TakenByOther));
-        let ok = plan_root_install_with(&env, &snap, &cat, &root, &|_| false).expect("свободно — план");
+        assert_eq!(
+            err.message,
+            skipped_note("MyTheme", SkipReason::TakenByOther)
+        );
+        let ok =
+            plan_root_install_with(&env, &snap, &cat, &root, &|_| false).expect("свободно — план");
         assert_eq!(ok.dest, dest);
         let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
     fn de_theme_markers_come_from_matrix() {
-        assert_eq!(de_theme_marker("xfwm4"), Some(DeThemeMarker::Subdir("xfwm4")));
-        assert_eq!(de_theme_marker("marco"), Some(DeThemeMarker::Subdir("metacity-1")));
-        assert_eq!(de_theme_marker("gnomeshell"), Some(DeThemeMarker::Subdir("gnome-shell")));
-        assert_eq!(de_theme_marker("cinnamontheme"), Some(DeThemeMarker::Subdir("cinnamon")));
-        assert_eq!(de_theme_marker("lxqttheme"), Some(DeThemeMarker::File("lxqt-panel.qss")));
-        for other in ["gtk", "gnomeext", "cinnamonapplets", "nemoactions", "conky", "tabbox"] {
+        assert_eq!(
+            de_theme_marker("xfwm4"),
+            Some(DeThemeMarker::Subdir("xfwm4"))
+        );
+        assert_eq!(
+            de_theme_marker("marco"),
+            Some(DeThemeMarker::Subdir("metacity-1"))
+        );
+        assert_eq!(
+            de_theme_marker("gnomeshell"),
+            Some(DeThemeMarker::Subdir("gnome-shell"))
+        );
+        assert_eq!(
+            de_theme_marker("cinnamontheme"),
+            Some(DeThemeMarker::Subdir("cinnamon"))
+        );
+        assert_eq!(
+            de_theme_marker("lxqttheme"),
+            Some(DeThemeMarker::File("lxqt-panel.qss"))
+        );
+        for other in [
+            "gtk",
+            "gnomeext",
+            "cinnamonapplets",
+            "nemoactions",
+            "conky",
+            "tabbox",
+        ] {
             assert_eq!(de_theme_marker(other), None, "{other}");
         }
     }
 
     #[test]
     fn archive_theme_name_strips_extension_and_legacy_number() {
-        assert_eq!(archive_theme_name("Rosepine-B-GS-Dark.tar.xz", "x"), "Rosepine-B-GS-Dark");
-        assert_eq!(archive_theme_name("99823-Miu with xfwm.tar.gz", "x"), "Miu with xfwm");
+        assert_eq!(
+            archive_theme_name("Rosepine-B-GS-Dark.tar.xz", "x"),
+            "Rosepine-B-GS-Dark"
+        );
+        assert_eq!(
+            archive_theme_name("99823-Miu with xfwm.tar.gz", "x"),
+            "Miu with xfwm"
+        );
         assert_eq!(archive_theme_name("Marble-shell.zip", "x"), "Marble-shell");
         assert_eq!(archive_theme_name("159304-NumixHolo.7z", "x"), "NumixHolo");
-        assert_eq!(archive_theme_name("", "Win 8 / Metacity"), "Win 8 - Metacity");
+        assert_eq!(
+            archive_theme_name("", "Win 8 / Metacity"),
+            "Win 8 - Metacity"
+        );
         assert_eq!(archive_theme_name(".tar.gz", ""), "theme");
         // The file name is set by the item's author: a space before the dots
         // must not turn the theme name into ".." or "."; otherwise
@@ -8358,7 +9719,10 @@ mod tests {
         put(&ex.join("gnome-shell/gnome-shell.css"), "x");
         put(&ex.join(".evilrc"), "x");
         let _ = install_archive_tree(&home, &ex, "gnomeshell", " ...tar.xz");
-        assert!(!home.join(".evilrc").exists(), "файл архива лёг прямо в HOME");
+        assert!(
+            !home.join(".evilrc").exists(),
+            "файл архива лёг прямо в HOME"
+        );
     }
 
     /// The package name from metadata is also foreign data: "../.." in
@@ -8397,7 +9761,10 @@ mod tests {
         put(&legacy.join("Plain/gtk-2.0/gtkrc"), "gtk2");
 
         let ex = base.join("marco");
-        put(&ex.join("Arc/metacity-1/metacity-theme-3.xml"), "<metacity_theme/>");
+        put(
+            &ex.join("Arc/metacity-1/metacity-theme-3.xml"),
+            "<metacity_theme/>",
+        );
         put(&ex.join("Arc/README"), "r");
         let out = install_archive_tree(&home, &ex, "marco", "Arc-metacity.tar.gz");
         assert!(out.ok, "{}", out.message);
@@ -8405,14 +9772,27 @@ mod tests {
         assert_eq!(out.record.as_ref().expect("запись").paths, [part.clone()]);
         assert!(xdg.join("Arc/metacity-1/metacity-theme-3.xml").is_file());
         assert!(xdg.join("Arc/gtk-3.0/gtk.css").is_file(), "тема GTK цела");
-        assert!(!xdg.join("Arc/README").exists(), "из архива — только подпапка рамки");
-        assert!(std::fs::symlink_metadata(legacy.join("Arc")).unwrap().file_type().is_symlink());
+        assert!(
+            !xdg.join("Arc/README").exists(),
+            "из архива — только подпапка рамки"
+        );
+        assert!(std::fs::symlink_metadata(legacy.join("Arc"))
+            .unwrap()
+            .file_type()
+            .is_symlink());
 
         // The same purchase again: the subfolder is replaced, the GTK theme intact.
-        put(&ex.join("Arc/metacity-1/metacity-theme-3.xml"), "<metacity_theme v2/>");
-        let again = install_archive_tree_own(&home, &ex, "marco", "Arc-metacity.tar.gz", &[part.clone()]);
+        put(
+            &ex.join("Arc/metacity-1/metacity-theme-3.xml"),
+            "<metacity_theme v2/>",
+        );
+        let again =
+            install_archive_tree_own(&home, &ex, "marco", "Arc-metacity.tar.gz", &[part.clone()]);
         assert!(again.ok, "{}", again.message);
-        assert_eq!(std::fs::read_to_string(xdg.join("Arc/metacity-1/metacity-theme-3.xml")).unwrap(), "<metacity_theme v2/>");
+        assert_eq!(
+            std::fs::read_to_string(xdg.join("Arc/metacity-1/metacity-theme-3.xml")).unwrap(),
+            "<metacity_theme v2/>"
+        );
         assert!(xdg.join("Arc/gtk-3.0/gtk.css").is_file());
         // Another purchase with the same name does not touch the foreign subfolder.
         let other = install_archive_tree(&home, &ex, "marco", "Arc-metacity.tar.gz");
@@ -8423,7 +9803,10 @@ mod tests {
         put(&ex.join("Plain/xfwm4/themerc"), "button_offset=0");
         let out = install_archive_tree(&home, &ex, "xfwm4", "Plain.tar.gz");
         assert!(out.ok, "{}", out.message);
-        assert_eq!(out.record.expect("запись").paths, [s(&legacy.join("Plain/xfwm4"))]);
+        assert_eq!(
+            out.record.expect("запись").paths,
+            [s(&legacy.join("Plain/xfwm4"))]
+        );
         assert!(legacy.join("Plain/gtk-2.0/gtkrc").is_file());
 
         // No name: a separate folder in `~/.themes`.
@@ -8446,7 +9829,10 @@ mod tests {
         let ex = base.join("xfwm");
         put(&ex.join("ChrButtons/README"), "r");
         for v in ["ChrBlueButtons", "ChrDarkButtons"] {
-            put(&ex.join(format!("ChrButtons/{v}/xfwm4/themerc")), "button_offset=2");
+            put(
+                &ex.join(format!("ChrButtons/{v}/xfwm4/themerc")),
+                "button_offset=2",
+            );
         }
         let out = install_archive_tree(&home, &ex, "xfwm4", "ChrButtons.tar.xz");
         assert!(out.ok, "{}", out.message);
@@ -8457,12 +9843,17 @@ mod tests {
 
         let ex = base.join("marco");
         for v in ["Win8-05-Saffron", "Win8-16-Alabaster"] {
-            put(&ex.join(format!("{v}/metacity-1/metacity-theme-3.xml")), "<metacity_theme/>");
+            put(
+                &ex.join(format!("{v}/metacity-1/metacity-theme-3.xml")),
+                "<metacity_theme/>",
+            );
         }
         let out = install_archive_tree(&home, &ex, "marco", "Win8-Metacity-v1.4.tar.gz");
         assert!(out.ok, "{}", out.message);
         assert_eq!(out.names, ["Win8-05-Saffron", "Win8-16-Alabaster"]);
-        assert!(themes.join("Win8-16-Alabaster/metacity-1/metacity-theme-3.xml").is_file());
+        assert!(themes
+            .join("Win8-16-Alabaster/metacity-1/metacity-theme-3.xml")
+            .is_file());
         assert!(!themes.join("extracted").exists() && !themes.join("marco").exists());
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -8500,7 +9891,10 @@ mod tests {
         put(&w.join("Breeze-Dark-Ob/openbox-3/themerc"), "x");
         put(&w.join("Wallpaper-Dark.jpg"), "jpg");
         for v in ["Breeze Dark", "Breeze Light"] {
-            put(&w.join(format!("Breeze-Lxqt/themes/{v}/lxqt-panel.qss")), "LXQtPanel {}");
+            put(
+                &w.join(format!("Breeze-Lxqt/themes/{v}/lxqt-panel.qss")),
+                "LXQtPanel {}",
+            );
         }
         let out = install_archive_tree(&home, &ex, "lxqttheme", "Breeze-Dark-Light-Lxqt-Ob.tar.gz");
         assert!(out.ok, "{}", out.message);
@@ -8510,14 +9904,25 @@ mod tests {
         assert!(lxqt.join("Breeze Light/lxqt-panel.qss").is_file());
 
         let ex = base.join("cinnamon");
-        put(&ex.join("LED/gnome/large/Semabe Azure (LED)LG/cinnamon/cinnamon.css"), "");
-        put(&ex.join("LED/left/small/Semabe Grey (LED)SL/cinnamon/cinnamon.css"), "");
-        put(&ex.join("LED/left/small/Semabe Grey (LED)SL/gtk-3.0/gtk.css"), "");
+        put(
+            &ex.join("LED/gnome/large/Semabe Azure (LED)LG/cinnamon/cinnamon.css"),
+            "",
+        );
+        put(
+            &ex.join("LED/left/small/Semabe Grey (LED)SL/cinnamon/cinnamon.css"),
+            "",
+        );
+        put(
+            &ex.join("LED/left/small/Semabe Grey (LED)SL/gtk-3.0/gtk.css"),
+            "",
+        );
         let out = install_archive_tree(&home, &ex, "cinnamontheme", "semabe-LED-3.6.2.tar.xz");
         assert!(out.ok, "{}", out.message);
         assert_eq!(out.names, ["Semabe Azure (LED)LG", "Semabe Grey (LED)SL"]);
         let grey = home.join(".themes/Semabe Grey (LED)SL");
-        assert!(grey.join("cinnamon/cinnamon.css").is_file() && grey.join("gtk-3.0/gtk.css").is_file());
+        assert!(
+            grey.join("cinnamon/cinnamon.css").is_file() && grey.join("gtk-3.0/gtk.css").is_file()
+        );
         assert!(!home.join(".themes/LED").exists());
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -8555,7 +9960,9 @@ mod tests {
         let out = install_archive_tree(&home, &ex, "xfwm4", "99823-Miu with xfwm.tar.gz");
         assert!(out.ok, "{}", out.message);
         assert_eq!(out.names, ["Miu"]);
-        assert!(home.join(".themes/Miu/metacity-1/metacity-theme-1.xml").is_file());
+        assert!(home
+            .join(".themes/Miu/metacity-1/metacity-theme-1.xml")
+            .is_file());
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -8570,7 +9977,9 @@ mod tests {
         let out = install_archive_tree(&home, &ex, "gtk", "Nordic-darker.tar.xz");
         assert!(out.ok, "{}", out.message);
         assert_eq!(out.names, ["Nordic-darker"]);
-        assert!(home.join(".local/share/themes/Nordic-darker/gtk-3.0/gtk.css").is_file());
+        assert!(home
+            .join(".local/share/themes/Nordic-darker/gtk-3.0/gtk.css")
+            .is_file());
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -8594,12 +10003,17 @@ mod tests {
             .map(|n| format!("/сб/пачка/contents/images/{n}"))
             .collect();
         let measured = |outputs: &[ScreenOutput]| {
-            let (w, h) = largest_output(outputs).and_then(|o| o.size()).unwrap_or((0, 0));
+            let (w, h) = largest_output(outputs)
+                .and_then(|o| o.size())
+                .unwrap_or((0, 0));
             pick_pack_image(&files, w, h).map(|f| basename(&f).to_string())
         };
 
         // One output: as before.
-        assert_eq!(measured(&[out("eDP-1", "1920x1080")]).as_deref(), Some("1920x1080.png"));
+        assert_eq!(
+            measured(&[out("eDP-1", "1920x1080")]).as_deref(),
+            Some("1920x1080.png")
+        );
         // Two of different sizes, the small one first in the list: take the large one.
         assert_eq!(
             measured(&[out("HDMI-1", "1600x900"), out("DP-1", "3840x2160")]).as_deref(),
@@ -8617,7 +10031,8 @@ mod tests {
         std::fs::write(path, text).expect("файл записан");
     }
 
-    const SOUND_INDEX: &str = "[Sound Theme]\nName=Zorin\nDirectories=stereo\n\n[stereo]\nOutputProfile=stereo\n";
+    const SOUND_INDEX: &str =
+        "[Sound Theme]\nName=Zorin\nDirectories=stereo\n\n[stereo]\nOutputProfile=stereo\n";
 
     /// An archive like the live item "zorinos2": two sound themes two levels
     /// deeper, with wallpapers, xml and a ReadMe next to them.
@@ -8646,7 +10061,11 @@ mod tests {
 
     fn listing(dir: &Path) -> Vec<String> {
         let mut v: Vec<String> = std::fs::read_dir(dir)
-            .map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
             .unwrap_or_default();
         v.sort();
         v
@@ -8661,11 +10080,18 @@ mod tests {
         assert!(out.ok, "{}", out.message);
         assert_eq!(out.names, ["Zorin", "Zorin2"]);
         let sounds = home.join(".local/share/sounds");
-        assert_eq!(listing(&sounds), ["Zorin", "Zorin2"], "ни обёртки, ни обоев в sounds/");
+        assert_eq!(
+            listing(&sounds),
+            ["Zorin", "Zorin2"],
+            "ни обёртки, ни обоев в sounds/"
+        );
         assert!(sounds.join("Zorin/index.theme").is_file());
         assert!(sounds.join("Zorin2/stereo/bell.oga").is_file());
         let rec = out.record.expect("запись журнала");
-        assert_eq!(rec.paths, [s(&sounds.join("Zorin")), s(&sounds.join("Zorin2"))]);
+        assert_eq!(
+            rec.paths,
+            [s(&sounds.join("Zorin")), s(&sounds.join("Zorin2"))]
+        );
     }
 
     /// An item of a KWin section from the store (item number = section number)
@@ -8683,7 +10109,10 @@ mod tests {
         ] {
             let ex = base.join(format!("ex{cat_id}"));
             // Without a wrapper: metadata and contents/ at the archive root (.kwinscript).
-            put(&ex.join("metadata.json"), r#"{"KPlugin":{"Id":"pkg-id","Name":"Pkg"}}"#);
+            put(
+                &ex.join("metadata.json"),
+                r#"{"KPlugin":{"Id":"pkg-id","Name":"Pkg"}}"#,
+            );
             put(&ex.join("contents/code/main.js"), "//");
             let cat = crate::categories::category_by_id(&home, cat_id).expect("раздел");
             let snap = install_tree_snapshot(&s(&ex), &[cat.install_dir.clone()]);
@@ -8729,8 +10158,14 @@ mod tests {
         let src = base.join("awesome");
         put(&src.join("awesome-widgets/CMakeLists.txt"), "project(aw)");
         put(&src.join("awesome-widgets/awesomewidgets/plugin.cpp"), "//");
-        put(&src.join("awesome-widgets/awesome-widget/package/metadata.json"), "{}");
-        put(&src.join("awesome-widgets/awesome-widget/package/contents/ui/main.qml"), "Item {}");
+        put(
+            &src.join("awesome-widgets/awesome-widget/package/metadata.json"),
+            "{}",
+        );
+        put(
+            &src.join("awesome-widgets/awesome-widget/package/contents/ui/main.qml"),
+            "Item {}",
+        );
         let out = plan(&src, 706);
         assert!(!out.ok);
         assert_eq!(out.message, not_a_package_message());
@@ -8740,16 +10175,28 @@ mod tests {
         let pkg = base.join("pacman");
         put(&pkg.join(".PKGINFO"), "pkgname = x");
         put(&pkg.join(".MTREE"), "");
-        put(&pkg.join("usr/share/plasma/wallpapers/com.example.we/metadata.json"), "{}");
-        put(&pkg.join("usr/share/plasma/wallpapers/com.example.we/contents/ui/main.qml"), "Item {}");
+        put(
+            &pkg.join("usr/share/plasma/wallpapers/com.example.we/metadata.json"),
+            "{}",
+        );
+        put(
+            &pkg.join("usr/share/plasma/wallpapers/com.example.we/contents/ui/main.qml"),
+            "Item {}",
+        );
         let out = plan(&pkg, 715);
         assert!(!out.ok);
         assert_eq!(out.message, not_a_package_message());
 
         // A Dolphin menu with a script in the widgets section: there is no package at all.
         let menu = base.join("menu");
-        put(&menu.join("Print_Selected_image/bin/print-image.sh"), "#!/bin/sh");
-        put(&menu.join("Print_Selected_image/.local/share/kio/servicemenus/PrintImage.desktop"), "");
+        put(
+            &menu.join("Print_Selected_image/bin/print-image.sh"),
+            "#!/bin/sh",
+        );
+        put(
+            &menu.join("Print_Selected_image/.local/share/kio/servicemenus/PrintImage.desktop"),
+            "",
+        );
         put(&menu.join("Print_Selected_image/Readme.txt"), "");
         let out = plan(&menu, 709);
         assert!(!out.ok);
@@ -8760,14 +10207,19 @@ mod tests {
         // ready package does not interfere (that is how com.t145.matrixrain is
         // published).
         let ready = base.join("ready");
-        put(&ready.join("rain/metadata.json"), r#"{"KPlugin":{"Id":"org.example.rain"}}"#);
+        put(
+            &ready.join("rain/metadata.json"),
+            r#"{"KPlugin":{"Id":"org.example.rain"}}"#,
+        );
         put(&ready.join("rain/contents/ui/main.qml"), "Item {}");
         put(&ready.join("rain/CMakeLists.txt"), "project(rain)");
         let out = plan(&ready, 715);
         assert!(out.ok, "{}", out.message);
         assert_eq!(
             out.record.expect("запись").paths,
-            [s(&home.join(".local/share/plasma/wallpapers/org.example.rain"))]
+            [s(
+                &home.join(".local/share/plasma/wallpapers/org.example.rain")
+            )]
         );
     }
 
@@ -8776,7 +10228,10 @@ mod tests {
     fn widget_from_subcategory_installs_as_plasmoid() {
         let base = tmp_dir("plasmoid_708");
         let (home, ex) = (base.join("home"), base.join("ex"));
-        put(&ex.join("clock/metadata.json"), r#"{"KPlugin":{"Id":"org.example.clock"}}"#);
+        put(
+            &ex.join("clock/metadata.json"),
+            r#"{"KPlugin":{"Id":"org.example.clock"}}"#,
+        );
         put(&ex.join("clock/contents/ui/main.qml"), "Item {}");
         let cat = crate::categories::category_by_id(&home, 708).expect("раздел");
         assert_eq!(cat.apply_kind, "plasmoids");
@@ -8787,7 +10242,9 @@ mod tests {
         let rec = out.record.expect("запись");
         assert_eq!(
             rec.paths,
-            [s(&home.join(".local/share/plasma/plasmoids/org.example.clock"))]
+            [s(
+                &home.join(".local/share/plasma/plasmoids/org.example.clock")
+            )]
         );
         assert_eq!(rec.rexon_type, "theme-plasmoid");
     }
@@ -8825,7 +10282,10 @@ mod tests {
         let own = vec![s(&foreign), s(&home.join(".local/share/sounds/Zorin2"))];
         let again = install_tree(&home, &ex, "sounds", Some(&own));
         assert_eq!(again.names, ["Zorin", "Zorin2"]);
-        assert_eq!(std::fs::read_to_string(foreign.join("index.theme")).unwrap(), SOUND_INDEX);
+        assert_eq!(
+            std::fs::read_to_string(foreign.join("index.theme")).unwrap(),
+            SOUND_INDEX
+        );
     }
 
     #[test]
@@ -8864,10 +10324,14 @@ mod tests {
         let home = base.join("home");
         let user_hicolor = home.join(".local/share/icons/hicolor");
         put(&user_hicolor.join("48x48/apps/app.png"), "png");
-        const CUT: &str = "[Icon Theme]\nName=Hicolor\nDirectories=48x48/apps\n[48x48/apps]\nSize=48\n";
+        const CUT: &str =
+            "[Icon Theme]\nName=Hicolor\nDirectories=48x48/apps\n[48x48/apps]\nSize=48\n";
 
         let ex = base.join("pack");
-        put(&ex.join("Pack/MyIcons/index.theme"), "[Icon Theme]\nName=My\nDirectories=apps\n");
+        put(
+            &ex.join("Pack/MyIcons/index.theme"),
+            "[Icon Theme]\nName=My\nDirectories=apps\n",
+        );
         put(&ex.join("Pack/MyIcons/apps/a.svg"), "");
         put(&ex.join("Pack/hicolor/index.theme"), CUT);
         put(&ex.join("Pack/hicolor/48x48/apps/my.png"), "");
@@ -8877,8 +10341,19 @@ mod tests {
             let out = install_tree(&home, &ex, "icons", own);
             assert!(out.ok, "{}", out.message);
             assert_eq!(out.names, ["MyIcons"]);
-            assert!(out.message.contains("“hicolor” skipped: this is the shared icon set"), "{}", out.message);
-            assert!(!out.steps.iter().any(|st| format!("{st:?}").contains("icons/hicolor")), "{:?}", out.steps);
+            assert!(
+                out.message
+                    .contains("“hicolor” skipped: this is the shared icon set"),
+                "{}",
+                out.message
+            );
+            assert!(
+                !out.steps
+                    .iter()
+                    .any(|st| format!("{st:?}").contains("icons/hicolor")),
+                "{:?}",
+                out.steps
+            );
         }
 
         let ex = base.join("bare");
@@ -8889,9 +10364,15 @@ mod tests {
             assert!(!out.ok, "{kind}: {}", out.message);
             assert!(out.message.contains("shared icon set"), "{}", out.message);
         }
-        assert!(!user_hicolor.join("index.theme").exists(), "index.theme в общий набор не лёг");
+        assert!(
+            !user_hicolor.join("index.theme").exists(),
+            "index.theme в общий набор не лёг"
+        );
         assert_eq!(listing(&user_hicolor), ["48x48"]);
-        assert!(user_hicolor.join("48x48/apps/app.png").is_file(), "значки программ целы");
+        assert!(
+            user_hicolor.join("48x48/apps/app.png").is_file(),
+            "значки программ целы"
+        );
         let _ = std::fs::remove_dir_all(base);
     }
 
@@ -8906,23 +10387,34 @@ mod tests {
         put(&ex.join("Orchis/Orchis-Light/gtk-3.0/gtk.css"), "");
         let out = install_tree(&home, &ex, "gtk", Some(&[]));
         assert_eq!(out.names, ["Orchis-Dark", "Orchis-Light"]);
-        assert_eq!(listing(&home.join(".local/share/themes")), ["Orchis-Dark", "Orchis-Light"]);
+        assert_eq!(
+            listing(&home.join(".local/share/themes")),
+            ["Orchis-Dark", "Orchis-Light"]
+        );
 
         let ex = base.join("icons");
-        put(&ex.join("Pack/MyIcons/index.theme"), "[Icon Theme]\nName=My\nDirectories=apps\n");
+        put(
+            &ex.join("Pack/MyIcons/index.theme"),
+            "[Icon Theme]\nName=My\nDirectories=apps\n",
+        );
         put(&ex.join("Pack/MyIcons/apps/a.svg"), "");
         put(&ex.join("Pack/MyCursor/cursors/left_ptr"), "");
         put(&ex.join("Pack/wallpaper.png"), "");
         let out = install_tree(&home, &ex, "icons", Some(&[]));
         assert_eq!(out.names, ["MyCursor", "MyIcons"]);
-        assert_eq!(listing(&home.join(".local/share/icons")), ["MyCursor", "MyIcons"]);
+        assert_eq!(
+            listing(&home.join(".local/share/icons")),
+            ["MyCursor", "MyIcons"]
+        );
 
         let ex = base.join("aurorae");
         put(&ex.join("Pack/Deco/decoration.svg"), "");
         put(&ex.join("Pack/Deco/Decorc"), "");
         let out = install_tree(&home, &ex, "aurorae", Some(&[]));
         assert_eq!(out.names, ["Deco"]);
-        assert!(home.join(".local/share/aurorae/themes/Deco/decoration.svg").is_file());
+        assert!(home
+            .join(".local/share/aurorae/themes/Deco/decoration.svg")
+            .is_file());
 
         let ex = base.join("colors");
         put(&ex.join("Pack/colors/Nord.colors"), "[General]\n");
@@ -8930,7 +10422,9 @@ mod tests {
         let out = install_tree(&home, &ex, "colors", Some(&[]));
         assert!(out.ok, "{}", out.message);
         assert_eq!(out.names, ["Nord"]);
-        assert!(home.join(".local/share/color-schemes/Nord.colors").is_file());
+        assert!(home
+            .join(".local/share/color-schemes/Nord.colors")
+            .is_file());
     }
 
     /// Where the owner's "Sounds" name came from: the archive of the item
@@ -8979,8 +10473,16 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&ini4).unwrap(), text);
         let notes = gtk_notes_at(&s(&home), &s(&cfg), &s(&data));
         assert_eq!(notes.len(), 2, "{notes:?}");
-        assert!(notes[0].contains("gtk-3.0/settings.ini: gtk-sound-theme-name"), "{}", notes[0]);
-        assert!(notes[1].contains("gtk-4.0/settings.ini: gtk-sound-theme-name"), "{}", notes[1]);
+        assert!(
+            notes[0].contains("gtk-3.0/settings.ini: gtk-sound-theme-name"),
+            "{}",
+            notes[0]
+        );
+        assert!(
+            notes[1].contains("gtk-4.0/settings.ini: gtk-sound-theme-name"),
+            "{}",
+            notes[1]
+        );
 
         // An existing theme: no remarks.
         put(&ini3, "[Settings]\ngtk-sound-theme-name=Zorin\n");
@@ -8988,7 +10490,10 @@ mod tests {
         assert!(gtk_notes_at(&s(&home), &s(&cfg), &s(&data)).is_empty());
 
         // Broken icons are repaired, the sound next to them is not touched.
-        put(&ini3, "[Settings]\ngtk-icon-theme-name=NoSuchIcons-rexon-test\ngtk-sound-theme-name=Sounds\n");
+        put(
+            &ini3,
+            "[Settings]\ngtk-icon-theme-name=NoSuchIcons-rexon-test\ngtk-sound-theme-name=Sounds\n",
+        );
         let changes = gtk_ini_sanitize_at(&s(&home), &s(&cfg), &s(&data));
         assert_eq!(changes.len(), 1, "{changes:?}");
         let after = std::fs::read_to_string(&ini3).unwrap();
@@ -9033,10 +10538,16 @@ mod tests {
         let lines = migrate_nested_themes_at(&s(&home), &s(&data), &s(&log));
         assert!(!lines.is_empty());
         // "Sounds" comes before "zorinos2": its Zorin takes the name first.
-        assert_eq!(listing(&sounds), ["Foreign", "Ocean", "Zorin", "Zorin2", "zorinos2"]);
+        assert_eq!(
+            listing(&sounds),
+            ["Foreign", "Ocean", "Zorin", "Zorin2", "zorinos2"]
+        );
         assert!(sounds.join("Zorin2/index.theme").is_file());
         assert!(
-            sounds.join("Zorin2").join(crate::installed_scan::REXON_PREVIEW_NAME).is_file(),
+            sounds
+                .join("Zorin2")
+                .join(crate::installed_scan::REXON_PREVIEW_NAME)
+                .is_file(),
             "превью Rexon переехало к поднятой теме"
         );
         // Conflict: the second Zorin stayed in the wrapper, the wrapper is in place.
@@ -9047,9 +10558,19 @@ mod tests {
         assert!(left.join("ReadMe").is_file());
         // The installed log points to the new places.
         let j: Value = serde_json::from_str(&std::fs::read_to_string(&log).unwrap()).unwrap();
-        let p1: Vec<&str> = j["1"]["paths"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        let p1: Vec<&str> = j["1"]["paths"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
         assert_eq!(p1, [s(&sounds.join("Zorin")), s(&left)]);
-        let p2: Vec<&str> = j["2"]["paths"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+        let p2: Vec<&str> = j["2"]["paths"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
         assert_eq!(p2, [s(&sounds.join("Zorin2")), s(&z)]);
         // The migration log is written.
         let mlog = std::fs::read_to_string(nested_migration_log_path(&s(&data))).unwrap();
@@ -9069,12 +10590,21 @@ mod tests {
     #[ignore]
     fn theme_deps_stand() {
         let home = std::env::var("HOME").unwrap_or_default();
-        let Ok(theme) = std::env::var("REXON_DEPS_STAND_THEME") else { return };
-        assert!(home.contains("deps-stand"), "стенд только во временном HOME, а не в {home}");
+        let Ok(theme) = std::env::var("REXON_DEPS_STAND_THEME") else {
+            return;
+        };
+        assert!(
+            home.contains("deps-stand"),
+            "стенд только во временном HOME, а не в {home}"
+        );
         let de = std::env::var("REXON_DEPS_STAND_DE").unwrap_or_default();
-        let mut installer = LiveInstaller::new(&de, Box::new(|line: &str| println!("журнал: {line}")));
+        let mut installer =
+            LiveInstaller::new(&de, Box::new(|line: &str| println!("журнал: {line}")));
         installer.allow_deps_install(std::env::var("REXON_DEPS_STAND_INSTALL").is_ok());
-        let item = ThemeItem { category_id: 135, ..ThemeItem::default() };
+        let item = ThemeItem {
+            category_id: 135,
+            ..ThemeItem::default()
+        };
         for i in installer.theme_deps_plan(&theme) {
             println!("просьба: {i:?}");
         }
@@ -9092,11 +10622,23 @@ mod tests {
         use crate::privilege::op::Helpers;
         use crate::system::PkgFamily;
         let repo = vec!["conky".to_string(), "mint-y-icons".to_string()];
-        for fam in [PkgFamily::Arch, PkgFamily::Debian, PkgFamily::Fedora, PkgFamily::Suse] {
+        for fam in [
+            PkgFamily::Arch,
+            PkgFamily::Debian,
+            PkgFamily::Fedora,
+            PkgFamily::Suse,
+        ] {
             for pkg in [true, false] {
                 let op = repo_install_op(fam, &repo, PkgSource::ThemeSets);
-                let helpers = Helpers { pkg, ..Helpers::default() };
-                assert_eq!(op.pkexec_argv(&helpers), crate::system_plan::install_argv(fam, &repo, pkg), "{fam:?}/{pkg}");
+                let helpers = Helpers {
+                    pkg,
+                    ..Helpers::default()
+                };
+                assert_eq!(
+                    op.pkexec_argv(&helpers),
+                    crate::system_plan::install_argv(fam, &repo, pkg),
+                    "{fam:?}/{pkg}"
+                );
             }
         }
     }

@@ -174,7 +174,9 @@ use crate::desktops_actions::OpView;
 use crate::qvalue::json_to_variant;
 use rexon_core::distro_compat::Lang;
 use rexon_core::installer::{self as inst, InstallMode};
-use rexon_core::installer_exec::{self as iexec, InstallIo, InstallRequest, LiveInstallIo, PayloadSource};
+use rexon_core::installer_exec::{
+    self as iexec, InstallIo, InstallRequest, LiveInstallIo, PayloadSource,
+};
 use rexon_core::settings::SettingsManager;
 use rexon_core::system::DistroDetector;
 use rexon_core::system_de_exec::{CancelToken, DeOpOutcome, DeOpSink};
@@ -237,7 +239,9 @@ fn registry() -> &'static Mutex<(u64, Vec<(u64, Notify)>)> {
 /// same technique as for "Take the tutorial again"
 /// (`onboarding_overlay::request_replay`).
 pub fn request_show() -> bool {
-    let mut reg = registry().lock().expect("the wizard registry is not poisoned");
+    let mut reg = registry()
+        .lock()
+        .expect("the wizard registry is not poisoned");
     let mut told = 0usize;
     reg.1.retain(|(_, notify)| match notify() {
         Ok(()) => {
@@ -268,7 +272,9 @@ pub struct FirstRunWizardRust {
 impl Drop for FirstRunWizardRust {
     fn drop(&mut self) {
         if self.show_watch != 0 {
-            let mut reg = registry().lock().expect("the wizard registry is not poisoned");
+            let mut reg = registry()
+                .lock()
+                .expect("the wizard registry is not poisoned");
             reg.1.retain(|(id, _)| *id != self.show_watch);
         }
     }
@@ -278,16 +284,20 @@ impl cxx_qt::Initialize for qobject::FirstRunWizard {
     fn initialize(mut self: Pin<&mut Self>) {
         let handle = self.as_ref().get_ref().qt_thread();
         let id = {
-            let mut reg = registry().lock().expect("the wizard registry is not poisoned");
+            let mut reg = registry()
+                .lock()
+                .expect("the wizard registry is not poisoned");
             reg.0 += 1;
             let id = reg.0;
             reg.1.push((
                 id,
-                Box::new(move || match handle.queue(qobject::FirstRunWizard::show_requested) {
-                    Ok(()) => Ok(()),
-                    Err(ThreadingQueueError::ObjectDestroyed) => Err(()),
-                    Err(_) => Ok(()),
-                }),
+                Box::new(
+                    move || match handle.queue(qobject::FirstRunWizard::show_requested) {
+                        Ok(()) => Ok(()),
+                        Err(ThreadingQueueError::ObjectDestroyed) => Err(()),
+                        Err(_) => Ok(()),
+                    },
+                ),
             ));
             id
         };
@@ -304,7 +314,9 @@ impl qobject::FirstRunWizard {
         let lang = ui_lang();
         let offer = inst::first_run_offer_live();
         let home = std::env::var("HOME").unwrap_or_default();
-        let xdg_data = std::env::var("XDG_DATA_HOME").ok().filter(|v| !v.is_empty());
+        let xdg_data = std::env::var("XDG_DATA_HOME")
+            .ok()
+            .filter(|v| !v.is_empty());
         let distro_id = DistroDetector::detect_live().distro_id();
         let (kind, default_mode, system_blocked, forced) = match &offer {
             inst::FirstRunOffer::Offer {
@@ -339,7 +351,11 @@ impl qobject::FirstRunWizard {
         // sit on the welcome page of every customer.
         put(
             "dryRunNotice",
-            qstr(if dry_run_enabled() { &dry_run_notice } else { "" }),
+            qstr(if dry_run_enabled() {
+                &dry_run_notice
+            } else {
+                ""
+            }),
         );
         put("welcome", json_to_variant(&serde_value(&welcome)));
         put("passwordless", json_to_variant(&serde_value(&consent)));
@@ -468,7 +484,12 @@ impl qobject::FirstRunWizard {
         self.as_mut().install_finished(ok);
     }
 
-    fn apply_progress(mut self: Pin<&mut Self>, stage: String, message: String, fraction: Option<f64>) {
+    fn apply_progress(
+        mut self: Pin<&mut Self>,
+        stage: String,
+        message: String,
+        fraction: Option<f64>,
+    ) {
         let mut op = self.as_ref().get_ref().rust().op.clone();
         let Some(log_line) = op.apply_progress(&stage, &message, fraction) else {
             return;
@@ -481,7 +502,9 @@ impl qobject::FirstRunWizard {
         // message, otherwise the window would show "Preparing..." for the whole
         // installation. The shared stages ("error", "warning") have their own
         // title — we leave them alone.
-        if !message.is_empty() && matches!(stage.as_str(), iexec::STAGE_PREPARE | iexec::STAGE_INSTALL) {
+        if !message.is_empty()
+            && matches!(stage.as_str(), iexec::STAGE_PREPARE | iexec::STAGE_INSTALL)
+        {
             op.status = message;
         }
         self.set_op(op);
@@ -553,11 +576,7 @@ fn serde_value<T: serde::Serialize>(value: &T) -> Value {
 /// What to install on this machine. Decisions and execution are in the
 /// core; here there are only live facts: the distribution family, our own
 /// binary, the developer tree and the home folder.
-fn live_request<IO: InstallIo + ?Sized>(
-    io: &IO,
-    lang: Lang,
-    passwordless: bool,
-) -> InstallRequest {
+fn live_request<IO: InstallIo + ?Sized>(io: &IO, lang: Lang, passwordless: bool) -> InstallRequest {
     let own_exe = std::env::current_exe()
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
@@ -616,7 +635,9 @@ impl DeOpSink for QtSink {
     }
 
     fn cancellable(&self, allowed: bool) {
-        deliver(&self.handle, move |object| object.apply_cancellable(allowed));
+        deliver(&self.handle, move |object| {
+            object.apply_cancellable(allowed)
+        });
     }
 }
 
@@ -628,7 +649,10 @@ fn deliver(
 ) {
     if let Err(e) = handle.queue(work) {
         if !matches!(e, ThreadingQueueError::ObjectDestroyed) {
-            rexon_core::log_warn!("first-run", "installation progress not delivered to the window: {e:?}");
+            rexon_core::log_warn!(
+                "first-run",
+                "installation progress not delivered to the window: {e:?}"
+            );
         }
     }
 }
@@ -741,7 +765,13 @@ impl SystemIo for DryRunIo {
         // A root script goes as text in argv: the journal names its size, not the whole text.
         let shown: Vec<String> = argv
             .iter()
-            .map(|a| if a.contains('\n') { format!("<{} bytes of text>", a.len()) } else { a.clone() })
+            .map(|a| {
+                if a.contains('\n') {
+                    format!("<{} bytes of text>", a.len())
+                } else {
+                    a.clone()
+                }
+            })
             .collect();
         self.note(format!("would run: {}", shown.join(" ")));
         // The root script "laid out" the files of an installation for everyone:
@@ -762,7 +792,10 @@ impl SystemIo for DryRunIo {
     }
 
     fn write_text(&self, path: &str, content: &str) -> Result<(), String> {
-        self.note(format!("would write {path} ({} characters)", content.chars().count()));
+        self.note(format!(
+            "would write {path} ({} characters)",
+            content.chars().count()
+        ));
         self.add_file(path, 0o644);
         Ok(())
     }
@@ -780,18 +813,32 @@ impl InstallIo for DryRunIo {
         let sum = |p: &str| iexec::sha256_hex(p.as_bytes());
         if self.files.borrow().contains(path) {
             self.note(format!("would take the sha256 of {path}"));
-            return Ok(vec![iexec::StagedEntry::File { rel: String::new(), mode: 0o644, sha256: sum(path) }]);
+            return Ok(vec![iexec::StagedEntry::File {
+                rel: String::new(),
+                mode: 0o644,
+                sha256: sum(path),
+            }]);
         }
         let prefix = format!("{}/", path.trim_end_matches('/'));
         let mut out: Vec<iexec::StagedEntry> = self
             .files
             .borrow()
             .iter()
-            .filter_map(|f| f.strip_prefix(&prefix).map(|rel| (rel.to_string(), f.clone())))
-            .map(|(rel, f)| iexec::StagedEntry::File { rel, mode: 0o644, sha256: sum(&f) })
+            .filter_map(|f| {
+                f.strip_prefix(&prefix)
+                    .map(|rel| (rel.to_string(), f.clone()))
+            })
+            .map(|(rel, f)| iexec::StagedEntry::File {
+                rel,
+                mode: 0o644,
+                sha256: sum(&f),
+            })
             .collect();
         out.sort_by(|a, b| a.list_line().cmp(&b.list_line()));
-        self.note(format!("would take the sha256 of {} files in {path}", out.len()));
+        self.note(format!(
+            "would take the sha256 of {} files in {path}",
+            out.len()
+        ));
         Ok(out)
     }
 
@@ -810,7 +857,10 @@ impl InstallIo for DryRunIo {
     }
 
     fn make_dirs(&self, path: &str, mode: Option<u32>) -> Result<(), String> {
-        self.note(format!("would create the folder {path} (mode {:o})", mode.unwrap_or(0o755)));
+        self.note(format!(
+            "would create the folder {path} (mode {:o})",
+            mode.unwrap_or(0o755)
+        ));
         self.dirs.borrow_mut().insert(path.to_string());
         Ok(())
     }
@@ -907,12 +957,27 @@ mod tests {
     #[test]
     fn decisions_are_asked_of_the_core() {
         let src = code();
-        assert!(src.contains("inst::first_run_offer_live()"), "the decision is not taken from the core");
-        assert!(src.contains("inst::session_first_run_decline"), "the refusal bypasses the core");
-        assert!(src.contains("iexec::install(&io"), "the installation bypasses the core executor");
-        assert!(src.contains("inst::result_texts"), "the outcome is not built by the core");
+        assert!(
+            src.contains("inst::first_run_offer_live()"),
+            "the decision is not taken from the core"
+        );
+        assert!(
+            src.contains("inst::session_first_run_decline"),
+            "the refusal bypasses the core"
+        );
+        assert!(
+            src.contains("iexec::install(&io"),
+            "the installation bypasses the core executor"
+        );
+        assert!(
+            src.contains("inst::result_texts"),
+            "the outcome is not built by the core"
+        );
         for own in ["installer_first_run_declined", "\"pkexec\".to_string()"] {
-            assert!(!src.contains(own), "the bridge has its own copy of \"{own}\"");
+            assert!(
+                !src.contains(own),
+                "the bridge has its own copy of \"{own}\""
+            );
         }
     }
 
@@ -927,16 +992,32 @@ mod tests {
         let path = path.to_string_lossy().into_owned();
 
         let io = DryRunIo::new();
-        io.make_dirs(&scratch.to_string_lossy(), Some(0o755)).unwrap();
+        io.make_dirs(&scratch.to_string_lossy(), Some(0o755))
+            .unwrap();
         io.write_file_mode(&path, "#!/bin/sh\n", 0o755).unwrap();
-        let out = io.run(&["/usr/bin/pkexec".into(), "bash".into(), "/tmp/x".into()], None, false);
+        let out = io.run(
+            &["/usr/bin/pkexec".into(), "bash".into(), "/tmp/x".into()],
+            None,
+            false,
+        );
 
         // Neither the folder nor the file exists on disk — everything stayed in
         // the log.
-        assert!(!scratch.exists(), "the dry run created a real folder {scratch:?}");
-        assert_eq!(out.returncode, Some(0), "the run must go on without starting the command");
+        assert!(
+            !scratch.exists(),
+            "the dry run created a real folder {scratch:?}"
+        );
+        assert_eq!(
+            out.returncode,
+            Some(0),
+            "the run must go on without starting the command"
+        );
         let journal = io.journal();
-        assert_eq!(journal.len(), 3, "not all actions are in the log: {journal:?}");
+        assert_eq!(
+            journal.len(),
+            3,
+            "not all actions are in the log: {journal:?}"
+        );
         assert!(journal[2].starts_with("would run:"), "{journal:?}");
 
         // What was written is visible to the core executor: otherwise the next
@@ -954,7 +1035,13 @@ mod tests {
     fn dry_run_flag_is_read_strictly() {
         // The variable's value is taken from the process, so we check the parsing
         // on the same table as `dry_run_enabled`.
-        for (value, want) in [("1", true), ("yes", true), ("", false), ("0", false), ("no", false)] {
+        for (value, want) in [
+            ("1", true),
+            ("yes", true),
+            ("", false),
+            ("0", false),
+            ("no", false),
+        ] {
             let on = !matches!(value.trim(), "" | "0" | "no" | "false");
             assert_eq!(on, want, "value \"{value}\"");
         }
@@ -967,11 +1054,28 @@ mod tests {
         let op = OpView::running("check");
         let map = op.to_map();
         for key in [
-            "phase", "title", "text", "informative", "status", "bar", "barMax", "current",
-            "closeText", "closeEnabled", "cancellable", "resultText", "danger", "yesText",
-            "noText", "okText", "cancelText",
+            "phase",
+            "title",
+            "text",
+            "informative",
+            "status",
+            "bar",
+            "barMax",
+            "current",
+            "closeText",
+            "closeEnabled",
+            "cancellable",
+            "resultText",
+            "danger",
+            "yesText",
+            "noText",
+            "okText",
+            "cancelText",
         ] {
-            assert!(map.contains(&QString::from(key)), "the window map has no key \"{key}\"");
+            assert!(
+                map.contains(&QString::from(key)),
+                "the window map has no key \"{key}\""
+            );
         }
     }
 }

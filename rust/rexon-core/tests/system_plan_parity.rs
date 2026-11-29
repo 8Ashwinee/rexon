@@ -28,18 +28,16 @@ mod i18n_pin;
 
 use rexon_core::system::{DistroDetector, PkgFamily};
 use rexon_core::system_plan::{
-    de_helper_pkg_table, de_helper_script, de_helper_supports, de_policy_xml,
-    dm_enable_step, install_batch_plan, install_cmd, install_plan, lock_paths,
-    logout_cmds, pkg_helper_script, pkg_manager_name, pkg_policy_xml,
-    privileged_pkg_cmd, privileged_stage_cmd, query_cmd, remove_cmd,
-    remove_de_decision, remove_plan, stage_helper_script,
-    stage_policy_xml, switch_de_guard, update_db_cmd, update_db_plan, Cmd,
-    PlanStep, RemoveDeDecision, DE_HELPER_DISPLAY_MANAGERS, DE_HELPER_FAMILIES,
-    DE_HELPER_PATH, DE_INSTALL_ACTION, DE_POLICY_PATH, DM_FORCE_ENABLE,
-    DM_PKG_FOR_UNIT, GENTOO_OVERLAYS, MATE_LAYOUTS, NIXOS_DE_SNIPPETS, nixos_de_snippet,
-    PKG_ACTION, PKG_HELPER_FAMILIES, PKG_HELPER_OPS, PKG_HELPER_PATH,
-    PKG_POLICY_PATH, REXON_POLKIT_RULES_PATH, STAGE_ACTION, STAGE_CATEGORIES,
-    STAGE_DIR_ROOT, STAGE_HELPER_PATH, STAGE_POLICY_PATH,
+    de_helper_pkg_table, de_helper_script, de_helper_supports, de_policy_xml, dm_enable_step,
+    install_batch_plan, install_cmd, install_plan, lock_paths, logout_cmds, nixos_de_snippet,
+    pkg_helper_script, pkg_manager_name, pkg_policy_xml, privileged_pkg_cmd, privileged_stage_cmd,
+    query_cmd, remove_cmd, remove_de_decision, remove_plan, stage_helper_script, stage_policy_xml,
+    switch_de_guard, update_db_cmd, update_db_plan, Cmd, PlanStep, RemoveDeDecision,
+    DE_HELPER_DISPLAY_MANAGERS, DE_HELPER_FAMILIES, DE_HELPER_PATH, DE_INSTALL_ACTION,
+    DE_POLICY_PATH, DM_FORCE_ENABLE, DM_PKG_FOR_UNIT, GENTOO_OVERLAYS, MATE_LAYOUTS,
+    NIXOS_DE_SNIPPETS, PKG_ACTION, PKG_HELPER_FAMILIES, PKG_HELPER_OPS, PKG_HELPER_PATH,
+    PKG_POLICY_PATH, REXON_POLKIT_RULES_PATH, STAGE_ACTION, STAGE_CATEGORIES, STAGE_DIR_ROOT,
+    STAGE_HELPER_PATH, STAGE_POLICY_PATH,
 };
 use serde_json::{json, Map, Value};
 
@@ -118,11 +116,16 @@ fn plan_trace(steps: &[PlanStep]) -> Vec<Value> {
 fn legacy_wrapper_to_argv(case: &Value, tmp_sh: &str) -> (Vec<Value>, Map<String, Value>, Value) {
     let base = tmp_sh.rsplit('/').next().unwrap();
     let mut files = case["files"].as_object().unwrap().clone();
-    let wrapper = files.remove(base).and_then(|v| v.as_str().map(|t| t.replace(&format!(" {tmp_sh} 2>/dev/null"), " 2>/dev/null")));
+    let wrapper = files.remove(base).and_then(|v| {
+        v.as_str()
+            .map(|t| t.replace(&format!(" {tmp_sh} 2>/dev/null"), " 2>/dev/null"))
+    });
     let mut trace = fixture_trace(&case["trace"]);
     for step in trace.iter_mut() {
         if step["argv"] == json!(["pkexec", "bash", tmp_sh]) {
-            let text = wrapper.clone().expect("the golden case writes the wrapper it runs");
+            let text = wrapper
+                .clone()
+                .expect("the golden case writes the wrapper it runs");
             step["argv"] = json!(rexon_core::system_plan::pkexec_script_argv(
                 &text,
                 rexon_core::system_plan::ROOT_INSTALL_SCRIPT_NAME,
@@ -274,20 +277,43 @@ fn scripts_match_python_verbatim() {
         s["de_helper_pkg_table"],
         "de-helper pkg table"
     );
-    assert_eq!(json!(i18n_pin::ru_only(&de_helper_script())), s["de_helper_script"], "de-helper");
-    assert_eq!(json!(i18n_pin::ru_only(&de_policy_xml())), s["de_policy_xml"], "de policy");
-    assert_eq!(json!(i18n_pin::ru_only(&pkg_helper_script())), s["pkg_helper_script"], "pkg-helper");
-    assert_eq!(json!(i18n_pin::ru_only(&pkg_policy_xml())), s["pkg_policy_xml"], "pkg policy");
+    assert_eq!(
+        json!(i18n_pin::ru_only(&de_helper_script())),
+        s["de_helper_script"],
+        "de-helper"
+    );
+    assert_eq!(
+        json!(i18n_pin::ru_only(&de_policy_xml())),
+        s["de_policy_xml"],
+        "de policy"
+    );
+    assert_eq!(
+        json!(i18n_pin::ru_only(&pkg_helper_script())),
+        s["pkg_helper_script"],
+        "pkg-helper"
+    );
+    assert_eq!(
+        json!(i18n_pin::ru_only(&pkg_policy_xml())),
+        s["pkg_policy_xml"],
+        "pkg policy"
+    );
     assert_eq!(
         json!(i18n_pin::ru_only(&stage_helper_script())),
         s["stage_helper_script"],
         "stage-helper"
     );
-    assert_eq!(json!(i18n_pin::ru_only(&stage_policy_xml())), s["stage_policy_xml"], "stage policy");
+    assert_eq!(
+        json!(i18n_pin::ru_only(&stage_policy_xml())),
+        s["stage_policy_xml"],
+        "stage policy"
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn cmd_tables_match_python() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -295,16 +321,23 @@ fn cmd_tables_match_python() {
     let t = &fx["cmd_tables"];
     let pkgs = vec!["pkg-a".to_string(), "pkg-b".to_string()];
     for f in [
-        PkgFamily::Arch, PkgFamily::Debian, PkgFamily::Fedora, PkgFamily::Suse,
-        PkgFamily::Gentoo, PkgFamily::Alpine, PkgFamily::Void, PkgFamily::Nix,
-        PkgFamily::Solus, PkgFamily::Clear, PkgFamily::Alt, PkgFamily::Unknown,
+        PkgFamily::Arch,
+        PkgFamily::Debian,
+        PkgFamily::Fedora,
+        PkgFamily::Suse,
+        PkgFamily::Gentoo,
+        PkgFamily::Alpine,
+        PkgFamily::Void,
+        PkgFamily::Nix,
+        PkgFamily::Solus,
+        PkgFamily::Clear,
+        PkgFamily::Alt,
+        PkgFamily::Unknown,
     ] {
         let key = f.as_str();
-        let check = |got: Result<Vec<String>, String>, want: &Value, what: &str| {
-            match got {
-                Ok(argv) => assert_eq!(json!(argv), *want, "{key}: {what}"),
-                Err(e) => assert_eq!(json!(e), want["error"], "{key}: {what} err"),
-            }
+        let check = |got: Result<Vec<String>, String>, want: &Value, what: &str| match got {
+            Ok(argv) => assert_eq!(json!(argv), *want, "{key}: {what}"),
+            Err(e) => assert_eq!(json!(e), want["error"], "{key}: {what} err"),
         };
         check(install_cmd(f, &pkgs), &t["install"][key], "install");
         check(remove_cmd(f, &pkgs), &t["remove"][key], "remove");
@@ -334,7 +367,12 @@ fn cmd_tables_match_python() {
         let f = PkgFamily::from_value(key).unwrap();
         assert_eq!(json!(lock_paths(f)), *want, "{key}: lock_paths");
     }
-    for f in [PkgFamily::Nix, PkgFamily::Clear, PkgFamily::Alt, PkgFamily::Unknown] {
+    for f in [
+        PkgFamily::Nix,
+        PkgFamily::Clear,
+        PkgFamily::Alt,
+        PkgFamily::Unknown,
+    ] {
         assert!(lock_paths(f).is_empty(), "{}: лока нет", f.as_str());
     }
 
@@ -345,7 +383,11 @@ fn cmd_tables_match_python() {
     for (k, _) in NIXOS_DE_SNIPPETS {
         m.insert((*k).to_string(), Value::from(nixos_de_snippet(k).unwrap()));
     }
-    assert_eq!(Value::Object(m), fx["nixos_de_snippets"], "NIXOS_DE_SNIPPETS");
+    assert_eq!(
+        Value::Object(m),
+        fx["nixos_de_snippets"],
+        "NIXOS_DE_SNIPPETS"
+    );
     let mut m = Map::new();
     for (k, v) in GENTOO_OVERLAYS {
         m.insert((*k).to_string(), Value::from(*v));
@@ -374,8 +416,8 @@ fn privileged_pkg_cmd_matches_python() {
     let fx = texts_fx_live_helpers();
     for case in fx["privileged_pkg_cmd"].as_array().unwrap() {
         let label = case["label"].as_str().unwrap();
-        let family = PkgFamily::from_value(case["family"].as_str().unwrap())
-            .unwrap_or(PkgFamily::Unknown);
+        let family =
+            PkgFamily::from_value(case["family"].as_str().unwrap()).unwrap_or(PkgFamily::Unknown);
         let packages: Vec<String> = match case["packages"].as_array() {
             Some(a) => a.iter().map(|s| s.as_str().unwrap().to_string()).collect(),
             None => Vec::new(),
@@ -400,13 +442,12 @@ fn privileged_stage_cmd_matches_python() {
     let staged_real = "/tmp/rexon_stage_golden_x";
     for case in fx["privileged_stage_cmd"].as_array().unwrap() {
         let label = case["label"].as_str().unwrap();
-        let subst = |v: &Value| -> String {
-            v.as_str().unwrap().replace("__STAGED__", staged_real)
-        };
+        let subst =
+            |v: &Value| -> String { v.as_str().unwrap().replace("__STAGED__", staged_real) };
         let staged = subst(&case["staged"]);
-        let realpath = case["staged_realpath"].as_str().map(|r| {
-            r.replace("__STAGED__", staged_real)
-        });
+        let realpath = case["staged_realpath"]
+            .as_str()
+            .map(|r| r.replace("__STAGED__", staged_real));
         let got = privileged_stage_cmd(
             case["category"].as_str().unwrap(),
             case["name"].as_str().unwrap(),
@@ -452,7 +493,10 @@ fn update_db_plan_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn install_plan_matches_python() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -512,14 +556,14 @@ fn remove_plan_matches_python() {
         let mut got: Vec<(String, Value)> = Vec::new();
         for st in &plan.steps {
             match st {
-                PlanStep::Run { cmd, description, .. } => got.push((
+                PlanStep::Run {
+                    cmd, description, ..
+                } => got.push((
                     description.clone(),
                     json!({"argv": cmd.argv, "timeout": cmd.timeout_secs,
                            "lang_c": cmd.lang_c}),
                 )),
-                PlanStep::WaitPkgLock { .. } => {
-                    got.push(("wait_lock".to_string(), Value::Null))
-                }
+                PlanStep::WaitPkgLock { .. } => got.push(("wait_lock".to_string(), Value::Null)),
                 _ => {}
             }
         }
@@ -530,8 +574,11 @@ fn remove_plan_matches_python() {
             .map(|c| {
                 let phase = c["phase"].as_str().unwrap().to_string();
                 if c["kind"] == "run" {
-                    (phase, json!({"argv": c["argv"], "timeout": c["timeout"],
-                                   "lang_c": c["lang_c"]}))
+                    (
+                        phase,
+                        json!({"argv": c["argv"], "timeout": c["timeout"],
+                                   "lang_c": c["lang_c"]}),
+                    )
                 } else {
                     (phase, Value::Null)
                 }
@@ -544,8 +591,7 @@ fn remove_plan_matches_python() {
                 .filter(|(_, (p, _))| p == "closure")
                 .map(|(i, _)| i)
                 .collect();
-            let mut seg: Vec<(String, Value)> =
-                idx.iter().map(|&i| v[i].clone()).collect();
+            let mut seg: Vec<(String, Value)> = idx.iter().map(|&i| v[i].clone()).collect();
             seg.sort_by_key(|(_, val)| val["argv"].to_string());
             for (&i, item) in idx.iter().zip(seg) {
                 v[i] = item;
@@ -564,11 +610,7 @@ fn remove_plan_matches_python() {
             assert_eq!((*eok, emsg.as_str()), (ok, message), "{label}: результат");
         } else if ok {
             // Success: message = the mock's stdout ("ok") + success_note.
-            assert_eq!(
-                format!("ok{}", plan.success_note),
-                message,
-                "{label}: note"
-            );
+            assert_eq!(format!("ok{}", plan.success_note), message, "{label}: note");
         } else {
             assert_eq!(plan.sudo_hint, message, "{label}: sudo hint");
         }
@@ -580,7 +622,10 @@ fn remove_plan_matches_python() {
 // ============================================================================
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn install_batch_plan_matches_python() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     // Retaken 01.10.2026 (both SteamOS cases): the install script on SteamOS
@@ -625,7 +670,11 @@ fn install_batch_plan_matches_python() {
         // longer chowns the file that isn't there. The golden values are mapped
         // to that form here, everything else is compared as captured.
         let (want_trace, want_files, want_removed) = legacy_wrapper_to_argv(case, tmp_sh);
-        assert_eq!(json!(plan_trace(&plan.steps)), json!(want_trace), "{label}: трейс");
+        assert_eq!(
+            json!(plan_trace(&plan.steps)),
+            json!(want_trace),
+            "{label}: трейс"
+        );
         assert_eq!(
             plan.used_de_helper,
             case["used_de_helper"].as_bool().unwrap(),
@@ -659,8 +708,16 @@ fn install_batch_plan_matches_python() {
                 _ => {}
             }
         }
-        assert_eq!(Value::Object(planned_files), Value::Object(want_files), "{label}: файлы/скрипты");
-        assert_eq!(json!(planned_removed), want_removed, "{label}: удаление tmp");
+        assert_eq!(
+            Value::Object(planned_files),
+            Value::Object(want_files),
+            "{label}: файлы/скрипты"
+        );
+        assert_eq!(
+            json!(planned_removed),
+            want_removed,
+            "{label}: удаление tmp"
+        );
     }
 }
 
@@ -689,7 +746,12 @@ fn dm_enable_matches_python() {
         let want = case["dm_calls"].as_array().unwrap();
         match got {
             None => assert!(want.is_empty(), "{label}: DM не ожидался"),
-            Some((_unit, Cmd { argv, timeout_secs, .. })) => {
+            Some((
+                _unit,
+                Cmd {
+                    argv, timeout_secs, ..
+                },
+            )) => {
                 assert_eq!(want.len(), 1, "{label}: ровно один вызов");
                 assert_eq!(json!(argv), want[0]["argv"], "{label}: argv");
                 assert_eq!(json!(timeout_secs), want[0]["timeout"], "{label}: timeout");
@@ -801,31 +863,25 @@ fn logout_cmds_match_python() {
 // ⛔ The tests only read fixtures: no pacman, no pkexec, no writes to the system.
 // ══════════════════════════════════════════════════════════════════════════
 
+use rexon_core::aeroshell::{rebuild_line, rebuild_outcome, rebuild_plan};
 use rexon_core::system_plan::{
-    clean_pkg_version, filter_plasma_forks, fork_stock_candidates,
-    fork_stock_target, parse_repo_version, plasma_fork_recovery_command,
-    plasma_fork_reset_plan, plasma_fork_split,
-    plasma_fork_unresolved_message, pkg_installed_from_rc,
-    plymouth_installed_themes, plymouth_package_default,
-    plymouth_reset_command, plymouth_reset_decision, plymouth_reset_outcome,
-    plymouth_reset_plan, plymouth_theme_candidates, plymouth_theme_file,
+    aur_timeout_message, clean_pkg_version, filter_plasma_forks, fork_stock_candidates,
+    fork_stock_target, installed_meta_query, installed_packages_query, installed_version_query,
+    lock_wait_step, log_tail_line, package_file_paths, package_files_output, package_files_query,
+    parse_installed_packages, parse_installed_version, parse_repo_version,
+    pkg_install_start_message, pkg_installed_from_rc, plasma_fork_preview,
+    plasma_fork_recovery_command, plasma_fork_reset_outcome, plasma_fork_reset_plan,
+    plasma_fork_split, plasma_fork_unresolved_message, plymouth_installed_themes,
+    plymouth_package_default, plymouth_reset_command, plymouth_reset_decision,
+    plymouth_reset_outcome, plymouth_reset_plan, plymouth_theme_candidates, plymouth_theme_file,
     plymouth_theme_file_in, plymouth_theme_from_link, plymouth_theme_from_output,
-    repo_version_query, wait_for_pkg_lock, LockWaitIo,
-    log_tail_line, tail_log, LogTailKind, AUR_PROGRESS_MARKERS,
-    sddm_conf_entries, sddm_conf_read_order, sddm_current_theme_from,
-    sddm_distro_default_theme, sddm_files_to_remove, sddm_kde_settings_path,
-    sddm_reset_command, sddm_reset_outcome, sddm_reset_plan,
-    sddm_reset_success_message,
-    target_plymouth_theme, installed_meta_query, installed_packages_query,
-    installed_version_query, lock_wait_step,
-    package_file_paths, package_files_output, package_files_query,
-    parse_installed_packages, parse_installed_version, pkg_install_start_message,
-    plasma_fork_preview, plasma_fork_reset_outcome, repo_target_exists,
-    aur_timeout_message, TargetExistsMemo,
-    PlasmaForkReset, PlymouthReset, SddmReset,
+    repo_target_exists, repo_version_query, sddm_conf_entries, sddm_conf_read_order,
+    sddm_current_theme_from, sddm_distro_default_theme, sddm_files_to_remove,
+    sddm_kde_settings_path, sddm_reset_command, sddm_reset_outcome, sddm_reset_plan,
+    sddm_reset_success_message, tail_log, target_plymouth_theme, wait_for_pkg_lock, LockWaitIo,
+    LogTailKind, PlasmaForkReset, PlymouthReset, SddmReset, TargetExistsMemo, AUR_PROGRESS_MARKERS,
     PLYMOUTH_THEMES_DIR, SDDM_CONF_D,
 };
-use rexon_core::aeroshell::{rebuild_line, rebuild_outcome, rebuild_plan};
 
 fn recovery_fx() -> Value {
     serde_json::from_str(include_str!("golden/system_recovery_cases.json")).unwrap()
@@ -877,13 +933,23 @@ fn repo_version_query_and_parse_match_python() {
         let calls = c["calls"].as_array().unwrap();
 
         let Some(q) = query else {
-            assert!(calls.is_empty(), "{note}: Python команду запускал, Rust — нет");
-            assert!(c["result"].is_null(), "{note}: без запроса результат должен быть None");
+            assert!(
+                calls.is_empty(),
+                "{note}: Python команду запускал, Rust — нет"
+            );
+            assert!(
+                c["result"].is_null(),
+                "{note}: без запроса результат должен быть None"
+            );
             continue;
         };
 
         // No binary → the executor does not start the command (and Python did not either).
-        if !which.get(&q.binary).and_then(Value::as_bool).unwrap_or(false) {
+        if !which
+            .get(&q.binary)
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+        {
             assert!(calls.is_empty(), "{note}: команда без бинаря");
             assert!(c["result"].is_null(), "{note}: без бинаря результат None");
             continue;
@@ -891,7 +957,11 @@ fn repo_version_query_and_parse_match_python() {
 
         assert_eq!(calls.len(), 1, "{note}: ровно один запуск");
         assert_eq!(json!(q.cmd.argv), calls[0]["argv"], "{note}: argv");
-        assert_eq!(json!(q.cmd.timeout_secs), calls[0]["timeout"], "{note}: timeout");
+        assert_eq!(
+            json!(q.cmd.timeout_secs),
+            calls[0]["timeout"],
+            "{note}: timeout"
+        );
         assert_eq!(json!(q.cmd.lang_c), calls[0]["lang_c"], "{note}: LANG=C");
 
         // Gates that in Python come before parsing.
@@ -1030,10 +1100,17 @@ fn unresolved_fork_blocks_the_whole_reset() {
         "aeroshell-smod-git".to_string(),
     ];
     match plasma_fork_reset_plan(&forks, &qi, &exists) {
-        PlasmaForkReset::Blocked { unresolved, message, .. } => {
+        PlasmaForkReset::Blocked {
+            unresolved,
+            message,
+            ..
+        } => {
             assert_eq!(unresolved.len(), 1);
             assert_eq!(unresolved[0].fork, "aeroshell-ghost-git");
-            assert_eq!(unresolved[0].candidates, vec!["plasma-framework".to_string()]);
+            assert_eq!(
+                unresolved[0].candidates,
+                vec!["plasma-framework".to_string()]
+            );
             assert!(message.contains("aeroshell-ghost-git"), "{message}");
             assert!(message.contains("plasma-framework"), "{message}");
             assert!(message.contains("Ничего не удалено"), "{message}");
@@ -1051,10 +1128,15 @@ fn plasma_fork_split_and_recovery_match_python() {
     for c in fx["plasma_forks"]["split"].as_array().unwrap() {
         let forks = str_vec(&c["forks"]);
         let split = plasma_fork_split(&forks, &qi, &exists);
-        assert_eq!(json!(split.removable), c["removable"], "split removable {forks:?}");
+        assert_eq!(
+            json!(split.removable),
+            c["removable"],
+            "split removable {forks:?}"
+        );
         assert_eq!(json!(split.stock), c["stock"], "split stock {forks:?}");
         assert_eq!(
-            json!(split.unresolved), c["unresolved"],
+            json!(split.unresolved),
+            c["unresolved"],
             "split unresolved {forks:?}"
         );
     }
@@ -1069,7 +1151,10 @@ fn plasma_fork_split_and_recovery_match_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn plasma_fork_reset_plan_matches_python_trace() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -1090,18 +1175,28 @@ fn plasma_fork_reset_plan_matches_python_trace() {
                 assert_eq!(json!(message), c["msg"], "{forks:?}");
                 assert!(calls.is_empty(), "{forks:?}: pkexec не должен вызываться");
             }
-            PlasmaForkReset::Blocked { ok, unresolved, message } => {
+            PlasmaForkReset::Blocked {
+                ok,
+                unresolved,
+                message,
+            } => {
                 assert!(!ok, "{forks:?}: Blocked — это отказ");
                 assert_eq!(c["kind"], "Blocked", "{forks:?}: ожидался Blocked");
                 assert!(calls.is_empty(), "{forks:?}: pkexec НЕ запускается");
                 assert_eq!(json!(unresolved), c["unresolved"], "{forks:?}");
                 assert!(!message.is_empty(), "{forks:?}: отказ без объяснения");
             }
-            PlasmaForkReset::Run { cmd, shell, removable, stock } => {
+            PlasmaForkReset::Run {
+                cmd,
+                shell,
+                removable,
+                stock,
+            } => {
                 assert_eq!(calls.len(), 1, "{forks:?}: один pkexec");
                 assert_eq!(json!(cmd.argv), calls[0]["argv"], "{forks:?}: argv");
                 assert_eq!(
-                    json!(cmd.timeout_secs), calls[0]["timeout"],
+                    json!(cmd.timeout_secs),
+                    calls[0]["timeout"],
                     "{forks:?}: timeout"
                 );
                 // shell is the same body as in argv[2] of the recorded call.
@@ -1119,7 +1214,10 @@ fn plasma_fork_reset_plan_matches_python_trace() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn plasma_fork_preview_matches_python() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -1190,7 +1288,10 @@ fn target_exists_memo_asks_each_name_once() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn plasma_fork_reset_outcome_matches_python() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -1216,7 +1317,9 @@ fn plasma_fork_reset_outcome_matches_python() {
 #[test]
 fn denied_hint_never_says_none() {
     for c in recovery_fx()["plasma_forks"]["outcome"].as_array().unwrap() {
-        let Some(was) = c["was_python"].as_str() else { continue };
+        let Some(was) = c["was_python"].as_str() else {
+            continue;
+        };
         assert!(was.contains("None"), "кейс починки не про «None»: {c}");
         let message = c["message"].as_str().unwrap();
         assert!(!message.contains("None"), "«None» доехало до человека: {c}");
@@ -1231,7 +1334,10 @@ fn denied_hint_never_says_none() {
 /// closed the password window. The first line must match the install and
 /// removal refusals; no terminal command (27.11.2026).
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn denied_message_speaks_plain_russian() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -1241,9 +1347,15 @@ fn denied_message_speaks_plain_russian() {
     assert!(!msg.contains(cmd) && !msg.contains("терминал"), "{msg}");
     let words = msg.as_str();
     for jargon in ["pkexec", "polkit", "Авторизац", "отклонен", "хелпер"] {
-        assert!(!words.contains(jargon), "в тексте для покупателя «{jargon}»: {msg}");
+        assert!(
+            !words.contains(jargon),
+            "в тексте для покупателя «{jargon}»: {msg}"
+        );
     }
-    assert!(msg.starts_with("Пароль администратора не подтверждён.\n"), "{msg}");
+    assert!(
+        msg.starts_with("Пароль администратора не подтверждён.\n"),
+        "{msg}"
+    );
 }
 
 /// ⭐ The same watchdog for the case when there is nothing to ask for the password with. The old text
@@ -1254,12 +1366,20 @@ fn denied_message_speaks_plain_russian() {
 fn missing_password_prompt_message_speaks_plain_russian() {
     let _lang = i18n_pin::ru();
     let msg = rexon_core::system_plan::pkexec_missing_message();
-    let (explanation, instruction) = msg.split_once('\n').expect("объяснение и что делать — две строки");
+    let (explanation, instruction) = msg
+        .split_once('\n')
+        .expect("объяснение и что делать — две строки");
     for jargon in ["pkexec", "polkit", "Авторизац", "хелпер", "не найден"] {
-        assert!(!explanation.contains(jargon), "в объяснении для покупателя «{jargon}»: {msg}");
+        assert!(
+            !explanation.contains(jargon),
+            "в объяснении для покупателя «{jargon}»: {msg}"
+        );
     }
     assert!(explanation.contains("пароль администратора"), "{msg}");
-    assert!(instruction.starts_with("Установите пакет "), "что делать — на «вы»: {msg}");
+    assert!(
+        instruction.starts_with("Установите пакет "),
+        "что делать — на «вы»: {msg}"
+    );
 }
 
 /// ⭐ The same watchdog for installing system themes (login screen, boot
@@ -1273,7 +1393,8 @@ fn appearance_root_install_texts_speak_plain_russian() {
     // The text and the expectation are taken from the catalog separately: without pinning
     // a neighboring check manages to change the language between them.
     let _lang = i18n_pin::en();
-    let sddm = rexon_core::categories::category_by_id(std::path::Path::new("/sb/home"), 101).unwrap();
+    let sddm =
+        rexon_core::categories::category_by_id(std::path::Path::new("/sb/home"), 101).unwrap();
     let env = RootEnv {
         is_plasmalogin: false,
         has_pkexec: false,
@@ -1287,14 +1408,24 @@ fn appearance_root_install_texts_speak_plain_russian() {
     // The same phrase as in recovery: one function of the translation catalog.
     assert_eq!(no_prompt, rexon_core::system_plan::pkexec_missing_message());
 
-    let env = RootEnv { has_pkexec: true, system_helper_exists: false, ..env };
+    let env = RootEnv {
+        has_pkexec: true,
+        system_helper_exists: false,
+        ..env
+    };
     let no_system_part = ai::root_preflight(&env, &sddm).unwrap().message;
-    assert!(!no_system_part.contains(env.system_helper_path), "путь к файлу в тексте: {no_system_part}");
+    assert!(
+        !no_system_part.contains(env.system_helper_path),
+        "путь к файлу в тексте: {no_system_part}"
+    );
 
     let cancelled = ai::root_cancelled_message();
     for msg in [no_system_part.as_str(), cancelled.as_str()] {
         for jargon in ["pkexec", "polkit", "helper", "хелпер", "Авторизац"] {
-            assert!(!msg.contains(jargon), "в тексте для покупателя «{jargon}»: {msg}");
+            assert!(
+                !msg.contains(jargon),
+                "в тексте для покупателя «{jargon}»: {msg}"
+            );
         }
     }
     // The refusal words themselves (in Russian and in English) are held by the theme installer
@@ -1306,12 +1437,13 @@ fn appearance_root_install_texts_speak_plain_russian() {
 #[test]
 fn parse_installed_packages_matches_python() {
     let fx = recovery_fx();
-    for c in fx["plasma_forks"]["installed_packages"]["parse"].as_array().unwrap() {
+    for c in fx["plasma_forks"]["installed_packages"]["parse"]
+        .as_array()
+        .unwrap()
+    {
         let note = c["note"].as_str().unwrap();
-        let got = parse_installed_packages(
-            c["ok"].as_bool().unwrap(),
-            c["stdout"].as_str().unwrap(),
-        );
+        let got =
+            parse_installed_packages(c["ok"].as_bool().unwrap(), c["stdout"].as_str().unwrap());
         assert_eq!(json!(got.len()), c["count"], "installed_packages: {note}");
     }
 }
@@ -1338,13 +1470,22 @@ fn installed_packages_query_only_where_format_is_known() {
     let arch = installed_packages_query(PkgFamily::Arch).unwrap();
     assert_eq!(arch.binary, "pacman");
     assert_eq!(arch.cmd.argv, vec!["pacman", "-Qq"]);
-    assert!(arch.cmd.lang_c, "разбор без LANG=C ломается на русской локали");
+    assert!(
+        arch.cmd.lang_c,
+        "разбор без LANG=C ломается на русской локали"
+    );
     assert!(installed_packages_query(PkgFamily::Debian).is_some());
     assert!(installed_packages_query(PkgFamily::Fedora).is_some());
     // The answer format was not checked by hand — an honest "do not know" instead of making things up.
-    for f in [PkgFamily::Gentoo, PkgFamily::Void, PkgFamily::Nix,
-              PkgFamily::Alpine, PkgFamily::Solus, PkgFamily::Clear,
-              PkgFamily::Unknown] {
+    for f in [
+        PkgFamily::Gentoo,
+        PkgFamily::Void,
+        PkgFamily::Nix,
+        PkgFamily::Alpine,
+        PkgFamily::Solus,
+        PkgFamily::Clear,
+        PkgFamily::Unknown,
+    ] {
         assert!(installed_packages_query(f).is_none(), "{f:?}");
     }
 }
@@ -1363,7 +1504,10 @@ fn installed_meta_query_is_arch_only_and_validates_name() {
 
 #[test]
 fn repo_target_exists_matches_live_pacman() {
-    for c in recovery_fx()["plasma_forks"]["repo_target_exists"].as_array().unwrap() {
+    for c in recovery_fx()["plasma_forks"]["repo_target_exists"]
+        .as_array()
+        .unwrap()
+    {
         let note = c["note"].as_str().unwrap();
         let family = fam(&c["family"]);
         let got = repo_target_exists(
@@ -1380,7 +1524,10 @@ fn repo_target_exists_matches_live_pacman() {
 /// The customer was shown parentheses instead of a Russian word. Kept as a separate
 /// test so it does not drop out when the golden data is retaken.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn package_counts_are_declined_not_bracketed() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -1408,7 +1555,10 @@ fn package_counts_are_declined_not_bracketed() {
 
 #[test]
 fn plymouth_theme_from_link_matches_python() {
-    for c in recovery_fx()["plymouth"]["theme_from_link"].as_array().unwrap() {
+    for c in recovery_fx()["plymouth"]["theme_from_link"]
+        .as_array()
+        .unwrap()
+    {
         let target = opt_str(&c["target"]);
         assert_eq!(
             json!(plymouth_theme_from_link(target)),
@@ -1420,7 +1570,10 @@ fn plymouth_theme_from_link_matches_python() {
 
 #[test]
 fn plymouth_package_default_matches_python() {
-    for c in recovery_fx()["plymouth"]["package_default"].as_array().unwrap() {
+    for c in recovery_fx()["plymouth"]["package_default"]
+        .as_array()
+        .unwrap()
+    {
         let note = c["note"].as_str().unwrap();
         assert_eq!(
             json!(plymouth_package_default(opt_str(&c["text"]))),
@@ -1453,18 +1606,25 @@ fn target_plymouth_theme_matches_python_including_laziness() {
         let got = target_plymouth_theme(&themes, &pkg_installed, &package_default);
         assert_eq!(json!(got), c["result"], "target_plymouth_theme: {note}");
         assert_eq!(
-            json!(queried.into_inner()), c["pkg_queries"],
+            json!(queried.into_inner()),
+            c["pkg_queries"],
             "target_plymouth_theme: {note} — набор и порядок проб pacman"
         );
         // plymouthd.defaults is read at most once and only after
         // the branding fell through (in Python the same laziness).
-        assert!(default_calls.get() <= 1, "{note}: лишнее чтение plymouthd.defaults");
+        assert!(
+            default_calls.get() <= 1,
+            "{note}: лишнее чтение plymouthd.defaults"
+        );
     }
 }
 
 #[test]
 fn plymouth_reset_command_matches_python() {
-    for c in recovery_fx()["plymouth"]["reset_command"].as_array().unwrap() {
+    for c in recovery_fx()["plymouth"]["reset_command"]
+        .as_array()
+        .unwrap()
+    {
         let target = c["target"].as_str().unwrap();
         let has_tool = c["has_tool"].as_bool().unwrap();
         assert_eq!(
@@ -1476,7 +1636,10 @@ fn plymouth_reset_command_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn plymouth_reset_plan_matches_python_trace() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -1518,22 +1681,34 @@ fn plymouth_reset_plan_matches_python_trace() {
             _ => {
                 assert_eq!(json!(decision.ok), c["ok"], "{note}: ok без pkexec");
                 assert_eq!(
-                    decision.message.as_deref(), Some(msg),
+                    decision.message.as_deref(),
+                    Some(msg),
                     "{note}: текст без pkexec"
                 );
             }
         }
         match plan {
             PlymouthReset::NoTarget => {
-                assert_eq!(msg, "Не удалось определить родную тему Plymouth дистрибутива", "{note}");
+                assert_eq!(
+                    msg, "Не удалось определить родную тему Plymouth дистрибутива",
+                    "{note}"
+                );
                 assert!(calls.is_empty(), "{note}");
             }
             PlymouthReset::AlreadyDefault { target } => {
-                assert_eq!(msg, format!("Plymouth уже на стандартной теме «{target}»"), "{note}");
+                assert_eq!(
+                    msg,
+                    format!("Plymouth уже на стандартной теме «{target}»"),
+                    "{note}"
+                );
                 assert!(calls.is_empty(), "{note}");
             }
             PlymouthReset::MissingThemeFile { target, path } => {
-                assert_eq!(msg, format!("В теме «{target}» нет файла {target}.plymouth"), "{note}");
+                assert_eq!(
+                    msg,
+                    format!("В теме «{target}» нет файла {target}.plymouth"),
+                    "{note}"
+                );
                 assert!(path.ends_with(".plymouth"), "{note}: путь alternatives");
                 assert!(calls.is_empty(), "{note}");
             }
@@ -1549,7 +1724,11 @@ fn plymouth_reset_plan_matches_python_trace() {
             PlymouthReset::Run { cmd, shell, target } => {
                 assert_eq!(calls.len(), 1, "{note}: один pkexec");
                 assert_eq!(json!(cmd.argv), calls[0]["argv"], "{note}: argv");
-                assert_eq!(json!(cmd.timeout_secs), calls[0]["timeout"], "{note}: timeout");
+                assert_eq!(
+                    json!(cmd.timeout_secs),
+                    calls[0]["timeout"],
+                    "{note}: timeout"
+                );
                 assert_eq!(
                     format!("set -e; {shell}"),
                     calls[0]["argv"][3].as_str().unwrap(),
@@ -1631,7 +1810,11 @@ fn plymouth_theme_without_its_file_is_not_a_theme() {
     // On the live machine the answer is the same: all 13 themes have the file in place.
     let live = str_vec(&recovery_fx()["plymouth"]["live_themes"]);
     let all: Vec<(String, bool)> = live.iter().map(|t| (t.clone(), true)).collect();
-    assert_eq!(plymouth_installed_themes(&all), live, "живой список не изменился");
+    assert_eq!(
+        plymouth_installed_themes(&all),
+        live,
+        "живой список не изменился"
+    );
     assert_eq!(
         plymouth_theme_file("bgrt"),
         "/usr/share/plymouth/themes/bgrt/bgrt.plymouth",
@@ -1654,7 +1837,10 @@ fn plymouth_theme_without_its_file_is_not_a_theme() {
 /// Parsing the output of `plymouth-set-default-theme` (without arguments it prints the name).
 #[test]
 fn plymouth_theme_from_output_matches_golden() {
-    for c in recovery_fx()["plymouth"]["detect_output"].as_array().unwrap() {
+    for c in recovery_fx()["plymouth"]["detect_output"]
+        .as_array()
+        .unwrap()
+    {
         let note = c["note"].as_str().unwrap();
         assert_eq!(
             json!(plymouth_theme_from_output(
@@ -1670,10 +1856,15 @@ fn plymouth_theme_from_output_matches_golden() {
 /// Whether the package is installed — by the exit code of the check command.
 #[test]
 fn pkg_installed_from_rc_matches_golden() {
-    for c in recovery_fx()["plymouth"]["pkg_installed"].as_array().unwrap() {
+    for c in recovery_fx()["plymouth"]["pkg_installed"]
+        .as_array()
+        .unwrap()
+    {
         let note = c["note"].as_str().unwrap();
         assert_eq!(
-            json!(pkg_installed_from_rc(c["returncode"].as_i64().map(|v| v as i32))),
+            json!(pkg_installed_from_rc(
+                c["returncode"].as_i64().map(|v| v as i32)
+            )),
             c["result"],
             "pkg_installed: {note}"
         );
@@ -1682,11 +1873,17 @@ fn pkg_installed_from_rc_matches_golden() {
 
 /// The pkexec result for Plymouth: exit code and both streams → (ok, message).
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn plymouth_reset_outcome_matches_golden() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
-    for c in recovery_fx()["plymouth"]["reset_outcome"].as_array().unwrap() {
+    for c in recovery_fx()["plymouth"]["reset_outcome"]
+        .as_array()
+        .unwrap()
+    {
         let note = c["note"].as_str().unwrap();
         let got = plymouth_reset_outcome(
             c["target"].as_str().unwrap(),
@@ -1731,7 +1928,10 @@ fn sddm_distro_default_matches_python() {
     for c in recovery_fx()["sddm"]["distro_default"].as_array().unwrap() {
         let note = c["note"].as_str().unwrap();
         assert_eq!(
-            json!(sddm_distro_default_theme(&pairs(&c["distro"]), opt_str(&c["kde"]))),
+            json!(sddm_distro_default_theme(
+                &pairs(&c["distro"]),
+                opt_str(&c["kde"])
+            )),
             c["result"],
             "sddm_distro_default: {note}"
         );
@@ -1754,8 +1954,15 @@ fn sddm_reset_plan_on_live_machine() {
     );
     // The same answer as the Python golden data gives on the same data.
     let want = fx["sddm"]["distro_default"][0]["result"].as_str();
-    assert_eq!(plan.default_theme.as_deref(), want, "дистро-дефолт живой машины");
-    assert!(matches!(sddm_reset_command(&plan, "/etc/sddm.conf.d"), SddmReset::AlreadyStock));
+    assert_eq!(
+        plan.default_theme.as_deref(),
+        want,
+        "дистро-дефолт живой машины"
+    );
+    assert!(matches!(
+        sddm_reset_command(&plan, "/etc/sddm.conf.d"),
+        SddmReset::AlreadyStock
+    ));
 }
 
 #[test]
@@ -1779,10 +1986,19 @@ fn sddm_reset_command_matches_python_trace() {
                 );
                 assert!(calls.is_empty(), "{note}: pkexec не должен вызываться");
             }
-            SddmReset::Run { cmd, shell, removed, default_theme } => {
+            SddmReset::Run {
+                cmd,
+                shell,
+                removed,
+                default_theme,
+            } => {
                 assert_eq!(calls.len(), 1, "{note}: один pkexec");
                 assert_eq!(json!(cmd.argv), calls[0]["argv"], "{note}: argv");
-                assert_eq!(json!(cmd.timeout_secs), calls[0]["timeout"], "{note}: timeout");
+                assert_eq!(
+                    json!(cmd.timeout_secs),
+                    calls[0]["timeout"],
+                    "{note}: timeout"
+                );
                 assert_eq!(
                     format!("set -e; {shell}"),
                     calls[0]["argv"][3].as_str().unwrap(),
@@ -1821,7 +2037,11 @@ fn sddm_conf_entries_matches_golden() {
         let contents = c["contents"].as_object().unwrap();
         let read = |n: &String| (n.clone(), contents[n].as_str().map(String::from));
         let reads: Vec<(String, Option<String>)> = order.iter().map(read).collect();
-        assert_eq!(json!(sddm_conf_entries(&reads)), c["result"], "сборка пар: {note}");
+        assert_eq!(
+            json!(sddm_conf_entries(&reads)),
+            c["result"],
+            "сборка пар: {note}"
+        );
 
         // The merge order is set by the core, not by the directory walk order: the same
         // files, given as listdir returned them, give the same answer.
@@ -1840,7 +2060,10 @@ fn sddm_conf_entries_matches_golden() {
 
 #[test]
 fn sddm_kde_settings_path_matches_golden() {
-    for c in recovery_fx()["sddm"]["kde_settings_path"].as_array().unwrap() {
+    for c in recovery_fx()["sddm"]["kde_settings_path"]
+        .as_array()
+        .unwrap()
+    {
         let note = c["note"].as_str().unwrap();
         assert_eq!(
             sddm_kde_settings_path(c["conf_d"].as_str().unwrap()),
@@ -1901,7 +2124,10 @@ fn sddm_reset_outcome_matches_golden() {
 fn login_manager_tables_match_python() {
     let fx = recovery_fx();
     let lm = &fx["login_manager"];
-    assert_eq!(json!(rexon_core::system_plan::KNOWN_DM_UNITS), lm["known_units"]);
+    assert_eq!(
+        json!(rexon_core::system_plan::KNOWN_DM_UNITS),
+        lm["known_units"]
+    );
     assert_eq!(
         json!(rexon_core::system_plan::LOGIN_MANAGER_PROBE_UNITS),
         lm["probe_units"]
@@ -1910,15 +2136,16 @@ fn login_manager_tables_match_python() {
         json!(rexon_core::system_plan::DM_ENABLED_STATES),
         lm["enabled_states"]
     );
-    assert_eq!(rexon_core::system_plan::DEFAULT_LOGIN_MANAGER, lm["default"]);
+    assert_eq!(
+        rexon_core::system_plan::DEFAULT_LOGIN_MANAGER,
+        lm["default"]
+    );
     assert_eq!(rexon_core::system_plan::DM_SYMLINK, lm["symlink"]);
 }
 
 #[test]
 fn active_login_manager_and_presence_match_python() {
-    use rexon_core::system_plan::{
-        active_login_manager_from, display_manager_present_from,
-    };
+    use rexon_core::system_plan::{active_login_manager_from, display_manager_present_from};
     let fx = recovery_fx();
     for c in fx["login_manager"]["cases"].as_array().unwrap() {
         let note = c["note"].as_str().unwrap();
@@ -1933,13 +2160,19 @@ fn active_login_manager_and_presence_match_python() {
         };
         // A missing field = the symlink target is alive (old cases were taken from live
         // Python, which had no such distinction).
-        let target_exists = c["target_exists"].as_bool().unwrap_or(!c["symlink"].is_null());
+        let target_exists = c["target_exists"]
+            .as_bool()
+            .unwrap_or(!c["symlink"].is_null());
         let got = active_login_manager_from(
-            opt_str(&c["symlink"]), target_exists, systemctl, &is_enabled,
+            opt_str(&c["symlink"]),
+            target_exists,
+            systemctl,
+            &is_enabled,
         );
         assert_eq!(json!(got), c["active"], "active_login_manager: {note}");
         assert_eq!(
-            json!(probes.into_inner()), c["active_probes"],
+            json!(probes.into_inner()),
+            c["active_probes"],
             "active_login_manager: {note} — порядок проб is-enabled"
         );
 
@@ -1949,11 +2182,19 @@ fn active_login_manager_and_presence_match_python() {
             states.get(u).and_then(Value::as_str).map(String::from)
         };
         let present = display_manager_present_from(
-            opt_str(&c["symlink"]), target_exists, systemctl, &is_enabled,
+            opt_str(&c["symlink"]),
+            target_exists,
+            systemctl,
+            &is_enabled,
         );
-        assert_eq!(json!(present), c["present"], "display_manager_present: {note}");
         assert_eq!(
-            json!(probes.into_inner()), c["present_probes"],
+            json!(present),
+            c["present"],
+            "display_manager_present: {note}"
+        );
+        assert_eq!(
+            json!(probes.into_inner()),
+            c["present_probes"],
             "display_manager_present: {note} — порядок проб is-enabled"
         );
     }
@@ -1978,12 +2219,29 @@ fn dangling_display_manager_symlink_is_not_a_login_manager() {
     assert!(dangling.len() >= 2, "голден обязан держать висячий симлинк");
     let target = "/usr/lib/systemd/system/sddm.service";
     assert_eq!(dm_symlink_unit(Some(target), true).as_deref(), Some("sddm"));
-    assert_eq!(dm_symlink_unit(Some(target), false), None, "висячий → симлинка нет");
+    assert_eq!(
+        dm_symlink_unit(Some(target), false),
+        None,
+        "висячий → симлинка нет"
+    );
     let nothing = |_: &str| None;
-    assert!(!display_manager_present_from(Some(target), false, true, &nothing));
-    assert_eq!(active_login_manager_from(Some(target), false, true, &nothing), "sddm");
+    assert!(!display_manager_present_from(
+        Some(target),
+        false,
+        true,
+        &nothing
+    ));
+    assert_eq!(
+        active_login_manager_from(Some(target), false, true, &nothing),
+        "sddm"
+    );
     // If the dangling symlink were alive, the protection would stay silent:
-    assert!(display_manager_present_from(Some(target), true, true, &nothing));
+    assert!(display_manager_present_from(
+        Some(target),
+        true,
+        true,
+        &nothing
+    ));
 }
 
 /// The live machine: the active login screen is plasmalogin (a symlink to its unit), and
@@ -1995,14 +2253,19 @@ fn live_machine_is_on_plasma_login_manager() {
     let fx = recovery_fx();
     let lm = &fx["login_manager"];
     let unit = dm_symlink_unit(
-        opt_str(&lm["live_symlink"]), lm["live_target_exists"].as_bool().unwrap(),
+        opt_str(&lm["live_symlink"]),
+        lm["live_target_exists"].as_bool().unwrap(),
     );
     assert_eq!(unit.as_deref(), Some("plasmalogin"), "живой активный DM");
     assert_eq!(
         lm["live_states"]["plasmalogin"], "enabled",
         "plasmalogin должен быть enabled на этой машине"
     );
-    assert_eq!(lm["cases"][0]["present"], json!(true), "DM на живой машине есть");
+    assert_eq!(
+        lm["cases"][0]["present"],
+        json!(true),
+        "DM на живой машине есть"
+    );
 }
 
 /// Parsing pacman output lines: 50 recorded answers of live Python (all branches
@@ -2030,11 +2293,18 @@ fn live_machine_is_on_plasma_login_manager() {
 /// package script messages and snapper/limine hook chatter do not go into the window;
 /// "installing x..." — in Russian; a hook — as a counter without its own name.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn pacman_transaction_chatter_stays_out_of_the_window() {
     let _lang = i18n_pin::ru();
     use rexon_core::system_plan::parse_pacman_line;
-    let shown = |raw: &str| parse_pacman_line(raw).map(|p| p.message).unwrap_or_else(|| format!("RAW:{raw}"));
+    let shown = |raw: &str| {
+        parse_pacman_line(raw)
+            .map(|p| p.message)
+            .unwrap_or_else(|| format!("RAW:{raw}"))
+    };
     for hidden in [
         "checking keyring...",
         "checking dependencies...",
@@ -2053,16 +2323,29 @@ fn pacman_transaction_chatter_stays_out_of_the_window() {
     ] {
         assert_eq!(shown(hidden), "", "{hidden}");
     }
-    assert_eq!(shown("installing lxqt-wayland-session..."), "📦 Установка: lxqt-wayland-session");
-    let hook = shown("(2/4) Checking the local deepin-session-treeland build against deepin-session...");
+    assert_eq!(
+        shown("installing lxqt-wayland-session..."),
+        "📦 Установка: lxqt-wayland-session"
+    );
+    let hook =
+        shown("(2/4) Checking the local deepin-session-treeland build against deepin-session...");
     assert_eq!(hook, "🔧 (2/4) Завершение установки…");
     // makepkg stages and foreign text — as before.
-    assert_eq!(shown("==> Making package: mate-tweak"), "RAW:==> Making package: mate-tweak");
-    assert_eq!(shown("какая-то русская строка"), "RAW:какая-то русская строка");
+    assert_eq!(
+        shown("==> Making package: mate-tweak"),
+        "RAW:==> Making package: mate-tweak"
+    );
+    assert_eq!(
+        shown("какая-то русская строка"),
+        "RAW:какая-то русская строка"
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn pacman_progress_lines_match_python() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -2089,7 +2372,10 @@ fn pacman_progress_lines_match_python() {
 /// pkexec was never called (the rule "system-install paths are not touched on
 /// a live machine").
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn ensure_dm_plan_matches_python() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -2167,7 +2453,10 @@ fn ensure_dm_plan_matches_python() {
 /// "install by hand" hint BEFORE branching — even where no command is needed at all.
 /// Instead of crashing, the core explains to the person what happened.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn batch_main_result_matches_python() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -2200,25 +2489,30 @@ fn batch_main_result_matches_python() {
         if !c["raised"].is_null() {
             fixed += 1;
             assert!(!out.ok, "{note}: прежнее падение стало отказом");
-            assert!(!out.message.is_empty(), "{note}: человеку сказано, что не так");
+            assert!(
+                !out.message.is_empty(),
+                "{note}: человеку сказано, что не так"
+            );
             continue;
         }
         assert_eq!(json!(out.ok), c["ok"], "{note}");
         assert_eq!(json!(out.message), c["message"], "{note}");
-        let logs: Vec<Value> = out
-            .logs
-            .iter()
-            .map(|(s, m)| json!([s, m]))
-            .collect();
+        let logs: Vec<Value> = out.logs.iter().map(|(s, m)| json!([s, m])).collect();
         assert_eq!(json!(logs), c["logs"], "{note}: журнал");
     }
-    assert_eq!(fixed, 5, "починенных прогонов ровно столько, сколько падало");
+    assert_eq!(
+        fixed, 5,
+        "починенных прогонов ровно столько, сколько падало"
+    );
 }
 
 /// The AUR tail of the install: 10 recorded runs (SteamOS and the normal path,
 /// success, full and partial failure, "command not found").
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn batch_aur_messages_match_python() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -2258,10 +2552,22 @@ fn batch_aur_messages_match_python() {
 fn install_de_fraction_matches_python_formula() {
     use rexon_core::system_plan::install_de_fraction;
     let f = |stage: &str, msg: &str| install_de_fraction(stage, msg);
-    assert_eq!(f("pkg_install", "📦 (1/5) Установка: kde"), Some(0.05 + 0.60 * 0.2));
-    assert_eq!(f("pkg_install", "📦 (5/5) Установка: kde"), Some(0.05 + 0.60));
-    assert_eq!(f("hook", "🔧 (2/4) Arming ConditionNeedsUpdate"), Some(0.70 + 0.05 * 0.5));
-    assert_eq!(f("pkg_install", "📦 (1/0) Установка: kde"), Some(0.05 + 0.60));
+    assert_eq!(
+        f("pkg_install", "📦 (1/5) Установка: kde"),
+        Some(0.05 + 0.60 * 0.2)
+    );
+    assert_eq!(
+        f("pkg_install", "📦 (5/5) Установка: kde"),
+        Some(0.05 + 0.60)
+    );
+    assert_eq!(
+        f("hook", "🔧 (2/4) Arming ConditionNeedsUpdate"),
+        Some(0.70 + 0.05 * 0.5)
+    );
+    assert_eq!(
+        f("pkg_install", "📦 (1/0) Установка: kde"),
+        Some(0.05 + 0.60)
+    );
     assert_eq!(f("pkg_install", "без счётчика"), None);
     assert_eq!(f("done_main", "✅ готово"), Some(0.70));
     assert_eq!(f("aur", "🎨 Установка 3 пакетов из AUR…"), Some(0.75));
@@ -2277,7 +2583,10 @@ fn every_de_has_an_executable_to_probe() {
     use rexon_core::system::{de_installed_binaries, list_de_ids};
     for de in list_de_ids() {
         let bins = de_installed_binaries(de);
-        assert!(!bins.is_empty(), "у стола {de} нет исполняемого файла для пробы");
+        assert!(
+            !bins.is_empty(),
+            "у стола {de} нет исполняемого файла для пробы"
+        );
         for b in bins {
             assert!(!b.contains(' '), "{de}: {b} не похож на имя файла");
         }
@@ -2313,9 +2622,8 @@ fn aur_helper_pick_matches_python() {
 #[test]
 fn mate_post_install_texts_match_python() {
     use rexon_core::system_plan::{
-        mate_gschema_cleanup_script, mate_layout_fix_snap_paths,
-        mate_layouts_stage_script, mate_locale_actions, mate_user_settings_argv,
-        MateLook, MATE_GSCHEMA_PATH, MATE_SNAP_MAP,
+        mate_gschema_cleanup_script, mate_layout_fix_snap_paths, mate_layouts_stage_script,
+        mate_locale_actions, mate_user_settings_argv, MateLook, MATE_GSCHEMA_PATH, MATE_SNAP_MAP,
     };
     let fx = texts_fx();
     let m = &fx["mate_post_install"];
@@ -2341,7 +2649,11 @@ fn mate_post_install_texts_match_python() {
             )
         })
         .collect();
-    assert_eq!(snap.len(), MATE_SNAP_MAP.len(), "карта snap-путей не худеет");
+    assert_eq!(
+        snap.len(),
+        MATE_SNAP_MAP.len(),
+        "карта snap-путей не худеет"
+    );
     let text: String = snap
         .iter()
         .map(|(s, _)| format!("Exec=/var/lib/snapd/desktop/applications/{s}"))
@@ -2374,7 +2686,10 @@ fn mate_post_install_texts_match_python() {
         .filter(|l| l.contains('=') && !l.starts_with('#') && !l.starts_with('['))
         .map(|l| {
             let (k, v) = l.split_once('=').unwrap();
-            (k.trim().to_string(), v.trim().trim_matches('\'').to_string())
+            (
+                k.trim().to_string(),
+                v.trim().trim_matches('\'').to_string(),
+            )
         })
         .collect();
     let got_pairs: Vec<(String, String)> = mate_user_settings_argv(&full)
@@ -2384,8 +2699,14 @@ fn mate_post_install_texts_match_python() {
     assert_eq!(got_pairs, want_pairs, "ключи оформления MATE не растеряны");
     // The script that cleans up the system-wide trace of past versions.
     let cleanup = mate_gschema_cleanup_script();
-    assert!(cleanup.contains(MATE_GSCHEMA_PATH), "уборка бьёт по оверрайду");
-    assert!(cleanup.contains("glib-compile-schemas"), "схемы пересобираются");
+    assert!(
+        cleanup.contains(MATE_GSCHEMA_PATH),
+        "уборка бьёт по оверрайду"
+    );
+    assert!(
+        cleanup.contains("glib-compile-schemas"),
+        "схемы пересобираются"
+    );
 
     let ls = &m["layouts_script"];
     assert_eq!(
@@ -2419,7 +2740,10 @@ fn aeroshell_fx() -> Value {
 /// in the repositories — a third, independent question to the engine).
 #[test]
 fn installed_version_query_matches_golden() {
-    for c in aeroshell_fx()["installed_version_query"].as_array().unwrap() {
+    for c in aeroshell_fx()["installed_version_query"]
+        .as_array()
+        .unwrap()
+    {
         let note = c["note"].as_str().unwrap();
         let got = installed_version_query(fam(&c["family"]), c["package"].as_str().unwrap());
         assert_eq!(json!(got), c["query"], "версия-запрос: {note}");
@@ -2457,10 +2781,7 @@ fn package_files_query_matches_golden() {
 fn package_files_output_matches_golden() {
     for c in aeroshell_fx()["package_files_output"].as_array().unwrap() {
         let note = c["note"].as_str().unwrap();
-        let got = package_files_output(
-            c["ok"].as_bool().unwrap(),
-            c["stdout"].as_str().unwrap(),
-        );
+        let got = package_files_output(c["ok"].as_bool().unwrap(), c["stdout"].as_str().unwrap());
         assert_eq!(json!(got), c["result"], "файлы-исход: {note}");
     }
 }
@@ -2477,7 +2798,10 @@ fn package_file_paths_matches_golden() {
 
 /// The lock wait step: the same loop as for installing packages.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn lock_wait_step_matches_golden() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -2532,17 +2856,30 @@ fn wait_for_pkg_lock_turns_the_loop_in_the_core() {
     let paths = vec!["/var/lib/pacman/db.lck".to_string()];
 
     // The lock is free right away: no sleep, no words to the person.
-    let mut io = Fake { locked: vec![false], clock: vec![0.0], turn: 0, tick: 0,
-                        slept: vec![], said: vec![] };
-    assert_eq!(wait_for_pkg_lock(&mut io, &paths, 300),
-               (true, rexon_core::system_plan::PKG_LOCK_OK.to_string()));
+    let mut io = Fake {
+        locked: vec![false],
+        clock: vec![0.0],
+        turn: 0,
+        tick: 0,
+        slept: vec![],
+        said: vec![],
+    };
+    assert_eq!(
+        wait_for_pkg_lock(&mut io, &paths, 300),
+        (true, rexon_core::system_plan::PKG_LOCK_OK.to_string())
+    );
     assert!(io.slept.is_empty() && io.said.is_empty());
 
     // Busy for three turns, then free: slept three times by two, told ONCE
     // (otherwise the progress window would be flooded with the same line).
-    let mut io = Fake { locked: vec![true, true, true, false],
-                        clock: vec![0.0, 2.0, 4.0, 6.0], turn: 0, tick: 0,
-                        slept: vec![], said: vec![] };
+    let mut io = Fake {
+        locked: vec![true, true, true, false],
+        clock: vec![0.0, 2.0, 4.0, 6.0],
+        turn: 0,
+        tick: 0,
+        slept: vec![],
+        said: vec![],
+    };
     let (ok, msg) = wait_for_pkg_lock(&mut io, &paths, 300);
     assert!(ok && msg == rexon_core::system_plan::PKG_LOCK_OK);
     assert_eq!(io.slept, vec![2, 2, 2]);
@@ -2550,8 +2887,14 @@ fn wait_for_pkg_lock_turns_the_loop_in_the_core() {
     assert_eq!(io.said[0].0, rexon_core::system_plan::PKG_LOCK_WAIT_STAGE);
 
     // Did not wait long enough: a refusal with the core's text, and it is NOT equal to "free".
-    let mut io = Fake { locked: vec![true], clock: vec![0.0, 300.0], turn: 0,
-                        tick: 0, slept: vec![], said: vec![] };
+    let mut io = Fake {
+        locked: vec![true],
+        clock: vec![0.0, 300.0],
+        turn: 0,
+        tick: 0,
+        slept: vec![],
+        said: vec![],
+    };
     let (ok, msg) = wait_for_pkg_lock(&mut io, &paths, 300);
     assert!(!ok && msg != rexon_core::system_plan::PKG_LOCK_OK, "{msg}");
 
@@ -2561,9 +2904,15 @@ fn wait_for_pkg_lock_turns_the_loop_in_the_core() {
         fn any_locked(&mut self, _p: &[String]) -> bool {
             panic!("у семейства без замка спрашивать ФС незачем")
         }
-        fn elapsed_secs(&mut self) -> f64 { 0.0 }
-        fn sleep_secs(&mut self, _s: u64) { panic!("спать незачем") }
-        fn notify(&mut self, _s: &str, _m: &str) { panic!("говорить нечего") }
+        fn elapsed_secs(&mut self) -> f64 {
+            0.0
+        }
+        fn sleep_secs(&mut self, _s: u64) {
+            panic!("спать незачем")
+        }
+        fn notify(&mut self, _s: &str, _m: &str) {
+            panic!("говорить нечего")
+        }
     }
     assert_eq!(wait_for_pkg_lock(&mut NoFs, &[], 300).0, true);
 }
@@ -2596,12 +2945,18 @@ fn log_tail_line_splits_progress_from_noise() {
     // would flood the progress window.
     assert_eq!(
         log_tail_line(Aur, "==> Making package: mate-tweak"),
-        Some(("aur".to_string(), "    ==> Making package: mate-tweak".to_string()))
+        Some((
+            "aur".to_string(),
+            "    ==> Making package: mate-tweak".to_string()
+        ))
     );
     assert_eq!(log_tail_line(Aur, "gcc -O2 -c foo.c"), None);
     assert_eq!(log_tail_line(Aur, ""), None);
     for marker in AUR_PROGRESS_MARKERS {
-        assert!(log_tail_line(Aur, &format!("x{marker}y")).is_some(), "{marker}");
+        assert!(
+            log_tail_line(Aur, &format!("x{marker}y")).is_some(),
+            "{marker}"
+        );
     }
 }
 
@@ -2657,7 +3012,10 @@ fn tail_log_reads_a_growing_file() {
 
 /// The rebuild plan: the order of refusals and the builder command.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn rebuild_plan_matches_golden() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -2689,7 +3047,10 @@ fn rebuild_line_matches_golden() {
 
 /// The rebuild result by exit code and the output tail.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn rebuild_outcome_matches_golden() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -2703,7 +3064,10 @@ fn rebuild_outcome_matches_golden() {
 /// As a separate test — a fix that must not be lost when retaking the
 /// golden data: the person is no longer shown «1 пакет(ов)».
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn rebuild_start_message_declines_package_word() {
     // The golden values are the original's Russian texts: the check goes through po/ru.po.
     let _lang = i18n_pin::ru();
@@ -2728,7 +3092,10 @@ fn rebuild_start_message_declines_package_word() {
 /// The AeroShell rebuild texts in Russian — verbatim as before moving to the
 /// catalog (snapshot `ca42e74^`: the `REBUILD_*` constants and `format!`).
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn aeroshell_russian_texts_as_before() {
     use rexon_core::aeroshell as a;
     let _lang = i18n_pin::ru();
@@ -2737,15 +3104,24 @@ fn aeroshell_russian_texts_as_before() {
         a::rebuild_no_helper(),
         "Не найден сборщик пакетов AUR (paru или yay) — без него пересобрать оформление нельзя"
     );
-    assert_eq!(a::rebuild_no_command(), "Не удалось составить команду пересборки");
+    assert_eq!(
+        a::rebuild_no_command(),
+        "Не удалось составить команду пересборки"
+    );
     assert_eq!(a::rebuild_done_message(), "✅ Оформление пересобрано");
     assert_eq!(
         a::rebuild_success_message(),
         "Оформление пересобрано под текущую версию системы.\nЧтобы всё встало на место, \
          выйдите из системы и войдите снова."
     );
-    assert_eq!(a::rebuild_spawn_failure("yay", "нет файла"), "Не удалось запустить yay: нет файла");
-    assert_eq!(a::rebuild_exit_code_message(2), "Сборка завершилась с кодом 2");
+    assert_eq!(
+        a::rebuild_spawn_failure("yay", "нет файла"),
+        "Не удалось запустить yay: нет файла"
+    );
+    assert_eq!(
+        a::rebuild_exit_code_message(2),
+        "Сборка завершилась с кодом 2"
+    );
     assert_eq!(
         a::rebuild_busy_message(),
         "⏳ Оформление уже проверяется — дождитесь, пока закончится."
@@ -2755,7 +3131,10 @@ fn aeroshell_russian_texts_as_before() {
         a::rebuild_timeout_message(),
         "Сборка оформления шла слишком долго и была остановлена. Попробуйте ещё раз позже."
     );
-    assert_eq!(a::rebuild_failed_head(), "Пересобрать оформление не удалось.");
+    assert_eq!(
+        a::rebuild_failed_head(),
+        "Пересобрать оформление не удалось."
+    );
     assert_eq!(a::rebuild_tail_head(), "Последние строки сборки:");
     let denied = a::rebuild_denied_message();
     assert!(
@@ -2764,7 +3143,10 @@ fn aeroshell_russian_texts_as_before() {
         ),
         "{denied}"
     );
-    assert!(denied.ends_with("» в настройках Rexon, когда будете готовы ввести пароль."), "{denied}");
+    assert!(
+        denied.ends_with("» в настройках Rexon, когда будете готовы ввести пароль."),
+        "{denied}"
+    );
 }
 
 /// The same texts in English — without Russian letters, as phrases.
@@ -2790,13 +3172,26 @@ fn aeroshell_english_texts_have_no_russian() {
         a::rebuild_denied_message(),
     ];
     for t in &texts {
-        assert!(!t.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')), "{t}");
+        assert!(
+            !t.chars()
+                .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
+            "{t}"
+        );
     }
-    assert_eq!(a::rebuild_start_message(1), "🔧 Rebuilding 1 appearance package…");
-    assert_eq!(a::rebuild_start_message(3), "🔧 Rebuilding 3 appearance packages…");
+    assert_eq!(
+        a::rebuild_start_message(1),
+        "🔧 Rebuilding 1 appearance package…"
+    );
+    assert_eq!(
+        a::rebuild_start_message(3),
+        "🔧 Rebuilding 3 appearance packages…"
+    );
     let denied = a::rebuild_denied_message();
     assert!(denied.contains("Click “"), "{denied}");
-    assert!(!denied.contains("“ "), "кнопка без значка впереди: {denied}");
+    assert!(
+        !denied.contains("“ "),
+        "кнопка без значка впереди: {denied}"
+    );
 }
 
 /// And the second fix: for a metapackage `pacman -Ql` prints zero bytes with code 0,
@@ -2816,7 +3211,14 @@ fn plasma_login_is_recognised_by_unit_name() {
     assert_eq!(PLASMA_LOGIN_UNIT, "plasmalogin");
     assert!(is_plasma_login("plasmalogin"));
     assert!(is_plasma_login("plasmalogin\n"));
-    for other in ["sddm", "gdm", "lightdm", "cosmic-greeter", "", "plasmalogin-greeter"] {
+    for other in [
+        "sddm",
+        "gdm",
+        "lightdm",
+        "cosmic-greeter",
+        "",
+        "plasmalogin-greeter",
+    ] {
         assert!(!is_plasma_login(other), "{other}");
     }
 }
@@ -2824,7 +3226,8 @@ fn plasma_login_is_recognised_by_unit_name() {
 // ── English interface ────────────────────────────────────────────────
 
 fn cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// Everything the install engine says to the person (refusals, the progress log,
@@ -2847,14 +3250,24 @@ fn english_system_plan_has_no_russian() {
     all.push(sp::install_cmd(PkgFamily::Arch, &pk(&["/tmp/x.pkg.tar.zst"])).unwrap_err());
     let ip = sp::install_plan(PkgFamily::Arch, &pk(&["xfce4"]), false, None, false).unwrap();
     all.push(ip.sudo_hint);
-    all.push(sp::install_plan(PkgFamily::Arch, &[], false, None, false).unwrap().early_result.unwrap().1);
+    all.push(
+        sp::install_plan(PkgFamily::Arch, &[], false, None, false)
+            .unwrap()
+            .early_result
+            .unwrap()
+            .1,
+    );
     for n in ["hyprland", "kde"] {
         all.push(sp::nixos_de_snippet(n).unwrap());
     }
-    if let sp::RemoveDeDecision::Refused(m) = sp::remove_de_decision("kde", "KDE Plasma", "kde", false, &pk(&["a"]), &[]) {
+    if let sp::RemoveDeDecision::Refused(m) =
+        sp::remove_de_decision("kde", "KDE Plasma", "kde", false, &pk(&["a"]), &[])
+    {
         all.push(m);
     }
-    if let sp::RemoveDeDecision::Refused(m) = sp::remove_de_decision("xfce", "XFCE", "kde", false, &[], &[]) {
+    if let sp::RemoveDeDecision::Refused(m) =
+        sp::remove_de_decision("xfce", "XFCE", "kde", false, &[], &[])
+    {
         all.push(m);
     }
     all.extend(sp::switch_de_guard("unknown", "kde", "KDE Plasma"));
@@ -2865,10 +3278,19 @@ fn english_system_plan_has_no_russian() {
     }
     all.push(sp::pkg_lock_timeout_message(300));
     all.push(sp::plasma_fork_unresolved_message(&[
-        sp::UnresolvedFork { fork: "aeroshell-kwin".into(), candidates: vec![] },
-        sp::UnresolvedFork { fork: "aeroshell-plasma".into(), candidates: pk(&["plasma-workspace"]) },
+        sp::UnresolvedFork {
+            fork: "aeroshell-kwin".into(),
+            candidates: vec![],
+        },
+        sp::UnresolvedFork {
+            fork: "aeroshell-plasma".into(),
+            candidates: pk(&["plasma-workspace"]),
+        },
     ]));
-    all.push(sp::plasma_fork_failure_message("error: x", Some("sudo pacman -S kwin")));
+    all.push(sp::plasma_fork_failure_message(
+        "error: x",
+        Some("sudo pacman -S kwin"),
+    ));
     all.push(sp::plasma_fork_failure_message("", None));
     all.extend([
         sp::plasma_fork_nothing_message(),
@@ -2913,22 +3335,69 @@ fn english_system_plan_has_no_russian() {
     for (present, systemctl) in [(true, true), (false, true)] {
         match sp::ensure_dm_plan(PkgFamily::Arch, present, systemctl, false) {
             sp::EnsureDmPlan::Present { message, .. } => all.push(message),
-            sp::EnsureDmPlan::Install { message, done_message, .. } => all.extend([message, done_message]),
+            sp::EnsureDmPlan::Install {
+                message,
+                done_message,
+                ..
+            } => all.extend([message, done_message]),
             sp::EnsureDmPlan::Skipped { message, .. } => all.extend(message),
         }
     }
-    if let sp::EnsureDmPlan::Skipped { message, .. } = sp::ensure_dm_plan(PkgFamily::Nix, false, true, false) {
+    if let sp::EnsureDmPlan::Skipped { message, .. } =
+        sp::ensure_dm_plan(PkgFamily::Nix, false, true, false)
+    {
         all.extend(message);
     }
     let agent = || false;
     for r in [None, Some((126, "", "")), Some((1, "", ""))] {
-        all.push(sp::batch_main_result(r, true, &pk(&["a"]), false, PkgFamily::Arch, &agent, &|| None).message);
+        all.push(
+            sp::batch_main_result(
+                r,
+                true,
+                &pk(&["a"]),
+                false,
+                PkgFamily::Arch,
+                &agent,
+                &|| None,
+            )
+            .message,
+        );
     }
-    all.push(sp::batch_main_result(Some((126, "", "")), true, &pk(&["a"]), true, PkgFamily::Arch, &agent, &|| None).message);
+    all.push(
+        sp::batch_main_result(
+            Some((126, "", "")),
+            true,
+            &pk(&["a"]),
+            true,
+            PkgFamily::Arch,
+            &agent,
+            &|| None,
+        )
+        .message,
+    );
     let agent_on = || true;
-    all.push(sp::batch_main_result(Some((126, "", "")), true, &pk(&["a"]), false, PkgFamily::Arch, &agent_on, &|| None).message);
+    all.push(
+        sp::batch_main_result(
+            Some((126, "", "")),
+            true,
+            &pk(&["a"]),
+            false,
+            PkgFamily::Arch,
+            &agent_on,
+            &|| None,
+        )
+        .message,
+    );
     for steamos in [false, true] {
-        let ok = sp::batch_main_result(Some((0, "", "")), true, &pk(&["a", "b"]), steamos, PkgFamily::Arch, &agent, &|| None);
+        let ok = sp::batch_main_result(
+            Some((0, "", "")),
+            true,
+            &pk(&["a", "b"]),
+            steamos,
+            PkgFamily::Arch,
+            &agent,
+            &|| None,
+        );
         all.extend(ok.logs.into_iter().map(|(_, t)| t));
         all.push(sp::batch_aur_intro(steamos, 3).1);
         all.push(sp::pkg_install_start_message(3, steamos));
@@ -2959,7 +3428,15 @@ fn english_system_plan_has_no_russian() {
         all.push(rexon_core::i18n::tr(title));
     }
     let t = sp::extra_packages_texts("yaru", &pk(&["a"]), None);
-    all.extend([t.not_arch, t.already, t.no_helper, t.installing, t.done, t.failed, t.failed_timeout]);
+    all.extend([
+        t.not_arch,
+        t.already,
+        t.no_helper,
+        t.installing,
+        t.done,
+        t.failed,
+        t.failed_timeout,
+    ]);
 
     assert!(all.len() > 80, "сверять было нечего: {}", all.len());
     for text in &all {
@@ -2972,14 +3449,24 @@ fn english_system_plan_has_no_russian() {
 fn english_system_plan_reads_naturally() {
     use rexon_core::system_plan as sp;
     let _lang = i18n_pin::en();
-    assert_eq!(sp::pkg_install_start_message(1, false), "📦 Installing 1 package…");
-    assert_eq!(sp::pkg_install_start_message(3, true), "📦 SteamOS: installing 3 packages…");
     assert_eq!(
-        sp::parse_pacman_line("(1/3) installing kwin...").unwrap().message,
+        sp::pkg_install_start_message(1, false),
+        "📦 Installing 1 package…"
+    );
+    assert_eq!(
+        sp::pkg_install_start_message(3, true),
+        "📦 SteamOS: installing 3 packages…"
+    );
+    assert_eq!(
+        sp::parse_pacman_line("(1/3) installing kwin...")
+            .unwrap()
+            .message,
         "📦 (1/3) Installing: kwin"
     );
     assert_eq!(
-        sp::parse_pacman_line(":: There are 24 members in group plasma:").unwrap().message,
+        sp::parse_pacman_line(":: There are 24 members in group plasma:")
+            .unwrap()
+            .message,
         "🧩 Group plasma (24 packages) — installing all of it, nothing to answer"
     );
     assert_eq!(
@@ -3020,7 +3507,10 @@ fn download_failure_is_explained_not_dumped() {
         &|| None,
     );
     assert!(!out.ok);
-    assert_eq!(out.message, rexon_core::system_plan::download_failed_message());
+    assert_eq!(
+        out.message,
+        rexon_core::system_plan::download_failed_message()
+    );
     assert!(!out.message.contains("up to date"));
 }
 
@@ -3032,9 +3522,19 @@ fn manager_error_keeps_only_error_lines() {
         resolving dependencies...\n\
         error: failed retrieving file 'a.pkg.tar.zst' from m.example : timed out\n\
         error: something unexpected happened";
-    assert_eq!(rexon_core::system_plan::manager_error_lines(raw), "error: something unexpected happened");
+    assert_eq!(
+        rexon_core::system_plan::manager_error_lines(raw),
+        "error: something unexpected happened"
+    );
     // No `error:` lines — the text is not lost.
-    assert_eq!(rexon_core::system_plan::manager_error_lines("  just text  "), "just text");
-    assert!(rexon_core::system_plan::download_failed("error: failed to commit transaction (failed to retrieve some files)"));
-    assert!(!rexon_core::system_plan::download_failed("error: failed to commit transaction (conflicting files)"));
+    assert_eq!(
+        rexon_core::system_plan::manager_error_lines("  just text  "),
+        "just text"
+    );
+    assert!(rexon_core::system_plan::download_failed(
+        "error: failed to commit transaction (failed to retrieve some files)"
+    ));
+    assert!(!rexon_core::system_plan::download_failed(
+        "error: failed to commit transaction (conflicting files)"
+    ));
 }

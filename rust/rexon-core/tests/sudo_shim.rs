@@ -37,7 +37,11 @@ struct Done;
 impl Waiter for Done {
     fn wait(self: Box<Self>, on_progress: &mut dyn FnMut(&str)) -> Result<Outcome, ClientError> {
         on_progress("(pacman помощника)");
-        Ok(Outcome { ok: true, code: Some(0), message_key: None })
+        Ok(Outcome {
+            ok: true,
+            code: Some(0),
+            message_key: None,
+        })
     }
 }
 
@@ -72,7 +76,10 @@ fn stand(tag: &str) -> Stand {
     std::fs::create_dir_all(root.join("pkgs")).unwrap();
     std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700)).unwrap();
     let seen = Arc::new(Seen::default());
-    let runner = Arc::new(Runner::new(Box::new(FakeBackend { seen: Arc::clone(&seen), session: false })));
+    let runner = Arc::new(Runner::new(Box::new(FakeBackend {
+        seen: Arc::clone(&seen),
+        session: false,
+    })));
     let exec: Box<ExecFn> = Box::new(move |op, fds, progress| runner.run(op, fds, progress));
     let broker = Broker::start(&root.join(SOCKET_DIR), std::process::id() as i32, exec).unwrap();
     // Fake paru: takes `--sudo`/`--sudoflags` from its command line and calls
@@ -117,11 +124,20 @@ impl Stand {
         let _ = std::fs::remove_file(&err);
         std::fs::write(&list, cmds.join("\n") + "\n").unwrap();
         let mut cmd = Command::new(self.root.join("paru"));
-        cmd.args(["-S", "--needed", "--noconfirm", "--sudo", SHIM, "--sudoflags", &reg.flag, "t"])
-            .env("XDG_RUNTIME_DIR", &self.root)
-            .env("FAKE_CMDS", &list)
-            .env("FAKE_OUT", &out)
-            .env("FAKE_ERR", &err);
+        cmd.args([
+            "-S",
+            "--needed",
+            "--noconfirm",
+            "--sudo",
+            SHIM,
+            "--sudoflags",
+            &reg.flag,
+            "t",
+        ])
+        .env("XDG_RUNTIME_DIR", &self.root)
+        .env("FAKE_CMDS", &list)
+        .env("FAKE_OUT", &out)
+        .env("FAKE_ERR", &err);
         let mut child = spawn_retry_busy(&mut cmd);
         wait_child(&mut child);
         let codes = std::fs::read_to_string(&out)
@@ -168,7 +184,10 @@ fn spawn_retry_busy(cmd: &mut Command) -> std::process::Child {
     loop {
         match cmd.spawn() {
             Ok(child) => return child,
-            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy && Instant::now() < deadline => {
+            Err(e)
+                if e.kind() == std::io::ErrorKind::ExecutableFileBusy
+                    && Instant::now() < deadline =>
+            {
                 std::thread::sleep(Duration::from_millis(20));
             }
             Err(e) => panic!("не запустился {:?}: {e}", cmd.get_program()),
@@ -214,9 +233,21 @@ fn whole_build_in_one_session_elevation() {
     assert_eq!(codes, vec![0, 0, 0, 0, 0], "{err}");
     let ops = st.ops();
     assert_eq!(ops.len(), 3, "{ops:?}");
-    assert_eq!(ops[0].0, PrivOp::AurDeps { names: s(&["cmake", "ninja"]) });
+    assert_eq!(
+        ops[0].0,
+        PrivOp::AurDeps {
+            names: s(&["cmake", "ninja"])
+        }
+    );
     match &ops[1] {
-        (PrivOp::AurInstallBuilt { packages, allowed, replace }, fds) => {
+        (
+            PrivOp::AurInstallBuilt {
+                packages,
+                allowed,
+                replace,
+            },
+            fds,
+        ) => {
             assert_eq!(*fds, 1, "файл уходит дескриптором");
             assert_eq!(packages[0].label, t);
             assert_eq!(allowed, &s(&["t"]));
@@ -224,7 +255,12 @@ fn whole_build_in_one_session_elevation() {
         }
         other => panic!("{other:?}"),
     }
-    assert_eq!(ops[2].0, PrivOp::AurDropMake { names: s(&["cmake", "ninja"]) });
+    assert_eq!(
+        ops[2].0,
+        PrivOp::AurDropMake {
+            names: s(&["cmake", "ninja"])
+        }
+    );
     assert_eq!(st.raises(), 1, "одна сборка — один подъём сеанса");
 
     // The next build with a live session — no password.
@@ -243,22 +279,29 @@ fn forbidden_refused_without_password() {
     let (codes, err) = st.build(
         &reg,
         &[
-            format!("pacman -U --noconfirm -- {evil}"),           // foreign name
-            format!("pacman -U --ask=4 -- {t}"),                  // replacement without consent
-            format!("pacman -U --overwrite=* -- {t}"),            // flag outside the list
+            format!("pacman -U --noconfirm -- {evil}"), // foreign name
+            format!("pacman -U --ask=4 -- {t}"),        // replacement without consent
+            format!("pacman -U --overwrite=* -- {t}"),  // flag outside the list
             format!("pacman -U --dbpath /tmp -- {t}"),
             "pacman -S --noconfirm --config /tmp/evil.conf -- cmake".into(),
-            "pacman -R --noconfirm -- glibc".into(),              // not installed by the operation
+            "pacman -R --noconfirm -- glibc".into(), // not installed by the operation
             "pacman -D --asexplicit -- linux".into(),
             "pacman -Syu --".into(),
             "bash -c id".into(),
-            "pacman -S cmake".into(),                             // targets without `--`
+            "pacman -S cmake".into(), // targets without `--`
         ],
     );
     assert_eq!(codes, vec![1; 10], "{err}");
-    assert!(st.ops().is_empty(), "ничего не ушло помощнику: {:?}", st.ops());
+    assert!(
+        st.ops().is_empty(),
+        "ничего не ушло помощнику: {:?}",
+        st.ops()
+    );
     assert_eq!(st.raises(), 0, "на отказ пароль не спрашивался");
-    assert!(err.contains("evil"), "причина видна в выводе сборщика: {err}");
+    assert!(
+        err.contains("evil"),
+        "причина видна в выводе сборщика: {err}"
+    );
 }
 
 #[test]
@@ -286,7 +329,11 @@ fn token_single_use_and_bound_to_builder() {
     let (codes, _) = st.build(&reg, &[format!("pacman -U -- {t}")]);
     assert_eq!(codes, vec![1]);
     assert_eq!(st.shim_direct(&[&flag, "pacman", "-U", "--", &t]), 1);
-    assert_eq!(st.ops().len(), 1, "после конца операции ничего не исполнено");
+    assert_eq!(
+        st.ops().len(),
+        1,
+        "после конца операции ничего не исполнено"
+    );
 }
 
 #[test]

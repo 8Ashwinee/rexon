@@ -67,10 +67,16 @@ pub struct Job {
 ///   be turned into a picture without a renderer.
 pub fn resolve_job(source: &str, resource: &str, wp_type: &str) -> Result<Job, &'static str> {
     if !source.is_empty() {
-        return Ok(Job { path: source.to_string(), is_video: false });
+        return Ok(Job {
+            path: source.to_string(),
+            is_video: false,
+        });
     }
     if !resource.is_empty() && (wp_type == "video" || wp_type == "image") {
-        return Ok(Job { path: resource.to_string(), is_video: wp_type == "video" });
+        return Ok(Job {
+            path: resource.to_string(),
+            is_video: wp_type == "video",
+        });
     }
     Err(ERR_NO_SOURCE)
 }
@@ -142,13 +148,16 @@ pub fn input_url(value: &str, cwd: &str) -> String {
     if let Some(rest) = value.strip_prefix(":/") {
         return format!("qrc:/{rest}");
     }
-    let has_scheme = value
-        .split_once(':')
-        .is_some_and(|(scheme, _)| {
-            scheme.len() > 1
-                && scheme.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
-                && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
-        });
+    let has_scheme = value.split_once(':').is_some_and(|(scheme, _)| {
+        scheme.len() > 1
+            && scheme
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphabetic())
+            && scheme
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    });
     if has_scheme {
         return value.to_string();
     }
@@ -182,7 +191,10 @@ fn clean_path(path: &str) -> String {
 pub fn thumb_root(thumb_dir: Option<&str>, xdg_cache_home: Option<&str>, home: &str) -> String {
     match thumb_dir {
         Some(v) if !v.is_empty() => v.trim_end_matches('/').to_string(),
-        _ => format!("{}/thumbnails", crate::utils::cache_home(xdg_cache_home, home)),
+        _ => format!(
+            "{}/thumbnails",
+            crate::utils::cache_home(xdg_cache_home, home)
+        ),
     }
 }
 
@@ -249,12 +261,24 @@ pub fn frame_argv(path: &str, is_video: bool) -> Vec<String> {
     };
     [
         crate::wallpaper_engine::FFMPEG_BIN,
-        "-v", "error", "-nostdin",
-        "-i", path,
-        "-map", "0:v:0", "-an", "-sn",
-        "-vf", &filter,
-        "-frames:v", "1",
-        "-f", "image2pipe", "-c:v", "png", "-",
+        "-v",
+        "error",
+        "-nostdin",
+        "-i",
+        path,
+        "-map",
+        "0:v:0",
+        "-an",
+        "-sn",
+        "-vf",
+        &filter,
+        "-frames:v",
+        "1",
+        "-f",
+        "image2pipe",
+        "-c:v",
+        "png",
+        "-",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -302,8 +326,8 @@ pub fn encode_thumb_png(
 /// Decode a picture from memory and shrink it to [`MAX_EDGE`].
 pub fn decode_and_fit(bytes: &[u8]) -> Result<(Vec<u8>, u32, u32), String> {
     let img = image::load_from_memory(bytes).map_err(|e| e.to_string())?;
-    let (w, h) = fit_inside(img.width(), img.height(), MAX_EDGE)
-        .ok_or_else(|| "empty image".to_string())?;
+    let (w, h) =
+        fit_inside(img.width(), img.height(), MAX_EDGE).ok_or_else(|| "empty image".to_string())?;
     let img = if (w, h) == (img.width(), img.height()) {
         img
     } else {
@@ -431,7 +455,11 @@ fn live_ffmpeg_frame(path: &str, is_video: bool) -> Result<Vec<u8>, String> {
         None => Err(format!("{}: timeout", argv[0])),
         Some(s) if s.success() && !png.is_empty() => Ok(png),
         Some(_) => {
-            let line = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no frame");
+            let line = err
+                .lines()
+                .rev()
+                .find(|l| !l.trim().is_empty())
+                .unwrap_or("no frame");
             Err(format!("{}: {}", argv[0], line.trim()))
         }
     }
@@ -474,7 +502,9 @@ pub fn live_generate(job: &Pending) -> Result<String, String> {
     let own = if job.is_video {
         None
     } else {
-        std::fs::read(&job.path).ok().and_then(|bytes| decode_and_fit(&bytes).ok())
+        std::fs::read(&job.path)
+            .ok()
+            .and_then(|bytes| decode_and_fit(&bytes).ok())
     };
     let (rgba, width, height) = match own {
         Some(frame) => frame,

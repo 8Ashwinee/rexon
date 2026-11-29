@@ -277,7 +277,10 @@ impl qobject::MainWindowModel {
         // The operation window over the main window (restoring the look at
         // start-up): the dimming and the "Yes" colours come from the same helpers
         // as for the "Desktops", "Compare" and "Settings" pages.
-        out.insert(QString::from("modal_dim"), qstr(&ui_base::modal_dim_argb_hex()));
+        out.insert(
+            QString::from("modal_dim"),
+            qstr(&ui_base::modal_dim_argb_hex()),
+        );
         crate::desktops_page::insert_operation_tones(&mut out);
         out
     }
@@ -317,7 +320,8 @@ impl qobject::MainWindowModel {
     }
 
     fn tour_wait_verdict(&self, sample: &QString) -> QString {
-        let sample: tour::WaitSample = serde_json::from_str(&sample.to_string()).unwrap_or_default();
+        let sample: tour::WaitSample =
+            serde_json::from_str(&sample.to_string()).unwrap_or_default();
         QString::from(tour::wait_verdict(&sample).as_str())
     }
 
@@ -361,10 +365,18 @@ fn write_report(cfg: &tour::TourConfig, text: &str) {
 /// report to disk.
 fn tour_step(report: &str) -> String {
     let Ok(mut guard) = TOUR.lock() else {
-        return tour::Command::Finish { exit_code: tour::EXIT_BAD_ARGS, report: String::new() }.to_json();
+        return tour::Command::Finish {
+            exit_code: tour::EXIT_BAD_ARGS,
+            report: String::new(),
+        }
+        .to_json();
     };
     let Some(t) = guard.as_mut() else {
-        return tour::Command::Finish { exit_code: tour::EXIT_BAD_ARGS, report: String::new() }.to_json();
+        return tour::Command::Finish {
+            exit_code: tour::EXIT_BAD_ARGS,
+            report: String::new(),
+        }
+        .to_json();
     };
     let journal = journal_of(&t.cfg);
     let report = (!report.trim().is_empty()).then(|| {
@@ -376,7 +388,10 @@ fn tour_step(report: &str) -> String {
     match &cmd {
         tour::Command::Finish { exit_code, report } => {
             write_report(&t.cfg, report);
-            println!("tour finished: {} screenshots, code {exit_code}", t.screens().len());
+            println!(
+                "tour finished: {} screenshots, code {exit_code}",
+                t.screens().len()
+            );
         }
         other => println!("tour: {}", other.to_json()),
     }
@@ -434,8 +449,7 @@ mod tests {
     /// silent one (rule #12).
     #[test]
     fn every_page_is_in_the_qml_map() {
-        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("qml/MainWindow.qml");
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("qml/MainWindow.qml");
         let src = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
         let map = src
@@ -472,5 +486,4 @@ mod tests {
             );
         }
     }
-
 }

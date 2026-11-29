@@ -25,10 +25,7 @@ use std::collections::HashMap;
 use std::f64::consts::PI;
 
 fn reference() -> Value {
-    serde_json::from_str(include_str!(
-        "golden/audio_capture_reference.json"
-    ))
-    .unwrap()
+    serde_json::from_str(include_str!("golden/audio_capture_reference.json")).unwrap()
 }
 
 fn f_vec(v: &Value) -> Vec<f64> {
@@ -146,11 +143,7 @@ fn check_loop(key: &str, pipeline: &str, num_bands: usize, streams: &mut FakePip
     let want = &reference()[key];
     let (snap, bass, mid, high) = run_loop(pipeline, num_bands, streams);
     assert_vec_close(&snap.bands, &f_vec(&want["bands"]), &format!("{key}.bands"));
-    assert_vec_close(
-        &snap.raw_bands,
-        &f_vec(&want["raw"]),
-        &format!("{key}.raw"),
-    );
+    assert_vec_close(&snap.raw_bands, &f_vec(&want["raw"]), &format!("{key}.raw"));
     for (got, w, name) in [
         (snap.peak, want["peak"].as_f64().unwrap(), "peak"),
         (bass, want["bass"].as_f64().unwrap(), "bass"),
@@ -182,7 +175,12 @@ fn loop_v9_we_and_mono() {
         128,
         &mut FakePipes::one(scenario_frames()),
     );
-    check_loop("loop_v9_16", "v9", 16, &mut FakePipes::one(scenario_frames()));
+    check_loop(
+        "loop_v9_16",
+        "v9",
+        16,
+        &mut FakePipes::one(scenario_frames()),
+    );
 }
 
 #[test]
@@ -294,7 +292,8 @@ impl ac::CaptureIo for FixtureIo {
     }
 }
 
-const SOURCES_FULL: &str = "55\talsa_output.pci.analog-stereo.monitor\tPipeWire\ts16le 2ch 44100Hz\tIDLE\n\
+const SOURCES_FULL: &str =
+    "55\talsa_output.pci.analog-stereo.monitor\tPipeWire\ts16le 2ch 44100Hz\tIDLE\n\
      56\talsa_input.pci.analog-stereo\tPipeWire\ts16le 2ch 44100Hz\tRUNNING\n\
      57\tother_sink.monitor\tPipeWire\ts16le\tIDLE\n";
 
@@ -348,10 +347,7 @@ fn plan_pipewire_targets_match_reference() {
     // Microphone.
     let mut io = FixtureIo::new(
         vec!["pw-record", "pactl"],
-        &[(
-            "pactl get-default-source",
-            "alsa_input.pci.analog-stereo\n",
-        )],
+        &[("pactl get-default-source", "alsa_input.pci.analog-stereo\n")],
     );
     let plan = ac::capture_plan(&mut io, "pipewire", "microphone");
     assert_eq!(

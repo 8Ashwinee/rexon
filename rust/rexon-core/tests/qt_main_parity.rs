@@ -141,7 +141,10 @@ fn window_title_and_minimum_size() {
     let _lang = i18n_pin::ru();
     let g = fx();
     // The core in Russian says the same as what was captured from the window.
-    assert_eq!(rexon_core::qt_main::window_title(), s(&g["window"]["title"]));
+    assert_eq!(
+        rexon_core::qt_main::window_title(),
+        s(&g["window"]["title"])
+    );
     let (w, h) = (
         g["window"]["min_width"].as_i64().unwrap(),
         g["window"]["min_height"].as_i64().unwrap(),
@@ -153,7 +156,10 @@ fn window_title_and_minimum_size() {
     );
     // Rule #16 (Steam Deck): the window must not require a screen larger than
     // what the Steam Deck desktop mode gives (1280×800).
-    assert!(w <= 1280 && h <= 800, "окно не влезет на Steam Deck: {w}×{h}");
+    assert!(
+        w <= 1280 && h <= 800,
+        "окно не влезет на Steam Deck: {w}×{h}"
+    );
 }
 
 /// The frame's menu items are the same as captured by the golden, and «Quit» is labelled the
@@ -162,13 +168,21 @@ fn window_title_and_minimum_size() {
 fn menu_items_match_snapshot_and_core() {
     let _lang = i18n_pin::ru();
     let g = fx();
-    assert_eq!(s(&g["menu"]["button"]), rexon_core::window_menu::MENU_BUTTON, "кнопка меню");
+    assert_eq!(
+        s(&g["menu"]["button"]),
+        rexon_core::window_menu::MENU_BUTTON,
+        "кнопка меню"
+    );
     let actions = g["menu"]["actions"].as_array().unwrap();
     assert_eq!(actions.len(), 4, "состав меню каркаса изменился");
     let items = rexon_core::window_menu::menu_items();
     for (a, item) in actions.iter().zip(&items) {
         assert_eq!(s(&a["label"]), item.label, "пункт меню");
-        assert_eq!(a["shortcut"].as_str().unwrap_or(""), item.shortcut, "горячая клавиша пункта меню");
+        assert_eq!(
+            a["shortcut"].as_str().unwrap_or(""),
+            item.shortcut,
+            "горячая клавиша пункта меню"
+        );
     }
     // The only item with a counterpart in the core: it is also «Quit» in the tray.
     assert_eq!(
@@ -223,14 +237,23 @@ const TRAY_RU_BEFORE: &[(&str, &str)] = &[
 ];
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn russian_catalog_keeps_old_texts() {
     let _lang = i18n_pin::ru();
     for (key, before) in TRAY_RU_BEFORE {
         assert_eq!(tray::label(key), *before, "подпись лотка «{key}»");
     }
-    assert_eq!(rexon_core::qt_main::window_title(), "Rexon — менеджер рабочих столов");
-    assert_eq!(rexon_core::qt_main::section_tab_label("desktops"), "🖥️ Рабочие столы");
+    assert_eq!(
+        rexon_core::qt_main::window_title(),
+        "Rexon — менеджер рабочих столов"
+    );
+    assert_eq!(
+        rexon_core::qt_main::section_tab_label("desktops"),
+        "🖥️ Рабочие столы"
+    );
     assert_eq!(tray::titled("quit"), "🚪 Выход");
     assert_eq!(
         rexon_core::qt_main::not_ported_notice("steam"),
@@ -256,11 +279,19 @@ fn cyrillic(text: &str) -> bool {
 #[test]
 fn english_tray_and_frame_have_no_russian() {
     let _lang = i18n_pin::en();
-    let ids: Vec<String> = rexon_core::qt_main::SECTIONS.iter().map(|s| s.to_string()).collect();
+    let ids: Vec<String> = rexon_core::qt_main::SECTIONS
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     let mut all: Vec<String> = Vec::new();
     for state in [
         tray::TrayState::default(),
-        tray::TrayState { daemon: true, paused: true, muted: true, ..Default::default() },
+        tray::TrayState {
+            daemon: true,
+            paused: true,
+            muted: true,
+            ..Default::default()
+        },
     ] {
         all.extend(
             tray::menu(&ids, state)
@@ -291,21 +322,50 @@ fn english_tray_and_frame_have_no_russian() {
 #[test]
 fn english_labels_read_naturally() {
     let _lang = i18n_pin::en();
-    assert_eq!(rexon_core::qt_main::window_title(), "Rexon — Desktop Environment Manager");
-    let ids: Vec<String> = rexon_core::qt_main::SECTIONS.iter().map(|s| s.to_string()).collect();
-    let tabs: Vec<String> = ids.iter().map(|id| rexon_core::qt_main::section_tab_label(id)).collect();
+    assert_eq!(
+        rexon_core::qt_main::window_title(),
+        "Rexon — Desktop Environment Manager"
+    );
+    let ids: Vec<String> = rexon_core::qt_main::SECTIONS
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let tabs: Vec<String> = ids
+        .iter()
+        .map(|id| rexon_core::qt_main::section_tab_label(id))
+        .collect();
     assert_eq!(
         tabs,
-        ["🖥️ Desktops", "🎨 Appearance", "🧩 Extensions", "🖼️ Wallpaper Engine", "🎮 Steam", "⚙️ Settings"]
+        [
+            "🖥️ Desktops",
+            "🎨 Appearance",
+            "🧩 Extensions",
+            "🖼️ Wallpaper Engine",
+            "🎮 Steam",
+            "⚙️ Settings"
+        ]
     );
-    let st = tray::TrayState { daemon: true, ..Default::default() };
+    let st = tray::TrayState {
+        daemon: true,
+        ..Default::default()
+    };
     let labels: Vec<String> = tray::menu(&ids, st)
         .into_iter()
         .filter(|i| !i.label.is_empty())
         .map(|i| i.label)
         .collect();
-    for want in ["Open Rexon", "Next Wallpaper", "Previous Wallpaper", "Rescan Wallpapers", "5 Minutes", "Quit"] {
-        assert!(labels.iter().any(|l| l == want), "нет «{want}» в меню: {labels:?}");
+    for want in [
+        "Open Rexon",
+        "Next Wallpaper",
+        "Previous Wallpaper",
+        "Rescan Wallpapers",
+        "5 Minutes",
+        "Quit",
+    ] {
+        assert!(
+            labels.iter().any(|l| l == want),
+            "нет «{want}» в меню: {labels:?}"
+        );
     }
     assert_eq!(
         rexon_core::qt_main::not_ported_notice("steam"),

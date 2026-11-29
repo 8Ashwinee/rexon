@@ -29,8 +29,7 @@ use serde_json::{Map, Value};
 /// Extensions for which a path is taken to point to a file INSIDE the
 /// wallpaper directory rather than to the directory itself: old entry points
 /// accepted `index.html`, `scene.json` and the like, and such calls must keep working.
-pub const LEGACY_FILE_SUFFIXES: &[&str] =
-    &[".html", ".htm", ".json", ".mp4", ".webm", ".exe"];
+pub const LEGACY_FILE_SUFFIXES: &[&str] = &[".html", ".htm", ".json", ".mp4", ".webm", ".exe"];
 
 /// Default mmap frame width.
 pub const DEFAULT_MMAP_WIDTH: i64 = 1920;
@@ -245,7 +244,10 @@ pub fn as_bool(value: Option<&Value>, default: bool) -> bool {
         Some(Value::Bool(b)) => *b,
         Some(Value::Number(n)) => n.as_f64().map(|f| f != 0.0).unwrap_or(default),
         Some(Value::String(s)) => {
-            matches!(s.trim().to_lowercase().as_str(), "1" | "true" | "yes" | "on")
+            matches!(
+                s.trim().to_lowercase().as_str(),
+                "1" | "true" | "yes" | "on"
+            )
         }
         _ => default,
     }
@@ -583,10 +585,12 @@ pub const WEB_PAUSE_JS: &str = r#"(function() {
 /// by the web view property, which also covers Web Audio. A page without our
 /// script (it did not get injected in time) simply skips the call.
 pub fn web_state_js(paused: bool, volume01: f64) -> String {
-    let v = if volume01.is_finite() { volume01.clamp(0.0, 1.0) } else { 1.0 };
-    format!(
-        "window.__rexonWallpaperState&&window.__rexonWallpaperState({paused},{v});"
-    )
+    let v = if volume01.is_finite() {
+        volume01.clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    format!("window.__rexonWallpaperState&&window.__rexonWallpaperState({paused},{v});")
 }
 
 /// Chromium flags for offscreen mode.

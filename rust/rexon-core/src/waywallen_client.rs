@@ -119,8 +119,7 @@ fn py_parse_int(s: &str) -> Option<i64> {
             b'0'..=b'9' => {}
             b'_' => {
                 let prev_digit = i > 0 && bytes[i - 1].is_ascii_digit();
-                let next_digit =
-                    i + 1 < bytes.len() && bytes[i + 1].is_ascii_digit();
+                let next_digit = i + 1 < bytes.len() && bytes[i + 1].is_ascii_digit();
                 if !prev_digit || !next_digit {
                     return None;
                 }
@@ -171,8 +170,7 @@ impl ReplyValue {
         match self {
             ReplyValue::Single(v) => v.py_str(),
             ReplyValue::Multi(list) => {
-                let items: Vec<String> =
-                    list.iter().map(DbusValue::py_repr).collect();
+                let items: Vec<String> = list.iter().map(DbusValue::py_repr).collect();
                 format!("[{}]", items.join(", "))
             }
         }
@@ -237,18 +235,11 @@ impl<IO: WaywallenIo> WaywallenClient<IO> {
 
     /// `_call`: method call; a D-Bus error → [`CallError`] with the same text
     /// as the original's `RuntimeError`.
-    fn call(
-        &mut self,
-        method: &str,
-        args: &[DbusValue],
-    ) -> Result<ReplyValue, CallError> {
+    fn call(&mut self, method: &str, args: &[DbusValue]) -> Result<ReplyValue, CallError> {
         let reply = self.io.call(method, args);
         if !reply.error_name.is_empty() {
             return Err(CallError {
-                message: format!(
-                    "{method}: {} — {}",
-                    reply.error_name, reply.error_message
-                ),
+                message: format!("{method}: {} — {}", reply.error_name, reply.error_message),
             });
         }
         Ok(ReplyValue::from_arguments(reply.arguments))
@@ -260,7 +251,11 @@ impl<IO: WaywallenIo> WaywallenClient<IO> {
     /// the observable CLI output via f-string is identical).
     fn str_prop(&mut self, name: &str) -> String {
         let v = self.io.get_property(name);
-        if v.is_truthy() { v.py_str() } else { String::new() }
+        if v.is_truthy() {
+            v.py_str()
+        } else {
+            String::new()
+        }
     }
 
     /// `int(self._prop(name) or 0)` — an integer property. Intentional
@@ -303,10 +298,7 @@ impl<IO: WaywallenIo> WaywallenClient<IO> {
     /// The **main** integration method — the Apply button of config.qml calls it.
     /// Python did `str(wallpaper_id)` — here the coercion is fixed by the argument
     /// type (the caller converts a non-string id to a string).
-    pub fn apply_by_id(
-        &mut self,
-        wallpaper_id: &str,
-    ) -> Result<ReplyValue, CallError> {
+    pub fn apply_by_id(&mut self, wallpaper_id: &str) -> Result<ReplyValue, CallError> {
         self.call("ApplyById", &[DbusValue::Str(wallpaper_id.to_string())])
     }
 
@@ -358,10 +350,7 @@ impl<IO: WaywallenIo> WaywallenClient<IO> {
 
     /// Rotation interval in seconds (Python coerced `int(secs)` — fixed by the
     /// type).
-    pub fn set_rotation_interval(
-        &mut self,
-        secs: i64,
-    ) -> Result<(), CallError> {
+    pub fn set_rotation_interval(&mut self, secs: i64) -> Result<(), CallError> {
         self.call("SetRotationInterval", &[DbusValue::Int(secs)])
             .map(|_| ())
     }
@@ -387,11 +376,19 @@ pub struct CliResult {
 
 impl CliResult {
     fn ok(stdout: String) -> Self {
-        CliResult { code: 0, stdout, stderr: String::new() }
+        CliResult {
+            code: 0,
+            stdout,
+            stderr: String::new(),
+        }
     }
 
     fn err(code: i32, stderr: String) -> Self {
-        CliResult { code, stdout: String::new(), stderr }
+        CliResult {
+            code,
+            stdout: String::new(),
+            stderr,
+        }
     }
 }
 
@@ -443,9 +440,7 @@ pub fn cli<IO: WaywallenIo>(
         "previous" => client.previous().map(|r| format!("{}\n", r.py_str())),
         "pause" => client.pause().map(|_| "paused\n".to_string()),
         "resume" => client.resume().map(|_| "resumed\n".to_string()),
-        "rescan" => {
-            client.rescan().map(|id| format!("rescan task id: {id}\n"))
-        }
+        "rescan" => client.rescan().map(|id| format!("rescan task id: {id}\n")),
         "open-ui" => client.open_ui().map(|_| "UI opened\n".to_string()),
         _ => {
             return CliResult::err(

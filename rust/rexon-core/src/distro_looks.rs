@@ -54,7 +54,10 @@ use crate::ext_manager::{ExtStep, OWNER_MARK};
 use crate::i18n::{tr, trf};
 use crate::install_journal as journal;
 use crate::install_plan::{exec_undoable, Ctx, Step, Undo};
-use crate::rxn_manifest::{self as rxn, Accuracy, Choice, DepSource, OwnerOf, Package, PackageDep, PropValues, ResolvedDep, Session};
+use crate::rxn_manifest::{
+    self as rxn, Accuracy, Choice, DepSource, OwnerOf, Package, PackageDep, PropValues,
+    ResolvedDep, Session,
+};
 use crate::system::PkgFamily;
 use crate::themes::{ApplyStep, Cmd};
 
@@ -79,20 +82,31 @@ pub const MODEL_SCHEMA: &str = "rexon-desktop-model/1";
 
 /// A built-in look: id, manifest, Plasma description (`None` — the look has
 /// none: it is made for other desktops), description for other desktops.
-type BuiltinLook = (&'static str, &'static str, Option<&'static str>, Option<&'static str>);
+type BuiltinLook = (
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+    Option<&'static str>,
+);
 
 const BUILTIN: &[BuiltinLook] = &[
     (
         "steamos",
         include_str!("../../../data/distro-looks/steamos/manifest.json"),
-        Some(include_str!("../../../data/distro-looks/steamos/native/plasma-settings.json")),
+        Some(include_str!(
+            "../../../data/distro-looks/steamos/native/plasma-settings.json"
+        )),
         None,
     ),
     (
         "garuda-dr460nized",
         include_str!("../../../data/distro-looks/garuda-dr460nized/manifest.json"),
-        Some(include_str!("../../../data/distro-looks/garuda-dr460nized/native/plasma-settings.json")),
-        Some(include_str!("../../../data/distro-looks/garuda-dr460nized/native/desktop-model.json")),
+        Some(include_str!(
+            "../../../data/distro-looks/garuda-dr460nized/native/plasma-settings.json"
+        )),
+        Some(include_str!(
+            "../../../data/distro-looks/garuda-dr460nized/native/desktop-model.json"
+        )),
     ),
 ];
 
@@ -104,13 +118,17 @@ const STAGED: &[BuiltinLook] = &[
         "windows-xp",
         include_str!("../../../data/distro-looks/windows-xp/manifest.json"),
         None,
-        Some(include_str!("../../../data/distro-looks/windows-xp/native/desktop-model.json")),
+        Some(include_str!(
+            "../../../data/distro-looks/windows-xp/native/desktop-model.json"
+        )),
     ),
     (
         "windows-7",
         include_str!("../../../data/distro-looks/windows-7/manifest.json"),
         None,
-        Some(include_str!("../../../data/distro-looks/windows-7/native/desktop-model.json")),
+        Some(include_str!(
+            "../../../data/distro-looks/windows-7/native/desktop-model.json"
+        )),
     ),
 ];
 
@@ -141,7 +159,9 @@ pub fn all_builtin_ids() -> Vec<&'static str> {
 
 /// The built-in look `id` (a staged one too); `None` — there is no such look.
 pub fn builtin(id: &str) -> Option<Result<Look, String>> {
-    all_builtin().find(|(i, ..)| *i == id).map(|(_, m, s, d)| parse_look(m, *s, *d))
+    all_builtin()
+        .find(|(i, ..)| *i == id)
+        .map(|(_, m, s, d)| parse_look(m, *s, *d))
 }
 
 /// All packages the built-in looks may install in the family
@@ -151,7 +171,9 @@ pub fn builtin(id: &str) -> Option<Result<Look, String>> {
 pub fn builtin_package_names(family: PkgFamily) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for id in builtin_ids() {
-        let Some(Ok(look)) = builtin(id) else { continue };
+        let Some(Ok(look)) = builtin(id) else {
+            continue;
+        };
         for dep in &look.pkg.requires.packages {
             for source in [DepSource::Repo, DepSource::Aur] {
                 for n in names_of(dep, source, family).unwrap_or_default() {
@@ -167,7 +189,11 @@ pub fn builtin_package_names(family: PkgFamily) -> Vec<String> {
 
 /// Parse a look: the manifest (checking the v5 model), the Plasma description and
 /// the description for other desktops.
-pub fn parse_look(manifest: &str, settings: Option<&str>, model: Option<&str>) -> Result<Look, String> {
+pub fn parse_look(
+    manifest: &str,
+    settings: Option<&str>,
+    model: Option<&str>,
+) -> Result<Look, String> {
     let meta: Value = serde_json::from_str(manifest).map_err(|e| e.to_string())?;
     let pkg = rxn::parse(&meta).map_err(|e| rxn::errors_text(&e))?;
     let errors = rxn::validate(&pkg);
@@ -179,7 +205,10 @@ pub fn parse_look(manifest: &str, settings: Option<&str>, model: Option<&str>) -
         Some(text) => {
             let v: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
             if v.get("schema").and_then(Value::as_str) != Some(SETTINGS_SCHEMA) {
-                return Err(trf("the Plasma description of the look is not in the %1 format", &[&SETTINGS_SCHEMA]));
+                return Err(trf(
+                    "the Plasma description of the look is not in the %1 format",
+                    &[&SETTINGS_SCHEMA],
+                ));
             }
             Some(v)
         }
@@ -189,12 +218,19 @@ pub fn parse_look(manifest: &str, settings: Option<&str>, model: Option<&str>) -
         Some(text) => {
             let v: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
             if v.get("schema").and_then(Value::as_str) != Some(MODEL_SCHEMA) {
-                return Err(trf("the description of the look for other desktops is not in the %1 format", &[&MODEL_SCHEMA]));
+                return Err(trf(
+                    "the description of the look for other desktops is not in the %1 format",
+                    &[&MODEL_SCHEMA],
+                ));
             }
             Some(v)
         }
     };
-    Ok(Look { pkg, settings, model })
+    Ok(Look {
+        pkg,
+        settings,
+        model,
+    })
 }
 
 /// The section of the look's «Apply» record in the shared log.
@@ -227,10 +263,27 @@ fn owner_of_look(id: &str) -> String {
 /// the Chameleon style away from Deepin programs.
 pub fn session_consumers(de: &str) -> Vec<String> {
     let list: &[&str] = match de {
-        "kde" | "plasma" => &["kde-lnf", "kde-colors", "plasma", "aurorae", "kvantum", "kde-layout", "kconfig", "kwin", "gtk"],
+        "kde" | "plasma" => &[
+            "kde-lnf",
+            "kde-colors",
+            "plasma",
+            "aurorae",
+            "kvantum",
+            "kde-layout",
+            "kconfig",
+            "kwin",
+            "gtk",
+        ],
         "xfce" => &["xfwm4", "gtk", "xfce4-panel", "qt6ct"],
         "gnome" => &["gtk-ssd", "gnome-shell", "gtk", "mutter", "qt6ct"],
-        "cinnamon" => &["gtk-ssd", "cinnamon", "cinnamon-panel", "muffin", "gtk", "qt6ct"],
+        "cinnamon" => &[
+            "gtk-ssd",
+            "cinnamon",
+            "cinnamon-panel",
+            "muffin",
+            "gtk",
+            "qt6ct",
+        ],
         "mate" => &["metacity-1", "gtk", "mate-panel", "marco", "qt6ct"],
         "budgie" => &["gtk-ssd", "gtk", "qt6ct"],
         "lxqt" => &["gtk", "kvantum", "lxqt"],
@@ -245,7 +298,10 @@ pub fn session_consumers(de: &str) -> Vec<String> {
 
 /// The session of the desktop `de` with known consumer versions.
 pub fn session_for(de: &str, versions: BTreeMap<String, String>) -> Session {
-    Session { consumers: session_consumers(de), versions }
+    Session {
+        consumers: session_consumers(de),
+        versions,
+    }
 }
 
 /// Where and for which desktop it is applied — all captured in advance.
@@ -281,7 +337,10 @@ impl Target {
 
     /// A Plasma session: the `plasma-settings.json` description is executed.
     pub fn plasma(&self) -> bool {
-        self.session.consumers.iter().any(|c| c == SETTINGS_CONSUMER)
+        self.session
+            .consumers
+            .iter()
+            .any(|c| c == SETTINGS_CONSUMER)
     }
 
     fn looks_cache(&self) -> PathBuf {
@@ -295,7 +354,9 @@ impl Target {
 
     /// Substitute `${HOME}`, `${CONFIG}`, `${DATA}`.
     fn subst(&self, s: &str) -> String {
-        s.replace("${HOME}", &self.home).replace("${CONFIG}", &self.config).replace("${DATA}", &self.data)
+        s.replace("${HOME}", &self.home)
+            .replace("${CONFIG}", &self.config)
+            .replace("${DATA}", &self.data)
     }
 
     /// The live machine: the desktop `de`, the process's XDG directories, the package family.
@@ -473,7 +534,10 @@ pub struct LookPlan {
 pub enum Prepared {
     /// The look is not applied: the reason for the person (and what can be installed
     /// from the AUR, if that is the issue).
-    Refused { reason: String, aur: Vec<AurNeed> },
+    Refused {
+        reason: String,
+        aur: Vec<AurNeed>,
+    },
     Ready(LookPlan),
 }
 
@@ -552,7 +616,12 @@ fn wm_name(consumer: &str) -> &'static str {
 
 /// The refusal reason for the person: specific where possible (what exactly is wrong with this
 /// desktop), otherwise — the format's generic wording.
-fn refusal_text(kind: &str, t: &Target, reason: &rxn::RefuseReason, look_settings: Option<&Value>) -> String {
+fn refusal_text(
+    kind: &str,
+    t: &Target,
+    reason: &rxn::RefuseReason,
+    look_settings: Option<&Value>,
+) -> String {
     if t.plasma() {
         return reason.text();
     }
@@ -583,7 +652,12 @@ fn refusal_text(kind: &str, t: &Target, reason: &rxn::RefuseReason, look_setting
 /// Plasma (the description's `kconfig` files), not with a generic phrase.
 fn behaviour_refusal(settings: Option<&Value>, t: &Target) -> String {
     let mut what: Vec<String> = Vec::new();
-    for k in settings.and_then(|s| s.get("kconfig")).and_then(Value::as_array).into_iter().flatten() {
+    for k in settings
+        .and_then(|s| s.get("kconfig"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         let label = match k.get("file").and_then(Value::as_str).unwrap_or_default() {
             "kwinrc" => tr("KWin window effects"),
             "ksplashrc" => tr("the Plasma splash screen after login"),
@@ -604,13 +678,20 @@ fn behaviour_refusal(settings: Option<&Value>, t: &Target) -> String {
     if de.is_empty() {
         trf("it changes only things Plasma has: %1", &[&what.join(", ")])
     } else {
-        trf("it changes only things Plasma has: %1 — %2 has none of them", &[&what.join(", "), &de])
+        trf(
+            "it changes only things Plasma has: %1 — %2 has none of them",
+            &[&what.join(", "), &de],
+        )
     }
 }
 
 /// Refused parts that on this desktop are carried by other parts being installed —
 /// moved from `skipped` to "covered".
-fn split_covered(skipped: Vec<Skipped>, items: &[PlannedItem], t: &Target) -> (Vec<Skipped>, Vec<Skipped>) {
+fn split_covered(
+    skipped: Vec<Skipped>,
+    items: &[PlannedItem],
+    t: &Target,
+) -> (Vec<Skipped>, Vec<Skipped>) {
     if t.plasma() {
         return (Vec::new(), skipped);
     }
@@ -629,7 +710,10 @@ fn split_covered(skipped: Vec<Skipped>, items: &[PlannedItem], t: &Target) -> (V
             _ => None,
         };
         match why {
-            Some(reason) => covered.push(Skipped { kind: s.kind, reason }),
+            Some(reason) => covered.push(Skipped {
+                kind: s.kind,
+                reason,
+            }),
             None => rest.push(s),
         }
     }
@@ -653,7 +737,10 @@ fn effect_label(effect: &str) -> String {
 /// — Compiz takes its place, [`compiz_replaces`]).
 fn behaviour_carried(consumer: &str, what: &str, compiz: bool) -> bool {
     if compiz {
-        return matches!(what, "wobbly-windows" | "magic-lamp" | "fade" | "cover-switch" | "desktop-change-osd");
+        return matches!(
+            what,
+            "wobbly-windows" | "magic-lamp" | "fade" | "cover-switch" | "desktop-change-osd"
+        );
     }
     matches!(
         (consumer, what),
@@ -668,30 +755,57 @@ fn model_behaviour(look: &Look) -> Option<&Value> {
 
 /// The look's panels description.
 fn model_panels(look: &Look) -> Vec<&Value> {
-    look.model.as_ref().and_then(|m| m.get("panels")).and_then(Value::as_array).map(|a| a.iter().collect()).unwrap_or_default()
+    look.model
+        .as_ref()
+        .and_then(|m| m.get("panels"))
+        .and_then(Value::as_array)
+        .map(|a| a.iter().collect())
+        .unwrap_or_default()
 }
 
 /// What of the part being installed `it` will not be on this desktop.
-fn item_limits(look: &Look, it: &PlannedItem, t: &Target, roles: &BTreeSet<String>) -> Vec<Skipped> {
+fn item_limits(
+    look: &Look,
+    it: &PlannedItem,
+    t: &Target,
+    roles: &BTreeSet<String>,
+) -> Vec<Skipped> {
     if t.plasma() {
         return Vec::new();
     }
-    let lim = |reason: String| Skipped { kind: it.kind.clone(), reason };
+    let lim = |reason: String| Skipped {
+        kind: it.kind.clone(),
+        reason,
+    };
     let mut out = Vec::new();
     match (it.kind.as_str(), it.consumer.as_str()) {
         ("behaviour", consumer) => {
-            let Some(b) = model_behaviour(look) else { return out };
-            let mut wanted: Vec<String> =
-                b.get("effects").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+            let Some(b) = model_behaviour(look) else {
+                return out;
+            };
+            let mut wanted: Vec<String> = b
+                .get("effects")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect();
             if b.get("borderless_maximized").and_then(Value::as_bool) == Some(true) {
                 wanted.push("borderless-maximized".into());
             }
             let compiz = compiz_replaces(consumer) && roles.contains(COMPIZ_ROLE);
-            let lost: Vec<String> =
-                wanted.iter().filter(|w| !behaviour_carried(consumer, w, compiz)).map(|w| effect_label(w)).collect();
+            let lost: Vec<String> = wanted
+                .iter()
+                .filter(|w| !behaviour_carried(consumer, w, compiz))
+                .map(|w| effect_label(w))
+                .collect();
             if !lost.is_empty() {
                 out.push(lim(if compiz {
-                    trf("not carried over: %1 — Compiz has no such setting", &[&lost.join(", ")])
+                    trf(
+                        "not carried over: %1 — Compiz has no such setting",
+                        &[&lost.join(", ")],
+                    )
                 } else {
                     trf(
                         "not carried over: %1 — %2 has no such settings, these are KWin effects",
@@ -709,7 +823,11 @@ fn item_limits(look: &Look, it: &PlannedItem, t: &Target, roles: &BTreeSet<Strin
             let panels = model_panels(look);
             let item_with = |k: &str, v: &str| {
                 panels.iter().any(|p| {
-                    p.get("items").and_then(Value::as_array).into_iter().flatten().any(|i| i.get(k).and_then(Value::as_str) == Some(v))
+                    p.get("items")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .any(|i| i.get(k).and_then(Value::as_str) == Some(v))
                 })
             };
             if item_with("align", "center") {
@@ -721,7 +839,9 @@ fn item_limits(look: &Look, it: &PlannedItem, t: &Target, roles: &BTreeSet<Strin
         }
         // Only a look with a dock (a panel fitted to its contents) loses something here.
         ("panel-layout", "cinnamon-panel")
-            if model_panels(look).iter().any(|p| p.get("expand").and_then(Value::as_bool) == Some(false)) =>
+            if model_panels(look)
+                .iter()
+                .any(|p| p.get("expand").and_then(Value::as_bool) == Some(false)) =>
         {
             out.push(lim(tr(
                 "the dock spans the whole width of the screen and keeps Cinnamon's own pinned programs: Cinnamon panels can't be shorter than the screen",
@@ -737,12 +857,19 @@ fn item_limits(look: &Look, it: &PlannedItem, t: &Target, roles: &BTreeSet<Strin
 
 /// The source id of the path `sources/<id>/…`.
 fn source_id_of(path: &str) -> Option<&str> {
-    path.strip_prefix(rxn::SOURCES_DIR)?.strip_prefix('/')?.split('/').next().filter(|s| !s.is_empty())
+    path.strip_prefix(rxn::SOURCES_DIR)?
+        .strip_prefix('/')?
+        .split('/')
+        .next()
+        .filter(|s| !s.is_empty())
 }
 
 /// The path inside the source: `sources/<id>/<rel>` → `<rel>`.
 fn rel_in_source(path: &str) -> &str {
-    let rest = path.strip_prefix(rxn::SOURCES_DIR).and_then(|r| r.strip_prefix('/')).unwrap_or(path);
+    let rest = path
+        .strip_prefix(rxn::SOURCES_DIR)
+        .and_then(|r| r.strip_prefix('/'))
+        .unwrap_or(path);
     rest.split_once('/').map(|(_, r)| r).unwrap_or("")
 }
 
@@ -765,7 +892,11 @@ fn names_of(dep: &PackageDep, source: DepSource, family: PkgFamily) -> Option<Ve
         _ => return None,
     };
     let list = dep.names.get(key)?.as_array()?;
-    Some(list.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+    Some(
+        list.iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect(),
+    )
 }
 
 fn role_state(dep: &PackageDep, family: PkgFamily, probes: &Probes) -> RoleState {
@@ -779,7 +910,11 @@ fn role_state(dep: &PackageDep, family: PkgFamily, probes: &Probes) -> RoleState
     }
     for source in dep.sources_in_order() {
         if let Some(names) = names_of(dep, source, family) {
-            if !names.is_empty() && names.iter().all(|n| (probes.owner_of)(n).as_deref() == Some(n.as_str())) {
+            if !names.is_empty()
+                && names
+                    .iter()
+                    .all(|n| (probes.owner_of)(n).as_deref() == Some(n.as_str()))
+            {
                 return RoleState::Present;
             }
         }
@@ -787,7 +922,9 @@ fn role_state(dep: &PackageDep, family: PkgFamily, probes: &Probes) -> RoleState
     match dep.resolve(family, probes.in_repos) {
         Some(r) if r.source == DepSource::Aur => RoleState::Aur(r),
         Some(r) if r.source == DepSource::Repo => RoleState::Install(r),
-        _ => RoleState::Missing(tr("the programs it needs are not in this system's repositories")),
+        _ => RoleState::Missing(tr(
+            "the programs it needs are not in this system's repositories",
+        )),
     }
 }
 
@@ -811,7 +948,10 @@ pub fn compiz_replaced_wm(plan: &LookPlan) -> Option<&'static str> {
     if !plan.roles.contains(COMPIZ_ROLE) {
         return None;
     }
-    plan.items.iter().find(|i| i.kind == "behaviour" && compiz_replaces(&i.consumer)).map(|i| wm_name(&i.consumer))
+    plan.items
+        .iter()
+        .find(|i| i.kind == "behaviour" && compiz_replaces(&i.consumer))
+        .map(|i| wm_name(&i.consumer))
 }
 
 /// AUR roles Rexon builds itself rather than only naming them to the person.
@@ -835,7 +975,10 @@ fn qt6ct_state(family: PkgFamily, probes: &Probes) -> RoleState {
         return RoleState::Present;
     }
     if (probes.in_repos)(&name) {
-        return RoleState::Install(ResolvedDep { source: DepSource::Repo, names: vec![name] });
+        return RoleState::Install(ResolvedDep {
+            source: DepSource::Repo,
+            names: vec![name],
+        });
     }
     RoleState::Missing(String::new())
 }
@@ -846,8 +989,15 @@ pub fn plan(look: &Look, t: &Target, req: &Request, probes: &Probes) -> Prepared
     let name = pkg.name.get(&t.lang).to_string();
     let unmet = rxn::unmet_preconditions(pkg, probes.owner_of);
     if !unmet.is_empty() {
-        let reason = unmet.iter().map(|u| u.text(&t.lang)).collect::<Vec<_>>().join("\n");
-        return Prepared::Refused { reason, aur: Vec::new() };
+        let reason = unmet
+            .iter()
+            .map(|u| u.text(&t.lang))
+            .collect::<Vec<_>>()
+            .join("\n");
+        return Prepared::Refused {
+            reason,
+            aur: Vec::new(),
+        };
     }
     let pc = rxn::choose_all_with(pkg, &t.session, &req.values, &look_generator);
     if let Some(i) = pc.blocked_by {
@@ -877,40 +1027,60 @@ pub fn plan(look: &Look, t: &Target, req: &Request, probes: &Probes) -> Prepared
         let (consumer, path) = match choice {
             Choice::Off => continue,
             Choice::Refuse { reason } => {
-                skipped.push(Skipped { kind: item.kind.clone(), reason: refusal_text(&item.kind, t, reason, look.settings.as_ref()) });
+                skipped.push(Skipped {
+                    kind: item.kind.clone(),
+                    reason: refusal_text(&item.kind, t, reason, look.settings.as_ref()),
+                });
                 continue;
             }
             // Rexon builds it ([`look_generator`]); the path is the description it is
             // built from.
-            Choice::Generate { consumer, model, .. } => (consumer.clone(), model.clone()),
+            Choice::Generate {
+                consumer, model, ..
+            } => (consumer.clone(), model.clone()),
             Choice::Native { consumer, path }
             | Choice::Compatible { consumer, path, .. }
             | Choice::Substitute { consumer, path, .. } => (consumer.clone(), path.clone()),
         };
         let opt_in = OPT_IN_KINDS.contains(&item.kind.as_str()) && !req.enable.contains(&item.kind);
         if !item.required && (opt_in || req.disable.contains(&item.kind)) {
-            skipped.push(Skipped { kind: item.kind.clone(), reason: not_chosen_reason() });
+            skipped.push(Skipped {
+                kind: item.kind.clone(),
+                reason: not_chosen_reason(),
+            });
             continue;
         }
-        let src_role = source_id_of(&path).and_then(|sid| pkg.source(sid)).and_then(|s| s.package.clone());
+        let src_role = source_id_of(&path)
+            .and_then(|sid| pkg.source(sid))
+            .and_then(|s| s.package.clone());
         let mut block: Option<String> = None;
         let mut my_install = Vec::new();
         let mut my_ext: Vec<(String, String)> = Vec::new();
         let mut my_roles = Vec::new();
         for dep in pkg.deps_for_choice_with(&item.kind, &consumer, &req.values) {
-            let st = states.entry(dep.role.clone()).or_insert_with(|| role_state(dep, t.family, probes)).clone();
+            let st = states
+                .entry(dep.role.clone())
+                .or_insert_with(|| role_state(dep, t.family, probes))
+                .clone();
             let needed = dep.required || src_role.as_deref() == Some(dep.role.as_str());
             match st {
                 RoleState::Present => my_roles.push(dep.role.clone()),
                 RoleState::Install(r) => {
                     my_roles.push(dep.role.clone());
-                    my_install.push(DepInstall { role: dep.role.clone(), resolved: r });
+                    my_install.push(DepInstall {
+                        role: dep.role.clone(),
+                        resolved: r,
+                    });
                 }
                 RoleState::Extension(uuid) => {
                     my_roles.push(dep.role.clone());
                     my_ext.push((dep.role.clone(), uuid));
                 }
-                RoleState::Aur(r) if AUTO_AUR_ROLES.contains(&dep.role.as_str()) && t.aur_helper.is_some() && !t.wayland => {
+                RoleState::Aur(r)
+                    if AUTO_AUR_ROLES.contains(&dep.role.as_str())
+                        && t.aur_helper.is_some()
+                        && !t.wayland =>
+                {
                     my_roles.push(dep.role.clone());
                     if !aur_build.iter().any(|a| a.role == dep.role) {
                         aur_build.push(AurNeed {
@@ -953,11 +1123,17 @@ pub fn plan(look: &Look, t: &Target, req: &Request, probes: &Probes) -> Prepared
         if let Some(why) = block {
             if item.required {
                 return Prepared::Refused {
-                    reason: trf("“%1” was not applied: %2 — %3.", &[&name, &kind_label(&item.kind), &why]),
+                    reason: trf(
+                        "“%1” was not applied: %2 — %3.",
+                        &[&name, &kind_label(&item.kind), &why],
+                    ),
                     aur,
                 };
             }
-            skipped.push(Skipped { kind: item.kind.clone(), reason: why });
+            skipped.push(Skipped {
+                kind: item.kind.clone(),
+                reason: why,
+            });
             continue;
         }
         // The `qt6ct` consumer does not work without qt6ct itself — this is
@@ -965,11 +1141,18 @@ pub fn plan(look: &Look, t: &Target, req: &Request, probes: &Probes) -> Prepared
         // looks. If there is nothing to install it with, the Qt style takes the fallback path
         // (`QT_STYLE_OVERRIDE`), the Qt palette will not be set.
         if consumer == QT6CT_ROLE {
-            match states.entry(QT6CT_ROLE.into()).or_insert_with(|| qt6ct_state(t.family, probes)).clone() {
+            match states
+                .entry(QT6CT_ROLE.into())
+                .or_insert_with(|| qt6ct_state(t.family, probes))
+                .clone()
+            {
                 RoleState::Present => my_roles.push(QT6CT_ROLE.into()),
                 RoleState::Install(r) => {
                     my_roles.push(QT6CT_ROLE.into());
-                    my_install.push(DepInstall { role: QT6CT_ROLE.into(), resolved: r });
+                    my_install.push(DepInstall {
+                        role: QT6CT_ROLE.into(),
+                        resolved: r,
+                    });
                 }
                 _ => {}
             }
@@ -986,19 +1169,34 @@ pub fn plan(look: &Look, t: &Target, req: &Request, probes: &Probes) -> Prepared
                         e.kinds.push(item.kind.clone());
                     }
                 }
-                None => extensions.push(ExtNeed { role, uuid, kinds: vec![item.kind.clone()] }),
+                None => extensions.push(ExtNeed {
+                    role,
+                    uuid,
+                    kinds: vec![item.kind.clone()],
+                }),
             }
         }
         roles.extend(my_roles);
-        items.push(PlannedItem { index: i, kind: item.kind.clone(), consumer, path, choice: choice.clone() });
+        items.push(PlannedItem {
+            index: i,
+            kind: item.kind.clone(),
+            consumer,
+            path,
+            choice: choice.clone(),
+        });
     }
 
     let (covered, skipped) = split_covered(skipped, &items, t);
-    let limits: Vec<Skipped> = items.iter().flat_map(|it| item_limits(look, it, t, &roles)).collect();
+    let limits: Vec<Skipped> = items
+        .iter()
+        .flat_map(|it| item_limits(look, it, t, &roles))
+        .collect();
     let uses_settings = t.plasma() && look.settings.is_some();
     let mut fetch: Vec<FetchJob> = Vec::new();
     for path in needed_paths(look, &items, &roles, uses_settings) {
-        let Some(sid) = source_id_of(&path) else { continue };
+        let Some(sid) = source_id_of(&path) else {
+            continue;
+        };
         let Some(src) = pkg.source(sid) else { continue };
         if !src.is_fetched() || fetch.iter().any(|f| f.id == sid) {
             continue;
@@ -1012,7 +1210,10 @@ pub fn plan(look: &Look, t: &Target, req: &Request, probes: &Probes) -> Prepared
         fetch.push(FetchJob {
             id: sid.to_string(),
             url: src.url.clone().unwrap_or_default(),
-            dir: t.looks_cache().join("sources").join(format!("{sid}-{short}")),
+            dir: t
+                .looks_cache()
+                .join("sources")
+                .join(format!("{sid}-{short}")),
             pin,
         });
     }
@@ -1037,8 +1238,17 @@ pub fn plan(look: &Look, t: &Target, req: &Request, probes: &Probes) -> Prepared
 
 /// The `sources/…` paths applying needs: the elements' payload and the Plasma
 /// description files whose role will be on the system.
-fn needed_paths(look: &Look, items: &[PlannedItem], roles: &BTreeSet<String>, uses_settings: bool) -> Vec<String> {
-    let mut out: Vec<String> = items.iter().filter(|i| source_id_of(&i.path).is_some()).map(|i| i.path.clone()).collect();
+fn needed_paths(
+    look: &Look,
+    items: &[PlannedItem],
+    roles: &BTreeSet<String>,
+    uses_settings: bool,
+) -> Vec<String> {
+    let mut out: Vec<String> = items
+        .iter()
+        .filter(|i| source_id_of(&i.path).is_some())
+        .map(|i| i.path.clone())
+        .collect();
     if uses_settings {
         for f in settings_files(look, roles) {
             out.push(f.0);
@@ -1049,19 +1259,28 @@ fn needed_paths(look: &Look, items: &[PlannedItem], roles: &BTreeSet<String>, us
 
 /// Plasma description files (`files`): `(from, to)` with a role on the system.
 fn settings_files(look: &Look, roles: &BTreeSet<String>) -> Vec<(String, String)> {
-    let Some(s) = &look.settings else { return Vec::new() };
+    let Some(s) = &look.settings else {
+        return Vec::new();
+    };
     s.get("files")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter(|f| role_ok(f, roles))
-        .filter_map(|f| Some((f.get("from")?.as_str()?.to_string(), f.get("to")?.as_str()?.to_string())))
+        .filter_map(|f| {
+            Some((
+                f.get("from")?.as_str()?.to_string(),
+                f.get("to")?.as_str()?.to_string(),
+            ))
+        })
         .collect()
 }
 
 /// A description record's `needs_role` — the role will be on the system (or is not needed).
 fn role_ok(v: &Value, roles: &BTreeSet<String>) -> bool {
-    v.get("needs_role").and_then(Value::as_str).is_none_or(|r| roles.contains(r))
+    v.get("needs_role")
+        .and_then(Value::as_str)
+        .is_none_or(|r| roles.contains(r))
 }
 
 // ============================================================================
@@ -1091,7 +1310,12 @@ pub struct Machine<'a> {
     pub install_aur: &'a dyn Fn(&[String]) -> Result<(), String>,
     /// Install a GNOME Shell extension by uuid ([`LookPlan::extensions`];
     /// live — [`crate::gnome_ext_section::live_install_dependency`]).
-    pub install_extension: &'a dyn Fn(&str) -> Result<crate::gnome_ext_section::DepOutcome, crate::gnome_shell_ext::ShellExtError>,
+    pub install_extension: &'a dyn Fn(
+        &str,
+    ) -> Result<
+        crate::gnome_ext_section::DepOutcome,
+        crate::gnome_shell_ext::ShellExtError,
+    >,
 }
 
 /// The result of applying.
@@ -1134,7 +1358,8 @@ pub fn apply(look: &Look, plan: &LookPlan, t: &Target, m: &Machine) -> Result<Ap
             watch.extend(dep.forbid.iter().cloned());
         }
     }
-    let before: BTreeMap<String, Option<String>> = watch.iter().map(|n| (n.clone(), (m.owner_of)(n))).collect();
+    let before: BTreeMap<String, Option<String>> =
+        watch.iter().map(|n| (n.clone(), (m.owner_of)(n))).collect();
     let mut installed = Vec::new();
     if !plan.install.is_empty() {
         let mut names: Vec<String> = Vec::new();
@@ -1146,9 +1371,13 @@ pub fn apply(look: &Look, plan: &LookPlan, t: &Target, m: &Machine) -> Result<Ap
             }
         }
         if let Err(e) = (m.install_packages)(&names) {
-            return Err(fail(trf("the programs it needs were not installed (%1). %2", &[&names.join(", "), &e])));
+            return Err(fail(trf(
+                "the programs it needs were not installed (%1). %2",
+                &[&names.join(", "), &e],
+            )));
         }
-        let after: BTreeMap<String, Option<String>> = watch.iter().map(|n| (n.clone(), (m.owner_of)(n))).collect();
+        let after: BTreeMap<String, Option<String>> =
+            watch.iter().map(|n| (n.clone(), (m.owner_of)(n))).collect();
         let b = |n: &str| before.get(n).cloned().flatten();
         let a = |n: &str| after.get(n).cloned().flatten();
         let mut verdict = rxn::verify_package_change(&look.pkg, &b, &a);
@@ -1160,14 +1389,24 @@ pub fn apply(look: &Look, plan: &LookPlan, t: &Target, m: &Machine) -> Result<Ap
                 verdict = rxn::verify_dependency(dep, &d.resolved, &b, &a);
             }
         }
-        installed = watch.iter().filter(|n| b(n).is_none() && a(n).is_some()).cloned().collect();
+        installed = watch
+            .iter()
+            .filter(|n| b(n).is_none() && a(n).is_some())
+            .cloned()
+            .collect();
         if let Err(why) = verdict {
             let removed = if installed.is_empty() {
                 String::new()
             } else {
                 match (m.remove_packages)(&installed) {
-                    Ok(()) => trf("Rexon removed what it had installed: %1.", &[&installed.join(", ")]),
-                    Err(e) => trf("Rexon could not remove what it had installed (%1): %2", &[&installed.join(", "), &e]),
+                    Ok(()) => trf(
+                        "Rexon removed what it had installed: %1.",
+                        &[&installed.join(", ")],
+                    ),
+                    Err(e) => trf(
+                        "Rexon could not remove what it had installed (%1): %2",
+                        &[&installed.join(", "), &e],
+                    ),
                 }
             };
             return Err(fail(format!("{why} {removed}").trim().to_string()));
@@ -1178,7 +1417,11 @@ pub fn apply(look: &Look, plan: &LookPlan, t: &Target, m: &Machine) -> Result<Ap
     // applied, without what these packages give (the reason goes to the person).
     let mut early_notes: Vec<String> = Vec::new();
     if !plan.aur_build.is_empty() {
-        let names: Vec<String> = plan.aur_build.iter().flat_map(|a| a.packages.iter().cloned()).collect();
+        let names: Vec<String> = plan
+            .aur_build
+            .iter()
+            .flat_map(|a| a.packages.iter().cloned())
+            .collect();
         let before: Vec<bool> = names.iter().map(|n| (m.owner_of)(n).is_some()).collect();
         match (m.install_aur)(&names) {
             Ok(()) => {
@@ -1201,7 +1444,12 @@ pub fn apply(look: &Look, plan: &LookPlan, t: &Target, m: &Machine) -> Result<Ap
     // what will be missing without the extension.
     let mut ext_lines: Vec<String> = Vec::new();
     for e in &plan.extensions {
-        let without = e.kinds.iter().map(|k| kind_label(k)).collect::<Vec<_>>().join(", ");
+        let without = e
+            .kinds
+            .iter()
+            .map(|k| kind_label(k))
+            .collect::<Vec<_>>()
+            .join(", ");
         let r = (m.install_extension)(&e.uuid);
         if let Some(line) = crate::gnome_ext_section::dependency_note(&e.uuid, &without, &r) {
             ext_lines.push(line);
@@ -1230,7 +1478,10 @@ pub fn apply(look: &Look, plan: &LookPlan, t: &Target, m: &Machine) -> Result<Ap
                 continue;
             }
             if !Path::new(&dest).starts_with(&t.home) {
-                return Err(fail(trf("the look wants to write outside your home folder: %1", &[&dest])));
+                return Err(fail(trf(
+                    "the look wants to write outside your home folder: %1",
+                    &[&dest],
+                )));
             }
             put_unit(&src, &dest, &owner, &known, &mut file_steps, &mut notes);
         }
@@ -1269,7 +1520,10 @@ pub fn apply(look: &Look, plan: &LookPlan, t: &Target, m: &Machine) -> Result<Ap
                         }
                     }
                     if sp.must_ok && !r.apply.ok {
-                        let why = r.apply.reason.unwrap_or_else(|| trf("%1 did not apply", &[&sp.what]));
+                        let why = r
+                            .apply
+                            .reason
+                            .unwrap_or_else(|| trf("%1 did not apply", &[&sp.what]));
                         outcome = Err(crate::install_plan::Failure::Text(why));
                         break;
                     }
@@ -1282,12 +1536,24 @@ pub fn apply(look: &Look, plan: &LookPlan, t: &Target, m: &Machine) -> Result<Ap
         let mut why = crate::install_plan::failure_text(&f);
         if !installed.is_empty() {
             why.push(' ');
-            why.push_str(&trf("The programs Rexon installed for it stay: %1.", &[&installed.join(", ")]));
+            why.push_str(&trf(
+                "The programs Rexon installed for it stay: %1.",
+                &[&installed.join(", ")],
+            ));
         }
         return Err(fail(why));
     }
 
-    record(look, plan, t, undo, placed, &item_paths, &restore, &installed);
+    record(
+        look,
+        plan,
+        t,
+        undo,
+        placed,
+        &item_paths,
+        &restore,
+        &installed,
+    );
 
     // The look changed the theme and colors: terminals that take the theme colors get a
     // readable pair, under the same look record in the shared log.
@@ -1297,8 +1563,13 @@ pub fn apply(look: &Look, plan: &LookPlan, t: &Target, m: &Machine) -> Result<Ap
         config: t.config.clone(),
         data: t.data.clone(),
     };
-    let terminal_line =
-        crate::terminal_guard::guard(&term_env, m.ctx, &section_of(&plan.id), &plan.id, Some(journal_key(&plan.id)));
+    let terminal_line = crate::terminal_guard::guard(
+        &term_env,
+        m.ctx,
+        &section_of(&plan.id),
+        &plan.id,
+        Some(journal_key(&plan.id)),
+    );
 
     let after_apply = look
         .settings
@@ -1333,7 +1604,10 @@ pub fn apply(look: &Look, plan: &LookPlan, t: &Target, m: &Machine) -> Result<Ap
 
 /// The line "can be installed from the AUR yourself".
 pub fn aur_text(aur: &[AurNeed]) -> String {
-    let names: Vec<String> = aur.iter().flat_map(|a| a.packages.iter().cloned()).collect();
+    let names: Vec<String> = aur
+        .iter()
+        .flat_map(|a| a.packages.iter().cloned())
+        .collect();
     trf(
         "Rexon does not build AUR packages by itself. If you want the missing parts, install them yourself and apply the look again: %1",
         &[&names.join(" ")],
@@ -1342,7 +1616,11 @@ pub fn aur_text(aur: &[AurNeed]) -> String {
 
 /// The text `{en, ru, de}` in the language `lang` (missing — English).
 fn localized(v: &Value, lang: &str) -> String {
-    v.get(lang).or_else(|| v.get("en")).and_then(Value::as_str).unwrap_or_default().to_string()
+    v.get(lang)
+        .or_else(|| v.get("en"))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string()
 }
 
 /// Write the "what it was" snapshot and the look into the shared log.
@@ -1369,7 +1647,9 @@ fn record(
     let covered: Vec<&str> = values.iter().map(|v| v.key.as_str()).collect();
     let restore: Vec<&Vec<String>> = restore
         .iter()
-        .filter(|argv| crate::install_plan::value_key_of(argv).is_none_or(|k| !covered.contains(&k.as_str())))
+        .filter(|argv| {
+            crate::install_plan::value_key_of(argv).is_none_or(|k| !covered.contains(&k.as_str()))
+        })
         .collect();
     if !touched.is_empty() || !values.is_empty() {
         let applied = journal::Applied {
@@ -1380,12 +1660,23 @@ fn record(
             snapshot: text(&dir),
             files: touched
                 .iter()
-                .map(|t| journal::AppliedFile { path: text(&t.path), before: t.before.as_deref().map(text), dir: t.dir })
+                .map(|t| journal::AppliedFile {
+                    path: text(&t.path),
+                    before: t.before.as_deref().map(text),
+                    dir: t.dir,
+                })
                 .collect(),
         };
-        let values = values.into_iter().map(journal::AppliedValue::from).collect();
+        let values = values
+            .into_iter()
+            .map(journal::AppliedValue::from)
+            .collect();
         if let Err(e) = journal::record_applied_values_at(&rexon, applied, values) {
-            crate::log_warn!("install", "образ {}: «что было» не записано в журнал — {e}", plan.id);
+            crate::log_warn!(
+                "install",
+                "образ {}: «что было» не записано в журнал — {e}",
+                plan.id
+            );
         }
     }
     let elements = plan
@@ -1405,7 +1696,10 @@ fn record(
     let mut card = Map::new();
     card.insert("look".into(), json!(plan.id));
     card.insert("version".into(), json!(look.pkg.version));
-    card.insert("values".into(), Value::Object(plan.values.clone().into_iter().collect()));
+    card.insert(
+        "values".into(),
+        Value::Object(plan.values.clone().into_iter().collect()),
+    );
     card.insert("restore".into(), json!(restore));
     card.insert("packages".into(), json!(installed));
     let entry = journal::Entry {
@@ -1423,13 +1717,21 @@ fn record(
         card: Some(card),
     };
     if let Err(e) = journal::record_look_at(&rexon, entry) {
-        crate::log_warn!("install", "образ {}: не записан в общий журнал — {e}", plan.id);
+        crate::log_warn!(
+            "install",
+            "образ {}: не записан в общий журнал — {e}",
+            plan.id
+        );
     }
 }
 
 fn now_iso() -> String {
     match crate::qt_app::Timestamp::now_local() {
-        Some(now) => crate::qt_app::Timestamp { microsecond: 0, ..now }.isoformat(),
+        Some(now) => crate::qt_app::Timestamp {
+            microsecond: 0,
+            ..now
+        }
+        .isoformat(),
         None => {
             let secs = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1462,14 +1764,26 @@ fn prepare(look: &Look, plan: &LookPlan, t: &Target, m: &Machine) -> Result<Path
     let settings = look.settings.as_ref().filter(|_| plan.uses_settings);
     let descriptions: Vec<&Value> = settings.into_iter().chain(look.model.as_ref()).collect();
     let values = |key: &str| -> Vec<Value> {
-        descriptions.iter().filter_map(|d| d.get(key)).filter_map(Value::as_array).flatten().cloned().collect()
+        descriptions
+            .iter()
+            .filter_map(|d| d.get(key))
+            .filter_map(Value::as_array)
+            .flatten()
+            .cloned()
+            .collect()
     };
-    let list = |key: &str| -> Vec<String> { values(key).iter().filter_map(|v| v.as_str().map(str::to_string)).collect() };
+    let list = |key: &str| -> Vec<String> {
+        values(key)
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect()
+    };
     let copy_only = list("copy_only");
     let exclude = list("exclude");
 
     for path in needed_paths(look, &plan.items, &plan.roles, plan.uses_settings) {
-        let Some(job) = source_id_of(&path).and_then(|sid| plan.fetch.iter().find(|f| f.id == sid)) else {
+        let Some(job) = source_id_of(&path).and_then(|sid| plan.fetch.iter().find(|f| f.id == sid))
+        else {
             continue; // the source is a system package: nothing to copy
         };
         if !safe_rel(&path) {
@@ -1477,12 +1791,19 @@ fn prepare(look: &Look, plan: &LookPlan, t: &Target, m: &Machine) -> Result<Path
         }
         let under = |p: &str| p == path || p.starts_with(&format!("{path}/"));
         let only: Vec<&String> = copy_only.iter().filter(|c| under(c)).collect();
-        let picks: Vec<String> = if only.is_empty() { vec![path.clone()] } else { only.into_iter().cloned().collect() };
+        let picks: Vec<String> = if only.is_empty() {
+            vec![path.clone()]
+        } else {
+            only.into_iter().cloned().collect()
+        };
         for p in picks {
             let src = job.dir.join(rel_in_source(&p));
             let dest = root.join(&p);
             if std::fs::symlink_metadata(&src).is_err() {
-                return Err(trf("the downloaded source “%1” has no %2", &[&job.id, &rel_in_source(&p)]));
+                return Err(trf(
+                    "the downloaded source “%1” has no %2",
+                    &[&job.id, &rel_in_source(&p)],
+                ));
             }
             copy_any(&src, &dest).map_err(|e| trf("couldn't prepare %1: %2", &[&p, &e]))?;
         }
@@ -1534,7 +1855,9 @@ fn remove_any(p: &Path) {
 
 /// All files under `dir` (without links), in order.
 fn walk_files(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
     let mut entries: Vec<_> = rd.flatten().collect();
     entries.sort_by_key(|e| e.file_name());
     for e in entries {
@@ -1558,8 +1881,13 @@ fn strip_exec_bits(pkg: &Package, root: &Path) {
     let mut files = Vec::new();
     walk_files(root, &mut files);
     for f in files {
-        let rel = f.strip_prefix(root).map(|r| r.to_string_lossy().into_owned()).unwrap_or_default();
-        let Ok(md) = std::fs::metadata(&f) else { continue };
+        let rel = f
+            .strip_prefix(root)
+            .map(|r| r.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let Ok(md) = std::fs::metadata(&f) else {
+            continue;
+        };
         let mode = md.permissions().mode();
         if mode & 0o111 != 0 && !rxn::path_allows_exec(pkg, &rel) {
             let _ = std::fs::set_permissions(&f, std::fs::Permissions::from_mode(mode & !0o111));
@@ -1576,15 +1904,26 @@ fn check_prepared(pkg: &Package, root: &Path) -> String {
     walk_files(root, &mut files);
     let mut heads: Vec<(String, Vec<u8>, bool)> = Vec::new();
     for f in files {
-        let rel = f.strip_prefix(root).map(|r| r.to_string_lossy().into_owned()).unwrap_or_default();
+        let rel = f
+            .strip_prefix(root)
+            .map(|r| r.to_string_lossy().into_owned())
+            .unwrap_or_default();
         let mut head = vec![0u8; 8192];
-        let n = std::fs::File::open(&f).and_then(|mut h| h.read(&mut head)).unwrap_or(0);
+        let n = std::fs::File::open(&f)
+            .and_then(|mut h| h.read(&mut head))
+            .unwrap_or(0);
         head.truncate(n);
         let exec = std::fs::metadata(&f).is_ok_and(|m| m.permissions().mode() & 0o111 != 0);
         heads.push((rel, head, exec));
     }
-    let archive: Vec<rxn::ArchiveFile> =
-        heads.iter().map(|(p, h, x)| rxn::ArchiveFile { path: p, head: h, executable: *x }).collect();
+    let archive: Vec<rxn::ArchiveFile> = heads
+        .iter()
+        .map(|(p, h, x)| rxn::ArchiveFile {
+            path: p,
+            head: h,
+            executable: *x,
+        })
+        .collect();
     let errors = rxn::check_contents(pkg, &archive);
     if errors.is_empty() {
         String::new()
@@ -1595,7 +1934,9 @@ fn check_prepared(pkg: &Package, root: &Path) -> String {
 
 /// A declared `edits` edit of the description (a closed set, no code).
 fn run_edit(e: &Value, root: &Path, t: &Target, m: &Machine) -> Result<(), String> {
-    let Some(file) = e.get("file").and_then(Value::as_str) else { return Ok(()) };
+    let Some(file) = e.get("file").and_then(Value::as_str) else {
+        return Ok(());
+    };
     if !safe_rel(file) {
         return Err(trf("unsafe path in the look: %1", &[&file]));
     }
@@ -1646,7 +1987,9 @@ fn run_edit(e: &Value, root: &Path, t: &Target, m: &Machine) -> Result<(), Strin
         let key = s.get("key").and_then(Value::as_str).unwrap_or_default();
         let value = t.subst(s.get("value").and_then(Value::as_str).unwrap_or_default());
         if !header.is_empty() && !key.is_empty() {
-            edit_file(&path, |text| crate::defaults::set_ini_value(Some(text), &header, key, &value))?;
+            edit_file(&path, |text| {
+                crate::defaults::set_ini_value(Some(text), &header, key, &value)
+            })?;
         }
     }
     if let Some(f) = e.get("launchers_filter") {
@@ -1657,8 +2000,13 @@ fn run_edit(e: &Value, root: &Path, t: &Target, m: &Machine) -> Result<(), Strin
             .flatten()
             .filter_map(|v| v.as_str().map(str::to_string))
             .collect();
-        let only_installed = f.get("keep_only_installed").and_then(Value::as_bool).unwrap_or(false);
-        edit_file(&path, |text| filter_launchers(text, &drop, only_installed, m.desktop_installed))?;
+        let only_installed = f
+            .get("keep_only_installed")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        edit_file(&path, |text| {
+            filter_launchers(text, &drop, only_installed, m.desktop_installed)
+        })?;
     }
     Ok(())
 }
@@ -1693,13 +2041,21 @@ pub fn drop_applets(text: &str, ids: &[String]) -> String {
             var = None;
         }
         let hit = ids.iter().any(|id| {
-            line.contains(&format!("addWidget(\"{id}\"")) || line.contains(&format!("addWidget('{id}'"))
+            line.contains(&format!("addWidget(\"{id}\""))
+                || line.contains(&format!("addWidget('{id}'"))
         });
         if hit {
             // `var w = panel.addWidget(…)` / `w = …` — remember the variable.
             let lhs = trimmed.split('=').next().unwrap_or("").trim();
-            let name = lhs.trim_start_matches("var ").trim_start_matches("let ").trim_start_matches("const ").trim();
-            if trimmed.contains('=') && !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_') {
+            let name = lhs
+                .trim_start_matches("var ")
+                .trim_start_matches("let ")
+                .trim_start_matches("const ")
+                .trim();
+            if trimmed.contains('=')
+                && !name.is_empty()
+                && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+            {
                 var = Some(name.to_string());
             }
             continue;
@@ -1711,7 +2067,12 @@ pub fn drop_applets(text: &str, ids: &[String]) -> String {
 
 /// Filter the dock launchers in lines with `launchers`: remove `drop` and (with
 /// `only_installed`) launchers of programs that are missing. `preferred://…` stay.
-pub fn filter_launchers(text: &str, drop: &[String], only_installed: bool, installed: &dyn Fn(&str) -> bool) -> String {
+pub fn filter_launchers(
+    text: &str,
+    drop: &[String],
+    only_installed: bool,
+    installed: &dyn Fn(&str) -> bool,
+) -> String {
     let keep = |el: &str| -> bool {
         let el = el.trim();
         if el.is_empty() || el.starts_with("preferred://") {
@@ -1749,7 +2110,9 @@ fn filter_quoted(line: &str, keep: &dyn Fn(&str) -> bool) -> String {
         if c == '"' || c == '\'' {
             if let Some(end) = (i + 1..chars.len()).find(|&j| chars[j] == c) {
                 let inner: String = chars[i + 1..end].iter().collect();
-                let looks_like = inner.contains(".desktop") || inner.contains("://") || inner.contains("applications:");
+                let looks_like = inner.contains(".desktop")
+                    || inner.contains("://")
+                    || inner.contains("applications:");
                 if !looks_like {
                     out.extend(&chars[i..=end]);
                     i = end + 1;
@@ -1806,7 +2169,11 @@ const CONTAINERS: &[(&str, &str, &str)] = &[
 ];
 
 fn base_dir(t: &Target, which: &str, rel: &str) -> String {
-    let root = if which == "config" { &t.config } else { &t.data };
+    let root = if which == "config" {
+        &t.config
+    } else {
+        &t.data
+    };
     format!("{}/{rel}", root.trim_end_matches('/'))
 }
 
@@ -1816,7 +2183,9 @@ fn kind_dir(t: &Target, kind: &str, consumer: &str) -> Option<String> {
     let rel = match (kind, consumer) {
         ("palette", _) => ("data", "color-schemes"),
         ("window-decoration", "aurorae") => ("data", "aurorae/themes"),
-        ("window-decoration", _) | ("shell-theme", "gnome-shell" | "cinnamon") | ("gtk-theme", _) => ("data", "themes"),
+        ("window-decoration", _)
+        | ("shell-theme", "gnome-shell" | "cinnamon")
+        | ("gtk-theme", _) => ("data", "themes"),
         ("shell-theme", "plasma") => ("data", "plasma/desktoptheme"),
         ("icons" | "cursors", _) => ("data", "icons"),
         ("wallpaper", _) => ("data", "wallpapers"),
@@ -1836,7 +2205,9 @@ fn units_of(look: &Look, it: &PlannedItem, prepared: &Path, t: &Target) -> Vec<(
     if matches!(it.choice, Choice::Generate { .. }) {
         return Vec::new();
     }
-    let Some(sid) = source_id_of(&it.path) else { return Vec::new() };
+    let Some(sid) = source_id_of(&it.path) else {
+        return Vec::new();
+    };
     let src_fetched = look.pkg.source(sid).is_some_and(|s| s.is_fetched());
     if !src_fetched {
         return Vec::new();
@@ -1845,21 +2216,33 @@ fn units_of(look: &Look, it: &PlannedItem, prepared: &Path, t: &Target) -> Vec<(
     let rel = rel_in_source(&it.path);
     let children = |dir: &Path, base: &str| -> Vec<(PathBuf, String)> {
         let mut names: Vec<String> = std::fs::read_dir(dir)
-            .map(|rd| rd.flatten().filter_map(|e| e.file_name().to_str().map(str::to_string)).collect())
+            .map(|rd| {
+                rd.flatten()
+                    .filter_map(|e| e.file_name().to_str().map(str::to_string))
+                    .collect()
+            })
             .unwrap_or_default();
         names.sort();
-        names.into_iter().map(|n| (dir.join(&n), format!("{base}/{n}"))).collect()
+        names
+            .into_iter()
+            .map(|n| (dir.join(&n), format!("{base}/{n}")))
+            .collect()
     };
     if let Some(rest) = rel.strip_prefix("usr/share/") {
         // The shared icon set (`hicolor`, `locolor`) from a package is not put into the profile:
         // all programs share its directory, and the package's `index.theme`
         // would shadow the system one (defect of 09.11.2026, [`crate::icon_hygiene`]).
-        let shared = |prefix: &str, unit: &str| prefix == "icons" && crate::icon_hygiene::is_reserved_icon_set(unit);
+        let shared = |prefix: &str, unit: &str| {
+            prefix == "icons" && crate::icon_hygiene::is_reserved_icon_set(unit)
+        };
         for (prefix, which, to) in CONTAINERS {
             let base = base_dir(t, which, to);
             if rest == *prefix {
                 let mut units = children(&src, &base);
-                units.retain(|(p, _)| !p.file_name().is_some_and(|n| shared(prefix, &n.to_string_lossy())));
+                units.retain(|(p, _)| {
+                    !p.file_name()
+                        .is_some_and(|n| shared(prefix, &n.to_string_lossy()))
+                });
                 return units;
             }
             if let Some(tail) = rest.strip_prefix(&format!("{prefix}/")) {
@@ -1867,19 +2250,27 @@ fn units_of(look: &Look, it: &PlannedItem, prepared: &Path, t: &Target) -> Vec<(
                 if shared(prefix, unit) {
                     return Vec::new();
                 }
-                let unit_src = prepared.join(format!("{}/{sid}/usr/share/{prefix}/{unit}", rxn::SOURCES_DIR));
+                let unit_src = prepared.join(format!(
+                    "{}/{sid}/usr/share/{prefix}/{unit}",
+                    rxn::SOURCES_DIR
+                ));
                 return vec![(unit_src, format!("{base}/{unit}"))];
             }
         }
         return Vec::new();
     }
-    let Some(base) = kind_dir(t, &it.kind, &it.consumer) else { return Vec::new() };
+    let Some(base) = kind_dir(t, &it.kind, &it.consumer) else {
+        return Vec::new();
+    };
     // `sources/<id>` itself — the repository root is the theme, named by the source id
     // (the same name [`desktop_subplans`] enables it by).
     let name = if rel.is_empty() {
         sid.to_string()
     } else {
-        Path::new(rel).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+        Path::new(rel)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
     };
     if name.is_empty() {
         return Vec::new();
@@ -1905,7 +2296,8 @@ fn put_unit(
     if let Ok(md) = &present {
         let ours = known.contains(dest)
             || (md.is_dir()
-                && std::fs::read_to_string(Path::new(dest).join(OWNER_MARK)).is_ok_and(|t| t.trim() == owner));
+                && std::fs::read_to_string(Path::new(dest).join(OWNER_MARK))
+                    .is_ok_and(|t| t.trim() == owner));
         // A file inside our own directory (the Sweet-Darkrc frame on top of a copy) is
         // ours: the directory was placed by this run.
         let inside_ours = steps.iter().any(|s| match s {
@@ -1913,24 +2305,45 @@ fn put_unit(
             _ => false,
         });
         if !ours && !inside_ours {
-            let name = Path::new(dest).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            notes.push(trf("%1 is already there and is not Rexon's — it was left as it is.", &[&name]));
+            let name = Path::new(dest)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            notes.push(trf(
+                "%1 is already there and is not Rexon's — it was left as it is.",
+                &[&name],
+            ));
             return false;
         }
         if ours {
             steps.push(if md.is_dir() {
-                ExtStep::RemoveTree { path: dest.to_string(), safe: true, ignore_errors: true }
+                ExtStep::RemoveTree {
+                    path: dest.to_string(),
+                    safe: true,
+                    ignore_errors: true,
+                }
             } else {
-                ExtStep::RemoveFile { path: dest.to_string() }
+                ExtStep::RemoveFile {
+                    path: dest.to_string(),
+                }
             });
         }
     }
     let src_s = src.to_string_lossy().into_owned();
     if is_dir {
-        steps.push(ExtStep::CopyTree { src: src_s, dest: dest.to_string() });
-        steps.push(ExtStep::WriteFile { path: format!("{dest}/{OWNER_MARK}"), content: format!("{owner}\n") });
+        steps.push(ExtStep::CopyTree {
+            src: src_s,
+            dest: dest.to_string(),
+        });
+        steps.push(ExtStep::WriteFile {
+            path: format!("{dest}/{OWNER_MARK}"),
+            content: format!("{owner}\n"),
+        });
     } else {
-        steps.push(ExtStep::CopyFile { src: src_s, dest: dest.to_string() });
+        steps.push(ExtStep::CopyFile {
+            src: src_s,
+            dest: dest.to_string(),
+        });
     }
     true
 }
@@ -1947,7 +2360,10 @@ struct SubPlan {
 }
 
 fn cmd(argv: Vec<String>) -> Cmd {
-    Cmd { argv, timeout: None }
+    Cmd {
+        argv,
+        timeout: None,
+    }
 }
 
 fn sv(parts: &[&str]) -> Vec<String> {
@@ -1974,14 +2390,33 @@ fn plasma_guard(settings: &Value, t: &Target) -> Vec<String> {
             add(format!("{}/{rest}", t.config));
         }
     }
-    for extra in ["ksplashrc", "gtk-3.0/settings.ini", "gtk-4.0/settings.ini", "gtkrc", "gtkrc-2.0", "xsettingsd/xsettingsd.conf", "Kvantum/kvantum.kvconfig"] {
+    for extra in [
+        "ksplashrc",
+        "gtk-3.0/settings.ini",
+        "gtk-4.0/settings.ini",
+        "gtkrc",
+        "gtkrc-2.0",
+        "xsettingsd/xsettingsd.conf",
+        "Kvantum/kvantum.kvconfig",
+    ] {
         add(format!("{}/{extra}", t.config));
     }
     add(format!("{}/.gtkrc-2.0", t.home));
-    for v in settings.get("backup_extra").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+    for v in settings
+        .get("backup_extra")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
         add(t.subst(v));
     }
-    for k in settings.get("kconfig").and_then(Value::as_array).into_iter().flatten() {
+    for k in settings
+        .get("kconfig")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         if let Some(f) = k.get("file").and_then(Value::as_str) {
             add(format!("{}/{f}", t.config));
         }
@@ -1991,7 +2426,13 @@ fn plasma_guard(settings: &Value, t: &Target) -> Vec<String> {
 
 /// The value of an `apply` step: `${prop.<name>}` — the variant record by the property
 /// value, otherwise — the value itself.
-fn step_value<'v>(look: &'v Look, settings: &'v Value, key: &str, v: &'v Value, values: &PropValues) -> Option<&'v Value> {
+fn step_value<'v>(
+    look: &'v Look,
+    settings: &'v Value,
+    key: &str,
+    v: &'v Value,
+    values: &PropValues,
+) -> Option<&'v Value> {
     if let Some(s) = v.as_str() {
         if let Some(prop) = s.strip_prefix("${prop.").and_then(|r| r.strip_suffix('}')) {
             let chosen = look.pkg.prop_value(prop, values)?.as_str()?;
@@ -2013,35 +2454,67 @@ fn variant<'v>(look: &'v Look, settings: &'v Value, values: &PropValues) -> Opti
     None
 }
 
-fn plasma_subplans(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, restore: &mut Vec<Vec<String>>) -> Vec<SubPlan> {
-    let Some(settings) = &look.settings else { return Vec::new() };
+fn plasma_subplans(
+    look: &Look,
+    plan: &LookPlan,
+    t: &Target,
+    m: &Machine,
+    restore: &mut Vec<Vec<String>>,
+) -> Vec<SubPlan> {
+    let Some(settings) = &look.settings else {
+        return Vec::new();
+    };
     let has = |kind: &str| plan.items.iter().any(|i| i.kind == kind);
     // The variant asks for a role that will not exist — without the variant's cursor.
     let cursor_ok = variant(look, settings, &plan.values).is_none_or(|v| role_ok(v, &plan.roles));
-    let mut steps: Vec<ApplyStep> = vec![ApplyStep::Guard { paths: plasma_guard(settings, t) }];
+    let mut steps: Vec<ApplyStep> = vec![ApplyStep::Guard {
+        paths: plasma_guard(settings, t),
+    }];
     let mut started = false;
     let mut after: Vec<ApplyStep> = Vec::new();
-    for entry in settings.get("apply").and_then(Value::as_array).into_iter().flatten() {
-        let Some((key, raw)) = entry.as_object().and_then(|o| o.iter().next()) else { continue };
-        let Some(val) = step_value(look, settings, key, raw, &plan.values) else { continue };
+    for entry in settings
+        .get("apply")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let Some((key, raw)) = entry.as_object().and_then(|o| o.iter().next()) else {
+            continue;
+        };
+        let Some(val) = step_value(look, settings, key, raw, &plan.values) else {
+            continue;
+        };
         let name = val.as_str().unwrap_or_default().to_string();
         match key.as_str() {
             "lookandfeel" if has("global-look") && !name.is_empty() => {
                 let mut argv = sv(&["plasma-apply-lookandfeel", "-a", &name]);
-                if entry.get("reset_layout").and_then(Value::as_bool).unwrap_or(false) {
+                if entry
+                    .get("reset_layout")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false)
+                {
                     argv.push("--resetLayout".into());
                 }
                 steps.push(ApplyStep::Primary(cmd(argv)));
                 started = true;
             }
             "colorscheme" if has("palette") && !name.is_empty() => {
-                after.push(ApplyStep::BestEffort(cmd(sv(&["plasma-apply-colorscheme", &name]))))
+                after.push(ApplyStep::BestEffort(cmd(sv(&[
+                    "plasma-apply-colorscheme",
+                    &name,
+                ]))))
             }
             "desktoptheme" if has("shell-theme") && !name.is_empty() => {
-                after.push(ApplyStep::BestEffort(cmd(sv(&["plasma-apply-desktoptheme", &name]))))
+                after.push(ApplyStep::BestEffort(cmd(sv(&[
+                    "plasma-apply-desktoptheme",
+                    &name,
+                ]))))
             }
             "cursortheme" if has("cursors") && cursor_ok && !name.is_empty() => {
-                after.push(ApplyStep::BestEffort(cmd(sv(&["plasma-apply-cursortheme", &name]))))
+                after.push(ApplyStep::BestEffort(cmd(sv(&[
+                    "plasma-apply-cursortheme",
+                    &name,
+                ]))))
             }
             "kvantum" if has("qt-style") && !name.is_empty() => after.push(ApplyStep::IniSetIfOk {
                 path: format!("{}/Kvantum/kvantum.kvconfig", t.config),
@@ -2054,7 +2527,11 @@ fn plasma_subplans(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, restor
                 for ver in ["gtk-3.0", "gtk-4.0"] {
                     let path = format!("{}/{ver}/settings.ini", t.config);
                     let mut set = |key: &str, value: String| {
-                        after.push(ApplyStep::GtkIni { path: path.clone(), key: key.into(), value })
+                        after.push(ApplyStep::GtkIni {
+                            path: path.clone(),
+                            key: key.into(),
+                            value,
+                        })
                     };
                     let get = |k: &str| spec.get(k).and_then(Value::as_str).map(str::to_string);
                     if let Some(v) = get("theme") {
@@ -2078,13 +2555,19 @@ fn plasma_subplans(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, restor
                 }
             }
             "wallpaper" if has("wallpaper") => {
-                let plugin = val.get("plugin").and_then(Value::as_str).unwrap_or("org.kde.image");
+                let plugin = val
+                    .get("plugin")
+                    .and_then(Value::as_str)
+                    .unwrap_or("org.kde.image");
                 let key = val.get("key").and_then(Value::as_str).unwrap_or("Image");
                 let value = t.subst(val.get("value").and_then(Value::as_str).unwrap_or_default());
                 let plugin = if (m.kpackage_installed)("wallpapers", plugin) {
                     plugin.to_string()
                 } else {
-                    val.get("fallback_plugin").and_then(Value::as_str).unwrap_or("org.kde.image").to_string()
+                    val.get("fallback_plugin")
+                        .and_then(Value::as_str)
+                        .unwrap_or("org.kde.image")
+                        .to_string()
                 };
                 let script = format!(
                     "var all = desktops(); for (var i = 0; i < all.length; i++) {{ var d = all[i]; d.wallpaperPlugin = {p}; d.currentConfigGroup = [\"Wallpaper\", {p}, \"General\"]; d.writeConfig({k}, {v}); }}",
@@ -2093,7 +2576,9 @@ fn plasma_subplans(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, restor
                     v = Value::from(value.as_str()),
                 );
                 let (dest, obj, method) = crate::utils::PLASMA_EVALUATE_SCRIPT;
-                after.push(ApplyStep::IfOk(cmd(sv(&["qdbus", dest, obj, method, &script]))));
+                after.push(ApplyStep::IfOk(cmd(sv(&[
+                    "qdbus", dest, obj, method, &script,
+                ]))));
             }
             "kwin_reconfigure" => {}
             _ => {}
@@ -2104,7 +2589,12 @@ fn plasma_subplans(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, restor
     }
     steps.extend(after);
     if has("behaviour") {
-        for k in settings.get("kconfig").and_then(Value::as_array).into_iter().flatten() {
+        for k in settings
+            .get("kconfig")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
             if !role_ok(k, &plan.roles) {
                 continue;
             }
@@ -2116,7 +2606,13 @@ fn plasma_subplans(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, restor
                 continue;
             };
             let mut argv = sv(&["kwriteconfig6", "--file", &format!("{}/{file}", t.config)]);
-            for g in k.get("group").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+            for g in k
+                .get("group")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+            {
                 argv.push("--group".into());
                 argv.push(g.into());
             }
@@ -2126,9 +2622,17 @@ fn plasma_subplans(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, restor
             steps.push(ApplyStep::BestEffort(cmd(argv)));
         }
     }
-    steps.push(ApplyStep::IfOk(Cmd { argv: kwin_reconfigure_argv(), timeout: Some(10) }));
+    steps.push(ApplyStep::IfOk(Cmd {
+        argv: kwin_reconfigure_argv(),
+        timeout: Some(10),
+    }));
     restore.push(kwin_reconfigure_argv());
-    vec![SubPlan { what: plan.name.clone(), steps: steps.into_iter().map(Step::from).collect(), must_ok: true, fail_note: None }]
+    vec![SubPlan {
+        what: plan.name.clone(),
+        steps: steps.into_iter().map(Step::from).collect(),
+        must_ok: true,
+        fail_note: None,
+    }]
 }
 
 // ── Enabling: other desktops ────────────────────────────────────────────────
@@ -2138,9 +2642,12 @@ fn plan_commands(steps: &[Step]) -> Vec<Vec<String>> {
     steps
         .iter()
         .filter_map(|s| match s {
-            Step::Apply(ApplyStep::Primary(c) | ApplyStep::BestEffort(c) | ApplyStep::IfOk(c) | ApplyStep::IfNotOk(c)) => {
-                Some(c.argv.clone())
-            }
+            Step::Apply(
+                ApplyStep::Primary(c)
+                | ApplyStep::BestEffort(c)
+                | ApplyStep::IfOk(c)
+                | ApplyStep::IfNotOk(c),
+            ) => Some(c.argv.clone()),
             _ => None,
         })
         .collect()
@@ -2157,7 +2664,12 @@ fn read_value(ctx: &Ctx, de: &str, argv: &[String]) -> String {
 
 /// The desktop's native key: what to read and what to write the value with.
 fn native_key(de: &str, kind: &str, consumer: &str) -> Option<(Vec<String>, Vec<String>)> {
-    let gs = |schema: &str, key: &str| Some((sv(&["gsettings", "get", schema, key]), sv(&["gsettings", "set", schema, key])));
+    let gs = |schema: &str, key: &str| {
+        Some((
+            sv(&["gsettings", "get", schema, key]),
+            sv(&["gsettings", "set", schema, key]),
+        ))
+    };
     match (de, kind, consumer) {
         ("xfce", "window-decoration", _) => Some((
             sv(&["xfconf-query", "-c", "xfwm4", "-p", "/general/theme"]),
@@ -2165,10 +2677,19 @@ fn native_key(de: &str, kind: &str, consumer: &str) -> Option<(Vec<String>, Vec<
         )),
         ("xfce", "fonts", _) => Some((
             sv(&["xfconf-query", "-c", "xsettings", "-p", "/Gtk/FontName"]),
-            sv(&["xfconf-query", "-c", "xsettings", "-p", "/Gtk/FontName", "-s"]),
+            sv(&[
+                "xfconf-query",
+                "-c",
+                "xsettings",
+                "-p",
+                "/Gtk/FontName",
+                "-s",
+            ]),
         )),
         ("gnome", "window-decoration", _) => gs("org.gnome.desktop.wm.preferences", "theme"),
-        ("gnome", "shell-theme", "gnome-shell") => gs("org.gnome.shell.extensions.user-theme", "name"),
+        ("gnome", "shell-theme", "gnome-shell") => {
+            gs("org.gnome.shell.extensions.user-theme", "name")
+        }
         ("gnome", "fonts", _) => gs("org.gnome.desktop.interface", "font-name"),
         ("cinnamon", "window-decoration", _) => gs("org.cinnamon.desktop.wm.preferences", "theme"),
         ("cinnamon", "shell-theme", "cinnamon") => gs("org.cinnamon.theme", "name"),
@@ -2177,7 +2698,9 @@ fn native_key(de: &str, kind: &str, consumer: &str) -> Option<(Vec<String>, Vec<
         ("mate", "fonts", _) => gs("org.mate.interface", "font-name"),
         // There is no font key of its own: GTK programs read the GNOME key (on
         // Wayland — directly; the «Fonts» section does the same).
-        ("budgie" | "sway" | "hyprland" | "niri" | "river", "fonts", _) => gs("org.gnome.desktop.interface", "font-name"),
+        ("budgie" | "sway" | "hyprland" | "niri" | "river", "fonts", _) => {
+            gs("org.gnome.desktop.interface", "font-name")
+        }
         _ => None,
     }
 }
@@ -2186,7 +2709,10 @@ fn native_key(de: &str, kind: &str, consumer: &str) -> Option<(Vec<String>, Vec<
 /// data usable outside Plasma too.
 fn gtk_font(look: &Look) -> Option<String> {
     let s = look.settings.as_ref()?;
-    s.get("apply")?.as_array()?.iter().find_map(|e| e.get("gtk")?.get("font")?.as_str().map(str::to_string))
+    s.get("apply")?
+        .as_array()?
+        .iter()
+        .find_map(|e| e.get("gtk")?.get("font")?.as_str().map(str::to_string))
 }
 
 fn desktop_subplans(
@@ -2220,16 +2746,33 @@ fn desktop_subplans(
         .unwrap_or_default();
     let mut out = Vec::new();
     for it in &plan.items {
-        let name = Path::new(&it.path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let name = Path::new(&it.path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
         let generated = matches!(it.choice, Choice::Generate { .. });
         match (it.kind.as_str(), generated) {
             // A KDE scheme outside Plasma — as a Qt palette (qt6ct or LXQt); without qt6ct
             // there is nobody to read it.
             ("palette", false)
-                if it.consumer == "lxqt" || (it.consumer == QT6CT_ROLE && plan.roles.contains(QT6CT_ROLE)) =>
+                if it.consumer == "lxqt"
+                    || (it.consumer == QT6CT_ROLE && plan.roles.contains(QT6CT_ROLE)) =>
             {
-                if let Some(steps) = palette_steps(look, plan, t, prepared, it, &icon_theme, crate::themes::own_qt_desktop_installed(m.ctx.have)) {
-                    out.push(SubPlan { what: kind_label(&it.kind), steps, must_ok: false, fail_note: None });
+                if let Some(steps) = palette_steps(
+                    look,
+                    plan,
+                    t,
+                    prepared,
+                    it,
+                    &icon_theme,
+                    crate::themes::own_qt_desktop_installed(m.ctx.have),
+                ) {
+                    out.push(SubPlan {
+                        what: kind_label(&it.kind),
+                        steps,
+                        must_ok: false,
+                        fail_note: None,
+                    });
                 }
                 continue;
             }
@@ -2239,23 +2782,42 @@ fn desktop_subplans(
                     de_id: de,
                     home: &t.home,
                     xdg_config_home: &t.config,
-                    platform_theme: if qt6ct { crate::themes::QT_STYLE_TOOL } else { "" },
+                    platform_theme: if qt6ct {
+                        crate::themes::QT_STYLE_TOOL
+                    } else {
+                        ""
+                    },
                     icon_theme: icon_theme.clone(),
                     qt_desktop_installed: crate::themes::own_qt_desktop_installed(m.ctx.have),
                 };
                 let p = crate::themes::apply_kvantum_plan(&name, &env);
                 if !p.steps.is_empty() {
                     // `kvantummanager` itself writes the theme choice — its file is under the rollback.
-                    let guard = ApplyStep::Guard { paths: vec![format!("{}/Kvantum/kvantum.kvconfig", t.config)] };
-                    let steps = std::iter::once(guard).chain(p.steps).map(Step::from).collect();
-                    out.push(SubPlan { what: kind_label(&it.kind), steps, must_ok: false, fail_note: None });
+                    let guard = ApplyStep::Guard {
+                        paths: vec![format!("{}/Kvantum/kvantum.kvconfig", t.config)],
+                    };
+                    let steps = std::iter::once(guard)
+                        .chain(p.steps)
+                        .map(Step::from)
+                        .collect();
+                    out.push(SubPlan {
+                        what: kind_label(&it.kind),
+                        steps,
+                        must_ok: false,
+                        fail_note: None,
+                    });
                 }
                 continue;
             }
             ("panel-layout", true) => {
                 let steps = panel_steps(look, plan, t, m, it, restore);
                 if !steps.is_empty() {
-                    out.push(SubPlan { what: kind_label(&it.kind), steps, must_ok: false, fail_note: None });
+                    out.push(SubPlan {
+                        what: kind_label(&it.kind),
+                        steps,
+                        must_ok: false,
+                        fail_note: None,
+                    });
                 }
                 continue;
             }
@@ -2265,13 +2827,22 @@ fn desktop_subplans(
                     .map(|argv| Step::from(ApplyStep::BestEffort(cmd(argv))))
                     .collect();
                 if !steps.is_empty() {
-                    out.push(SubPlan { what: kind_label(&it.kind), steps, must_ok: false, fail_note: None });
+                    out.push(SubPlan {
+                        what: kind_label(&it.kind),
+                        steps,
+                        must_ok: false,
+                        fail_note: None,
+                    });
                 }
-                if compiz_replaces(&it.consumer) && plan.roles.contains(COMPIZ_ROLE) && (m.owner_of)(COMPIZ_ROLE).is_some() {
+                if compiz_replaces(&it.consumer)
+                    && plan.roles.contains(COMPIZ_ROLE)
+                    && (m.owner_of)(COMPIZ_ROLE).is_some()
+                {
                     match compiz_blocker(ctx) {
-                        Some(why) => {
-                            notes.push(trf("Compiz was not switched on: %1. %2 stays.", &[&why, &wm_name(&it.consumer)]))
-                        }
+                        Some(why) => notes.push(trf(
+                            "Compiz was not switched on: %1. %2 stays.",
+                            &[&why, &wm_name(&it.consumer)],
+                        )),
                         None => {
                             let (sp, back) = compiz_subplan(look, plan, t, &it.consumer);
                             restore.push(back);
@@ -2297,7 +2868,12 @@ fn desktop_subplans(
                 // `kdeglobals`, `plasma-apply-cursortheme` → `kcminputrc`): their
                 // "what it was" goes under the look's rollback, as in the Plasma path.
                 if t.plasma() {
-                    let guard = ApplyStep::Guard { paths: vec![format!("{}/kdeglobals", t.config), format!("{}/kcminputrc", t.config)] };
+                    let guard = ApplyStep::Guard {
+                        paths: vec![
+                            format!("{}/kdeglobals", t.config),
+                            format!("{}/kcminputrc", t.config),
+                        ],
+                    };
                     steps.insert(0, Step::from(guard));
                 }
                 if let Some(read) = crate::themes::native_role_read_cmd(de, role) {
@@ -2305,12 +2881,19 @@ fn desktop_subplans(
                     if !old.is_empty() && old != name {
                         let mut f_old = f.clone();
                         f_old.gtk_dark = crate::themes::gtk_theme_is_dark(&old, None);
-                        if let PressPlan::Steps { steps: back, .. } = press_plan_with(&action, &old, &f_old) {
+                        if let PressPlan::Steps { steps: back, .. } =
+                            press_plan_with(&action, &old, &f_old)
+                        {
                             restore.extend(plan_commands(&back));
                         }
                     }
                 }
-                out.push(SubPlan { what: kind_label(&it.kind), steps, must_ok: true, fail_note: None });
+                out.push(SubPlan {
+                    what: kind_label(&it.kind),
+                    steps,
+                    must_ok: true,
+                    fail_note: None,
+                });
             }
             continue;
         }
@@ -2327,7 +2910,9 @@ fn desktop_subplans(
             _ => None,
         };
         let Some(value) = value else { continue };
-        let Some((read, write)) = native_key(de, &it.kind, &it.consumer) else { continue };
+        let Some((read, write)) = native_key(de, &it.kind, &it.consumer) else {
+            continue;
+        };
         let old = read_value(ctx, de, &read);
         if !old.is_empty() && old != value {
             let mut back = write.clone();
@@ -2350,7 +2935,15 @@ fn desktop_subplans(
 /// «Color schemes» section's (`shell_palette::plan_scheme_layer`: `kdeglobals` for
 /// KDE programs, the qt6ct palette or `lxqt.conf`, the session variable), but
 /// as records of this run — their "what it was" is captured by the look's shared rollback.
-fn palette_steps(look: &Look, plan: &LookPlan, t: &Target, prepared: &Path, it: &PlannedItem, icon_theme: &str, qt_desktop_installed: bool) -> Option<Vec<Step>> {
+fn palette_steps(
+    look: &Look,
+    plan: &LookPlan,
+    t: &Target,
+    prepared: &Path,
+    it: &PlannedItem,
+    icon_theme: &str,
+    qt_desktop_installed: bool,
+) -> Option<Vec<Step>> {
     use crate::shell_palette as sp;
     // The payload is a scheme file or a schemes directory (SteamOS: Vapor and VGUI); from
     // a directory — the scheme the look enables in Plasma (the description's
@@ -2365,7 +2958,9 @@ fn palette_steps(look: &Look, plan: &LookPlan, t: &Target, prepared: &Path, it: 
             .flatten()
             .find_map(|e| {
                 let raw = e.get("colorscheme")?;
-                step_value(look, settings, "colorscheme", raw, &plan.values)?.as_str().map(str::to_string)
+                step_value(look, settings, "colorscheme", raw, &plan.values)?
+                    .as_str()
+                    .map(str::to_string)
             })?;
         src.join(format!("{name}.colors"))
     } else {
@@ -2381,14 +2976,33 @@ fn palette_steps(look: &Look, plan: &LookPlan, t: &Target, prepared: &Path, it: 
         xdg_cache_home: t.cache.clone(),
         ..sp::PaletteHome::default()
     };
-    let ctx = sp::SchemeCtx { de_id: t.de.clone(), home, data_dirs: Vec::new(), session_platform_theme: String::new(), qt_desktop_installed };
+    let ctx = sp::SchemeCtx {
+        de_id: t.de.clone(),
+        home,
+        data_dirs: Vec::new(),
+        session_platform_theme: String::new(),
+        qt_desktop_installed,
+    };
     let lxqt = it.consumer == "lxqt";
     let facts = sp::LayerFacts {
-        qt_tools: if lxqt { Vec::new() } else { vec![crate::themes::QT_STYLE_TOOL.to_string()] },
+        qt_tools: if lxqt {
+            Vec::new()
+        } else {
+            vec![crate::themes::QT_STYLE_TOOL.to_string()]
+        },
         icon_theme: icon_theme.to_string(),
     };
     let read = |p: &Path| std::fs::read_to_string(p).ok();
-    let layer = sp::plan_scheme_layer(&ctx, lxqt, &id, &text, &sp::scheme_hash(&bytes), &facts, &read, &|_| false);
+    let layer = sp::plan_scheme_layer(
+        &ctx,
+        lxqt,
+        &id,
+        &text,
+        &sp::scheme_hash(&bytes),
+        &facts,
+        &read,
+        &|_| false,
+    );
     let mut steps = Vec::new();
     for w in layer.writes {
         let path = w.path.to_string_lossy().into_owned();
@@ -2396,11 +3010,22 @@ fn palette_steps(look: &Look, plan: &LookPlan, t: &Target, prepared: &Path, it: 
             // The variables file — as a desktop step: after it Rexon mirrors
             // the variables into sessions that do not read `environment.d`
             // (`.xprofile` of MATE/XFCE/Cinnamon on X11, Hyprland, labwc).
-            let dir = w.path.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+            let dir = w
+                .path
+                .parent()
+                .map(|d| d.to_string_lossy().into_owned())
+                .unwrap_or_default();
             steps.push(Step::from(ApplyStep::ForceOk));
-            steps.push(Step::from(ApplyStep::WriteIfOk { dir, path, content: w.text }));
+            steps.push(Step::from(ApplyStep::WriteIfOk {
+                dir,
+                path,
+                content: w.text,
+            }));
         } else {
-            steps.push(Step::from(ExtStep::WriteFile { path, content: w.text }));
+            steps.push(Step::from(ExtStep::WriteFile {
+                path,
+                content: w.text,
+            }));
         }
     }
     Some(steps)
@@ -2426,10 +3051,37 @@ fn launcher_candidates(role: &str, de: &str) -> Vec<&'static str> {
         _ => &[],
     };
     let common: &[&str] = match role {
-        "terminal" => &["org.gnome.Terminal", "org.gnome.Console", "org.kde.konsole", "kitty", "Alacritty", "xterm"],
-        "browser" => &["firefox", "chromium", "google-chrome", "brave-browser", "librewolf", "vivaldi-stable", "org.mozilla.firefox"],
-        "file-manager" => &["org.gnome.Nautilus", "nemo", "thunar", "caja-browser", "pcmanfm-qt", "org.kde.dolphin"],
-        "system-monitor" => &["gnome-system-monitor", "org.gnome.SystemMonitor", "mate-system-monitor", "xfce4-taskmanager"],
+        "terminal" => &[
+            "org.gnome.Terminal",
+            "org.gnome.Console",
+            "org.kde.konsole",
+            "kitty",
+            "Alacritty",
+            "xterm",
+        ],
+        "browser" => &[
+            "firefox",
+            "chromium",
+            "google-chrome",
+            "brave-browser",
+            "librewolf",
+            "vivaldi-stable",
+            "org.mozilla.firefox",
+        ],
+        "file-manager" => &[
+            "org.gnome.Nautilus",
+            "nemo",
+            "thunar",
+            "caja-browser",
+            "pcmanfm-qt",
+            "org.kde.dolphin",
+        ],
+        "system-monitor" => &[
+            "gnome-system-monitor",
+            "org.gnome.SystemMonitor",
+            "mate-system-monitor",
+            "xfce4-taskmanager",
+        ],
         "settings" => &[],
         _ => &[],
     };
@@ -2445,13 +3097,25 @@ fn launcher_candidates(role: &str, de: &str) -> Vec<&'static str> {
 /// The MATE panel snapshot file before applying the look (the Rexon directory: it does not get
 /// into the person's profile; restoring deletes it).
 fn mate_panel_dump(t: &Target, id: &str) -> String {
-    t.rexon_dir().join("looks").join(id).join("mate-panel.dconf").to_string_lossy().into_owned()
+    t.rexon_dir()
+        .join("looks")
+        .join(id)
+        .join("mate-panel.dconf")
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// The panel layout from the look description: mate-panel — with its own layout
 /// file, Cinnamon — with the `org.cinnamon` keys (their "what it was" is captured by
 /// the shared value rollback).
-fn panel_steps(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, it: &PlannedItem, restore: &mut Vec<Vec<String>>) -> Vec<Step> {
+fn panel_steps(
+    look: &Look,
+    plan: &LookPlan,
+    t: &Target,
+    m: &Machine,
+    it: &PlannedItem,
+    restore: &mut Vec<Vec<String>>,
+) -> Vec<Step> {
     let panels = model_panels(look);
     let roles_of = |p: &Value| -> Vec<(String, String, Vec<String>)> {
         p.get("items")
@@ -2459,24 +3123,60 @@ fn panel_steps(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, it: &Plann
             .into_iter()
             .flatten()
             .map(|i| {
-                let s = |k: &str| i.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
-                let apps = i.get("apps").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
-                (s("role"), if s("align").is_empty() { "start".into() } else { s("align") }, apps)
+                let s = |k: &str| {
+                    i.get(k)
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_string()
+                };
+                let apps = i
+                    .get("apps")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect();
+                (
+                    s("role"),
+                    if s("align").is_empty() {
+                        "start".into()
+                    } else {
+                        s("align")
+                    },
+                    apps,
+                )
             })
             .collect()
     };
     // The menu item of the description: which menu it prefers and its caption.
     let menu_item = panels
         .iter()
-        .flat_map(|p| p.get("items").and_then(Value::as_array).into_iter().flatten())
+        .flat_map(|p| {
+            p.get("items")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+        })
         .find(|i| i.get("role").and_then(Value::as_str) == Some("menu"));
     let has_role = |role: &str| {
-        panels.iter().flat_map(|p| p.get("items").and_then(Value::as_array).into_iter().flatten()).any(|i| i.get("role").and_then(Value::as_str) == Some(role))
+        panels
+            .iter()
+            .flat_map(|p| {
+                p.get("items")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+            })
+            .any(|i| i.get("role").and_then(Value::as_str) == Some(role))
     };
     let launchers = |apps: &[String]| -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         for app in apps {
-            if let Some(p) = launcher_candidates(app, &t.de).into_iter().find_map(|c| (m.desktop_path)(&format!("{c}.desktop"))) {
+            if let Some(p) = launcher_candidates(app, &t.de)
+                .into_iter()
+                .find_map(|c| (m.desktop_path)(&format!("{c}.desktop")))
+            {
                 if !out.contains(&p) {
                     out.push(p);
                 }
@@ -2489,7 +3189,10 @@ fn panel_steps(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, it: &Plann
             use crate::mate_panel::{OwnObject, OwnPanel};
             // The MATE Menu applet only when its package is (or is being) installed:
             // a missing applet would greet the person with "failed to load".
-            let mate_menu = menu_item.and_then(|i| i.get("prefer")).and_then(Value::as_str) == Some(MATE_MENU_ROLE)
+            let mate_menu = menu_item
+                .and_then(|i| i.get("prefer"))
+                .and_then(Value::as_str)
+                == Some(MATE_MENU_ROLE)
                 && plan.roles.contains(MATE_MENU_ROLE);
             let mut own: Vec<OwnPanel> = Vec::new();
             for p in &panels {
@@ -2511,7 +3214,10 @@ fn panel_steps(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, it: &Plann
                         "windows" => vec![OwnObject::WindowList],
                         "clock" => vec![OwnObject::Clock],
                         "tray" => vec![OwnObject::NotificationArea],
-                        "launchers" => launchers(&apps).into_iter().map(OwnObject::Launcher).collect(),
+                        "launchers" => launchers(&apps)
+                            .into_iter()
+                            .map(OwnObject::Launcher)
+                            .collect(),
                         _ => Vec::new(),
                     };
                     // mate-panel has no center: the clock goes to the right edge.
@@ -2531,18 +3237,32 @@ fn panel_steps(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, it: &Plann
             if own.is_empty() {
                 return Vec::new();
             }
-            let layout = format!("{}/mate-panel/layouts/rexon-{}.layout", t.data.trim_end_matches('/'), plan.id);
+            let layout = format!(
+                "{}/mate-panel/layouts/rexon-{}.layout",
+                t.data.trim_end_matches('/'),
+                plan.id
+            );
             let dump = mate_panel_dump(t, &plan.id);
             restore.push(crate::mate_panel::own_restore_argv(&dump));
             let mut steps = vec![
-                Step::from(ExtStep::WriteFile { path: layout.clone(), content: crate::mate_panel::own_layout_text(&own) }),
-                Step::from(ApplyStep::BestEffort(cmd(crate::mate_panel::own_apply_argv(&layout, &dump)))),
+                Step::from(ExtStep::WriteFile {
+                    path: layout.clone(),
+                    content: crate::mate_panel::own_layout_text(&own),
+                }),
+                Step::from(ApplyStep::BestEffort(cmd(
+                    crate::mate_panel::own_apply_argv(&layout, &dump),
+                ))),
             ];
             // The caption of the menu button ("Start" in the person's language); the
             // previous value comes back with the shared value rollback.
-            let label = menu_item.and_then(|i| i.get("label")).map(|l| localized(l, &t.lang)).unwrap_or_default();
+            let label = menu_item
+                .and_then(|i| i.get("label"))
+                .map(|l| localized(l, &t.lang))
+                .unwrap_or_default();
             if mate_menu && !label.is_empty() {
-                steps.push(Step::from(ApplyStep::BestEffort(cmd(crate::mate_panel::mate_menu_label_argv(&label)))));
+                steps.push(Step::from(ApplyStep::BestEffort(cmd(
+                    crate::mate_panel::mate_menu_label_argv(&label),
+                ))));
             }
             steps
         }
@@ -2556,7 +3276,10 @@ fn panel_steps(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, it: &Plann
                 let n = n + 1;
                 let edge = p.get("edge").and_then(Value::as_str).unwrap_or("bottom");
                 panel_list.push(format!("'{n}:0:{edge}'"));
-                heights.push(format!("'{n}:{}'", p.get("size").and_then(Value::as_u64).unwrap_or(30)));
+                heights.push(format!(
+                    "'{n}:{}'",
+                    p.get("size").and_then(Value::as_u64).unwrap_or(30)
+                ));
                 let dodge = p.get("hide").and_then(Value::as_str) == Some("dodge-windows");
                 hide.push(format!("'{n}:{}'", if dodge { "intel" } else { "false" }));
                 let mut order: BTreeMap<&str, usize> = BTreeMap::new();
@@ -2571,12 +3294,23 @@ fn panel_steps(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, it: &Plann
                     let (zone, applets): (&str, &[&str]) = match role.as_str() {
                         "menu" => (zone, &["menu@cinnamon.org"]),
                         "clock" => (zone, &["calendar@cinnamon.org"]),
-                        "tray" => (zone, &["systray@cinnamon.org", "xapp-status@cinnamon.org", "notifications@cinnamon.org", "network@cinnamon.org", "sound@cinnamon.org"]),
+                        "tray" => (
+                            zone,
+                            &[
+                                "systray@cinnamon.org",
+                                "xapp-status@cinnamon.org",
+                                "notifications@cinnamon.org",
+                                "network@cinnamon.org",
+                                "sound@cinnamon.org",
+                            ],
+                        ),
                         "user" => (zone, &["user@cinnamon.org"]),
                         "show-desktop" => (zone, &["show-desktop@cinnamon.org"]),
                         // A look with a dock already lists windows in it (above); a
                         // classic taskbar gets the window list of its own.
-                        "windows" if !has_role("launchers") => (zone, &["grouped-window-list@cinnamon.org"]),
+                        "windows" if !has_role("launchers") => {
+                            (zone, &["grouped-window-list@cinnamon.org"])
+                        }
                         "launchers" => ("center", &["grouped-window-list@cinnamon.org"]),
                         _ => (zone, &[]),
                     };
@@ -2599,7 +3333,15 @@ fn panel_steps(look: &Look, plan: &LookPlan, t: &Target, m: &Machine, it: &Plann
                 ("enabled-applets", list(&enabled)),
             ]
             .into_iter()
-            .map(|(k, v)| Step::from(ApplyStep::BestEffort(cmd(sv(&["gsettings", "set", "org.cinnamon", k, &v])))))
+            .map(|(k, v)| {
+                Step::from(ApplyStep::BestEffort(cmd(sv(&[
+                    "gsettings",
+                    "set",
+                    "org.cinnamon",
+                    k,
+                    &v,
+                ]))))
+            })
             .collect()
         }
         _ => Vec::new(),
@@ -2736,7 +3478,11 @@ pub fn compiz_start_argv(wm: &str) -> Vec<String> {
 
 /// Bring back the previous window manager `wm` (the «Restore as it was» command).
 pub fn wm_back_argv(wm: &str) -> Vec<String> {
-    sv(&["sh", "-c", &format!("setsid -f {wm} --replace >/dev/null 2>&1 </dev/null")])
+    sv(&[
+        "sh",
+        "-c",
+        &format!("setsid -f {wm} --replace >/dev/null 2>&1 </dev/null"),
+    ])
 }
 
 /// Why Compiz must not be enabled here; `None` — it may. The probe is `glxinfo -B`
@@ -2747,9 +3493,14 @@ fn compiz_blocker(ctx: &Ctx) -> Option<String> {
     if glx.returncode == Some(0) {
         let out = crate::utils::decode_text(&glx.stdout).to_lowercase();
         if out.contains("direct rendering: no") {
-            return Some(tr("the graphics here work without 3D acceleration, and Compiz needs it"));
+            return Some(tr(
+                "the graphics here work without 3D acceleration, and Compiz needs it",
+            ));
         }
-        if ["llvmpipe", "softpipe", "swrast"].iter().any(|w| out.contains(w)) {
+        if ["llvmpipe", "softpipe", "swrast"]
+            .iter()
+            .any(|w| out.contains(w))
+        {
             return Some(tr("3D is drawn here by the processor (llvmpipe), and Compiz would be slow and unstable"));
         }
         return None;
@@ -2757,7 +3508,10 @@ fn compiz_blocker(ctx: &Ctx) -> Option<String> {
     let virt = (ctx.run)(&sv(&["systemd-detect-virt", "--vm"]), Some(5));
     if virt.returncode == Some(0) {
         let name = crate::utils::decode_text(&virt.stdout).trim().to_string();
-        return Some(trf("this is a virtual machine (%1), and Rexon could not check its 3D support", &[&name]));
+        return Some(trf(
+            "this is a virtual machine (%1), and Rexon could not check its 3D support",
+            &[&name],
+        ));
     }
     None
 }
@@ -2767,16 +3521,31 @@ fn compiz_subplan(look: &Look, plan: &LookPlan, t: &Target, wm: &str) -> (SubPla
     let config = t.config.trim_end_matches('/');
     let dir = format!("{config}/compiz-1/compizconfig");
     let mut steps = vec![
-        Step::from(ExtStep::WriteFile { path: format!("{dir}/config"), content: compiz_config_text() }),
-        Step::from(ExtStep::WriteFile { path: format!("{dir}/{COMPIZ_PROFILE}.ini"), content: compiz_profile_text() }),
+        Step::from(ExtStep::WriteFile {
+            path: format!("{dir}/config"),
+            content: compiz_config_text(),
+        }),
+        Step::from(ExtStep::WriteFile {
+            path: format!("{dir}/{COMPIZ_PROFILE}.ini"),
+            content: compiz_profile_text(),
+        }),
     ];
-    let start = Step::from(ApplyStep::Primary(Cmd { argv: compiz_start_argv(wm), timeout: Some(40) }));
+    let start = Step::from(ApplyStep::Primary(Cmd {
+        argv: compiz_start_argv(wm),
+        timeout: Some(40),
+    }));
     // The session — only after the guard: otherwise login would start something that already
     // failed to come up here.
     if wm == "xfwm4" {
         // Frames: outside MATE gtk-window-decorator reads the GNOME keys.
         let gs = |key: &str, value: &str| {
-            Step::from(ApplyStep::BestEffort(cmd(sv(&["gsettings", "set", "org.gnome.desktop.wm.preferences", key, value]))))
+            Step::from(ApplyStep::BestEffort(cmd(sv(&[
+                "gsettings",
+                "set",
+                "org.gnome.desktop.wm.preferences",
+                key,
+                value,
+            ]))))
         };
         let frames = plan
             .items
@@ -2787,7 +3556,10 @@ fn compiz_subplan(look: &Look, plan: &LookPlan, t: &Target, wm: &str) -> (SubPla
         if let Some(theme) = frames {
             steps.push(gs("theme", &theme));
         }
-        let buttons = model_behaviour(look).and_then(|b| b.get("window_buttons")).and_then(Value::as_str).unwrap_or_default();
+        let buttons = model_behaviour(look)
+            .and_then(|b| b.get("window_buttons"))
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         if !buttons.is_empty() {
             steps.push(gs("button-layout", buttons));
         }
@@ -2796,14 +3568,29 @@ fn compiz_subplan(look: &Look, plan: &LookPlan, t: &Target, wm: &str) -> (SubPla
         let staged = format!("{config}/compiz-1/{COMPIZ_SESSION_DESKTOP}.desktop");
         let autostart_dir = format!("{config}/autostart");
         let autostart = format!("{autostart_dir}/{COMPIZ_SESSION_DESKTOP}.desktop");
-        steps.push(Step::from(ExtStep::WriteFile { path: staged.clone(), content: compiz_session_desktop_text(wm) }));
-        steps.push(Step::from(ExtStep::MakeDirs { path: autostart_dir }));
-        steps.push(Step::from(ApplyStep::Guard { paths: vec![autostart.clone()] }));
+        steps.push(Step::from(ExtStep::WriteFile {
+            path: staged.clone(),
+            content: compiz_session_desktop_text(wm),
+        }));
+        steps.push(Step::from(ExtStep::MakeDirs {
+            path: autostart_dir,
+        }));
+        steps.push(Step::from(ApplyStep::Guard {
+            paths: vec![autostart.clone()],
+        }));
         steps.push(start);
-        steps.push(Step::from(ApplyStep::IfOk(cmd(sv(&["cp", &staged, &autostart])))));
+        steps.push(Step::from(ApplyStep::IfOk(cmd(sv(&[
+            "cp", &staged, &autostart,
+        ])))));
     } else {
-        let desktop = format!("{}/applications/{COMPIZ_SESSION_DESKTOP}.desktop", t.data.trim_end_matches('/'));
-        steps.push(Step::from(ExtStep::WriteFile { path: desktop, content: compiz_session_desktop_text(wm) }));
+        let desktop = format!(
+            "{}/applications/{COMPIZ_SESSION_DESKTOP}.desktop",
+            t.data.trim_end_matches('/')
+        );
+        steps.push(Step::from(ExtStep::WriteFile {
+            path: desktop,
+            content: compiz_session_desktop_text(wm),
+        }));
         steps.push(start);
         steps.push(Step::from(ApplyStep::IfOk(cmd(sv(&[
             "gsettings",
@@ -2848,13 +3635,37 @@ pub fn xfwm4_button_layout(gtk: &str) -> String {
 /// Behavior commands from the look description for the window manager `consumer`
 /// (what it can do; the rest — [`LookPlan::limits`]).
 fn behaviour_commands(look: &Look, consumer: &str) -> Vec<Vec<String>> {
-    let Some(b) = model_behaviour(look) else { return Vec::new() };
-    let buttons = b.get("window_buttons").and_then(Value::as_str).unwrap_or_default();
+    let Some(b) = model_behaviour(look) else {
+        return Vec::new();
+    };
+    let buttons = b
+        .get("window_buttons")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     let compositing = b.get("compositing").and_then(Value::as_bool) == Some(true);
     let borderless = b.get("borderless_maximized").and_then(Value::as_bool) == Some(true);
-    let effects: Vec<&str> = b.get("effects").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+    let effects: Vec<&str> = b
+        .get("effects")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
     let gs = |schema: &str, key: &str, value: &str| sv(&["gsettings", "set", schema, key, value]);
-    let xf = |prop: &str, ty: &str, value: &str| sv(&["xfconf-query", "-c", "xfwm4", "-p", prop, "-n", "-t", ty, "-s", value]);
+    let xf = |prop: &str, ty: &str, value: &str| {
+        sv(&[
+            "xfconf-query",
+            "-c",
+            "xfwm4",
+            "-p",
+            prop,
+            "-n",
+            "-t",
+            ty,
+            "-s",
+            value,
+        ])
+    };
     let mut out = Vec::new();
     match consumer {
         "marco" => {
@@ -2870,7 +3681,11 @@ fn behaviour_commands(look: &Look, consumer: &str) -> Vec<Vec<String>> {
                 out.push(xf("/general/use_compositing", "bool", "true"));
             }
             if !buttons.is_empty() {
-                out.push(xf("/general/button_layout", "string", &xfwm4_button_layout(buttons)));
+                out.push(xf(
+                    "/general/button_layout",
+                    "string",
+                    &xfwm4_button_layout(buttons),
+                ));
             }
             if borderless {
                 out.push(xf("/general/borderless_maximize", "bool", "true"));
@@ -2878,7 +3693,11 @@ fn behaviour_commands(look: &Look, consumer: &str) -> Vec<Vec<String>> {
         }
         "muffin" => {
             if !buttons.is_empty() {
-                out.push(gs("org.cinnamon.desktop.wm.preferences", "button-layout", buttons));
+                out.push(gs(
+                    "org.cinnamon.desktop.wm.preferences",
+                    "button-layout",
+                    buttons,
+                ));
             }
             if effects.contains(&"fade") {
                 out.push(gs("org.cinnamon", "desktop-effects", "true"));
@@ -2890,7 +3709,11 @@ fn behaviour_commands(look: &Look, consumer: &str) -> Vec<Vec<String>> {
         }
         "mutter" => {
             if !buttons.is_empty() {
-                out.push(gs("org.gnome.desktop.wm.preferences", "button-layout", buttons));
+                out.push(gs(
+                    "org.gnome.desktop.wm.preferences",
+                    "button-layout",
+                    buttons,
+                ));
             }
         }
         _ => {}
@@ -2947,7 +3770,8 @@ pub fn revert(id: &str, t: &Target, ctx: &Ctx) -> Result<Reverted, String> {
         out.reverted = true;
         let removal = journal::removal_plan(entry, &journal::probe_live);
         let steps: Vec<Step> = removal.steps.iter().cloned().map(Step::from).collect();
-        crate::install_plan::exec(&steps, &mut Vec::new(), &quiet).map_err(|f| crate::install_plan::failure_text(&f))?;
+        crate::install_plan::exec(&steps, &mut Vec::new(), &quiet)
+            .map_err(|f| crate::install_plan::failure_text(&f))?;
         journal::prune(&removal);
         out.kept = removal.kept.iter().map(|(p, _)| p.clone()).collect();
     }
@@ -2962,8 +3786,18 @@ pub fn revert(id: &str, t: &Target, ctx: &Ctx) -> Result<Reverted, String> {
         Err(e) => return Err(e.to_string()),
     }
     if let Some(card) = entry.as_ref().and_then(|e| e.card.as_ref()) {
-        for argv in card.get("restore").and_then(Value::as_array).into_iter().flatten() {
-            let argv: Vec<String> = argv.as_array().into_iter().flatten().filter_map(|a| a.as_str().map(str::to_string)).collect();
+        for argv in card
+            .get("restore")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let argv: Vec<String> = argv
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|a| a.as_str().map(str::to_string))
+                .collect();
             if !argv.is_empty() {
                 let _ = (ctx.run)(&argv, Some(10));
             }
@@ -2980,14 +3814,23 @@ pub fn revert(id: &str, t: &Target, ctx: &Ctx) -> Result<Reverted, String> {
         journal::forget_at(&rexon, &key).map_err(|e| e.to_string())?;
     }
     out.restart_shell = out.reverted && t.plasma();
-    let name = entry.as_ref().map(|e| e.name.clone()).unwrap_or_else(|| id.to_string());
+    let name = entry
+        .as_ref()
+        .map(|e| e.name.clone())
+        .unwrap_or_else(|| id.to_string());
     let mut lines = vec![if out.reverted {
         trf("“%1”: everything is back as it was.", &[&name])
     } else {
-        trf("“%1” was not applied — there is nothing to put back.", &[&name])
+        trf(
+            "“%1” was not applied — there is nothing to put back.",
+            &[&name],
+        )
     }];
     if !out.not_restored.is_empty() {
-        lines.push(trf("Could not put back: %1", &[&out.not_restored.join(", ")]));
+        lines.push(trf(
+            "Could not put back: %1",
+            &[&out.not_restored.join(", ")],
+        ));
     }
     if !out.packages.is_empty() {
         lines.push(trf(
@@ -3011,9 +3854,13 @@ thread_local! {
 /// the package name and its Provides → the package. File reading only.
 pub fn pacman_owners(db: &Path) -> BTreeMap<String, String> {
     let mut map = BTreeMap::new();
-    let Ok(rd) = std::fs::read_dir(db) else { return map };
+    let Ok(rd) = std::fs::read_dir(db) else {
+        return map;
+    };
     for e in rd.flatten() {
-        let Ok(text) = std::fs::read_to_string(e.path().join("desc")) else { continue };
+        let Ok(text) = std::fs::read_to_string(e.path().join("desc")) else {
+            continue;
+        };
         let mut section = "";
         let mut name = String::new();
         let mut provides = Vec::new();
@@ -3027,7 +3874,12 @@ pub fn pacman_owners(db: &Path) -> BTreeMap<String, String> {
             }
             match section {
                 "%NAME%" => name = line.to_string(),
-                "%PROVIDES%" => provides.push(line.split(['=', '<', '>']).next().unwrap_or(line).to_string()),
+                "%PROVIDES%" => provides.push(
+                    line.split(['=', '<', '>'])
+                        .next()
+                        .unwrap_or(line)
+                        .to_string(),
+                ),
                 _ => {}
             }
         }
@@ -3057,13 +3909,22 @@ pub fn owner_of_live(name: &str) -> Option<String> {
         });
     }
     let argv = match family {
-        PkgFamily::Fedora | PkgFamily::Suse => sv(&["rpm", "-q", "--whatprovides", name, "--qf", "%{NAME}\n"]),
+        PkgFamily::Fedora | PkgFamily::Suse => {
+            sv(&["rpm", "-q", "--whatprovides", name, "--qf", "%{NAME}\n"])
+        }
         PkgFamily::Debian => sv(&["dpkg-query", "-W", "-f", "${Package}\n", name]),
         _ => return None,
     };
     let r = crate::install_plan::run_live(&argv, Some(10));
     (r.returncode == Some(0))
-        .then(|| crate::utils::decode_text(&r.stdout).lines().next().unwrap_or("").trim().to_string())
+        .then(|| {
+            crate::utils::decode_text(&r.stdout)
+                .lines()
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_string()
+        })
         .filter(|s| !s.is_empty())
 }
 
@@ -3084,17 +3945,23 @@ pub fn in_repos_live(name: &str) -> bool {
 /// Whether a GNOME Shell extension is installed (a directory in the profile or in the system).
 pub fn extension_installed_live(uuid: &str) -> bool {
     let t = Target::live("");
-    [format!("{}/gnome-shell/extensions/{uuid}", t.data), format!("/usr/share/gnome-shell/extensions/{uuid}")]
-        .iter()
-        .any(|p| Path::new(p).is_dir())
+    [
+        format!("{}/gnome-shell/extensions/{uuid}", t.data),
+        format!("/usr/share/gnome-shell/extensions/{uuid}"),
+    ]
+    .iter()
+    .any(|p| Path::new(p).is_dir())
 }
 
 /// The Plasma package `id` in `plasma/<sub>` of the profile or the system.
 pub fn kpackage_installed_live(sub: &str, id: &str) -> bool {
     let t = Target::live("");
-    [format!("{}/plasma/{sub}/{id}", t.data), format!("/usr/share/plasma/{sub}/{id}")]
-        .iter()
-        .any(|p| Path::new(p).is_dir())
+    [
+        format!("{}/plasma/{sub}/{id}", t.data),
+        format!("/usr/share/plasma/{sub}/{id}"),
+    ]
+    .iter()
+    .any(|p| Path::new(p).is_dir())
 }
 
 /// A program launcher in the XDG directories.
@@ -3105,7 +3972,10 @@ pub fn desktop_installed_live(name: &str) -> bool {
 /// The full path of a program launcher in the XDG directories (our own first).
 pub fn desktop_path_live(name: &str) -> Option<String> {
     let t = Target::live("");
-    let dirs = std::env::var("XDG_DATA_DIRS").ok().filter(|v| !v.is_empty()).unwrap_or("/usr/local/share:/usr/share".into());
+    let dirs = std::env::var("XDG_DATA_DIRS")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .unwrap_or("/usr/local/share:/usr/share".into());
     std::iter::once(t.data.clone())
         .chain(dirs.split(':').map(str::to_string))
         .map(|d| Path::new(&d).join("applications").join(name))
@@ -3116,7 +3986,10 @@ pub fn desktop_path_live(name: &str) -> Option<String> {
 /// Install packages from the official repositories (the password window; the AUR is not
 /// built) — Rexon's shared path.
 pub fn install_packages_live(names: &[String]) -> Result<(), String> {
-    let r = crate::appearance_installer::live_install_repo_packages(names, crate::privilege::op::PkgSource::DistroLook);
+    let r = crate::appearance_installer::live_install_repo_packages(
+        names,
+        crate::privilege::op::PkgSource::DistroLook,
+    );
     forget_owner_cache_live();
     r
 }
@@ -3133,10 +4006,14 @@ pub fn install_aur_live(names: &[String]) -> Result<(), String> {
     if r.returncode == Some(0) {
         Ok(())
     } else {
-        let log = format!("{}\n{}", crate::utils::decode_text(&r.stdout), crate::utils::decode_text(&r.stderr));
-        Err(crate::aur_install::failure_cause(&log).map(|c| crate::aur_install::failure_text(&c)).unwrap_or_else(|| {
-            crate::aur_install::tail_lines(&log, 1).join(" ")
-        }))
+        let log = format!(
+            "{}\n{}",
+            crate::utils::decode_text(&r.stdout),
+            crate::utils::decode_text(&r.stderr)
+        );
+        Err(crate::aur_install::failure_cause(&log)
+            .map(|c| crate::aur_install::failure_text(&c))
+            .unwrap_or_else(|| crate::aur_install::tail_lines(&log, 1).join(" ")))
     }
 }
 
@@ -3144,11 +4021,18 @@ pub fn install_aur_live(names: &[String]) -> Result<(), String> {
 pub fn remove_packages_live(names: &[String]) -> Result<(), String> {
     use crate::system_plan as sp;
     let family = crate::system::DistroDetector::detect_live().family_live();
-    let full = remove_argv(family, names, sp::is_exec_file(sp::pkg_helper_path()) && Path::new(sp::PKG_POLICY_PATH).exists())?;
+    let full = remove_argv(
+        family,
+        names,
+        sp::is_exec_file(sp::pkg_helper_path()) && Path::new(sp::PKG_POLICY_PATH).exists(),
+    )?;
     // The window's privilege session (one password; root checks the vital ones and the current desktop);
     // without it — the old command. A helper refusal is not repeated with the old
     // command (Z5).
-    let op = crate::privilege::op::PrivOp::PkgRemove { family, packages: names.to_vec() };
+    let op = crate::privilege::op::PrivOp::PkgRemove {
+        family,
+        packages: names.to_vec(),
+    };
     if let Some(out) = crate::privilege::run::run_live(&op, &[], None, &mut |_| {}) {
         forget_owner_cache_live();
         return if out.returncode == Some(0) {
@@ -3157,7 +4041,12 @@ pub fn remove_packages_live(names: &[String]) -> Result<(), String> {
             // The helper sent the explanation as a progress line (the last one), other refusals — to stderr.
             let why = [out.stderr.as_str(), out.stdout.as_str()]
                 .iter()
-                .find_map(|t| t.lines().map(str::trim).rfind(|l| !l.is_empty()).map(str::to_string))
+                .find_map(|t| {
+                    t.lines()
+                        .map(str::trim)
+                        .rfind(|l| !l.is_empty())
+                        .map(str::to_string)
+                })
                 .unwrap_or_default();
             Err(why)
         };
@@ -3176,7 +4065,11 @@ pub fn remove_packages_live(names: &[String]) -> Result<(), String> {
 /// was a raw `pkexec pacman -Rns` here bypassing this check — only
 /// the user side held it. Without the helper (a run from the tree) the raw
 /// path remains, but vital names are rejected on it too.
-fn remove_argv(family: crate::system::PkgFamily, names: &[String], helper_ok: bool) -> Result<Vec<String>, String> {
+fn remove_argv(
+    family: crate::system::PkgFamily,
+    names: &[String],
+    helper_ok: bool,
+) -> Result<Vec<String>, String> {
     use crate::system_plan as sp;
     // The vital rule is one for all paths (`is_vital_package`: exact
     // names and families of kernels, drivers, firmware).
@@ -3220,7 +4113,9 @@ pub fn pling_download_link(detail_xml: &[u8], file: &str) -> Option<String> {
 /// GitLab the whole archive is not hashed, hence a clone, not an archive).
 pub fn fetch_live(job: &FetchJob) -> Result<(), String> {
     use sha2::{Digest, Sha256};
-    let tmp = job.dir.with_extension(format!("part-{}", std::process::id()));
+    let tmp = job
+        .dir
+        .with_extension(format!("part-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     let run = |argv: Vec<String>, secs: u64| crate::install_plan::run_live(&argv, Some(secs));
@@ -3231,21 +4126,36 @@ pub fn fetch_live(job: &FetchJob) -> Result<(), String> {
                 let mut net = crate::net::UreqNet::new();
                 let url = match pling_file_ref(&job.url) {
                     Some((id, file)) => {
-                        let detail = crate::net::NetIo::get(&mut net, &crate::ocs::item_url(&id), crate::ocs::USER_AGENT, 60)
-                            .map_err(|e| e.human())?;
-                        pling_download_link(&detail, &file).ok_or_else(|| trf("couldn't download %1", &[&job.url]))?
+                        let detail = crate::net::NetIo::get(
+                            &mut net,
+                            &crate::ocs::item_url(&id),
+                            crate::ocs::USER_AGENT,
+                            60,
+                        )
+                        .map_err(|e| e.human())?;
+                        pling_download_link(&detail, &file)
+                            .ok_or_else(|| trf("couldn't download %1", &[&job.url]))?
                     }
                     None => job.url.clone(),
                 };
                 let body = crate::net::NetIo::get(&mut net, &url, crate::ocs::USER_AGENT, 300)
                     .map_err(|e| e.human())?;
-                let got: String = Sha256::digest(&body).iter().map(|b| format!("{b:02x}")).collect();
+                let got: String = Sha256::digest(&body)
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect();
                 if !got.eq_ignore_ascii_case(want) {
-                    return Err(trf("the file from %1 does not match its pinned checksum — Rexon won't use it", &[&job.url]));
+                    return Err(trf(
+                        "the file from %1 does not match its pinned checksum — Rexon won't use it",
+                        &[&job.url],
+                    ));
                 }
                 let archive = tmp.join(".rexon-archive");
                 std::fs::write(&archive, &body).map_err(|e| e.to_string())?;
-                let r = run(sv(&["tar", "-xf", &archive.to_string_lossy(), "-C", &tmp_s]), 300);
+                let r = run(
+                    sv(&["tar", "-xf", &archive.to_string_lossy(), "-C", &tmp_s]),
+                    300,
+                );
                 let _ = std::fs::remove_file(&archive);
                 if r.returncode != Some(0) {
                     return Err(trf("couldn't unpack %1", &[&job.url]));
@@ -3260,18 +4170,25 @@ pub fn fetch_live(job: &FetchJob) -> Result<(), String> {
                 let ok = git(&["init", "-q"], 30)
                     && (git(&["fetch", "-q", "--depth", "1", &job.url, rev], 600)
                         || git(&["fetch", "-q", &job.url], 1200))
-                    && git(&["-c", "advice.detachedHead=false", "checkout", "-q", rev], 120);
+                    && git(
+                        &["-c", "advice.detachedHead=false", "checkout", "-q", rev],
+                        120,
+                    );
                 if !ok {
                     return Err(trf("couldn't download %1", &[&job.url]));
                 }
                 let head = run(sv(&["git", "-C", &tmp_s, "rev-parse", "HEAD"]), 30);
                 if crate::utils::decode_text(&head.stdout).trim() != rev {
-                    return Err(trf("the download of %1 is not the pinned version — Rexon won't use it", &[&job.url]));
+                    return Err(trf(
+                        "the download of %1 is not the pinned version — Rexon won't use it",
+                        &[&job.url],
+                    ));
                 }
                 let _ = std::fs::remove_dir_all(tmp.join(".git"));
             }
         }
-        std::fs::write(tmp.join(PIN_MARK), format!("{}\n", job.pin.text())).map_err(|e| e.to_string())?;
+        std::fs::write(tmp.join(PIN_MARK), format!("{}\n", job.pin.text()))
+            .map_err(|e| e.to_string())?;
         let _ = std::fs::remove_dir_all(&job.dir);
         if let Some(parent) = job.dir.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -3286,7 +4203,11 @@ pub fn fetch_live(job: &FetchJob) -> Result<(), String> {
 
 /// Live machine probes for [`plan`].
 pub fn probes_live() -> Probes<'static> {
-    Probes { owner_of: &owner_of_live, in_repos: &in_repos_live, extension_installed: &extension_installed_live }
+    Probes {
+        owner_of: &owner_of_live,
+        in_repos: &in_repos_live,
+        extension_installed: &extension_installed_live,
+    }
 }
 
 // ============================================================================
@@ -3322,7 +4243,10 @@ pub struct Offer {
 
 /// Whether the look has "at your wish" kinds.
 pub fn has_opt_in(look: &Look) -> bool {
-    look.pkg.items.iter().any(|i| OPT_IN_KINDS.contains(&i.kind.as_str()))
+    look.pkg
+        .items
+        .iter()
+        .any(|i| OPT_IN_KINDS.contains(&i.kind.as_str()))
 }
 
 /// The look's warning for the kind `kind` ("on a laptop with two graphics cards
@@ -3375,8 +4299,15 @@ impl Offer {
     /// The plans of the combination `values` (missing ones — defaults); not found —
     /// the default combination.
     pub fn variant(&self, values: &PropValues) -> &OfferVariant {
-        let want = |v: &OfferVariant| v.values.iter().all(|(k, x)| values.get(k).is_none_or(|y| y == x));
-        self.variants.iter().find(|v| want(v)).unwrap_or(&self.variants[0])
+        let want = |v: &OfferVariant| {
+            v.values
+                .iter()
+                .all(|(k, x)| values.get(k).is_none_or(|y| y == x))
+        };
+        self.variants
+            .iter()
+            .find(|v| want(v))
+            .unwrap_or(&self.variants[0])
     }
 }
 
@@ -3386,13 +4317,23 @@ pub fn offer(look: Look, t: &Target, probes: &Probes, applied: &dyn Fn(&str) -> 
     let variants = value_combinations(&look)
         .into_iter()
         .map(|values| {
-            let req = Request { values: values.clone(), ..Request::default() };
+            let req = Request {
+                values: values.clone(),
+                ..Request::default()
+            };
             let base = plan(&look, t, &req, probes);
             let opt_in = has_opt_in(&look).then(|| {
-                let req = Request { enable: OPT_IN_KINDS.iter().map(|s| s.to_string()).collect(), ..req.clone() };
+                let req = Request {
+                    enable: OPT_IN_KINDS.iter().map(|s| s.to_string()).collect(),
+                    ..req.clone()
+                };
                 plan(&look, t, &req, probes)
             });
-            OfferVariant { values, base, opt_in }
+            OfferVariant {
+                values,
+                base,
+                opt_in,
+            }
         })
         .collect();
     let replaces = builtin_ids()
@@ -3406,7 +4347,11 @@ pub fn offer(look: Look, t: &Target, probes: &Probes, applied: &dyn Fn(&str) -> 
             (id.to_string(), name)
         })
         .collect();
-    Offer { look, variants, replaces }
+    Offer {
+        look,
+        variants,
+        replaces,
+    }
 }
 
 /// The Rexon config directory of the live machine (the shared log is there).
@@ -3421,7 +4366,9 @@ pub fn offer_live(id: &str, de: &str) -> Result<Offer, String> {
     let look = builtin(id).ok_or_else(|| trf("Rexon doesn't know the look “%1”.", &[&id]))??;
     let t = Target::live(de);
     let rexon = t.rexon_dir();
-    Ok(offer(look, &t, &probes_live(), &|other| is_applied(other, &rexon)))
+    Ok(offer(look, &t, &probes_live(), &|other| {
+        is_applied(other, &rexon)
+    }))
 }
 
 /// [`apply`] on the live machine of the desktop `de`: first restore the looks
@@ -3439,7 +4386,8 @@ pub fn apply_live(
     for (id, name) in replaces {
         report("", &trf("Putting “%1” back as it was…", &[name]));
         let ctx = Ctx::live(false, steamos, None, t.wayland);
-        let r = revert(id, &t, &ctx).map_err(|e| trf("“%1” was not applied: %2", &[&plan.name, &e]))?;
+        let r =
+            revert(id, &t, &ctx).map_err(|e| trf("“%1” was not applied: %2", &[&plan.name, &e]))?;
         report("", &r.message);
     }
     let ctx = Ctx::live(true, steamos, None, t.wayland);
@@ -3456,11 +4404,20 @@ pub fn apply_live(
         remove_packages_live(names)
     };
     let install_aur = |names: &[String]| {
-        report("install", &trf("Building from the AUR (this takes several minutes): %1", &[&names.join(", ")]));
+        report(
+            "install",
+            &trf(
+                "Building from the AUR (this takes several minutes): %1",
+                &[&names.join(", ")],
+            ),
+        );
         install_aur_live(names)
     };
     let install_extension = |uuid: &str| {
-        report("install", &trf("Installing the GNOME extension %1…", &[&uuid]));
+        report(
+            "install",
+            &trf("Installing the GNOME extension %1…", &[&uuid]),
+        );
         crate::gnome_ext_section::live_install_dependency(uuid)
     };
     report("post_install", &trf("Applying “%1”…", &[&plan.name]));
@@ -3484,7 +4441,12 @@ pub fn apply_live(
 /// right away, not after logging in again.
 pub fn revert_live(id: &str, de: &str) -> Result<Reverted, String> {
     let t = Target::live(de);
-    let ctx = Ctx::live(false, crate::distro_compat::running_on_steamos(), None, t.wayland);
+    let ctx = Ctx::live(
+        false,
+        crate::distro_compat::running_on_steamos(),
+        None,
+        t.wayland,
+    );
     let r = revert(id, &t, &ctx)?;
     if r.restart_shell {
         let _ = crate::backup::plasma_restart_shell();
@@ -3505,7 +4467,10 @@ mod tests {
         for id in all_builtin_ids() {
             let look = builtin(id).unwrap().unwrap();
             assert_eq!(look.pkg.id, id);
-            assert!(look.settings.is_some() || look.model.is_some(), "{id}: nothing beyond the manifest");
+            assert!(
+                look.settings.is_some() || look.model.is_some(),
+                "{id}: nothing beyond the manifest"
+            );
         }
     }
 
@@ -3538,7 +4503,10 @@ mod tests {
         for helper in [true, false] {
             for vital in ["linux", "polkit", "systemd", "pacman", "rexon"] {
                 let names = vec!["kvantum".to_string(), vital.to_string()];
-                assert!(remove_argv(PkgFamily::Arch, &names, helper).is_err(), "{vital} helper={helper}");
+                assert!(
+                    remove_argv(PkgFamily::Arch, &names, helper).is_err(),
+                    "{vital} helper={helper}"
+                );
             }
         }
         assert!(remove_argv(PkgFamily::Arch, &["-dd".to_string()], false).is_err());
@@ -3548,7 +4516,10 @@ mod tests {
     fn applets_filter_drops_widget_and_its_config_lines() {
         let js = "var p = new Panel;\nvar w = p.addWidget(\"org.kde.windowtitle\");\nw.currentConfigGroup = [\"General\"];\nw.writeConfig(\"a\", 1);\np.addWidget(\"org.kde.plasma.kickoff\");\n";
         let out = drop_applets(js, &["org.kde.windowtitle".into()]);
-        assert_eq!(out, "var p = new Panel;\np.addWidget(\"org.kde.plasma.kickoff\");\n");
+        assert_eq!(
+            out,
+            "var p = new Panel;\np.addWidget(\"org.kde.plasma.kickoff\");\n"
+        );
     }
 
     #[test]
@@ -3573,8 +4544,14 @@ mod tests {
         )
         .unwrap();
         let map = pacman_owners(&dir);
-        assert_eq!(map.get("libplasma").map(String::as_str), Some("aeroshell-libplasma"));
-        assert_eq!(map.get("aeroshell-libplasma").map(String::as_str), Some("aeroshell-libplasma"));
+        assert_eq!(
+            map.get("libplasma").map(String::as_str),
+            Some("aeroshell-libplasma")
+        );
+        assert_eq!(
+            map.get("aeroshell-libplasma").map(String::as_str),
+            Some("aeroshell-libplasma")
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -3590,7 +4567,11 @@ mod tests {
                     "systemd-detect-virt" => vm.map_or((1, "none"), |o| (0, o)),
                     _ => (127, ""),
                 };
-                RunReport { returncode: Some(rc), stdout: out.as_bytes().to_vec(), ..Default::default() }
+                RunReport {
+                    returncode: Some(rc),
+                    stdout: out.as_bytes().to_vec(),
+                    ..Default::default()
+                }
             };
             let have = |_: &str| true;
             let spawn = |_: &[String]| {};
@@ -3606,27 +4587,56 @@ mod tests {
             };
             compiz_blocker(&ctx)
         };
-        assert!(probe(Some("direct rendering: Yes\nOpenGL renderer string: AMD Radeon 780M\n"), None).is_none());
-        assert!(probe(Some("direct rendering: Yes\nOpenGL renderer string: llvmpipe (LLVM 20)\n"), None).is_some());
+        assert!(probe(
+            Some("direct rendering: Yes\nOpenGL renderer string: AMD Radeon 780M\n"),
+            None
+        )
+        .is_none());
+        assert!(probe(
+            Some("direct rendering: Yes\nOpenGL renderer string: llvmpipe (LLVM 20)\n"),
+            None
+        )
+        .is_some());
         assert!(probe(Some("direct rendering: No\n"), None).is_some());
         assert!(probe(None, Some("kvm")).is_some(), "ВМ без пробы 3D");
-        assert!(probe(None, None).is_none(), "железо без glxinfo — решает сторож после запуска");
+        assert!(
+            probe(None, None).is_none(),
+            "железо без glxinfo — решает сторож после запуска"
+        );
     }
 
     #[test]
     fn compiz_profile_has_garuda_effects() {
         let p = compiz_profile_text();
-        for want in ["wobbly;", "animation;", "fade;", "shift;", "animation:Magic Lamp;", "s0_mode = 0", "<Alt>Tab"] {
+        for want in [
+            "wobbly;",
+            "animation;",
+            "fade;",
+            "shift;",
+            "animation:Magic Lamp;",
+            "s0_mode = 0",
+            "<Alt>Tab",
+        ] {
             assert!(p.contains(want), "{want}");
         }
         assert!(compiz_config_text().contains("backend = ini"));
         assert!(compiz_session_desktop_text("marco").contains("|| exec marco --replace"));
         let s = compiz_start_argv("marco").join(" ");
-        assert!(s.contains("-x gtk-window-deco ") && s.contains("marco --replace") && s.contains("exit 1"));
+        assert!(
+            s.contains("-x gtk-window-deco ")
+                && s.contains("marco --replace")
+                && s.contains("exit 1")
+        );
         let x = compiz_session_desktop_text("xfwm4");
-        assert!(x.contains("env -u SESSION_MANAGER compiz --replace ccp || exec xfwm4 --replace") && x.contains("OnlyShowIn=XFCE;"));
+        assert!(
+            x.contains("env -u SESSION_MANAGER compiz --replace ccp || exec xfwm4 --replace")
+                && x.contains("OnlyShowIn=XFCE;")
+        );
         let s = compiz_start_argv("xfwm4").join(" ");
-        assert!(s.contains("setsid -f env -u SESSION_MANAGER compiz") && s.contains("setsid -f xfwm4 --replace"));
+        assert!(
+            s.contains("setsid -f env -u SESSION_MANAGER compiz")
+                && s.contains("setsid -f xfwm4 --replace")
+        );
     }
 
     #[test]
@@ -3668,7 +4678,11 @@ mod tests {
             pling_download_link(xml, "Windows-7-v1.1.1.tar.xz").as_deref(),
             Some("https://files06.pling.com/api/files/download/j/c/Windows-7-v1.1.1.tar.xz")
         );
-        assert_eq!(pling_download_link(xml, "Windows-7-v1.1.1.tar.gz"), None, "not https");
+        assert_eq!(
+            pling_download_link(xml, "Windows-7-v1.1.1.tar.gz"),
+            None,
+            "not https"
+        );
         assert_eq!(pling_download_link(xml, "missing.tar.xz"), None);
         assert_eq!(pling_download_link(b"not xml", "x"), None);
     }

@@ -112,7 +112,9 @@ fn segments(path: &str) -> Vec<&str> {
 
 /// Value of a query parameter.
 fn query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
-    query.split('&').find_map(|kv| kv.strip_prefix(key)?.strip_prefix('='))
+    query
+        .split('&')
+        .find_map(|kv| kv.strip_prefix(key)?.strip_prefix('='))
 }
 
 fn digits(s: &str) -> bool {
@@ -125,7 +127,8 @@ fn valid_pkg_name(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 255
         && !s.starts_with(['-', '.'])
-        && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"@._+-".contains(&b))
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"@._+-".contains(&b))
 }
 
 /// A link to a store product that Rexon shows as a card.
@@ -141,7 +144,8 @@ pub fn store_ref(url: &str) -> Option<StoreRef> {
             return digits(id).then(|| StoreRef::Ocs { id: id.to_string() });
         }
         // Old KDE-Look addresses: `/content/show.php?content=12345`.
-        if seg.first() == Some(&"content") && seg.get(1).is_some_and(|s| s.starts_with("show.php")) {
+        if seg.first() == Some(&"content") && seg.get(1).is_some_and(|s| s.starts_with("show.php"))
+        {
             return query_param(&query, "content")
                 .filter(|id| digits(id))
                 .map(|id| StoreRef::Ocs { id: id.to_string() });
@@ -150,37 +154,53 @@ pub fn store_ref(url: &str) -> Option<StoreRef> {
     }
     if host == "aur.archlinux.org" {
         if let ["packages", name] = seg.as_slice() {
-            return valid_pkg_name(name).then(|| StoreRef::Aur { name: name.to_string() });
+            return valid_pkg_name(name).then(|| StoreRef::Aur {
+                name: name.to_string(),
+            });
         }
         return None;
     }
     if host_is(&host, "wallhaven.cc") {
         if let ["w", id] = seg.as_slice() {
-            return crate::wallhaven::valid_id(id).then(|| StoreRef::Wallhaven { id: id.to_string() });
+            return crate::wallhaven::valid_id(id)
+                .then(|| StoreRef::Wallhaven { id: id.to_string() });
         }
         return None;
     }
     if host == "whvn.cc" {
         if let [id] = seg.as_slice() {
-            return crate::wallhaven::valid_id(id).then(|| StoreRef::Wallhaven { id: id.to_string() });
+            return crate::wallhaven::valid_id(id)
+                .then(|| StoreRef::Wallhaven { id: id.to_string() });
         }
         return None;
     }
     if host == "cinnamon-spices.linuxmint.com" {
         if let [json, "view", id] = seg.as_slice() {
-            let t = crate::cinnamon_spices::TYPES.iter().find(|t| t.json == *json)?;
+            let t = crate::cinnamon_spices::TYPES
+                .iter()
+                .find(|t| t.json == *json)?;
             let ok = if t.is_theme() {
-                id.len() <= 128 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+                id.len() <= 128
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
             } else {
                 digits(id)
             };
-            return ok.then(|| StoreRef::Spices { kind: t.key.to_string(), spices_id: id.to_string() });
+            return ok.then(|| StoreRef::Spices {
+                kind: t.key.to_string(),
+                spices_id: id.to_string(),
+            });
         }
         return None;
     }
     if host == "extensions.gnome.org" {
         if let ["extension", pk, ..] = seg.as_slice() {
-            return pk.parse::<u64>().ok().filter(|&n| n > 0 && digits(pk)).map(|pk| StoreRef::Ego { pk });
+            return pk
+                .parse::<u64>()
+                .ok()
+                .filter(|&n| n > 0 && digits(pk))
+                .map(|pk| StoreRef::Ego { pk });
         }
     }
     None
@@ -207,7 +227,9 @@ pub fn decide(url: &str, trusted: &[String]) -> LinkAction {
             }
         }
         // Files and mail also go outside, but they cannot be remembered "per site".
-        "file" | "mailto" => LinkAction::Ask { site: String::new() },
+        "file" | "mailto" => LinkAction::Ask {
+            site: String::new(),
+        },
         _ => LinkAction::Refuse,
     }
 }
@@ -234,11 +256,16 @@ fn href_of(tag: &str) -> Option<String> {
             continue;
         }
         let rest = tag[at + 4..].trim_start();
-        let Some(rest) = rest.strip_prefix('=') else { continue };
+        let Some(rest) = rest.strip_prefix('=') else {
+            continue;
+        };
         let rest = rest.trim_start();
         let value = match rest.chars().next() {
             Some(q @ ('"' | '\'')) => rest[1..].split(q).next().unwrap_or(""),
-            _ => rest.split(|c: char| c.is_whitespace() || c == '>').next().unwrap_or(""),
+            _ => rest
+                .split(|c: char| c.is_whitespace() || c == '>')
+                .next()
+                .unwrap_or(""),
         };
         return Some(crate::translator::html_unescape(value));
     }
@@ -260,8 +287,12 @@ pub fn mark_external(html: &str) -> String {
             pos = start + 2;
             continue;
         }
-        let Some(open_end) = lower[start..].find('>').map(|i| start + i + 1) else { break };
-        let Some(close) = lower[open_end..].find("</a").map(|i| open_end + i) else { break };
+        let Some(open_end) = lower[start..].find('>').map(|i| start + i + 1) else {
+            break;
+        };
+        let Some(close) = lower[open_end..].find("</a").map(|i| open_end + i) else {
+            break;
+        };
         out.push_str(&html[pos..close]);
         let external = href_of(&html[start..open_end]).is_some_and(|h| is_external(&h));
         let inner = html[open_end..close].trim_end();
@@ -282,7 +313,12 @@ pub fn trusted_from(settings: &Map<String, Value>) -> Vec<String> {
     let mut out: Vec<String> = settings
         .get(TRUSTED_KEY)
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default();
     out.sort();
     out.dedup();
@@ -332,7 +368,10 @@ pub fn live_forget_all() -> std::io::Result<usize> {
 /// than 90 characters.
 pub fn short_url(url: &str) -> String {
     let u = url.trim();
-    let u = u.strip_prefix("https://").or_else(|| u.strip_prefix("http://")).unwrap_or(u);
+    let u = u
+        .strip_prefix("https://")
+        .or_else(|| u.strip_prefix("http://"))
+        .unwrap_or(u);
     if u.chars().count() > 90 {
         format!("{}…", u.chars().take(89).collect::<String>())
     } else {
@@ -383,8 +422,11 @@ pub fn cancel_label() -> String {
 
 /// Status line: the link was not opened.
 pub fn refused_status(url: &str) -> String {
-    // TRANSLATORS: %1 is a link with an unsupported scheme (javascript:, data:…).
-    trf("⚠️ Rexon does not open links like this: %1", &[&short_url(url)])
+    trf(
+        // TRANSLATORS: %1 is a link with an unsupported scheme (javascript:, data:…).
+        "⚠️ Rexon does not open links like this: %1",
+        &[&short_url(url)],
+    )
 }
 
 /// Status line: the card was not found.
@@ -425,28 +467,58 @@ mod tests {
     fn store_links_become_cards() {
         let ocs = |id: &str| Some(StoreRef::Ocs { id: id.into() });
         assert_eq!(store_ref("https://store.kde.org/p/1294174"), ocs("1294174"));
-        assert_eq!(store_ref("https://store.kde.org/p/1294174/"), ocs("1294174"));
-        assert_eq!(store_ref("https://www.pling.com/p/2145021#files-panel"), ocs("2145021"));
-        assert_eq!(store_ref("http://www.gnome-look.org/p/1253385"), ocs("1253385"));
-        assert_eq!(store_ref("https://www.opendesktop.org/p/1132420/"), ocs("1132420"));
-        assert_eq!(store_ref("https://kde-look.org/content/show.php/?content=12345"), ocs("12345"));
+        assert_eq!(
+            store_ref("https://store.kde.org/p/1294174/"),
+            ocs("1294174")
+        );
+        assert_eq!(
+            store_ref("https://www.pling.com/p/2145021#files-panel"),
+            ocs("2145021")
+        );
+        assert_eq!(
+            store_ref("http://www.gnome-look.org/p/1253385"),
+            ocs("1253385")
+        );
+        assert_eq!(
+            store_ref("https://www.opendesktop.org/p/1132420/"),
+            ocs("1132420")
+        );
+        assert_eq!(
+            store_ref("https://kde-look.org/content/show.php/?content=12345"),
+            ocs("12345")
+        );
         assert_eq!(store_ref("https://STORE.KDE.ORG/p/5"), ocs("5"));
         assert_eq!(
             store_ref("https://aur.archlinux.org/packages/sweet-kde-git"),
-            Some(StoreRef::Aur { name: "sweet-kde-git".into() })
+            Some(StoreRef::Aur {
+                name: "sweet-kde-git".into()
+            })
         );
         assert_eq!(
             store_ref("https://wallhaven.cc/w/94x38z"),
-            Some(StoreRef::Wallhaven { id: "94x38z".into() })
+            Some(StoreRef::Wallhaven {
+                id: "94x38z".into()
+            })
         );
-        assert_eq!(store_ref("https://whvn.cc/94x38z"), Some(StoreRef::Wallhaven { id: "94x38z".into() }));
+        assert_eq!(
+            store_ref("https://whvn.cc/94x38z"),
+            Some(StoreRef::Wallhaven {
+                id: "94x38z".into()
+            })
+        );
         assert_eq!(
             store_ref("https://cinnamon-spices.linuxmint.com/applets/view/17"),
-            Some(StoreRef::Spices { kind: "applet".into(), spices_id: "17".into() })
+            Some(StoreRef::Spices {
+                kind: "applet".into(),
+                spices_id: "17".into()
+            })
         );
         assert_eq!(
             store_ref("https://cinnamon-spices.linuxmint.com/themes/view/Adapta"),
-            Some(StoreRef::Spices { kind: "theme".into(), spices_id: "Adapta".into() })
+            Some(StoreRef::Spices {
+                kind: "theme".into(),
+                spices_id: "Adapta".into()
+            })
         );
         assert_eq!(
             store_ref("https://extensions.gnome.org/extension/615/appindicator-support/"),
@@ -483,28 +555,52 @@ mod tests {
     #[test]
     fn decision_per_kind_of_link() {
         assert_eq!(decide("rexon:toggle", &[]), LinkAction::Page);
-        assert!(matches!(decide("https://store.kde.org/p/1", &[]), LinkAction::Card(_)));
+        assert!(matches!(
+            decide("https://store.kde.org/p/1", &[]),
+            LinkAction::Card(_)
+        ));
         assert_eq!(
             decide("https://ko-fi.com/s/abc", &[]),
-            LinkAction::Ask { site: "ko-fi.com".into() }
+            LinkAction::Ask {
+                site: "ko-fi.com".into()
+            }
         );
         assert_eq!(
             decide("https://www.GitHub.com/x/y", &[]),
-            LinkAction::Ask { site: "github.com".into() }
+            LinkAction::Ask {
+                site: "github.com".into()
+            }
         );
-        assert_eq!(decide("https://github.com/x", &s(&["github.com"])), LinkAction::Open);
+        assert_eq!(
+            decide("https://github.com/x", &s(&["github.com"])),
+            LinkAction::Open
+        );
         // Trust in a site does not extend to a subdomain or a neighbor.
         assert_eq!(
             decide("https://gist.github.com/x", &s(&["github.com"])),
-            LinkAction::Ask { site: "gist.github.com".into() }
+            LinkAction::Ask {
+                site: "gist.github.com".into()
+            }
         );
         // A login in the address does not fool the question: the real host is named.
         assert_eq!(
             decide("https://github.com@evil.example/", &s(&["github.com"])),
-            LinkAction::Ask { site: "evil.example".into() }
+            LinkAction::Ask {
+                site: "evil.example".into()
+            }
         );
-        assert_eq!(decide("file:///home/x/a.txt", &[]), LinkAction::Ask { site: String::new() });
-        assert_eq!(decide("mailto:a@b.c", &[]), LinkAction::Ask { site: String::new() });
+        assert_eq!(
+            decide("file:///home/x/a.txt", &[]),
+            LinkAction::Ask {
+                site: String::new()
+            }
+        );
+        assert_eq!(
+            decide("mailto:a@b.c", &[]),
+            LinkAction::Ask {
+                site: String::new()
+            }
+        );
         assert_eq!(decide("javascript:alert(1)", &[]), LinkAction::Refuse);
         assert_eq!(decide("data:text/html,x", &[]), LinkAction::Refuse);
         assert_eq!(decide("https://", &[]), LinkAction::Refuse);
@@ -530,7 +626,10 @@ mod tests {
             "<A data-href='rexon:x' class=l HREF=https://a.example/>a&nbsp;↗</A>"
         );
         // Broken markup does not lose text.
-        assert_eq!(mark_external("x <a href='https://a.example'>y"), "x <a href='https://a.example'>y");
+        assert_eq!(
+            mark_external("x <a href='https://a.example'>y"),
+            "x <a href='https://a.example'>y"
+        );
         assert_eq!(mark_external("без ссылок"), "без ссылок");
     }
 
@@ -540,7 +639,10 @@ mod tests {
         assert_eq!(list, s(&["github.com", "ko-fi.com"]));
         assert_eq!(with_site(&list, "github.com"), list);
         let mut m = Map::new();
-        m.insert(TRUSTED_KEY.into(), serde_json::json!(["b.example", "a.example", "b.example", 5]));
+        m.insert(
+            TRUSTED_KEY.into(),
+            serde_json::json!(["b.example", "a.example", "b.example", 5]),
+        );
         assert_eq!(trusted_from(&m), s(&["a.example", "b.example"]));
         assert!(trusted_from(&Map::new()).is_empty());
     }
@@ -550,7 +652,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rexon-link-policy-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("settings.json");
-        std::fs::write(&file, r#"{"theme":"auto","trusted_link_sites":["github.com"]}"#).unwrap();
+        std::fs::write(
+            &file,
+            r#"{"theme":"auto","trusted_link_sites":["github.com"]}"#,
+        )
+        .unwrap();
         assert_eq!(trusted_in(&file), s(&["github.com"]));
         std::fs::remove_dir_all(&dir).ok();
     }

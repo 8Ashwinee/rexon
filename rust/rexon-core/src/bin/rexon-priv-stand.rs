@@ -53,7 +53,10 @@ struct Stand {
 
 impl Stand {
     fn note(&self, line: &str) {
-        let clean: String = line.chars().map(|c| if c == '\n' { ' ' } else { c }).collect();
+        let clean: String = line
+            .chars()
+            .map(|c| if c == '\n' { ' ' } else { c })
+            .collect();
         let mut f = self.journal.lock().unwrap_or_else(|e| e.into_inner());
         let _ = writeln!(f, "{clean}");
         let _ = f.flush();
@@ -83,7 +86,9 @@ impl Stand {
 struct StandIo(Arc<Stand>);
 
 fn exec_file(p: &Path) -> bool {
-    std::fs::metadata(p).map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
+    std::fs::metadata(p)
+        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
 }
 
 fn copy_tree(src: &Path, dst: &Path) -> Result<(), String> {
@@ -91,7 +96,11 @@ fn copy_tree(src: &Path, dst: &Path) -> Result<(), String> {
     match std::fs::symlink_metadata(dst) {
         Ok(m) if m.is_dir() => {}
         Ok(_) => std::fs::remove_file(dst).map_err(|e| err(dst, e))?,
-        Err(_) => std::fs::DirBuilder::new().recursive(true).mode(0o755).create(dst).map_err(|e| err(dst, e))?,
+        Err(_) => std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o755)
+            .create(dst)
+            .map_err(|e| err(dst, e))?,
     }
     for entry in std::fs::read_dir(src).map_err(|e| err(src, e))? {
         let entry = entry.map_err(|e| err(src, e))?;
@@ -109,14 +118,22 @@ fn copy_tree(src: &Path, dst: &Path) -> Result<(), String> {
             }
             std::fs::copy(&from, &to).map_err(|e| err(&from, e))?;
         } else {
-            return Err(format!("{}: neither a file nor a directory", from.display()));
+            return Err(format!(
+                "{}: neither a file nor a directory",
+                from.display()
+            ));
         }
     }
     Ok(())
 }
 
 impl RootIo for StandIo {
-    fn run(&self, argv: &[String], _extra: &RunExtra, out: &mut dyn FnMut(&str)) -> Result<Option<i32>, String> {
+    fn run(
+        &self,
+        argv: &[String],
+        _extra: &RunExtra,
+        out: &mut dyn FnMut(&str),
+    ) -> Result<Option<i32>, String> {
         let line = argv.join(" ");
         let hold = self.0.dir.join("hold");
         if hold.exists() {
@@ -137,21 +154,41 @@ impl RootIo for StandIo {
     fn capture(&self, argv: &[String]) -> Captured {
         let words: Vec<&str> = argv.iter().map(String::as_str).collect();
         match words.as_slice() {
-            [revoke::LOGINCTL, "show-session", ..] => match std::fs::read_to_string(self.0.dir.join("session")) {
-                Ok(text) => Captured { code: Some(0), stdout: text },
-                Err(_) => Captured { code: Some(1), stdout: String::new() },
+            [revoke::LOGINCTL, "show-session", ..] => {
+                match std::fs::read_to_string(self.0.dir.join("session")) {
+                    Ok(text) => Captured {
+                        code: Some(0),
+                        stdout: text,
+                    },
+                    Err(_) => Captured {
+                        code: Some(1),
+                        stdout: String::new(),
+                    },
+                }
+            }
+            [revoke::LOGINCTL, ..] => Captured {
+                code: Some(1),
+                stdout: String::new(),
             },
-            [revoke::LOGINCTL, ..] => Captured { code: Some(1), stdout: String::new() },
             // The stand's fontconfig: the `fc-query` answer is the file `<stand>/fc-query`
             // (no file means "not a font"); the copy path goes to the journal.
             ["fc-query", .., path] => {
                 self.0.note(&format!("probe fc-query {path}"));
                 match std::fs::read_to_string(self.0.dir.join("fc-query")) {
-                    Ok(text) => Captured { code: Some(0), stdout: text },
-                    Err(_) => Captured { code: Some(1), stdout: String::new() },
+                    Ok(text) => Captured {
+                        code: Some(0),
+                        stdout: text,
+                    },
+                    Err(_) => Captured {
+                        code: Some(1),
+                        stdout: String::new(),
+                    },
                 }
             }
-            _ => Captured { code: Some(0), stdout: String::new() },
+            _ => Captured {
+                code: Some(0),
+                stdout: String::new(),
+            },
         }
     }
 
@@ -160,7 +197,8 @@ impl RootIo for StandIo {
             return None;
         }
         if name.contains('/') {
-            return (name.starts_with('/') && exec_file(&self.0.real(name))).then(|| name.to_string());
+            return (name.starts_with('/') && exec_file(&self.0.real(name)))
+                .then(|| name.to_string());
         }
         ["/usr/bin", "/usr/sbin"]
             .iter()
@@ -196,7 +234,11 @@ impl RootIo for StandIo {
 
     fn list_dir(&self, path: &str) -> Vec<String> {
         std::fs::read_dir(self.0.real(path))
-            .map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
@@ -211,18 +253,23 @@ impl RootIo for StandIo {
             .custom_flags(libc::O_NOFOLLOW)
             .open(&real)
             .map_err(|e| format!("{path}: {e}"))?;
-        f.write_all(content.as_bytes()).map_err(|e| format!("{path}: {e}"))?;
-        f.set_permissions(std::fs::Permissions::from_mode(mode)).map_err(|e| format!("{path}: {e}"))
+        f.write_all(content.as_bytes())
+            .map_err(|e| format!("{path}: {e}"))?;
+        f.set_permissions(std::fs::Permissions::from_mode(mode))
+            .map_err(|e| format!("{path}: {e}"))
     }
 
     fn copy_file(&self, src: &str, dst: &str) -> Result<(), String> {
         self.0.note(&format!("copy {dst}"));
-        std::fs::copy(self.0.real(src), self.0.real(dst)).map(|_| ()).map_err(|e| format!("{src} → {dst}: {e}"))
+        std::fs::copy(self.0.real(src), self.0.real(dst))
+            .map(|_| ())
+            .map_err(|e| format!("{src} → {dst}: {e}"))
     }
 
     fn rename(&self, from: &str, to: &str) -> Result<(), String> {
         self.0.note(&format!("rename {from} {to}"));
-        std::fs::rename(self.0.real(from), self.0.real(to)).map_err(|e| format!("{from} → {to}: {e}"))
+        std::fs::rename(self.0.real(from), self.0.real(to))
+            .map_err(|e| format!("{from} → {to}: {e}"))
     }
 
     fn remove_file(&self, path: &str) -> Result<(), String> {
@@ -292,7 +339,13 @@ fn take_socket_from_stdio() -> Option<OwnedFd> {
     let mut len = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
     // SAFETY: getsockopt/fcntl/open/dup2 on our own fds; results are checked.
     unsafe {
-        if libc::getsockopt(0, libc::SOL_SOCKET, libc::SO_TYPE, (&mut ty as *mut libc::c_int).cast(), &mut len) != 0
+        if libc::getsockopt(
+            0,
+            libc::SOL_SOCKET,
+            libc::SO_TYPE,
+            (&mut ty as *mut libc::c_int).cast(),
+            &mut len,
+        ) != 0
             || ty != libc::SOCK_SEQPACKET
         {
             return None;
@@ -328,7 +381,10 @@ fn session(stand: &Arc<Stand>) -> i32 {
         stand.note("log invalid arguments");
         return helper::EXIT_USAGE;
     };
-    let Some(pkexec_uid) = std::env::var("PKEXEC_UID").ok().and_then(|s| validate::parse_pkexec_uid(&s)) else {
+    let Some(pkexec_uid) = std::env::var("PKEXEC_UID")
+        .ok()
+        .and_then(|s| validate::parse_pkexec_uid(&s))
+    else {
         stand.note("log not started through the pkexec shim");
         return helper::EXIT_NOT_PKEXEC;
     };
@@ -337,7 +393,10 @@ fn session(stand: &Arc<Stand>) -> i32 {
         return helper::EXIT_CHANNEL;
     };
     let io: Arc<dyn RootIo> = Arc::new(StandIo(Arc::clone(stand)));
-    let Some(session_id) = args.session.or_else(|| helper::session_of_user(io.as_ref(), pkexec_uid)) else {
+    let Some(session_id) = args
+        .session
+        .or_else(|| helper::session_of_user(io.as_ref(), pkexec_uid))
+    else {
         io.log("the window session was not found in logind");
         return helper::EXIT_HANDSHAKE;
     };
@@ -348,7 +407,10 @@ fn session(stand: &Arc<Stand>) -> i32 {
     ) else {
         return helper::EXIT_USAGE;
     };
-    let poll_ms = std::env::var("REXON_STAND_POLL_MS").ok().and_then(|s| s.parse().ok()).unwrap_or(50);
+    let poll_ms = std::env::var("REXON_STAND_POLL_MS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(50);
     let cfg = SessionConfig {
         build_id: own_build(),
         pkexec_uid,
@@ -358,7 +420,13 @@ fn session(stand: &Arc<Stand>) -> i32 {
         poll_interval: Duration::from_millis(poll_ms),
         idle_limit: revoke::IDLE_LIMIT,
     };
-    let report = helper::run_session(sock, io, cfg, Box::new(watch), Arc::new(StandClock(Arc::clone(stand))));
+    let report = helper::run_session(
+        sock,
+        io,
+        cfg,
+        Box::new(watch),
+        Arc::new(StandClock(Arc::clone(stand))),
+    );
     stand.note(&format!("end {:?} ops {}", report.end, report.ops_executed));
     match report.end {
         SessionEnd::Revoked(_) => helper::EXIT_OK,
@@ -376,14 +444,22 @@ fn main() {
         eprintln!("rexon-priv-stand: no {DIR_ENV}; this is the stand binary, not the helper");
         std::process::exit(helper::EXIT_USAGE);
     };
-    let journal = match std::fs::OpenOptions::new().create(true).append(true).open(dir.join("journal")) {
+    let journal = match std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("journal"))
+    {
         Ok(f) => f,
         Err(e) => {
             eprintln!("rexon-priv-stand: stand journal: {e}");
             std::process::exit(helper::EXIT_USAGE);
         }
     };
-    let stand = Arc::new(Stand { root: dir.join("root"), dir, journal: Mutex::new(journal) });
+    let stand = Arc::new(Stand {
+        root: dir.join("root"),
+        dir,
+        journal: Mutex::new(journal),
+    });
     let code = session(&stand);
     stand.note(&format!("exit {code}"));
     std::process::exit(code);

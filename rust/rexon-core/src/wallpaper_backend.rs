@@ -314,7 +314,14 @@ pub fn is_gnome_shell_session(xdg_current_desktop: &str) -> bool {
     has_desktop(xdg_current_desktop, &["gnome"])
         && !has_desktop(
             xdg_current_desktop,
-            &["budgie", "budgie-desktop", "x-cinnamon", "cinnamon", "unity", "pantheon"],
+            &[
+                "budgie",
+                "budgie-desktop",
+                "x-cinnamon",
+                "cinnamon",
+                "unity",
+                "pantheon",
+            ],
         )
 }
 
@@ -322,15 +329,29 @@ pub fn is_gnome_shell_session(xdg_current_desktop: &str) -> bool {
 /// (`$XDG_DATA_HOME`, otherwise `~/.local/share`) and the system ones from
 /// `$XDG_DATA_DIRS` (empty — `/usr/local/share:/usr/share`) — the shell's own
 /// lookup order.
-pub fn gnome_extension_dirs(uuid: &str, xdg_data_home: &str, home: &str, xdg_data_dirs: &str) -> Vec<String> {
+pub fn gnome_extension_dirs(
+    uuid: &str,
+    xdg_data_home: &str,
+    home: &str,
+    xdg_data_dirs: &str,
+) -> Vec<String> {
     let user = if xdg_data_home.trim().is_empty() {
         format!("{}/.local/share", home.trim_end_matches('/'))
     } else {
         xdg_data_home.trim_end_matches('/').to_string()
     };
-    let system = if xdg_data_dirs.trim().is_empty() { "/usr/local/share:/usr/share" } else { xdg_data_dirs };
+    let system = if xdg_data_dirs.trim().is_empty() {
+        "/usr/local/share:/usr/share"
+    } else {
+        xdg_data_dirs
+    };
     std::iter::once(user.as_str())
-        .chain(system.split(':').map(|d| d.trim_end_matches('/')).filter(|d| !d.is_empty()))
+        .chain(
+            system
+                .split(':')
+                .map(|d| d.trim_end_matches('/'))
+                .filter(|d| !d.is_empty()),
+        )
         .map(|base| format!("{base}/gnome-shell/extensions/{uuid}"))
         .collect()
 }
@@ -361,7 +382,10 @@ pub fn display_setup_in(
     waywallen_gnome_ext_installed: bool,
     cinnamon_layer_shell: bool,
 ) -> DisplaySetup {
-    if backend == WallpaperBackend::ShellExtension && cinnamon_layer_shell && is_cinnamon_desktop(xdg_current_desktop) {
+    if backend == WallpaperBackend::ShellExtension
+        && cinnamon_layer_shell
+        && is_cinnamon_desktop(xdg_current_desktop)
+    {
         return DisplaySetup::RexonHost;
     }
     display_setup_for(backend, xdg_current_desktop, waywallen_gnome_ext_installed)
@@ -433,7 +457,9 @@ pub fn cinnamon_layer_shell(
     globals: Option<&[String]>,
     bg_service_present: bool,
 ) -> bool {
-    if !is_cinnamon_desktop(xdg_current_desktop) || !is_wayland_session(session_type, wayland_display) {
+    if !is_cinnamon_desktop(xdg_current_desktop)
+        || !is_wayland_session(session_type, wayland_display)
+    {
         return false;
     }
     match globals {
@@ -445,15 +471,28 @@ pub fn cinnamon_layer_shell(
 /// Activation files of the Cinnamon background service in the
 /// `dbus-1/services` directories (`$XDG_DATA_HOME`, then `$XDG_DATA_DIRS`,
 /// empty — `/usr/local/share:/usr/share`).
-pub fn cinnamon_bg_service_files(xdg_data_home: &str, home: &str, xdg_data_dirs: &str) -> Vec<String> {
+pub fn cinnamon_bg_service_files(
+    xdg_data_home: &str,
+    home: &str,
+    xdg_data_dirs: &str,
+) -> Vec<String> {
     let user = if xdg_data_home.trim().is_empty() {
         format!("{}/.local/share", home.trim_end_matches('/'))
     } else {
         xdg_data_home.trim_end_matches('/').to_string()
     };
-    let system = if xdg_data_dirs.trim().is_empty() { "/usr/local/share:/usr/share" } else { xdg_data_dirs };
+    let system = if xdg_data_dirs.trim().is_empty() {
+        "/usr/local/share:/usr/share"
+    } else {
+        xdg_data_dirs
+    };
     std::iter::once(user.as_str())
-        .chain(system.split(':').map(|d| d.trim_end_matches('/')).filter(|d| !d.is_empty()))
+        .chain(
+            system
+                .split(':')
+                .map(|d| d.trim_end_matches('/'))
+                .filter(|d| !d.is_empty()),
+        )
         .map(|base| format!("{base}/dbus-1/services/{CINNAMON_BG_BUS}.service"))
         .collect()
 }
@@ -492,7 +531,10 @@ pub fn init_cinnamon_layer_shell_live(globals: Option<&[String]>) -> bool {
     );
     set_cinnamon_layer_shell(on);
     if on {
-        crate::log_info!("cinnamon-bg", "Cinnamon с layer-shell: живые обои слоем стола, не расширением оболочки");
+        crate::log_info!(
+            "cinnamon-bg",
+            "Cinnamon с layer-shell: живые обои слоем стола, не расширением оболочки"
+        );
     }
     on
 }
@@ -523,16 +565,32 @@ fn svec(parts: &[&str]) -> Vec<String> {
 /// The bus's `NameHasOwner` — `(true,)`/`(false,)`.
 pub fn bus_name_has_owner_argv(name: &str) -> Vec<String> {
     svec(&[
-        "gdbus", "call", "--session", "--dest", "org.freedesktop.DBus", "--object-path", "/org/freedesktop/DBus",
-        "--method", "org.freedesktop.DBus.NameHasOwner", name,
+        "gdbus",
+        "call",
+        "--session",
+        "--dest",
+        "org.freedesktop.DBus",
+        "--object-path",
+        "/org/freedesktop/DBus",
+        "--method",
+        "org.freedesktop.DBus.NameHasOwner",
+        name,
     ])
 }
 
 /// PID of the name owner's process — `(uint32 1234,)`.
 pub fn bus_name_pid_argv(name: &str) -> Vec<String> {
     svec(&[
-        "gdbus", "call", "--session", "--dest", "org.freedesktop.DBus", "--object-path", "/org/freedesktop/DBus",
-        "--method", "org.freedesktop.DBus.GetConnectionUnixProcessID", name,
+        "gdbus",
+        "call",
+        "--session",
+        "--dest",
+        "org.freedesktop.DBus",
+        "--object-path",
+        "/org/freedesktop/DBus",
+        "--method",
+        "org.freedesktop.DBus.GetConnectionUnixProcessID",
+        name,
     ])
 }
 
@@ -540,7 +598,14 @@ pub fn bus_name_pid_argv(name: &str) -> Vec<String> {
 /// missing one — D-Bus activation.
 pub fn cinnamon_bg_start_argv() -> Vec<String> {
     svec(&[
-        "gdbus", "call", "--session", "--dest", CINNAMON_BG_BUS, "--object-path", CINNAMON_BG_PATH, "--method",
+        "gdbus",
+        "call",
+        "--session",
+        "--dest",
+        CINNAMON_BG_BUS,
+        "--object-path",
+        CINNAMON_BG_PATH,
+        "--method",
         "org.Cinnamon.Background.Start",
     ])
 }
@@ -552,7 +617,11 @@ pub fn parse_gdbus_bool(out: &str) -> bool {
 
 /// A number from a `gdbus` answer of the form `(uint32 1234,)`.
 pub fn parse_gdbus_uint(out: &str) -> Option<u32> {
-    out.split(|c: char| !c.is_ascii_digit()).filter(|s| !s.is_empty()).last()?.parse().ok()
+    out.split(|c: char| !c.is_ascii_digit())
+        .filter(|s| !s.is_empty())
+        .last()?
+        .parse()
+        .ok()
 }
 
 /// How long to wait for the service name to go away and come back (in 100 ms steps).
@@ -560,25 +629,42 @@ const BG_WAIT_STEPS: u32 = 50;
 
 /// Restart the Cinnamon background service so that its surface goes under ours.
 pub fn restack_cinnamon_background(io: &dyn CinnamonBgIo) -> BgRestack {
-    let owner = |io: &dyn CinnamonBgIo| io.run(&bus_name_has_owner_argv(CINNAMON_BG_BUS)).is_some_and(|o| parse_gdbus_bool(&o));
+    let owner = |io: &dyn CinnamonBgIo| {
+        io.run(&bus_name_has_owner_argv(CINNAMON_BG_BUS))
+            .is_some_and(|o| parse_gdbus_bool(&o))
+    };
     if !owner(io) {
         return BgRestack::NotRunning;
     }
     let unit_active = io
-        .run(&svec(&["systemctl", "--user", "is-active", CINNAMON_BG_UNIT]))
+        .run(&svec(&[
+            "systemctl",
+            "--user",
+            "is-active",
+            CINNAMON_BG_UNIT,
+        ]))
         .is_some_and(|o| o.trim() == "active");
     if unit_active {
         // Type=dbus: `restart` returns when the service has taken the name again.
-        return if io.run(&svec(&["systemctl", "--user", "restart", CINNAMON_BG_UNIT])).is_some() {
+        return if io
+            .run(&svec(&["systemctl", "--user", "restart", CINNAMON_BG_UNIT]))
+            .is_some()
+        {
             BgRestack::Restarted
         } else {
             BgRestack::Failed
         };
     }
-    let Some(pid) = io.run(&bus_name_pid_argv(CINNAMON_BG_BUS)).and_then(|o| parse_gdbus_uint(&o)) else {
+    let Some(pid) = io
+        .run(&bus_name_pid_argv(CINNAMON_BG_BUS))
+        .and_then(|o| parse_gdbus_uint(&o))
+    else {
         return BgRestack::Failed;
     };
-    if io.run(&svec(&["kill", "-TERM", &pid.to_string()])).is_none() {
+    if io
+        .run(&svec(&["kill", "-TERM", &pid.to_string()]))
+        .is_none()
+    {
         return BgRestack::Failed;
     }
     for _ in 0..BG_WAIT_STEPS {
@@ -604,7 +690,9 @@ pub struct LiveCinnamonBgIo;
 
 impl CinnamonBgIo for LiveCinnamonBgIo {
     fn run(&self, argv: &[String]) -> Option<String> {
-        crate::splash_exec::run_capture(argv, 20.0).filter(|o| o.rc == 0).map(|o| o.stdout)
+        crate::splash_exec::run_capture(argv, 20.0)
+            .filter(|o| o.rc == 0)
+            .map(|o| o.stdout)
     }
     fn sleep_ms(&self, ms: u64) {
         std::thread::sleep(std::time::Duration::from_millis(ms));
@@ -614,7 +702,8 @@ impl CinnamonBgIo for LiveCinnamonBgIo {
 /// A Cinnamon session on Wayland, by the process environment.
 pub fn cinnamon_wayland_session_live() -> bool {
     let env = |n: &str| std::env::var(n).unwrap_or_default();
-    is_cinnamon_desktop(&env("XDG_CURRENT_DESKTOP")) && is_wayland_session(&env("XDG_SESSION_TYPE"), &env("WAYLAND_DISPLAY"))
+    is_cinnamon_desktop(&env("XDG_CURRENT_DESKTOP"))
+        && is_wayland_session(&env("XDG_SESSION_TYPE"), &env("WAYLAND_DISPLAY"))
 }
 
 /// How long after the request to restack the background when nothing is
@@ -652,7 +741,10 @@ pub const BG_RESTACK_WINDOW_MS: u64 = 120_000;
 /// bus watchers see its time so as not to take someone else's (our own)
 /// restart for a service crash.
 pub fn bg_restack_stamp_path(xdg_runtime_dir: &str) -> String {
-    format!("{}/rexon-cinnamon-bg-restack.stamp", xdg_runtime_dir.trim_end_matches('/'))
+    format!(
+        "{}/rexon-cinnamon-bg-restack.stamp",
+        xdg_runtime_dir.trim_end_matches('/')
+    )
 }
 
 /// The restack lock next to the mark: the background service is restarted in
@@ -703,7 +795,11 @@ pub fn parse_bg_restack_stamp(text: &str) -> Option<BgRestackStamp> {
 /// Whether the service may be restarted once more: `history` — moments of
 /// previous restarts by this process (ms), `now` — now.
 pub fn bg_restack_allowed(history: &[u64], now: u64) -> bool {
-    history.iter().filter(|&&t| now.saturating_sub(t) < BG_RESTACK_WINDOW_MS).count() < BG_RESTACK_LIMIT
+    history
+        .iter()
+        .filter(|&&t| now.saturating_sub(t) < BG_RESTACK_WINDOW_MS)
+        .count()
+        < BG_RESTACK_LIMIT
 }
 
 /// The background service is on the bus again: whether this is our restart
@@ -741,14 +837,30 @@ pub struct BgRestackOrder {
 /// * The "first frame on screen" notice (`shown == true`) pulls the deadline
 ///   in to `now + BG_RESTACK_SHOWN_MS` and replaces the fallback one: there
 ///   is no reason to wait longer, the surface is already shown.
-pub fn merge_bg_restack_order(pending: Option<BgRestackOrder>, now: u64, delay_ms: u64, shown: bool) -> BgRestackOrder {
+pub fn merge_bg_restack_order(
+    pending: Option<BgRestackOrder>,
+    now: u64,
+    delay_ms: u64,
+    shown: bool,
+) -> BgRestackOrder {
     if shown {
-        return BgRestackOrder { due: now + BG_RESTACK_SHOWN_MS, requested: now, slack: 0 };
+        return BgRestackOrder {
+            due: now + BG_RESTACK_SHOWN_MS,
+            requested: now,
+            slack: 0,
+        };
     }
     let due = now + delay_ms;
     match pending {
-        Some(p) => BgRestackOrder { due: p.due.max(due), ..p },
-        None => BgRestackOrder { due, requested: now, slack: delay_ms },
+        Some(p) => BgRestackOrder {
+            due: p.due.max(due),
+            ..p
+        },
+        None => BgRestackOrder {
+            due,
+            requested: now,
+            slack: delay_ms,
+        },
     }
 }
 
@@ -786,7 +898,12 @@ fn bg_restack_stamp_write_live(stamp: BgRestackStamp) {
 fn bg_restack_lock_live() -> Option<std::fs::File> {
     use std::os::fd::AsRawFd;
     let path = bg_restack_lock_path(&bg_runtime_dir_live()?);
-    let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path).ok()?;
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path)
+        .ok()?;
     // SAFETY: a live file descriptor; the lock is released by closing the file.
     (unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) } == 0).then_some(file)
 }
@@ -826,42 +943,56 @@ fn schedule_bg_restack(reason: &str, delay_ms: u64, shown: bool) {
         return;
     }
     {
-        let mut slot = PENDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        *slot = Some(merge_bg_restack_order(*slot, unix_ms_now(), delay_ms, shown));
+        let mut slot = PENDING
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *slot = Some(merge_bg_restack_order(
+            *slot,
+            unix_ms_now(),
+            delay_ms,
+            shown,
+        ));
     }
     if shown {
-        crate::log_info!("cinnamon-bg", "фон Cinnamon укладываем под наши обои сейчас: {reason} — первый кадр на экране");
+        crate::log_info!(
+            "cinnamon-bg",
+            "фон Cinnamon укладываем под наши обои сейчас: {reason} — первый кадр на экране"
+        );
     } else {
         crate::log_info!("cinnamon-bg", "фон Cinnamon уложим под наши обои: {reason}");
     }
     if WORKER.swap(true, Ordering::SeqCst) {
         return;
     }
-    let spawned = std::thread::Builder::new().name("rexon-cinnamon-bg".into()).spawn(move || loop {
-        let order = {
-            let mut slot = PENDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            match *slot {
-                Some(o) if o.due > unix_ms_now() => Ok(o.due.saturating_sub(unix_ms_now())),
-                Some(o) => {
-                    *slot = None;
-                    Err(o)
+    let spawned = std::thread::Builder::new()
+        .name("rexon-cinnamon-bg".into())
+        .spawn(move || loop {
+            let order = {
+                let mut slot = PENDING
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                match *slot {
+                    Some(o) if o.due > unix_ms_now() => Ok(o.due.saturating_sub(unix_ms_now())),
+                    Some(o) => {
+                        *slot = None;
+                        Err(o)
+                    }
+                    None => {
+                        WORKER.store(false, Ordering::SeqCst);
+                        return;
+                    }
                 }
-                None => {
-                    WORKER.store(false, Ordering::SeqCst);
-                    return;
+            };
+            let order = match order {
+                // The sleep step is short: the "first frame" notice may pull the deadline in.
+                Ok(wait) => {
+                    std::thread::sleep(Duration::from_millis(wait.min(50)));
+                    continue;
                 }
-            }
-        };
-        let order = match order {
-            // The sleep step is short: the "first frame" notice may pull the deadline in.
-            Ok(wait) => {
-                std::thread::sleep(Duration::from_millis(wait.min(50)));
-                continue;
-            }
-            Err(order) => order,
-        };
-        run_bg_restack(order, &HISTORY);
-    });
+                Err(order) => order,
+            };
+            run_bg_restack(order, &HISTORY);
+        });
     if let Err(e) = spawned {
         crate::log_warn!("cinnamon-bg", "перестановка фона не запущена: {e}");
         if let Ok(mut slot) = PENDING.lock() {
@@ -876,13 +1007,22 @@ fn run_bg_restack(order: BgRestackOrder, history: &std::sync::Mutex<Vec<u64>>) {
     // Under the lock: another Rexon process restarting the service right now
     // will finish first, and its mark will be visible.
     let _lock = bg_restack_lock_live();
-    if bg_restack_done_by_other(bg_restack_stamp_live().map(|s| s.started), order.requested, order.slack) {
-        crate::log_info!("cinnamon-bg", "службу фона уже перезапустил другой процесс Rexon — повторять незачем");
+    if bg_restack_done_by_other(
+        bg_restack_stamp_live().map(|s| s.started),
+        order.requested,
+        order.slack,
+    ) {
+        crate::log_info!(
+            "cinnamon-bg",
+            "службу фона уже перезапустил другой процесс Rexon — повторять незачем"
+        );
         return;
     }
     let now = unix_ms_now();
     {
-        let mut history = history.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut history = history
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if !bg_restack_allowed(&history, now) {
             crate::log_warn!(
                 "cinnamon-bg",
@@ -894,16 +1034,31 @@ fn run_bg_restack(order: BgRestackOrder, history: &std::sync::Mutex<Vec<u64>>) {
         history.retain(|&t| now.saturating_sub(t) < BG_RESTACK_WINDOW_MS);
         history.push(now);
     }
-    bg_restack_stamp_write_live(BgRestackStamp { started: now, finished: None });
+    bg_restack_stamp_write_live(BgRestackStamp {
+        started: now,
+        finished: None,
+    });
     let res = restack_cinnamon_background(&LiveCinnamonBgIo);
-    bg_restack_stamp_write_live(BgRestackStamp { started: now, finished: Some(unix_ms_now()) });
+    bg_restack_stamp_write_live(BgRestackStamp {
+        started: now,
+        finished: Some(unix_ms_now()),
+    });
     match res {
         BgRestack::Restarted => {
-            crate::log_info!("cinnamon-bg", "служба фона Cinnamon перезапущена — её картинка под нашими обоями")
+            crate::log_info!(
+                "cinnamon-bg",
+                "служба фона Cinnamon перезапущена — её картинка под нашими обоями"
+            )
         }
-        BgRestack::NotRunning => crate::log_info!("cinnamon-bg", "службы фона Cinnamon нет — переставлять нечего"),
+        BgRestack::NotRunning => crate::log_info!(
+            "cinnamon-bg",
+            "службы фона Cinnamon нет — переставлять нечего"
+        ),
         BgRestack::Failed => {
-            crate::log_warn!("cinnamon-bg", "службу фона Cinnamon перезапустить не вышло — её картинка может закрыть обои")
+            crate::log_warn!(
+                "cinnamon-bg",
+                "службу фона Cinnamon перезапустить не вышло — её картинка может закрыть обои"
+            )
         }
     }
 }
@@ -930,23 +1085,33 @@ pub fn spawn_cinnamon_bg_owner_watch_live() {
         return;
     }
     STARTED.call_once(|| {
-        let spawned = std::thread::Builder::new().name("rexon-cinnamon-bg-watch".into()).spawn(|| {
-            let watch = || -> zbus::Result<()> {
-                let conn = zbus::blocking::Connection::session()?;
-                let proxy = zbus::blocking::fdo::DBusProxy::new(&conn)?;
-                for signal in proxy.receive_name_owner_changed_with_args(&[(0, CINNAMON_BG_BUS)])? {
-                    if signal.args()?.new_owner().is_some() {
-                        on_cinnamon_bg_owner_appeared_live();
+        let spawned = std::thread::Builder::new()
+            .name("rexon-cinnamon-bg-watch".into())
+            .spawn(|| {
+                let watch = || -> zbus::Result<()> {
+                    let conn = zbus::blocking::Connection::session()?;
+                    let proxy = zbus::blocking::fdo::DBusProxy::new(&conn)?;
+                    for signal in
+                        proxy.receive_name_owner_changed_with_args(&[(0, CINNAMON_BG_BUS)])?
+                    {
+                        if signal.args()?.new_owner().is_some() {
+                            on_cinnamon_bg_owner_appeared_live();
+                        }
                     }
+                    Ok(())
+                };
+                if let Err(e) = watch() {
+                    crate::log_warn!(
+                        "cinnamon-bg",
+                        "слежка за службой фона Cinnamon оборвалась: {e}"
+                    );
                 }
-                Ok(())
-            };
-            if let Err(e) = watch() {
-                crate::log_warn!("cinnamon-bg", "слежка за службой фона Cinnamon оборвалась: {e}");
-            }
-        });
+            });
         if let Err(e) = spawned {
-            crate::log_warn!("cinnamon-bg", "слежка за службой фона Cinnamon не запущена: {e}");
+            crate::log_warn!(
+                "cinnamon-bg",
+                "слежка за службой фона Cinnamon не запущена: {e}"
+            );
         }
     });
 }
@@ -960,11 +1125,16 @@ pub const LAYER_SHELL_CLIENT_BIN: &str = "waywallen-layer-shell";
 /// the mount point, and the output client lies there too), next to live
 /// daemon processes, next to the distribution package's daemon. The last
 /// chance is a `PATH` lookup by the executor ([`LAYER_SHELL_CLIENT_BIN`]).
-pub fn layer_shell_client_candidates(parent_exe: Option<&str>, daemon_exes: &[String]) -> Vec<String> {
+pub fn layer_shell_client_candidates(
+    parent_exe: Option<&str>,
+    daemon_exes: &[String],
+) -> Vec<String> {
     let sibling = |exe: &str| {
-        std::path::Path::new(exe)
-            .parent()
-            .map(|d| d.join(LAYER_SHELL_CLIENT_BIN).to_string_lossy().into_owned())
+        std::path::Path::new(exe).parent().map(|d| {
+            d.join(LAYER_SHELL_CLIENT_BIN)
+                .to_string_lossy()
+                .into_owned()
+        })
     };
     let is_daemon = |exe: &str| {
         std::path::Path::new(exe)
@@ -1031,7 +1201,9 @@ pub fn set_layer_shell_display_off_live(off: bool) -> bool {
         return false;
     }
     let done = if off {
-        p.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok()) && std::fs::write(p, b"").is_ok()
+        p.parent()
+            .is_some_and(|d| std::fs::create_dir_all(d).is_ok())
+            && std::fs::write(p, b"").is_ok()
     } else {
         std::fs::remove_file(p).is_ok()
     };
@@ -1039,7 +1211,11 @@ pub fn set_layer_shell_display_off_live(off: bool) -> bool {
         crate::log_info!(
             "cinnamon-bg",
             "вывод сцен Wallpaper Engine {}",
-            if off { "отпущен ради своих обоев" } else { "возвращён" }
+            if off {
+                "отпущен ради своих обоев"
+            } else {
+                "возвращён"
+            }
         );
     }
     done
@@ -1058,9 +1234,15 @@ pub enum WaylandHostRole {
 /// layer-shell and a found `waywallen-layer-shell` — bring it up (on any
 /// desktop from [`REXON_DISPLAY_DESKTOPS`]: Cinnamon 6.8, XFCE/LXQt on
 /// labwc); otherwise wait.
-pub fn wayland_host_role(globals: &[String], client_bin: Option<&str>, socket: &str) -> WaylandHostRole {
+pub fn wayland_host_role(
+    globals: &[String],
+    client_bin: Option<&str>,
+    socket: &str,
+) -> WaylandHostRole {
     match client_bin {
-        Some(bin) if globals_have_layer_shell(globals) => WaylandHostRole::Delegate(layer_shell_client_argv(bin, socket)),
+        Some(bin) if globals_have_layer_shell(globals) => {
+            WaylandHostRole::Delegate(layer_shell_client_argv(bin, socket))
+        }
         _ => WaylandHostRole::Idle,
     }
 }
@@ -1122,12 +1304,18 @@ pub fn set_waywallen_gnome_display(io: &dyn GnomeExtIo, on: bool) -> GnomeDispla
     if waywallen_gnome_ext_dir(io).is_none() {
         return GnomeDisplaySwitch::Skipped;
     }
-    let state = parse_shell_ext_state("gnome", io.run(&gnome_ext_info_argv(WAYWALLEN_GNOME_EXT_ID)).as_deref());
+    let state = parse_shell_ext_state(
+        "gnome",
+        io.run(&gnome_ext_info_argv(WAYWALLEN_GNOME_EXT_ID))
+            .as_deref(),
+    );
     match (state, on) {
         (S::Unknown, _) => return GnomeDisplaySwitch::Skipped,
         (S::Enabled, true) => return GnomeDisplaySwitch::Already,
         // Not working — and does not cover the desktop either.
-        (S::Disabled | S::Error | S::OutOfDate | S::NotLoaded, false) => return GnomeDisplaySwitch::Already,
+        (S::Disabled | S::Error | S::OutOfDate | S::NotLoaded, false) => {
+            return GnomeDisplaySwitch::Already
+        }
         _ => {}
     }
     // The shell itself (`EnableExtension`/`DisableExtension`): it also edits
@@ -1139,16 +1327,25 @@ pub fn set_waywallen_gnome_display(io: &dyn GnomeExtIo, on: bool) -> GnomeDispla
     // foreign extension's schemas, and under disk load that takes 5+ s.
     // The bus did not answer — the fallback path: the settings list without
     // losing foreign uuids.
-    let ok = io.run(&gnome_ext_toggle_argv(WAYWALLEN_GNOME_EXT_ID, on)).is_some_and(|out| out.contains("true"))
+    let ok = io
+        .run(&gnome_ext_toggle_argv(WAYWALLEN_GNOME_EXT_ID, on))
+        .is_some_and(|out| out.contains("true"))
         || {
-            use crate::de_customization::{gsettings_list_add_script, gsettings_list_remove_script};
-            let (schema, key, uuid) = ("org.gnome.shell", "enabled-extensions", WAYWALLEN_GNOME_EXT_ID);
+            use crate::de_customization::{
+                gsettings_list_add_script, gsettings_list_remove_script,
+            };
+            let (schema, key, uuid) = (
+                "org.gnome.shell",
+                "enabled-extensions",
+                WAYWALLEN_GNOME_EXT_ID,
+            );
             let script = if on {
                 gsettings_list_add_script(schema, key, uuid, uuid)
             } else {
                 gsettings_list_remove_script(schema, key, uuid)
             };
-            io.run(&["sh".to_string(), "-c".to_string(), script]).is_some()
+            io.run(&["sh".to_string(), "-c".to_string(), script])
+                .is_some()
         };
     match (ok, state) {
         // Enabled, but there will be no display now: tell the hold-back "it did not
@@ -1167,8 +1364,16 @@ pub fn gnome_ext_toggle_argv(uuid: &str, on: bool) -> Vec<String> {
         "org.gnome.Shell.Extensions.DisableExtension"
     };
     [
-        "gdbus", "call", "--session", "--dest", "org.gnome.Shell", "--object-path", "/org/gnome/Shell",
-        "--method", method, uuid,
+        "gdbus",
+        "call",
+        "--session",
+        "--dest",
+        "org.gnome.Shell",
+        "--object-path",
+        "/org/gnome/Shell",
+        "--method",
+        method,
+        uuid,
     ]
     .iter()
     .map(|s| s.to_string())
@@ -1186,17 +1391,26 @@ impl GnomeExtIo for LiveGnomeExtIo {
         std::path::Path::new(path).is_dir()
     }
     fn run(&self, argv: &[String]) -> Option<String> {
-        crate::splash_exec::run_capture(argv, 20.0).filter(|o| o.rc == 0).map(|o| o.stdout)
+        crate::splash_exec::run_capture(argv, 20.0)
+            .filter(|o| o.rc == 0)
+            .map(|o| o.stdout)
     }
 }
 
 /// The same on a live session, with a journal entry when something was switched.
 pub fn set_waywallen_gnome_display_live(on: bool) -> GnomeDisplaySwitch {
     let res = set_waywallen_gnome_display(&LiveGnomeExtIo, on);
-    let what = if on { "включено" } else { "выключено" };
+    let what = if on {
+        "включено"
+    } else {
+        "выключено"
+    };
     match res {
         GnomeDisplaySwitch::Switched => {
-            crate::log_info!("gnome-display", "расширение вывода waywallen {what} ({WAYWALLEN_GNOME_EXT_ID})")
+            crate::log_info!(
+                "gnome-display",
+                "расширение вывода waywallen {what} ({WAYWALLEN_GNOME_EXT_ID})"
+            )
         }
         GnomeDisplaySwitch::Failed => crate::log_warn!(
             "gnome-display",
@@ -1254,7 +1468,10 @@ pub const REXON_DISPLAY_PRIORITY: i32 = 60;
 /// `displays` directory (`$XDG_DATA_HOME/waywallen/displays`). Any daemon
 /// reads it — the AppImage one bundled in Rexon and the distribution package.
 pub fn rexon_display_manifest_path(xdg_data_home: &str) -> String {
-    format!("{}/waywallen/displays/{REXON_DISPLAY_NAME}.toml", xdg_data_home.trim_end_matches('/'))
+    format!(
+        "{}/waywallen/displays/{REXON_DISPLAY_NAME}.toml",
+        xdg_data_home.trim_end_matches('/')
+    )
 }
 
 /// Escape a string for TOML (a basic quoted string).
@@ -1276,7 +1493,13 @@ fn toml_str(value: &str) -> String {
 /// The output definition text (the daemon's `DisplayManifest`: the `[display]` section).
 /// The daemon runs `bin --socket <path> <extra_args>` and watches it itself.
 pub fn rexon_display_manifest(host_bin: &str) -> String {
-    let list = |items: &[&str]| items.iter().map(|s| toml_str(s)).collect::<Vec<_>>().join(", ");
+    let list = |items: &[&str]| {
+        items
+            .iter()
+            .map(|s| toml_str(s))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
     format!(
         "# Rexon: live wallpaper on X11 desktops where waywallen has no output\n\
          # of its own. Rexon writes the file itself; manual edits will be overwritten.\n\
@@ -1305,7 +1528,11 @@ pub fn rexon_display_manifest_stale(current: Option<&str>, host_bin: &str) -> bo
 /// package puts the host into `/usr/bin`).
 pub fn rexon_display_host_sibling(self_exe: &str) -> Option<String> {
     let dir = std::path::Path::new(self_exe).parent()?;
-    Some(dir.join(crate::wallpaper_engine::WALLPAPER_HOST_BINARY).to_string_lossy().into_owned())
+    Some(
+        dir.join(crate::wallpaper_engine::WALLPAPER_HOST_BINARY)
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 /// The command line with which Rexon launches the host output client itself —
@@ -1324,7 +1551,10 @@ pub fn rexon_display_host_argv(host_bin: &str, socket: &str) -> Vec<String> {
 
 /// The "another host instance is already showing the output" lock.
 pub fn rexon_host_lock_path(xdg_runtime_dir: &str) -> String {
-    format!("{}/rexon-waywallen-display.lock", xdg_runtime_dir.trim_end_matches('/'))
+    format!(
+        "{}/rexon-waywallen-display.lock",
+        xdg_runtime_dir.trim_end_matches('/')
+    )
 }
 
 /// Whether the host output client should only wait, showing nothing.
@@ -1466,7 +1696,8 @@ pub fn desktop_icons_state_path(xdg_state_home: &str, home: &str) -> String {
 }
 
 fn gsettings_get(io: &mut impl DesktopIconsIo, schema: &str, key: &str) -> Option<String> {
-    io.run(&["gsettings", "get", schema, key]).map(|out| out.trim().trim_matches('\'').to_string())
+    io.run(&["gsettings", "get", schema, key])
+        .map(|out| out.trim().trim_matches('\'').to_string())
 }
 
 fn gsettings_bool(io: &mut impl DesktopIconsIo, schema: &str, key: &str) -> Option<bool> {
@@ -1537,7 +1768,10 @@ pub fn icons_window_toggle(instance: &str, class: &str) -> Option<(&'static str,
 /// turned off. True — the window was recreated and the key is on again.
 pub fn recreate_icons_window(io: &mut impl DesktopIconsIo, schema: &str, key: &str) -> bool {
     if gsettings_bool(io, schema, key) != Some(true) {
-        crate::log_info!("desktop-icons", "{schema} {key} не включён — пересоздавать окно значков незачем");
+        crate::log_info!(
+            "desktop-icons",
+            "{schema} {key} не включён — пересоздавать окно значков незачем"
+        );
         return false;
     }
     if !gsettings_set(io, schema, key, false) {
@@ -1550,7 +1784,10 @@ pub fn recreate_icons_window(io: &mut impl DesktopIconsIo, schema: &str, key: &s
     io.pause_ms(CAJA_DESKTOP_RECREATE_PAUSE_MS);
     let back = gsettings_set(io, schema, key, true);
     if !back {
-        crate::log_warn!("desktop-icons", "{schema} {key} не вернулся в true — значки стола выключены");
+        crate::log_warn!(
+            "desktop-icons",
+            "{schema} {key} не вернулся в true — значки стола выключены"
+        );
     }
     back
 }
@@ -1580,7 +1817,10 @@ impl DesktopIconsSaved {
             ));
         }
         if let Some(before) = &self.nemo_ignored_before {
-            text.push_str(&format!("nemo-ignored-desktop-handlers-before={}\n", one_line(before)));
+            text.push_str(&format!(
+                "nemo-ignored-desktop-handlers-before={}\n",
+                one_line(before)
+            ));
         }
         text
     }
@@ -1589,7 +1829,9 @@ impl DesktopIconsSaved {
     pub fn parse(text: &str) -> Option<Self> {
         let mut saved = DesktopIconsSaved::default();
         for line in text.lines() {
-            let Some((key, value)) = line.split_once('=') else { continue };
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
             let flag = value.trim() == "true";
             match key.trim() {
                 "owner" => saved.caja_recorded = value.trim() == "caja",
@@ -1616,10 +1858,16 @@ fn one_line(text: &str) -> String {
 /// The recorded previous state, supplemented with `change` — back into the
 /// file. Parts recorded earlier are not lost: Caja and Nemo each write their own.
 fn update_saved(io: &mut impl DesktopIconsIo, change: impl FnOnce(&mut DesktopIconsSaved)) {
-    let mut saved = io.read_state().and_then(|s| DesktopIconsSaved::parse(&s)).unwrap_or_default();
+    let mut saved = io
+        .read_state()
+        .and_then(|s| DesktopIconsSaved::parse(&s))
+        .unwrap_or_default();
     change(&mut saved);
     if !io.write_state(Some(&saved.to_text())) {
-        crate::log_warn!("desktop-icons", "прежнее состояние стола не записалось — откатить его будет нечем");
+        crate::log_warn!(
+            "desktop-icons",
+            "прежнее состояние стола не записалось — откатить его будет нечем"
+        );
     }
 }
 
@@ -1687,16 +1935,32 @@ fn nemo_has_ignored_key(io: &mut impl DesktopIconsIo) -> bool {
 }
 
 fn nemo_ignored_get(io: &mut impl DesktopIconsIo) -> Option<(String, Vec<String>)> {
-    let raw = io.run(&["gsettings", "get", NEMO_DESKTOP_SCHEMA, NEMO_IGNORED_HANDLERS_KEY])?;
+    let raw = io.run(&[
+        "gsettings",
+        "get",
+        NEMO_DESKTOP_SCHEMA,
+        NEMO_IGNORED_HANDLERS_KEY,
+    ])?;
     let raw = raw.trim().to_string();
     let list = parse_gvariant_strv(&raw)?;
     Some((raw, list))
 }
 
 fn nemo_ignored_set(io: &mut impl DesktopIconsIo, value: &str) -> bool {
-    let ok = io.run(&["gsettings", "set", NEMO_DESKTOP_SCHEMA, NEMO_IGNORED_HANDLERS_KEY, value]).is_some();
+    let ok = io
+        .run(&[
+            "gsettings",
+            "set",
+            NEMO_DESKTOP_SCHEMA,
+            NEMO_IGNORED_HANDLERS_KEY,
+            value,
+        ])
+        .is_some();
     if !ok {
-        crate::log_warn!("desktop-icons", "не записалось {NEMO_DESKTOP_SCHEMA} {NEMO_IGNORED_HANDLERS_KEY} = {value}");
+        crate::log_warn!(
+            "desktop-icons",
+            "не записалось {NEMO_DESKTOP_SCHEMA} {NEMO_IGNORED_HANDLERS_KEY} = {value}"
+        );
     }
     ok
 }
@@ -1709,7 +1973,10 @@ fn prepare_nemo_handlers(io: &mut impl DesktopIconsIo) {
         return;
     }
     let Some((raw, mut list)) = nemo_ignored_get(io) else {
-        crate::log_warn!("desktop-icons", "{NEMO_DESKTOP_SCHEMA} {NEMO_IGNORED_HANDLERS_KEY} не прочитался — не трогаю");
+        crate::log_warn!(
+            "desktop-icons",
+            "{NEMO_DESKTOP_SCHEMA} {NEMO_IGNORED_HANDLERS_KEY} не прочитался — не трогаю"
+        );
         return;
     };
     if list.iter().any(|e| is_rexon_handler(e)) {
@@ -1722,7 +1989,10 @@ fn prepare_nemo_handlers(io: &mut impl DesktopIconsIo) {
     });
     list.push(NEMO_REXON_HANDLER.to_string());
     if nemo_ignored_set(io, &format_gvariant_strv(&list)) {
-        crate::log_info!("desktop-icons", "nemo-desktop: окно обоев в {NEMO_IGNORED_HANDLERS_KEY} (было {raw})");
+        crate::log_info!(
+            "desktop-icons",
+            "nemo-desktop: окно обоев в {NEMO_IGNORED_HANDLERS_KEY} (было {raw})"
+        );
     }
 }
 
@@ -1736,14 +2006,22 @@ fn restore_nemo_handlers(io: &mut impl DesktopIconsIo, before: &str) {
     if !current.iter().any(|e| is_rexon_handler(e)) {
         return;
     }
-    let rest: Vec<String> = current.into_iter().filter(|e| !is_rexon_handler(e)).collect();
+    let rest: Vec<String> = current
+        .into_iter()
+        .filter(|e| !is_rexon_handler(e))
+        .collect();
     if parse_gvariant_strv(before).as_deref() != Some(rest.as_slice()) {
         nemo_ignored_set(io, &format_gvariant_strv(&rest));
         return;
     }
     // The previous value may have been the schema default — then a reset
     // restores it without leaving an entry in dconf that was not there.
-    let _ = io.run(&["gsettings", "reset", NEMO_DESKTOP_SCHEMA, NEMO_IGNORED_HANDLERS_KEY]);
+    let _ = io.run(&[
+        "gsettings",
+        "reset",
+        NEMO_DESKTOP_SCHEMA,
+        NEMO_IGNORED_HANDLERS_KEY,
+    ]);
     if nemo_ignored_get(io).map(|(_, list)| list) != Some(rest) {
         nemo_ignored_set(io, before);
     }
@@ -1767,7 +2045,9 @@ pub fn desktop_icons_kept_text(compositing_turned_on: bool) -> String {
     );
     if compositing_turned_on {
         text.push(' ');
-        text.push_str(&crate::i18n::tr("Marco's compositing was turned on for this as well."));
+        text.push_str(&crate::i18n::tr(
+            "Marco's compositing was turned on for this as well.",
+        ));
     }
     text
 }
@@ -1781,13 +2061,22 @@ pub fn desktop_icons_kept_text(compositing_turned_on: bool) -> String {
 /// The nemo-desktop key is edited on any of these desktops where its schema
 /// exists: nemo-desktop is also run outside Cinnamon (its fallback mode), and
 /// its desktop window check is the same.
-pub fn prepare_desktop_icons(io: &mut impl DesktopIconsIo, owner: DesktopIconsOwner) -> Option<String> {
+pub fn prepare_desktop_icons(
+    io: &mut impl DesktopIconsIo,
+    owner: DesktopIconsOwner,
+) -> Option<String> {
     prepare_nemo_handlers(io);
     match owner {
         DesktopIconsOwner::Nemo => None,
         DesktopIconsOwner::Xfdesktop => {
             // 0 — no icons; unset — the xfdesktop default (files).
-            let style = io.run(&["xfconf-query", "-c", "xfce4-desktop", "-p", "/desktop-icons/style"]);
+            let style = io.run(&[
+                "xfconf-query",
+                "-c",
+                "xfce4-desktop",
+                "-p",
+                "/desktop-icons/style",
+            ]);
             (style.as_deref().map(str::trim) != Some("0")).then(|| desktop_icons_hidden_text(owner))
         }
         DesktopIconsOwner::Caja => prepare_caja(io),
@@ -1800,18 +2089,27 @@ fn prepare_caja(io: &mut impl DesktopIconsIo) -> Option<String> {
         return None;
     }
     if !caja_has_transparent_key(io) {
-        crate::log_info!("desktop-icons", "у Caja нет ключа {CAJA_TRANSPARENT_KEY} — значки будут под живыми обоями");
+        crate::log_info!(
+            "desktop-icons",
+            "у Caja нет ключа {CAJA_TRANSPARENT_KEY} — значки будут под живыми обоями"
+        );
         return Some(desktop_icons_hidden_text(DesktopIconsOwner::Caja));
     }
-    let transparent_on = gsettings_bool(io, CAJA_DESKTOP_SCHEMA, CAJA_TRANSPARENT_KEY) == Some(true);
+    let transparent_on =
+        gsettings_bool(io, CAJA_DESKTOP_SCHEMA, CAJA_TRANSPARENT_KEY) == Some(true);
     let marco = mate_wm_is_marco(io);
-    let compositing_off = marco && gsettings_bool(io, MARCO_GENERAL_SCHEMA, MARCO_COMPOSITING_KEY) == Some(false);
+    let compositing_off =
+        marco && gsettings_bool(io, MARCO_GENERAL_SCHEMA, MARCO_COMPOSITING_KEY) == Some(false);
     if transparent_on && !compositing_off {
         return None;
     }
     // Record what was there — only on the first apply: a repeated one would see
     // our own values.
-    if !io.read_state().and_then(|s| DesktopIconsSaved::parse(&s)).is_some_and(|s| s.caja_recorded) {
+    if !io
+        .read_state()
+        .and_then(|s| DesktopIconsSaved::parse(&s))
+        .is_some_and(|s| s.caja_recorded)
+    {
         update_saved(io, |saved| {
             saved.caja_recorded = true;
             saved.caja_transparent_was_off = !transparent_on;
@@ -1830,7 +2128,11 @@ fn prepare_caja(io: &mut impl DesktopIconsIo) -> Option<String> {
     crate::log_info!(
         "desktop-icons",
         "Caja: сквозной фон стола включён{}",
-        if compositing_off { ", композитор Marco включён" } else { "" }
+        if compositing_off {
+            ", композитор Marco включён"
+        } else {
+            ""
+        }
     );
     Some(desktop_icons_kept_text(compositing_off))
 }

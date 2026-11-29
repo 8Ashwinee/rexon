@@ -79,7 +79,6 @@ pub fn take_notes(notes: &Notes) -> Vec<String> {
         .unwrap_or_default()
 }
 
-
 /// The real ImpIo executor: actual file-system operations and subprocesses.
 pub struct LiveImpIo {
     /// Wallpaper upscaling (None — only can_import is possible).
@@ -93,7 +92,11 @@ pub struct LiveImpIo {
 impl LiveImpIo {
     /// Executor with wallpaper upscaling (`None` — without upscaling).
     pub fn new(upscaler: Option<UpscaleFn>) -> Self {
-        LiveImpIo { upscaler, io_err: None, tmp_seq: 0 }
+        LiveImpIo {
+            upscaler,
+            io_err: None,
+            tmp_seq: 0,
+        }
     }
 
     fn fail(&mut self, what: &str, path: &str, e: &std::io::Error) {
@@ -134,7 +137,9 @@ fn in_path(name: &str) -> bool {
     if name.contains('/') {
         return is_executable(std::path::Path::new(name));
     }
-    let Some(paths) = std::env::var_os("PATH") else { return false };
+    let Some(paths) = std::env::var_os("PATH") else {
+        return false;
+    };
     std::env::split_paths(&paths).any(|d| is_executable(&d.join(name)))
 }
 
@@ -159,7 +164,9 @@ pub fn tool_available(name: &str) -> bool {
 
 /// argv with the real tool name (if the canonical one was not found).
 fn resolved_tool_argv(argv: Vec<String>) -> Vec<String> {
-    let Some(head) = argv.first() else { return argv };
+    let Some(head) = argv.first() else {
+        return argv;
+    };
     if in_path(head) {
         return argv;
     }
@@ -184,7 +191,9 @@ fn resolved_tool_argv(argv: Vec<String>) -> Vec<String> {
 
 /// Recursive traversal for walk (topdown, directory symlinks are not followed).
 fn walk_rec(dir: &std::path::Path, out: &mut Vec<core_imp::WalkEntry>) {
-    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
     let mut names: Vec<String> = rd
         .filter_map(|e| e.ok())
         .map(|e| e.file_name().to_string_lossy().into_owned())
@@ -237,59 +246,60 @@ fn copy_tree_rec(src: &std::path::Path, dest: &std::path::Path) -> std::io::Resu
 /// `utils.run_tool` — and two copies of this loop would silently drift apart
 /// (rule #12).
 fn run_tool(argv: Vec<String>, timeout: u64) -> (bool, Vec<u8>) {
-        use std::io::Read;
-        use std::process::{Command, Stdio};
-        let none = (false, Vec::new());
-        // The converter name goes through the shared resolver: on ImageMagick 7
-        // `magick` runs instead of `convert`, and `magick identify` instead of
-        // `identify`. If there is no program at all — an honest command failure below.
-        let argv = resolved_tool_argv(argv);
-        let Some((bin, rest)) = argv.split_first() else { return none };
-        let child = Command::new(bin)
-            .args(rest)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn();
-        let mut child = match child {
-            Ok(c) => c,
-            // no binary — an executor assumption: treated as a command failure
-            Err(_) => return none,
-        };
-        let reader = |pipe: Option<std::process::ChildStdout>,
-                      errpipe: Option<std::process::ChildStderr>| {
-            let mut out = Vec::new();
-            if let Some(mut p) = pipe {
-                let _ = p.read_to_end(&mut out);
-            }
-            if let Some(mut p) = errpipe {
-                let mut sink = Vec::new();
-                let _ = p.read_to_end(&mut sink);
-            }
-            out
-        };
-        let stdout_pipe = child.stdout.take();
-        let stderr_pipe = child.stderr.take();
-        let t = std::thread::spawn(move || reader(stdout_pipe, stderr_pipe));
-        let deadline =
-            std::time::Instant::now() + std::time::Duration::from_secs(timeout);
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(st)) => break Some(st),
-                Ok(None) => {
-                    if std::time::Instant::now() >= deadline {
-                        // timeout — an executor assumption: a command failure
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        break None;
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(20));
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    let none = (false, Vec::new());
+    // The converter name goes through the shared resolver: on ImageMagick 7
+    // `magick` runs instead of `convert`, and `magick identify` instead of
+    // `identify`. If there is no program at all — an honest command failure below.
+    let argv = resolved_tool_argv(argv);
+    let Some((bin, rest)) = argv.split_first() else {
+        return none;
+    };
+    let child = Command::new(bin)
+        .args(rest)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn();
+    let mut child = match child {
+        Ok(c) => c,
+        // no binary — an executor assumption: treated as a command failure
+        Err(_) => return none,
+    };
+    let reader = |pipe: Option<std::process::ChildStdout>,
+                  errpipe: Option<std::process::ChildStderr>| {
+        let mut out = Vec::new();
+        if let Some(mut p) = pipe {
+            let _ = p.read_to_end(&mut out);
+        }
+        if let Some(mut p) = errpipe {
+            let mut sink = Vec::new();
+            let _ = p.read_to_end(&mut sink);
+        }
+        out
+    };
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
+    let t = std::thread::spawn(move || reader(stdout_pipe, stderr_pipe));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(timeout);
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break Some(st),
+            Ok(None) => {
+                if std::time::Instant::now() >= deadline {
+                    // timeout — an executor assumption: a command failure
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break None;
                 }
-                Err(_) => break None,
+                std::thread::sleep(std::time::Duration::from_millis(20));
             }
-        };
-        let stdout = t.join().unwrap_or_default();
-        (status.map(|s| s.success()).unwrap_or(false), stdout)
+            Err(_) => break None,
+        }
+    };
+    let stdout = t.join().unwrap_or_default();
+    (status.map(|s| s.success()).unwrap_or(false), stdout)
 }
 
 impl core_imp::ImpIo for LiveImpIo {
@@ -315,10 +325,7 @@ impl core_imp::ImpIo for LiveImpIo {
             last = base.join(&name);
             match std::fs::create_dir(&last) {
                 Ok(()) => {
-                    let _ = std::fs::set_permissions(
-                        &last,
-                        std::fs::Permissions::from_mode(0o700),
-                    );
+                    let _ = std::fs::set_permissions(&last, std::fs::Permissions::from_mode(0o700));
                     return last.to_string_lossy().into_owned();
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
@@ -349,7 +356,9 @@ impl core_imp::ImpIo for LiveImpIo {
     }
 
     fn listdir(&mut self, path: &str) -> Vec<String> {
-        let Ok(rd) = std::fs::read_dir(path) else { return Vec::new() };
+        let Ok(rd) = std::fs::read_dir(path) else {
+            return Vec::new();
+        };
         let mut names: Vec<String> = rd
             .filter_map(|e| e.ok())
             .map(|e| e.file_name().to_string_lossy().into_owned())
@@ -425,10 +434,7 @@ impl core_imp::ImpIo for LiveImpIo {
     }
 
     fn copy_tree(&mut self, src: &str, dest: &str) {
-        if let Err(e) = copy_tree_rec(
-            std::path::Path::new(src),
-            std::path::Path::new(dest),
-        ) {
+        if let Err(e) = copy_tree_rec(std::path::Path::new(src), std::path::Path::new(dest)) {
             self.fail("copytree", src, &e);
         }
     }
@@ -455,10 +461,9 @@ impl core_imp::ImpIo for LiveImpIo {
     }
 
     fn extract_zip(&mut self, archive: &str, dest: &str) {
-        if let Err(e) = core_ext::safe_zip_extract(
-            std::path::Path::new(archive),
-            std::path::Path::new(dest),
-        ) {
+        if let Err(e) =
+            core_ext::safe_zip_extract(std::path::Path::new(archive), std::path::Path::new(dest))
+        {
             let msg = match e {
                 core_ext::ArchiveError::ZipSlip(m)
                 | core_ext::ArchiveError::BadZip(m)
@@ -471,10 +476,7 @@ impl core_imp::ImpIo for LiveImpIo {
     }
 
     fn pack_rxn(&mut self, src: &str, dest: &str) {
-        if let Err(e) = core_ext::pack_rxn(
-            std::path::Path::new(src),
-            std::path::Path::new(dest),
-        ) {
+        if let Err(e) = core_ext::pack_rxn(std::path::Path::new(src), std::path::Path::new(dest)) {
             let msg = match e {
                 core_ext::ArchiveError::ZipSlip(m)
                 | core_ext::ArchiveError::BadZip(m)
@@ -589,8 +591,7 @@ pub fn retranslate_windows_cursors(
         }
         tmp
     };
-    let result =
-        core_imp::cursor_retranslate_dir(&mut io, &dir.to_string_lossy(), &out);
+    let result = core_imp::cursor_retranslate_dir(&mut io, &dir.to_string_lossy(), &out);
     if let Some(tmp) = unpacked {
         let _ = std::fs::remove_dir_all(tmp);
     }
@@ -632,7 +633,10 @@ pub struct LiveUpIo {
 impl LiveUpIo {
     /// An executor that knows how to complain.
     pub fn new(notes: Notes, family: &str) -> Self {
-        LiveUpIo { notes, family: family.to_string() }
+        LiveUpIo {
+            notes,
+            family: family.to_string(),
+        }
     }
 }
 
@@ -701,7 +705,10 @@ impl crate::upscaler::UpIo for LiveUpIo {
                 return Some(size);
             }
         }
-        note(&self.notes, crate::upscaler::note_upscale_skipped(&self.family));
+        note(
+            &self.notes,
+            crate::upscaler::note_upscale_skipped(&self.family),
+        );
         Some((0, 0))
     }
 
@@ -732,7 +739,9 @@ impl crate::upscaler::UpIo for LiveUpIo {
     }
 
     fn listdir(&mut self, path: &str) -> Vec<String> {
-        let Ok(rd) = std::fs::read_dir(path) else { return Vec::new() };
+        let Ok(rd) = std::fs::read_dir(path) else {
+            return Vec::new();
+        };
         let mut names: Vec<String> = rd
             .filter_map(|e| e.ok())
             .map(|e| e.file_name().to_string_lossy().into_owned())
@@ -871,7 +880,6 @@ pub fn upscale_hook(notes: Notes, family: &str) -> UpscaleFn {
     Box::new(move |data_dir: &str| {
         let local_exe = crate::upscaler::esrgan_local_exe(&home_dir());
         let mut io = LiveUpIo::new(notes.clone(), &family);
-        crate::upscaler::process_wallpapers_in_dir(&mut io, data_dir, &local_exe)
-            .max(0) as u64
+        crate::upscaler::process_wallpapers_in_dir(&mut io, data_dir, &local_exe).max(0) as u64
     })
 }

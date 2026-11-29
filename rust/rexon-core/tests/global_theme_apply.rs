@@ -40,7 +40,10 @@ impl LookIo for Machine {
     fn run(&self, argv: &[String]) -> (bool, String) {
         self.trace.borrow_mut().push(argv.join(" "));
         match self.immutable {
-            Some(v) => (true, format!("method return time=1 sender=:1.2\n   boolean {v}\n")),
+            Some(v) => (
+                true,
+                format!("method return time=1 sender=:1.2\n   boolean {v}\n"),
+            ),
             None => (false, "org.freedesktop.DBus.Error.ServiceUnknown".into()),
         }
     }
@@ -108,12 +111,33 @@ fn with_rich(m: Machine) -> Machine {
     m.file(&format!("{USER}/Rich/metadata.json"), "{}")
         .file(&format!("{USER}/Rich/contents/defaults"), RICH)
         .file(&format!("{USER}/Rich/contents/splash/Splash.qml"), "")
-        .file(&format!("{SYSTEM}/{}/metadata.json", th::LNF_FALLBACK_PACKAGE), "{}")
-        .file(&format!("{SYSTEM}/{}/contents/defaults", th::LNF_FALLBACK_PACKAGE), "[kdeglobals][General]\nColorScheme=BreezeLight\n")
-        .file(&format!("{SYSTEM}/{}/contents/splash/Splash.qml", th::LNF_FALLBACK_PACKAGE), "")
-        .file(&format!("{SYSTEM}/{}/contents/layouts/org.kde.plasma.desktop-layout.js", th::LNF_FALLBACK_PACKAGE), "")
         .file(
-            &format!("{SYSTEM}/{}/contents/layouts/defaults", th::LNF_FALLBACK_PACKAGE),
+            &format!("{SYSTEM}/{}/metadata.json", th::LNF_FALLBACK_PACKAGE),
+            "{}",
+        )
+        .file(
+            &format!("{SYSTEM}/{}/contents/defaults", th::LNF_FALLBACK_PACKAGE),
+            "[kdeglobals][General]\nColorScheme=BreezeLight\n",
+        )
+        .file(
+            &format!(
+                "{SYSTEM}/{}/contents/splash/Splash.qml",
+                th::LNF_FALLBACK_PACKAGE
+            ),
+            "",
+        )
+        .file(
+            &format!(
+                "{SYSTEM}/{}/contents/layouts/org.kde.plasma.desktop-layout.js",
+                th::LNF_FALLBACK_PACKAGE
+            ),
+            "",
+        )
+        .file(
+            &format!(
+                "{SYSTEM}/{}/contents/layouts/defaults",
+                th::LNF_FALLBACK_PACKAGE
+            ),
             "[kwinrc][org.kde.kdecoration2]\nButtonsOnLeft=MS\nButtonsOnRight=HIAX\n",
         )
 }
@@ -135,7 +159,11 @@ fn plans(theme: &str, contents: &th::LnfContents) -> Value {
             home: HOME.into(),
             global_theme_ok: true,
             global: Some(GlobalPress {
-                choice: GlobalChoice { appearance, layout, parts: None },
+                choice: GlobalChoice {
+                    appearance,
+                    layout,
+                    parts: None,
+                },
                 contents: contents.clone(),
                 ..Default::default()
             }),
@@ -143,7 +171,9 @@ fn plans(theme: &str, contents: &th::LnfContents) -> Value {
         };
         let key = format!("appearance={appearance} layout={layout}");
         let got = match ai::press_plan_with(&ApplyAction::KdeGlobal, theme, &facts) {
-            PressPlan::Steps { steps, .. } => json!(steps.iter().map(|s| format!("{s:?}")).collect::<Vec<_>>()),
+            PressPlan::Steps { steps, .. } => {
+                json!(steps.iter().map(|s| format!("{s:?}")).collect::<Vec<_>>())
+            }
             PressPlan::Refused(why) => json!({ "refused": why }),
             other => json!(format!("{other:?}")),
         };
@@ -175,7 +205,8 @@ fn golden() {
     }
     doc.insert("Rich".into(), rich_golden());
     let text = serde_json::to_string_pretty(&Value::Object(doc)).unwrap() + "\n";
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/global_theme_apply.json");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden/global_theme_apply.json");
     if std::env::var("REXON_UPDATE_GOLDEN").is_ok_and(|v| v == "1") {
         std::fs::write(&path, &text).unwrap();
     } else {
@@ -193,7 +224,10 @@ fn kde_rules() {
     let m = machine();
     // Both kinds — two checkboxes, the default layout is NOT checked.
     let q = th::global_question("Full", &contents_of(&m, "Full"), false);
-    assert_eq!((q.appearance_row, q.layout_row), (GlobalRow::Checkbox, GlobalRow::Checkbox));
+    assert_eq!(
+        (q.appearance_row, q.layout_row),
+        (GlobalRow::Checkbox, GlobalRow::Checkbox)
+    );
     assert!(q.appearance_checked && !q.layout_checked);
     // Locked widgets: no layout checkbox.
     let q = th::global_question("Full", &contents_of(&m, "Full"), true);
@@ -202,29 +236,56 @@ fn kde_rules() {
     // (Plasma takes the Breeze layout), the label says so plainly, the checkbox
     // is unchecked; there is no tile mark.
     let q = th::global_question("LooksOnly", &contents_of(&m, "LooksOnly"), false);
-    assert_eq!((q.appearance_row, q.layout_row), (GlobalRow::Checkbox, GlobalRow::Checkbox));
+    assert_eq!(
+        (q.appearance_row, q.layout_row),
+        (GlobalRow::Checkbox, GlobalRow::Checkbox)
+    );
     assert!(q.appearance_checked && !q.layout_checked);
-    assert_eq!(q.layout_text, "Desktop and widget layout (from Breeze — the theme has none of its own)");
-    assert!(!th::lnf_has_desktop_layout(&m, &th::lnf_package_dir(&m, HOME, "LooksOnly").unwrap()));
+    assert_eq!(
+        q.layout_text,
+        "Desktop and widget layout (from Breeze — the theme has none of its own)"
+    );
+    assert!(!th::lnf_has_desktop_layout(
+        &m,
+        &th::lnf_package_dir(&m, HOME, "LooksOnly").unwrap()
+    ));
     // The layout from Breeze is the same plasmashell call with the theme name:
     // Plasma substitutes the fallback package itself.
     assert_eq!(th::LNF_FALLBACK_PACKAGE, "org.kde.breeze.desktop");
     let press = GlobalPress {
-        choice: GlobalChoice { appearance: false, layout: true, parts: None },
+        choice: GlobalChoice {
+            appearance: false,
+            layout: true,
+            parts: None,
+        },
         contents: contents_of(&m, "LooksOnly"),
         ..Default::default()
     };
-    let plan = format!("{:?}", th::apply_kde_global_choice_plan("LooksOnly", &press).unwrap().steps);
-    assert!(plan.contains("loadLookAndFeelDefaultLayout") && plan.contains("string:LooksOnly"), "{plan}");
+    let plan = format!(
+        "{:?}",
+        th::apply_kde_global_choice_plan("LooksOnly", &press)
+            .unwrap()
+            .steps
+    );
+    assert!(
+        plan.contains("loadLookAndFeelDefaultLayout") && plan.contains("string:LooksOnly"),
+        "{plan}"
+    );
     // One part — a line without a checkbox, and it is checked.
     let q = th::global_question("LayoutOnly", &contents_of(&m, "LayoutOnly"), false);
-    assert_eq!((q.appearance_row, q.layout_row), (GlobalRow::Hidden, GlobalRow::Bullet));
+    assert_eq!(
+        (q.appearance_row, q.layout_row),
+        (GlobalRow::Hidden, GlobalRow::Bullet)
+    );
     assert!(q.layout_checked && !q.appearance_checked);
     // An empty theme — an explanation instead of checkboxes.
     let q = th::global_question("Empty", &contents_of(&m, "Empty"), false);
     assert!(!q.empty_text.is_empty());
     // The user's copy of a theme overrides the system one.
-    assert_eq!(th::lnf_package_dir(&m, HOME, "Shadowed").unwrap(), format!("{USER}/Shadowed"));
+    assert_eq!(
+        th::lnf_package_dir(&m, HOME, "Shadowed").unwrap(),
+        format!("{USER}/Shadowed")
+    );
     assert!(!contents_of(&m, "Shadowed").layout.desktop);
     // A foreign name with "/" will not become a theme directory.
     assert_eq!(th::lnf_package_dir(&m, HOME, "../Full"), None);
@@ -239,7 +300,10 @@ fn live_question_asks_plasmashell() {
     m.immutable = Some("true");
     let q = th::global_question_live(&m, HOME, "Full", "Full", "kde").unwrap();
     assert_eq!(q.layout_row, GlobalRow::Hidden);
-    assert_eq!(m.trace.borrow().as_slice(), [th::plasma_immutable_argv().join(" ")]);
+    assert_eq!(
+        m.trace.borrow().as_slice(),
+        [th::plasma_immutable_argv().join(" ")]
+    );
     m.immutable = None;
     let q = th::global_question_live(&m, HOME, "Full", "Full", "kde").unwrap();
     assert_eq!(q.layout_row, GlobalRow::Checkbox);
@@ -249,13 +313,23 @@ fn live_question_asks_plasmashell() {
 /// Without the window (`global: None`) «Apply» is the old `-a` without the layout.
 #[test]
 fn without_question_plan_is_unchanged() {
-    let facts = ai::PressFacts { de: "kde".into(), home: HOME.into(), global_theme_ok: true, ..Default::default() };
-    let PressPlan::Steps { steps, .. } = ai::press_plan_with(&ApplyAction::KdeGlobal, "Full", &facts) else {
+    let facts = ai::PressFacts {
+        de: "kde".into(),
+        home: HOME.into(),
+        global_theme_ok: true,
+        ..Default::default()
+    };
+    let PressPlan::Steps { steps, .. } =
+        ai::press_plan_with(&ApplyAction::KdeGlobal, "Full", &facts)
+    else {
         panic!("план");
     };
     assert_eq!(steps.len(), 1);
     let line = format!("{:?}", steps[0]);
-    assert!(line.contains("\"plasma-apply-lookandfeel\", \"-a\", \"Full\"]"), "{line}");
+    assert!(
+        line.contains("\"plasma-apply-lookandfeel\", \"-a\", \"Full\"]"),
+        "{line}"
+    );
 }
 
 /// The window's Russian labels come from the real `po/ru.po`.
@@ -268,7 +342,10 @@ fn russian_texts() {
     assert_eq!(q.layout_text, "Расположение рабочего стола и виджетов");
     assert_eq!(q.appearance_text, "Оформление");
     let q = th::global_question("LooksOnly", &contents_of(&m, "LooksOnly"), false);
-    assert_eq!(q.layout_text, "Расположение рабочего стола и виджетов (из Breeze — своего в теме нет)");
+    assert_eq!(
+        q.layout_text,
+        "Расположение рабочего стола и виджетов (из Breeze — своего в теме нет)"
+    );
     assert_eq!(th::lnf_layout_badge(), "Содержит расположение виджетов");
 }
 
@@ -286,7 +363,11 @@ fn rich() -> (Machine, th::LnfContents) {
 /// steps, title bar buttons are the plan of the «Title bar buttons» section on the bench.
 fn sections(m: &Machine, c: &th::LnfContents, de: &str, choice: GlobalChoice) -> GlobalPress {
     use rexon_core::themes::{ApplyStep, Cmd, LnfPart};
-    let mut press = GlobalPress { choice, contents: c.clone(), ..Default::default() };
+    let mut press = GlobalPress {
+        choice,
+        contents: c.clone(),
+        ..Default::default()
+    };
     let sel = th::global_selection(&press, de);
     let facts = ai::PressFacts {
         de: de.into(),
@@ -302,7 +383,11 @@ fn sections(m: &Machine, c: &th::LnfContents, de: &str, choice: GlobalChoice) ->
         let name = th::lnf_section_value(c, part).unwrap_or_default();
         let got = match part {
             LnfPart::Icons | LnfPart::Cursors => {
-                let action = if part == LnfPart::Icons { ApplyAction::Icons } else { ApplyAction::Cursor };
+                let action = if part == LnfPart::Icons {
+                    ApplyAction::Icons
+                } else {
+                    ApplyAction::Cursor
+                };
                 match ai::press_plan_with(&action, &name, &facts) {
                     PressPlan::Steps { steps, .. } => Ok(steps
                         .into_iter()
@@ -317,7 +402,10 @@ fn sections(m: &Machine, c: &th::LnfContents, de: &str, choice: GlobalChoice) ->
             LnfPart::TitlebarLayout => {
                 th::lnf_buttons_steps(m, &rexon_core::animations::LookCtx::new(de, HOME, None), c)
             }
-            _ => Ok(vec![ApplyStep::Primary(Cmd { argv: vec![format!("section-{part:?}"), name], timeout: None })]),
+            _ => Ok(vec![ApplyStep::Primary(Cmd {
+                argv: vec![format!("section-{part:?}"), name],
+                timeout: None,
+            })]),
         };
         press.sections.insert(part, got);
     }
@@ -346,15 +434,30 @@ fn rich_golden() -> Value {
     let (m, c) = rich();
     let mut kde_parts = serde_json::Map::new();
     for part in th::lnf_parts_of(c.mask()) {
-        let choice = GlobalChoice { appearance: true, layout: false, parts: Some(part.bit()) };
-        kde_parts.insert(format!("{part:?}"), plan_lines("Rich", "kde", sections(&m, &c, "kde", choice)));
+        let choice = GlobalChoice {
+            appearance: true,
+            layout: false,
+            parts: Some(part.bit()),
+        };
+        kde_parts.insert(
+            format!("{part:?}"),
+            plan_lines("Rich", "kde", sections(&m, &c, "kde", choice)),
+        );
     }
     let mut outside = serde_json::Map::new();
     for de in ["mate", "xfce", "gnome", "hyprland", "deepin"] {
         let q = th::global_question_in("Rich", &c, false, de);
         let all = th::lnf_mask(&th::lnf_parts_of(u32::MAX));
-        let simple = GlobalChoice { appearance: true, layout: false, parts: None };
-        let every = GlobalChoice { appearance: true, layout: true, parts: Some(all) };
+        let simple = GlobalChoice {
+            appearance: true,
+            layout: false,
+            parts: None,
+        };
+        let every = GlobalChoice {
+            appearance: true,
+            layout: true,
+            parts: Some(all),
+        };
         outside.insert(
             de.into(),
             json!({
@@ -382,8 +485,19 @@ fn parts_like_plasma() {
     assert_eq!(
         c.parts,
         vec![
-            Colors, WidgetStyle, WindowDecoration, BorderSize, Icons, PlasmaTheme, Cursors, Fonts, WindowSwitcher,
-            SplashScreen, Wallpaper, DesktopLayout, TitlebarLayout
+            Colors,
+            WidgetStyle,
+            WindowDecoration,
+            BorderSize,
+            Icons,
+            PlasmaTheme,
+            Cursors,
+            Fonts,
+            WindowSwitcher,
+            SplashScreen,
+            Wallpaper,
+            DesktopLayout,
+            TitlebarLayout
         ]
     );
     // The theme has no layout of its own — the label says «from Breeze», but the part exists.
@@ -411,8 +525,18 @@ fn detailed_view_in_plasma() {
     assert_eq!(
         texts,
         [
-            "Desktop layout", "Titlebar Buttons layout", "Colors", "Application Style", "Window Decoration Style",
-            "Window Decoration Size", "Icons", "Plasma Style", "Pointers", "Fonts", "Task Switcher", "Splash Screen"
+            "Desktop layout",
+            "Titlebar Buttons layout",
+            "Colors",
+            "Application Style",
+            "Window Decoration Style",
+            "Window Decoration Size",
+            "Icons",
+            "Plasma Style",
+            "Pointers",
+            "Fonts",
+            "Task Switcher",
+            "Splash Screen"
         ]
     );
     assert!(q.parts.iter().all(|p| p.enabled && p.checked != p.layout));
@@ -428,14 +552,49 @@ fn kde_partial_plans() {
     use rexon_core::themes::LnfPart;
     let (m, c) = rich();
     let all_app = th::LNF_APPEARANCE_MASK;
-    let plan = plan_lines("Rich", "kde", sections(&m, &c, "kde", GlobalChoice { appearance: true, layout: false, parts: Some(all_app) }));
-    assert!(plan.to_string().contains(r#"\"plasma-apply-lookandfeel\", \"-a\", \"Rich\"]"#), "{plan}");
+    let plan = plan_lines(
+        "Rich",
+        "kde",
+        sections(
+            &m,
+            &c,
+            "kde",
+            GlobalChoice {
+                appearance: true,
+                layout: false,
+                parts: Some(all_app),
+            },
+        ),
+    );
+    assert!(
+        plan.to_string()
+            .contains(r#"\"plasma-apply-lookandfeel\", \"-a\", \"Rich\"]"#),
+        "{plan}"
+    );
     let only = |p: LnfPart| {
-        plan_lines("Rich", "kde", sections(&m, &c, "kde", GlobalChoice { appearance: true, layout: false, parts: Some(p.bit()) }))
-            .to_string()
+        plan_lines(
+            "Rich",
+            "kde",
+            sections(
+                &m,
+                &c,
+                "kde",
+                GlobalChoice {
+                    appearance: true,
+                    layout: false,
+                    parts: Some(p.bit()),
+                },
+            ),
+        )
+        .to_string()
     };
     let colors = only(LnfPart::Colors);
-    assert!(colors.contains("LookAndFeelPackage") && colors.contains("plasma-apply-colorscheme") && !colors.contains("plasma-apply-lookandfeel"), "{colors}");
+    assert!(
+        colors.contains("LookAndFeelPackage")
+            && colors.contains("plasma-apply-colorscheme")
+            && !colors.contains("plasma-apply-lookandfeel"),
+        "{colors}"
+    );
     assert!(only(LnfPart::Fonts).contains("refreshFonts"));
     assert!(only(LnfPart::WindowDecoration).contains("reloadConfig"));
     assert!(only(LnfPart::Icons).contains("candy-icons"));
@@ -453,18 +612,53 @@ fn outside_plasma() {
     let q = th::global_question_in("Rich", &c, false, "mate");
     assert!(q.detailed && !q.outside_note.is_empty());
     let row = |id: LnfPart| q.parts.iter().find(|p| p.id == id).unwrap().clone();
-    for id in [LnfPart::Colors, LnfPart::WidgetStyle, LnfPart::Icons, LnfPart::Cursors, LnfPart::Fonts, LnfPart::TitlebarLayout] {
+    for id in [
+        LnfPart::Colors,
+        LnfPart::WidgetStyle,
+        LnfPart::Icons,
+        LnfPart::Cursors,
+        LnfPart::Fonts,
+        LnfPart::TitlebarLayout,
+    ] {
         assert!(row(id).enabled && row(id).reason.is_empty(), "{id:?}");
     }
-    for id in [LnfPart::PlasmaTheme, LnfPart::WindowDecoration, LnfPart::SplashScreen, LnfPart::DesktopLayout] {
-        assert!(!row(id).enabled && !row(id).checked && !row(id).reason.is_empty(), "{id:?}");
+    for id in [
+        LnfPart::PlasmaTheme,
+        LnfPart::WindowDecoration,
+        LnfPart::SplashScreen,
+        LnfPart::DesktopLayout,
+    ] {
+        assert!(
+            !row(id).enabled && !row(id).checked && !row(id).reason.is_empty(),
+            "{id:?}"
+        );
     }
-    let every = GlobalChoice { appearance: true, layout: true, parts: Some(u32::MAX) };
+    let every = GlobalChoice {
+        appearance: true,
+        layout: true,
+        parts: Some(u32::MAX),
+    };
     let plan = plan_lines("Rich", "mate", sections(&m, &c, "mate", every)).to_string();
-    assert!(!plan.contains("plasma-apply") && !plan.contains("kwriteconfig6"), "{plan}");
-    assert!(plan.contains("org.mate.interface") && plan.contains("Noto Sans 10"), "{plan}");
-    assert!(plan.contains("org.mate.Marco.general"), "кнопки заголовка: {plan}");
+    assert!(
+        !plan.contains("plasma-apply") && !plan.contains("kwriteconfig6"),
+        "{plan}"
+    );
+    assert!(
+        plan.contains("org.mate.interface") && plan.contains("Noto Sans 10"),
+        "{plan}"
+    );
+    assert!(
+        plan.contains("org.mate.Marco.general"),
+        "кнопки заголовка: {plan}"
+    );
     // Deepin: colors and style — Chameleon, fonts — Control Center.
     let q = th::global_question_in("Rich", &c, false, "deepin");
-    assert!(q.parts.iter().filter(|p| matches!(p.id, LnfPart::Colors | LnfPart::WidgetStyle | LnfPart::Fonts)).all(|p| !p.enabled));
+    assert!(q
+        .parts
+        .iter()
+        .filter(|p| matches!(
+            p.id,
+            LnfPart::Colors | LnfPart::WidgetStyle | LnfPart::Fonts
+        ))
+        .all(|p| !p.enabled));
 }

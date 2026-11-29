@@ -5,7 +5,7 @@
 //! (see the capture process in the migration history). Any format mismatch is
 //! a port bug, not a test bug.
 
-use rexon_core::settings::{defaults, load_settings, serialize_settings, detect_file_manager};
+use rexon_core::settings::{defaults, detect_file_manager, load_settings, serialize_settings};
 use serde_json::json;
 
 /// Defaults serialise byte for byte like Python.
@@ -31,8 +31,8 @@ fn empty_serialize_byte_identical() {
 fn load_merges_like_python_update() {
     // Write a file with an override + a new key, read, serialise — must
     // match dict(_DEFAULTS).update(file).
-    let path = std::env::temp_dir()
-        .join(format!("rexon_settings_parity_{}.json", std::process::id()));
+    let path =
+        std::env::temp_dir().join(format!("rexon_settings_parity_{}.json", std::process::id()));
     std::fs::write(&path, r#"{"theme": "тёмная", "new_key": 42}"#).unwrap();
     let merged = load_settings(&path);
     let out = serialize_settings(&merged);
@@ -43,7 +43,10 @@ fn load_merges_like_python_update() {
 #[test]
 fn load_missing_file_returns_defaults() {
     let missing = std::env::temp_dir().join("rexon_no_such_settings_xyz.json");
-    assert_eq!(serialize_settings(&load_settings(&missing)), GOLDEN_DEFAULTS);
+    assert_eq!(
+        serialize_settings(&load_settings(&missing)),
+        GOLDEN_DEFAULTS
+    );
 }
 
 #[test]
@@ -54,6 +57,9 @@ fn detect_file_manager_first_present_wins() {
     // Nothing found → fallback nautilus.
     assert_eq!(detect_file_manager(&|_| false), "nautilus");
     // Priority: nemo before nautilus.
-    assert_eq!(detect_file_manager(&|c| c == "nemo" || c == "nautilus"), "nemo");
+    assert_eq!(
+        detect_file_manager(&|c| c == "nemo" || c == "nautilus"),
+        "nemo"
+    );
     let _ = json!({}); // serde_json::json! is available in the test
 }

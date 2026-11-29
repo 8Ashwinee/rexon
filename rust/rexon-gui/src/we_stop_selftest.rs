@@ -61,7 +61,11 @@ fn base64(bytes: &[u8]) -> String {
     const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for chunk in bytes.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
         for i in 0..4 {
             if i <= chunk.len() {
@@ -100,12 +104,12 @@ fn read_request(stream: &mut TcpStream) -> Option<(String, usize)> {
             if !head.starts_with("GET ") || !lower.contains("upgrade: websocket") {
                 return None;
             }
-            let key = head
-                .lines()
-                .find_map(|l| {
-                    let (k, v) = l.split_once(':')?;
-                    k.trim().eq_ignore_ascii_case("sec-websocket-key").then(|| v.trim().to_string())
-                })?;
+            let key = head.lines().find_map(|l| {
+                let (k, v) = l.split_once(':')?;
+                k.trim()
+                    .eq_ignore_ascii_case("sec-websocket-key")
+                    .then(|| v.trim().to_string())
+            })?;
             return Some((key, extra));
         }
     }
@@ -167,9 +171,13 @@ fn response(request_id: u64, payload: pb::response::Payload) -> Vec<u8> {
 
 fn serve(listener: TcpListener, mode: Mode) -> Seen {
     let mut seen = Seen::default();
-    let Ok((mut stream, _)) = listener.accept() else { return seen };
+    let Ok((mut stream, _)) = listener.accept() else {
+        return seen;
+    };
     let _ = stream.set_read_timeout(Some(Duration::from_secs(6)));
-    let Some((key, extra)) = read_request(&mut stream) else { return seen };
+    let Some((key, extra)) = read_request(&mut stream) else {
+        return seen;
+    };
     seen.handshake = true;
     seen.premature += extra;
     match mode {
@@ -203,20 +211,41 @@ fn serve(listener: TcpListener, mode: Mode) -> Seen {
         if opcode != 0x2 {
             continue;
         }
-        let Ok(req) = pb::Request::decode(payload.as_slice()) else { continue };
+        let Ok(req) = pb::Request::decode(payload.as_slice()) else {
+            continue;
+        };
         match req.payload {
             Some(pb::request::Payload::RendererList(_)) => {
-                let ids: &[&str] = if mode == Mode::Two { &["r1", "r2"] } else { &[] };
+                let ids: &[&str] = if mode == Mode::Two {
+                    &["r1", "r2"]
+                } else {
+                    &[]
+                };
                 let instances = ids
                     .iter()
-                    .map(|id| pb::RendererInstance { renderer_id: (*id).to_string(), ..Default::default() })
+                    .map(|id| pb::RendererInstance {
+                        renderer_id: (*id).to_string(),
+                        ..Default::default()
+                    })
                     .collect();
-                let list = pb::RendererListResponse { instances, ..Default::default() };
-                write_binary(&mut stream, &response(req.request_id, pb::response::Payload::RendererList(list)));
+                let list = pb::RendererListResponse {
+                    instances,
+                    ..Default::default()
+                };
+                write_binary(
+                    &mut stream,
+                    &response(req.request_id, pb::response::Payload::RendererList(list)),
+                );
             }
             Some(pb::request::Payload::RendererKill(kill)) => {
                 seen.kills.push(kill.renderer_id);
-                write_binary(&mut stream, &response(req.request_id, pb::response::Payload::RendererKill(pb::Empty {})));
+                write_binary(
+                    &mut stream,
+                    &response(
+                        req.request_id,
+                        pb::response::Payload::RendererKill(pb::Empty {}),
+                    ),
+                );
             }
             _ => {}
         }
@@ -262,14 +291,18 @@ pub fn run() -> i32 {
     let (_, _, warm) = run_case(Mode::Empty, 10_000, false);
     println!("прогрев: {warm:?}");
 
-    for (in_worker, place) in [(true, "рабочий поток"), (false, "главный поток")] {
+    for (in_worker, place) in [(true, "рабочий поток"), (false, "главный поток")]
+    {
         // Nothing to remove — "removed 0", not an error (otherwise a warning).
         let (answer, seen, took) = run_case(Mode::Empty, 4000, in_worker);
         check(
             answer == (stopped.clone(), 0) && seen.handshake && seen.premature == 0,
             format!("{place}: нечего снимать → {answer:?}, {seen:?}, {took:?}"),
         );
-        check(took < Duration::from_secs(2), format!("{place}: пустой список без ожидания сторожа ({took:?})"));
+        check(
+            took < Duration::from_secs(2),
+            format!("{place}: пустой список без ожидания сторожа ({took:?})"),
+        );
     }
 
     let (answer, seen, took) = run_case(Mode::Two, 4000, true);

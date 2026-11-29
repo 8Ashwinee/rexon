@@ -7384,6 +7384,7 @@ msgstr "设置文件为只读"
 msgid "the settings file could not be written"
 msgstr "无法写入设置文件"
 
+#. TRANSLATORS: %1 is the shell name (Noctalia, DankMaterialShell).
 #: rust/rexon-core/src/desktop_shell.rs
 msgid ""
 "The wallpaper of %1 is turned off — the background now belongs to Rexon. If "
@@ -9435,7 +9436,6 @@ msgstr "“%1”"
 msgid "the %1 package"
 msgstr "%1 软件包"
 
-#. TRANSLATORS: %1 is a list of quoted package names joined with “and”.
 #: rust/rexon-core/src/importers.rs
 msgctxt "joining package names"
 msgid " and "
@@ -15432,6 +15432,7 @@ msgid "✅ %n font family added to %1"
 msgid_plural "✅ %n font families added to %1"
 msgstr[0] "✅ 已将 %n 个字族添加到“%1”"
 
+#. TRANSLATORS: %n is the number of font families, %1 the name of a font group.
 #: rust/rexon-core/src/qt_settings.rs
 msgid "✅ %n font family removed from %1; the font stays installed"
 msgid_plural "✅ %n font families removed from %1; the fonts stay installed"
@@ -15482,12 +15483,14 @@ msgid ""
 "Remove the group %1? Only the group goes away — its fonts stay installed."
 msgstr "要移除分组“%1”吗？仅移除分组——其中的字体仍保持安装。"
 
+#. TRANSLATORS: %n is the number of font families, %1 the name of a font group.
 #: rust/rexon-core/src/qt_settings.rs
 msgid "✅ Group %1: %n font family enabled. Apps will see it after a restart"
 msgid_plural ""
 "✅ Group %1: %n font families enabled. Apps will see them after a restart"
 msgstr[0] "✅ 分组“%1”：已启用 %n 个字族。应用重新启动后即可使用"
 
+#. TRANSLATORS: %n is the number of font families, %1 the name of a font group.
 #: rust/rexon-core/src/qt_settings.rs
 msgid ""
 "⏸️ Group %1: %n font family disabled. Apps stop seeing it after a restart; "
@@ -20662,6 +20665,7 @@ msgid ""
 "then makes its own copy of this slideshow for Steam."
 msgstr ""
 
+#. TRANSLATORS: %1 is the name of the Rexon screensaver in the Steam list, e.g. «rexon (User Created)».
 #: rust/rexon-core/src/steam_screensaver.rs
 msgid ""
 "Steam's own slideshow can't do these extra settings, so Rexon puts its own "
@@ -21645,6 +21649,7 @@ msgstr "代码 %1"
 msgid "🗑️ Removing %1"
 msgstr "🗑️ 正在卸载 %1"
 
+#. TRANSLATORS: %1 is a desktop environment name.
 #: rust/rexon-core/src/system_de_exec.rs
 msgid ""
 "Nothing to remove: everything %1 consists of is also used by your current "
@@ -24613,6 +24618,7 @@ msgstr "不再询问"
 msgid "it's only in the AUR (%1), and you chose to apply the theme without it"
 msgstr ""
 
+#. TRANSLATORS: why a theme part was left out; %1 an AUR package.
 #: rust/rexon-core/src/themes.rs
 msgid ""
 "it's only in the AUR (%1), and no AUR package builder (paru or yay) is "
@@ -28491,4 +28497,3 @@ msgstr "窗口边框大小："
 
 #~ msgid ", %1 to install"
 #~ msgstr "，待安装 %1 项"
-

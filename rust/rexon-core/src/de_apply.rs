@@ -152,7 +152,11 @@ impl Ctx {
         let env = |k: &str| std::env::var(k).unwrap_or_default();
         let home = {
             let h = env("HOME");
-            if h.is_empty() { "/root".to_string() } else { h }
+            if h.is_empty() {
+                "/root".to_string()
+            } else {
+                h
+            }
         };
         let xdg = env("XDG_CONFIG_HOME");
         let wayland = !env("WAYLAND_DISPLAY").is_empty()
@@ -180,7 +184,12 @@ impl Ctx {
         if live.home.trim_end_matches('/') == home.trim_end_matches('/') {
             live
         } else {
-            Ctx { home: home.to_string(), xdg_config_home: None, wayland: false, de: String::new() }
+            Ctx {
+                home: home.to_string(),
+                xdg_config_home: None,
+                wayland: false,
+                de: String::new(),
+            }
         }
     }
 
@@ -301,10 +310,18 @@ fn object_dirs(ctx: &Ctx, row: &Row) -> Vec<String> {
 /// The current theme value (`None` means not set or nothing to read it with).
 pub fn theme_value(io: &dyn LookIo, ctx: &Ctx, row: &Row) -> Option<String> {
     match row.activate {
-        Activate::KdeConfig { file, group, key, .. } => {
+        Activate::KdeConfig {
+            file, group, key, ..
+        } => {
             if io.have("kreadconfig6") {
                 let (ok, out) = io.run(&argv(&[
-                    "kreadconfig6", "--file", file, "--group", group, "--key", key,
+                    "kreadconfig6",
+                    "--file",
+                    file,
+                    "--group",
+                    group,
+                    "--key",
+                    key,
                 ]));
                 if ok {
                     return parse_gsettings_string(&out);
@@ -314,11 +331,19 @@ pub fn theme_value(io: &dyn LookIo, ctx: &Ctx, row: &Row) -> Option<String> {
         }
         Activate::Gsettings { schema, key } => {
             let (ok, out) = io.run(&argv(&["gsettings", "get", schema, key]));
-            if ok { parse_gsettings_string(&out) } else { None }
+            if ok {
+                parse_gsettings_string(&out)
+            } else {
+                None
+            }
         }
         Activate::Xfconf { channel, prop } => {
             let (ok, out) = io.run(&argv(&["xfconf-query", "-c", channel, "-p", prop]));
-            if ok { parse_gsettings_string(&out) } else { None }
+            if ok {
+                parse_gsettings_string(&out)
+            } else {
+                None
+            }
         }
         Activate::IniKey { file, group, key } => {
             ini_value(&io.read(&format!("{}/{file}", ctx.home))?, group, key)
@@ -341,12 +366,22 @@ pub fn theme_value(io: &dyn LookIo, ctx: &Ctx, row: &Row) -> Option<String> {
 pub fn session_wm(io: &dyn LookIo, ctx: &Ctx) -> Option<crate::qt_settings::TitleWm> {
     let dirs = std::env::var("XDG_CONFIG_DIRS").unwrap_or_default();
     let home = ctx.config("");
-    crate::qt_settings::session_title_wm(&ctx.de, home.trim_end_matches('/'), &dirs, ctx.wayland, &|p| io.read(p))
+    crate::qt_settings::session_title_wm(
+        &ctx.de,
+        home.trim_end_matches('/'),
+        &dirs,
+        ctx.wayland,
+        &|p| io.read(p),
+    )
 }
 
 /// The manager's `rc.xml`: the path of our own, the text (our own or the
 /// system sample) and whether it was taken from the system one.
-fn rc_xml(io: &dyn LookIo, ctx: &Ctx, wm: crate::qt_settings::TitleWm) -> (String, Option<String>, bool) {
+fn rc_xml(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    wm: crate::qt_settings::TitleWm,
+) -> (String, Option<String>, bool) {
     let dirs = std::env::var("XDG_CONFIG_DIRS").unwrap_or_default();
     let home = ctx.config("");
     crate::qt_settings::rc_xml_source(wm, home.trim_end_matches('/'), &dirs, &|p| io.read(p))
@@ -357,7 +392,11 @@ fn rc_xml(io: &dyn LookIo, ctx: &Ctx, wm: crate::qt_settings::TitleWm) -> (Strin
 /// refusal for the person before the first write: the frames are drawn
 /// neither by Openbox nor by labwc, or there is nowhere to write `rc.xml`,
 /// or it does not parse.
-pub fn rc_theme_steps(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Result<Vec<crate::ext_manager::ExtStep>, String> {
+pub fn rc_theme_steps(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    name: &str,
+) -> Result<Vec<crate::ext_manager::ExtStep>, String> {
     use crate::qt_settings::TitleWm;
     let refuse = |why: String| Err(trf("Couldn't apply “%1”: %2", &[&name, &why]));
     let wm = match session_wm(io, ctx) {
@@ -377,16 +416,27 @@ pub fn rc_theme_steps(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Result<Vec<crat
         }
     };
     let (own, text, _) = rc_xml(io, ctx, wm);
-    let Some(content) = crate::qt_settings::rc_xml_with_theme_value(text.as_deref(), wm, &["name"], name) else {
+    let Some(content) =
+        crate::qt_settings::rc_xml_with_theme_value(text.as_deref(), wm, &["name"], name)
+    else {
         return refuse(if text.is_none() {
-            trf("%1 doesn't exist, and there is no system settings file to start from", &[&own])
+            trf(
+                "%1 doesn't exist, and there is no system settings file to start from",
+                &[&own],
+            )
         } else {
-            trf("the settings file %1 can't be read, so Rexon leaves it as it is", &[&own])
+            trf(
+                "the settings file %1 can't be read, so Rexon leaves it as it is",
+                &[&own],
+            )
         });
     };
     Ok(vec![
         crate::ext_manager::ExtStep::WriteFile { path: own, content },
-        crate::ext_manager::ExtStep::Run { argv: argv(&[wm.program(), "--reconfigure"]), timeout_secs: Some(10) },
+        crate::ext_manager::ExtStep::Run {
+            argv: argv(&[wm.program(), "--reconfigure"]),
+            timeout_secs: Some(10),
+        },
     ])
 }
 
@@ -395,7 +445,11 @@ pub fn enabled_addons(io: &dyn LookIo, ctx: &Ctx, kind: &str, row: &Row) -> Vec<
     if kind == NEMO_KIND {
         let (schema, key) = NEMO_DISABLED;
         let (ok, out) = io.run(&argv(&["gsettings", "get", schema, key]));
-        let disabled = if ok { parse_gsettings_list(&out) } else { Vec::new() };
+        let disabled = if ok {
+            parse_gsettings_list(&out)
+        } else {
+            Vec::new()
+        };
         let suffix = match row.payload {
             Payload::Files { ext } => ext,
             _ => "",
@@ -436,10 +490,21 @@ pub fn enabled_addons(io: &dyn LookIo, ctx: &Ctx, kind: &str, row: &Row) -> Vec<
             if let Some(list) = io.gnome_shell_extensions() {
                 return crate::gnome_ext_section::enabled_uuids(&list);
             }
-            let (ok, out) = io.run(&argv(&["gsettings", "get", "org.gnome.shell", "enabled-extensions"]));
-            if ok { parse_gsettings_list(&out) } else { Vec::new() }
+            let (ok, out) = io.run(&argv(&[
+                "gsettings",
+                "get",
+                "org.gnome.shell",
+                "enabled-extensions",
+            ]));
+            if ok {
+                parse_gsettings_list(&out)
+            } else {
+                Vec::new()
+            }
         }
-        Activate::GsettingsList { schema, key, entry, .. } => {
+        Activate::GsettingsList {
+            schema, key, entry, ..
+        } => {
             let (ok, out) = io.run(&argv(&["gsettings", "get", schema, key]));
             if !ok {
                 return Vec::new();
@@ -472,10 +537,12 @@ pub fn active_names(io: &dyn LookIo, ctx: &Ctx, kind: &str) -> Vec<String> {
         // "Active" for a GNOME extension is what the shell started (`state` =
         // enabled), not only what is written in the settings: one that crashed
         // while being enabled is not shown as active.
-        Some(Mode::Addon(row)) if kind == crate::gnome_ext_section::KIND => match io.gnome_shell_extensions() {
-            Some(list) => crate::gnome_ext_section::active_uuids(&list),
-            None => enabled_addons(io, ctx, kind, row),
-        },
+        Some(Mode::Addon(row)) if kind == crate::gnome_ext_section::KIND => {
+            match io.gnome_shell_extensions() {
+                Some(list) => crate::gnome_ext_section::active_uuids(&list),
+                None => enabled_addons(io, ctx, kind, row),
+            }
+        }
         Some(Mode::Addon(row)) => enabled_addons(io, ctx, kind, row),
         Some(Mode::Conky) => conky_running_ids(io, ctx),
         None => Vec::new(),
@@ -543,10 +610,18 @@ pub fn exec_plan(
         if !ok && first.borrow().is_none() && !crate::install_plan::is_value_read(argv) {
             let tool = argv.first().map(String::as_str).unwrap_or("");
             let detail = out.trim();
-            *first.borrow_mut() = Some(if detail.is_empty() { tool.to_string() } else { format!("{tool}: {detail}") });
+            *first.borrow_mut() = Some(if detail.is_empty() {
+                tool.to_string()
+            } else {
+                format!("{tool}: {detail}")
+            });
         }
         RunReport {
-            outcome: if ok { RunOutcome::Ok } else { RunOutcome::Failed },
+            outcome: if ok {
+                RunOutcome::Ok
+            } else {
+                RunOutcome::Failed
+            },
             returncode: Some(if ok { 0 } else { 1 }),
             stdout: if ok { out.into_bytes() } else { Vec::new() },
             ..Default::default()
@@ -578,7 +653,11 @@ pub enum Check {
     Theme { kind: String, name: String },
     /// The add-on was enabled (`was_on`): after the press it must become the
     /// opposite.
-    Addon { kind: String, name: String, was_on: bool },
+    Addon {
+        kind: String,
+        name: String,
+        was_on: bool,
+    },
 }
 
 /// Plan of a section button press ([`press_plan`]).
@@ -587,7 +666,10 @@ pub enum Plan {
     /// Refusal before the first step: nothing was written.
     Refused(String),
     /// Steps of the common plan, then the [`check`].
-    Steps { steps: Vec<crate::install_plan::Step>, check: Check },
+    Steps {
+        steps: Vec<crate::install_plan::Step>,
+        check: Check,
+    },
     /// Conky: starting and stopping processes its own way ([`press`]).
     Own,
 }
@@ -640,13 +722,24 @@ pub fn press_plan(io: &dyn LookIo, ctx: &Ctx, kind: &str, name: &str) -> Plan {
                 return match rc_theme_steps(io, ctx, name) {
                     Ok(steps) => Plan::Steps {
                         steps: steps.into_iter().map(Into::into).collect(),
-                        check: Check::Theme { kind: kind.to_string(), name: name.to_string() },
+                        check: Check::Theme {
+                            kind: kind.to_string(),
+                            name: name.to_string(),
+                        },
                     },
                     Err(why) => Plan::Refused(why),
                 };
             }
             let steps = enable_steps(io, ctx, kind, name);
-            plan_steps(ctx, row, steps, Check::Theme { kind: kind.to_string(), name: name.to_string() })
+            plan_steps(
+                ctx,
+                row,
+                steps,
+                Check::Theme {
+                    kind: kind.to_string(),
+                    name: name.to_string(),
+                },
+            )
         }
         Some(Mode::Addon(row)) => {
             let was_on = enabled_addons(io, ctx, kind, row).iter().any(|n| n == name);
@@ -655,7 +748,16 @@ pub fn press_plan(io: &dyn LookIo, ctx: &Ctx, kind: &str, name: &str) -> Plan {
             } else {
                 enable_steps(io, ctx, kind, name)
             };
-            plan_steps(ctx, row, steps, Check::Addon { kind: kind.to_string(), name: name.to_string(), was_on })
+            plan_steps(
+                ctx,
+                row,
+                steps,
+                Check::Addon {
+                    kind: kind.to_string(),
+                    name: name.to_string(),
+                    was_on,
+                },
+            )
         }
         Some(Mode::Conky) => Plan::Own,
         None => Plan::Refused(trf("“%1” can't be applied here", &[&name])),
@@ -674,7 +776,10 @@ pub fn check(io: &dyn LookIo, ctx: &Ctx, check: &Check, err: Option<String>) -> 
             // The truth is what the environment returns after the write, not what was written.
             match theme_value(io, ctx, row) {
                 Some(v) if v == *name => (true, trf("✅ Applied: %1", &[name])),
-                _ => (false, trf("Couldn't apply “%1”: %2", &[name, &not_accepted(err)])),
+                _ => (
+                    false,
+                    trf("Couldn't apply “%1”: %2", &[name, &not_accepted(err)]),
+                ),
             }
         }
         Check::Addon { kind, name, was_on } => {
@@ -683,7 +788,13 @@ pub fn check(io: &dyn LookIo, ctx: &Ctx, check: &Check, err: Option<String>) -> 
             };
             let now_on = enabled_addons(io, ctx, kind, row).iter().any(|n| n == name);
             if now_on == *was_on {
-                return (false, trf("Couldn't turn “%1” on or off: %2", &[name, &not_accepted(err)]));
+                return (
+                    false,
+                    trf(
+                        "Couldn't turn “%1” on or off: %2",
+                        &[name, &not_accepted(err)],
+                    ),
+                );
             }
             let mut msg = if now_on {
                 trf("▶️ Enabled: %1", &[name])
@@ -707,7 +818,11 @@ fn not_accepted(err: Option<String>) -> String {
 
 /// The planner environment for the enable steps: only the home and the
 /// program lookup are needed from it (there are no copy steps here).
-fn with_ext_env<R>(io: &dyn LookIo, ctx: &Ctx, body: impl FnOnce(&crate::ext_manager::ExtEnv) -> R) -> R {
+fn with_ext_env<R>(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    body: impl FnOnce(&crate::ext_manager::ExtEnv) -> R,
+) -> R {
     use crate::ext_manager::{ExtEnv, FsSnap, TmpAlloc};
     let fs = FsSnap::from_json(&serde_json::json!({}));
     let tmp = TmpAlloc::new("/tmp/rexon-de-apply");
@@ -748,10 +863,19 @@ fn with_ext_env<R>(io: &dyn LookIo, ctx: &Ctx, body: impl FnOnce(&crate::ext_man
 }
 
 /// Steps that enable an object with the button (visible to parity checks).
-pub fn enable_steps(io: &dyn LookIo, ctx: &Ctx, kind: &str, name: &str) -> Vec<crate::ext_manager::ExtStep> {
+pub fn enable_steps(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    kind: &str,
+    name: &str,
+) -> Vec<crate::ext_manager::ExtStep> {
     if kind == NEMO_KIND {
         let (schema, key) = NEMO_DISABLED;
-        return vec![sh(dec::gsettings_list_remove_script(schema, key, &format!("'{name}'")))];
+        return vec![sh(dec::gsettings_list_remove_script(
+            schema,
+            key,
+            &format!("'{name}'"),
+        ))];
     }
     if kind == OPENBOX_KIND {
         return rc_theme_steps(io, ctx, name).unwrap_or_default();
@@ -760,19 +884,33 @@ pub fn enable_steps(io: &dyn LookIo, ctx: &Ctx, kind: &str, name: &str) -> Vec<c
     if kind == crate::gnome_ext_section::KIND && io.gnome_shell_extensions().is_some() {
         return vec![gnome_shell_call("EnableExtension", name)];
     }
-    with_ext_env(io, ctx, |env| crate::ext_manager::de_enable_steps(env, kind, name))
+    with_ext_env(io, ctx, |env| {
+        crate::ext_manager::de_enable_steps(env, kind, name)
+    })
 }
 
 /// Steps that disable an object with the button (visible to parity checks).
-pub fn disable_steps(io: &dyn LookIo, ctx: &Ctx, kind: &str, name: &str) -> Vec<crate::ext_manager::ExtStep> {
+pub fn disable_steps(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    kind: &str,
+    name: &str,
+) -> Vec<crate::ext_manager::ExtStep> {
     if kind == NEMO_KIND {
         let (schema, key) = NEMO_DISABLED;
-        return vec![sh(dec::gsettings_list_add_script(schema, key, name, &format!("'{name}'")))];
+        return vec![sh(dec::gsettings_list_add_script(
+            schema,
+            key,
+            name,
+            &format!("'{name}'"),
+        ))];
     }
     if kind == crate::gnome_ext_section::KIND && io.gnome_shell_extensions().is_some() {
         return vec![gnome_shell_call("DisableExtension", name)];
     }
-    with_ext_env(io, ctx, |env| crate::ext_manager::de_disable_steps(env, kind, name))
+    with_ext_env(io, ctx, |env| {
+        crate::ext_manager::de_disable_steps(env, kind, name)
+    })
 }
 
 fn sh(script: String) -> crate::ext_manager::ExtStep {
@@ -791,7 +929,13 @@ pub fn addon_enabled(io: &dyn LookIo, ctx: &Ctx, kind: &str, name: &str) -> bool
 }
 
 /// Enable or disable an add-on (the "Extensions" tab: the whole package).
-pub fn set_addon(io: &dyn LookIo, ctx: &Ctx, kind: &str, name: &str, on: bool) -> Result<(), String> {
+pub fn set_addon(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    kind: &str,
+    name: &str,
+    on: bool,
+) -> Result<(), String> {
     let steps = if on {
         enable_steps(io, ctx, kind, name)
     } else {
@@ -820,10 +964,18 @@ pub fn set_addon(io: &dyn LookIo, ctx: &Ctx, kind: &str, name: &str, on: bool) -
 pub fn press(io: &dyn LookIo, ctx: &Ctx, kind: &str, name: &str) -> (bool, String) {
     match press_plan(io, ctx, kind, name) {
         Plan::Refused(m) => (false, m),
-        Plan::Steps { steps, check: c } => match exec_plan(io, &steps, &mut crate::install_plan::Undo::off()) {
-            Ok(err) => check(io, ctx, &c, err),
-            Err(f) => (false, trf("Couldn't apply “%1”: %2", &[&name, &crate::install_plan::failure_text(&f)])),
-        },
+        Plan::Steps { steps, check: c } => {
+            match exec_plan(io, &steps, &mut crate::install_plan::Undo::off()) {
+                Ok(err) => check(io, ctx, &c, err),
+                Err(f) => (
+                    false,
+                    trf(
+                        "Couldn't apply “%1”: %2",
+                        &[&name, &crate::install_plan::failure_text(&f)],
+                    ),
+                ),
+            }
+        }
         Plan::Own => {
             if conky_running_ids(io, ctx).iter().any(|i| i == name) {
                 conky_stop(io, ctx, name)
@@ -841,7 +993,9 @@ pub fn press(io: &dyn LookIo, ctx: &Ctx, kind: &str, name: &str) -> (bool, Strin
 /// the shell, the schema exists, or there is nobody to ask (without
 /// gsettings the write fails by itself and names the reason).
 fn missing_user_themes(io: &dyn LookIo, row: &Row) -> Option<String> {
-    let Activate::Gsettings { schema, .. } = row.activate else { return None };
+    let Activate::Gsettings { schema, .. } = row.activate else {
+        return None;
+    };
     if schema != USER_THEME_SCHEMA || !io.have("gsettings") {
         return None;
     }
@@ -850,7 +1004,11 @@ fn missing_user_themes(io: &dyn LookIo, row: &Row) -> Option<String> {
     }
     // Shell extensions live in an "Appearance" section, not in the
     // "Extensions" tab: that one holds only .rxn packages.
-    let place = format!("{} → {}", tr("Appearance"), crate::i18n::trc("appearance section", "GNOME Extensions"));
+    let place = format!(
+        "{} → {}",
+        tr("Appearance"),
+        crate::i18n::trc("appearance section", "GNOME Extensions")
+    );
     Some(trf(
         // TRANSLATORS: %1 is the place in Rexon, e.g. “Appearance → GNOME Extensions”.
         "GNOME Shell themes need the User Themes extension — install it and turn it on in “%1”",
@@ -862,19 +1020,35 @@ fn missing_user_themes(io: &dyn LookIo, row: &Row) -> Option<String> {
 /// `~/.themes`, `$XDG_DATA_HOME/themes`, then the `$XDG_DATA_DIRS`
 /// directories.
 pub fn marco_theme_dirs(ctx: &Ctx, name: &str) -> Vec<String> {
-    let data_home = crate::utils::data_home(std::env::var("XDG_DATA_HOME").ok().as_deref(), &ctx.home);
+    let data_home =
+        crate::utils::data_home(std::env::var("XDG_DATA_HOME").ok().as_deref(), &ctx.home);
     let data_dirs = std::env::var("XDG_DATA_DIRS")
         .ok()
         .filter(|v| !v.is_empty())
         .unwrap_or_else(|| "/usr/local/share:/usr/share".to_string());
-    let mut roots = vec![format!("{}/.themes", ctx.home), format!("{data_home}/themes")];
-    roots.extend(data_dirs.split(':').filter(|d| !d.is_empty()).map(|d| format!("{d}/themes")));
-    roots.into_iter().map(|r| format!("{r}/{name}/metacity-1")).collect()
+    let mut roots = vec![
+        format!("{}/.themes", ctx.home),
+        format!("{data_home}/themes"),
+    ];
+    roots.extend(
+        data_dirs
+            .split(':')
+            .filter(|d| !d.is_empty())
+            .map(|d| format!("{d}/themes")),
+    );
+    roots
+        .into_iter()
+        .map(|r| format!("{r}/{name}/metacity-1"))
+        .collect()
 }
 
 /// Why Marco will not load a frame theme
 /// ([`crate::local_preview::marco_theme_problem`]); `None` means no obstacle.
-pub fn marco_theme_problem(io: &dyn LookIo, ctx: &Ctx, name: &str) -> Option<crate::local_preview::MarcoProblem> {
+pub fn marco_theme_problem(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    name: &str,
+) -> Option<crate::local_preview::MarcoProblem> {
     crate::local_preview::marco_theme_problem(&marco_theme_dirs(ctx, name), &|path| io.read(path))
 }
 
@@ -888,7 +1062,10 @@ fn marco_button_label(function: &str) -> String {
         "stick" | "unstick" => "sticky",
         other => other,
     };
-    if let Some((_, label)) = crate::window_buttons::MANAGED.iter().find(|(id, _)| *id == managed) {
+    if let Some((_, label)) = crate::window_buttons::MANAGED
+        .iter()
+        .find(|(id, _)| *id == managed)
+    {
         return tr(label);
     }
     match function {
@@ -932,9 +1109,9 @@ pub fn marco_refusal(name: &str, problem: &crate::local_preview::MarcoProblem) -
 fn refresh_note(io: &dyn LookIo, row: &Row, ctx: &Ctx, name: &str) -> Option<String> {
     use dec::Refresh;
     match row.refresh {
-        Refresh::GnomeShell if ctx.wayland && !gnome_shell_knows(io, name) => {
-            Some(tr("on Wayland GNOME picks this up after you log out and back in"))
-        }
+        Refresh::GnomeShell if ctx.wayland && !gnome_shell_knows(io, name) => Some(tr(
+            "on Wayland GNOME picks this up after you log out and back in",
+        )),
         Refresh::CinnamonReplace if ctx.wayland => {
             Some(tr("Cinnamon picks this up after you log out and back in"))
         }
@@ -1006,7 +1183,9 @@ pub fn conky_nested_widgets(io: &dyn LookIo, ctx: &Ctx, top: &str) -> Vec<String
     };
     if manifest.get("type").and_then(|v| v.as_str()) != Some(CONKY_KIND)
         || manifest.get("id").and_then(|v| v.as_str()) != Some(top)
-        || manifest.get(crate::conky_sets::SET_MANIFEST_KEY).is_some_and(|v| v.is_object())
+        || manifest
+            .get(crate::conky_sets::SET_MANIFEST_KEY)
+            .is_some_and(|v| v.is_object())
     {
         return Vec::new();
     }
@@ -1014,12 +1193,16 @@ pub fn conky_nested_widgets(io: &dyn LookIo, ctx: &Ctx, top: &str) -> Vec<String
     let mut names = io.list_dir(&data);
     names.sort();
     let conf_named = |f: &str| {
-        f == "conky.conf" || f.ends_with(".conkyrc") || (f.to_lowercase().contains("conky") && f.ends_with(".conf"))
+        f == "conky.conf"
+            || f.ends_with(".conkyrc")
+            || (f.to_lowercase().contains("conky") && f.ends_with(".conf"))
     };
     let top_conf = crate::conky_scan::config_files(io, &data)
         .iter()
         .any(|c| c.rsplit_once('/').is_some_and(|(d, _)| d == data))
-        || names.iter().any(|f| conf_named(f) && io.list_dir(&format!("{data}/{f}")).is_empty());
+        || names
+            .iter()
+            .any(|f| conf_named(f) && io.list_dir(&format!("{data}/{f}")).is_empty());
     if top_conf {
         return Vec::new();
     }
@@ -1044,7 +1227,9 @@ fn conky_widget_under_root(io: &dyn LookIo, ctx: &Ctx, path: &str, deeper: bool)
     let rest = path.trim_end_matches('/').strip_prefix(&root)?;
     let mut parts = rest.split('/');
     let top = parts.next().filter(|t| conky_plain_name(t))?;
-    let Some(sub) = parts.next() else { return Some(top.to_string()) };
+    let Some(sub) = parts.next() else {
+        return Some(top.to_string());
+    };
     let more = parts.next().is_some();
     let nested = format!("{top}/{sub}");
     if conky_plain_name(sub) && conky_nested_widgets(io, ctx, top).contains(&nested) {
@@ -1079,7 +1264,9 @@ pub fn conky_widget_of_conf(io: &dyn LookIo, ctx: &Ctx, conf: &str) -> Option<St
 /// ([`crate::conky_scan::config_files`]).
 pub fn conky_conf(io: &dyn LookIo, ctx: &Ctx, id: &str) -> Option<String> {
     if crate::conky_scan::is_found_name(id) {
-        return crate::conky_scan::widget_confs(io, ctx, id, None).into_iter().next();
+        return crate::conky_scan::widget_confs(io, ctx, id, None)
+            .into_iter()
+            .next();
     }
     let dir = format!("{}/{id}", conky_root(ctx));
     let mut names = io.list_dir(&dir);
@@ -1146,9 +1333,13 @@ fn conky_processes(io: &dyn LookIo) -> Vec<(String, String)> {
         if !pid.chars().all(|c| c.is_ascii_digit()) {
             continue;
         }
-        let Some(cmd) = io.read(&format!("/proc/{pid}/cmdline")) else { continue };
+        let Some(cmd) = io.read(&format!("/proc/{pid}/cmdline")) else {
+            continue;
+        };
         // A copy on the invisible screenshot screen (`conky_preview`) is not a widget.
-        if conky_launch_of_cmdline(&cmd).is_some_and(|l| crate::conky_preview::is_preview_launch(&l)) {
+        if conky_launch_of_cmdline(&cmd)
+            .is_some_and(|l| crate::conky_preview::is_preview_launch(&l))
+        {
             continue;
         }
         if let Some(conf) = conky_conf_of_cmdline(&cmd) {
@@ -1280,7 +1471,10 @@ pub fn conky_repair_text(
         let tail_all = &after[root.len()..];
         // In quotes a path runs up to the closing quote (spaces in it are part
         // of the name); without quotes up to the first separator.
-        let quote = text[..i].chars().next_back().filter(|c| *c == '"' || *c == '\'');
+        let quote = text[..i]
+            .chars()
+            .next_back()
+            .filter(|c| *c == '"' || *c == '\'');
         let tail_len = match quote {
             Some(q) => tail_all.find(|c: char| c == q || c == '\n'),
             None => tail_all.find(conky_path_end),
@@ -1302,7 +1496,9 @@ pub fn conky_repair_text(
                     // it does not exist yet, but its folder does.
                     .or_else(|| {
                         (0..parts.len().saturating_sub(1))
-                            .find(|&k| is_dir(&format!("{widget}/{}", parts[k..parts.len() - 1].join("/"))))
+                            .find(|&k| {
+                                is_dir(&format!("{widget}/{}", parts[k..parts.len() - 1].join("/")))
+                            })
                             .map(|k| parts[k..].join("/"))
                     })
             })
@@ -1312,7 +1508,10 @@ pub fn conky_repair_text(
             let target = format!("{widget}/{sub}{slash}");
             // The same kind of path start as the author's: `~/…` stays `~/…`.
             let head = &text[i..i + plen];
-            let written = match (author_home.is_some(), target.strip_prefix(&format!("{home}/"))) {
+            let written = match (
+                author_home.is_some(),
+                target.strip_prefix(&format!("{home}/")),
+            ) {
                 (false, Some(rel)) => format!("{head}{rel}"),
                 _ => target.clone(),
             };
@@ -1353,7 +1552,9 @@ pub fn conky_repair_paths(home: &str, widget: &str) -> Vec<String> {
     let widget = widget.trim_end_matches('/');
     let mut seen = 0;
     while let Some((dir, depth)) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         for e in entries.flatten() {
             seen += 1;
             if seen > MAX_FILES {
@@ -1374,14 +1575,21 @@ pub fn conky_repair_paths(home: &str, widget: &str) -> Vec<String> {
             if name.starts_with("install") || name.starts_with("uninstall") {
                 continue;
             }
-            let Ok(bytes) = std::fs::read(&path) else { continue };
+            let Ok(bytes) = std::fs::read(&path) else {
+                continue;
+            };
             if bytes.contains(&0) {
                 continue;
             }
-            let Ok(text) = String::from_utf8(bytes) else { continue };
+            let Ok(text) = String::from_utf8(bytes) else {
+                continue;
+            };
             let paths = conky_repair_text(&text, home, widget, &exists, &is_dir);
             // A Lua script for the old conky: X11 drawing as a separate module.
-            let lua = name.ends_with(".lua").then(|| crate::conky_safety::lua_xlib_compat(paths.as_deref().unwrap_or(&text))).flatten();
+            let lua = name
+                .ends_with(".lua")
+                .then(|| crate::conky_safety::lua_xlib_compat(paths.as_deref().unwrap_or(&text)))
+                .flatten();
             if let Some(fixed) = lua.or(paths) {
                 if std::fs::write(&path, fixed).is_ok() {
                     changed.push(path);
@@ -1429,12 +1637,14 @@ pub fn conky_start_command(conf: &str) -> (Vec<String>, String) {
 /// [`crate::conky_overlay::XWAYLAND_LAUNCH_VAR`]: then conky runs with the
 /// launch file through XWayland (a window under the windows), with the
 /// same working directory.
-pub const CONKY_AUTOSTART_SCRIPT: &str = r#"cd "$(dirname "$0")" && exec conky -c "${rexon_xw:-$0}""#;
+pub const CONKY_AUTOSTART_SCRIPT: &str =
+    r#"cd "$(dirname "$0")" && exec conky -c "${rexon_xw:-$0}""#;
 
 /// The same for a widget with a Rexon overlay: `$0` is the overlay (conky
 /// is started with it), `$1` the author's file (its folder is the working
 /// directory).
-pub const CONKY_OVERLAY_AUTOSTART_SCRIPT: &str = r#"cd "$(dirname "$1")" && exec conky -c "${rexon_xw:-$0}""#;
+pub const CONKY_OVERLAY_AUTOSTART_SCRIPT: &str =
+    r#"cd "$(dirname "$1")" && exec conky -c "${rexon_xw:-$0}""#;
 
 fn conky_start(io: &dyn LookIo, ctx: &Ctx, id: &str) -> (bool, String) {
     let Some(conf) = conky_conf(io, ctx, id) else {
@@ -1507,7 +1717,11 @@ pub fn conky_wayland_note(de_id: &str, wayland: bool) -> Option<String> {
 /// appears as a normal Wayland window: the warning says exactly that
 /// ([`crate::conky_overlay::preset_note`]); for older releases and without
 /// a version, the old "unreliable".
-pub fn conky_wayland_note_for(de_id: &str, wayland: bool, version: Option<(u32, u32)>) -> Option<String> {
+pub fn conky_wayland_note_for(
+    de_id: &str,
+    wayland: bool,
+    version: Option<(u32, u32)>,
+) -> Option<String> {
     use crate::de_customization::De;
     if !wayland {
         return None;
@@ -1530,7 +1744,12 @@ pub fn conky_wayland_note_for(de_id: &str, wayland: bool, version: Option<(u32, 
 /// too. `installable`: Rexon can install the package itself (not SteamOS,
 /// not an immutable system, a known package manager). `None` means all is
 /// fine.
-pub fn conky_section_note(installed: bool, installable: bool, de_id: &str, wayland: bool) -> Option<String> {
+pub fn conky_section_note(
+    installed: bool,
+    installable: bool,
+    de_id: &str,
+    wayland: bool,
+) -> Option<String> {
     let mut parts = Vec::new();
     if !installed {
         parts.push(if installable {
@@ -1543,7 +1762,9 @@ pub fn conky_section_note(installed: bool, installable: bool, de_id: &str, wayla
     parts.extend(conky_wayland_note(de_id, wayland));
     // Cinnamon on Wayland: it has its own desktop widgets, and they stay on
     // the desktop in any session: show the way to them (24.10.2026).
-    if wayland && crate::de_customization::de_from_id(de_id) == Some(crate::de_customization::De::Cinnamon) {
+    if wayland
+        && crate::de_customization::de_from_id(de_id) == Some(crate::de_customization::De::Cinnamon)
+    {
         parts.push(crate::i18n::trf(
             // TRANSLATORS: %1 is the name of the neighbouring section (“Cinnamon Desklets”).
             "Desklets stay on the desktop in any session — they're in the neighbouring “%1” section.",
@@ -1569,7 +1790,8 @@ pub fn live_conky_package() -> Option<&'static str> {
 /// tile `local:conky:<name>`.
 pub fn is_conky_item(item: &crate::models::ThemeItem) -> bool {
     apply_kind_of_local_id(&item.id) == Some("conky")
-        || crate::categories::section_id_for(item.category_id) == crate::categories::CONKY_SECTION_ID
+        || crate::categories::section_id_for(item.category_id)
+            == crate::categories::CONKY_SECTION_ID
 }
 
 /// An item of the Conky section that is a program, not a widget: EVERY
@@ -1594,9 +1816,11 @@ pub fn is_conky_program(item: &crate::models::ThemeItem) -> bool {
         names.push(item.download_name.to_ascii_lowercase());
     }
     !names.is_empty()
-        && names
-            .iter()
-            .all(|n| crate::ocs::DISTRO_PACKAGE_EXTS.iter().any(|e| n.ends_with(e)))
+        && names.iter().all(|n| {
+            crate::ocs::DISTRO_PACKAGE_EXTS
+                .iter()
+                .any(|e| n.ends_with(e))
+        })
 }
 
 /// The Conky package Rexon installs before starting a widget BY ITSELF,
@@ -1630,7 +1854,10 @@ pub fn install_conky_live() -> Result<(), String> {
         crate::privilege::op::PkgSource::Conky,
     )?;
     if !have_conky() {
-        return Err(trf("the %1 package was installed, but the conky program didn't appear", &[&package]));
+        return Err(trf(
+            "the %1 package was installed, but the conky program didn't appear",
+            &[&package],
+        ));
     }
     Ok(())
 }
@@ -1656,7 +1883,10 @@ pub fn conky_install_failed(why: &str) -> String {
             &[&tr("▶️ Start")],
         );
     }
-    trf("Couldn't install Conky: %1. The widget wasn't started.", &[&why])
+    trf(
+        "Couldn't install Conky: %1. The widget wasn't started.",
+        &[&why],
+    )
 }
 
 /// The Conky program package for a package family
@@ -1676,7 +1906,9 @@ fn conky_stop(io: &dyn LookIo, ctx: &Ctx, id: &str) -> (bool, String) {
     // alone. The message has the widget name, not the path found on disk.
     let title = crate::conky_scan::widget_title(id);
     let pids: Vec<String> = if crate::conky_scan::is_found_name(id) {
-        crate::conky_procs::pids_where(io, ctx, &|conf| crate::conky_scan::widget_owns(ctx, id, conf))
+        crate::conky_procs::pids_where(io, ctx, &|conf| {
+            crate::conky_scan::widget_owns(ctx, id, conf)
+        })
     } else {
         conky_processes(io)
             .into_iter()
@@ -1697,7 +1929,10 @@ fn conky_stop(io: &dyn LookIo, ctx: &Ctx, id: &str) -> (bool, String) {
     }
     let (ok, out) = crate::conky_theme::kill_targets(io, &pids);
     if !ok {
-        return (false, trf("Couldn't stop “%1”: %2", &[&title, &out.trim().to_string()]));
+        return (
+            false,
+            trf("Couldn't stop “%1”: %2", &[&title, &out.trim().to_string()]),
+        );
     }
     (true, trf("⏹️ Stopped: %1", &[&title]))
 }
@@ -1730,17 +1965,33 @@ pub fn conky_forget_widget(io: &dyn LookIo, ctx: &Ctx, widget_dir: &str) -> Opti
 /// The widget's autostart file (the name is the same the old installation
 /// wrote, so widgets enabled earlier stay enabled).
 pub fn conky_autostart_path(ctx: &Ctx, id: &str) -> String {
-    ctx.config(&format!("autostart/rexon-conky-{}.desktop", crate::conky_scan::autostart_key(id)))
+    ctx.config(&format!(
+        "autostart/rexon-conky-{}.desktop",
+        crate::conky_scan::autostart_key(id)
+    ))
 }
 
 /// The autostart entry of widget `id` for file `conf` with settings `opts`
 /// (the compositor lines are set right here, [`crate::conky_autostart::build`]).
-fn conky_autostart_built(io: &dyn LookIo, ctx: &Ctx, id: &str, conf: &str, opts: &crate::conky_autostart::Options) -> crate::conky_autostart::Built {
+fn conky_autostart_built(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    id: &str,
+    conf: &str,
+    opts: &crate::conky_autostart::Options,
+) -> crate::conky_autostart::Built {
     // A theme with its own `start.sh` is started by it at login too (`conky_theme`).
     if let Some(plan) = crate::conky_theme::script_launch(io, ctx, id) {
         let env = crate::conky_autostart::session_env(ctx);
         let key = crate::conky_scan::autostart_key(id);
-        return crate::conky_autostart::build_script(&env, &key, &crate::conky_scan::widget_title(id), &plan, Some(conf), opts);
+        return crate::conky_autostart::build_script(
+            &env,
+            &key,
+            &crate::conky_scan::widget_title(id),
+            &plan,
+            Some(conf),
+            opts,
+        );
     }
     let p = crate::conky_overlay::live_paths(ctx, conf);
     let launch = crate::conky_overlay::autostart_launch(io, &p);
@@ -1748,13 +1999,24 @@ fn conky_autostart_built(io: &dyn LookIo, ctx: &Ctx, id: &str, conf: &str, opts:
     let env = crate::conky_autostart::session_env(ctx);
     let key = crate::conky_scan::autostart_key(id);
     let title = crate::conky_scan::widget_title(id);
-    crate::conky_autostart::build(&env, &key, &title, conf, launch.as_deref(), xwayland.as_deref(), opts)
+    crate::conky_autostart::build(
+        &env,
+        &key,
+        &title,
+        conf,
+        launch.as_deref(),
+        xwayland.as_deref(),
+        opts,
+    )
 }
 
 /// Remove the widget's autostart: the entry and the compositor lines.
 pub fn conky_autostart_forget(ctx: &Ctx, id: &str) {
     let _ = std::fs::remove_file(conky_autostart_path(ctx, id));
-    crate::conky_autostart::remove(&crate::conky_autostart::session_env(ctx), &crate::conky_scan::autostart_key(id));
+    crate::conky_autostart::remove(
+        &crate::conky_autostart::session_env(ctx),
+        &crate::conky_scan::autostart_key(id),
+    );
 }
 
 /// Whether the widget's autostart is enabled.
@@ -1766,7 +2028,9 @@ pub fn conky_autostart_forget(ctx: &Ctx, id: &str) {
 /// old way at login. A current entry is not touched.
 pub fn conky_autostart(io: &dyn LookIo, ctx: &Ctx, id: &str) -> bool {
     let path = conky_autostart_path(ctx, id);
-    let Some(text) = io.read(&path) else { return false };
+    let Some(text) = io.read(&path) else {
+        return false;
+    };
     // An entry without the switch to XWayland (before 15.11.2026) or without
     // the launch file through it (a window above the windows) is of the old
     // kind too.
@@ -1776,10 +2040,17 @@ pub fn conky_autostart(io: &dyn LookIo, ctx: &Ctx, id: &str) -> bool {
     // The theme gained (or lost) its own `start.sh`: the entry goes under a
     // different launch path.
     let wrong_path = script != text.contains(crate::conky_theme::MARKER_ENV);
-    if text.contains("\nExec=conky -c ") || !text.contains("\nX-KDE-autostart-after=") || old_session || wrong_path {
+    if text.contains("\nExec=conky -c ")
+        || !text.contains("\nX-KDE-autostart-after=")
+        || old_session
+        || wrong_path
+    {
         if let Some(conf) = conky_conf(io, ctx, id) {
             let opts = crate::conky_autostart::options_of(&text);
-            io.write(&path, &conky_autostart_built(io, ctx, id, &conf, &opts).desktop);
+            io.write(
+                &path,
+                &conky_autostart_built(io, ctx, id, &conf, &opts).desktop,
+            );
         }
     }
     true
@@ -1794,24 +2065,35 @@ pub fn set_conky_autostart(io: &dyn LookIo, ctx: &Ctx, id: &str, on: bool) -> (b
             Ok(()) => true,
             Err(e) => e.kind() == std::io::ErrorKind::NotFound,
         };
-        crate::conky_autostart::remove(&crate::conky_autostart::session_env(ctx), &crate::conky_scan::autostart_key(id));
+        crate::conky_autostart::remove(
+            &crate::conky_autostart::session_env(ctx),
+            &crate::conky_scan::autostart_key(id),
+        );
         return if ok {
             (true, trf("Conky widget “%1” won't start at login", &[&id]))
         } else {
             (false, trf("Couldn't change autostart of “%1”", &[&id]))
         };
     }
-    let opts = io.read(&path).map(|t| crate::conky_autostart::options_of(&t)).unwrap_or(crate::conky_autostart::Options {
-        delay: crate::conky_autostart::DEFAULT_DELAY,
-        only_in: Vec::new(),
-    });
+    let opts = io
+        .read(&path)
+        .map(|t| crate::conky_autostart::options_of(&t))
+        .unwrap_or(crate::conky_autostart::Options {
+            delay: crate::conky_autostart::DEFAULT_DELAY,
+            only_in: Vec::new(),
+        });
     set_conky_autostart_options(io, ctx, id, &opts)
 }
 
 /// Write the widget's autostart with settings `opts` (this enables it).
 /// `(success, message)`; in a compositor session where the launch line did
 /// not fit in, the message says what to insert by hand.
-pub fn set_conky_autostart_options(io: &dyn LookIo, ctx: &Ctx, id: &str, opts: &crate::conky_autostart::Options) -> (bool, String) {
+pub fn set_conky_autostart_options(
+    io: &dyn LookIo,
+    ctx: &Ctx,
+    id: &str,
+    opts: &crate::conky_autostart::Options,
+) -> (bool, String) {
     let path = conky_autostart_path(ctx, id);
     let Some(conf) = conky_conf(io, ctx, id) else {
         return (
@@ -1827,10 +2109,25 @@ pub fn set_conky_autostart_options(io: &dyn LookIo, ctx: &Ctx, id: &str, opts: &
     }
     let title = crate::conky_scan::widget_title(id);
     match built.refusal {
-        Some(why) => (false, trf("Conky widget “%1” is set to start at login, but not in this session: %2", &[&title, &why])),
-        None if built.configs.is_empty() => (true, trf("✅ Conky widget “%1” will start when you log in", &[&title])),
-        // TRANSLATORS: %1 is a Conky widget name, %2 a settings file of a window manager (sway, Hyprland…).
-        None => (true, trf("✅ Conky widget “%1” will start when you log in — the start line is in %2", &[&title, &built.configs.join(", ")])),
+        Some(why) => (
+            false,
+            trf(
+                "Conky widget “%1” is set to start at login, but not in this session: %2",
+                &[&title, &why],
+            ),
+        ),
+        None if built.configs.is_empty() => (
+            true,
+            trf("✅ Conky widget “%1” will start when you log in", &[&title]),
+        ),
+        None => (
+            true,
+            trf(
+                // TRANSLATORS: %1 is a Conky widget name, %2 a settings file of a window manager (sway, Hyprland…).
+                "✅ Conky widget “%1” will start when you log in — the start line is in %2",
+                &[&title, &built.configs.join(", ")],
+            ),
+        ),
     }
 }
 
@@ -1880,7 +2177,12 @@ fn system_mode_argv(
 ) -> Vec<String> {
     let mut v = vec!["pkexec".to_string(), helper.to_string()];
     v.extend(lang_args.iter().cloned());
-    v.extend([format!("{mode}-{kind}"), theme.to_string(), "-".to_string(), family.to_string()]);
+    v.extend([
+        format!("{mode}-{kind}"),
+        theme.to_string(),
+        "-".to_string(),
+        family.to_string(),
+    ]);
     v
 }
 
@@ -1890,17 +2192,34 @@ mod tests {
 
     #[test]
     fn modes_follow_the_matrix() {
-        for k in ["theme-xfwm4", "theme-marco", "theme-gnome-shell", "theme-cinnamon", "theme-lxqt", "kde-window-switcher"] {
+        for k in [
+            "theme-xfwm4",
+            "theme-marco",
+            "theme-gnome-shell",
+            "theme-cinnamon",
+            "theme-lxqt",
+            "kde-window-switcher",
+        ] {
             assert_eq!(mode(k).map(Mode::button), Some(Button::Apply), "{k}");
         }
         for k in [
-            "kde-kwin-script", "kde-kwin-effect", "gnome-shell-extension", "cinnamon-applet",
-            "cinnamon-desklet", "cinnamon-extension", "nemo-action",
+            "kde-kwin-script",
+            "kde-kwin-effect",
+            "gnome-shell-extension",
+            "cinnamon-applet",
+            "cinnamon-desklet",
+            "cinnamon-extension",
+            "nemo-action",
         ] {
             assert_eq!(mode(k).map(Mode::button), Some(Button::Toggle), "{k}");
         }
         assert_eq!(mode("theme-conky").map(Mode::button), Some(Button::Run));
-        for k in ["kde-wallpaper-plugin", "theme-gtk", "font-pack", "theme-plasmoid"] {
+        for k in [
+            "kde-wallpaper-plugin",
+            "theme-gtk",
+            "font-pack",
+            "theme-plasmoid",
+        ] {
             assert!(mode(k).is_none(), "{k}");
         }
     }
@@ -1911,7 +2230,10 @@ mod tests {
         let item = |names: &[&str]| ThemeItem {
             id: "1".into(),
             category_id: crate::categories::CONKY_SECTION_ID,
-            download_links: names.iter().map(|n| serde_json::json!({"url": "u", "name": n})).collect(),
+            download_links: names
+                .iter()
+                .map(|n| serde_json::json!({"url": "u", "name": n}))
+                .collect(),
             ..Default::default()
         };
         // "Conky Manager Qt" from the store: only packages and an AppImage.
@@ -1939,10 +2261,17 @@ mod tests {
         assert_eq!(parse_gsettings_list("@as []"), Vec::<String>::new());
         assert_eq!(parse_gsettings_list("['a@b', 'c']"), vec!["a@b", "c"]);
         assert_eq!(
-            entry_uuid("panel1:right:3:weather@mockturtl:12", EntryFmt::CinnamonApplet).as_deref(),
+            entry_uuid(
+                "panel1:right:3:weather@mockturtl:12",
+                EntryFmt::CinnamonApplet
+            )
+            .as_deref(),
             Some("weather@mockturtl")
         );
-        assert_eq!(entry_uuid("clock@cinnamon.org:0:100:100", EntryFmt::CinnamonDesklet).as_deref(), Some("clock@cinnamon.org"));
+        assert_eq!(
+            entry_uuid("clock@cinnamon.org:0:100:100", EntryFmt::CinnamonDesklet).as_deref(),
+            Some("clock@cinnamon.org")
+        );
     }
 
     /// A settings file with any name is recognised by its content (Jhalak has
@@ -1960,30 +2289,71 @@ mod tests {
             std::fs::write(p, text).unwrap();
         };
         put(".config/conky/Jhalak/cava.conf", "[general]\nbars = 128\n");
-        put(".config/conky/Jhalak/Jhalak.conf", "-- JHALAK\nconky.config = {}\nconky.text = [[x]]\n");
+        put(
+            ".config/conky/Jhalak/Jhalak.conf",
+            "-- JHALAK\nconky.config = {}\nconky.text = [[x]]\n",
+        );
         put(".conky/Gotham/Gotham", "TEXT\n${time}\n");
         put(".conkyrc", "TEXT\n");
         let h = base.to_string_lossy().into_owned();
-        let ctx = Ctx { home: h.clone(), xdg_config_home: None, wayland: false, de: String::new() };
-        assert_eq!(conky_conf(&SystemIo, &ctx, "Jhalak"), Some(format!("{h}/.config/conky/Jhalak/Jhalak.conf")));
-        assert_eq!(conky_conf(&SystemIo, &ctx, &format!("{h}/.conky/Gotham")), Some(format!("{h}/.conky/Gotham/Gotham")));
-        assert_eq!(conky_conf(&SystemIo, &ctx, &format!("{h}/.conkyrc")), Some(format!("{h}/.conkyrc")));
+        let ctx = Ctx {
+            home: h.clone(),
+            xdg_config_home: None,
+            wayland: false,
+            de: String::new(),
+        };
+        assert_eq!(
+            conky_conf(&SystemIo, &ctx, "Jhalak"),
+            Some(format!("{h}/.config/conky/Jhalak/Jhalak.conf"))
+        );
+        assert_eq!(
+            conky_conf(&SystemIo, &ctx, &format!("{h}/.conky/Gotham")),
+            Some(format!("{h}/.conky/Gotham/Gotham"))
+        );
+        assert_eq!(
+            conky_conf(&SystemIo, &ctx, &format!("{h}/.conkyrc")),
+            Some(format!("{h}/.conkyrc"))
+        );
         let auto = conky_autostart_path(&ctx, &format!("{h}/.conky/Gotham"));
         let file = auto.rsplit('/').next().unwrap();
-        assert!(auto.starts_with(&format!("{h}/.config/autostart/rexon-conky-found-")) && file.ends_with(".desktop"), "{auto}");
-        assert_eq!(conky_autostart_path(&ctx, "Jhalak"), format!("{h}/.config/autostart/rexon-conky-Jhalak.desktop"));
+        assert!(
+            auto.starts_with(&format!("{h}/.config/autostart/rexon-conky-found-"))
+                && file.ends_with(".desktop"),
+            "{auto}"
+        );
+        assert_eq!(
+            conky_autostart_path(&ctx, "Jhalak"),
+            format!("{h}/.config/autostart/rexon-conky-Jhalak.desktop")
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
     fn conky_cmdline() {
-        assert_eq!(conky_conf_of_cmdline("conky\0-d\0-c\0/h/.config/conky/w/conky.conf\0").as_deref(), Some("/h/.config/conky/w/conky.conf"));
-        assert_eq!(conky_conf_of_cmdline("/usr/bin/conky\0--config=/x\0").as_deref(), Some("/x"));
+        assert_eq!(
+            conky_conf_of_cmdline("conky\0-d\0-c\0/h/.config/conky/w/conky.conf\0").as_deref(),
+            Some("/h/.config/conky/w/conky.conf")
+        );
+        assert_eq!(
+            conky_conf_of_cmdline("/usr/bin/conky\0--config=/x\0").as_deref(),
+            Some("/x")
+        );
         assert_eq!(conky_conf_of_cmdline("bash\0-c\0conky\0"), None);
-        let ctx = Ctx { home: "/h".into(), xdg_config_home: None, wayland: false, de: String::new() };
+        let ctx = Ctx {
+            home: "/h".into(),
+            xdg_config_home: None,
+            wayland: false,
+            de: String::new(),
+        };
         let io = crate::animations::SystemIo;
-        assert_eq!(conky_id_of_conf(&io, &ctx, "/h/.config/conky/w/sub/conky.conf").as_deref(), Some("w"));
-        assert_eq!(conky_id_of_conf(&io, &ctx, "/h/.config/conky/conky.conf"), None);
+        assert_eq!(
+            conky_id_of_conf(&io, &ctx, "/h/.config/conky/w/sub/conky.conf").as_deref(),
+            Some("w")
+        );
+        assert_eq!(
+            conky_id_of_conf(&io, &ctx, "/h/.config/conky/conky.conf"),
+            None
+        );
     }
 
     /// The "Start" button runs conky from the settings file's folder: widgets
@@ -1992,7 +2362,10 @@ mod tests {
     #[test]
     fn conky_starts_in_widget_folder() {
         let (argv, dir) = conky_start_command("/h/.config/conky/My w/sub/conky.conf");
-        assert_eq!(argv, ["conky", "-d", "-c", "/h/.config/conky/My w/sub/conky.conf"]);
+        assert_eq!(
+            argv,
+            ["conky", "-d", "-c", "/h/.config/conky/My w/sub/conky.conf"]
+        );
         assert_eq!(dir, "/h/.config/conky/My w/sub");
         // A file in the root gives the root, not an empty string.
         assert_eq!(conky_work_dir("/conky.conf"), "/");
@@ -2012,8 +2385,12 @@ mod tests {
                 .unwrap_or_else(|| panic!("нет {key} в\n{entry}"))
                 .to_string()
         };
-        let argv = crate::compositor_autostart::exec_argv(&value("Exec=")).expect("строка Exec разбирается");
-        let script = format!("{}{CONKY_AUTOSTART_SCRIPT}", crate::conky_overlay::xwayland_shell(false, None));
+        let argv = crate::compositor_autostart::exec_argv(&value("Exec="))
+            .expect("строка Exec разбирается");
+        let script = format!(
+            "{}{CONKY_AUTOSTART_SCRIPT}",
+            crate::conky_overlay::xwayland_shell(false, None)
+        );
         assert_eq!(argv, ["sh", "-c", script.as_str(), conf]);
         assert_eq!(value("Path="), "/h/.config/conky/It's \"my\" $w");
     }
@@ -2033,7 +2410,15 @@ mod tests {
         std::fs::create_dir_all(&widget).unwrap();
         let log = tmp.join("log");
         let fake = bin.join("conky");
-        std::fs::write(&fake, format!("#!/bin/sh\npwd > '{}'\nprintf '%s\\n' \"$@\" >> '{}'\n", log.display(), log.display())).unwrap();
+        std::fs::write(
+            &fake,
+            format!(
+                "#!/bin/sh\npwd > '{}'\nprintf '%s\\n' \"$@\" >> '{}'\n",
+                log.display(),
+                log.display()
+            ),
+        )
+        .unwrap();
         std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         let conf = widget.join("conky.conf").to_string_lossy().into_owned();
         std::fs::write(&conf, "conky.text = [[x]]\n").unwrap();
@@ -2064,10 +2449,15 @@ mod tests {
             writes: RefCell<usize>,
         }
         impl LookIo for Fake {
-            fn run(&self, _a: &[String]) -> (bool, String) { (true, String::new()) }
-            fn have(&self, _t: &str) -> bool { true }
+            fn run(&self, _a: &[String]) -> (bool, String) {
+                (true, String::new())
+            }
+            fn have(&self, _t: &str) -> bool {
+                true
+            }
             fn read(&self, p: &str) -> Option<String> {
-                (p == "/h/.config/autostart/rexon-conky-w.desktop").then(|| self.entry.borrow().clone())
+                (p == "/h/.config/autostart/rexon-conky-w.desktop")
+                    .then(|| self.entry.borrow().clone())
             }
             fn write(&self, _p: &str, t: &str) -> bool {
                 *self.writes.borrow_mut() += 1;
@@ -2075,14 +2465,29 @@ mod tests {
                 true
             }
             fn list_dir(&self, p: &str) -> Vec<String> {
-                if p == "/h/.config/conky/w" { vec!["conky.conf".into()] } else { Vec::new() }
+                if p == "/h/.config/conky/w" {
+                    vec!["conky.conf".into()]
+                } else {
+                    Vec::new()
+                }
             }
         }
-        let ctx = Ctx { home: "/h".into(), xdg_config_home: None, wayland: false, de: String::new() };
+        let ctx = Ctx {
+            home: "/h".into(),
+            xdg_config_home: None,
+            wayland: false,
+            de: String::new(),
+        };
         let old = "[Desktop Entry]\nType=Application\nName=Conky — w\nExec=conky -c '/h/.config/conky/w/conky.conf'\n";
-        let io = Fake { entry: RefCell::new(old.into()), writes: RefCell::new(0) };
+        let io = Fake {
+            entry: RefCell::new(old.into()),
+            writes: RefCell::new(0),
+        };
         assert!(conky_autostart(&io, &ctx, "w"));
-        assert_eq!(*io.entry.borrow(), crate::ext_manager::conky_desktop_entry("w", "/h/.config/conky/w/conky.conf"));
+        assert_eq!(
+            *io.entry.borrow(),
+            crate::ext_manager::conky_desktop_entry("w", "/h/.config/conky/w/conky.conf")
+        );
         assert!(conky_autostart(&io, &ctx, "w"));
         assert_eq!(*io.writes.borrow(), 1, "нынешняя запись не переписывается");
     }
@@ -2102,7 +2507,10 @@ mod tests {
             "/h/.config/conky/victorConky1.1/lib/rings.lua",
             "/h/.conky/Mine/clock.lua",
         ];
-        let dirs = ["/h/.config/conky/victorConky1.1/nordcore", "/h/.config/conky/victorConky1.1/lib"];
+        let dirs = [
+            "/h/.config/conky/victorConky1.1/nordcore",
+            "/h/.config/conky/victorConky1.1/lib",
+        ];
         let exists = |p: &str| files.contains(&p) || dirs.contains(&p);
         let is_dir = |p: &str| dirs.contains(&p);
         let fix = |t: &str| conky_repair_text(t, home, w, &exists, &is_dir);
@@ -2135,7 +2543,10 @@ mod tests {
         );
         // An existing path, an already-ours path, a plain word and a foreign file: no edit.
         assert_eq!(fix("lua_load ~/.conky/Mine/clock.lua"), None);
-        assert_eq!(fix("${image ~/.config/conky/victorConky1.1/victorConky/ArchLarge.png}"), None);
+        assert_eq!(
+            fix("${image ~/.config/conky/victorConky1.1/victorConky/ArchLarge.png}"),
+            None
+        );
         assert_eq!(fix("Copy the files to ~/.conky/ and run"), None);
         assert_eq!(fix("${image ~/.conky/Other/nothing.png}"), None);
         assert_eq!(fix("x=~/.conky.bak/a"), None);
@@ -2152,9 +2563,19 @@ mod tests {
         let w = "/h/.config/conky/Rock and Roll";
         let exists = |p: &str| p == "/h/.config/conky/Rock and Roll/bg.png";
         let no = |_: &str| false;
-        assert_eq!(conky_repair_text("${image ~/.conky/bg.png}", "/h", w, &exists, &no), None);
         assert_eq!(
-            conky_repair_text("${image \"~/.conky/Rock and Roll/bg.png\"}", "/h", w, &exists, &no).as_deref(),
+            conky_repair_text("${image ~/.conky/bg.png}", "/h", w, &exists, &no),
+            None
+        );
+        assert_eq!(
+            conky_repair_text(
+                "${image \"~/.conky/Rock and Roll/bg.png\"}",
+                "/h",
+                w,
+                &exists,
+                &no
+            )
+            .as_deref(),
             Some("${image \"~/.config/conky/Rock and Roll/bg.png\"}")
         );
     }
@@ -2171,9 +2592,17 @@ mod tests {
         let w = tmp.join(".config/conky/nord");
         std::fs::create_dir_all(w.join("nordcore")).unwrap();
         std::fs::write(w.join("nordcore/clock01_rings.lua"), "-- lua\n").unwrap();
-        std::fs::write(w.join("nordcore/conkyrc2core"), "lua_load = '~/.conky/nordcore/clock01_rings.lua',\n").unwrap();
+        std::fs::write(
+            w.join("nordcore/conkyrc2core"),
+            "lua_load = '~/.conky/nordcore/clock01_rings.lua',\n",
+        )
+        .unwrap();
         let sh = w.join("nordcore/start_conky.sh");
-        std::fs::write(&sh, "#!/bin/sh\nconky -c ~/.conky/nordcore/conkyrc2core &\n").unwrap();
+        std::fs::write(
+            &sh,
+            "#!/bin/sh\nconky -c ~/.conky/nordcore/conkyrc2core &\n",
+        )
+        .unwrap();
         std::fs::set_permissions(&sh, std::fs::Permissions::from_mode(0o755)).unwrap();
         std::fs::write(w.join("bg.png"), b"\x89PNG\0~/.conky/nordcore/x").unwrap();
         std::fs::write(w.join("install.sh"), "cp -r nordcore ~/.conky/nordcore\n").unwrap();
@@ -2192,15 +2621,27 @@ mod tests {
         let viz = std::fs::read_to_string(&viz).unwrap();
         let _ = std::fs::remove_dir_all(&tmp);
         assert_eq!(changed.len(), 3, "{changed:?}");
-        assert!(viz.starts_with(crate::conky_safety::LUA_COMPAT_MARK), "{viz}");
+        assert!(
+            viz.starts_with(crate::conky_safety::LUA_COMPAT_MARK),
+            "{viz}"
+        );
         assert!(viz.contains("pcall(require, 'cairo_xlib')\nrequire 'cairo'\ndofile('~/.config/conky/nord/nordcore/clock01_rings.lua')"), "{viz}");
-        assert_eq!(rc, format!("lua_load = '~/.config/conky/nord/nordcore/clock01_rings.lua',\n"));
-        assert_eq!(start, "#!/bin/sh\nconky -c ~/.config/conky/nord/nordcore/conkyrc2core &\n");
+        assert_eq!(
+            rc,
+            format!("lua_load = '~/.config/conky/nord/nordcore/clock01_rings.lua',\n")
+        );
+        assert_eq!(
+            start,
+            "#!/bin/sh\nconky -c ~/.config/conky/nord/nordcore/conkyrc2core &\n"
+        );
         assert_eq!(mode, 0o755);
         assert!(!conky_dir);
         assert!(again.is_empty());
         assert_eq!(png, b"\x89PNG\0~/.conky/nordcore/x");
-        assert!(!changed.iter().any(|p| p.ends_with("install.sh")), "установщик автора не трогается");
+        assert!(
+            !changed.iter().any(|p| p.ends_with("install.sh")),
+            "установщик автора не трогается"
+        );
     }
 
     /// A widget's "Remove": only its processes are killed (by number), the
@@ -2217,17 +2658,27 @@ mod tests {
                 self.kills.borrow_mut().push(a.to_vec());
                 (true, String::new())
             }
-            fn have(&self, _t: &str) -> bool { true }
+            fn have(&self, _t: &str) -> bool {
+                true
+            }
             fn read(&self, p: &str) -> Option<String> {
                 match p {
                     "/proc/42/cmdline" => Some("conky\0-c\0/h/.config/conky/w/conky.conf\0".into()),
-                    "/proc/43/cmdline" => Some("conky\0-c\0/h/.config/conky/other/conky.conf\0".into()),
+                    "/proc/43/cmdline" => {
+                        Some("conky\0-c\0/h/.config/conky/other/conky.conf\0".into())
+                    }
                     _ => None,
                 }
             }
-            fn write(&self, _p: &str, _t: &str) -> bool { true }
+            fn write(&self, _p: &str, _t: &str) -> bool {
+                true
+            }
             fn list_dir(&self, p: &str) -> Vec<String> {
-                if p == "/proc" { vec!["42".into(), "43".into(), "self".into()] } else { Vec::new() }
+                if p == "/proc" {
+                    vec!["42".into(), "43".into(), "self".into()]
+                } else {
+                    Vec::new()
+                }
             }
         }
         let tmp = std::env::temp_dir().join(format!("rexon-conky-forget-{}", std::process::id()));
@@ -2236,14 +2687,33 @@ mod tests {
         std::fs::create_dir_all(tmp.join("autostart")).unwrap();
         std::fs::write(tmp.join("autostart/rexon-conky-w.desktop"), "x").unwrap();
         std::fs::write(tmp.join("autostart/rexon-conky-other.desktop"), "x").unwrap();
-        let ctx = Ctx { home: "/h".into(), xdg_config_home: Some(cfg), wayland: false, de: String::new() };
-        let io = Fake { kills: RefCell::new(Vec::new()) };
-        assert_eq!(conky_forget_widget(&io, &ctx, "/h/.config/conky/w/").as_deref(), Some("w"));
-        assert_eq!(*io.kills.borrow(), vec![vec!["kill".to_string(), "--".to_string(), "42".to_string()]]);
+        let ctx = Ctx {
+            home: "/h".into(),
+            xdg_config_home: Some(cfg),
+            wayland: false,
+            de: String::new(),
+        };
+        let io = Fake {
+            kills: RefCell::new(Vec::new()),
+        };
+        assert_eq!(
+            conky_forget_widget(&io, &ctx, "/h/.config/conky/w/").as_deref(),
+            Some("w")
+        );
+        assert_eq!(
+            *io.kills.borrow(),
+            vec![vec!["kill".to_string(), "--".to_string(), "42".to_string()]]
+        );
         let gone = !tmp.join("autostart/rexon-conky-w.desktop").exists();
         let kept = tmp.join("autostart/rexon-conky-other.desktop").exists();
-        assert_eq!(conky_forget_widget(&io, &ctx, "/h/.local/share/fonts/rexon-conky-w"), None);
-        assert_eq!(conky_forget_widget(&io, &ctx, "/h/.config/conky/w/sub"), None);
+        assert_eq!(
+            conky_forget_widget(&io, &ctx, "/h/.local/share/fonts/rexon-conky-w"),
+            None
+        );
+        assert_eq!(
+            conky_forget_widget(&io, &ctx, "/h/.config/conky/w/sub"),
+            None
+        );
         let _ = std::fs::remove_dir_all(&tmp);
         assert!(gone && kept);
         assert_eq!(io.kills.borrow().len(), 1);
@@ -2251,25 +2721,64 @@ mod tests {
 
     #[test]
     fn kwin_default_state() {
-        assert!(kwin_plugin_enabled(Some("[Plugins]\nfooEnabled=true\n"), "foo", false));
-        assert!(!kwin_plugin_enabled(Some("[Plugins]\nfooEnabled=false\n"), "foo", true));
+        assert!(kwin_plugin_enabled(
+            Some("[Plugins]\nfooEnabled=true\n"),
+            "foo",
+            false
+        ));
+        assert!(!kwin_plugin_enabled(
+            Some("[Plugins]\nfooEnabled=false\n"),
+            "foo",
+            true
+        ));
         assert!(kwin_plugin_enabled(None, "foo", true));
-        assert!(!kwin_plugin_enabled(Some("[Other]\nfooEnabled=true\n"), "foo", false));
+        assert!(!kwin_plugin_enabled(
+            Some("[Other]\nfooEnabled=true\n"),
+            "foo",
+            false
+        ));
     }
 
     #[test]
     fn helper_apply_line() {
         assert_eq!(
-            system_apply_argv("/usr/lib/rexon-system-helper", &["--lang=ru".into()], "sddm", "Sugar", "arch"),
-            vec!["pkexec", "/usr/lib/rexon-system-helper", "--lang=ru", "apply-sddm", "Sugar", "-", "arch"]
+            system_apply_argv(
+                "/usr/lib/rexon-system-helper",
+                &["--lang=ru".into()],
+                "sddm",
+                "Sugar",
+                "arch"
+            ),
+            vec![
+                "pkexec",
+                "/usr/lib/rexon-system-helper",
+                "--lang=ru",
+                "apply-sddm",
+                "Sugar",
+                "-",
+                "arch"
+            ]
         );
     }
 
     #[test]
     fn helper_remove_line() {
         assert_eq!(
-            system_remove_argv("/usr/lib/rexon-system-helper", &[], "plymouth", "neon", "debian"),
-            vec!["pkexec", "/usr/lib/rexon-system-helper", "remove-plymouth", "neon", "-", "debian"]
+            system_remove_argv(
+                "/usr/lib/rexon-system-helper",
+                &[],
+                "plymouth",
+                "neon",
+                "debian"
+            ),
+            vec![
+                "pkexec",
+                "/usr/lib/rexon-system-helper",
+                "remove-plymouth",
+                "neon",
+                "-",
+                "debian"
+            ]
         );
     }
 
@@ -2291,35 +2800,64 @@ mod tests {
                 }
                 (true, format!("'{}'\n", self.key.borrow()))
             }
-            fn have(&self, _t: &str) -> bool { true }
+            fn have(&self, _t: &str) -> bool {
+                true
+            }
             fn read(&self, p: &str) -> Option<String> {
                 // A theme Marco accepts, damaged by the theme name.
                 let (extra, skip) = match p {
-                    "/h/.themes/Shine/metacity-1/metacity-theme-3.xml" => (r#"<button function="unmaximize" state="normal"/>"#, ""),
+                    "/h/.themes/Shine/metacity-1/metacity-theme-3.xml" => {
+                        (r#"<button function="unmaximize" state="normal"/>"#, "")
+                    }
                     "/h/.themes/Win8/metacity-1/metacity-theme-3.xml" => ("", "shade"),
                     "/h/.themes/Plain/metacity-1/metacity-theme-3.xml" => ("", ""),
                     _ => return None,
                 };
-                let buttons: String = ["close", "maximize", "minimize", "menu", "shade", "above", "stick", "unshade", "unabove", "unstick"]
-                    .iter()
-                    .filter(|f| **f != skip)
-                    .flat_map(|f| ["normal", "pressed"].map(|st| format!(r#"<button function="{f}" state="{st}"/>"#)))
-                    .collect();
-                let windows: String = ["normal", "dialog", "modal_dialog", "utility", "menu", "border"]
-                    .iter()
-                    .map(|t| format!(r#"<window type="{t}" style_set="s"/>"#))
-                    .collect();
+                let buttons: String = [
+                    "close", "maximize", "minimize", "menu", "shade", "above", "stick", "unshade",
+                    "unabove", "unstick",
+                ]
+                .iter()
+                .filter(|f| **f != skip)
+                .flat_map(|f| {
+                    ["normal", "pressed"]
+                        .map(|st| format!(r#"<button function="{f}" state="{st}"/>"#))
+                })
+                .collect();
+                let windows: String = [
+                    "normal",
+                    "dialog",
+                    "modal_dialog",
+                    "utility",
+                    "menu",
+                    "border",
+                ]
+                .iter()
+                .map(|t| format!(r#"<window type="{t}" style_set="s"/>"#))
+                .collect();
                 Some(format!(
                     "<metacity_theme><info><name>n</name><author>a</author><copyright>c</copyright>\
                      <date>d</date><description>t</description></info>\
                      <frame_style name=\"s\">{buttons}{extra}</frame_style>{windows}</metacity_theme>"
                 ))
             }
-            fn write(&self, _p: &str, _t: &str) -> bool { false }
-            fn list_dir(&self, _p: &str) -> Vec<String> { Vec::new() }
+            fn write(&self, _p: &str, _t: &str) -> bool {
+                false
+            }
+            fn list_dir(&self, _p: &str) -> Vec<String> {
+                Vec::new()
+            }
         }
-        let ctx = Ctx { home: "/h".into(), xdg_config_home: None, wayland: false, de: String::new() };
-        let io = Fake { key: RefCell::new("Plain".into()), sets: RefCell::new(0) };
+        let ctx = Ctx {
+            home: "/h".into(),
+            xdg_config_home: None,
+            wayland: false,
+            de: String::new(),
+        };
+        let io = Fake {
+            key: RefCell::new("Plain".into()),
+            sets: RefCell::new(0),
+        };
 
         let (ok, msg) = press(&io, &ctx, MARCO_KIND, "Shine");
         assert!(!ok);
@@ -2330,7 +2868,10 @@ mod tests {
         assert!(!ok);
         assert!(msg.contains("Win8") && msg.contains("(shade)"), "{msg}");
         assert_eq!(*io.sets.borrow(), 0, "ключ не записан");
-        assert_eq!(active_names(&io, &ctx, MARCO_KIND), vec!["Plain".to_string()]);
+        assert_eq!(
+            active_names(&io, &ctx, MARCO_KIND),
+            vec!["Plain".to_string()]
+        );
 
         // Written bypassing Rexon: Marco does not show it, and we do not say "Active".
         *io.key.borrow_mut() = "Shine".into();
@@ -2356,7 +2897,14 @@ mod tests {
             fn run(&self, argv: &[String]) -> (bool, String) {
                 let has = self.schema;
                 match argv.get(1).map(String::as_str) {
-                    Some("list-keys") => (has, if has { "name\n".into() } else { "No such schema\n".into() }),
+                    Some("list-keys") => (
+                        has,
+                        if has {
+                            "name\n".into()
+                        } else {
+                            "No such schema\n".into()
+                        },
+                    ),
                     Some("set") if has => {
                         *self.sets.borrow_mut() += 1;
                         *self.key.borrow_mut() = argv[4].clone();
@@ -2366,19 +2914,43 @@ mod tests {
                     _ => (false, "No such schema\n".into()),
                 }
             }
-            fn have(&self, _t: &str) -> bool { true }
-            fn read(&self, _p: &str) -> Option<String> { None }
-            fn write(&self, _p: &str, _t: &str) -> bool { false }
-            fn list_dir(&self, _p: &str) -> Vec<String> { Vec::new() }
+            fn have(&self, _t: &str) -> bool {
+                true
+            }
+            fn read(&self, _p: &str) -> Option<String> {
+                None
+            }
+            fn write(&self, _p: &str, _t: &str) -> bool {
+                false
+            }
+            fn list_dir(&self, _p: &str) -> Vec<String> {
+                Vec::new()
+            }
         }
-        let ctx = Ctx { home: "/h".into(), xdg_config_home: None, wayland: false, de: String::new() };
-        let io = Fake { schema: false, key: RefCell::new(String::new()), sets: RefCell::new(0) };
+        let ctx = Ctx {
+            home: "/h".into(),
+            xdg_config_home: None,
+            wayland: false,
+            de: String::new(),
+        };
+        let io = Fake {
+            schema: false,
+            key: RefCell::new(String::new()),
+            sets: RefCell::new(0),
+        };
         let (ok, msg) = press(&io, &ctx, "theme-gnome-shell", "Dracula");
         assert!(!ok);
-        assert!(msg.contains("Dracula") && msg.contains("User Themes"), "{msg}");
+        assert!(
+            msg.contains("Dracula") && msg.contains("User Themes"),
+            "{msg}"
+        );
         assert_eq!(*io.sets.borrow(), 0);
 
-        let io = Fake { schema: true, key: RefCell::new(String::new()), sets: RefCell::new(0) };
+        let io = Fake {
+            schema: true,
+            key: RefCell::new(String::new()),
+            sets: RefCell::new(0),
+        };
         let (ok, msg) = press(&io, &ctx, "theme-gnome-shell", "Dracula");
         assert!(ok, "{msg}");
         assert_eq!(*io.sets.borrow(), 1);
@@ -2402,20 +2974,40 @@ mod tests {
                     None => (false, String::new()),
                 }
             }
-            fn have(&self, _t: &str) -> bool { true }
-            fn read(&self, _p: &str) -> Option<String> { None }
-            fn write(&self, _p: &str, _t: &str) -> bool { false }
-            fn list_dir(&self, _p: &str) -> Vec<String> { Vec::new() }
+            fn have(&self, _t: &str) -> bool {
+                true
+            }
+            fn read(&self, _p: &str) -> Option<String> {
+                None
+            }
+            fn write(&self, _p: &str, _t: &str) -> bool {
+                false
+            }
+            fn list_dir(&self, _p: &str) -> Vec<String> {
+                Vec::new()
+            }
         }
         let row = dec::row("gnome-shell-extension").expect("строка GNOME");
-        let wl = Ctx { home: "/h".into(), xdg_config_home: None, wayland: true, de: String::new() };
-        let known = Fake { answer: Some("({'uuid': <'x@y'>, 'state': <2.0>},)\n") };
+        let wl = Ctx {
+            home: "/h".into(),
+            xdg_config_home: None,
+            wayland: true,
+            de: String::new(),
+        };
+        let known = Fake {
+            answer: Some("({'uuid': <'x@y'>, 'state': <2.0>},)\n"),
+        };
         assert_eq!(refresh_note(&known, row, &wl, "x@y"), None);
-        let unseen = Fake { answer: Some("(@a{sv} {},)\n") };
+        let unseen = Fake {
+            answer: Some("(@a{sv} {},)\n"),
+        };
         assert!(refresh_note(&unseen, row, &wl, "x@y").is_some());
         let silent = Fake { answer: None };
         assert!(refresh_note(&silent, row, &wl, "x@y").is_some());
-        let x11 = Ctx { wayland: false, ..wl };
+        let x11 = Ctx {
+            wayland: false,
+            ..wl
+        };
         assert_eq!(refresh_note(&unseen, row, &x11, "x@y"), None);
     }
 
@@ -2437,11 +3029,21 @@ mod tests {
                 self.runs.borrow_mut().push(argv.join(" "));
                 (true, "['old@example.org']".into())
             }
-            fn have(&self, _t: &str) -> bool { true }
-            fn read(&self, _p: &str) -> Option<String> { None }
-            fn write(&self, _p: &str, _t: &str) -> bool { false }
-            fn list_dir(&self, _p: &str) -> Vec<String> { Vec::new() }
-            fn gnome_shell_extensions(&self) -> Option<Vec<ExtInfo>> { self.shell.clone() }
+            fn have(&self, _t: &str) -> bool {
+                true
+            }
+            fn read(&self, _p: &str) -> Option<String> {
+                None
+            }
+            fn write(&self, _p: &str, _t: &str) -> bool {
+                false
+            }
+            fn list_dir(&self, _p: &str) -> Vec<String> {
+                Vec::new()
+            }
+            fn gnome_shell_extensions(&self) -> Option<Vec<ExtInfo>> {
+                self.shell.clone()
+            }
         }
         let ext = |uuid: &str, state: ExtState, enabled: bool| ExtInfo {
             uuid: uuid.into(),
@@ -2462,7 +3064,12 @@ mod tests {
             session_modes: Vec::new(),
             donations: Default::default(),
         };
-        let ctx = Ctx { home: "/h".into(), xdg_config_home: None, wayland: true, de: "gnome".into() };
+        let ctx = Ctx {
+            home: "/h".into(),
+            xdg_config_home: None,
+            wayland: true,
+            de: "gnome".into(),
+        };
         let kind = crate::gnome_ext_section::KIND;
         let live = Fake {
             shell: Some(vec![
@@ -2472,17 +3079,35 @@ mod tests {
             ]),
             runs: RefCell::new(Vec::new()),
         };
-        assert_eq!(active_names(&live, &ctx, kind), vec!["run@example.org".to_string()]);
+        assert_eq!(
+            active_names(&live, &ctx, kind),
+            vec!["run@example.org".to_string()]
+        );
         assert!(addon_enabled(&live, &ctx, kind, "broken@example.org"));
-        assert!(live.runs.borrow().is_empty(), "при оболочке gsettings не спрашиваем");
+        assert!(
+            live.runs.borrow().is_empty(),
+            "при оболочке gsettings не спрашиваем"
+        );
         let on = enable_steps(&live, &ctx, kind, "off@example.org");
         let off = disable_steps(&live, &ctx, kind, "run@example.org");
         let text = |steps: &[crate::ext_manager::ExtStep]| format!("{steps:?}");
-        assert!(text(&on).contains("org.gnome.Shell.Extensions.EnableExtension"), "{on:?}");
-        assert!(text(&off).contains("org.gnome.Shell.Extensions.DisableExtension"), "{off:?}");
+        assert!(
+            text(&on).contains("org.gnome.Shell.Extensions.EnableExtension"),
+            "{on:?}"
+        );
+        assert!(
+            text(&off).contains("org.gnome.Shell.Extensions.DisableExtension"),
+            "{off:?}"
+        );
         // No shell: the old path, the key and the script.
-        let down = Fake { shell: None, runs: RefCell::new(Vec::new()) };
-        assert_eq!(active_names(&down, &ctx, kind), vec!["old@example.org".to_string()]);
+        let down = Fake {
+            shell: None,
+            runs: RefCell::new(Vec::new()),
+        };
+        assert_eq!(
+            active_names(&down, &ctx, kind),
+            vec!["old@example.org".to_string()]
+        );
         assert!(!text(&enable_steps(&down, &ctx, kind, "off@example.org")).contains("gdbus"));
     }
 }

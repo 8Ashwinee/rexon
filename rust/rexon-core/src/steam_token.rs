@@ -53,8 +53,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::i18n::tr;
+use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
 use aes::Aes128;
-use aes::cipher::{BlockDecryptMut, KeyIvInit, block_padding::Pkcs7};
 use rusqlite::OpenFlags;
 use sha1::Sha1;
 
@@ -134,10 +134,8 @@ pub fn decrypt_v10(enc: &[u8]) -> Option<String> {
 /// Duplicates (the same path from the glob) are dropped, non-existent files too.
 pub fn cookie_db_paths(steam_root: &Path) -> Vec<PathBuf> {
     let base = steam_root.join("config").join("htmlcache");
-    let mut candidates: Vec<PathBuf> = vec![
-        base.join("Default").join("Cookies"),
-        base.join("Cookies"),
-    ];
+    let mut candidates: Vec<PathBuf> =
+        vec![base.join("Default").join("Cookies"), base.join("Cookies")];
 
     // glob(base/*/Cookies), sorted by profile name — like sorted() in Python (that
     // one sorts full paths, but the common prefix is the same, so the order is
@@ -185,7 +183,9 @@ pub fn read_login_cookie(steam_root: &Path) -> Result<String, CookieError> {
     let mut fallback: Option<String> = None;
     for db in &paths {
         for value in read_encrypted_values(db) {
-            let Some(decoded) = decrypt_v10(&value) else { continue };
+            let Some(decoded) = decrypt_v10(&value) else {
+                continue;
+            };
             if decoded.is_empty() {
                 // Python: `if not val: continue` — an empty string is not a value.
                 continue;
@@ -209,14 +209,18 @@ fn read_encrypted_values(db: &Path) -> Vec<Vec<u8>> {
     // ignored), like the original's URI open. rusqlite builds the URI itself with
     // the URI flag.
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
-    let Some(uri) = db.to_str() else { return Vec::new() };
+    let Some(uri) = db.to_str() else {
+        return Vec::new();
+    };
     let uri = format!("file:{}?immutable=1&mode=ro", uri_escape(uri));
     let Ok(conn) = rusqlite::Connection::open_with_flags(uri, flags) else {
         return Vec::new();
     };
     let sql = "SELECT encrypted_value FROM cookies \
                WHERE name='steamLoginSecure' AND encrypted_value IS NOT NULL";
-    let Ok(mut stmt) = conn.prepare(sql) else { return Vec::new() };
+    let Ok(mut stmt) = conn.prepare(sql) else {
+        return Vec::new();
+    };
     let Ok(rows) = stmt.query_map([], |row| row.get::<_, Vec<u8>>(0)) else {
         return Vec::new();
     };
@@ -238,7 +242,6 @@ fn uri_escape(path: &str) -> String {
     }
     out
 }
-
 
 // ============================================================================
 // cookie → webapi_token: the user's personal token
@@ -297,7 +300,9 @@ pub fn steam_roots(home: &str) -> Vec<PathBuf> {
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
     for cand in candidates {
-        let Ok(real) = std::fs::canonicalize(&cand) else { continue };
+        let Ok(real) = std::fs::canonicalize(&cand) else {
+            continue;
+        };
         if !real.is_dir() || !seen.insert(real.clone()) {
             continue;
         }
@@ -314,11 +319,10 @@ pub fn steam_roots(home: &str) -> Vec<PathBuf> {
 /// contains the URL, and the cookie goes as a header — the module's secret
 /// hygiene (see the header).
 pub fn fetch_webapi_token(login_cookie: &str) -> Option<String> {
-    let mut net = crate::net::UreqNet::new()
-        .with_headers(vec![(
-            "Cookie".to_string(),
-            format!("steamLoginSecure={login_cookie}"),
-        )]);
+    let mut net = crate::net::UreqNet::new().with_headers(vec![(
+        "Cookie".to_string(),
+        format!("steamLoginSecure={login_cookie}"),
+    )]);
     let body = crate::net::NetIo::get(
         &mut net,
         ASYNC_CONFIG_URL,
@@ -471,7 +475,10 @@ mod token_tests {
             steamid_from_cookie("76561198000000000%7C%7CabcDEF"),
             "76561198000000000"
         );
-        assert_eq!(steamid_from_cookie("76561198000000000||abcDEF"), "76561198000000000");
+        assert_eq!(
+            steamid_from_cookie("76561198000000000||abcDEF"),
+            "76561198000000000"
+        );
         assert_eq!(steamid_from_cookie("совсем не cookie"), "");
     }
 
@@ -489,7 +496,9 @@ mod token_tests {
     #[test]
     fn cookie_roots_cover_flatpak_unlike_splash_roots() {
         let splash = crate::session_splash::steam_root_candidates("/дом");
-        assert!(splash.iter().all(|p| !p.contains("com.valvesoftware.Steam")));
+        assert!(splash
+            .iter()
+            .all(|p| !p.contains("com.valvesoftware.Steam")));
         // The list of roots itself is checked on the live file system
         // (`canonicalize`), so we compare not its output but the fact that the
         // candidates differ at all.

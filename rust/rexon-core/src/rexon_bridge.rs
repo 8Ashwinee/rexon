@@ -516,7 +516,10 @@ pub fn lookup_de_reactions(de: &str) -> Option<&'static DeReactions> {
     }
     if de.contains('-') {
         let base = de.split('-').next().unwrap_or(de);
-        return DE_REACTIONS.iter().find(|(k, _)| *k == base).map(|(_, r)| r);
+        return DE_REACTIONS
+            .iter()
+            .find(|(k, _)| *k == base)
+            .map(|(_, r)| r);
     }
     None
 }
@@ -620,7 +623,9 @@ pub fn merge_update(
     if !entry.is_object() {
         *entry = Value::Object(Map::new());
     }
-    let obj = entry.as_object_mut().expect("the section has just become an object");
+    let obj = entry
+        .as_object_mut()
+        .expect("the section has just become an object");
     for (k, v) in updates {
         obj.insert(k, v);
     }
@@ -717,14 +722,19 @@ pub fn get_last_switch(data: &Map<String, Value>) -> Option<Value> {
     obj.insert("to".to_string(), to.clone());
     obj.insert(
         "time".to_string(),
-        rexon.get("last_de_switch").cloned().unwrap_or_else(|| Value::from("")),
+        rexon
+            .get("last_de_switch")
+            .cloned()
+            .unwrap_or_else(|| Value::from("")),
     );
     Some(Value::Object(obj))
 }
 
 /// Application state — port of `get_app_state` (`data["app_<id>"]`).
 pub fn get_app_state(data: &Map<String, Value>, app_id: &str) -> Map<String, Value> {
-    section(data, &format!("app_{app_id}")).cloned().unwrap_or_default()
+    section(data, &format!("app_{app_id}"))
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// Whether an application is running — port of `is_app_running` without
@@ -736,10 +746,7 @@ pub fn get_app_state(data: &Map<String, Value>, app_id: &str) -> Map<String, Val
 /// signal to a process group (kill's special semantics). Here such a pid is
 /// treated as missing — the return follows truthy(`running`), as in the branch
 /// without a pid.
-pub fn app_running(
-    state: &Map<String, Value>,
-    pid_alive: impl FnOnce(i64) -> bool,
-) -> bool {
+pub fn app_running(state: &Map<String, Value>, pid_alive: impl FnOnce(i64) -> bool) -> bool {
     if !truthy(state.get("running")) {
         return false;
     }
@@ -882,7 +889,10 @@ impl RexonBridge {
 
     /// A bridge on explicit paths (tests, sandboxes).
     pub fn new(bridge_file: PathBuf, commands_dir: PathBuf) -> Self {
-        Self { bridge_file, commands_dir }
+        Self {
+            bridge_file,
+            commands_dir,
+        }
     }
 
     /// Create the directories (like `os.makedirs(..., exist_ok=True)` in `__init__`).
@@ -952,7 +962,8 @@ impl RexonBridge {
     ) -> std::io::Result<()> {
         let mut data = Map::new();
         data.insert("de_name".to_string(), Value::from(de_name));
-        self.send_event("de_installed", data, now_iso, epoch_ms).map(|_| ())
+        self.send_event("de_installed", data, now_iso, epoch_ms)
+            .map(|_| ())
     }
 
     /// Port of `notify_de_removed`.
@@ -964,7 +975,8 @@ impl RexonBridge {
     ) -> std::io::Result<()> {
         let mut data = Map::new();
         data.insert("de_name".to_string(), Value::from(de_name));
-        self.send_event("de_removed", data, now_iso, epoch_ms).map(|_| ())
+        self.send_event("de_removed", data, now_iso, epoch_ms)
+            .map(|_| ())
     }
 
     /// Port of `notify_theme_changed`: theme update + an event.
@@ -979,7 +991,8 @@ impl RexonBridge {
         self.update_section("rexon", updates, now_iso)?;
         let mut data = Map::new();
         data.insert("theme_name".to_string(), Value::from(theme_name));
-        self.send_event("theme_changed", data, now_iso, epoch_ms).map(|_| ())
+        self.send_event("theme_changed", data, now_iso, epoch_ms)
+            .map(|_| ())
     }
 
     /// Port of `notify_extension_installed`.
@@ -991,12 +1004,14 @@ impl RexonBridge {
     ) -> std::io::Result<()> {
         let mut data = Map::new();
         data.insert("ext_name".to_string(), Value::from(ext_name));
-        self.send_event("extension_installed", data, now_iso, epoch_ms).map(|_| ())
+        self.send_event("extension_installed", data, now_iso, epoch_ms)
+            .map(|_| ())
     }
 
     /// Port of `notify_backup_created`.
     pub fn notify_backup_created(&self, now_iso: &str, epoch_ms: u64) -> std::io::Result<()> {
-        self.send_event("backup_created", Map::new(), now_iso, epoch_ms).map(|_| ())
+        self.send_event("backup_created", Map::new(), now_iso, epoch_ms)
+            .map(|_| ())
     }
 
     /// Port of `notify_video_wallpaper`: the flag in the section and the news that
@@ -1065,11 +1080,7 @@ impl RexonBridge {
     }
 
     /// Port of `is_app_running` (pid liveness via a closure, see [`app_running`]).
-    pub fn is_app_running(
-        &self,
-        app_id: &str,
-        pid_alive: impl FnOnce(i64) -> bool,
-    ) -> bool {
+    pub fn is_app_running(&self, app_id: &str, pid_alive: impl FnOnce(i64) -> bool) -> bool {
         app_running(&self.get_app_state(app_id), pid_alive)
     }
 

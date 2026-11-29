@@ -36,7 +36,11 @@ pub mod qobject {
         /// otherwise a phrase for the user (nothing to play with, no sound).
         #[qinvokable]
         #[cxx_name = "playThemeSound"]
-        fn play_theme_sound(self: &SoundPreviewActions, theme: &QString, event: &QString) -> QString;
+        fn play_theme_sound(
+            self: &SoundPreviewActions,
+            theme: &QString,
+            event: &QString,
+        ) -> QString;
 
         /// Play a file (sounds of a Store theme before installation).
         #[qinvokable]
@@ -47,7 +51,11 @@ pub mod qobject {
         /// The result comes with the `storePreviewReady` signal.
         #[qinvokable]
         #[cxx_name = "previewStoreTheme"]
-        fn preview_store_theme(self: Pin<&mut SoundPreviewActions>, content_id: &QString, download_url: &QString);
+        fn preview_store_theme(
+            self: Pin<&mut SoundPreviewActions>,
+            content_id: &QString,
+            download_url: &QString,
+        );
 
         /// Lift themes that earlier installations put deeper (the same as the
         /// tab's first scan does). Log lines separated by `\n`.
@@ -68,7 +76,12 @@ pub mod qobject {
         /// 2^53.
         #[qsignal]
         #[cxx_name = "storePreviewProgress"]
-        fn store_preview_progress(self: Pin<&mut SoundPreviewActions>, content_id: QString, done: f64, total: f64);
+        fn store_preview_progress(
+            self: Pin<&mut SoundPreviewActions>,
+            content_id: QString,
+            done: f64,
+            total: f64,
+        );
     }
 
     impl cxx_qt::Threading for SoundPreviewActions {}
@@ -119,8 +132,14 @@ impl qobject::SoundPreviewActions {
         let dirs = qs::live_xdg_sound_theme_dirs();
         let installed = qs::sound_theme_exists(&dirs, &theme);
         let resolve = sp::resolver_for(dirs);
-        let sounds = if installed { sp::preview_sounds(&resolve, &theme) } else { Vec::new() };
-        QString::from(&json!({ "theme": theme, "installed": installed, "sounds": sounds }).to_string())
+        let sounds = if installed {
+            sp::preview_sounds(&resolve, &theme)
+        } else {
+            Vec::new()
+        };
+        QString::from(
+            &json!({ "theme": theme, "installed": installed, "sounds": sounds }).to_string(),
+        )
     }
 
     fn play_theme_sound(&self, theme: &QString, event: &QString) -> QString {
@@ -132,7 +151,11 @@ impl qobject::SoundPreviewActions {
         let resolve = sp::resolver_for(dirs);
         let file = sp::find_event_file(&resolve, &theme, &event).unwrap_or_default();
         let available = sp::live_available_players();
-        play(sp::play_argv(&available, true, &theme, &event, &file), &theme, &file)
+        play(
+            sp::play_argv(&available, true, &theme, &event, &file),
+            &theme,
+            &file,
+        )
     }
 
     fn play_file(&self, path: &QString) -> QString {
@@ -145,7 +168,10 @@ impl qobject::SoundPreviewActions {
         let (id, url) = (content_id.to_string(), download_url.to_string());
         let handle = self.qt_thread();
         std::thread::spawn(move || {
-            let cache = rexon_core::utils::cache_home(std::env::var("XDG_CACHE_HOME").ok().as_deref(), &home());
+            let cache = rexon_core::utils::cache_home(
+                std::env::var("XDG_CACHE_HOME").ok().as_deref(),
+                &home(),
+            );
             let root = sp::preview_cache_root(&cache);
             let progress = handle.clone();
             let progress_id = id.clone();
@@ -153,7 +179,11 @@ impl qobject::SoundPreviewActions {
             let mut net = rexon_core::net::UreqNet::new().with_progress(move |done, total| {
                 // A percentage if the size is known, otherwise every 256 KiB: we do not
                 // flood the main thread's queue on every chunk.
-                let step = if total > 0 { done * 100 / total } else { done / (256 * 1024) };
+                let step = if total > 0 {
+                    done * 100 / total
+                } else {
+                    done / (256 * 1024)
+                };
                 if step == last {
                     return;
                 }
@@ -178,13 +208,18 @@ impl qobject::SoundPreviewActions {
             });
             if let Err(e) = sent {
                 if !matches!(e, cxx_qt::ThreadingQueueError::ObjectDestroyed) {
-                    rexon_core::log_warn!("sounds", "прослушивание темы из Магазина не доставлено: {e:?}");
+                    rexon_core::log_warn!(
+                        "sounds",
+                        "прослушивание темы из Магазина не доставлено: {e:?}"
+                    );
                 }
             }
         });
     }
 
     fn migrate_nested_themes(&self) -> QString {
-        QString::from(&rexon_core::appearance_installer::live_migrate_nested_themes(&home()).join("\n"))
+        QString::from(
+            &rexon_core::appearance_installer::live_migrate_nested_themes(&home()).join("\n"),
+        )
     }
 }

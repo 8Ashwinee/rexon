@@ -244,19 +244,28 @@ pub const TAGS: &[(&str, &str)] = &[
     ("Unspecified", n_("Unspecified genre")),
     // resolutions
     ("Standard Definition", n_("Standard Definition")),
-    ("Ultrawide Standard Definition", n_("Ultrawide Standard Definition")),
+    (
+        "Ultrawide Standard Definition",
+        n_("Ultrawide Standard Definition"),
+    ),
     ("Ultrawide 2560 x 1080", n_("Ultrawide 2560 x 1080")),
     ("Ultrawide 3440 x 1440", n_("Ultrawide 3440 x 1440")),
     ("Dual Standard Definition", n_("Dual Standard Definition")),
     ("Dual 3840 x 1080", n_("Dual 3840 x 1080")),
     ("Dual 5120 x 1440", n_("Dual 5120 x 1440")),
     ("Dual 7680 x 2160", n_("Dual 7680 x 2160")),
-    ("Triple Standard Definition", n_("Triple Standard Definition")),
+    (
+        "Triple Standard Definition",
+        n_("Triple Standard Definition"),
+    ),
     ("Triple 4096 x 768", n_("Triple 4096 x 768")),
     ("Triple 5760 x 1080", n_("Triple 5760 x 1080")),
     ("Triple 7680 x 1440", n_("Triple 7680 x 1440")),
     ("Triple 11520 x 2160", n_("Triple 11520 x 2160")),
-    ("Portrait Standard Definition", n_("Portrait Standard Definition")),
+    (
+        "Portrait Standard Definition",
+        n_("Portrait Standard Definition"),
+    ),
     ("Portrait 720 x 1280", n_("Portrait 720 x 1280")),
     ("Portrait 1080 x 1920", n_("Portrait 1080 x 1920")),
     ("Portrait 1440 x 2560", n_("Portrait 1440 x 2560")),
@@ -377,10 +386,7 @@ pub fn tag_label(value: &str) -> String {
 
 /// [`tag_label`] over a list.
 pub fn tag_labels<S: AsRef<str>>(values: &[S]) -> Vec<String> {
-    values
-        .iter()
-        .map(|v| tag_label(v.as_ref()))
-        .collect()
+    values.iter().map(|v| tag_label(v.as_ref())).collect()
 }
 
 /// Label → original tag by the SHARED map (`_TAGS_BACK`).
@@ -566,8 +572,16 @@ impl Localizer {
             if !confirmation.is_empty() {
                 let confirmation_ru =
                     lookup_tr(FILTER_CONFIRMATIONS, &fid).unwrap_or_else(|| text(&confirmation));
-                item.insert("confirmation".into(), Value::String(confirmation_ru.clone()));
-                put_fallback(&mut item, "confirmationText", &confirmation_ru, &confirmation);
+                item.insert(
+                    "confirmation".into(),
+                    Value::String(confirmation_ru.clone()),
+                );
+                put_fallback(
+                    &mut item,
+                    "confirmationText",
+                    &confirmation_ru,
+                    &confirmation,
+                );
             }
             // ── filter options ──────────────────────────────────────────
             //
@@ -585,7 +599,11 @@ impl Localizer {
                 let value = str_of(o.get("value"));
                 let original = {
                     let label = str_of(o.get("label"));
-                    if label.is_empty() { value.clone() } else { label }
+                    if label.is_empty() {
+                        value.clone()
+                    } else {
+                        label
+                    }
                 };
                 // The tag dictionary is keyed by the VALUE (`Anime`), not by the
                 // label: the plugin's label differs between sources, the value is
@@ -691,7 +709,9 @@ fn str_of(v: Option<&Value>) -> String {
 
 /// `info.get(key) or []` — an array or empty.
 fn array_of(v: Option<&Value>) -> &[Value] {
-    v.and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])
+    v.and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
 }
 
 /// An array of strings (non-string elements are dropped — in a source
@@ -738,7 +758,10 @@ pub fn vendor_catalog_languages<S: AsRef<str>>(file_names: &[S]) -> Vec<String> 
 /// Path of the vendored translation catalog of language `code` relative to the
 /// UI module.
 pub fn vendor_ts_path_for(module_dir: &str, code: &str) -> String {
-    join(module_dir, &format!("{VENDOR_I18N_REL}/{QM_PREFIX}{code}.ts"))
+    join(
+        module_dir,
+        &format!("{VENDOR_I18N_REL}/{QM_PREFIX}{code}.ts"),
+    )
 }
 
 /// Path of the built catalog of language `code` next to the UI module.
@@ -756,12 +779,8 @@ pub const DEFAULT_LRELEASE: &str = "/usr/lib/qt6/bin/lrelease";
 /// the executor takes the first one found via `which`. In Python the path was
 /// hard-coded for Arch, and on any other distribution the catalog build failed
 /// with `FileNotFoundError`. The hard-coded path remains the last fallback.
-pub const LRELEASE_CANDIDATES: &[&str] = &[
-    "lrelease-qt6",
-    "lrelease6",
-    "lrelease",
-    DEFAULT_LRELEASE,
-];
+pub const LRELEASE_CANDIDATES: &[&str] =
+    &["lrelease-qt6", "lrelease6", "lrelease", DEFAULT_LRELEASE];
 
 /// Directory of the UI module inside the `rexon/` package.
 ///
@@ -1086,9 +1105,7 @@ pub fn ui_language_codes<S: AsRef<str>>(file_names: &[S]) -> Vec<String> {
 
 /// Base language of a locale code: `ru_RU` → `ru`, `zh-CN` → `zh`.
 fn base_language(code: &str) -> String {
-    let cut = code
-        .find(['_', '-', '.', '@'])
-        .unwrap_or(code.len());
+    let cut = code.find(['_', '-', '.', '@']).unwrap_or(code.len());
     code[..cut].to_ascii_lowercase()
 }
 

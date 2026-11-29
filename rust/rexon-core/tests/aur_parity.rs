@@ -39,7 +39,10 @@ fn parse_real_response_matches_python() {
         // computed
         assert_eq!(p.id(), w["id"].as_str().unwrap());
         assert_eq!(p.aur_url(), w["aur_url"].as_str().unwrap());
-        assert_eq!(p.preview_url(), readme_marker(w["preview_url"].as_str().unwrap()));
+        assert_eq!(
+            p.preview_url(),
+            readme_marker(w["preview_url"].as_str().unwrap())
+        );
         assert_eq!(p.icon(), w["icon"].as_str().unwrap());
     }
 }
@@ -59,9 +62,19 @@ fn readme_marker(og: &str) -> String {
 #[test]
 fn preview_url_matches_python() {
     for (url, want) in cases()["url_cases"].as_object().unwrap() {
-        let p = AurPackage { upstream_url: url.clone(), ..Default::default() };
-        assert_eq!(p.preview_url(), readme_marker(want.as_str().unwrap()), "preview для {url}");
-        assert!(!p.preview_url().contains("opengraph"), "OG-карточка на плитке: {url}");
+        let p = AurPackage {
+            upstream_url: url.clone(),
+            ..Default::default()
+        };
+        assert_eq!(
+            p.preview_url(),
+            readme_marker(want.as_str().unwrap()),
+            "preview для {url}"
+        );
+        assert!(
+            !p.preview_url().contains("opengraph"),
+            "OG-карточка на плитке: {url}"
+        );
     }
 }
 
@@ -70,14 +83,29 @@ fn preview_url_matches_python() {
 #[test]
 fn font_and_wallpaper_tiles_show_the_goods_or_say_so() {
     use rexon_core::aur::*;
-    assert_eq!(google_font_family("ttf-fira-sans").as_deref(), Some("Fira Sans"));
-    assert_eq!(google_font_family("otf-source-code-pro-git").as_deref(), Some("Source Code Pro"));
-    assert_eq!(google_font_family("ttf-roboto-variable").as_deref(), Some("Roboto"));
+    assert_eq!(
+        google_font_family("ttf-fira-sans").as_deref(),
+        Some("Fira Sans")
+    );
+    assert_eq!(
+        google_font_family("otf-source-code-pro-git").as_deref(),
+        Some("Source Code Pro")
+    );
+    assert_eq!(
+        google_font_family("ttf-roboto-variable").as_deref(),
+        Some("Roboto")
+    );
     assert_eq!(google_font_family("ttf-git"), None);
     assert_eq!(google_font_family("plasma6-wallpapers-x"), None);
-    assert_eq!(google_font_css_url("Fira Sans"), "https://fonts.googleapis.com/css2?family=Fira+Sans");
+    assert_eq!(
+        google_font_css_url("Fira Sans"),
+        "https://fonts.googleapis.com/css2?family=Fira+Sans"
+    );
     let css = "@font-face {\n  font-family: 'Fira Sans';\n  src: url(https://fonts.gstatic.com/s/firasans/v18/x.ttf) format('truetype');\n}";
-    assert_eq!(parse_google_font_css(css).as_deref(), Some("https://fonts.gstatic.com/s/firasans/v18/x.ttf"));
+    assert_eq!(
+        parse_google_font_css(css).as_deref(),
+        Some("https://fonts.gstatic.com/s/firasans/v18/x.ttf")
+    );
     assert_eq!(parse_google_font_css("<html>400</html>"), None);
 
     let font = AurPackage {
@@ -86,7 +114,11 @@ fn font_and_wallpaper_tiles_show_the_goods_or_say_so() {
         category: "fonts".into(),
         ..Default::default()
     };
-    assert_eq!(font.preview_url(), format!("{GOOGLE_FONT_SCHEME}Fira Sans"), "у шрифта — образец, не README");
+    assert_eq!(
+        font.preview_url(),
+        format!("{GOOGLE_FONT_SCHEME}Fira Sans"),
+        "у шрифта — образец, не README"
+    );
     assert!(!no_preview_note(&font).is_empty());
 
     let walls = AurPackage {
@@ -96,11 +128,26 @@ fn font_and_wallpaper_tiles_show_the_goods_or_say_so() {
         ..Default::default()
     };
     assert_eq!(walls.preview_url(), "", "картинки взять неоткуда");
-    assert!(!no_preview_note(&walls).is_empty(), "набор обоев без снимка — честная подпись");
-    let theme = AurPackage { name: "x-icon-theme".into(), category: "icons".into(), ..Default::default() };
+    assert!(
+        !no_preview_note(&walls).is_empty(),
+        "набор обоев без снимка — честная подпись"
+    );
+    let theme = AurPackage {
+        name: "x-icon-theme".into(),
+        category: "icons".into(),
+        ..Default::default()
+    };
     assert!(!no_preview_note(&theme).is_empty());
-    let shown = AurPackage { upstream_url: "https://github.com/a/b".into(), category: "icons".into(), ..theme };
-    assert_eq!(no_preview_note(&shown), "", "снимок README будет — подпись не нужна");
+    let shown = AurPackage {
+        upstream_url: "https://github.com/a/b".into(),
+        category: "icons".into(),
+        ..theme
+    };
+    assert_eq!(
+        no_preview_note(&shown),
+        "",
+        "снимок README будет — подпись не нужна"
+    );
 }
 
 /// AUR search inside a section: only the section's goods. Live check
@@ -109,24 +156,51 @@ fn font_and_wallpaper_tiles_show_the_goods_or_say_so() {
 #[test]
 fn search_inside_a_section_keeps_only_its_kind() {
     use rexon_core::aur::*;
-    let pkg = |name: &str, desc: &str| AurPackage { name: name.into(), description: desc.into(), ..Default::default() };
+    let pkg = |name: &str, desc: &str| AurPackage {
+        name: name.into(),
+        description: desc.into(),
+        ..Default::default()
+    };
     let found = vec![
         pkg("rime-pinyin-moegirl", "Moegirl dictionary for rime"),
-        pkg("fcitx5-pinyin-moegirl", "Fcitx 5 pinyin dictionary from zh.moegirl.org.cn"),
-        pkg("ttf-league-script-number-one", "A modern coquettish script font"),
+        pkg(
+            "fcitx5-pinyin-moegirl",
+            "Fcitx 5 pinyin dictionary from zh.moegirl.org.cn",
+        ),
+        pkg(
+            "ttf-league-script-number-one",
+            "A modern coquettish script font",
+        ),
         pkg("catgirl", "TLS-only terminal IRC client"),
-        pkg("violetland-git", "Help a girl by name of Violet to struggle with hordes of monsters"),
+        pkg(
+            "violetland-git",
+            "Help a girl by name of Violet to struggle with hordes of monsters",
+        ),
         pkg("anime-girl-wallpapers", "Anime girl wallpapers"),
         pkg("girl-backgrounds", "Desktop backgrounds collection"),
-        pkg("girl-wallpaper-changer", "Changes your wallpaper with girls"),
+        pkg(
+            "girl-wallpaper-changer",
+            "Changes your wallpaper with girls",
+        ),
     ];
-    let walls: Vec<String> = filter_search_for_category(found.clone(), "wallpapers").into_iter().map(|p| p.name).collect();
+    let walls: Vec<String> = filter_search_for_category(found.clone(), "wallpapers")
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
     assert_eq!(walls, ["anime-girl-wallpapers", "girl-backgrounds"]);
-    assert!(filter_search_for_category(found.clone(), "wallpapers").iter().all(|p| p.category == "wallpapers"));
-    let fonts: Vec<String> = filter_search_for_category(found.clone(), "fonts").into_iter().map(|p| p.name).collect();
+    assert!(filter_search_for_category(found.clone(), "wallpapers")
+        .iter()
+        .all(|p| p.category == "wallpapers"));
+    let fonts: Vec<String> = filter_search_for_category(found.clone(), "fonts")
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
     assert_eq!(fonts, ["ttf-league-script-number-one"]);
     // A section without an AUR shelf — results as is.
-    assert_eq!(filter_search_for_category(found.clone(), "нет-такого").len(), found.len());
+    assert_eq!(
+        filter_search_for_category(found.clone(), "нет-такого").len(),
+        found.len()
+    );
 }
 
 /// icon: by category, otherwise a name heuristic (check order as in Python).
@@ -138,7 +212,11 @@ fn icon_matches_python() {
             category: case["category"].as_str().unwrap().to_string(),
             ..Default::default()
         };
-        assert_eq!(p.icon(), case["icon"].as_str().unwrap(), "icon для {case:?}");
+        assert_eq!(
+            p.icon(),
+            case["icon"].as_str().unwrap(),
+            "icon для {case:?}"
+        );
     }
 }
 
@@ -146,7 +224,10 @@ fn icon_matches_python() {
 #[test]
 fn aur_url_matches_python() {
     for (name, want) in cases()["aururl_cases"].as_object().unwrap() {
-        let p = AurPackage { name: name.clone(), ..Default::default() };
+        let p = AurPackage {
+            name: name.clone(),
+            ..Default::default()
+        };
         assert_eq!(&p.aur_url(), want.as_str().unwrap(), "aur_url для {name}");
     }
 }
@@ -346,13 +427,7 @@ fn broken_responses_degrade_like_python() {
 /// consider it neither an RPC error nor results.
 #[test]
 fn non_object_response_yields_nothing() {
-    for raw in [
-        "[]",
-        "[{\"Name\": \"x\"}]",
-        "\"error\"",
-        "null",
-        "42",
-    ] {
+    for raw in ["[]", "[{\"Name\": \"x\"}]", "\"error\"", "null", "42"] {
         let data: Value = serde_json::from_str(raw).unwrap();
         assert!(parse_results(&data).is_empty(), "parse_results {raw}");
         assert!(curated_order(&data).is_empty(), "curated_order {raw}");
@@ -379,7 +454,10 @@ fn rpc(records: &[(&str, &str)]) -> Value {
 
 fn kept(key: &str, records: &[(&str, &str)]) -> Vec<String> {
     let data = rpc(records);
-    let mut out: Vec<String> = dedup_category(&[&data], key).into_iter().map(|p| p.name).collect();
+    let mut out: Vec<String> = dedup_category(&[&data], key)
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
     out.sort();
     out
 }
@@ -409,28 +487,58 @@ fn global_drops_look_and_feel_programs() {
     );
     assert_eq!(
         got,
-        ["aerothemeplasma-desktop-git", "klassy", "utterly-nord-plasma", "whitesur-plasma-theme-git"]
+        [
+            "aerothemeplasma-desktop-git",
+            "klassy",
+            "utterly-nord-plasma",
+            "whitesur-plasma-theme-git"
+        ]
     );
 }
 
 /// AeroThemePlasma icons and sounds — in their own sections.
 #[test]
 fn aerothemeplasma_parts_live_in_own_sections() {
-    let icons = kept("icons", &[("aerothemeplasma-icons-git", "Icon theme designed for AeroThemePlasma")]);
+    let icons = kept(
+        "icons",
+        &[(
+            "aerothemeplasma-icons-git",
+            "Icon theme designed for AeroThemePlasma",
+        )],
+    );
     assert_eq!(icons, ["aerothemeplasma-icons-git"]);
     let sounds = kept(
         "sounds",
         &[
-            ("aerothemeplasma-sounds-git", "Collection of sound themes designed for AeroThemePlasma"),
+            (
+                "aerothemeplasma-sounds-git",
+                "Collection of sound themes designed for AeroThemePlasma",
+            ),
             ("yaru-sound-theme", "Yaru default ubuntu sound theme"),
-            ("freeswitch-sounds-ru-ru-8000", "Voice recordings for FreeSWITCH"),
-            ("ctr-popsoundshaper-vst3", "Cut Through Recordings Pop Sound Filter - Dynamic Filter (VST3)"),
-            ("libcanberra-gtk2", "A small and lightweight implementation of the XDG Sound Theme Specification"),
+            (
+                "freeswitch-sounds-ru-ru-8000",
+                "Voice recordings for FreeSWITCH",
+            ),
+            (
+                "ctr-popsoundshaper-vst3",
+                "Cut Through Recordings Pop Sound Filter - Dynamic Filter (VST3)",
+            ),
+            (
+                "libcanberra-gtk2",
+                "A small and lightweight implementation of the XDG Sound Theme Specification",
+            ),
             ("xdg-sound", "Command line XDG sound theme utilities"),
             ("plasma-mobile-sounds", "Sounds for Plasma Mobile"),
         ],
     );
-    assert_eq!(sounds, ["aerothemeplasma-sounds-git", "plasma-mobile-sounds", "yaru-sound-theme"]);
+    assert_eq!(
+        sounds,
+        [
+            "aerothemeplasma-sounds-git",
+            "plasma-mobile-sounds",
+            "yaru-sound-theme"
+        ]
+    );
 }
 
 /// Color schemes, icons, cursors, wallpapers: the tails of broad queries.
@@ -439,23 +547,56 @@ fn other_categories_drop_non_themes() {
     let colors = kept(
         "colors",
         &[
-            ("catppuccin-plasma-colorscheme-mocha", "Soothing pastel theme for KDE Plasma"),
-            ("vim-colorscheme-alduin", "A dark low-contrast Vim colorscheme"),
-            ("catppuccin-konsole-colorscheme-mocha-git", "Soothing pastel theme for Konsole"),
-            ("alacritty-colorscheme", "Change colorscheme of alacritty with ease"),
+            (
+                "catppuccin-plasma-colorscheme-mocha",
+                "Soothing pastel theme for KDE Plasma",
+            ),
+            (
+                "vim-colorscheme-alduin",
+                "A dark low-contrast Vim colorscheme",
+            ),
+            (
+                "catppuccin-konsole-colorscheme-mocha-git",
+                "Soothing pastel theme for Konsole",
+            ),
+            (
+                "alacritty-colorscheme",
+                "Change colorscheme of alacritty with ease",
+            ),
             ("papirus-color-scheme", "Papirus color scheme for KDE"),
         ],
     );
-    assert_eq!(colors, ["catppuccin-plasma-colorscheme-mocha", "papirus-color-scheme"]);
+    assert_eq!(
+        colors,
+        [
+            "catppuccin-plasma-colorscheme-mocha",
+            "papirus-color-scheme"
+        ]
+    );
     let icons = kept(
         "icons",
         &[
-            ("akonadiconsole-git", "Akonadi management and debugging console"),
+            (
+                "akonadiconsole-git",
+                "Akonadi management and debugging console",
+            ),
             ("ttf-ionicons", "Font from the Ionic mobile framework"),
-            ("python-faicons", "An interface to Font-Awesome for use in Shiny"),
-            ("mint-y-icons", "A flat, colorful, and modern theme based on Paper and Moka"),
-            ("foxicons-theme", "A collection of multi-sized icons organized as a Linux desktop icon theme"),
-            ("geticons", "CLI tool to get icons on Linux and other Freedesktop systems"),
+            (
+                "python-faicons",
+                "An interface to Font-Awesome for use in Shiny",
+            ),
+            (
+                "mint-y-icons",
+                "A flat, colorful, and modern theme based on Paper and Moka",
+            ),
+            (
+                "foxicons-theme",
+                "A collection of multi-sized icons organized as a Linux desktop icon theme",
+            ),
+            (
+                "geticons",
+                "CLI tool to get icons on Linux and other Freedesktop systems",
+            ),
         ],
     );
     assert_eq!(icons, ["foxicons-theme", "mint-y-icons"]);
@@ -463,8 +604,14 @@ fn other_categories_drop_non_themes() {
         "cursor",
         &[
             ("emacs-multiple-cursors", "Multiple cursors for Emacs"),
-            ("python-mplcursors", "Interactive data selection cursors for Matplotlib"),
-            ("phinger-cursors", "Most likely the most over-engineered cursor theme."),
+            (
+                "python-mplcursors",
+                "Interactive data selection cursors for Matplotlib",
+            ),
+            (
+                "phinger-cursors",
+                "Most likely the most over-engineered cursor theme.",
+            ),
         ],
     );
     assert_eq!(cursors, ["phinger-cursors"]);
@@ -473,12 +620,21 @@ fn other_categories_drop_non_themes() {
         &[
             ("arch-wallpapers-git", "Arch wallpapers"),
             ("xwallpaper-git", "Wallpaper setting utility for X"),
-            ("linux-wallpaperengine-git", "use steam's wallpaperengine on linux"),
-            ("plasma6-wallpapers-komplex", "Use complex shader arrangements as a desktop background"),
+            (
+                "linux-wallpaperengine-git",
+                "use steam's wallpaperengine on linux",
+            ),
+            (
+                "plasma6-wallpapers-komplex",
+                "Use complex shader arrangements as a desktop background",
+            ),
             ("plasma6-themes-matchama-wallpapers", "Matchama wallpapers"),
         ],
     );
-    assert_eq!(walls, ["arch-wallpapers-git", "plasma6-themes-matchama-wallpapers"]);
+    assert_eq!(
+        walls,
+        ["arch-wallpapers-git", "plasma6-themes-matchama-wallpapers"]
+    );
 }
 
 /// Wallpapers: background changing and downloading programs, GNOME extensions, Plasma
@@ -489,34 +645,79 @@ fn wallpapers_drop_changers_and_downloaders() {
         "wallpapers",
         &[
             ("ubuntu-wallpapers", "The default Wallpapers for Ubuntu"),
-            ("gnome-shell-extension-bing-wallpaper", "Changes your wallpaper daily to the bing.com background image"),
-            ("bing-wallpaper-git", "Bing Wallpaper of the Day as your Linux Desktop's wallpaper"),
-            ("nasa-wallpaper", "Change your desktop background with a NASA image."),
-            ("reddit-wallpaper-fetcher-git", "Automatically fetch images from reddit for a wallpaper"),
-            ("plasma-wallpaper-snow-git", "Plasma Wallpaper Snow from Ivan Safonov"),
+            (
+                "gnome-shell-extension-bing-wallpaper",
+                "Changes your wallpaper daily to the bing.com background image",
+            ),
+            (
+                "bing-wallpaper-git",
+                "Bing Wallpaper of the Day as your Linux Desktop's wallpaper",
+            ),
+            (
+                "nasa-wallpaper",
+                "Change your desktop background with a NASA image.",
+            ),
+            (
+                "reddit-wallpaper-fetcher-git",
+                "Automatically fetch images from reddit for a wallpaper",
+            ),
+            (
+                "plasma-wallpaper-snow-git",
+                "Plasma Wallpaper Snow from Ivan Safonov",
+            ),
             ("graphite-gtk-theme-wallpaper-git", "Graphite gtk theme"),
-            ("doomfire-wallpaper", "Animated doom fire effect wallpaper for Wayland compositors"),
-            ("dynamic-wallpaper", "Dynamic wallpaper creator for Gnome 42"),
-            ("dynamic-wallpaper-mojave-images-git", "macOS Mojave dynamic wallpaper based 16 images"),
+            (
+                "doomfire-wallpaper",
+                "Animated doom fire effect wallpaper for Wayland compositors",
+            ),
+            (
+                "dynamic-wallpaper",
+                "Dynamic wallpaper creator for Gnome 42",
+            ),
+            (
+                "dynamic-wallpaper-mojave-images-git",
+                "macOS Mojave dynamic wallpaper based 16 images",
+            ),
         ],
     );
-    assert_eq!(walls, ["dynamic-wallpaper-mojave-images-git", "ubuntu-wallpapers"]);
+    assert_eq!(
+        walls,
+        ["dynamic-wallpaper-mojave-images-git", "ubuntu-wallpapers"]
+    );
     let icons = kept(
         "icons",
         &[
-            ("gnome-shell-extension-desktop-icons", "Add icons to the desktop"),
-            ("themix-icons-papirus-git", "Papirus icons plugin for Themix GUI designer"),
-            ("nautilus-folder-icons", "Nautilus extension that makes changing folders icons easy!"),
-            ("adwaita-xfce-icon-theme", "This icon theme is an extension for Adwaita fixing missing icons"),
+            (
+                "gnome-shell-extension-desktop-icons",
+                "Add icons to the desktop",
+            ),
+            (
+                "themix-icons-papirus-git",
+                "Papirus icons plugin for Themix GUI designer",
+            ),
+            (
+                "nautilus-folder-icons",
+                "Nautilus extension that makes changing folders icons easy!",
+            ),
+            (
+                "adwaita-xfce-icon-theme",
+                "This icon theme is an extension for Adwaita fixing missing icons",
+            ),
         ],
     );
     assert_eq!(icons, ["adwaita-xfce-icon-theme"]);
     let cursors = kept(
         "cursor",
         &[
-            ("android-x86-libxcursor", "X cursor management library (Android x86)"),
+            (
+                "android-x86-libxcursor",
+                "X cursor management library (Android x86)",
+            ),
             ("xcursor-viewer-git", "view xcursor files in list"),
-            ("xcursor-breeze-neutral-git", "Neutral fork of KDEs Breeze Cursor"),
+            (
+                "xcursor-breeze-neutral-git",
+                "Neutral fork of KDEs Breeze Cursor",
+            ),
         ],
     );
     assert_eq!(cursors, ["xcursor-breeze-neutral-git"]);
@@ -532,23 +733,56 @@ fn gtk_section_keeps_themes_only() {
     let got = kept(
         "gtk",
         &[
-            ("arc-gtk-theme", "A flat theme with transparent elements for GTK 2,3,4 and Gnome-Shell"),
+            (
+                "arc-gtk-theme",
+                "A flat theme with transparent elements for GTK 2,3,4 and Gnome-Shell",
+            ),
             ("zuki-themes", "Zuki themes for GNOME, Xfce and more."),
-            ("ubuntu-themes", "Ubuntu monochrome icon theme, Ambiance and Radiance themes, and Ubuntu artwork"),
-            ("flat-remix-gtk", "Flat Remix GTK theme is a pretty simple gtk window theme"),
+            (
+                "ubuntu-themes",
+                "Ubuntu monochrome icon theme, Ambiance and Radiance themes, and Ubuntu artwork",
+            ),
+            (
+                "flat-remix-gtk",
+                "Flat Remix GTK theme is a pretty simple gtk window theme",
+            ),
             ("gtk-theme-plasma-git", "morning_star gtk themes collection"),
-            ("gtk-theme-equinox", "Official themes for Equinox GTK engine."),
+            (
+                "gtk-theme-equinox",
+                "Official themes for Equinox GTK engine.",
+            ),
             ("gtk-theme-config", "A tool to configure GTK theme colors."),
             ("gtk-theme-switch2", "Gtk2 theme switcher"),
-            ("sonic-gtk-theme-bridge", "Syncs SonicDE settings to GTK applications"),
-            ("wpgtk-git", "A gui wallpaper chooser that changes your WM theme, GTK theme and more"),
-            ("faenza-icon-theme", "Icon theme designed for Equinox GTK theme"),
-            ("layan-cursor-theme-git", "A x-cursor theme inspired by the Layan GTK Theme"),
-            ("absolute-theme", "A light fluxbox theme that fits well with absolute gtk theme"),
+            (
+                "sonic-gtk-theme-bridge",
+                "Syncs SonicDE settings to GTK applications",
+            ),
+            (
+                "wpgtk-git",
+                "A gui wallpaper chooser that changes your WM theme, GTK theme and more",
+            ),
+            (
+                "faenza-icon-theme",
+                "Icon theme designed for Equinox GTK theme",
+            ),
+            (
+                "layan-cursor-theme-git",
+                "A x-cursor theme inspired by the Layan GTK Theme",
+            ),
+            (
+                "absolute-theme",
+                "A light fluxbox theme that fits well with absolute gtk theme",
+            ),
             ("windows10-tint2rc", "tin2rc file for windows10 gtk theme"),
-            ("mactahoe-plasma-theme-git", "Mactahoe KDE theme. This package includes plasma and gtk themes"),
+            (
+                "mactahoe-plasma-theme-git",
+                "Mactahoe KDE theme. This package includes plasma and gtk themes",
+            ),
             ("gtk-engine-rezlooks", "Clean looking gtk theme engine"),
-            ("themix-theme-materia-git", "Materia theme plugin for Themix GUI designer"),
+            (
+                "themix-theme-materia-git",
+                "Materia theme plugin for Themix GUI designer",
+            ),
             ("lib32-gtk-engine-murrine", "GTK2 engine (32 bit)"),
             ("xlog", "Ham Radio general purpose logging program."),
         ],
@@ -569,7 +803,11 @@ fn gtk_section_keeps_themes_only() {
 // ── The CURATED selection in its sections ──────────────────────────────
 
 fn pkg(name: &str, votes: i64) -> AurPackage {
-    AurPackage { name: name.to_string(), votes, ..Default::default() }
+    AurPackage {
+        name: name.to_string(),
+        votes,
+        ..Default::default()
+    }
 }
 
 /// Every curated package except the window decoration module `klassy`
@@ -577,11 +815,21 @@ fn pkg(name: &str, votes: i64) -> AurPackage {
 #[test]
 fn every_curated_package_has_its_section() {
     use rexon_core::aur::{curated_category, has_curated, CURATED};
-    let homeless: Vec<&str> = CURATED.iter().copied().filter(|n| curated_category(n).is_none()).collect();
+    let homeless: Vec<&str> = CURATED
+        .iter()
+        .copied()
+        .filter(|n| curated_category(n).is_none())
+        .collect();
     assert_eq!(homeless, ["klassy"]);
-    assert_eq!(curated_category("aerothemeplasma-desktop-git"), Some("global"));
+    assert_eq!(
+        curated_category("aerothemeplasma-desktop-git"),
+        Some("global")
+    );
     assert_eq!(curated_category("aerothemeplasma-icons-git"), Some("icons"));
-    assert_eq!(curated_category("aerothemeplasma-sounds-git"), Some("sounds"));
+    assert_eq!(
+        curated_category("aerothemeplasma-sounds-git"),
+        Some("sounds")
+    );
     for key in ["global", "icons", "sounds", "cursor", "gtk"] {
         assert!(has_curated(key), "{key}");
     }
@@ -600,18 +848,36 @@ fn pin_curated_puts_section_picks_on_top() {
         pkg("tela-icon-theme", 40),
         pkg("bibata-cursor-theme", 90),
     ];
-    let list = vec![pkg("papirus-icon-theme", 900), pkg("tela-icon-theme", 41), pkg("x-icons", 1)];
-    let got: Vec<String> = pin_curated("icons", &curated, list.clone()).into_iter().map(|p| p.name).collect();
+    let list = vec![
+        pkg("papirus-icon-theme", 900),
+        pkg("tela-icon-theme", 41),
+        pkg("x-icons", 1),
+    ];
+    let got: Vec<String> = pin_curated("icons", &curated, list.clone())
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
     assert_eq!(
         got,
-        ["aerothemeplasma-icons-git", "tela-icon-theme", "papirus-icon-theme", "x-icons"],
+        [
+            "aerothemeplasma-icons-git",
+            "tela-icon-theme",
+            "papirus-icon-theme",
+            "x-icons"
+        ],
         "значки: свои наверх, tela — из выдачи и без повтора"
     );
     let sounds = pin_curated("sounds", &curated, vec![pkg("ocean-sound-theme", 2)]);
     assert_eq!(sounds[0].name, "aerothemeplasma-sounds-git");
-    assert_eq!(sounds[0].category, "sounds", "ключ раздела — для значка плитки");
+    assert_eq!(
+        sounds[0].category, "sounds",
+        "ключ раздела — для значка плитки"
+    );
     assert_eq!(sounds.len(), 2);
     // A section without a selection — results as is.
-    let colors: Vec<String> = pin_curated("colors", &curated, list).into_iter().map(|p| p.name).collect();
+    let colors: Vec<String> = pin_curated("colors", &curated, list)
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
     assert_eq!(colors, ["papirus-icon-theme", "tela-icon-theme", "x-icons"]);
 }

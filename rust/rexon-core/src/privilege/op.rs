@@ -408,13 +408,19 @@ pub enum PrivOp {
     /// `image: None` — restore the theme's own background. That the theme is in
     /// the system directory and accepts a background, and that the file is PNG or
     /// JPEG (by the signature of root's copy), the helper checks itself.
-    SddmBackground { theme: String, image: Option<LocalFile> },
+    SddmBackground {
+        theme: String,
+        image: Option<LocalFile>,
+    },
     /// Carry the desktop's appearance over to the SDDM login screen (the KDE
     /// module's "Apply Plasma Settings"): keys [`plan::SDDM_LOOK_KEYS`] go into the
     /// SDDM settings per the rule [`plan::plan_sddm_look`], files into
     /// `~sddm/.config` as the `sddm` user. `look: None` — "Reset" (there are no
     /// files then).
-    SddmLook { look: Option<plan::SddmLook>, files: Vec<LookFile> },
+    SddmLook {
+        look: Option<plan::SddmLook>,
+        files: Vec<LookFile>,
+    },
     /// "Show clock" of the SDDM login screen theme (the KDE module's checkbox):
     /// `showClock` goes into the theme's `<ConfigFile>.user`. That the theme is in
     /// the system directory and accepts its settings, the helper checks itself, as
@@ -457,20 +463,26 @@ impl PrivOp {
     /// as today.
     pub fn pkexec_argv(&self, helpers: &Helpers) -> Option<Vec<String>> {
         match self {
-            PrivOp::PkgInstall { family, packages, .. } => plan::install_argv(*family, packages, helpers.pkg),
+            PrivOp::PkgInstall {
+                family, packages, ..
+            } => plan::install_argv(*family, packages, helpers.pkg),
             PrivOp::PkgRemove { family, packages } => remove_argv(*family, packages, helpers.pkg),
-            PrivOp::DeInstall { family, de_id, log_label } => {
-                de_install_argv(*family, de_id, log_label, helpers.de)
-            }
+            PrivOp::DeInstall {
+                family,
+                de_id,
+                log_label,
+            } => de_install_argv(*family, de_id, log_label, helpers.de),
             PrivOp::DeInstallSet { .. } => None,
             PrivOp::EnableDm { family, unit } => {
                 let (package, _) = plan::DM_PAIRS.iter().find(|(_, u)| u == unit)?;
                 plan::dm_enable_step(*family, &[package.to_string()], false, helpers.pkg, false)
                     .map(|(_, cmd)| cmd.argv)
             }
-            PrivOp::SwitchDm { family, unit, greeter } => {
-                plan::switch_dm_cmd(*family, unit, greeter.as_deref(), helpers.pkg)
-            }
+            PrivOp::SwitchDm {
+                family,
+                unit,
+                greeter,
+            } => plan::switch_dm_cmd(*family, unit, greeter.as_deref(), helpers.pkg),
             // There is no raw path: without the session helper nobody can check that
             // exactly the session key changes and that the pair is installed.
             PrivOp::LoginSessionWayland { .. } => None,
@@ -484,7 +496,10 @@ impl PrivOp {
                     return None;
                 }
                 Some(if helpers.pkg {
-                    crate::repo_rebuild::helper_deps_argv(&crate::repo_rebuild::pkg_helper_prefix(), names)
+                    crate::repo_rebuild::helper_deps_argv(
+                        &crate::repo_rebuild::pkg_helper_prefix(),
+                        names,
+                    )
                 } else {
                     crate::repo_rebuild::deps_install_argv(names)
                 })
@@ -492,7 +507,11 @@ impl PrivOp {
             // Without the package helper the raw path carries the file's sum
             // taken right before the prompt (`repo_rebuild::install_argv`): not
             // one command known ahead.
-            PrivOp::InstallBuilt { package, build_only, replace } => helpers.pkg.then(|| {
+            PrivOp::InstallBuilt {
+                package,
+                build_only,
+                replace,
+            } => helpers.pkg.then(|| {
                 crate::repo_rebuild::helper_install_argv(
                     &crate::repo_rebuild::pkg_helper_prefix(),
                     &package.label,
@@ -500,19 +519,31 @@ impl PrivOp {
                     *replace,
                 )
             }),
-            PrivOp::AurInstall { helper, packages, replace_conflicts } => {
+            PrivOp::AurInstall {
+                helper,
+                packages,
+                replace_conflicts,
+            } => {
                 if packages.is_empty() {
                     return None;
                 }
-                Some(crate::aur_install::install_argv(helper, packages, *replace_conflicts))
+                Some(crate::aur_install::install_argv(
+                    helper,
+                    packages,
+                    *replace_conflicts,
+                ))
             }
-            PrivOp::AeroShellRebuild { helper, packages, chroot } => {
-                crate::aeroshell::rebuild_command(helper, packages, *chroot)
-            }
+            PrivOp::AeroShellRebuild {
+                helper,
+                packages,
+                chroot,
+            } => crate::aeroshell::rebuild_command(helper, packages, *chroot),
             // The shim's old path is `pkexec` of the same pacman command line the
             // builder gave (the shim itself decides by the window's answer,
             // [`super::aur`]).
-            PrivOp::AurDeps { .. } | PrivOp::AurInstallBuilt { .. } | PrivOp::AurDropMake { .. } => None,
+            PrivOp::AurDeps { .. }
+            | PrivOp::AurInstallBuilt { .. }
+            | PrivOp::AurDropMake { .. } => None,
             // There is deliberately no old path: without the session helper nobody can
             // check as root "is this an orphan", and a raw `pacman -Rns` on the
             // window's word is exactly what the check protects against.
@@ -529,8 +560,14 @@ impl PrivOp {
             // SDDM login screen: without the session helper nobody can check that the
             // picture is a picture, that the keys are exactly the carry-over keys and
             // that the files in the `sddm` home are written as that user (Z5).
-            PrivOp::SddmBackground { .. } | PrivOp::SddmLook { .. } | PrivOp::SddmClock { .. } => None,
-            PrivOp::Stage { category, name, source } => plan::privileged_stage_cmd(
+            PrivOp::SddmBackground { .. } | PrivOp::SddmLook { .. } | PrivOp::SddmClock { .. } => {
+                None
+            }
+            PrivOp::Stage {
+                category,
+                name,
+                source,
+            } => plan::privileged_stage_cmd(
                 category,
                 name,
                 &source.label,
@@ -548,7 +585,9 @@ impl PrivOp {
             PrivOp::GentooSync { repo } => plan::sync_repo_cmd(PkgFamily::Gentoo, repo),
             PrivOp::GentooOverlay { overlay, tool } => gentoo_overlay_argv(overlay, *tool),
             PrivOp::MateGschemaCleanup => None,
-            PrivOp::PlasmaForksReset { removable, stock } => plasma_forks_reset_argv(removable, stock),
+            PrivOp::PlasmaForksReset { removable, stock } => {
+                plasma_forks_reset_argv(removable, stock)
+            }
             PrivOp::PlymouthReset { target, tool } => {
                 let theme_file_exists = |_: &str| true;
                 match plan::plymouth_reset_plan(
@@ -563,7 +602,10 @@ impl PrivOp {
                 }
             }
             PrivOp::SddmReset { files } => {
-                let reset = plan::SddmResetPlan { to_remove: files.clone(), default_theme: None };
+                let reset = plan::SddmResetPlan {
+                    to_remove: files.clone(),
+                    default_theme: None,
+                };
                 match plan::sddm_reset_command(&reset, plan::SDDM_CONF_D) {
                     plan::SddmReset::Run { cmd, .. } => Some(cmd.argv),
                     plan::SddmReset::AlreadyStock => None,
@@ -576,7 +618,9 @@ impl PrivOp {
     /// text is derived from the operation's data: `(file prefix, text)`.
     pub fn fallback_script(&self) -> Option<(&'static str, String)> {
         match self {
-            PrivOp::MateGschemaCleanup => Some(("rexon_gschema_", plan::mate_gschema_cleanup_script())),
+            PrivOp::MateGschemaCleanup => {
+                Some(("rexon_gschema_", plan::mate_gschema_cleanup_script()))
+            }
             _ => None,
         }
     }
@@ -590,7 +634,9 @@ impl PrivOp {
             PrivOp::Stage { source, .. } => vec![source],
             PrivOp::SystemTheme(SystemThemeOp::Install { source, .. }) => vec![source],
             PrivOp::FontInstall { fonts } => fonts.iter().map(|f| &f.source).collect(),
-            PrivOp::SddmBackground { image: Some(image), .. } => vec![image],
+            PrivOp::SddmBackground {
+                image: Some(image), ..
+            } => vec![image],
             PrivOp::SddmLook { files, .. } => files.iter().map(|f| &f.source).collect(),
             _ => Vec::new(),
         }
@@ -641,7 +687,11 @@ fn de_install_argv(family: PkgFamily, de_id: &str, log: &str, helper: bool) -> O
         return None;
     }
     batch.steps.into_iter().find_map(|s| match s {
-        plan::PlanStep::Run { id: plan::RunStepId::PkgMain, cmd, .. } => Some(cmd.argv),
+        plan::PlanStep::Run {
+            id: plan::RunStepId::PkgMain,
+            cmd,
+            ..
+        } => Some(cmd.argv),
         _ => None,
     })
 }
@@ -655,16 +705,27 @@ fn system_theme_argv(op: &SystemThemeOp, helper: bool) -> Option<Vec<String>> {
     let path = crate::installer::system_helper_path();
     let lang = crate::system_l10n::lang_args(path);
     Some(match op {
-        SystemThemeOp::Apply { kind, theme, family } => {
-            crate::de_apply::system_apply_argv(path, &lang, kind.as_str(), theme, family.as_str())
-        }
-        SystemThemeOp::Remove { kind, theme, family } => {
+        SystemThemeOp::Apply {
+            kind,
+            theme,
+            family,
+        } => crate::de_apply::system_apply_argv(path, &lang, kind.as_str(), theme, family.as_str()),
+        SystemThemeOp::Remove {
+            kind,
+            theme,
+            family,
+        } => {
             crate::de_apply::system_remove_argv(path, &lang, kind.as_str(), theme, family.as_str())
         }
         // Warning: this line has no builder of its own: it is assembled in place in
         // `appearance_installer::plan_root_install_with` and twice in
         // `ext_manager` (SDDM, Plymouth). The check is the test below.
-        SystemThemeOp::Install { kind, theme, source, family } => {
+        SystemThemeOp::Install {
+            kind,
+            theme,
+            source,
+            family,
+        } => {
             let mut v = vec!["pkexec".to_string(), path.to_string()];
             v.extend(lang);
             v.extend([
@@ -706,14 +767,18 @@ fn plasma_forks_reset_argv(removable: &[String], stock: &[String]) -> Option<Vec
         .cloned()
         .chain(stock.iter().map(|s| format!("\0{s}")))
         .collect();
-    let qi = |f: &str| f.strip_prefix('\0').map(|s| format!("Provides        : {s}\n"));
+    let qi = |f: &str| {
+        f.strip_prefix('\0')
+            .map(|s| format!("Provides        : {s}\n"))
+    };
     let exists = |name: &str| Some(stock.iter().any(|s| s == name));
     match plan::plasma_fork_reset_plan(&forks, &qi, &exists) {
-        plan::PlasmaForkReset::Run { cmd, removable: r, stock: s, .. }
-            if r.as_slice() == removable && s.as_slice() == stock =>
-        {
-            Some(cmd.argv)
-        }
+        plan::PlasmaForkReset::Run {
+            cmd,
+            removable: r,
+            stock: s,
+            ..
+        } if r.as_slice() == removable && s.as_slice() == stock => Some(cmd.argv),
         _ => None,
     }
 }
@@ -727,23 +792,62 @@ mod tests {
     }
 
     fn file(slot: u8, label: &str) -> LocalFile {
-        LocalFile { slot, label: label.to_string() }
+        LocalFile {
+            slot,
+            label: label.to_string(),
+        }
     }
 
     fn helpers(on: bool) -> Helpers {
-        Helpers { pkg: on, stage: on, de: on, system: on, sysext_installed: None, lang: "ru".into() }
+        Helpers {
+            pkg: on,
+            stage: on,
+            de: on,
+            system: on,
+            sysext_installed: None,
+            lang: "ru".into(),
+        }
     }
 
     /// One sample for each variant (and for each kind of nested ones).
     fn samples() -> Vec<PrivOp> {
         vec![
-            PrivOp::PkgInstall { family: PkgFamily::Arch, packages: names(&["sddm", "yt-dlp"]), source: PkgSource::DisplayManager },
-            PrivOp::PkgInstall { family: PkgFamily::Arch, packages: names(&["mate-panel"]), source: PkgSource::Desktop { de_id: "mate".into() } },
-            PrivOp::PkgInstall { family: PkgFamily::Arch, packages: names(&["xdg-utils"]), source: PkgSource::DesktopRepair },
-            PrivOp::PkgInstall { family: PkgFamily::Arch, packages: names(&["ffmpeg"]), source: PkgSource::VideoDeps },
-            PrivOp::PkgInstall { family: PkgFamily::Arch, packages: names(&["yt-dlp"]), source: PkgSource::YtDlp },
-            PrivOp::PkgRemove { family: PkgFamily::Debian, packages: names(&["mate-desktop"]) },
-            PrivOp::DeInstall { family: PkgFamily::Arch, de_id: "pantheon".into(), log_label: "/tmp/a.log".into() },
+            PrivOp::PkgInstall {
+                family: PkgFamily::Arch,
+                packages: names(&["sddm", "yt-dlp"]),
+                source: PkgSource::DisplayManager,
+            },
+            PrivOp::PkgInstall {
+                family: PkgFamily::Arch,
+                packages: names(&["mate-panel"]),
+                source: PkgSource::Desktop {
+                    de_id: "mate".into(),
+                },
+            },
+            PrivOp::PkgInstall {
+                family: PkgFamily::Arch,
+                packages: names(&["xdg-utils"]),
+                source: PkgSource::DesktopRepair,
+            },
+            PrivOp::PkgInstall {
+                family: PkgFamily::Arch,
+                packages: names(&["ffmpeg"]),
+                source: PkgSource::VideoDeps,
+            },
+            PrivOp::PkgInstall {
+                family: PkgFamily::Arch,
+                packages: names(&["yt-dlp"]),
+                source: PkgSource::YtDlp,
+            },
+            PrivOp::PkgRemove {
+                family: PkgFamily::Debian,
+                packages: names(&["mate-desktop"]),
+            },
+            PrivOp::DeInstall {
+                family: PkgFamily::Arch,
+                de_id: "pantheon".into(),
+                log_label: "/tmp/a.log".into(),
+            },
             PrivOp::DeInstallSet {
                 family: PkgFamily::Arch,
                 de_id: Some("deepin".into()),
@@ -760,52 +864,143 @@ mod tests {
                 replace: vec![],
                 update_first: false,
             },
-            PrivOp::EnableDm { family: PkgFamily::Arch, unit: "plasmalogin".into() },
-            PrivOp::SwitchDm { family: PkgFamily::Arch, unit: "lightdm".into(), greeter: Some("slick-greeter".into()) },
-            PrivOp::SwitchDm { family: PkgFamily::Fedora, unit: "gdm".into(), greeter: None },
-            PrivOp::LoginSessionWayland { x11: "plasmax11".into() },
-            PrivOp::BuildDeps { names: names(&["vala", "cmake>=3.20"]) },
-            PrivOp::InstallBuilt { package: file(0, "/home/u/.cache/rexon/rebuild/x.pkg.tar.zst"), build_only: names(&["vala"]), replace: true },
-            PrivOp::AurInstall { helper: "paru".into(), packages: names(&["mate-tweak"]), replace_conflicts: false },
-            PrivOp::AeroShellRebuild { helper: "yay".into(), packages: names(&["aeroshell-workspace-git"]), chroot: true },
-            PrivOp::AurDeps { names: names(&["cmake", "ninja"]) },
+            PrivOp::EnableDm {
+                family: PkgFamily::Arch,
+                unit: "plasmalogin".into(),
+            },
+            PrivOp::SwitchDm {
+                family: PkgFamily::Arch,
+                unit: "lightdm".into(),
+                greeter: Some("slick-greeter".into()),
+            },
+            PrivOp::SwitchDm {
+                family: PkgFamily::Fedora,
+                unit: "gdm".into(),
+                greeter: None,
+            },
+            PrivOp::LoginSessionWayland {
+                x11: "plasmax11".into(),
+            },
+            PrivOp::BuildDeps {
+                names: names(&["vala", "cmake>=3.20"]),
+            },
+            PrivOp::InstallBuilt {
+                package: file(0, "/home/u/.cache/rexon/rebuild/x.pkg.tar.zst"),
+                build_only: names(&["vala"]),
+                replace: true,
+            },
+            PrivOp::AurInstall {
+                helper: "paru".into(),
+                packages: names(&["mate-tweak"]),
+                replace_conflicts: false,
+            },
+            PrivOp::AeroShellRebuild {
+                helper: "yay".into(),
+                packages: names(&["aeroshell-workspace-git"]),
+                chroot: true,
+            },
+            PrivOp::AurDeps {
+                names: names(&["cmake", "ninja"]),
+            },
             PrivOp::AurInstallBuilt {
-                packages: vec![file(0, "/home/u/.cache/paru/clone/t/t-1-1-any.pkg.tar.zst"), file(1, "/home/u/.cache/paru/clone/t/u-1-1-any.pkg.tar.zst")],
+                packages: vec![
+                    file(0, "/home/u/.cache/paru/clone/t/t-1-1-any.pkg.tar.zst"),
+                    file(1, "/home/u/.cache/paru/clone/t/u-1-1-any.pkg.tar.zst"),
+                ],
                 allowed: names(&["t", "u"]),
                 replace: false,
             },
-            PrivOp::AurDropMake { names: names(&["cmake"]) },
-            PrivOp::Stage { category: "gdm-bg".into(), name: "rexon-login".into(), source: file(1, "/tmp/rexon_stage_x") },
+            PrivOp::AurDropMake {
+                names: names(&["cmake"]),
+            },
+            PrivOp::Stage {
+                category: "gdm-bg".into(),
+                name: "rexon-login".into(),
+                source: file(1, "/tmp/rexon_stage_x"),
+            },
             PrivOp::SystemTheme(SystemThemeOp::Install {
                 kind: SystemThemeKind::Plymouth,
                 theme: "spinner2".into(),
                 source: file(0, "/tmp/t"),
                 family: ThemeFamily::Debian,
             }),
-            PrivOp::SystemTheme(SystemThemeOp::Apply { kind: SystemThemeKind::Sddm, theme: "breeze".into(), family: ThemeFamily::Arch }),
-            PrivOp::SystemTheme(SystemThemeOp::Remove { kind: SystemThemeKind::Sddm, theme: "old".into(), family: ThemeFamily::Arch }),
-            PrivOp::Sysext { op: SysextOp::Install, de_id: "xfce".into() },
-            PrivOp::Sysext { op: SysextOp::Remove, de_id: "xfce".into() },
-            PrivOp::GentooSync { repo: "mate".into() },
-            PrivOp::GentooOverlay { overlay: "x".into(), tool: GentooOverlayTool::Eselect },
-            PrivOp::GentooOverlay { overlay: "x".into(), tool: GentooOverlayTool::Layman },
+            PrivOp::SystemTheme(SystemThemeOp::Apply {
+                kind: SystemThemeKind::Sddm,
+                theme: "breeze".into(),
+                family: ThemeFamily::Arch,
+            }),
+            PrivOp::SystemTheme(SystemThemeOp::Remove {
+                kind: SystemThemeKind::Sddm,
+                theme: "old".into(),
+                family: ThemeFamily::Arch,
+            }),
+            PrivOp::Sysext {
+                op: SysextOp::Install,
+                de_id: "xfce".into(),
+            },
+            PrivOp::Sysext {
+                op: SysextOp::Remove,
+                de_id: "xfce".into(),
+            },
+            PrivOp::GentooSync {
+                repo: "mate".into(),
+            },
+            PrivOp::GentooOverlay {
+                overlay: "x".into(),
+                tool: GentooOverlayTool::Eselect,
+            },
+            PrivOp::GentooOverlay {
+                overlay: "x".into(),
+                tool: GentooOverlayTool::Layman,
+            },
             PrivOp::MateGschemaCleanup,
-            PrivOp::PlasmaForksReset { removable: names(&["a"]), stock: names(&["libplasma"]) },
-            PrivOp::PlymouthReset { target: "bgrt".into(), tool: PlymouthTool::SetDefaultTheme },
-            PrivOp::PlymouthReset { target: "bgrt".into(), tool: PlymouthTool::UpdateAlternatives },
-            PrivOp::SddmReset { files: names(&["zz-rexon-theme.conf"]) },
-            PrivOp::OrphanRemove { names: names(&["kwin-x11"]) },
-            PrivOp::CacheRollback { files: names(&["/var/cache/pacman/pkg/qt6-base-6.11.2-1-x86_64.pkg.tar.zst"]) },
+            PrivOp::PlasmaForksReset {
+                removable: names(&["a"]),
+                stock: names(&["libplasma"]),
+            },
+            PrivOp::PlymouthReset {
+                target: "bgrt".into(),
+                tool: PlymouthTool::SetDefaultTheme,
+            },
+            PrivOp::PlymouthReset {
+                target: "bgrt".into(),
+                tool: PlymouthTool::UpdateAlternatives,
+            },
+            PrivOp::SddmReset {
+                files: names(&["zz-rexon-theme.conf"]),
+            },
+            PrivOp::OrphanRemove {
+                names: names(&["kwin-x11"]),
+            },
+            PrivOp::CacheRollback {
+                files: names(&["/var/cache/pacman/pkg/qt6-base-6.11.2-1-x86_64.pkg.tar.zst"]),
+            },
             PrivOp::FontInstall {
                 fonts: vec![
-                    // i18n-exempt: non-ASCII user paths and font names must survive the round trip
-                    FontFile { source: file(0, "/home/u/Загрузки/Мой шрифт.ttf"), name: "Мой шрифт.ttf".into() },
-                    FontFile { source: file(1, "/home/u/b.otf"), name: "b.otf".into() },
+                    FontFile {
+                        // i18n-exempt: non-ASCII user paths and font names must survive the round trip
+                        source: file(0, "/home/u/Загрузки/Мой шрифт.ttf"),
+                        // i18n-exempt: non-ASCII user paths and font names must survive the round trip
+                        name: "Мой шрифт.ttf".into(),
+                    },
+                    FontFile {
+                        source: file(1, "/home/u/b.otf"),
+                        name: "b.otf".into(),
+                    },
                 ],
             },
-            PrivOp::FontRemove { files: names(&["/usr/local/share/fonts/b.otf"]) },
-            PrivOp::SddmBackground { theme: "breeze".into(), image: Some(file(0, "/home/u/Картинки/фон.jpg")) }, // i18n-exempt: non-ASCII user path
-            PrivOp::SddmBackground { theme: "breeze".into(), image: None },
+            PrivOp::FontRemove {
+                files: names(&["/usr/local/share/fonts/b.otf"]),
+            },
+            PrivOp::SddmBackground {
+                theme: "breeze".into(),
+                // i18n-exempt: non-ASCII user path
+                image: Some(file(0, "/home/u/Картинки/фон.jpg")),
+            }, // i18n-exempt: non-ASCII user path
+            PrivOp::SddmBackground {
+                theme: "breeze".into(),
+                image: None,
+            },
             PrivOp::SddmLook {
                 look: Some(plan::SddmLook {
                     cursor_theme: Some("Bibata-Modern-Ice".into()),
@@ -815,12 +1010,24 @@ mod tests {
                     dpi: Some(120),
                 }),
                 files: vec![
-                    LookFile { source: file(0, "/home/u/.config/kdeglobals"), name: "kdeglobals".into() },
-                    LookFile { source: file(1, "/home/u/.config/fontconfig/fonts.conf"), name: "fontconfig/fonts.conf".into() },
+                    LookFile {
+                        source: file(0, "/home/u/.config/kdeglobals"),
+                        name: "kdeglobals".into(),
+                    },
+                    LookFile {
+                        source: file(1, "/home/u/.config/fontconfig/fonts.conf"),
+                        name: "fontconfig/fonts.conf".into(),
+                    },
                 ],
             },
-            PrivOp::SddmLook { look: None, files: Vec::new() },
-            PrivOp::SddmClock { theme: "breeze".into(), show: false },
+            PrivOp::SddmLook {
+                look: None,
+                files: Vec::new(),
+            },
+            PrivOp::SddmClock {
+                theme: "breeze".into(),
+                show: false,
+            },
         ]
     }
 
@@ -828,7 +1035,8 @@ mod tests {
     fn every_variant_round_trips() {
         for op in samples() {
             let text = serde_json::to_string(&op).unwrap();
-            let back: PrivOp = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{text}: {e}"));
+            let back: PrivOp =
+                serde_json::from_str(&text).unwrap_or_else(|e| panic!("{text}: {e}"));
             assert_eq!(back, op, "{text}");
         }
     }
@@ -874,20 +1082,44 @@ mod tests {
 
     #[test]
     fn pkg_install_matches_install_plan() {
-        for fam in [PkgFamily::Arch, PkgFamily::Debian, PkgFamily::Fedora, PkgFamily::Nix] {
+        for fam in [
+            PkgFamily::Arch,
+            PkgFamily::Debian,
+            PkgFamily::Fedora,
+            PkgFamily::Nix,
+        ] {
             for on in [true, false] {
                 let pkgs = names(&["sddm", "yt-dlp"]);
                 let plan = plan::install_plan(fam, &pkgs, false, None, on).unwrap();
-                let op = PrivOp::PkgInstall { family: fam, packages: pkgs, source: PkgSource::DisplayManager };
-                assert_eq!(op.pkexec_argv(&helpers(on)), Some(run_argv(&plan.steps, plan::RunStepId::PkgInstall)), "{fam:?} {on}");
+                let op = PrivOp::PkgInstall {
+                    family: fam,
+                    packages: pkgs,
+                    source: PkgSource::DisplayManager,
+                };
+                assert_eq!(
+                    op.pkexec_argv(&helpers(on)),
+                    Some(run_argv(&plan.steps, plan::RunStepId::PkgInstall)),
+                    "{fam:?} {on}"
+                );
             }
         }
         // The "Check my desktop" repair — the same command.
         for on in [true, false] {
-            let op = PrivOp::PkgInstall { family: PkgFamily::Arch, packages: names(&["xdg-utils"]), source: PkgSource::DesktopRepair };
-            assert_eq!(op.pkexec_argv(&helpers(on)), crate::compliance::pkg_install_arch("xdg-utils", on));
+            let op = PrivOp::PkgInstall {
+                family: PkgFamily::Arch,
+                packages: names(&["xdg-utils"]),
+                source: PkgSource::DesktopRepair,
+            };
+            assert_eq!(
+                op.pkexec_argv(&helpers(on)),
+                crate::compliance::pkg_install_arch("xdg-utils", on)
+            );
         }
-        let empty = PrivOp::PkgInstall { family: PkgFamily::Arch, packages: vec![], source: PkgSource::YtDlp };
+        let empty = PrivOp::PkgInstall {
+            family: PkgFamily::Arch,
+            packages: vec![],
+            source: PkgSource::YtDlp,
+        };
         assert_eq!(empty.pkexec_argv(&helpers(true)), None);
     }
 
@@ -896,9 +1128,17 @@ mod tests {
         for fam in [PkgFamily::Arch, PkgFamily::Debian, PkgFamily::Nix] {
             for on in [true, false] {
                 let pkgs = names(&["mate-desktop", "caja"]);
-                let plan = plan::remove_plan(fam, &pkgs, &|_| None, &|_| None, &|_| true, on).unwrap();
-                let op = PrivOp::PkgRemove { family: fam, packages: pkgs };
-                assert_eq!(op.pkexec_argv(&helpers(on)), Some(run_argv(&plan.steps, plan::RunStepId::PkgRemove)), "{fam:?} {on}");
+                let plan =
+                    plan::remove_plan(fam, &pkgs, &|_| None, &|_| None, &|_| true, on).unwrap();
+                let op = PrivOp::PkgRemove {
+                    family: fam,
+                    packages: pkgs,
+                };
+                assert_eq!(
+                    op.pkexec_argv(&helpers(on)),
+                    Some(run_argv(&plan.steps, plan::RunStepId::PkgRemove)),
+                    "{fam:?} {on}"
+                );
             }
         }
     }
@@ -908,16 +1148,38 @@ mod tests {
         let det = crate::system::DistroDetector::from_os_release_files(Some("ID=arch\n"), None);
         let table = names(crate::system::de_entry_packages_for("pantheon", "arch").unwrap());
         let batch = plan::install_batch_plan_with_deps(
-            PkgFamily::Arch, &det, &table, &[], &[], &[], None, true, Some("pantheon"), true, "/tmp/a.sh", "/tmp/a.log",
+            PkgFamily::Arch,
+            &det,
+            &table,
+            &[],
+            &[],
+            &[],
+            None,
+            true,
+            Some("pantheon"),
+            true,
+            "/tmp/a.sh",
+            "/tmp/a.log",
         )
         .unwrap();
         assert!(batch.used_de_helper);
-        let op = PrivOp::DeInstall { family: PkgFamily::Arch, de_id: "pantheon".into(), log_label: "/tmp/a.log".into() };
-        assert_eq!(op.pkexec_argv(&helpers(true)), Some(run_argv(&batch.steps, plan::RunStepId::PkgMain)));
+        let op = PrivOp::DeInstall {
+            family: PkgFamily::Arch,
+            de_id: "pantheon".into(),
+            log_label: "/tmp/a.log".into(),
+        };
+        assert_eq!(
+            op.pkexec_argv(&helpers(true)),
+            Some(run_argv(&batch.steps, plan::RunStepId::PkgMain))
+        );
         // Without a helper, and for a desktop outside its table (Deepin), there is no
         // single command.
         assert_eq!(op.pkexec_argv(&helpers(false)), None);
-        let deepin = PrivOp::DeInstall { family: PkgFamily::Arch, de_id: "deepin".into(), log_label: "/tmp/a.log".into() };
+        let deepin = PrivOp::DeInstall {
+            family: PkgFamily::Arch,
+            de_id: "deepin".into(),
+            log_label: "/tmp/a.log".into(),
+        };
         assert_eq!(deepin.pkexec_argv(&helpers(true)), None);
         let set = &samples()[7];
         assert_eq!(set.pkexec_argv(&helpers(true)), None);
@@ -927,35 +1189,67 @@ mod tests {
     fn enable_dm_matches_dm_enable_step_and_ensure_dm() {
         for on in [true, false] {
             for (pkg, unit) in plan::DM_PAIRS {
-                let (_, cmd) = plan::dm_enable_step(PkgFamily::Arch, &[pkg.to_string()], false, on, false).unwrap();
-                let op = PrivOp::EnableDm { family: PkgFamily::Arch, unit: unit.to_string() };
+                let (_, cmd) =
+                    plan::dm_enable_step(PkgFamily::Arch, &[pkg.to_string()], false, on, false)
+                        .unwrap();
+                let op = PrivOp::EnableDm {
+                    family: PkgFamily::Arch,
+                    unit: unit.to_string(),
+                };
                 assert_eq!(op.pkexec_argv(&helpers(on)), Some(cmd.argv), "{unit} {on}");
             }
             // "No login screen → SDDM": both commands of the plan.
             match plan::ensure_dm_plan(PkgFamily::Arch, false, true, on) {
-                plan::EnsureDmPlan::Install { install, enable, .. } => {
-                    let en = PrivOp::EnableDm { family: PkgFamily::Arch, unit: "sddm".into() };
+                plan::EnsureDmPlan::Install {
+                    install, enable, ..
+                } => {
+                    let en = PrivOp::EnableDm {
+                        family: PkgFamily::Arch,
+                        unit: "sddm".into(),
+                    };
                     assert_eq!(en.pkexec_argv(&helpers(on)), Some(enable.argv));
-                    let inst = PrivOp::PkgInstall { family: PkgFamily::Arch, packages: names(&["sddm"]), source: PkgSource::DisplayManager };
+                    let inst = PrivOp::PkgInstall {
+                        family: PkgFamily::Arch,
+                        packages: names(&["sddm"]),
+                        source: PkgSource::DisplayManager,
+                    };
                     assert_eq!(inst.pkexec_argv(&helpers(on)), Some(install.argv));
                 }
                 _ => panic!("expected an SDDM install"),
             }
         }
-        let unknown = PrivOp::EnableDm { family: PkgFamily::Arch, unit: "evil".into() };
+        let unknown = PrivOp::EnableDm {
+            family: PkgFamily::Arch,
+            unit: "evil".into(),
+        };
         assert_eq!(unknown.pkexec_argv(&helpers(true)), None);
     }
 
     #[test]
     fn switch_dm_matches_switch_dm_cmd() {
         for on in [true, false] {
-            for (unit, greeter) in [("lightdm", Some("slick-greeter")), ("sddm", None), ("gdm", Some("x"))] {
-                let op = PrivOp::SwitchDm { family: PkgFamily::Arch, unit: unit.into(), greeter: greeter.map(String::from) };
-                assert_eq!(op.pkexec_argv(&helpers(on)), plan::switch_dm_cmd(PkgFamily::Arch, unit, greeter, on));
+            for (unit, greeter) in [
+                ("lightdm", Some("slick-greeter")),
+                ("sddm", None),
+                ("gdm", Some("x")),
+            ] {
+                let op = PrivOp::SwitchDm {
+                    family: PkgFamily::Arch,
+                    unit: unit.into(),
+                    greeter: greeter.map(String::from),
+                };
+                assert_eq!(
+                    op.pkexec_argv(&helpers(on)),
+                    plan::switch_dm_cmd(PkgFamily::Arch, unit, greeter, on)
+                );
             }
         }
         // There is no raw path (Z5).
-        let op = PrivOp::SwitchDm { family: PkgFamily::Arch, unit: "sddm".into(), greeter: None };
+        let op = PrivOp::SwitchDm {
+            family: PkgFamily::Arch,
+            unit: "sddm".into(),
+            greeter: None,
+        };
         assert_eq!(op.pkexec_argv(&helpers(false)), None);
     }
 
@@ -964,20 +1258,44 @@ mod tests {
         // The same beginnings that `repo_rebuild::rebuild_ctx_live` puts into
         // `RebuildCtx::pkg_helper`, and the same builders the rebuild calls.
         let prefix = crate::repo_rebuild::pkg_helper_prefix();
-        assert_eq!(&prefix[..2], &["pkexec".to_string(), plan::pkg_helper_path().to_string()]);
+        assert_eq!(
+            &prefix[..2],
+            &["pkexec".to_string(), plan::pkg_helper_path().to_string()]
+        );
         let deps = names(&["vala", "cmake>=3.20"]);
-        let op = PrivOp::BuildDeps { names: deps.clone() };
-        assert_eq!(op.pkexec_argv(&helpers(true)), Some(crate::repo_rebuild::helper_deps_argv(&prefix, &deps)));
-        assert_eq!(op.pkexec_argv(&helpers(false)), Some(crate::repo_rebuild::deps_install_argv(&deps)));
-        assert_eq!(PrivOp::BuildDeps { names: vec![] }.pkexec_argv(&helpers(true)), None);
+        let op = PrivOp::BuildDeps {
+            names: deps.clone(),
+        };
+        assert_eq!(
+            op.pkexec_argv(&helpers(true)),
+            Some(crate::repo_rebuild::helper_deps_argv(&prefix, &deps))
+        );
+        assert_eq!(
+            op.pkexec_argv(&helpers(false)),
+            Some(crate::repo_rebuild::deps_install_argv(&deps))
+        );
+        assert_eq!(
+            PrivOp::BuildDeps { names: vec![] }.pkexec_argv(&helpers(true)),
+            None
+        );
         let f = "/home/u/.cache/rexon/rebuild/x.pkg.tar.zst";
         for replace in [true, false] {
-            let op = PrivOp::InstallBuilt { package: file(0, f), build_only: deps.clone(), replace };
+            let op = PrivOp::InstallBuilt {
+                package: file(0, f),
+                build_only: deps.clone(),
+                replace,
+            };
             assert_eq!(
                 op.pkexec_argv(&helpers(true)),
-                Some(crate::repo_rebuild::helper_install_argv(&prefix, f, &deps, replace))
+                Some(crate::repo_rebuild::helper_install_argv(
+                    &prefix, f, &deps, replace
+                ))
             );
-            assert_eq!(op.pkexec_argv(&helpers(false)), None, "the raw path needs the live sum");
+            assert_eq!(
+                op.pkexec_argv(&helpers(false)),
+                None,
+                "the raw path needs the live sum"
+            );
         }
     }
 
@@ -985,9 +1303,17 @@ mod tests {
     fn pkg_source_maps_to_validate_tables() {
         use super::super::validate::InstallSource;
         let cases = [
-            (PkgSource::Desktop { de_id: "mate".into() }, InstallSource::Desktop { de_id: "mate" }),
+            (
+                PkgSource::Desktop {
+                    de_id: "mate".into(),
+                },
+                InstallSource::Desktop { de_id: "mate" },
+            ),
             (PkgSource::DisplayManager, InstallSource::DisplayManager),
-            (PkgSource::DesktopRepair, InstallSource::DesktopRepair { current_de: "xfce" }),
+            (
+                PkgSource::DesktopRepair,
+                InstallSource::DesktopRepair { current_de: "xfce" },
+            ),
             (PkgSource::VideoDeps, InstallSource::VideoDeps),
             (PkgSource::YtDlp, InstallSource::YtDlp),
             (PkgSource::GentooTool, InstallSource::GentooTool),
@@ -1013,15 +1339,36 @@ mod tests {
         for helper in ["yay", "paru", "trizen"] {
             for replace in [true, false] {
                 let pkgs = names(&["mate-tweak", "mate-menu"]);
-                let op = PrivOp::AurInstall { helper: helper.into(), packages: pkgs.clone(), replace_conflicts: replace };
-                assert_eq!(op.pkexec_argv(&helpers(true)), Some(crate::aur_install::install_argv(helper, &pkgs, replace)));
+                let op = PrivOp::AurInstall {
+                    helper: helper.into(),
+                    packages: pkgs.clone(),
+                    replace_conflicts: replace,
+                };
+                assert_eq!(
+                    op.pkexec_argv(&helpers(true)),
+                    Some(crate::aur_install::install_argv(helper, &pkgs, replace))
+                );
             }
-            let op = PrivOp::AurInstall { helper: helper.into(), packages: names(&["t"]), replace_conflicts: false };
-            assert_eq!(op.pkexec_argv(&helpers(true)), Some(crate::themes::aur_install_cmd(helper, "t").argv));
+            let op = PrivOp::AurInstall {
+                helper: helper.into(),
+                packages: names(&["t"]),
+                replace_conflicts: false,
+            };
+            assert_eq!(
+                op.pkexec_argv(&helpers(true)),
+                Some(crate::themes::aur_install_cmd(helper, "t").argv)
+            );
             for chroot in [true, false] {
                 let pkgs = names(&["aeroshell-workspace-git"]);
-                let op = PrivOp::AeroShellRebuild { helper: helper.into(), packages: pkgs.clone(), chroot };
-                assert_eq!(op.pkexec_argv(&helpers(true)), crate::aeroshell::rebuild_command(helper, &pkgs, chroot));
+                let op = PrivOp::AeroShellRebuild {
+                    helper: helper.into(),
+                    packages: pkgs.clone(),
+                    chroot,
+                };
+                assert_eq!(
+                    op.pkexec_argv(&helpers(true)),
+                    crate::aeroshell::rebuild_command(helper, &pkgs, chroot)
+                );
             }
         }
     }
@@ -1029,17 +1376,37 @@ mod tests {
     #[test]
     fn stage_matches_privileged_stage_cmd() {
         for on in [true, false] {
-            for (cat, name) in [("gdm-bg", "rexon-login"), ("mate-layouts", "rexon"), ("bogus", "x"), ("gdm-bg", "../x")] {
-                let op = PrivOp::Stage { category: cat.into(), name: name.into(), source: file(0, "/tmp/rexon_stage_a") };
+            for (cat, name) in [
+                ("gdm-bg", "rexon-login"),
+                ("mate-layouts", "rexon"),
+                ("bogus", "x"),
+                ("gdm-bg", "../x"),
+            ] {
+                let op = PrivOp::Stage {
+                    category: cat.into(),
+                    name: name.into(),
+                    source: file(0, "/tmp/rexon_stage_a"),
+                };
                 assert_eq!(
                     op.pkexec_argv(&helpers(on)),
-                    plan::privileged_stage_cmd(cat, name, "/tmp/rexon_stage_a", true, Some("/tmp/rexon_stage_a"), on),
+                    plan::privileged_stage_cmd(
+                        cat,
+                        name,
+                        "/tmp/rexon_stage_a",
+                        true,
+                        Some("/tmp/rexon_stage_a"),
+                        on
+                    ),
                     "{cat} {name} {on}"
                 );
             }
         }
         // A label outside /tmp — the same builder refuses.
-        let op = PrivOp::Stage { category: "gdm-bg".into(), name: "n".into(), source: file(0, "/etc") };
+        let op = PrivOp::Stage {
+            category: "gdm-bg".into(),
+            name: "n".into(),
+            source: file(0, "/etc"),
+        };
         assert_eq!(op.pkexec_argv(&helpers(true)), None);
     }
 
@@ -1049,15 +1416,35 @@ mod tests {
         let lang = crate::system_l10n::lang_args(path);
         for kind in [SystemThemeKind::Sddm, SystemThemeKind::Plymouth] {
             for fam in [ThemeFamily::Arch, ThemeFamily::Debian] {
-                let apply = PrivOp::SystemTheme(SystemThemeOp::Apply { kind, theme: "t".into(), family: fam });
+                let apply = PrivOp::SystemTheme(SystemThemeOp::Apply {
+                    kind,
+                    theme: "t".into(),
+                    family: fam,
+                });
                 assert_eq!(
                     apply.pkexec_argv(&helpers(true)),
-                    Some(crate::de_apply::system_apply_argv(path, &lang, kind.as_str(), "t", fam.as_str()))
+                    Some(crate::de_apply::system_apply_argv(
+                        path,
+                        &lang,
+                        kind.as_str(),
+                        "t",
+                        fam.as_str()
+                    ))
                 );
-                let remove = PrivOp::SystemTheme(SystemThemeOp::Remove { kind, theme: "t".into(), family: fam });
+                let remove = PrivOp::SystemTheme(SystemThemeOp::Remove {
+                    kind,
+                    theme: "t".into(),
+                    family: fam,
+                });
                 assert_eq!(
                     remove.pkexec_argv(&helpers(true)),
-                    Some(crate::de_apply::system_remove_argv(path, &lang, kind.as_str(), "t", fam.as_str()))
+                    Some(crate::de_apply::system_remove_argv(
+                        path,
+                        &lang,
+                        kind.as_str(),
+                        "t",
+                        fam.as_str()
+                    ))
                 );
                 assert_eq!(apply.pkexec_argv(&helpers(false)), None);
 
@@ -1079,16 +1466,26 @@ mod tests {
                     is_steamos: false,
                     family_is_debian: fam == ThemeFamily::Debian,
                 };
-                let want = crate::appearance_installer::plan_root_install_with(&env, &fs, &cat, root, &|_| false)
-                    .unwrap_or_else(|_| panic!("install plan"))
-                    .argv;
+                let want = crate::appearance_installer::plan_root_install_with(
+                    &env,
+                    &fs,
+                    &cat,
+                    root,
+                    &|_| false,
+                )
+                .unwrap_or_else(|_| panic!("install plan"))
+                .argv;
                 let install = PrivOp::SystemTheme(SystemThemeOp::Install {
                     kind,
                     theme: "mytheme".into(),
                     source: file(0, root),
                     family: fam,
                 });
-                assert_eq!(install.pkexec_argv(&helpers(true)), Some(want), "{kind:?} {fam:?}");
+                assert_eq!(
+                    install.pkexec_argv(&helpers(true)),
+                    Some(want),
+                    "{kind:?} {fam:?}"
+                );
                 assert_eq!(install.pkexec_argv(&helpers(false)), None);
             }
         }
@@ -1102,11 +1499,23 @@ mod tests {
                 (SysextOp::Install, crate::steamos_sysext::HelperOp::Install),
                 (SysextOp::Remove, crate::steamos_sysext::HelperOp::Remove),
             ] {
-                let h = Helpers { sysext_installed: installed.clone(), lang: "ru".into(), ..Helpers::default() };
-                let priv_op = PrivOp::Sysext { op, de_id: "xfce".into() };
+                let h = Helpers {
+                    sysext_installed: installed.clone(),
+                    lang: "ru".into(),
+                    ..Helpers::default()
+                };
+                let priv_op = PrivOp::Sysext {
+                    op,
+                    de_id: "xfce".into(),
+                };
                 assert_eq!(
                     priv_op.pkexec_argv(&h),
-                    Some(crate::steamos_sysext::helper_argv(hop, "xfce", installed.as_deref(), "ru"))
+                    Some(crate::steamos_sysext::helper_argv(
+                        hop,
+                        "xfce",
+                        installed.as_deref(),
+                        "ru"
+                    ))
                 );
             }
         }
@@ -1114,18 +1523,49 @@ mod tests {
 
     #[test]
     fn gentoo_matches_sync_and_overlay_literals() {
-        let op = PrivOp::GentooSync { repo: "mate".into() };
-        assert_eq!(op.pkexec_argv(&helpers(true)), plan::sync_repo_cmd(PkgFamily::Gentoo, "mate"));
-        let bad = PrivOp::GentooSync { repo: "--evil".into() };
-        assert_eq!(bad.pkexec_argv(&helpers(true)), plan::sync_repo_cmd(PkgFamily::Gentoo, "--evil"));
+        let op = PrivOp::GentooSync {
+            repo: "mate".into(),
+        };
+        assert_eq!(
+            op.pkexec_argv(&helpers(true)),
+            plan::sync_repo_cmd(PkgFamily::Gentoo, "mate")
+        );
+        let bad = PrivOp::GentooSync {
+            repo: "--evil".into(),
+        };
+        assert_eq!(
+            bad.pkexec_argv(&helpers(true)),
+            plan::sync_repo_cmd(PkgFamily::Gentoo, "--evil")
+        );
         // The literals of `system_de_exec::ensure_gentoo_overlay` (the method is
         // private — checked against its text until the lines are moved into a builder).
         let (_, overlay) = plan::GENTOO_OVERLAYS[0];
-        let es = PrivOp::GentooOverlay { overlay: overlay.into(), tool: GentooOverlayTool::Eselect };
-        assert_eq!(es.pkexec_argv(&helpers(true)), Some(names(&["pkexec", "eselect", "repository", "enable", overlay])));
-        let la = PrivOp::GentooOverlay { overlay: overlay.into(), tool: GentooOverlayTool::Layman };
-        assert_eq!(la.pkexec_argv(&helpers(true)), Some(names(&["pkexec", "layman", "-a", overlay])));
-        let foreign = PrivOp::GentooOverlay { overlay: "not-in-table".into(), tool: GentooOverlayTool::Eselect };
+        let es = PrivOp::GentooOverlay {
+            overlay: overlay.into(),
+            tool: GentooOverlayTool::Eselect,
+        };
+        assert_eq!(
+            es.pkexec_argv(&helpers(true)),
+            Some(names(&[
+                "pkexec",
+                "eselect",
+                "repository",
+                "enable",
+                overlay
+            ]))
+        );
+        let la = PrivOp::GentooOverlay {
+            overlay: overlay.into(),
+            tool: GentooOverlayTool::Layman,
+        };
+        assert_eq!(
+            la.pkexec_argv(&helpers(true)),
+            Some(names(&["pkexec", "layman", "-a", overlay]))
+        );
+        let foreign = PrivOp::GentooOverlay {
+            overlay: "not-in-table".into(),
+            tool: GentooOverlayTool::Eselect,
+        };
         assert_eq!(foreign.pkexec_argv(&helpers(true)), None);
     }
 
@@ -1133,7 +1573,10 @@ mod tests {
     fn mate_gschema_is_a_script() {
         let op = PrivOp::MateGschemaCleanup;
         assert_eq!(op.pkexec_argv(&helpers(true)), None);
-        assert_eq!(op.fallback_script(), Some(("rexon_gschema_", plan::mate_gschema_cleanup_script())));
+        assert_eq!(
+            op.fallback_script(),
+            Some(("rexon_gschema_", plan::mate_gschema_cleanup_script()))
+        );
         assert_eq!(samples()[0].fallback_script(), None);
     }
 
@@ -1141,24 +1584,46 @@ mod tests {
     fn plasma_forks_reset_matches_plan() {
         // A fork provider (stock via Provides), a fork via the fallback map and a
         // standalone fork.
-        let forks = names(&["aeroshell-kwin-git", "aeroshell-libplasma", "aeroshell-workspace-git"]);
+        let forks = names(&[
+            "aeroshell-kwin-git",
+            "aeroshell-libplasma",
+            "aeroshell-workspace-git",
+        ]);
         let qi = |f: &str| match f {
             "aeroshell-kwin-git" => Some("Provides        : kwin\n".to_string()),
             _ => None,
         };
         let exists = |n: &str| Some(matches!(n, "kwin" | "libplasma"));
-        let plan::PlasmaForkReset::Run { cmd, removable, stock, .. } = plan::plasma_fork_reset_plan(&forks, &qi, &exists) else {
+        let plan::PlasmaForkReset::Run {
+            cmd,
+            removable,
+            stock,
+            ..
+        } = plan::plasma_fork_reset_plan(&forks, &qi, &exists)
+        else {
             panic!("expected a rollback");
         };
-        assert!(!removable.is_empty() && !stock.is_empty(), "{removable:?} {stock:?}");
-        let op = PrivOp::PlasmaForksReset { removable: removable.clone(), stock: stock.clone() };
+        assert!(
+            !removable.is_empty() && !stock.is_empty(),
+            "{removable:?} {stock:?}"
+        );
+        let op = PrivOp::PlasmaForksReset {
+            removable: removable.clone(),
+            stock: stock.clone(),
+        };
         assert_eq!(op.pkexec_argv(&helpers(true)), Some(cmd.argv));
         // Only remove / only install.
         for (r, s) in [(removable.clone(), vec![]), (vec![], stock.clone())] {
-            let op = PrivOp::PlasmaForksReset { removable: r, stock: s };
+            let op = PrivOp::PlasmaForksReset {
+                removable: r,
+                stock: s,
+            };
             assert!(op.pkexec_argv(&helpers(true)).is_some());
         }
-        let nothing = PrivOp::PlasmaForksReset { removable: vec![], stock: vec![] };
+        let nothing = PrivOp::PlasmaForksReset {
+            removable: vec![],
+            stock: vec![],
+        };
         assert_eq!(nothing.pkexec_argv(&helpers(true)), None);
     }
 
@@ -1168,16 +1633,25 @@ mod tests {
             (PlymouthTool::SetDefaultTheme, true, false),
             (PlymouthTool::UpdateAlternatives, false, true),
         ] {
-            let plan::PlymouthReset::Run { cmd, .. } = plan::plymouth_reset_plan(Some("bgrt"), Some("other"), sdt, ua, &|_| true)
+            let plan::PlymouthReset::Run { cmd, .. } =
+                plan::plymouth_reset_plan(Some("bgrt"), Some("other"), sdt, ua, &|_| true)
             else {
                 panic!("expected a launch");
             };
-            let op = PrivOp::PlymouthReset { target: "bgrt".into(), tool };
+            let op = PrivOp::PlymouthReset {
+                target: "bgrt".into(),
+                tool,
+            };
             assert_eq!(op.pkexec_argv(&helpers(true)), Some(cmd.argv));
         }
-        let conf = vec![("zz-rexon-theme.conf".to_string(), "[Theme]\nCurrent=x\n".to_string())];
+        let conf = vec![(
+            "zz-rexon-theme.conf".to_string(),
+            "[Theme]\nCurrent=x\n".to_string(),
+        )];
         let reset = plan::sddm_reset_plan(&conf, &[], None);
-        let plan::SddmReset::Run { cmd, removed, .. } = plan::sddm_reset_command(&reset, plan::SDDM_CONF_D) else {
+        let plan::SddmReset::Run { cmd, removed, .. } =
+            plan::sddm_reset_command(&reset, plan::SDDM_CONF_D)
+        else {
             panic!("expected removal of a Rexon file");
         };
         let op = PrivOp::SddmReset { files: removed };
@@ -1190,7 +1664,10 @@ mod tests {
     /// either with the former helpers or without them (Z5).
     #[test]
     fn fonts_have_no_raw_path() {
-        for op in samples().iter().filter(|o| matches!(o, PrivOp::FontInstall { .. } | PrivOp::FontRemove { .. })) {
+        for op in samples()
+            .iter()
+            .filter(|o| matches!(o, PrivOp::FontInstall { .. } | PrivOp::FontRemove { .. }))
+        {
             assert_eq!(op.pkexec_argv(&helpers(true)), None, "{op:?}");
             assert_eq!(op.pkexec_argv(&helpers(false)), None, "{op:?}");
             assert_eq!(op.fallback_script(), None, "{op:?}");
@@ -1202,7 +1679,14 @@ mod tests {
     fn sddm_greeter_has_no_raw_path() {
         let ops: Vec<PrivOp> = samples()
             .into_iter()
-            .filter(|o| matches!(o, PrivOp::SddmBackground { .. } | PrivOp::SddmLook { .. } | PrivOp::SddmClock { .. }))
+            .filter(|o| {
+                matches!(
+                    o,
+                    PrivOp::SddmBackground { .. }
+                        | PrivOp::SddmLook { .. }
+                        | PrivOp::SddmClock { .. }
+                )
+            })
             .collect();
         assert_eq!(ops.len(), 5);
         for op in &ops {

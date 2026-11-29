@@ -132,7 +132,10 @@ fn binary_choice_by_priority() {
         exec_files: vec![bundled_plain.clone(), managed.clone()],
         which: Some("/usr/bin/waywallen".into()),
     };
-    assert_eq!(wc::find_daemon_binary(&mut fs, PKG, HOME), Some(bundled_plain));
+    assert_eq!(
+        wc::find_daemon_binary(&mut fs, PKG, HOME),
+        Some(bundled_plain)
+    );
 
     // vendor/ empty → the managed AppImage beats PATH.
     let mut fs = FakeFs {
@@ -152,17 +155,25 @@ fn binary_choice_by_priority() {
     );
 
     // PATH empty → the only fallback path.
-    let mut fs =
-        FakeFs { exec_files: vec![local_bin.clone(), dev.clone()], which: None };
+    let mut fs = FakeFs {
+        exec_files: vec![local_bin.clone(), dev.clone()],
+        which: None,
+    };
     assert_eq!(wc::find_daemon_binary(&mut fs, PKG, HOME), Some(local_bin));
 
     // ⚠ the dev build was removed from the candidate list (the file is gone): by
     // itself it is no longer considered a daemon.
-    let mut fs = FakeFs { exec_files: vec![dev.clone()], which: None };
+    let mut fs = FakeFs {
+        exec_files: vec![dev.clone()],
+        which: None,
+    };
     assert_eq!(wc::find_daemon_binary(&mut fs, PKG, HOME), None);
 
     // Nothing at all.
-    let mut fs = FakeFs { exec_files: vec![], which: None };
+    let mut fs = FakeFs {
+        exec_files: vec![],
+        which: None,
+    };
     assert_eq!(wc::find_daemon_binary(&mut fs, PKG, HOME), None);
 }
 
@@ -210,14 +221,20 @@ fn packaged_engine_after_vendor_before_managed() {
         })
         .collect();
     let at = |p: &str| cands.iter().position(|c| c == p).unwrap();
-    assert!(at(&vendor) < at(&packaged) && at(&packaged) < at(&managed), "{cands:?}");
+    assert!(
+        at(&vendor) < at(&packaged) && at(&packaged) < at(&managed),
+        "{cands:?}"
+    );
 
     // vendor present → it (the developer override).
     let mut fs = FakeFs {
         exec_files: vec![vendor.clone(), packaged.clone(), managed.clone()],
         which: None,
     };
-    assert_eq!(wc::find_daemon_binary_in(&mut fs, PKG, HOME, ENGINE), Some(vendor));
+    assert_eq!(
+        wc::find_daemon_binary_in(&mut fs, PKG, HOME, ENGINE),
+        Some(vendor)
+    );
 
     // no vendor, package present, no managed one → the package, versions are not queried.
     let mut fs = VersionedFs {
@@ -229,7 +246,11 @@ fn packaged_engine_after_vendor_before_managed() {
         wc::find_daemon_binary_in(&mut fs, PKG, HOME, ENGINE),
         Some(packaged.clone())
     );
-    assert!(fs.asked.is_empty(), "без второго движка AppImage не запускаем: {:?}", fs.asked);
+    assert!(
+        fs.asked.is_empty(),
+        "без второго движка AppImage не запускаем: {:?}",
+        fs.asked
+    );
 }
 
 /// Both engines on disk: if the managed one is newer, it wins (it has already migrated the database for
@@ -254,14 +275,37 @@ fn packaged_or_managed_by_version() {
         };
         wc::find_daemon_binary_in(&mut fs, PKG, HOME, ENGINE).unwrap()
     };
-    assert_eq!(pick(Some("0.4.2"), Some("0.4.3")), managed, "управляемый новее");
-    assert_eq!(pick(Some("0.4.2"), Some("0.10.0")), managed, "сравнение числами, не строкой");
-    assert_eq!(pick(Some("0.4.2"), Some("0.4.2")), packaged, "равные — пакет");
+    assert_eq!(
+        pick(Some("0.4.2"), Some("0.4.3")),
+        managed,
+        "управляемый новее"
+    );
+    assert_eq!(
+        pick(Some("0.4.2"), Some("0.10.0")),
+        managed,
+        "сравнение числами, не строкой"
+    );
+    assert_eq!(
+        pick(Some("0.4.2"), Some("0.4.2")),
+        packaged,
+        "равные — пакет"
+    );
     assert_eq!(pick(Some("0.4.3"), Some("0.4.2")), packaged, "пакет новее");
-    assert_eq!(pick(Some("0.4.2"), None), packaged, "версия управляемого неизвестна");
-    assert_eq!(pick(None, Some("0.4.3")), packaged, "версия пакета неизвестна");
+    assert_eq!(
+        pick(Some("0.4.2"), None),
+        packaged,
+        "версия управляемого неизвестна"
+    );
+    assert_eq!(
+        pick(None, Some("0.4.3")),
+        packaged,
+        "версия пакета неизвестна"
+    );
 
-    assert!(wc::prefer_managed_over_bundled(Some("0.4.2"), Some("0.5.0")));
+    assert!(wc::prefer_managed_over_bundled(
+        Some("0.4.2"),
+        Some("0.5.0")
+    ));
     assert!(!wc::prefer_managed_over_bundled(Some(""), Some("0.5.0")));
 }
 
@@ -280,7 +324,10 @@ fn launch_args_with_packaged_plugins() {
         "демон ищет плагины в <каталог>/plugins (waywallen v0.4.2)"
     );
     // The old door without the bundle did not change.
-    assert_eq!(wc::daemon_launch_argv("/x/w").1, wc::engine_launch_args(None));
+    assert_eq!(
+        wc::daemon_launch_argv("/x/w").1,
+        wc::engine_launch_args(None)
+    );
 
     let st = wc::DaemonStatus::default();
     match wc::ensure_running_decision_with(&st, Some("/x/w"), Some(wc::ENGINE_DIR)) {
@@ -307,9 +354,14 @@ fn autostart_unit_with_packaged_plugins() {
     assert!(with.contains("KillMode=mixed"));
     assert_eq!(wc::unit_binary(&with).as_deref(), Some(bin));
     // Without the package the unit is byte-for-byte the same as before (Python golden data).
-    assert_eq!(wc::autostart_unit_content_with(bin, None), wc::autostart_unit_content(bin));
-    assert!(wc::autostart_desktop_content_with(bin, Some(wc::ENGINE_DIR))
-        .contains("--no-tray --plugin \"/usr/lib/rexon/engine\"\n"));
+    assert_eq!(
+        wc::autostart_unit_content_with(bin, None),
+        wc::autostart_unit_content(bin)
+    );
+    assert!(
+        wc::autostart_desktop_content_with(bin, Some(wc::ENGINE_DIR))
+            .contains("--no-tray --plugin \"/usr/lib/rexon/engine\"\n")
+    );
 
     let plain = wc::autostart_unit_content(bin);
     match wc::refresh_unit_plan_with(Some(&plain), None, HOME, Some(wc::ENGINE_DIR)) {
@@ -353,12 +405,21 @@ fn service_refuses_to_start_beside_a_foreign_daemon() {
     std::fs::create_dir_all(&dir).unwrap();
     let busctl = dir.join("busctl");
     let argv: Vec<String> = {
-        let cmd = cond.strip_prefix("/bin/sh -c ").expect("условие — /bin/sh -c «…»");
-        let inner = cmd.strip_prefix('"').and_then(|c| c.strip_suffix('"')).expect("в кавычках");
+        let cmd = cond
+            .strip_prefix("/bin/sh -c ")
+            .expect("условие — /bin/sh -c «…»");
+        let inner = cmd
+            .strip_prefix('"')
+            .and_then(|c| c.strip_suffix('"'))
+            .expect("в кавычках");
         vec!["-c".into(), inner.to_string()]
     };
     let run = |owned: bool| {
-        std::fs::write(&busctl, format!("#!/bin/sh\nexit {}\n", if owned { 0 } else { 1 })).unwrap();
+        std::fs::write(
+            &busctl,
+            format!("#!/bin/sh\nexit {}\n", if owned { 0 } else { 1 }),
+        )
+        .unwrap();
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&busctl, std::fs::Permissions::from_mode(0o755)).unwrap();
         std::process::Command::new("/bin/sh")
@@ -369,9 +430,16 @@ fn service_refuses_to_start_beside_a_foreign_daemon() {
     };
     let busy = run(true);
     let code = busy.status.code().unwrap();
-    assert!((1..=254).contains(&code), "имя занято — пропуск (1..254), а не сбой: {code}");
+    assert!(
+        (1..=254).contains(&code),
+        "имя занято — пропуск (1..254), а не сбой: {code}"
+    );
     assert!(String::from_utf8_lossy(&busy.stderr).contains("already running"));
-    assert_eq!(run(false).status.code(), Some(0), "демона нет — служба стартует");
+    assert_eq!(
+        run(false).status.code(),
+        Some(0),
+        "демона нет — служба стартует"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -385,7 +453,9 @@ fn daemon_is_started_through_the_service_when_it_exists() {
             let mut start = wc::autostart_unit_start_argv();
             assert_eq!(program, start.remove(0));
             assert_eq!(args, start);
-            assert!(args.iter().any(|a| a.contains(&format!("systemctl --user start {}", wc::AUTOSTART_UNIT))));
+            assert!(args
+                .iter()
+                .any(|a| a.contains(&format!("systemctl --user start {}", wc::AUTOSTART_UNIT))));
         }
         other => panic!("ожидался запуск службы: {other:?}"),
     }
@@ -395,7 +465,11 @@ fn daemon_is_started_through_the_service_when_it_exists() {
         other => panic!("{other:?}"),
     }
     // The daemon is already alive (whoever's) — do not touch.
-    let live = wc::DaemonStatus { running: true, ws_port: 4242, ..Default::default() };
+    let live = wc::DaemonStatus {
+        running: true,
+        ws_port: 4242,
+        ..Default::default()
+    };
     assert!(matches!(
         wc::ensure_running_decision_service(&live, Some("/x/w"), None, true),
         wc::EnsureAction::Ready { .. }
@@ -408,15 +482,39 @@ fn daemon_is_started_through_the_service_when_it_exists() {
 #[test]
 fn plugin_copy_choice_by_version() {
     use wc::PluginSource::{Bundled, User};
-    assert_eq!(wc::active_plugin_source("0.3.0", "0.2.9"), Bundled, "в пакете новее");
-    assert_eq!(wc::active_plugin_source("0.3.0", "0.3.1"), User, "у человека новее");
-    assert_eq!(wc::active_plugin_source("0.3.0", "0.3.0"), User, "равные — копия человека");
-    assert_eq!(wc::active_plugin_source("0.10.0", "0.9.9"), Bundled, "числами, не строкой");
-    assert_eq!(wc::active_plugin_source("v0.3.0", "0.3.0"), User, "ведущая v не мешает");
+    assert_eq!(
+        wc::active_plugin_source("0.3.0", "0.2.9"),
+        Bundled,
+        "в пакете новее"
+    );
+    assert_eq!(
+        wc::active_plugin_source("0.3.0", "0.3.1"),
+        User,
+        "у человека новее"
+    );
+    assert_eq!(
+        wc::active_plugin_source("0.3.0", "0.3.0"),
+        User,
+        "равные — копия человека"
+    );
+    assert_eq!(
+        wc::active_plugin_source("0.10.0", "0.9.9"),
+        Bundled,
+        "числами, не строкой"
+    );
+    assert_eq!(
+        wc::active_plugin_source("v0.3.0", "0.3.0"),
+        User,
+        "ведущая v не мешает"
+    );
 }
 
 fn copy(id: &str, version: &str) -> wc::PluginCopy {
-    wc::PluginCopy { id: id.into(), name: String::new(), version: version.into() }
+    wc::PluginCopy {
+        id: id.into(),
+        name: String::new(),
+        version: version.into(),
+    }
 }
 
 const OWE: &str = "org.waywallen.open-wallpaper-engine";
@@ -434,8 +532,16 @@ fn plugin_manifest_copy_reads_identity() {
             version: "0.3.1".into()
         })
     );
-    assert_eq!(wc::plugin_manifest_copy("[plugin]\nid = \"x\"\n"), None, "без версии");
-    assert_eq!(wc::plugin_manifest_copy("[plugin]\nversion = \"1.0.0\"\n"), None, "без id");
+    assert_eq!(
+        wc::plugin_manifest_copy("[plugin]\nid = \"x\"\n"),
+        None,
+        "без версии"
+    );
+    assert_eq!(
+        wc::plugin_manifest_copy("[plugin]\nversion = \"1.0.0\"\n"),
+        None,
+        "без id"
+    );
     assert_eq!(wc::plugin_manifest_copy("не toml ["), None);
 }
 
@@ -467,9 +573,18 @@ fn active_plugins_from_plugin_list_frame() {
     let got = wc::active_plugins_from_frame(&frame(pb::Status::Ok, Some(list.clone())))
         .expect("ответ plugin_list");
     assert_eq!(got.len(), 1);
-    assert_eq!((got[0].id.as_str(), got[0].version.as_str()), (OWE, "0.3.0"));
-    assert_eq!(wc::active_plugins_from_frame(&frame(pb::Status::Internal, Some(list))), None);
-    assert_eq!(wc::active_plugins_from_frame(&frame(pb::Status::Ok, None)), None);
+    assert_eq!(
+        (got[0].id.as_str(), got[0].version.as_str()),
+        (OWE, "0.3.0")
+    );
+    assert_eq!(
+        wc::active_plugins_from_frame(&frame(pb::Status::Internal, Some(list))),
+        None
+    );
+    assert_eq!(
+        wc::active_plugins_from_frame(&frame(pb::Status::Ok, None)),
+        None
+    );
     assert_eq!(wc::active_plugins_from_frame(b"\xff\xff"), None);
 }
 
@@ -499,18 +614,28 @@ fn stale_bundled_plugin_needs_restart() {
         wc::PluginRefresh::Fine,
         "человек поставил новее пакета"
     );
-    assert!(matches!(
-        wc::plugin_refresh_decision(&[copy(OWE, "0.10.0")], &[copy(OWE, "0.9.9")], None),
-        wc::PluginRefresh::Restart { .. }
-    ), "версии числами, не строкой");
-    assert_eq!(wc::plugin_refresh_decision(&[], &[copy(OWE, "0.1.0")], None), wc::PluginRefresh::Fine);
+    assert!(
+        matches!(
+            wc::plugin_refresh_decision(&[copy(OWE, "0.10.0")], &[copy(OWE, "0.9.9")], None),
+            wc::PluginRefresh::Restart { .. }
+        ),
+        "версии числами, не строкой"
+    );
+    assert_eq!(
+        wc::plugin_refresh_decision(&[], &[copy(OWE, "0.1.0")], None),
+        wc::PluginRefresh::Fine
+    );
 }
 
 /// A daemon without `--plugin` and without the person's copy does not see the plugin at all —
 /// also a restart (our launch will pass the flag).
 #[test]
 fn missing_bundled_plugin_needs_restart() {
-    match wc::plugin_refresh_decision(&[copy(OWE, "0.3.1")], &[copy("org.waywallen.image", "0.5.0")], None) {
+    match wc::plugin_refresh_decision(
+        &[copy(OWE, "0.3.1")],
+        &[copy("org.waywallen.image", "0.5.0")],
+        None,
+    ) {
         wc::PluginRefresh::Restart { stale, .. } => assert_eq!(stale[0].active_version, ""),
         other => panic!("ждали перезапуск, получили {other:?}"),
     }
@@ -522,7 +647,8 @@ fn missing_bundled_plugin_needs_restart() {
 fn plugin_restart_is_not_repeated() {
     let bundled = [copy(OWE, "0.3.1")];
     let active = [copy(OWE, "0.3.0")];
-    let wc::PluginRefresh::Restart { key, .. } = wc::plugin_refresh_decision(&bundled, &active, None)
+    let wc::PluginRefresh::Restart { key, .. } =
+        wc::plugin_refresh_decision(&bundled, &active, None)
     else {
         panic!("первый раз — перезапуск");
     };
@@ -547,7 +673,11 @@ fn busy_daemon_is_not_restarted() {
         state: state.into(),
     };
     assert!(wc::daemon_busy(&[task("completed"), task("running")]));
-    assert!(!wc::daemon_busy(&[task("completed"), task("failed: x"), task("cancelled")]));
+    assert!(!wc::daemon_busy(&[
+        task("completed"),
+        task("failed: x"),
+        task("cancelled")
+    ]));
     assert!(!wc::daemon_busy(&[]));
 }
 
@@ -561,9 +691,18 @@ fn refresh_keys_read_from_daemon_to_package() {
         bundled_version: "0.3.2".into(),
         active_version: active.into(),
     };
-    assert_eq!(wc::stale_plugins_key(&[stale("0.3.1")]), format!("{OWE}=0.3.1→0.3.2"));
-    assert_eq!(wc::stale_plugins_key(&[stale("")]), format!("{OWE}=нет→0.3.2"));
-    assert_eq!(wc::engine_refresh_key("0.5.0", "0.5.1"), "engine=0.5.0→0.5.1");
+    assert_eq!(
+        wc::stale_plugins_key(&[stale("0.3.1")]),
+        format!("{OWE}=0.3.1→0.3.2")
+    );
+    assert_eq!(
+        wc::stale_plugins_key(&[stale("")]),
+        format!("{OWE}=нет→0.3.2")
+    );
+    assert_eq!(
+        wc::engine_refresh_key("0.5.0", "0.5.1"),
+        "engine=0.5.0→0.5.1"
+    );
 }
 
 /// Services and a waiting display watchdog of the 0.5.0 daemon do not make it "busy":
@@ -574,7 +713,10 @@ fn idle_daemon_with_services_is_not_busy() {
     let live = r#"{"type":"a(tssxs)","data":[[[1,"service","service/audio",1793316441834,"running"],[9,"service","display/endpoint",1793316441834,"running"],[11,"startup","boot/display-watcher",1793316441834,"running"],[12,"startup","startup/restore",1793316441834,"completed"],[21,"generic","scan/refresh",1793398079083,"completed"]]]}"#;
     let tasks = wc::parse_busctl_tasks(live);
     assert_eq!(tasks.len(), 5);
-    assert!(!wc::daemon_busy(&tasks), "только службы и ждущий сторож — демон свободен");
+    assert!(
+        !wc::daemon_busy(&tasks),
+        "только службы и ждущий сторож — демон свободен"
+    );
 
     let mut scanning = tasks.clone();
     scanning.push(wc::DaemonTask {
@@ -616,7 +758,10 @@ fn plugin_refresh_notice_names_versions() {
         },
     ];
     let body = wc::plugin_refresh_body(&stale);
-    assert!(body.contains("Wallpaper Engine 0.3.1 instead of 0.3.0"), "{body}");
+    assert!(
+        body.contains("Wallpaper Engine 0.3.1 instead of 0.3.0"),
+        "{body}"
+    );
     assert!(body.contains("B 1.0.0 (was not loaded)"), "{body}");
     assert!(!wc::plugin_refresh_title().is_empty());
 }
@@ -633,14 +778,21 @@ fn engine_watch_targets_cover_the_package_layout() {
     assert_eq!(get("/usr/lib/rexon"), Some(vec!["engine".to_string()]));
     assert_eq!(
         get("/usr/lib/rexon/engine"),
-        Some(vec!["plugins".to_string(), wc::ENGINE_APPIMAGE_NAME.to_string()])
+        Some(vec![
+            "plugins".to_string(),
+            wc::ENGINE_APPIMAGE_NAME.to_string()
+        ])
     );
     assert_eq!(get("/usr/lib/rexon/engine/plugins"), Some(vec![]));
     assert_eq!(
         get(&format!("/usr/lib/rexon/engine/plugins/{OWE}")),
         Some(vec!["plugin.toml".to_string()])
     );
-    assert_eq!(t.len(), 4, "пустые и составные имена папок не берутся: {t:?}");
+    assert_eq!(
+        t.len(),
+        4,
+        "пустые и составные имена папок не берутся: {t:?}"
+    );
     assert!(wc::ENGINE_WATCH_QUIET_MS >= 5000 && wc::ENGINE_WATCH_QUIET_MS <= 10_000);
 }
 
@@ -656,13 +808,20 @@ fn engine_watch_wakes_on_plugin_manifest_only() {
     let engine = root.join("engine");
     let owe = engine.join("plugins").join(OWE);
     std::fs::create_dir_all(&owe).unwrap();
-    std::fs::write(owe.join("plugin.toml"), "[plugin]\nid='x'\nversion='0.3.0'\n").unwrap();
+    std::fs::write(
+        owe.join("plugin.toml"),
+        "[plugin]\nid='x'\nversion='0.3.0'\n",
+    )
+    .unwrap();
     let layout = wc::EngineLayout::bundled_in(&engine.to_string_lossy());
     let mut w = Watch::new(wc::engine_watch_targets(&layout, &[OWE.to_string()])).expect("inotify");
 
     std::fs::write(owe.join("libowe.so"), "x").unwrap();
     std::fs::write(engine.join("other.txt"), "x").unwrap();
-    assert!(!w.wait(200), "библиотека плагина и посторонний файл — не повод");
+    assert!(
+        !w.wait(200),
+        "библиотека плагина и посторонний файл — не повод"
+    );
 
     let img_tmp = engine.join("waywallen.AppImage.tmp");
     std::fs::write(&img_tmp, "new").unwrap();
@@ -690,7 +849,10 @@ fn engine_watch_targets_cover_the_system_layout() {
     let get = |d: &str| t.iter().find(|x| x.dir == d).map(|x| x.names.clone());
     assert_eq!(get("/usr/share"), Some(vec!["waywallen".to_string()]));
     assert_eq!(get("/usr/bin"), Some(vec!["waywallen".to_string()]));
-    assert_eq!(get("/usr/share/waywallen"), Some(vec!["plugins".to_string()]));
+    assert_eq!(
+        get("/usr/share/waywallen"),
+        Some(vec!["plugins".to_string()])
+    );
     assert_eq!(get("/usr/share/waywallen/plugins"), Some(vec![]));
     assert_eq!(
         get(&format!("/usr/share/waywallen/plugins/{OWE}")),
@@ -712,8 +874,14 @@ fn engine_layouts_order_and_paths() {
     assert_eq!(l[1].kind, wc::EngineKind::Bundled);
     assert_eq!(l[1].daemon, "/usr/lib/rexon/engine/waywallen.AppImage");
     assert_eq!(l[1].plugins_dir(), "/usr/lib/rexon/engine/plugins");
-    assert_eq!(wc::layout_of(&l, "/usr/bin/waywallen").map(|x| x.kind), Some(wc::EngineKind::System));
-    assert_eq!(wc::layout_of(&l, "/home/u/.local/share/waywallen/waywallen.AppImage"), None);
+    assert_eq!(
+        wc::layout_of(&l, "/usr/bin/waywallen").map(|x| x.kind),
+        Some(wc::EngineKind::System)
+    );
+    assert_eq!(
+        wc::layout_of(&l, "/home/u/.local/share/waywallen/waywallen.AppImage"),
+        None
+    );
 }
 
 /// `--plugin` goes to the daemon only if it does not see the package directory by itself:
@@ -724,8 +892,14 @@ fn engine_layouts_order_and_paths() {
 fn plugin_root_only_when_daemon_does_not_see_it() {
     let system = wc::EngineLayout::system_in(wc::SYSTEM_DAEMON, wc::SYSTEM_ENGINE_DIR);
     let bundled = wc::EngineLayout::bundled_in(wc::ENGINE_DIR);
-    assert_eq!(wc::daemon_own_engine_dir("/usr/bin/waywallen").as_deref(), Some("/usr/share/waywallen"));
-    assert_eq!(wc::plugin_root_for(&[system.clone()], Some("/usr/bin/waywallen")), None);
+    assert_eq!(
+        wc::daemon_own_engine_dir("/usr/bin/waywallen").as_deref(),
+        Some("/usr/share/waywallen")
+    );
+    assert_eq!(
+        wc::plugin_root_for(&[system.clone()], Some("/usr/bin/waywallen")),
+        None
+    );
     assert_eq!(
         wc::plugin_root_for(&[system.clone()], Some("/opt/waywallen-bin/AppRun")).as_deref(),
         Some("/usr/share/waywallen")
@@ -737,12 +911,19 @@ fn plugin_root_only_when_daemon_does_not_see_it() {
     );
     // Any daemon gets the bundled set with the flag.
     assert_eq!(
-        wc::plugin_root_for(&[system.clone(), bundled.clone()], Some("/usr/bin/waywallen")).as_deref(),
+        wc::plugin_root_for(
+            &[system.clone(), bundled.clone()],
+            Some("/usr/bin/waywallen")
+        )
+        .as_deref(),
         Some(wc::ENGINE_DIR)
     );
     assert_eq!(wc::plugin_root_for(&[], Some("/usr/bin/waywallen")), None);
     // Unknown daemon — the flag is needed (it is only superfluous for a daemon from /usr/bin).
-    assert_eq!(wc::plugin_root_for(&[system], None).as_deref(), Some("/usr/share/waywallen"));
+    assert_eq!(
+        wc::plugin_root_for(&[system], None).as_deref(),
+        Some("/usr/share/waywallen")
+    );
 }
 
 /// The distribution package daemon comes before the bundled set (both installed —
@@ -761,23 +942,51 @@ fn system_engine_before_bundled_and_managed() {
         })
         .collect();
     let at = |p: &str| cands.iter().position(|c| c == p).unwrap();
-    assert!(at(&system) < at(&packaged) && at(&packaged) < at(&managed), "{cands:?}");
+    assert!(
+        at(&system) < at(&packaged) && at(&packaged) < at(&managed),
+        "{cands:?}"
+    );
 
     // Both the system and the bundled one installed — the system one.
-    let mut fs = VersionedFs { exec_files: vec![packaged.clone(), system.clone()], versions: HashMap::new(), asked: vec![] };
-    assert_eq!(wc::find_daemon_binary_in(&mut fs, PKG, HOME, ENGINE), Some(system.clone()));
+    let mut fs = VersionedFs {
+        exec_files: vec![packaged.clone(), system.clone()],
+        versions: HashMap::new(),
+        asked: vec![],
+    };
+    assert_eq!(
+        wc::find_daemon_binary_in(&mut fs, PKG, HOME, ENGINE),
+        Some(system.clone())
+    );
 
     // Only the system one — it wins, versions are not queried.
-    let mut fs = VersionedFs { exec_files: vec![system.clone()], versions: HashMap::new(), asked: vec![] };
-    assert_eq!(wc::find_daemon_binary_in(&mut fs, PKG, HOME, ENGINE), Some(system.clone()));
+    let mut fs = VersionedFs {
+        exec_files: vec![system.clone()],
+        versions: HashMap::new(),
+        asked: vec![],
+    };
+    assert_eq!(
+        wc::find_daemon_binary_in(&mut fs, PKG, HOME, ENGINE),
+        Some(system.clone())
+    );
     assert!(fs.asked.is_empty());
 
     let pick = |s: &str, m: &str| {
-        let versions = HashMap::from([(system.clone(), s.to_string()), (managed.clone(), m.to_string())]);
-        let mut fs = VersionedFs { exec_files: vec![system.clone(), managed.clone()], versions, asked: vec![] };
+        let versions = HashMap::from([
+            (system.clone(), s.to_string()),
+            (managed.clone(), m.to_string()),
+        ]);
+        let mut fs = VersionedFs {
+            exec_files: vec![system.clone(), managed.clone()],
+            versions,
+            asked: vec![],
+        };
         wc::find_daemon_binary_in(&mut fs, PKG, HOME, ENGINE).unwrap()
     };
-    assert_eq!(pick("0.5.0", "0.5.1"), managed, "управляемый новее — он уже переписал базу");
+    assert_eq!(
+        pick("0.5.0", "0.5.1"),
+        managed,
+        "управляемый новее — он уже переписал базу"
+    );
     assert_eq!(pick("0.5.0", "0.5.0"), system, "равные — пакет системы");
     assert_eq!(pick("0.5.1", "0.5.0"), system, "система новее");
 }
@@ -789,22 +998,38 @@ fn system_engine_before_bundled_and_managed() {
 #[test]
 fn unit_refresh_follows_vanished_engine() {
     let old = wc::engine_appimage_path(wc::ENGINE_DIR);
-    assert_eq!(wc::unit_refresh_binary(&old, Some(wc::SYSTEM_DAEMON)), wc::SYSTEM_DAEMON);
+    assert_eq!(
+        wc::unit_refresh_binary(&old, Some(wc::SYSTEM_DAEMON)),
+        wc::SYSTEM_DAEMON
+    );
     assert_eq!(wc::unit_refresh_binary(&old, None), old);
     assert_eq!(wc::unit_refresh_binary(&old, Some("")), old);
     let managed = wc::managed_appimage_path(HOME);
-    assert_eq!(wc::unit_refresh_binary(&managed, Some(&old)), old, "старая копия человека при движке пакета");
+    assert_eq!(
+        wc::unit_refresh_binary(&managed, Some(&old)),
+        old,
+        "старая копия человека при движке пакета"
+    );
     assert_eq!(wc::unit_refresh_binary(&old, Some(&old)), old);
 
     let written = wc::autostart_unit_content_with(&old, Some(wc::ENGINE_DIR));
     match wc::refresh_unit_plan_on(Some(&written), wc::SYSTEM_DAEMON, None, HOME, None) {
         wc::UnitRefresh::Rewrite { unit_content, .. } => {
-            assert_eq!(wc::unit_binary(&unit_content).as_deref(), Some(wc::SYSTEM_DAEMON));
-            assert!(!unit_content.contains(wc::PLUGIN_FLAG), "демону из /usr/bin флаг не нужен");
+            assert_eq!(
+                wc::unit_binary(&unit_content).as_deref(),
+                Some(wc::SYSTEM_DAEMON)
+            );
+            assert!(
+                !unit_content.contains(wc::PLUGIN_FLAG),
+                "демону из /usr/bin флаг не нужен"
+            );
         }
         other => panic!("{other:?}"),
     }
-    assert_eq!(wc::refresh_unit_plan_on(None, wc::SYSTEM_DAEMON, None, HOME, None), wc::UnitRefresh::Skip);
+    assert_eq!(
+        wc::refresh_unit_plan_on(None, wc::SYSTEM_DAEMON, None, HOME, None),
+        wc::UnitRefresh::Skip
+    );
 }
 
 /// Restart notifications name who brought the new version: a Rexon update
@@ -825,7 +1050,10 @@ fn refresh_texts_name_who_brought_the_update() {
         bundled_version: "0.3.3".into(),
         active_version: "0.3.2".into(),
     }];
-    assert_eq!(wc::plugin_refresh_body(&stale), wc::plugin_refresh_body_for(wc::EngineKind::Bundled, &stale));
+    assert_eq!(
+        wc::plugin_refresh_body(&stale),
+        wc::plugin_refresh_body_for(wc::EngineKind::Bundled, &stale)
+    );
     assert_ne!(
         wc::plugin_refresh_body_for(wc::EngineKind::Bundled, &stale),
         wc::plugin_refresh_body_for(wc::EngineKind::System, &stale)
@@ -855,7 +1083,8 @@ fn autostart_contents() {
     let without_repair: String = unit
         .lines()
         .filter(|l| {
-            !l.starts_with("KillMode=") && !l.starts_with("# The daemon lives in an AppImage")
+            !l.starts_with("KillMode=")
+                && !l.starts_with("# The daemon lives in an AppImage")
                 && !l.starts_with("# cgroup. SIGTERM only to the main one")
                 && !l.starts_with("# daemon and shutdown fails")
                 && !l.starts_with("ExecCondition=")
@@ -899,9 +1128,7 @@ fn appimage_units_must_carry_killmode_mixed() {
 
     check(
         wc::AUTOSTART_UNIT,
-        &wc::autostart_unit_content(&format!(
-            "{HOME}/.local/share/waywallen/waywallen.AppImage"
-        )),
+        &wc::autostart_unit_content(&format!("{HOME}/.local/share/waywallen/waywallen.AppImage")),
     );
     check(
         "rexon-session-splash.service",
@@ -918,7 +1145,10 @@ fn refresh_of_outdated_unit() {
     let fresh = wc::autostart_unit_content(&binary);
 
     // No file — nothing to touch.
-    assert_eq!(wc::refresh_unit_plan(None, None, HOME), wc::UnitRefresh::Skip);
+    assert_eq!(
+        wc::refresh_unit_plan(None, None, HOME),
+        wc::UnitRefresh::Skip
+    );
     // Garbage without ExecStart — we do not rewrite blindly.
     assert_eq!(
         wc::refresh_unit_plan(Some("[Unit]\n"), None, HOME),
@@ -1002,7 +1232,10 @@ fn autostart_paths() {
     // XDG_CONFIG_HOME set, still wrote the unit to ~/.config/systemd/user,
     // where systemd does not look for it → `systemctl --user enable` failed.
     let py_quirk = a["unit_path_xdg_python_quirk"].as_str().unwrap();
-    assert_eq!(py_quirk, format!("{HOME}/.config/systemd/user/{}", wc::AUTOSTART_UNIT));
+    assert_eq!(
+        py_quirk,
+        format!("{HOME}/.config/systemd/user/{}", wc::AUTOSTART_UNIT)
+    );
     assert_eq!(
         wc::autostart_unit_path(Some("/tmp/cfg"), HOME),
         format!("/tmp/cfg/systemd/user/{}", wc::AUTOSTART_UNIT)
@@ -1056,7 +1289,10 @@ fn autostart_plans() {
     // Disabling with a live systemd and an existing unit.
     let p = wc::disable_plan(None, HOME, true, true);
     assert_eq!(p.disable_argv, Some(wc::autostart_disable_argv()));
-    assert_eq!(p.daemon_reload_argv, Some(wc::autostart_daemon_reload_argv()));
+    assert_eq!(
+        p.daemon_reload_argv,
+        Some(wc::autostart_daemon_reload_argv())
+    );
     assert_eq!(p.remove_unit, wc::autostart_unit_path(None, HOME));
     assert_eq!(p.remove_desktop, wc::autostart_desktop_path(None, HOME));
     assert_eq!(p.message, msgs["disabled"].as_str().unwrap());
@@ -1103,7 +1339,11 @@ fn autostart_plans() {
 
     // XDG fallback.
     match wc::enable_plan(Some(&binary), None, HOME, false) {
-        wc::EnablePlan::Xdg { desktop_path, desktop_content, message } => {
+        wc::EnablePlan::Xdg {
+            desktop_path,
+            desktop_content,
+            message,
+        } => {
             assert_eq!(desktop_path, wc::autostart_desktop_path(None, HOME));
             assert_eq!(
                 i18n_pin::ru_only(&desktop_content),
@@ -1138,7 +1378,10 @@ fn autostart_availability_matches_enable_plan() {
             wc::enable_plan(None, None, HOME, systemd),
             wc::EnablePlan::NoBinary { .. }
         ));
-        assert_eq!(reason, "Движок waywallen не установлен — запускать при входе нечего.");
+        assert_eq!(
+            reason,
+            "Движок waywallen не установлен — запускать при входе нечего."
+        );
     }
 }
 
@@ -1254,7 +1497,12 @@ fn ensure_running_decision_table() {
         current_wallpaper_id: String::new(),
     };
     let action = wc::ensure_running_decision(&live, None);
-    assert_eq!(action, wc::EnsureAction::Ready { status: live.clone() });
+    assert_eq!(
+        action,
+        wc::EnsureAction::Ready {
+            status: live.clone()
+        }
+    );
     assert!(action.ensure_kde_plugin());
 
     let dead = wc::DaemonStatus::default();
@@ -1291,10 +1539,16 @@ fn ensure_running_decision_table() {
 #[test]
 fn polling_decision() {
     let g = golden();
-    let live = wc::DaemonStatus { running: true, ws_port: 1, ..Default::default() };
+    let live = wc::DaemonStatus {
+        running: true,
+        ws_port: 1,
+        ..Default::default()
+    };
     assert_eq!(
         wc::poll_decision(&live, 24),
-        wc::PollAction::Ready { status: live.clone() }
+        wc::PollAction::Ready {
+            status: live.clone()
+        }
     );
 
     let dead = wc::DaemonStatus::default();
@@ -1391,7 +1645,11 @@ fn quick_methods_and_wallpaper_stop() {
 
     let dead = wc::DaemonStatus::default();
     assert_eq!(wc::stop_active_gate(&dead, true), Some(("not_running", 0)));
-    let live = wc::DaemonStatus { running: true, ws_port: 1, ..Default::default() };
+    let live = wc::DaemonStatus {
+        running: true,
+        ws_port: 1,
+        ..Default::default()
+    };
     assert_eq!(wc::stop_active_gate(&live, false), Some(("no_qt", 0)));
     assert_eq!(wc::stop_active_gate(&live, true), None);
     assert_eq!(wc::stop_active_result(true, 3), ("stopped", 3));
@@ -1414,7 +1672,10 @@ fn request_id_numbering() {
     for case in g["generic"].as_array().unwrap() {
         assert_eq!(ids.alloc(), case["request_id"].as_u64().unwrap());
     }
-    assert_eq!(ids.alloc(), g["settings_set"]["request_id"].as_u64().unwrap());
+    assert_eq!(
+        ids.alloc(),
+        g["settings_set"]["request_id"].as_u64().unwrap()
+    );
     assert_eq!(ids.peek(), g["next_id_after"].as_u64().unwrap());
 }
 
@@ -1426,7 +1687,10 @@ fn field_table_matches_python_descriptor() {
         .unwrap()
         .iter()
         .map(|r| {
-            (r[0].as_str().unwrap().to_string(), r[1].as_u64().unwrap() as u32)
+            (
+                r[0].as_str().unwrap().to_string(),
+                r[1].as_u64().unwrap() as u32,
+            )
         })
         .collect();
     let got: Vec<(String, u32)> = wc::REQUEST_PAYLOAD_FIELDS
@@ -1473,7 +1737,9 @@ fn field_table_generated_from_proto() {
     // No field fell into the range reserved by the vendor.
     for reserved in [55, 56, 67, 68] {
         assert!(
-            !wc::REQUEST_PAYLOAD_FIELDS.iter().any(|(_, n)| *n == reserved),
+            !wc::REQUEST_PAYLOAD_FIELDS
+                .iter()
+                .any(|(_, n)| *n == reserved),
             "поле с зарезервированным номером {reserved}"
         );
     }
@@ -1498,9 +1764,7 @@ fn build(name: &str, id: u64) -> Vec<u8> {
     let s: Vec<String> = Vec::new();
     match name {
         "health" => wc::health(id),
-        "wallpaper_list_default" => {
-            wc::wallpaper_list(id, &wc::WallpaperListParams::default())
-        }
+        "wallpaper_list_default" => wc::wallpaper_list(id, &wc::WallpaperListParams::default()),
         "wallpaper_list_full" => wc::wallpaper_list(
             id,
             &wc::WallpaperListParams {
@@ -1509,10 +1773,7 @@ fn build(name: &str, id: u64) -> Vec<u8> {
                 sort_desc: true,
                 skip_types: vec!["video".into(), "web".into()],
                 filter_tags: vec!["anime".into(), "город".into()],
-                skip_content_ratings: vec![
-                    "Mature".into(),
-                    "Questionable".into(),
-                ],
+                skip_content_ratings: vec!["Mature".into(), "Questionable".into()],
             },
         ),
         "display_list" => wc::display_list(id),
@@ -1530,9 +1791,7 @@ fn build(name: &str, id: u64) -> Vec<u8> {
         }
         "playlist_list" => wc::playlist_list(id),
         "playlist_status" => wc::playlist_status(id),
-        "playlist_create_default" => {
-            wc::playlist_create(id, "Ночной", 1, 300, &s)
-        }
+        "playlist_create_default" => wc::playlist_create(id, "Ночной", 1, 300, &s),
         "playlist_create_full" => wc::playlist_create(
             id,
             "Дневной",
@@ -1542,13 +1801,13 @@ fn build(name: &str, id: u64) -> Vec<u8> {
         ),
         "playlist_delete" => wc::playlist_delete(id, 7),
         "playlist_rename" => wc::playlist_rename(id, 7, "Новое имя"),
-        "playlist_set_items" => {
-            wc::playlist_set_items(id, 7, &["x".to_string(), "y".to_string()])
-        }
+        "playlist_set_items" => wc::playlist_set_items(id, 7, &["x".to_string(), "y".to_string()]),
         "playlist_set_mode" => wc::playlist_set_mode(id, 7, 2),
         "playlist_set_interval" => wc::playlist_set_interval(id, 7, 600),
         "playlist_activate_plain" => wc::playlist_activate(id, 7, &[], false),
-        "playlist_activate_full" => wc::playlist_activate(id, 7, &wc::display_targets(&[3, 5]), true),
+        "playlist_activate_full" => {
+            wc::playlist_activate(id, 7, &wc::display_targets(&[3, 5]), true)
+        }
         "playlist_deactivate_plain" => wc::playlist_deactivate(id, &[], 0),
         "playlist_deactivate_full" => wc::playlist_deactivate(id, &wc::display_targets(&[3]), 9),
         "playlist_jump_to" => wc::playlist_jump_to(id, 7, "entry-1"),
@@ -1560,7 +1819,10 @@ fn build(name: &str, id: u64) -> Vec<u8> {
         "display_rename_clear" => wc::display_rename(id, "DP-1", 0, "", true),
         "display_layout_set_empty" => wc::display_layout_set(
             id,
-            &wc::DisplayLayoutParams { name: "DP-1".into(), ..Default::default() },
+            &wc::DisplayLayoutParams {
+                name: "DP-1".into(),
+                ..Default::default()
+            },
         ),
         "display_layout_set_id" => wc::display_layout_set(
             id,
@@ -1673,7 +1935,10 @@ fn generic_call_path() {
     }
     assert!(wc::request_bytes(1, "нет_такого", &[]).is_err());
     // request_id == 0 — the proto3 default, the field is omitted.
-    assert_eq!(wc::request_bytes(0, "health", &[]).unwrap(), vec![0x52, 0x00]);
+    assert_eq!(
+        wc::request_bytes(0, "health", &[]).unwrap(),
+        vec![0x52, 0x00]
+    );
 }
 
 /// `settings_set` is the only request with a `map` field: the order of entries on
@@ -1713,11 +1978,11 @@ fn settings_set_structurally() {
 /// on a made-up answer would be dishonest.
 #[test]
 fn renderer_ids_from_live_frame() {
-    let live: Value =
-        serde_json::from_str(include_str!("golden/we_live_frames.json"))
-            .unwrap();
+    let live: Value = serde_json::from_str(include_str!("golden/we_live_frames.json")).unwrap();
     let raw = hex_bytes(
-        live["responses"]["renderer_list"]["frame_hex"].as_str().unwrap(),
+        live["responses"]["renderer_list"]["frame_hex"]
+            .as_str()
+            .unwrap(),
     );
 
     // The golden value is what Python reads from this frame
@@ -1729,8 +1994,7 @@ fn renderer_ids_from_live_frame() {
     let Some(pb::response::Payload::RendererList(rl)) = rsp.payload else {
         panic!("живой кадр без payload renderer_list");
     };
-    let expect: Vec<String> =
-        rl.instances.iter().map(|i| i.renderer_id.clone()).collect();
+    let expect: Vec<String> = rl.instances.iter().map(|i| i.renderer_id.clone()).collect();
     assert!(!expect.is_empty(), "в фикстуре нет активных рендереров");
 
     assert_eq!(wc::renderer_ids_from_frame(&raw), Some(expect));
@@ -1750,12 +2014,10 @@ fn renderer_ids_degenerate_cases() {
     let other = pb::ServerFrame {
         kind: Some(pb::server_frame::Kind::Response(pb::Response {
             request_id: 3,
-            payload: Some(pb::response::Payload::Health(
-                pb::HealthResponse {
-                    service: "waywallen".into(),
-                    ..Default::default()
-                },
-            )),
+            payload: Some(pb::response::Payload::Health(pb::HealthResponse {
+                service: "waywallen".into(),
+                ..Default::default()
+            })),
             ..Default::default()
         })),
     };
@@ -1843,17 +2105,27 @@ fn display_rename_carries_display_number() {
 /// the field stays unset, and the daemon chooses the default name.
 #[test]
 fn library_add_carries_trimmed_name() {
-    let req = wc::library_add_request("/обои", "we", "  Мастерская  ", Default::default()).expect("запрос уходит");
+    let req = wc::library_add_request("/обои", "we", "  Мастерская  ", Default::default())
+        .expect("запрос уходит");
     assert_eq!(req.path, "/обои");
     assert_eq!(req.plugin_name, "we");
     assert_eq!(req.name.as_deref(), Some("Мастерская"));
 
     for blank in ["", "   ", "\t\n"] {
-        let req = wc::library_add_request("/обои", "we", blank, Default::default()).expect("запрос уходит");
+        let req = wc::library_add_request("/обои", "we", blank, Default::default())
+            .expect("запрос уходит");
         assert_eq!(req.name, None, "пустое имя {blank:?} не шлётся");
     }
-    assert_eq!(wc::library_add_request("", "we", "Имя", Default::default()), None, "без пути");
-    assert_eq!(wc::library_add_request("/обои", "", "Имя", Default::default()), None, "без плагина");
+    assert_eq!(
+        wc::library_add_request("", "we", "Имя", Default::default()),
+        None,
+        "без пути"
+    );
+    assert_eq!(
+        wc::library_add_request("/обои", "", "Имя", Default::default()),
+        None,
+        "без плагина"
+    );
 
     let frame = wc::library_add(9, "/обои", "we", " Мастерская ");
     let request = pb::Request::decode(&frame[..]).expect("кадр разбирается");
@@ -1888,7 +2160,10 @@ fn library_add_carries_trimmed_name() {
     assert_eq!(settings["none"], "");
     let req = wc::library_add_request("/обои", "we", "", settings.clone()).expect("запрос уходит");
     assert_eq!(req.settings, settings);
-    assert!(wc::library_settings(&serde_json::json!([1, 2])).is_empty(), "не карта — пусто");
+    assert!(
+        wc::library_settings(&serde_json::json!([1, 2])).is_empty(),
+        "не карта — пусто"
+    );
 }
 
 /// waywallen 0.6.0: library edit (field 93) — name and settings in one
@@ -1917,7 +2192,11 @@ fn library_edit_frame_and_refusals() {
     let body = wc::library_edit_request(3, " Имя ", settings.clone()).expect("запрос уходит");
     assert_eq!(
         body,
-        pb::LibraryEditRequest { id: 3, name: "Имя".into(), settings: settings.clone() }
+        pb::LibraryEditRequest {
+            id: 3,
+            name: "Имя".into(),
+            settings: settings.clone()
+        }
     );
     // The tab's generic path (body + field number) gives the same frame.
     assert_eq!(
@@ -1926,9 +2205,17 @@ fn library_edit_frame_and_refusals() {
     );
     let none = || Default::default();
     assert_eq!(wc::library_edit_request(0, "Имя", none()), None, "номер 0");
-    assert_eq!(wc::library_edit_request(-4, "Имя", none()), None, "отрицательный номер");
+    assert_eq!(
+        wc::library_edit_request(-4, "Имя", none()),
+        None,
+        "отрицательный номер"
+    );
     assert_eq!(wc::library_edit_request(3, "", none()), None, "пустое имя");
-    assert_eq!(wc::library_edit_request(3, "   ", none()), None, "имя из пробелов");
+    assert_eq!(
+        wc::library_edit_request(3, "   ", none()),
+        None,
+        "имя из пробелов"
+    );
 }
 
 // ============================================================================
@@ -1956,8 +2243,12 @@ fn reply_fields_reads_health_state() {
     assert_eq!(r.kind, "response");
     assert_eq!(r.request_id, 12);
     assert_eq!(r.payload, "health");
-    assert!(r.text.contains(&("state".to_string(), "healthy".to_string())));
-    assert!(r.text.contains(&("os_name".to_string(), "CachyOS".to_string())));
+    assert!(r
+        .text
+        .contains(&("state".to_string(), "healthy".to_string())));
+    assert!(r
+        .text
+        .contains(&("os_name".to_string(), "CachyOS".to_string())));
 }
 
 #[test]
@@ -2046,7 +2337,10 @@ fn reply_fields_refuses_broken_frame() {
 #[test]
 fn english_autostart_and_transport_texts_have_no_russian() {
     let _lang = i18n_pin::en();
-    let cyr = |s: &str| s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'));
+    let cyr = |s: &str| {
+        s.chars()
+            .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    };
     let mut texts = vec![
         wc::set_autostart_error_message("denied"),
         wc::transport_missing_message(),
@@ -2055,10 +2349,14 @@ fn english_autostart_and_transport_texts_have_no_russian() {
         rexon_core::i18n::tr(rexon_core::we_query::NO_CONNECTION),
     ];
     for systemd in [true, false] {
-        texts.push(match wc::enable_plan(Some("/x/waywallen"), None, "/home/u", systemd) {
-            wc::EnablePlan::Systemd { message, .. } | wc::EnablePlan::Xdg { message, .. } => message,
-            wc::EnablePlan::NoBinary { message } => message,
-        });
+        texts.push(
+            match wc::enable_plan(Some("/x/waywallen"), None, "/home/u", systemd) {
+                wc::EnablePlan::Systemd { message, .. } | wc::EnablePlan::Xdg { message, .. } => {
+                    message
+                }
+                wc::EnablePlan::NoBinary { message } => message,
+            },
+        );
     }
     if let wc::EnablePlan::NoBinary { message } = wc::enable_plan(None, None, "/home/u", true) {
         texts.push(message);
@@ -2075,13 +2373,36 @@ fn english_autostart_and_transport_texts_have_no_russian() {
 fn engine_refresh_restarts_once_per_version_pair() {
     use wc::EngineRefresh as R;
     let key = wc::engine_refresh_key("0.5.0", "0.5.1");
-    assert_eq!(wc::engine_refresh_decision(true, "0.5.0", "waywallen 0.5.1", None), R::Restart { key: key.clone() });
-    assert_eq!(wc::engine_refresh_decision(true, "0.5.0", "waywallen 0.5.1", Some(&key)), R::GiveUp);
-    assert_eq!(wc::engine_refresh_decision(true, "0.5.1", "waywallen 0.5.1", None), R::Fine);
-    assert_eq!(wc::engine_refresh_decision(true, "0.5.1-x86_64", "waywallen 0.5.1", None), R::Fine, "хвост сборки — не повод");
-    assert_eq!(wc::engine_refresh_decision(false, "0.5.0", "waywallen 0.5.1", None), R::Fine, "чужой AppImage");
-    assert_eq!(wc::engine_refresh_decision(true, "", "waywallen 0.5.1", None), R::Fine);
-    assert_eq!(wc::engine_refresh_decision(true, "0.5.0", "usage: waywallen [OPTIONS]", None), R::Fine);
+    assert_eq!(
+        wc::engine_refresh_decision(true, "0.5.0", "waywallen 0.5.1", None),
+        R::Restart { key: key.clone() }
+    );
+    assert_eq!(
+        wc::engine_refresh_decision(true, "0.5.0", "waywallen 0.5.1", Some(&key)),
+        R::GiveUp
+    );
+    assert_eq!(
+        wc::engine_refresh_decision(true, "0.5.1", "waywallen 0.5.1", None),
+        R::Fine
+    );
+    assert_eq!(
+        wc::engine_refresh_decision(true, "0.5.1-x86_64", "waywallen 0.5.1", None),
+        R::Fine,
+        "хвост сборки — не повод"
+    );
+    assert_eq!(
+        wc::engine_refresh_decision(false, "0.5.0", "waywallen 0.5.1", None),
+        R::Fine,
+        "чужой AppImage"
+    );
+    assert_eq!(
+        wc::engine_refresh_decision(true, "", "waywallen 0.5.1", None),
+        R::Fine
+    );
+    assert_eq!(
+        wc::engine_refresh_decision(true, "0.5.0", "usage: waywallen [OPTIONS]", None),
+        R::Fine
+    );
     let body = wc::engine_refresh_body("0.5.0", "waywallen 0.5.1");
     assert!(body.contains("0.5.0") && body.contains("0.5.1"), "{body}");
 }
@@ -2095,18 +2416,33 @@ fn transport_error_toast_once_per_outage() {
     let mut gate = wc::TransportErrorToast::default();
     assert!(gate.on_error(refused), "первая ошибка обрыва — тост");
     for _ in 0..5 {
-        assert!(!gate.on_error(refused), "попытки переподключения тостов не плодят");
+        assert!(
+            !gate.on_error(refused),
+            "попытки переподключения тостов не плодят"
+        );
     }
-    assert!(gate.on_error("Host not found"), "другая причина — новый тост");
+    assert!(
+        gate.on_error("Host not found"),
+        "другая причина — новый тост"
+    );
     assert!(!gate.on_error("Host not found"));
-    assert!(gate.on_error(refused), "вернулась прежняя причина — она снова новость");
+    assert!(
+        gate.on_error(refused),
+        "вернулась прежняя причина — она снова новость"
+    );
     assert!(!gate.on_error(refused));
 
     gate.on_connected();
-    assert!(gate.on_error(refused), "соединение было и пропало снова — тост");
+    assert!(
+        gate.on_error(refused),
+        "соединение было и пропало снова — тост"
+    );
     assert!(!gate.on_error(refused));
 
     gate.on_connected();
     gate.on_connected();
-    assert!(gate.on_error(refused), "повторное подключение без ошибок ничего не ломает");
+    assert!(
+        gate.on_error(refused),
+        "повторное подключение без ошибок ничего не ломает"
+    );
 }

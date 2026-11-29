@@ -124,7 +124,11 @@ pub enum SteamEvent {
     /// The full-size background for the large viewer was obtained (or not):
     /// `still` is the picture, `movie` the clip of an animated background; an
     /// empty string means this part is missing or did not download.
-    Full { id: String, still: String, movie: String },
+    Full {
+        id: String,
+        still: String,
+        movie: String,
+    },
     /// Adding the person's own clip: the current stage for the progress line.
     MovieImportStage(String),
     /// Adding (or keeping a copy of the old selection) ended: the line for the
@@ -170,7 +174,9 @@ pub struct ExecApplier<S: WpSys = LiveSys> {
 impl ExecApplier {
     /// The engine on the process executor.
     pub fn live() -> ExecApplier {
-        ExecApplier { slot: wallpaper_exec::live_slot() }
+        ExecApplier {
+            slot: wallpaper_exec::live_slot(),
+        }
     }
 }
 
@@ -360,7 +366,8 @@ impl SteamTasks {
                 } else {
                     let cancelled = || t.is_cancelled();
                     let mut progress = |stage: ss::ImportStage| {
-                        let _ = tx2.send(SteamEvent::MovieImportStage(ss::import_stage_text(stage)));
+                        let _ =
+                            tx2.send(SteamEvent::MovieImportStage(ss::import_stage_text(stage)));
                     };
                     splash.import_movie(&src, &cancelled, &mut progress)
                 }
@@ -375,7 +382,10 @@ impl SteamTasks {
             };
             // A cancelled addition says so too; into a closed tab the event
             // simply does not arrive.
-            let _ = tx.send(SteamEvent::MovieImportDone { ok: outcome.ok, message: outcome.message });
+            let _ = tx.send(SteamEvent::MovieImportDone {
+                ok: outcome.ok,
+                message: outcome.message,
+            });
         });
         true
     }
@@ -459,10 +469,9 @@ impl SteamTasks {
             // The public inventory: both backgrounds (if the owned ones did not work
             // out) and splash markers — from ONE download.
             let sid = req.sid.clone();
-            let pages = blocking_cancellable(&token, move |cancel| {
-                fetch_inventory_pages(&sid, cancel)
-            })
-            .await;
+            let pages =
+                blocking_cancellable(&token, move |cancel| fetch_inventory_pages(&sid, cancel))
+                    .await;
             let Some(pages) = pages else { return };
 
             let data = match pages {
@@ -674,11 +683,17 @@ impl SteamTasks {
                 .await;
                 match out {
                     Some(Ok(path)) => {
-                        rexon_core::log_info!("steam", "startup movie: Points Shop clip downloaded to {path}");
+                        rexon_core::log_info!(
+                            "steam",
+                            "startup movie: Points Shop clip downloaded to {path}"
+                        );
                         any = true;
                     }
                     Some(Err(e)) if !e.is_empty() => {
-                        rexon_core::log_warn!("steam", "startup movie: Points Shop clip {url} not downloaded: {e}");
+                        rexon_core::log_warn!(
+                            "steam",
+                            "startup movie: Points Shop clip {url} not downloaded: {e}"
+                        );
                     }
                     _ => {}
                 }
@@ -745,7 +760,7 @@ impl SteamTasks {
                 let _ = tx.send(SteamEvent::ApplyDone { ok, message });
             }
         });
-    true
+        true
     }
 
     // ── Closing ────────────────────────────────────────────────────────
@@ -866,7 +881,9 @@ where
             }
         });
     }
-    let out = tokio::task::spawn_blocking(move || f(net_cancel)).await.ok();
+    let out = tokio::task::spawn_blocking(move || f(net_cancel))
+        .await
+        .ok();
     drop(done_tx);
     if token.is_cancelled() {
         None
@@ -969,7 +986,10 @@ pub(crate) fn download_cached(
     timeout: u64,
     cancel: net::CancelToken,
 ) -> Result<String, String> {
-    if std::fs::metadata(dest).map(|m| m.len() > 0).unwrap_or(false) {
+    if std::fs::metadata(dest)
+        .map(|m| m.len() > 0)
+        .unwrap_or(false)
+    {
         return Ok(dest.to_string());
     }
     if let Some(dir) = dest.rsplit_once('/').map(|(d, _)| d) {
@@ -1130,7 +1150,10 @@ fn which(name: &str) -> Option<String> {
     let path = std::env::var("PATH").ok()?;
     for dir in path.split(':').filter(|d| !d.is_empty()) {
         let candidate = format!("{dir}/{name}");
-        if std::fs::metadata(&candidate).map(|m| m.is_file()).unwrap_or(false) {
+        if std::fs::metadata(&candidate)
+            .map(|m| m.is_file())
+            .unwrap_or(false)
+        {
             return Some(candidate);
         }
     }
@@ -1265,10 +1288,8 @@ mod tests {
     }
 
     fn tmpdir(tag: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!(
-            "rexon-steam-workers-{tag}-{}",
-            std::process::id()
-        ));
+        let d =
+            std::env::temp_dir().join(format!("rexon-steam-workers-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -1319,7 +1340,10 @@ mod tests {
     fn wallpaper_slot_is_shared_by_the_process() {
         let a = wallpaper_exec::live_slot();
         let b = ExecApplier::live();
-        assert!(Arc::ptr_eq(&a, &b.slot), "страница обязана получить общий слот");
+        assert!(
+            Arc::ptr_eq(&a, &b.slot),
+            "страница обязана получить общий слот"
+        );
         assert!(Arc::ptr_eq(&a, &ExecApplier::live().slot));
     }
 
@@ -1367,26 +1391,30 @@ mod tests {
         let saw_cancel = Arc::new(AtomicBool::new(false));
         let seen = saw_cancel.clone();
         let node2 = node.clone();
-        let out = tasks.rt.as_ref().expect("рантайм жив").block_on(async move {
-            let handle = tokio::spawn(async move {
-                blocking_cancellable(&node2, move |cancel| {
-                    // Wait until the watcher triggers the network token: that is exactly what
-                    // aborts an already sent ureq request.
-                    for _ in 0..500 {
-                        if cancel.is_cancelled() {
-                            seen.store(true, Ordering::SeqCst);
-                            break;
+        let out = tasks
+            .rt
+            .as_ref()
+            .expect("рантайм жив")
+            .block_on(async move {
+                let handle = tokio::spawn(async move {
+                    blocking_cancellable(&node2, move |cancel| {
+                        // Wait until the watcher triggers the network token: that is exactly what
+                        // aborts an already sent ureq request.
+                        for _ in 0..500 {
+                            if cancel.is_cancelled() {
+                                seen.store(true, Ordering::SeqCst);
+                                break;
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(2));
                         }
-                        std::thread::sleep(std::time::Duration::from_millis(2));
-                    }
-                    42u32
-                })
-                .await
+                        42u32
+                    })
+                    .await
+                });
+                tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+                node.cancel();
+                handle.await.expect("задача не падает")
             });
-            tokio::time::sleep(std::time::Duration::from_millis(30)).await;
-            node.cancel();
-            handle.await.expect("задача не падает")
-        });
         assert!(
             saw_cancel.load(Ordering::SeqCst),
             "работа обязана УВИДЕТЬ отмену, а не досчитать до конца"
@@ -1456,7 +1484,12 @@ mod tests {
         let dir = tmpdir("dl");
         let dest = format!("{}/a.jpg", dir.to_string_lossy());
         std::fs::write(&dest, b"x").unwrap();
-        let out = download_cached("https://invalid.invalid/a.jpg", &dest, 1, net::CancelToken::new());
+        let out = download_cached(
+            "https://invalid.invalid/a.jpg",
+            &dest,
+            1,
+            net::CancelToken::new(),
+        );
         assert_eq!(out.as_deref(), Ok(dest.as_str()));
         let _ = std::fs::remove_dir_all(&dir);
     }

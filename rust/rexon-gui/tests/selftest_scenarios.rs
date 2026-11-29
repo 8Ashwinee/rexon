@@ -24,7 +24,10 @@ fn private_home(tag: &str) -> PathBuf {
         .as_nanos();
     let dir = PathBuf::from(std::env::var("HOME").expect("HOME"))
         .join(".cache")
-        .join(format!("rexon-selftest-{tag}-{}-{nanos}", std::process::id()));
+        .join(format!(
+            "rexon-selftest-{tag}-{}-{nanos}",
+            std::process::id()
+        ));
     std::fs::create_dir_all(dir.join("run")).unwrap();
     dir
 }
@@ -62,12 +65,17 @@ fn run_scenario(arg: &str) {
     // crash report window.
     unsafe {
         command.pre_exec(|| {
-            let zero = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+            let zero = libc::rlimit {
+                rlim_cur: 0,
+                rlim_max: 0,
+            };
             libc::setrlimit(libc::RLIMIT_CORE, &zero);
             Ok(())
         });
     }
-    let out = command.output().expect("бинарь rexon-gui-selftest запускается");
+    let out = command
+        .output()
+        .expect("бинарь rexon-gui-selftest запускается");
     let _ = std::fs::remove_dir_all(&home);
     let stdout = String::from_utf8_lossy(&out.stdout);
     let stderr = String::from_utf8_lossy(&out.stderr);

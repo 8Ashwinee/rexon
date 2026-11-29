@@ -207,7 +207,10 @@ pub fn qt_minor_built(data: &[u8]) -> Option<u32> {
         while end < data.len() && data[end].is_ascii_digit() {
             end += 1;
         }
-        if let Ok(n) = std::str::from_utf8(&data[start..end]).unwrap_or("").parse::<u32>() {
+        if let Ok(n) = std::str::from_utf8(&data[start..end])
+            .unwrap_or("")
+            .parse::<u32>()
+        {
             best = Some(best.map_or(n, |b| b.max(n)));
         }
         from = start;
@@ -252,7 +255,12 @@ pub fn ldd_problems(output: &str, siblings: &[String]) -> Vec<String> {
         } else if line.contains(": version `") && line.contains("' not found") {
             // "<module>: <library>: version `Qt_6.12' not found (required
             // by …)" — the "required by" tail repeats the module, it is not needed.
-            problems.push(line.split(" (required by").next().unwrap_or(line).to_string());
+            problems.push(
+                line.split(" (required by")
+                    .next()
+                    .unwrap_or(line)
+                    .to_string(),
+            );
         } else if let Some((_, rest)) = line.split_once("error while loading shared libraries: ") {
             // The library file exists, but the loader does not take it (truncated, wrong
             // ELF class): "<program>: error while loading shared
@@ -265,7 +273,10 @@ pub fn ldd_problems(output: &str, siblings: &[String]) -> Vec<String> {
         for line in output.lines() {
             if let Some(rest) = line.trim().strip_prefix("undefined symbol: ") {
                 // "undefined symbol: _ZTI…, version Qt_6\t(…)" — without a comma.
-                let symbol = rest.split(|c: char| c.is_whitespace() || c == ',').next().unwrap_or(rest);
+                let symbol = rest
+                    .split(|c: char| c.is_whitespace() || c == ',')
+                    .next()
+                    .unwrap_or(rest);
                 problems.push(format!("undefined symbol: {symbol}"));
             }
         }
@@ -276,7 +287,9 @@ pub fn ldd_problems(output: &str, siblings: &[String]) -> Vec<String> {
 /// The package contains built code (and therefore needs rebuilding), not just
 /// pictures and sounds.
 pub fn is_compiled_package(files: &[String]) -> bool {
-    files.iter().any(|p| p.ends_with(".so") || p.contains(".so."))
+    files
+        .iter()
+        .any(|p| p.ends_with(".so") || p.contains(".so."))
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -412,7 +425,10 @@ impl Report {
     pub fn journal_in_set(&self) -> Vec<&crate::plugin_journal::Finding> {
         self.journal
             .iter()
-            .filter(|f| f.package().is_some_and(|p| self.packages.iter().any(|v| v.package == p)))
+            .filter(|f| {
+                f.package()
+                    .is_some_and(|p| self.packages.iter().any(|v| v.package == p))
+            })
             .collect()
     }
 
@@ -420,7 +436,10 @@ impl Report {
     pub fn journal_outside(&self) -> Vec<&crate::plugin_journal::Finding> {
         self.journal
             .iter()
-            .filter(|f| !f.package().is_some_and(|p| self.packages.iter().any(|v| v.package == p)))
+            .filter(|f| {
+                !f.package()
+                    .is_some_and(|p| self.packages.iter().any(|v| v.package == p))
+            })
             .collect()
     }
 }
@@ -436,13 +455,20 @@ pub fn apply_journal(report: &mut Report, findings: Vec<crate::plugin_journal::F
     use crate::plugin_journal::Cause;
     for f in &findings {
         let Some(pkg) = f.package() else { continue };
-        let Some(v) = report.packages.iter_mut().find(|v| v.package == pkg) else { continue };
+        let Some(v) = report.packages.iter_mut().find(|v| v.package == pkg) else {
+            continue;
+        };
         if f.failure.cause == Cause::NotFound {
             continue;
         }
         v.stale = true;
-        v.problems.push(format!("{}: {}", f.failure.id, f.failure.cause.technical()));
-        if let Cause::KwinVersion { built_for: Some(b), expected: Some(e) } = &f.failure.cause {
+        v.problems
+            .push(format!("{}: {}", f.failure.id, f.failure.cause.technical()));
+        if let Cause::KwinVersion {
+            built_for: Some(b),
+            expected: Some(e),
+        } = &f.failure.cause
+        {
             if matches!(v.marker, Marker::KwinEffect | Marker::None) {
                 v.marker = Marker::KwinEffect;
                 v.built_for = Some(b.clone());
@@ -450,7 +476,12 @@ pub fn apply_journal(report: &mut Report, findings: Vec<crate::plugin_journal::F
             }
         }
     }
-    report.stale = report.packages.iter().filter(|p| p.stale).map(|p| p.package.clone()).collect();
+    report.stale = report
+        .packages
+        .iter()
+        .filter(|p| p.stale)
+        .map(|p| p.package.clone())
+        .collect();
     report.needs_rebuild = !report.stale.is_empty();
     report.journal = findings;
 }
@@ -470,7 +501,15 @@ pub fn check_with(
     file_list: &dyn Fn(&str) -> Option<String>,
     read_file: &dyn Fn(&str) -> Option<Vec<u8>>,
 ) -> Report {
-    check_modules_with(forks, kwin_version, plasma_version, None, file_list, read_file, &|_| None)
+    check_modules_with(
+        forks,
+        kwin_version,
+        plasma_version,
+        None,
+        file_list,
+        read_file,
+        &|_| None,
+    )
 }
 
 /// [`check_with`] together with the Qt module check (plasmoids, QML modules).
@@ -493,7 +532,14 @@ pub fn check_modules_with(
     // Files of all the set's packages: siblings are recognized by them ([`ldd_problems`]).
     let all_files: Vec<(String, Vec<String>)> = forks
         .iter()
-        .map(|pkg| (pkg.clone(), file_list(pkg).map(|out| package_files(&out)).unwrap_or_default()))
+        .map(|pkg| {
+            (
+                pkg.clone(),
+                file_list(pkg)
+                    .map(|out| package_files(&out))
+                    .unwrap_or_default(),
+            )
+        })
         .collect();
     let siblings: Vec<String> = all_files
         .iter()
@@ -532,17 +578,24 @@ pub fn check_modules_with(
         for path in qt_module_paths(files) {
             let name = path.rsplit('/').next().unwrap_or(&path).to_string();
             if let Some(out) = ldd(&path) {
-                for p in ldd_problems(&out, &siblings).into_iter().take(MODULE_PROBLEMS_SHOWN) {
+                for p in ldd_problems(&out, &siblings)
+                    .into_iter()
+                    .take(MODULE_PROBLEMS_SHOWN)
+                {
                     problems.push(format!("{name}: {p}"));
                 }
             }
-            let Some(data) = read_file(&path) else { continue };
+            let Some(data) = read_file(&path) else {
+                continue;
+            };
             if !uses_qt_private_api(&data) {
                 continue;
             }
             if let (Some(built), Some(inst)) = (qt_minor_built(&data), qt_installed) {
                 if built != inst {
-                    problems.push(format!("{name}: Qt 6.{built} {QT_PRIVATE_PROBLEM}, installed Qt 6.{inst}"));
+                    problems.push(format!(
+                        "{name}: Qt 6.{built} {QT_PRIVATE_PROBLEM}, installed Qt 6.{inst}"
+                    ));
                     qt_built = Some(built);
                 }
             }
@@ -676,7 +729,8 @@ pub fn advise_with_upstream(
 /// Advice about third-party modules from the journal: [`Advice::BrokenPlugins`] or
 /// [`Advice::Nothing`].
 fn broken_plugins(report: &Report) -> Advice {
-    let outside: Vec<crate::plugin_journal::Finding> = report.journal_outside().into_iter().cloned().collect();
+    let outside: Vec<crate::plugin_journal::Finding> =
+        report.journal_outside().into_iter().cloned().collect();
     if outside.is_empty() {
         return Advice::Nothing;
     }
@@ -688,21 +742,30 @@ fn broken_plugins(report: &Report) -> Advice {
 /// What exactly is broken — lines for the window and the notification: first the set's
 /// modules (from the journal), then third-party ones. Empty — the journal named nothing.
 pub fn journal_lines(report: &Report) -> Vec<String> {
-    let mut all: Vec<crate::plugin_journal::Finding> = report.journal_in_set().into_iter().cloned().collect();
+    let mut all: Vec<crate::plugin_journal::Finding> =
+        report.journal_in_set().into_iter().cloned().collect();
     all.extend(report.journal_outside().into_iter().cloned());
     crate::plugin_journal::finding_lines(&all)
 }
 
 /// Window text about third-party modules (simple HTML; lines are escaped).
 pub fn plugins_text(report: &Report, can_rebuild: bool) -> String {
-    let outside: Vec<crate::plugin_journal::Finding> = report.journal_outside().into_iter().cloned().collect();
+    let outside: Vec<crate::plugin_journal::Finding> =
+        report.journal_outside().into_iter().cloned().collect();
     let lines: Vec<String> = crate::plugin_journal::finding_lines(&outside)
         .iter()
         .map(|l| format!("• {}", crate::ui_base::escape_dialog_text(l)))
         .collect();
-    let mut text = format!("{}<br><br>{}", crate::plugin_journal::plugins_intro(), lines.join("<br>"));
+    let mut text = format!(
+        "{}<br><br>{}",
+        crate::plugin_journal::plugins_intro(),
+        lines.join("<br>")
+    );
     if can_rebuild {
-        text.push_str(&format!("<br><br>{}", crate::plugin_journal::plugins_rebuild_note()));
+        text.push_str(&format!(
+            "<br><br>{}",
+            crate::plugin_journal::plugins_rebuild_note()
+        ));
     }
     text
 }
@@ -735,7 +798,11 @@ pub fn upstream_git_url(project_url: &str) -> Option<String> {
     if !url.starts_with("https://") || url.contains(char::is_whitespace) {
         return None;
     }
-    Some(if url.ends_with(".git") { url.to_string() } else { format!("{url}.git") })
+    Some(if url.ends_with(".git") {
+        url.to_string()
+    } else {
+        format!("{url}.git")
+    })
 }
 
 /// Default branch from the answer of `git ls-remote --symref <url> HEAD`
@@ -751,14 +818,19 @@ pub fn default_branch(ls_remote: &str) -> Option<String> {
 /// Address of a branch's raw file. We know two kinds of hosting: GitHub and GitLab (its
 /// engine also runs gitgud.io, where AeroShell lives). Others — `None`.
 pub fn raw_file_url(project_url: &str, branch: &str, file: &str) -> Option<String> {
-    let url = project_url.trim().trim_end_matches('/').trim_end_matches(".git");
+    let url = project_url
+        .trim()
+        .trim_end_matches('/')
+        .trim_end_matches(".git");
     let rest = url.strip_prefix("https://")?;
     let (host, path) = rest.split_once('/')?;
     if path.is_empty() || branch.is_empty() {
         return None;
     }
     if host == "github.com" {
-        return Some(format!("https://raw.githubusercontent.com/{path}/{branch}/{file}"));
+        return Some(format!(
+            "https://raw.githubusercontent.com/{path}/{branch}/{file}"
+        ));
     }
     if host.contains("gitlab") || host == "gitgud.io" || host == "invent.kde.org" {
         return Some(format!("{url}/-/raw/{branch}/{file}"));
@@ -876,7 +948,12 @@ pub fn pending_plasma(updates: &[PendingUpdate]) -> Option<(String, String)> {
     updates
         .iter()
         .filter(|u| PLASMA_STACK_PACKAGES.contains(&u.package.as_str()))
-        .map(|u| (upstream_version(&u.installed), upstream_version(&u.available)))
+        .map(|u| {
+            (
+                upstream_version(&u.installed),
+                upstream_version(&u.available),
+            )
+        })
         .filter(|(from, to)| !ver_tuple(to).is_empty() && ver_tuple(to) > ver_tuple(from))
         .max_by(|a, b| ver_tuple(&a.1).cmp(&ver_tuple(&b.1)))
 }
@@ -886,7 +963,11 @@ pub fn pending_plasma(updates: &[PendingUpdate]) -> Option<(String, String)> {
 ///
 /// `updates` — the parsed `checkupdates` output; `fork` — the libplasma fork version
 /// in its default branch (None — could not find out).
-pub fn advise_before_update(report: &Report, updates: &[PendingUpdate], fork: Option<&str>) -> Advice {
+pub fn advise_before_update(
+    report: &Report,
+    updates: &[PendingUpdate],
+    fork: Option<&str>,
+) -> Advice {
     // No built packages of the set — nothing to break (icons and sounds do not
     // depend on the Plasma version).
     if report.rebuild.is_empty() {
@@ -899,10 +980,12 @@ pub fn advise_before_update(report: &Report, updates: &[PendingUpdate], fork: Op
         return Advice::RebuildAfterUpdate { from, to };
     }
     match fork {
-        Some(fork) if upstream_lag(&plasma_series(fork), &plasma_series(&to)) => Advice::HoldUpdate {
-            plasma: to,
-            fork: fork.to_string(),
-        },
+        Some(fork) if upstream_lag(&plasma_series(fork), &plasma_series(&to)) => {
+            Advice::HoldUpdate {
+                plasma: to,
+                fork: fork.to_string(),
+            }
+        }
         // The authors caught up or their version could not be found out: there is no ground to say
         // "do not update", but a rebuild after the update will be needed.
         _ => Advice::RebuildAfterUpdate { from, to },
@@ -948,16 +1031,20 @@ pub fn restore_title() -> String {
 }
 /// Main question text (simple HTML).
 pub fn restore_text() -> String {
-    tr("<b>AeroThemePlasma has been removed, but its replacement for a part of \
-        Plasma is still installed.</b>")
+    tr(
+        "<b>AeroThemePlasma has been removed, but its replacement for a part of \
+        Plasma is still installed.</b>",
+    )
 }
 /// Explanation: what the risk is and what Rexon will do (simple HTML).
 pub fn restore_informative() -> String {
-    tr("Right now everything works, but the next Plasma update can break the \
+    tr(
+        "Right now everything works, but the next Plasma update can break the \
         whole desktop: the panel and the lock screen may stop starting.\
         <br><br>Rexon will remove the leftover and put the standard Plasma part \
         back. You'll be asked for the password once; afterwards you'll need to \
-        log out and log back in.")
+        log out and log back in.",
+    )
 }
 /// The consent button.
 pub fn restore_button() -> String {
@@ -977,8 +1064,10 @@ pub fn restore_done_message() -> String {
 }
 /// The result under the log on success (simple HTML).
 pub fn restore_ok_text() -> String {
-    tr("The leftover has been removed and the standard Plasma part is back.\
-        <br><br><b>Log out and log back in</b> to finish.")
+    tr(
+        "The leftover has been removed and the standard Plasma part is back.\
+        <br><br><b>Log out and log back in</b> to finish.",
+    )
 }
 /// Refusal title when there is nothing to bring back the stock package from — the same as
 /// the window about replacement packages in the window menu: it is the same case.
@@ -1064,9 +1153,19 @@ pub fn rebuild_command(helper: &str, packages: &[String], chroot: bool) -> Optio
             if helper == "paru" {
                 argv.extend(["--nochroot".to_string(), "--nolocalrepo".to_string()]);
             }
-            argv.extend(["--sudo".to_string(), sudo.program, "--sudoflags".to_string(), sudo.flags]);
+            argv.extend([
+                "--sudo".to_string(),
+                sudo.program,
+                "--sudoflags".to_string(),
+                sudo.flags,
+            ]);
         }
-        None => argv.extend(["--sudo".to_string(), "pkexec".to_string(), "--sudoflags".to_string(), String::new()]),
+        None => argv.extend([
+            "--sudo".to_string(),
+            "pkexec".to_string(),
+            "--sudoflags".to_string(),
+            String::new(),
+        ]),
     }
     argv.extend(packages.iter().cloned());
     Some(argv)
@@ -1112,8 +1211,10 @@ pub fn rebuild_done_message() -> String {
 }
 /// The result for the person when the build succeeded.
 pub fn rebuild_success_message() -> String {
-    tr("The appearance was rebuilt for the current system version.\nLog out and back in \
-        for everything to take effect.")
+    tr(
+        "The appearance was rebuilt for the current system version.\nLog out and back in \
+        for everything to take effect.",
+    )
 }
 
 /// The rebuild start message.
@@ -1395,7 +1496,10 @@ pub fn report_details(report: &Report) -> String {
         }
     }
     for f in &report.journal {
-        text.push_str(&format!("\n{}", crate::plugin_journal::finding_technical(f)));
+        text.push_str(&format!(
+            "\n{}",
+            crate::plugin_journal::finding_technical(f)
+        ));
     }
     text
 }
@@ -1454,7 +1558,11 @@ pub fn notify_fingerprint(report: &Report, advice: &Advice) -> String {
     // The journal — only when it named something: old fingerprints stay
     // the same, and we do not talk about the same state a second time.
     if !report.journal.is_empty() {
-        let mut ids: Vec<&str> = report.journal.iter().map(|f| f.failure.id.as_str()).collect();
+        let mut ids: Vec<&str> = report
+            .journal
+            .iter()
+            .map(|f| f.failure.id.as_str())
+            .collect();
         ids.sort_unstable();
         fp.push_str(&format!(" journal={}", ids.join(",")));
     }
@@ -1475,14 +1583,18 @@ pub fn notice_for(advice: &Advice) -> Option<Notice> {
         Advice::Nothing => return None,
         Advice::Rebuild { .. } => (
             crate::de_progress::aeroshell_title(),
-            tr("After the system update, AeroThemePlasma no longer fits the new Plasma: \
-                the taskbar, the Start menu and effects may be missing. Rexon can rebuild it."),
+            tr(
+                "After the system update, AeroThemePlasma no longer fits the new Plasma: \
+                the taskbar, the Start menu and effects may be missing. Rexon can rebuild it.",
+            ),
         ),
         Advice::RestoreStock { .. } => (
             restore_title(),
-            tr("AeroThemePlasma is gone, but its replacement for a part of Plasma is still \
+            tr(
+                "AeroThemePlasma is gone, but its replacement for a part of Plasma is still \
                 installed. The next Plasma update can break the whole desktop — Rexon can \
-                put the standard part back."),
+                put the standard part back.",
+            ),
         ),
         Advice::RestoreBlocked { message } => (restore_blocked_title(), message.clone()),
         Advice::WaitForUpstream { plasma, fork } => (wait_title(), wait_text(plasma, fork)),
@@ -1520,8 +1632,16 @@ pub fn notice_for_report(advice: &Advice, report: &Report) -> Option<Notice> {
         _ => Vec::new(),
     };
     if !lines.is_empty() {
-        let list = lines.iter().map(|l| format!("• {l}")).collect::<Vec<_>>().join("\n");
-        notice.body = if notice.body.is_empty() { list } else { format!("{}\n\n{list}", notice.body) };
+        let list = lines
+            .iter()
+            .map(|l| format!("• {l}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        notice.body = if notice.body.is_empty() {
+            list
+        } else {
+            format!("{}\n\n{list}", notice.body)
+        };
     }
     Some(notice)
 }
@@ -1645,7 +1765,10 @@ mod tests {
             &|_p| Some(effect_blob("6.7.4")),
         );
         assert!(report.needs_rebuild);
-        assert_eq!(report.stale, vec!["aeroshell-kwin-components-git".to_string()]);
+        assert_eq!(
+            report.stale,
+            vec!["aeroshell-kwin-components-git".to_string()]
+        );
         // The WHOLE built set is rebuilt, not only the package that broke.
         assert_eq!(report.rebuild, forks);
         assert_eq!(report.packages[0].marker, Marker::KwinEffect);
@@ -1669,9 +1792,13 @@ mod tests {
             .iter()
             .map(|s| s.to_string())
             .collect();
-        let report = check_with(&forks, Some("6.7.4-3.1"), Some("6.7.4-1.1"), &fixture, &|_p| {
-            Some(effect_blob("6.7.4"))
-        });
+        let report = check_with(
+            &forks,
+            Some("6.7.4-3.1"),
+            Some("6.7.4-1.1"),
+            &fixture,
+            &|_p| Some(effect_blob("6.7.4")),
+        );
         assert!(!report.needs_rebuild);
         assert!(report.stale.is_empty());
     }
@@ -1721,7 +1848,9 @@ mod tests {
             "aerothemeplasma-desktop-x11-git",
         ])));
         // No libplasma fork — nothing to roll back.
-        assert!(!lonely_libplasma_fork(&names(&["aerothemeplasma-icons-git"])));
+        assert!(!lonely_libplasma_fork(&names(&[
+            "aerothemeplasma-icons-git"
+        ])));
         assert!(!lonely_libplasma_fork(&[]));
     }
 
@@ -1730,18 +1859,24 @@ mod tests {
     #[test]
     fn lonely_fork_advises_restore_even_when_versions_match() {
         let forks = names(&["aeroshell-libplasma-git", "aerothemeplasma-icons-git"]);
-        let report = check_with(&forks, Some("6.7.4"), Some("6.7.4-1.1"), &fixture, &|_p| None);
+        let report = check_with(&forks, Some("6.7.4"), Some("6.7.4-1.1"), &fixture, &|_p| {
+            None
+        });
         assert!(!report.needs_rebuild);
         assert!(report.lonely_fork);
         // Icons stay: they replace nothing.
         assert_eq!(report.restore, names(&["aeroshell-libplasma-git"]));
         assert_eq!(
             advise(&report, None),
-            Advice::RestoreStock { forks: names(&["aeroshell-libplasma-git"]) }
+            Advice::RestoreStock {
+                forks: names(&["aeroshell-libplasma-git"])
+            }
         );
         assert_eq!(
             advise(&report, Some((true, "cmd".into()))),
-            Advice::RestoreStock { forks: names(&["aeroshell-libplasma-git"]) }
+            Advice::RestoreStock {
+                forks: names(&["aeroshell-libplasma-git"])
+            }
         );
     }
 
@@ -1763,7 +1898,9 @@ mod tests {
         let report = check_with(&forks, None, None, &fixture, &|_p| None);
         assert_eq!(
             advise(&report, Some((false, "no stock".into()))),
-            Advice::RestoreBlocked { message: "no stock".into() }
+            Advice::RestoreBlocked {
+                message: "no stock".into()
+            }
         );
     }
 
@@ -1775,7 +1912,9 @@ mod tests {
         assert!(report.restore.is_empty());
         assert_eq!(
             advise(&report, None),
-            Advice::Rebuild { packages: names(&["aeroshell-libplasma-git"]) }
+            Advice::Rebuild {
+                packages: names(&["aeroshell-libplasma-git"])
+            }
         );
         let fresh = check_with(&forks, Some("6.7.4"), Some("6.7.4"), &fixture, &|_p| None);
         assert_eq!(advise(&fresh, None), Advice::Nothing);
@@ -1787,7 +1926,10 @@ mod tests {
             upstream_git_url("https://gitgud.io/aeroshell/libplasma").as_deref(),
             Some("https://gitgud.io/aeroshell/libplasma.git")
         );
-        assert_eq!(upstream_git_url("https://x.org/a.git/").as_deref(), Some("https://x.org/a.git"));
+        assert_eq!(
+            upstream_git_url("https://x.org/a.git/").as_deref(),
+            Some("https://x.org/a.git")
+        );
         assert_eq!(upstream_git_url("git://x.org/a"), None);
         assert_eq!(
             default_branch("ref: refs/heads/Plasma/6.7\tHEAD\n6ed0921cf\tHEAD\n").as_deref(),
@@ -1795,16 +1937,29 @@ mod tests {
         );
         assert_eq!(default_branch("6ed0921cf\tHEAD\n"), None);
         assert_eq!(
-            raw_file_url("https://gitgud.io/aeroshell/libplasma", "Plasma/6.7", "CMakeLists.txt").as_deref(),
+            raw_file_url(
+                "https://gitgud.io/aeroshell/libplasma",
+                "Plasma/6.7",
+                "CMakeLists.txt"
+            )
+            .as_deref(),
             Some("https://gitgud.io/aeroshell/libplasma/-/raw/Plasma/6.7/CMakeLists.txt")
         );
         assert_eq!(
-            raw_file_url("https://github.com/aeroshell-desktop/aerothemeplasma/", "main", "f").as_deref(),
+            raw_file_url(
+                "https://github.com/aeroshell-desktop/aerothemeplasma/",
+                "main",
+                "f"
+            )
+            .as_deref(),
             Some("https://raw.githubusercontent.com/aeroshell-desktop/aerothemeplasma/main/f")
         );
         assert_eq!(raw_file_url("https://example.org/a/b", "main", "f"), None);
         assert_eq!(
-            cmake_project_version("cmake_minimum_required(VERSION 3.16)\nset(PROJECT_VERSION \"6.7.91\")\nproject(x)").as_deref(),
+            cmake_project_version(
+                "cmake_minimum_required(VERSION 3.16)\nset(PROJECT_VERSION \"6.7.91\")\nproject(x)"
+            )
+            .as_deref(),
             Some("6.7.91")
         );
         assert_eq!(cmake_project_version("project(x VERSION 1.0)"), None);
@@ -1813,7 +1968,10 @@ mod tests {
             Some("6.8.0")
         );
         assert!(upstream_lag("6.7.5", "6.8.0"));
-        assert!(upstream_lag("6.7.91", "6.8.0"), "бета форка — ещё не догнал");
+        assert!(
+            upstream_lag("6.7.91", "6.8.0"),
+            "бета форка — ещё не догнал"
+        );
         assert!(upstream_lag("6.7.5", "6.7.6"));
         assert!(!upstream_lag("6.8.0", "6.8.0"));
         assert!(!upstream_lag("6.8.1", "6.8.0"));
@@ -1826,7 +1984,10 @@ mod tests {
         let report = check_with(&forks, Some("6.8.0"), Some("6.8.0"), &fixture, &|_p| None);
         assert_eq!(
             advise_with_upstream(&report, None, Some(("6.8.0".into(), "6.7.5".into()))),
-            Advice::WaitForUpstream { plasma: "6.8.0".into(), fork: "6.7.5".into() }
+            Advice::WaitForUpstream {
+                plasma: "6.8.0".into(),
+                fork: "6.7.5".into()
+            }
         );
         assert!(matches!(
             advise_with_upstream(&report, None, Some(("6.8.0".into(), "6.8.0".into()))),
@@ -1844,7 +2005,10 @@ mod tests {
     fn wait_text_names_versions_plainly() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let big = wait_text("6.8.0", "6.7.5");
-        assert!(big.contains("Plasma 6.8 (their version is still 6.7.5)"), "{big}");
+        assert!(
+            big.contains("Plasma 6.8 (their version is still 6.7.5)"),
+            "{big}"
+        );
         let point = wait_text("6.7.6", "6.7.5");
         assert!(point.contains("Plasma 6.7.6 (their version"), "{point}");
     }
@@ -1873,14 +2037,18 @@ mod tests {
             ldd_problems(out, &[]),
             vec![
                 "libprocesscore.so.10: not found".to_string(),
-                "/usr/lib/x/a.so: /usr/lib/libQt6Core.so.6: version `Qt_6.12' not found".to_string(),
+                "/usr/lib/x/a.so: /usr/lib/libQt6Core.so.6: version `Qt_6.12' not found"
+                    .to_string(),
                 "undefined symbol: _ZN6Plasma6Applet3fooEv".to_string(),
             ]
         );
         assert!(ldd_problems("\tlibc.so.6 => /usr/lib/libc.so.6 (0x7f)\n", &[]).is_empty());
         // With a symbol version (live `ldd -r /usr/bin/sddm`, SteamOS VM, 25.10.2026).
         assert_eq!(
-            ldd_problems("undefined symbol: _ZTI20QDBusAbstractAdaptor, version Qt_6\t(/usr/bin/sddm)\n", &[]),
+            ldd_problems(
+                "undefined symbol: _ZTI20QDBusAbstractAdaptor, version Qt_6\t(/usr/bin/sddm)\n",
+                &[]
+            ),
             vec!["undefined symbol: _ZTI20QDBusAbstractAdaptor".to_string()]
         );
         // The library file exists but is empty (live `ldd -r`, SteamOS VM, 25.10.2026).
@@ -1899,7 +2067,8 @@ mod tests {
     fn ldd_problems_ignores_sibling_from_the_set() {
         let out = "\torg.smod.smod.so => not found\n\
                    undefined symbol: _ZN4SMOD10Decoration16staticMetaObjectE\t(/x/smodglow.so)\n";
-        let siblings = vec!["/usr/lib/qt6/plugins/org.kde.kdecoration3/org.smod.smod.so".to_string()];
+        let siblings =
+            vec!["/usr/lib/qt6/plugins/org.kde.kdecoration3/org.smod.smod.so".to_string()];
         assert!(ldd_problems(out, &siblings).is_empty());
         assert_eq!(ldd_problems(out, &[]).len(), 2);
     }
@@ -1932,36 +2101,58 @@ mod tests {
     fn applets_checked_for_qt_minor_and_missing_libraries() {
         let forks = names(&["aeroshell-libplasma-git", "aerothemeplasma-desktop-git"]);
         let healthy = check_modules_with(
-            &forks, Some("6.7.4"), Some("6.7.4"), Some("6.11.2-3"),
-            &desktop_fixture, &applet_blob, &|_| Some(String::new()),
+            &forks,
+            Some("6.7.4"),
+            Some("6.7.4"),
+            Some("6.11.2-3"),
+            &desktop_fixture,
+            &applet_blob,
+            &|_| Some(String::new()),
         );
         assert!(!healthy.needs_rebuild, "{healthy:?}");
         assert_eq!(healthy.packages[1].marker, Marker::None);
 
         // Qt moved to 6.12: notifications was built for 6.11 with the private API.
         let qt_moved = check_modules_with(
-            &forks, Some("6.7.4"), Some("6.7.4"), Some("6.12.0-1"),
-            &desktop_fixture, &applet_blob, &|_| Some(String::new()),
+            &forks,
+            Some("6.7.4"),
+            Some("6.7.4"),
+            Some("6.12.0-1"),
+            &desktop_fixture,
+            &applet_blob,
+            &|_| Some(String::new()),
         );
         assert_eq!(qt_moved.stale, names(&["aerothemeplasma-desktop-git"]));
         let p = &qt_moved.packages[1];
         assert_eq!(p.marker, Marker::QtVersion);
-        assert_eq!((p.built_for.as_deref(), p.installed.as_deref()), (Some("6.11"), Some("6.12")));
+        assert_eq!(
+            (p.built_for.as_deref(), p.installed.as_deref()),
+            (Some("6.11"), Some("6.12"))
+        );
         assert_eq!(
             p.problems,
-            vec!["io.gitgud.wackyideas.notifications.so: Qt 6.11 private API, installed Qt 6.12".to_string()]
+            vec![
+                "io.gitgud.wackyideas.notifications.so: Qt 6.11 private API, installed Qt 6.12"
+                    .to_string()
+            ]
         );
         assert!(matches!(advise(&qt_moved, None), Advice::Rebuild { .. }));
 
         // The soname of a library SevenStart links to changed.
         let lib_gone = check_modules_with(
-            &forks, Some("6.7.4"), Some("6.7.4"), Some("6.11.2"),
-            &desktop_fixture, &applet_blob,
-            &|path| Some(if path.contains("SevenStart") {
-                "\tlibprocesscore.so.10 => not found\n".to_string()
-            } else {
-                String::new()
-            }),
+            &forks,
+            Some("6.7.4"),
+            Some("6.7.4"),
+            Some("6.11.2"),
+            &desktop_fixture,
+            &applet_blob,
+            &|path| {
+                Some(if path.contains("SevenStart") {
+                    "\tlibprocesscore.so.10 => not found\n".to_string()
+                } else {
+                    String::new()
+                })
+            },
         );
         assert!(lib_gone.needs_rebuild);
         assert_eq!(
@@ -1969,7 +2160,10 @@ mod tests {
             vec!["io.gitgud.wackyideas.SevenStart.so: libprocesscore.so.10: not found".to_string()]
         );
         let details = report_details(&lib_gone);
-        assert!(details.contains("libprocesscore.so.10: not found"), "{details}");
+        assert!(
+            details.contains("libprocesscore.so.10: not found"),
+            "{details}"
+        );
     }
 
     // ── Warning before an update ─────────────────────────────────────────
@@ -1977,7 +2171,8 @@ mod tests {
     const CHECKUPDATES_68: &str = "\u{1b}[1mkwin\u{1b}[0m 6.7.5-1.1 -> 6.8.0-1\n\
         plasma-workspace 6.7.5-1.1 -> 6.8.0-1\n\
         firefox 140.0-1 -> 141.0-1\n";
-    const CHECKUPDATES_675: &str = "kwin 6.7.4-1.1 -> 6.7.5-1\nplasma-workspace 6.7.4-1.1 -> 6.7.5-1\n";
+    const CHECKUPDATES_675: &str =
+        "kwin 6.7.4-1.1 -> 6.7.5-1\nplasma-workspace 6.7.4-1.1 -> 6.7.5-1\n";
 
     #[test]
     fn checkupdates_output_parsed() {
@@ -1985,13 +2180,26 @@ mod tests {
         assert_eq!(list.len(), 3);
         assert_eq!(
             list[0],
-            PendingUpdate { package: "kwin".into(), installed: "6.7.5-1.1".into(), available: "6.8.0-1".into() }
+            PendingUpdate {
+                package: "kwin".into(),
+                installed: "6.7.5-1.1".into(),
+                available: "6.8.0-1".into()
+            }
         );
         assert!(parse_pending_updates("junk\n\n==> error\n").is_empty());
-        assert_eq!(pending_plasma(&list), Some(("6.7.5".into(), "6.8.0".into())));
+        assert_eq!(
+            pending_plasma(&list),
+            Some(("6.7.5".into(), "6.8.0".into()))
+        );
         // Plasma is not updated — None; a package rebuild without a version change — too.
-        assert_eq!(pending_plasma(&parse_pending_updates("firefox 1-1 -> 2-1\n")), None);
-        assert_eq!(pending_plasma(&parse_pending_updates("kwin 6.7.5-1 -> 6.7.5-2\n")), None);
+        assert_eq!(
+            pending_plasma(&parse_pending_updates("firefox 1-1 -> 2-1\n")),
+            None
+        );
+        assert_eq!(
+            pending_plasma(&parse_pending_updates("kwin 6.7.5-1 -> 6.7.5-2\n")),
+            None
+        );
         // The epoch does not confuse it.
         assert_eq!(
             pending_plasma(&parse_pending_updates("kwin 1:6.7.4-1 -> 1:6.7.5-1\n")),
@@ -2000,7 +2208,11 @@ mod tests {
     }
 
     fn working_set() -> Report {
-        let forks = names(&["aeroshell-kwin-components-git", "aeroshell-libplasma-git", "aerothemeplasma-desktop-git"]);
+        let forks = names(&[
+            "aeroshell-kwin-components-git",
+            "aeroshell-libplasma-git",
+            "aerothemeplasma-desktop-git",
+        ]);
         check_with(&forks, Some("6.7.4"), Some("6.7.4"), &fixture, &|_p| {
             Some(b"\0org.kde.kwin.EffectPluginFactory6.7.4\0".to_vec())
         })
@@ -2013,17 +2225,26 @@ mod tests {
         let updates = parse_pending_updates(CHECKUPDATES_68);
         assert_eq!(
             advise_before_update(&report, &updates, Some("6.7.5")),
-            Advice::HoldUpdate { plasma: "6.8.0".into(), fork: "6.7.5".into() }
+            Advice::HoldUpdate {
+                plasma: "6.8.0".into(),
+                fork: "6.7.5".into()
+            }
         );
         // A beta of the fork branch — not caught up yet.
-        assert!(matches!(advise_before_update(&report, &updates, Some("6.7.91")), Advice::HoldUpdate { .. }));
+        assert!(matches!(
+            advise_before_update(&report, &updates, Some("6.7.91")),
+            Advice::HoldUpdate { .. }
+        ));
     }
 
     #[test]
     fn point_release_warns_softly() {
         let report = working_set();
         let updates = parse_pending_updates(CHECKUPDATES_675);
-        let soft = Advice::RebuildAfterUpdate { from: "6.7.4".into(), to: "6.7.5".into() };
+        let soft = Advice::RebuildAfterUpdate {
+            from: "6.7.4".into(),
+            to: "6.7.5".into(),
+        };
         assert_eq!(advise_before_update(&report, &updates, None), soft);
         assert_eq!(advise_before_update(&report, &updates, Some("6.7.4")), soft);
     }
@@ -2035,13 +2256,19 @@ mod tests {
     fn new_series_caught_up_or_unknown_warns_softly() {
         let report = working_set();
         let updates = parse_pending_updates(CHECKUPDATES_68);
-        let soft = Advice::RebuildAfterUpdate { from: "6.7.5".into(), to: "6.8.0".into() };
+        let soft = Advice::RebuildAfterUpdate {
+            from: "6.7.5".into(),
+            to: "6.8.0".into(),
+        };
         assert_eq!(advise_before_update(&report, &updates, Some("6.8.0")), soft);
         assert_eq!(advise_before_update(&report, &updates, None), soft);
         let later = parse_pending_updates("kwin 6.7.5-1 -> 6.8.1-1\n");
         assert_eq!(
             advise_before_update(&report, &later, Some("6.8.0")),
-            Advice::RebuildAfterUpdate { from: "6.7.5".into(), to: "6.8.1".into() }
+            Advice::RebuildAfterUpdate {
+                from: "6.7.5".into(),
+                to: "6.8.1".into()
+            }
         );
     }
 
@@ -2049,35 +2276,77 @@ mod tests {
     fn quiet_without_set_or_plasma_update() {
         let updates = parse_pending_updates(CHECKUPDATES_68);
         // No set.
-        assert_eq!(advise_before_update(&Report::empty(), &updates, Some("6.7.5")), Advice::Nothing);
+        assert_eq!(
+            advise_before_update(&Report::empty(), &updates, Some("6.7.5")),
+            Advice::Nothing
+        );
         // Only icons — nothing to break.
-        let icons = check_with(&names(&["aerothemeplasma-icons-git"]), Some("6.7.4"), Some("6.7.4"), &fixture, &|_p| None);
-        assert_eq!(advise_before_update(&icons, &updates, Some("6.7.5")), Advice::Nothing);
+        let icons = check_with(
+            &names(&["aerothemeplasma-icons-git"]),
+            Some("6.7.4"),
+            Some("6.7.4"),
+            &fixture,
+            &|_p| None,
+        );
+        assert_eq!(
+            advise_before_update(&icons, &updates, Some("6.7.5")),
+            Advice::Nothing
+        );
         let report = working_set();
         // No Plasma updates.
-        assert_eq!(advise_before_update(&report, &[], Some("6.7.5")), Advice::Nothing);
+        assert_eq!(
+            advise_before_update(&report, &[], Some("6.7.5")),
+            Advice::Nothing
+        );
     }
 
     #[test]
     fn before_update_notices_are_plain_and_once_per_state() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let report = working_set();
-        let hold = Advice::HoldUpdate { plasma: "6.8.0".into(), fork: "6.7.5".into() };
+        let hold = Advice::HoldUpdate {
+            plasma: "6.8.0".into(),
+            fork: "6.7.5".into(),
+        };
         let n = notice_for(&hold).unwrap();
         assert_eq!(n.summary, hold_title());
-        assert!(n.body.starts_with("Plasma 6.8 is out, but AeroThemePlasma supports only Plasma 6.7 so far."), "{}", n.body);
+        assert!(
+            n.body.starts_with(
+                "Plasma 6.8 is out, but AeroThemePlasma supports only Plasma 6.7 so far."
+            ),
+            "{}",
+            n.body
+        );
         assert!(n.body.contains("Start menu and the taskbar"), "{}", n.body);
-        let soft = Advice::RebuildAfterUpdate { from: "6.7.4".into(), to: "6.7.5".into() };
-        assert!(notice_for(&soft).unwrap().body.contains("Plasma 6.7.5 is ready"));
+        let soft = Advice::RebuildAfterUpdate {
+            from: "6.7.4".into(),
+            to: "6.7.5".into(),
+        };
+        assert!(notice_for(&soft)
+            .unwrap()
+            .body
+            .contains("Plasma 6.7.5 is ready"));
         for a in [&hold, &soft] {
             let body = notice_for(a).unwrap().body;
-            for jargon in ["libplasma", "pacman", "checkupdates", "aeroshell-", "IgnorePkg"] {
+            for jargon in [
+                "libplasma",
+                "pacman",
+                "checkupdates",
+                "aeroshell-",
+                "IgnorePkg",
+            ] {
                 assert!(!body.contains(jargon), "жаргон «{jargon}»: {body}");
             }
         }
         // 6.8.0 → 6.8.1 in the repositories — the same "do not update", not a repeat.
         let fp = notify_fingerprint(&report, &hold);
-        let fp2 = notify_fingerprint(&report, &Advice::HoldUpdate { plasma: "6.8.1".into(), fork: "6.7.5".into() });
+        let fp2 = notify_fingerprint(
+            &report,
+            &Advice::HoldUpdate {
+                plasma: "6.8.1".into(),
+                fork: "6.7.5".into(),
+            },
+        );
         assert_eq!(fp, fp2);
         assert!(!should_notify(&hold, &fp2, Some(&fp), false));
         // The authors caught up, and a point release is pending — a new state.
@@ -2092,13 +2361,23 @@ mod tests {
         let fp = notify_fingerprint(&report, &advice);
         assert!(fp.starts_with("restore "), "{fp}");
         assert!(should_notify(&advice, &fp, None, false));
-        assert!(!should_notify(&advice, &fp, Some(&format!("{fp}\n")), false));
+        assert!(!should_notify(
+            &advice,
+            &fp,
+            Some(&format!("{fp}\n")),
+            false
+        ));
         assert!(should_notify(&advice, &fp, Some(&fp), true));
         assert!(!should_notify(&Advice::Nothing, "x", None, true));
         let notice = notice_for(&advice).unwrap();
         assert_eq!(notice.summary, restore_title());
         assert!(notice_for(&Advice::Nothing).is_none());
-        for a in [advice, Advice::Rebuild { packages: forks.clone() }] {
+        for a in [
+            advice,
+            Advice::Rebuild {
+                packages: forks.clone(),
+            },
+        ] {
             let n = notice_for(&a).unwrap();
             for jargon in ["libplasma", "pacman", "pkexec", "aeroshell-"] {
                 assert!(!n.body.contains(jargon), "жаргон «{jargon}»: {}", n.body);
@@ -2108,7 +2387,12 @@ mod tests {
 
     #[test]
     fn restore_texts_are_plain() {
-        for text in [restore_title(), restore_text(), restore_informative(), restore_ok_text()] {
+        for text in [
+            restore_title(),
+            restore_text(),
+            restore_informative(),
+            restore_ok_text(),
+        ] {
             for jargon in ["libplasma", "pacman", "pkexec", "fork", "форк"] {
                 assert!(!text.contains(jargon), "жаргон «{jargon}»: {text}");
             }
@@ -2190,8 +2474,12 @@ mod tests {
             "Error executing command as another user: Request dismissed"
         ));
         assert!(rebuild_auth_denied("==> error: Not authorized"));
-        assert!(rebuild_auth_denied(" -> error installing repo packages: exit status 126"));
-        assert!(!rebuild_auth_denied("==> ERROR: A failure occurred in build()."));
+        assert!(rebuild_auth_denied(
+            " -> error installing repo packages: exit status 126"
+        ));
+        assert!(!rebuild_auth_denied(
+            "==> ERROR: A failure occurred in build()."
+        ));
         assert!(!rebuild_auth_denied(""));
     }
 
@@ -2204,7 +2492,10 @@ mod tests {
         assert!(denied.contains(&format!("“{button}”")), "{denied}");
         let failed = rebuild_failure_message("tail");
         assert!(failed.starts_with(&rebuild_failed_head()), "{failed}");
-        assert!(failed.ends_with("Last lines of the build:\ntail"), "{failed}");
+        assert!(
+            failed.ends_with("Last lines of the build:\ntail"),
+            "{failed}"
+        );
         for text in [
             denied,
             failed,
@@ -2214,7 +2505,15 @@ mod tests {
             rebuild_timeout_message(),
             rebuild_success_message(),
         ] {
-            for jargon in ["pkexec", "helper", "хелпер", "polkit", "/tmp", "--", "chroot"] {
+            for jargon in [
+                "pkexec",
+                "helper",
+                "хелпер",
+                "polkit",
+                "/tmp",
+                "--",
+                "chroot",
+            ] {
                 assert!(!text.contains(jargon), "жаргон «{jargon}»: {text}");
             }
         }
@@ -2229,13 +2528,26 @@ mod tests {
 
     // ── Session journal ────────────────────────────────────────────────
 
-    fn journal_finding(id: &str, pkg: Option<(&str, bool)>, cause: crate::plugin_journal::Cause) -> crate::plugin_journal::Finding {
+    fn journal_finding(
+        id: &str,
+        pkg: Option<(&str, bool)>,
+        cause: crate::plugin_journal::Cause,
+    ) -> crate::plugin_journal::Finding {
         use crate::plugin_journal::*;
         Finding {
-            failure: Failure { kind: PluginKind::Effect, id: id.into(), cause, paths: vec![], time_us: 1 },
+            failure: Failure {
+                kind: PluginKind::Effect,
+                id: id.into(),
+                cause,
+                paths: vec![],
+                time_us: 1,
+            },
             name: id.to_uppercase(),
             origin: match pkg {
-                Some((name, foreign)) => Origin::Package { name: name.into(), foreign },
+                Some((name, foreign)) => Origin::Package {
+                    name: name.into(),
+                    foreign,
+                },
                 None => Origin::UserDir,
             },
             file: None,
@@ -2243,7 +2555,10 @@ mod tests {
     }
 
     fn kwin_cause(b: &str, e: &str) -> crate::plugin_journal::Cause {
-        crate::plugin_journal::Cause::KwinVersion { built_for: Some(b.into()), expected: Some(e.into()) }
+        crate::plugin_journal::Cause::KwinVersion {
+            built_for: Some(b.into()),
+            expected: Some(e.into()),
+        }
     }
 
     /// By the versions in the files everything matches, but the journal says: an effect of the set
@@ -2251,23 +2566,43 @@ mod tests {
     #[test]
     fn journal_overrides_matching_versions() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let forks: Vec<String> = ["aeroshell-kwin-components-git"].iter().map(|s| s.to_string()).collect();
+        let forks: Vec<String> = ["aeroshell-kwin-components-git"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         let mut report = check_with(&forks, Some("6.7.4-1"), Some("6.7.4-1"), &fixture, &|p| {
             p.ends_with("aeroglide.so").then(|| effect_blob("6.7.4"))
         });
         assert!(!report.needs_rebuild);
-        apply_journal(&mut report, vec![journal_finding("aeroglide", Some(("aeroshell-kwin-components-git", true)), kwin_cause("6.7.3", "6.7.4"))]);
+        apply_journal(
+            &mut report,
+            vec![journal_finding(
+                "aeroglide",
+                Some(("aeroshell-kwin-components-git", true)),
+                kwin_cause("6.7.3", "6.7.4"),
+            )],
+        );
         assert!(report.needs_rebuild);
         assert_eq!(report.stale, ["aeroshell-kwin-components-git"]);
         let v = &report.packages[0];
-        assert_eq!((v.built_for.as_deref(), v.installed.as_deref()), (Some("6.7.3"), Some("6.7.4")));
+        assert_eq!(
+            (v.built_for.as_deref(), v.installed.as_deref()),
+            (Some("6.7.3"), Some("6.7.4"))
+        );
         assert!(matches!(advise(&report, None), Advice::Rebuild { .. }));
         let text = confirm_text_for(&report);
         assert!(text.contains("The “AEROGLIDE” effect is off: it was built for KWin 6.7.3, but KWin 6.7.4 is installed."), "{text}");
-        assert!(text.contains("Rebuild the AUR package aeroshell-kwin-components-git."), "{text}");
+        assert!(
+            text.contains("Rebuild the AUR package aeroshell-kwin-components-git."),
+            "{text}"
+        );
         assert!(report_details(&report).contains("journal: Effect aeroglide"));
         let notice = notice_for_report(&advice_rebuild(&report), &report).unwrap();
-        assert!(notice.body.contains("• The “AEROGLIDE” effect is off"), "{}", notice.body);
+        assert!(
+            notice.body.contains("• The “AEROGLIDE” effect is off"),
+            "{}",
+            notice.body
+        );
     }
 
     fn advice_rebuild(report: &Report) -> Advice {
@@ -2278,7 +2613,10 @@ mod tests {
     /// version check is not lost.
     #[test]
     fn empty_journal_keeps_version_check() {
-        let forks: Vec<String> = ["aeroshell-kwin-components-git"].iter().map(|s| s.to_string()).collect();
+        let forks: Vec<String> = ["aeroshell-kwin-components-git"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         let mut report = check_with(&forks, Some("6.7.5-1"), Some("6.7.5-1"), &fixture, &|p| {
             p.ends_with("aeroglide.so").then(|| effect_blob("6.7.4"))
         });
@@ -2295,17 +2633,39 @@ mod tests {
         apply_journal(
             &mut report,
             vec![
-                journal_finding("forceblur", Some(("kwin-effects-forceblur", true)), kwin_cause("6.7.4", "6.7.5")),
-                journal_finding("seventasks", None, crate::plugin_journal::Cause::LoadFailed { detail: String::new() }),
+                journal_finding(
+                    "forceblur",
+                    Some(("kwin-effects-forceblur", true)),
+                    kwin_cause("6.7.4", "6.7.5"),
+                ),
+                journal_finding(
+                    "seventasks",
+                    None,
+                    crate::plugin_journal::Cause::LoadFailed {
+                        detail: String::new(),
+                    },
+                ),
             ],
         );
         assert!(!report.needs_rebuild);
         let advice = advise(&report, None);
-        assert_eq!(advice, Advice::BrokenPlugins { rebuild: vec!["kwin-effects-forceblur".into()] });
+        assert_eq!(
+            advice,
+            Advice::BrokenPlugins {
+                rebuild: vec!["kwin-effects-forceblur".into()]
+            }
+        );
         let text = plugins_text(&report, true);
-        assert!(text.contains("Rebuild the AUR package kwin-effects-forceblur.") && text.contains("from the store"), "{text}");
+        assert!(
+            text.contains("Rebuild the AUR package kwin-effects-forceblur.")
+                && text.contains("from the store"),
+            "{text}"
+        );
         let fp = notify_fingerprint(&report, &advice);
-        assert!(fp.starts_with("plugins ") && fp.ends_with("journal=forceblur,seventasks"), "{fp}");
+        assert!(
+            fp.starts_with("plugins ") && fp.ends_with("journal=forceblur,seventasks"),
+            "{fp}"
+        );
         // At login we do not repeat third-party ones; a new state — we speak.
         assert!(!should_notify(&advice, &fp, Some(&fp), true));
         assert!(should_notify(&advice, &fp, None, true));
@@ -2319,13 +2679,26 @@ mod tests {
     #[test]
     fn set_rebuild_wins_and_lists_third_party_too() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let forks: Vec<String> = ["aeroshell-kwin-components-git"].iter().map(|s| s.to_string()).collect();
-        let mut report = check_with(&forks, Some("6.7.5-1"), Some("6.7.5-1"), &fixture, &|_| None);
+        let forks: Vec<String> = ["aeroshell-kwin-components-git"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let mut report = check_with(&forks, Some("6.7.5-1"), Some("6.7.5-1"), &fixture, &|_| {
+            None
+        });
         apply_journal(
             &mut report,
             vec![
-                journal_finding("aeroglide", Some(("aeroshell-kwin-components-git", true)), kwin_cause("6.7.4", "6.7.5")),
-                journal_finding("other", Some(("kwin", false)), crate::plugin_journal::Cause::LoadFailed { detail: "x".into() }),
+                journal_finding(
+                    "aeroglide",
+                    Some(("aeroshell-kwin-components-git", true)),
+                    kwin_cause("6.7.4", "6.7.5"),
+                ),
+                journal_finding(
+                    "other",
+                    Some(("kwin", false)),
+                    crate::plugin_journal::Cause::LoadFailed { detail: "x".into() },
+                ),
             ],
         );
         assert!(matches!(advise(&report, None), Advice::Rebuild { .. }));
@@ -2357,13 +2730,24 @@ mod tests {
         let qt = "libcorebindingsplugin.so: Qt 6.11 private API, installed Qt 6.12";
         let soft = report(pkg(Marker::PlasmaLibrary, "6.7.5", "6.7.5", &[qt]));
         assert!(soft.at_risk_only());
-        assert_eq!(confirm_title_for(&soft), crate::de_progress::aeroshell_risk_title());
-        assert_eq!(confirm_button_for(&soft), crate::de_progress::aeroshell_rebuild_button());
+        assert_eq!(
+            confirm_title_for(&soft),
+            crate::de_progress::aeroshell_risk_title()
+        );
+        assert_eq!(
+            confirm_button_for(&soft),
+            crate::de_progress::aeroshell_rebuild_button()
+        );
         assert!(confirm_text_for(&soft).contains(&crate::de_progress::aeroshell_risk_text()));
-        let advice = Advice::Rebuild { packages: soft.rebuild.clone() };
+        let advice = Advice::Rebuild {
+            packages: soft.rebuild.clone(),
+        };
         assert!(notify_fingerprint(&soft, &advice).starts_with("rebuild-risk "));
         let fp = notify_fingerprint(&soft, &advice);
-        assert_eq!(notice_for_report(&advice, &soft).unwrap().summary, crate::de_progress::aeroshell_risk_title());
+        assert_eq!(
+            notice_for_report(&advice, &soft).unwrap().summary,
+            crate::de_progress::aeroshell_risk_title()
+        );
         assert!(!should_notify(&advice, &fp, Some(&fp), true));
         assert!(should_notify(&advice, &fp, None, true));
         assert!(report(pkg(Marker::QtVersion, "6.11", "6.12", &[qt])).at_risk_only());
@@ -2371,12 +2755,20 @@ mod tests {
         // The Plasma version diverged — that is already breakage.
         let hard = report(pkg(Marker::PlasmaLibrary, "6.7.4", "6.7.5", &[qt]));
         assert!(!hard.at_risk_only());
-        assert_eq!(confirm_title_for(&hard), crate::de_progress::aeroshell_title());
-        assert_eq!(confirm_button_for(&hard), crate::de_progress::aeroshell_fix_button());
+        assert_eq!(
+            confirm_title_for(&hard),
+            crate::de_progress::aeroshell_title()
+        );
+        assert_eq!(
+            confirm_button_for(&hard),
+            crate::de_progress::aeroshell_fix_button()
+        );
         assert!(notify_fingerprint(&hard, &advice).starts_with("rebuild "));
         // A missing library — likewise.
         let missing = "x.so: libprocesscore.so.10 => not found";
-        assert!(!report(pkg(Marker::PlasmaLibrary, "6.7.5", "6.7.5", &[qt, missing])).at_risk_only());
+        assert!(
+            !report(pkg(Marker::PlasmaLibrary, "6.7.5", "6.7.5", &[qt, missing])).at_risk_only()
+        );
         // No divergence at all — and no risk.
         assert!(!Report::empty().at_risk_only());
     }

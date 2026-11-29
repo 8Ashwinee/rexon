@@ -56,8 +56,10 @@ pub mod qobject {
         /// # Safety
         /// `owner` is a live QObject with a `reload()` invokable.
         #[allow(clippy::missing_safety_doc)]
-        unsafe fn rexon_new_playlist_debounce(owner: *mut QObject, interval_ms: i32)
-            -> *mut QObject;
+        unsafe fn rexon_new_playlist_debounce(
+            owner: *mut QObject,
+            interval_ms: i32,
+        ) -> *mut QObject;
 
         /// # Safety
         /// `timer` is a timer created by `rexon_new_playlist_debounce`.
@@ -161,8 +163,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut PlaylistListQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut PlaylistListQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut PlaylistListQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -186,8 +192,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut PlaylistMutationQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut PlaylistMutationQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut PlaylistMutationQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
 
         #[qsignal]
         #[cxx_name = "statusChanged"]
@@ -211,8 +221,12 @@ pub mod qobject {
         fn app_error_occurred(self: Pin<&mut PlaylistDetailQuery>, error: QString);
         #[qsignal]
         #[cxx_name = "sendRequest"]
-        fn send_request(self: Pin<&mut PlaylistDetailQuery>, token: i64, field: QString,
-                        request: QByteArray);
+        fn send_request(
+            self: Pin<&mut PlaylistDetailQuery>,
+            token: i64,
+            field: QString,
+            request: QByteArray,
+        );
         #[qsignal]
         #[cxx_name = "playlistIdChanged"]
         fn playlist_id_changed(self: Pin<&mut PlaylistDetailQuery>);
@@ -291,22 +305,42 @@ pub mod qobject {
         /// Warning: the 0.3.7 signature: `synchronizedSelection` became FOURTH,
         /// before the contents (the original's `PlaylistMutationQuery::create`).
         #[qinvokable]
-        fn create(self: Pin<&mut PlaylistMutationQuery>, name: QString, mode: i32,
-                  interval_secs: i32, synchronized_selection: bool, item_ids: QVariant);
+        fn create(
+            self: Pin<&mut PlaylistMutationQuery>,
+            name: QString,
+            mode: i32,
+            interval_secs: i32,
+            synchronized_selection: bool,
+            item_ids: QVariant,
+        );
 
         /// Update the playlist as a whole — the 0.3.7 edit form.
         #[qinvokable]
-        fn update(self: Pin<&mut PlaylistMutationQuery>, id: f64, name: QString, mode: i32,
-                  interval_secs: i32, synchronized_selection: bool, item_ids: QVariant,
-                  expected_revision: f64);
+        fn update(
+            self: Pin<&mut PlaylistMutationQuery>,
+            id: f64,
+            name: QString,
+            mode: i32,
+            interval_secs: i32,
+            synchronized_selection: bool,
+            item_ids: QVariant,
+            expected_revision: f64,
+        );
         /// Save a smart playlist (waywallen 0.5.0): `id > 0` — update, otherwise
         /// create. `selection` is the opaque selection of
         /// `WallpaperListQuery.selection`.
         #[qinvokable]
         #[cxx_name = "saveSmart"]
-        fn save_smart(self: Pin<&mut PlaylistMutationQuery>, id: f64, name: QString, mode: i32,
-                      interval_secs: i32, synchronized_selection: bool, selection: &QVariant,
-                      expected_revision: f64);
+        fn save_smart(
+            self: Pin<&mut PlaylistMutationQuery>,
+            id: f64,
+            name: QString,
+            mode: i32,
+            interval_secs: i32,
+            synchronized_selection: bool,
+            selection: &QVariant,
+            expected_revision: f64,
+        );
         #[qinvokable]
         fn remove(self: Pin<&mut PlaylistMutationQuery>, id: f64);
         #[qinvokable]
@@ -317,8 +351,12 @@ pub mod qobject {
         /// between reading and writing.
         #[qinvokable]
         #[cxx_name = "setItems"]
-        fn set_items(self: Pin<&mut PlaylistMutationQuery>, id: f64, item_ids: QVariant,
-                     expected_revision: f64);
+        fn set_items(
+            self: Pin<&mut PlaylistMutationQuery>,
+            id: f64,
+            item_ids: QVariant,
+            expected_revision: f64,
+        );
         #[qinvokable]
         #[cxx_name = "setMode"]
         fn set_mode(self: Pin<&mut PlaylistMutationQuery>, id: f64, mode: i32);
@@ -326,18 +364,24 @@ pub mod qobject {
         #[cxx_name = "setInterval"]
         fn set_interval(self: Pin<&mut PlaylistMutationQuery>, id: f64, interval_secs: i32);
         #[qinvokable]
-        fn activate(self: Pin<&mut PlaylistMutationQuery>, id: f64, targets: QVariant,
-                    auto_attach: bool);
+        fn activate(
+            self: Pin<&mut PlaylistMutationQuery>,
+            id: f64,
+            targets: QVariant,
+            auto_attach: bool,
+        );
         #[qinvokable]
-        fn deactivate(self: Pin<&mut PlaylistMutationQuery>, targets: QVariant,
-                      clear_auto_attach: f64);
+        fn deactivate(
+            self: Pin<&mut PlaylistMutationQuery>,
+            targets: QVariant,
+            clear_auto_attach: f64,
+        );
         #[qinvokable]
         #[cxx_name = "jumpTo"]
         fn jump_to(self: Pin<&mut PlaylistMutationQuery>, id: f64, entry_id: QString);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut PlaylistMutationQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut PlaylistMutationQuery>, token: i64, frame: &QByteArray);
 
         #[qinvokable]
         fn reload(self: Pin<&mut PlaylistDetailQuery>);
@@ -350,8 +394,7 @@ pub mod qobject {
         fn delay_reload(self: Pin<&mut PlaylistDetailQuery>);
         #[qinvokable]
         #[cxx_name = "deliverResponse"]
-        fn deliver_response(self: Pin<&mut PlaylistDetailQuery>, token: i64,
-                            frame: &QByteArray);
+        fn deliver_response(self: Pin<&mut PlaylistDetailQuery>, token: i64, frame: &QByteArray);
     }
 
     // Post-construction: the contents model and the deferred reload timer.
@@ -360,7 +403,9 @@ pub mod qobject {
 
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
-use cxx_qt_lib::{QByteArray, QList, QMap, QMapPair_QString_QVariant, QString, QStringList, QVariant};
+use cxx_qt_lib::{
+    QByteArray, QList, QMap, QMapPair_QString_QVariant, QString, QStringList, QVariant,
+};
 use prost::Message;
 use serde_json::Value;
 
@@ -476,14 +521,12 @@ impl qobject::PlaylistMutationQuery {
 
     /// Send a mutation. `capture_create` — whether to expect the new playlist's
     /// number in the answer.
-    fn send(
-        mut self: Pin<&mut Self>,
-        field: &'static str,
-        payload: Vec<u8>,
-        capture_create: bool,
-    ) {
+    fn send(mut self: Pin<&mut Self>, field: &'static str, payload: Vec<u8>, capture_create: bool) {
         if let Some(token) = self.as_mut().send_frame(field, payload) {
-            self.as_mut().rust_mut().pending.insert(token, capture_create);
+            self.as_mut()
+                .rust_mut()
+                .pending
+                .insert(token, capture_create);
             return;
         }
         // No connection — the frame did not go out, but `done()` must arrive: the
@@ -598,12 +641,7 @@ impl qobject::PlaylistMutationQuery {
 
     /// `expected_revision` is the revision number the contents were read at.
     /// The daemon treats zero as "do not compare".
-    pub fn set_items(
-        self: Pin<&mut Self>,
-        id: f64,
-        item_ids: QVariant,
-        expected_revision: f64,
-    ) {
+    pub fn set_items(self: Pin<&mut Self>, id: f64, item_ids: QVariant, expected_revision: f64) {
         let payload = pb::PlaylistSetItemsRequest {
             id: crate::qvalue::qml_to_i64(id),
             entry_ids: we_manage::list_to_strings(&variant_to_json(&item_ids)),
@@ -734,8 +772,7 @@ impl Default for PlaylistDetailQueryRust {
 
 impl cxx_qt::Initialize for qobject::PlaylistDetailQuery {
     fn initialize(mut self: Pin<&mut Self>) {
-        let owner: *mut qobject::PlaylistDetailQuery =
-            unsafe { self.as_mut().get_unchecked_mut() };
+        let owner: *mut qobject::PlaylistDetailQuery = unsafe { self.as_mut().get_unchecked_mut() };
         let owner = owner.cast::<qobject::QObject>();
         // The model is created in post-construction, not lazily in the getter: QML
         // reads `data` on the very first binding.
@@ -850,14 +887,14 @@ impl qobject::PlaylistDetailQuery {
                 // `playlistChanged` and must already see the new contents.
                 let rows = self.data.items.clone();
                 if !self.model.is_null() {
-                    let model: Pin<&mut crate::wallpaper_list_model::qobject::WallpaperListModel> =
-                        unsafe {
-                            Pin::new_unchecked(
-                                &mut *self.model.cast::<
-                                    crate::wallpaper_list_model::qobject::WallpaperListModel,
-                                >(),
-                            )
-                        };
+                    let model: Pin<&mut crate::wallpaper_list_model::qobject::WallpaperListModel> = unsafe {
+                        Pin::new_unchecked(
+                            &mut *self
+                                .model
+                                .cast::<crate::wallpaper_list_model::qobject::WallpaperListModel>(
+                            ),
+                        )
+                    };
                     model.reset_rows(rows);
                 }
             }

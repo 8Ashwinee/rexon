@@ -158,16 +158,27 @@ fn journal_mirror_matches_old_log_text() {
     let g = fx();
     let dir = std::env::temp_dir().join(format!("rexon-ocs-mirror-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let log = dir.join("rexon/ocs_installed.json").to_string_lossy().into_owned();
+    let log = dir
+        .join("rexon/ocs_installed.json")
+        .to_string_lossy()
+        .into_owned();
     let journal = rexon_core::install_journal::journal_path(&dir.join("rexon"));
 
     let parsed = store::parse_installed_log(Some(g["log_text"].as_str().unwrap()));
     rexon_core::install_journal::put_store_log(&log, &parsed).expect("журнал записан");
-    assert_eq!(std::fs::read_to_string(&log).unwrap(), g["log_text"].as_str().unwrap(), "зеркало после записи");
+    assert_eq!(
+        std::fs::read_to_string(&log).unwrap(),
+        g["log_text"].as_str().unwrap(),
+        "зеркало после записи"
+    );
     assert!(journal.is_file(), "общий журнал не записан");
 
     let mut data = rexon_core::install_journal::store_log_view(&log);
-    assert_eq!(Value::Object(data.clone()), g["log_parsed"], "читатель видит не то");
+    assert_eq!(
+        Value::Object(data.clone()),
+        g["log_parsed"],
+        "читатель видит не то"
+    );
     assert!(store::forget_installed(&mut data, "1687249"));
     rexon_core::install_journal::put_store_log(&log, &data).expect("журнал записан");
     assert_eq!(

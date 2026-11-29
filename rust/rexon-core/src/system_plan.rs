@@ -112,9 +112,7 @@ use serde::Serialize;
 
 use crate::ext_manager::shlex_quote;
 use crate::i18n::{fill, n_, ntr, tr, trc, trf};
-use crate::system::{
-    de_entry_packages_for, expand_groups, qi_field, DistroDetector, PkgFamily,
-};
+use crate::system::{de_entry_packages_for, expand_groups, qi_field, DistroDetector, PkgFamily};
 
 // ============================================================================
 // Plan steps
@@ -136,7 +134,11 @@ pub struct Cmd {
 
 impl Cmd {
     fn new(argv: Vec<String>, timeout_secs: Option<u64>, lang_c: bool) -> Self {
-        Cmd { argv, timeout_secs, lang_c }
+        Cmd {
+            argv,
+            timeout_secs,
+            lang_c,
+        }
     }
 }
 
@@ -243,12 +245,25 @@ pub enum PlanStep {
     /// Run a command (safe_run). `needs_root` = argv starts with pkexec. `id` is
     /// the machine identifier for the executor, `description` the caption for
     /// the person (change freely, NEVER branch on it).
-    Run { id: RunStepId, cmd: Cmd, needs_root: bool, description: String },
+    Run {
+        id: RunStepId,
+        cmd: Cmd,
+        needs_root: bool,
+        description: String,
+    },
     /// Wait for the package manager lock file to be released (poll 2 s; an empty
     /// `paths`, for a family without a lock, means "free right away").
-    WaitPkgLock { paths: Vec<String>, timeout_secs: u64, poll_secs: u64 },
+    WaitPkgLock {
+        paths: Vec<String>,
+        timeout_secs: u64,
+        poll_secs: u64,
+    },
     /// Write a file (a generated script/log) with permissions `mode`.
-    WriteFile { path: String, content: String, mode: u32 },
+    WriteFile {
+        path: String,
+        content: String,
+        mode: u32,
+    },
     /// Delete temporary files (errors are ignored).
     RemoveFiles { paths: Vec<String> },
     /// Enable the Gentoo overlay (`ensure_gentoo_overlay`: executed when
@@ -270,8 +285,13 @@ pub enum PlanStep {
 /// for half an hour.
 const STDIN_GUARD: &str = "exec </dev/null\n";
 
-fn run_step(id: RunStepId, argv: Vec<String>, timeout: Option<u64>,
-            lang_c: bool, description: &str) -> PlanStep {
+fn run_step(
+    id: RunStepId,
+    argv: Vec<String>,
+    timeout: Option<u64>,
+    lang_c: bool,
+    description: &str,
+) -> PlanStep {
     let needs_root = argv.first().map(|a| a == "pkexec").unwrap_or(false);
     PlanStep::Run {
         id,
@@ -412,7 +432,8 @@ pub fn query_cmd(family: PkgFamily, package: &str) -> Result<Vec<String>, String
         PkgFamily::Alt => &["rpm", "-q"],
         PkgFamily::Unknown => {
             return Err(unknown_family_error(
-                &tr("Check the package manually:"), package,
+                &tr("Check the package manually:"),
+                package,
             ))
         }
     };
@@ -646,8 +667,13 @@ pub fn update_db_plan(family: PkgFamily, pkg_helper_available: bool) -> Vec<Plan
         cmd
     };
     // 120 s was not enough on a slow mirror: a database update is network work.
-    vec![run_step(RunStepId::PkgUpdateDb, full, Some(600), false,
-              "Обновление базы пакетов")]
+    vec![run_step(
+        RunStepId::PkgUpdateDb,
+        full,
+        Some(600),
+        false,
+        "Обновление базы пакетов",
+    )]
 }
 
 /// The privileged install command: the named path via rexon-pkg-helper,
@@ -713,7 +739,12 @@ pub fn install_argv(
         return None;
     }
     let base = install_cmd(family, packages).ok()?;
-    Some(choose_install_argv(family, packages, &base, helper_available))
+    Some(choose_install_argv(
+        family,
+        packages,
+        &base,
+        helper_available,
+    ))
 }
 
 /// The `install` plan + a sudo hint on a pkexec refusal.
@@ -755,8 +786,13 @@ pub fn install_plan(
     };
     let sudo_hint = password_retry_message();
     Ok(InstallPlan {
-        steps: vec![run_step(RunStepId::PkgInstall, argv, None, false,
-                             "Установка пакетов")],
+        steps: vec![run_step(
+            RunStepId::PkgInstall,
+            argv,
+            None,
+            false,
+            "Установка пакетов",
+        )],
         early_result: None,
         sudo_hint,
     })
@@ -817,7 +853,10 @@ pub fn remove_plan(
         if let Some(q) = package_group_query(family, p) {
             plan.steps.push(run_step(
                 RunStepId::PkgQueryGroup,
-                q.cmd.argv, q.cmd.timeout_secs, q.cmd.lang_c, "qg",
+                q.cmd.argv,
+                q.cmd.timeout_secs,
+                q.cmd.lang_c,
+                "qg",
             ));
         }
     }
@@ -831,30 +870,35 @@ pub fn remove_plan(
     // 2. Filter out the not installed ones (a query command for each).
     let mut installed: Vec<String> = Vec::new();
     for p in &expanded {
-        plan.steps.push(run_step(RunStepId::PkgQuery, query_cmd(family, p)?,
-                                 None, false, "query"));
+        plan.steps.push(run_step(
+            RunStepId::PkgQuery,
+            query_cmd(family, p)?,
+            None,
+            false,
+            "query",
+        ));
         if query_installed(p) {
             installed.push(p.clone());
         }
     }
     if installed.is_empty() {
-        plan.result_without_exec =
-            Some((true, tr("No installed packages to remove")));
+        plan.result_without_exec = Some((true, tr("No installed packages to remove")));
         return Ok(plan);
     }
 
     // 3. Forbidden set + transitive closure (-Qi steps; the same logic as
     //    system::filter_removable_transitive, but recording plan steps).
-    let candidate: std::collections::HashSet<String> =
-        installed.iter().cloned().collect();
-    let mut forbidden: std::collections::HashSet<String> =
-        std::collections::HashSet::new();
+    let candidate: std::collections::HashSet<String> = installed.iter().cloned().collect();
+    let mut forbidden: std::collections::HashSet<String> = std::collections::HashSet::new();
     if family == PkgFamily::Arch {
         for p in &installed {
             if let Some(q) = installed_meta_query(family, p) {
                 plan.steps.push(run_step(
                     RunStepId::PkgRequiredBy,
-                    q.cmd.argv, q.cmd.timeout_secs, q.cmd.lang_c, "required-by",
+                    q.cmd.argv,
+                    q.cmd.timeout_secs,
+                    q.cmd.lang_c,
+                    "required-by",
                 ));
             }
             let outside: Vec<String> = qi_field(family, p, "Required By", qi)
@@ -879,7 +923,10 @@ pub fn remove_plan(
                 if let Some(q) = installed_meta_query(family, &p) {
                     plan.steps.push(run_step(
                         RunStepId::PkgClosure,
-                        q.cmd.argv, q.cmd.timeout_secs, q.cmd.lang_c, "closure",
+                        q.cmd.argv,
+                        q.cmd.timeout_secs,
+                        q.cmd.lang_c,
+                        "closure",
                     ));
                 }
                 let deps: std::collections::HashSet<String> =
@@ -909,15 +956,16 @@ pub fn remove_plan(
         plan.steps.push(run_step(
             RunStepId::PkgSkipNote,
             vec!["pacman".into(), "-Qi".into(), p.clone()],
-            None, true, "skip-note",
+            None,
+            true,
+            "skip-note",
         ));
         let outsiders: Vec<String> = qi_field(family, p, "Required By", qi)
             .into_iter()
             .filter(|d| !candidate.contains(d))
             .collect();
         if !outsiders.is_empty() {
-            let head: Vec<&str> =
-                outsiders.iter().take(3).map(String::as_str).collect();
+            let head: Vec<&str> = outsiders.iter().take(3).map(String::as_str).collect();
             plan.skipped_annotated
                 .push(trf("%1 (required by: %2)", &[&p, &head.join(", ")]));
         } else {
@@ -948,8 +996,7 @@ pub fn remove_plan(
     let argv = if family == PkgFamily::Nix {
         base_cmd.clone()
     } else {
-        match privileged_pkg_cmd(family, "remove", &plan.safe, pkg_helper_available)
-        {
+        match privileged_pkg_cmd(family, "remove", &plan.safe, pkg_helper_available) {
             Some(named) => named,
             None => {
                 let mut v = vec!["pkexec".to_string()];
@@ -958,9 +1005,13 @@ pub fn remove_plan(
             }
         }
     };
-    plan.steps.push(run_step(RunStepId::PkgRemove, argv,
-                             Some(crate::utils::DOWNLOAD_TIMEOUT_SECS),
-                             false, "remove"));
+    plan.steps.push(run_step(
+        RunStepId::PkgRemove,
+        argv,
+        Some(crate::utils::DOWNLOAD_TIMEOUT_SECS),
+        false,
+        "remove",
+    ));
 
     if !plan.skipped_annotated.is_empty() {
         let bullets: Vec<String> = plan
@@ -970,7 +1021,10 @@ pub fn remove_plan(
             .collect();
         plan.success_note = format!(
             "\n\n{}",
-            trf("Skipped (needed by other desktops):\n%1", &[&bullets.join("\n")])
+            trf(
+                "Skipped (needed by other desktops):\n%1",
+                &[&bullets.join("\n")]
+            )
         );
     }
     plan.sudo_hint = password_retry_message();
@@ -1002,9 +1056,7 @@ pub const NIXOS_DE_SNIPPETS: &[(&str, &str)] = &[
 /// of a snippet. It is a hint for the person, so it comes from the
 /// translation catalog, while the snippet itself (configuration.nix code) is
 /// not translated.
-pub const NIXOS_DE_NOTES: &[(&str, &str)] = &[
-    ("hyprland", n_("set up waybar, wofi, kitty, etc.")),
-];
+pub const NIXOS_DE_NOTES: &[(&str, &str)] = &[("hyprland", n_("set up waybar, wofi, kitty, etc."))];
 
 /// The configuration.nix snippet for a desktop together with the note in the
 /// UI language; `None`: the desktop is not installed on NixOS via Rexon.
@@ -1024,10 +1076,8 @@ fn echo_line(text: &str) -> String {
 }
 
 /// Which DEs need an overlay on Gentoo: port of `_GENTOO_OVERLAYS`.
-pub const GENTOO_OVERLAYS: &[(&str, &str)] = &[
-    ("budgie", "sarahmiaoverlay"),
-    ("cosmic", "cosmic-overlay"),
-];
+pub const GENTOO_OVERLAYS: &[(&str, &str)] =
+    &[("budgie", "sarahmiaoverlay"), ("cosmic", "cosmic-overlay")];
 
 /// The package providing the `eselect repository` subcommand: without it
 /// there is nothing to enable an overlay with. The name used to live
@@ -1068,8 +1118,18 @@ pub fn install_batch_plan(
     tmp_log: &str,
 ) -> Result<BatchPlan, String> {
     install_batch_plan_with_deps(
-        family, detector, packages, &[], &[], aur_packages, aur_helper, update_first, de_id,
-        de_helper_available, tmp_sh, tmp_log,
+        family,
+        detector,
+        packages,
+        &[],
+        &[],
+        aur_packages,
+        aur_helper,
+        update_first,
+        de_id,
+        de_helper_available,
+        tmp_sh,
+        tmp_log,
     )
 }
 
@@ -1108,7 +1168,11 @@ pub fn install_batch_plan_with_deps(
     _tmp_sh: &str,
     tmp_log: &str,
 ) -> Result<BatchPlan, String> {
-    let deps_only: Vec<String> = deps_only.iter().filter(|d| packages.contains(d)).cloned().collect();
+    let deps_only: Vec<String> = deps_only
+        .iter()
+        .filter(|d| packages.contains(d))
+        .cloned()
+        .collect();
     let mark_deps = mark_deps_line(family, &deps_only)?;
     let mut plan = BatchPlan {
         steps: Vec::new(),
@@ -1177,10 +1241,9 @@ pub fn install_batch_plan_with_deps(
                 script_lines.push(String::new());
             }
         }
-        let install_line = install.join(" ").replace(
-            "--noconfirm",
-            "--noconfirm --noprogressbar --color never",
-        );
+        let install_line = install
+            .join(" ")
+            .replace("--noconfirm", "--noconfirm --noprogressbar --color never");
         script_lines.extend([
             "# ── Step 4: installing packages ──".to_string(),
             // TRANSLATORS: %1 is a number of packages.
@@ -1228,7 +1291,9 @@ pub fn install_batch_plan_with_deps(
         plan.steps.push(run_step(
             RunStepId::PkgMain,
             pkexec_script_argv(&wrapper, ROOT_INSTALL_SCRIPT_NAME, &[]),
-            Some(crate::utils::DOWNLOAD_TIMEOUT_SECS), false, "SteamOS: установка пакетов",
+            Some(crate::utils::DOWNLOAD_TIMEOUT_SECS),
+            false,
+            "SteamOS: установка пакетов",
         ));
         plan.steps.push(PlanStep::RemoveFiles {
             paths: vec![tmp_log.to_string()],
@@ -1237,8 +1302,13 @@ pub fn install_batch_plan_with_deps(
         if !aur_packages.is_empty() {
             if let Some(helper) = aur_helper {
                 let argv = crate::aur_install::install_argv(helper, aur_packages, false);
-                plan.steps.push(run_step(RunStepId::PkgAur, argv, None, false,
-                                         "Установка AUR"));
+                plan.steps.push(run_step(
+                    RunStepId::PkgAur,
+                    argv,
+                    None,
+                    false,
+                    "Установка AUR",
+                ));
             }
         }
         plan.final_message = tr("Installation on SteamOS complete");
@@ -1256,9 +1326,10 @@ pub fn install_batch_plan_with_deps(
             .unwrap_or("")
             .to_lowercase()
             .contains("ostree");
-        let msg = if matches!(distro_id.as_str(),
-                              "silverblue" | "kinoite" | "sericea" | "onyx")
-            || detector.name().to_lowercase().contains("atomic")
+        let msg = if matches!(
+            distro_id.as_str(),
+            "silverblue" | "kinoite" | "sericea" | "onyx"
+        ) || detector.name().to_lowercase().contains("atomic")
             || variant_ostree
         {
             trf(
@@ -1311,14 +1382,23 @@ pub fn install_batch_plan_with_deps(
             // Nix does not use pkexec.
             if update_first {
                 if let Some(upd) = update {
-                    plan.steps.push(run_step(RunStepId::PkgUpdateDb, upd,
-                                             None, false,
-                                             "Обновление базы пакетов"));
+                    plan.steps.push(run_step(
+                        RunStepId::PkgUpdateDb,
+                        upd,
+                        None,
+                        false,
+                        "Обновление базы пакетов",
+                    ));
                 }
             }
             // nix can build from source: the command class knows that.
-            plan.steps.push(run_step(RunStepId::PkgNix, install, None, false,
-                                     "Установка пакетов (nix-env)"));
+            plan.steps.push(run_step(
+                RunStepId::PkgNix,
+                install,
+                None,
+                false,
+                "Установка пакетов (nix-env)",
+            ));
         } else {
             // Part B: the named rexon-de-helper action (auth_admin_keep: a confirmed
             // password holds for a few minutes and only for the Rexon window);
@@ -1327,15 +1407,19 @@ pub fn install_batch_plan_with_deps(
             // the set was adjusted (a group member dropped, a DKMS module added for the
             // installed kernel, the Deepin on Treeland variant), the wrapper installs.
             let use_de_helper = de_id
-                .map(|de| de_helper_available
-                     && de_helper_supports(de, family.as_str())
-                     && de_helper_covers(de, family, packages)
-                     && mark_deps.is_none()
-                     && replace.is_empty())
+                .map(|de| {
+                    de_helper_available
+                        && de_helper_supports(de, family.as_str())
+                        && de_helper_covers(de, family, packages)
+                        && mark_deps.is_none()
+                        && replace.is_empty()
+                })
                 .unwrap_or(false);
             plan.used_de_helper = use_de_helper;
 
-            let wrapper = if use_de_helper { None } else {
+            let wrapper = if use_de_helper {
+                None
+            } else {
                 // One bash script → one pkexec (the legacy path). LC_ALL=C: stable English
                 // pacman output for the progress parser.
                 let mut script_lines: Vec<String> = vec![
@@ -1348,10 +1432,9 @@ pub fn install_batch_plan_with_deps(
                         script_lines.push(upd.join(" "));
                     }
                 }
-                let install_line = install.join(" ").replace(
-                    "--noconfirm",
-                    "--noconfirm --noprogressbar --color never",
-                );
+                let install_line = install
+                    .join(" ")
+                    .replace("--noconfirm", "--noconfirm --noprogressbar --color never");
                 script_lines.push(install_line);
                 script_lines.extend(mark_deps.clone());
                 let script_body = script_lines.join("\n") + "\n";
@@ -1391,16 +1474,23 @@ pub fn install_batch_plan_with_deps(
                 argv.extend(crate::system_l10n::lang_args(de_helper_path()));
                 argv.extend([
                     de_id.unwrap_or_default().to_string(),
-                    family.as_str().to_string(), tmp_log.to_string(),
+                    family.as_str().to_string(),
+                    tmp_log.to_string(),
                 ]);
                 argv
             };
             // Behind `pkexec bash -c <script>` is the install of a whole desktop: 600 s
             // was not always enough, and this is downloading, not a query.
-            plan.steps.push(run_step(RunStepId::PkgMain, pkexec_argv,
-                                     Some(crate::utils::DOWNLOAD_TIMEOUT_SECS),
-                                     false, "Установка пакетов (один pkexec)"));
-            plan.steps.push(PlanStep::RemoveFiles { paths: vec![tmp_log.to_string()] });
+            plan.steps.push(run_step(
+                RunStepId::PkgMain,
+                pkexec_argv,
+                Some(crate::utils::DOWNLOAD_TIMEOUT_SECS),
+                false,
+                "Установка пакетов (один pkexec)",
+            ));
+            plan.steps.push(PlanStep::RemoveFiles {
+                paths: vec![tmp_log.to_string()],
+            });
         }
     }
 
@@ -1416,8 +1506,13 @@ pub fn install_batch_plan_with_deps(
             // measured in hours, not a half-minute default. Exactly here on 2026-09-01
             // the MATE desktop install died: nine packages were killed by a 30 s
             // timeout, and the person read "not installed".
-            plan.steps.push(run_step(RunStepId::PkgAur, argv, None, false,
-                                         "Установка AUR"));
+            plan.steps.push(run_step(
+                RunStepId::PkgAur,
+                argv,
+                None,
+                false,
+                "Установка AUR",
+            ));
         }
     }
     Ok(plan)
@@ -1475,14 +1570,17 @@ pub fn dm_enable_step(
         if installed_pkgs.iter().any(|p| p == dm_pkg) {
             let unit = (*dm_unit).to_string();
             let argv = match privileged_pkg_cmd(
-                family, "enable-dm",
-                std::slice::from_ref(&unit), pkg_helper_available,
+                family,
+                "enable-dm",
+                std::slice::from_ref(&unit),
+                pkg_helper_available,
             ) {
                 Some(named) => named,
                 None => {
                     // --force: PLM does not Provide display-manager.service.
                     let mut raw = vec![
-                        "pkexec".to_string(), "systemctl".to_string(),
+                        "pkexec".to_string(),
+                        "systemctl".to_string(),
                         "enable".to_string(),
                     ];
                     if DM_FORCE_ENABLE.contains(dm_unit) {
@@ -1529,9 +1627,7 @@ pub fn remove_de_decision(
         ));
     }
     if packages.is_empty() && aur.is_empty() {
-        return RemoveDeDecision::Refused(
-            tr("No packages for this distribution"),
-        );
+        return RemoveDeDecision::Refused(tr("No packages for this distribution"));
     }
     let mut all = packages.to_vec();
     all.extend(aur.iter().cloned());
@@ -1565,16 +1661,33 @@ pub fn logout_cmds(
     let mut cmds: Vec<Vec<&str>> = Vec::new();
     if de.contains("kde") || de.contains("plasma") || session_env.contains("plasma") {
         cmds.extend([
-            vec!["dbus-send", "--session", "--type=method_call",
-                 "--dest=org.kde.LogoutPrompt", "/LogoutPrompt",
-                 "org.kde.LogoutPrompt.promptLogout"],
-            vec!["dbus-send", "--session", "--type=method_call",
-                 "--dest=org.kde.Shutdown", "/Shutdown",
-                 "org.kde.Shutdown.logout"],
-            vec!["dbus-send", "--session", "--type=method_call",
-                 "--dest=org.kde.ksmserver", "/KSMServer",
-                 "org.kde.KSMServerInterface.logout",
-                 "int32:0", "int32:3", "int32:0"],
+            vec![
+                "dbus-send",
+                "--session",
+                "--type=method_call",
+                "--dest=org.kde.LogoutPrompt",
+                "/LogoutPrompt",
+                "org.kde.LogoutPrompt.promptLogout",
+            ],
+            vec![
+                "dbus-send",
+                "--session",
+                "--type=method_call",
+                "--dest=org.kde.Shutdown",
+                "/Shutdown",
+                "org.kde.Shutdown.logout",
+            ],
+            vec![
+                "dbus-send",
+                "--session",
+                "--type=method_call",
+                "--dest=org.kde.ksmserver",
+                "/KSMServer",
+                "org.kde.KSMServerInterface.logout",
+                "int32:0",
+                "int32:3",
+                "int32:0",
+            ],
             vec!["qdbus6", "org.kde.Shutdown", "/Shutdown", "logout"],
         ]);
     } else if de.contains("xfce") || session_env.contains("xfce") {
@@ -1583,15 +1696,17 @@ pub fn logout_cmds(
         cmds.push(vec!["mate-session-save", "--logout"]);
     } else if de.contains("cinnamon") || session_env.contains("cinnamon") {
         cmds.push(vec!["cinnamon-session-quit", "--logout", "--no-prompt"]);
-    } else if de.split(':').any(|t| t == "dde" || t == "deepin")
-        || session_env.contains("deepin")
-    {
+    } else if de.split(':').any(|t| t == "dde" || t == "deepin") || session_env.contains("deepin") {
         // Deepin v23/v25: logout without a question: the dde-session session
         // manager's `Logout` (`RequestLogout` would show a choice window).
-        cmds.push(vec!["dbus-send", "--session", "--type=method_call",
-                       "--dest=org.deepin.dde.SessionManager1",
-                       "/org/deepin/dde/SessionManager1",
-                       "org.deepin.dde.SessionManager1.Logout"]);
+        cmds.push(vec![
+            "dbus-send",
+            "--session",
+            "--type=method_call",
+            "--dest=org.deepin.dde.SessionManager1",
+            "/org/deepin/dde/SessionManager1",
+            "org.deepin.dde.SessionManager1.Logout",
+        ]);
     } else if de.contains("gnome")
         || session_env.contains("gnome")
         // The Pantheon session is run by gnome-session (`Exec=gnome-session
@@ -1609,14 +1724,23 @@ pub fn logout_cmds(
     }
     let mut out: Vec<Cmd> = cmds
         .into_iter()
-        .map(|argv| Cmd::new(argv.into_iter().map(str::to_string).collect(),
-                             Some(5), false))
+        .map(|argv| {
+            Cmd::new(
+                argv.into_iter().map(str::to_string).collect(),
+                Some(5),
+                false,
+            )
+        })
         .collect();
     if !xdg_session_id.is_empty() {
         out.push(Cmd::new(
-            vec!["loginctl".into(), "terminate-session".into(),
-                 xdg_session_id.to_string()],
-            Some(5), false,
+            vec![
+                "loginctl".into(),
+                "terminate-session".into(),
+                xdg_session_id.to_string(),
+            ],
+            Some(5),
+            false,
         ));
     }
     out
@@ -1628,18 +1752,14 @@ pub fn logout_cmds(
 
 pub const DE_INSTALL_ACTION: &str = "org.rexon.de-install";
 pub const DE_HELPER_PATH: &str = "/usr/local/lib/rexon-de-helper";
-pub const DE_POLICY_PATH: &str =
-    "/usr/share/polkit-1/actions/org.rexon.de-install.policy";
-pub const REXON_POLKIT_RULES_PATH: &str =
-    "/etc/polkit-1/rules.d/49-rexon-nopasswd.rules";
+pub const DE_POLICY_PATH: &str = "/usr/share/polkit-1/actions/org.rexon.de-install.policy";
+pub const REXON_POLKIT_RULES_PATH: &str = "/etc/polkit-1/rules.d/49-rexon-nopasswd.rules";
 pub const PKG_ACTION: &str = "org.rexon.pkg";
 pub const PKG_HELPER_PATH: &str = "/usr/local/lib/rexon-pkg-helper";
-pub const PKG_POLICY_PATH: &str =
-    "/usr/share/polkit-1/actions/org.rexon.pkg.policy";
+pub const PKG_POLICY_PATH: &str = "/usr/share/polkit-1/actions/org.rexon.pkg.policy";
 pub const STAGE_ACTION: &str = "org.rexon.stage";
 pub const STAGE_HELPER_PATH: &str = "/usr/local/lib/rexon-stage-helper";
-pub const STAGE_POLICY_PATH: &str =
-    "/usr/share/polkit-1/actions/org.rexon.stage.policy";
+pub const STAGE_POLICY_PATH: &str = "/usr/share/polkit-1/actions/org.rexon.stage.policy";
 
 // ── Window privilege session ("one password per launch", option "B", item B11) ──
 //
@@ -1658,8 +1778,7 @@ pub const SESSION_HELPER_NAME: &str = crate::privilege::client::HELPER_NAME;
 /// [`HELPER_DIR_PACKAGE`]; the client searches [`HELPER_DIRS`] and checks
 /// ownership itself).
 pub const SESSION_HELPER_PATH: &str = "/usr/local/lib/rexon-priv-helper";
-pub const SESSION_POLICY_PATH: &str =
-    "/usr/share/polkit-1/actions/org.rexon.session.policy";
+pub const SESSION_POLICY_PATH: &str = "/usr/share/polkit-1/actions/org.rexon.session.policy";
 
 // ── Where the helpers physically live: ONE truth for two layouts ─────
 //
@@ -1705,7 +1824,10 @@ pub fn helper_path_in(dir: &str, name: &str) -> String {
 
 /// All places where the helper may be, in descending preference.
 pub fn helper_candidates(name: &str) -> Vec<String> {
-    HELPER_DIRS.iter().map(|d| helper_path_in(d, name)).collect()
+    HELPER_DIRS
+        .iter()
+        .map(|d| helper_path_in(d, name))
+        .collect()
 }
 
 /// Choose the helper path by probing the file system: the first executable
@@ -1831,8 +1953,14 @@ pub const DE_HELPER_FAMILIES: &[&str] = &[
 
 /// DE helper install command per family ({PKGS} is substituted by the helper itself).
 const DE_HELPER_PKGCMD: &[(&str, &str)] = &[
-    ("arch", "pacman -S --needed --noconfirm --noprogressbar --color never {PKGS}"),
-    ("debian", "apt-get install -y --no-install-recommends {PKGS}"),
+    (
+        "arch",
+        "pacman -S --needed --noconfirm --noprogressbar --color never {PKGS}",
+    ),
+    (
+        "debian",
+        "apt-get install -y --no-install-recommends {PKGS}",
+    ),
     ("fedora", "dnf install -y {PKGS}"),
     ("suse", "zypper install -y --no-recommends {PKGS}"),
     ("alpine", "apk add --no-progress {PKGS}"),
@@ -1844,7 +1972,10 @@ const DE_HELPER_PKGCMD: &[(&str, &str)] = &[
 
 /// DE helper update command per family.
 const DE_HELPER_UPDCMD: &[(&str, &str)] = &[
-    ("arch", "pacman -Sy --noconfirm --noprogressbar --color never"),
+    (
+        "arch",
+        "pacman -Sy --noconfirm --noprogressbar --color never",
+    ),
     ("debian", "apt-get update -q"),
     ("fedora", "dnf makecache -q"),
     ("suse", "zypper refresh -q"),
@@ -1856,9 +1987,8 @@ const DE_HELPER_UPDCMD: &[(&str, &str)] = &[
 ];
 
 /// DMs the helpers can enable: port of `_DE_HELPER_DISPLAY_MANAGERS`.
-pub const DE_HELPER_DISPLAY_MANAGERS: &[&str] = &[
-    "plasmalogin", "cosmic-greeter", "lightdm", "gdm", "sddm",
-];
+pub const DE_HELPER_DISPLAY_MANAGERS: &[&str] =
+    &["plasmalogin", "cosmic-greeter", "lightdm", "gdm", "sddm"];
 
 /// rexon-pkg-helper operations: port of `_PKG_HELPER_OPS`.
 ///
@@ -1866,19 +1996,27 @@ pub const DE_HELPER_DISPLAY_MANAGERS: &[&str] = &[
 /// ([`crate::repo_rebuild`]); it builds their argv itself, [`privileged_pkg_cmd`]
 /// does not assemble them.
 pub const PKG_HELPER_OPS: &[&str] = &[
-    "install", "remove", "update", "enable-dm", "switch-dm", "build-deps", "install-built",
+    "install",
+    "remove",
+    "update",
+    "enable-dm",
+    "switch-dm",
+    "build-deps",
+    "install-built",
 ];
 
 /// rexon-pkg-helper families (NIX deliberately excluded): port of
 /// `_PKG_HELPER_FAMILIES`.
 pub const PKG_HELPER_FAMILIES: &[&str] = &[
-    "arch", "debian", "fedora", "suse", "gentoo",
-    "alpine", "void", "solus", "clear", "alt",
+    "arch", "debian", "fedora", "suse", "gentoo", "alpine", "void", "solus", "clear", "alt",
 ];
 
 const PKG_HELPER_INSTALL: &[(&str, &str)] = &[
     ("arch", "pacman -S --needed --noconfirm {PKGS}"),
-    ("debian", "apt-get install -y --no-install-recommends {PKGS}"),
+    (
+        "debian",
+        "apt-get install -y --no-install-recommends {PKGS}",
+    ),
     ("fedora", "dnf install -y {PKGS}"),
     ("suse", "zypper install -y --no-recommends {PKGS}"),
     ("gentoo", "emerge --ask=n --quiet {PKGS}"),
@@ -1915,7 +2053,12 @@ const PKG_HELPER_UPDATE: &[(&str, &str)] = &[
 
 /// File staging categories: port of `_STAGE_CATEGORIES`.
 pub const STAGE_CATEGORIES: &[&str] = &[
-    "gdm-bg", "lightdm-bg", "cosmic-greeter", "login-bg", "lightdm-webkit", "mate-layouts",
+    "gdm-bg",
+    "lightdm-bg",
+    "cosmic-greeter",
+    "login-bg",
+    "lightdm-webkit",
+    "mate-layouts",
 ];
 
 /// Destination root directories of the dir categories: port of `_STAGE_DIR_ROOT`.
@@ -1937,8 +2080,14 @@ pub const WEB_GREETER_ROOT: &str = "/usr/share/web-greeter/themes";
 
 /// All 8 Ubuntu MATE layouts: port of `MATE_LAYOUTS`.
 pub const MATE_LAYOUTS: &[&str] = &[
-    "familiar", "redmond", "cupertino", "mutiny",
-    "pantheon", "contemporary", "netbook", "traditional",
+    "familiar",
+    "redmond",
+    "cupertino",
+    "mutiny",
+    "pantheon",
+    "contemporary",
+    "netbook",
+    "traditional",
 ];
 
 // ── A package name is a NAME, not a path: ONE check for all paths ───
@@ -1972,9 +2121,8 @@ fn is_pkg_atom(s: &str) -> bool {
     }
     !s.contains("..")
         && !looks_like_package_file(s)
-        && s.chars().all(|c| {
-            c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | ':' | '-')
-        })
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | ':' | '-'))
 }
 
 /// A package or archive file suffix. Needed SEPARATELY from the `/` ban:
@@ -1984,8 +2132,21 @@ fn is_pkg_atom(s: &str) -> bool {
 /// argument has no slash at all.
 fn looks_like_package_file(s: &str) -> bool {
     const EXT: &[&str] = &[
-        ".deb", ".rpm", ".apk", ".eopkg", ".xbps", ".tar", ".tgz", ".txz",
-        ".zst", ".xz", ".gz", ".bz2", ".lz4", ".snap", ".flatpakref",
+        ".deb",
+        ".rpm",
+        ".apk",
+        ".eopkg",
+        ".xbps",
+        ".tar",
+        ".tgz",
+        ".txz",
+        ".zst",
+        ".xz",
+        ".gz",
+        ".bz2",
+        ".lz4",
+        ".snap",
+        ".flatpakref",
     ];
     let low = s.to_ascii_lowercase();
     EXT.iter().any(|e| low.ends_with(e))
@@ -2019,7 +2180,10 @@ pub fn is_safe_pkg_arg(family: PkgFamily, s: &str) -> bool {
 /// Refusal text for removing a vital package ([`is_vital_package`]): one for
 /// all removal paths.
 pub fn vital_remove_error(name: &str) -> String {
-    trf("Rexon does not remove %1: the system needs it to work", &[&name])
+    trf(
+        "Rexon does not remove %1: the system needs it to work",
+        &[&name],
+    )
 }
 
 /// Refusal text for a name that is not a name: one for all paths, so that the
@@ -2042,14 +2206,48 @@ fn bad_pkg_name_error(name: &str) -> String {
 /// `permanent_list_does_not_overlap_desktops`),
 /// so the ban does not get in the way of a single honest scenario.
 pub const PKG_HELPER_VITAL: &[&str] = &[
-    "base", "base-files", "filesystem", "glibc", "gcc-libs", "bash",
-    "coreutils", "util-linux", "systemd", "systemd-libs",
-    "systemd-sysvcompat", "dbus", "dbus-broker",
-    "linux", "linux-lts", "linux-zen", "linux-hardened", "linux-firmware",
-    "kernel", "kernel-core", "grub", "limine", "systemd-boot",
-    "pacman", "apt", "dpkg", "rpm", "dnf", "yum", "zypper", "apk-tools",
-    "xbps", "eopkg", "swupd-client", "portage", "emerge",
-    "polkit", "polkit-qt5", "sudo", "openssl", "zlib", "rexon",
+    "base",
+    "base-files",
+    "filesystem",
+    "glibc",
+    "gcc-libs",
+    "bash",
+    "coreutils",
+    "util-linux",
+    "systemd",
+    "systemd-libs",
+    "systemd-sysvcompat",
+    "dbus",
+    "dbus-broker",
+    "linux",
+    "linux-lts",
+    "linux-zen",
+    "linux-hardened",
+    "linux-firmware",
+    "kernel",
+    "kernel-core",
+    "grub",
+    "limine",
+    "systemd-boot",
+    "pacman",
+    "apt",
+    "dpkg",
+    "rpm",
+    "dnf",
+    "yum",
+    "zypper",
+    "apk-tools",
+    "xbps",
+    "eopkg",
+    "swupd-client",
+    "portage",
+    "emerge",
+    "polkit",
+    "polkit-qt5",
+    "sudo",
+    "openssl",
+    "zlib",
+    "rexon",
 ];
 
 /// An addition to [`PKG_HELPER_VITAL`]: families that cannot be listed by
@@ -2064,10 +2262,28 @@ pub const PKG_HELPER_VITAL: &[&str] = &[
 /// desktop tables falls in here (the check `permanent_list_does_not_touch_desktops`), so
 /// the addition does not get in the way of desktop removal.
 pub const VITAL_PREFIXES: &[&str] = &[
-    "linux-", "kernel-", "gentoo-kernel", "gentoo-sources", "systemd-", "glibc-",
-    "grub-", "sudo-", "opendoas", "polkit-qt", "pacman-", "nvidia", "lib32-nvidia",
-    "mesa", "lib32-mesa", "vulkan-", "lib32-vulkan-", "xf86-video-", "firmware-",
-    "mkinitcpio", "dracut", "booster",
+    "linux-",
+    "kernel-",
+    "gentoo-kernel",
+    "gentoo-sources",
+    "systemd-",
+    "glibc-",
+    "grub-",
+    "sudo-",
+    "opendoas",
+    "polkit-qt",
+    "pacman-",
+    "nvidia",
+    "lib32-nvidia",
+    "mesa",
+    "lib32-mesa",
+    "vulkan-",
+    "lib32-vulkan-",
+    "xf86-video-",
+    "firmware-",
+    "mkinitcpio",
+    "dracut",
+    "booster",
 ];
 /// Name suffixes of vital packages: firmware, microcode, DKMS modules.
 pub const VITAL_SUFFIXES: &[&str] = &["-firmware", "-ucode", "-dkms"];
@@ -2206,13 +2422,18 @@ fn desktop_protect_cases() -> String {
             continue;
         }
         for f in PKG_HELPER_FAMILIES {
-            let Some(fam) = PkgFamily::from_value(f) else { continue };
+            let Some(fam) = PkgFamily::from_value(f) else {
+                continue;
+            };
             let pkgs: Vec<String> = crate::system::desktop_packages(de_id, fam)
                 .into_iter()
                 .filter(|p| is_safe_pkg_arg(fam, p))
                 .collect();
             if !pkgs.is_empty() {
-                lines.push(format!("        \"{de_id}|{f}\") echo {} ;;", pkgs.join(" ")));
+                lines.push(format!(
+                    "        \"{de_id}|{f}\") echo {} ;;",
+                    pkgs.join(" ")
+                ));
             }
         }
     }
@@ -2242,7 +2463,11 @@ fn dm_protect_map() -> String {
     DM_DEBIAN_PKG_FOR_UNIT
         .iter()
         .map(|(u, p)| format!("        debian\\|{u}) printf '%s\\n' {p} ;;"))
-        .chain(DM_PKG_FOR_UNIT.iter().map(|(u, p)| format!("        *\\|{u}) printf '%s\\n' {p} ;;")))
+        .chain(
+            DM_PKG_FOR_UNIT
+                .iter()
+                .map(|(u, p)| format!("        *\\|{u}) printf '%s\\n' {p} ;;")),
+        )
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -2405,9 +2630,11 @@ pub fn de_helper_covers(de_id: &str, family: PkgFamily, packages: &[String]) -> 
     let Some(table) = de_entry_packages_for(de_id, family.as_str()) else {
         return false;
     };
-    packages
-        .iter()
-        .all(|p| table.iter().any(|t| *t == p.as_str() && is_safe_pkg_arg(family, t)))
+    packages.iter().all(|p| {
+        table
+            .iter()
+            .any(|t| *t == p.as_str() && is_safe_pkg_arg(family, t))
+    })
 }
 
 /// Body of rexon-de-helper: port of `_de_helper_script` (template + substitutions).
@@ -2655,8 +2882,10 @@ const PKG_POLICY_MESSAGE: &str = n_("Authentication is required to manage packag
 const STAGE_POLICY_DESCRIPTION: &str = n_("Install a system login-screen or panel layout");
 // TRANSLATORS: Name of the system action in the password dialog (polkit): one password lets Rexon make system changes until its window is closed.
 const SESSION_POLICY_DESCRIPTION: &str = n_("Allow Rexon system changes while its window is open");
-// TRANSLATORS: Text of the system password dialog (polkit): one password for all system changes until the Rexon window is closed.
-const SESSION_POLICY_MESSAGE: &str = n_("Authentication is required to let Rexon make system changes until its window is closed");
+const SESSION_POLICY_MESSAGE: &str = n_(
+    // TRANSLATORS: Text of the system password dialog (polkit): one password for all system changes until the Rexon window is closed.
+    "Authentication is required to let Rexon make system changes until its window is closed",
+);
 
 /// XML of the DE_INSTALL_ACTION polkit policy: port of `_de_policy_xml`.
 ///
@@ -2717,9 +2946,7 @@ fn id_map_cases() -> String {
     }
     by_family
         .into_iter()
-        .map(|(fam, ids)| {
-            format!("        {}) printf '%s' {fam}; return 0 ;;", ids.join("|"))
-        })
+        .map(|(fam, ids)| format!("        {}) printf '%s' {fam}; return 0 ;;", ids.join("|")))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -2744,16 +2971,14 @@ const HELPER_BIN_PROBE: &[(&str, &str)] = &[
 /// adds the packages itself, as separate arguments.
 fn fam_cmd_case(table: &[(&str, &str)], fam: &str, indent: &str) -> String {
     let tmpl = table_get(table, fam).expect("family в таблице");
-    let args: Vec<&str> = tmpl
-        .split_whitespace()
-        .filter(|t| *t != "{PKGS}")
-        .collect();
+    let args: Vec<&str> = tmpl.split_whitespace().filter(|t| *t != "{PKGS}").collect();
     for a in &args {
         // A bash array is not a shell, but a word with a metacharacter would still
         // mean the command table has stopped being a table.
         assert!(
-            a.chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '=' | '.' | '_' | '/' | ':')),
+            a.chars().all(
+                |c| c.is_ascii_alphanumeric() || matches!(c, '-' | '=' | '.' | '_' | '/' | ':')
+            ),
             "слово команды {a} требует кавычек — таблица команд сломана"
         );
     }
@@ -2789,9 +3014,7 @@ pub fn pkg_helper_script() -> String {
         .join("\n");
     let bin_probe = HELPER_BIN_PROBE
         .iter()
-        .map(|(bin, fam)| {
-            format!("    if have {bin}; then printf '%s' {fam}; return 0; fi")
-        })
+        .map(|(bin, fam)| format!("    if have {bin}; then printf '%s' {fam}; return 0; fi"))
         .collect::<Vec<_>>()
         .join("\n");
     let fam_list = PKG_HELPER_FAMILIES.join("|");
@@ -2855,7 +3078,11 @@ pub const LIGHTDM_GREETER_CONF: &str = "/etc/lightdm/lightdm.conf.d/50-rexon-gre
 
 /// Login screens the helper can make the default ([`DmSpec::switchable`]).
 pub fn dm_switch_units() -> Vec<&'static str> {
-    LOGIN_MANAGER_SPECS.iter().filter(|s| s.switchable).map(|s| s.unit).collect()
+    LOGIN_MANAGER_SPECS
+        .iter()
+        .filter(|s| s.switchable)
+        .map(|s| s.unit)
+        .collect()
 }
 
 fn dm_switch_pam_cases() -> String {
@@ -3781,7 +4008,8 @@ pub fn pkg_policy_xml_for(helper_path: &str) -> String {
          {implies}</annotate>\n\
          \x20 </action>\n\
          </policyconfig>\n",
-        description = crate::system_l10n::polkit_elem("    ", "description", PKG_POLICY_DESCRIPTION),
+        description =
+            crate::system_l10n::polkit_elem("    ", "description", PKG_POLICY_DESCRIPTION),
         message = crate::system_l10n::polkit_elem("    ", "message", PKG_POLICY_MESSAGE),
     )
 }
@@ -3971,8 +4199,13 @@ pub fn stage_policy_xml_for(helper_path: &str) -> String {
          true</annotate>\n\
          \x20 </action>\n\
          </policyconfig>\n",
-        description = crate::system_l10n::polkit_elem("    ", "description", STAGE_POLICY_DESCRIPTION),
-        message = crate::system_l10n::polkit_elem("    ", "message", crate::installer::POLICY_MESSAGE_SYSTEM_THEME),
+        description =
+            crate::system_l10n::polkit_elem("    ", "description", STAGE_POLICY_DESCRIPTION),
+        message = crate::system_l10n::polkit_elem(
+            "    ",
+            "message",
+            crate::installer::POLICY_MESSAGE_SYSTEM_THEME
+        ),
     )
 }
 
@@ -4009,7 +4242,8 @@ pub fn session_policy_xml_for(helper_path: &str) -> String {
          true</annotate>\n\
          \x20 </action>\n\
          </policyconfig>\n",
-        description = crate::system_l10n::polkit_elem("    ", "description", SESSION_POLICY_DESCRIPTION),
+        description =
+            crate::system_l10n::polkit_elem("    ", "description", SESSION_POLICY_DESCRIPTION),
         message = crate::system_l10n::polkit_elem("    ", "message", SESSION_POLICY_MESSAGE),
     )
 }
@@ -4050,9 +4284,7 @@ pub fn privileged_pkg_cmd(
             }
         }
         if op == "enable-dm"
-            && (packages.len() != 1
-                || !DE_HELPER_DISPLAY_MANAGERS
-                    .contains(&packages[0].as_str()))
+            && (packages.len() != 1 || !DE_HELPER_DISPLAY_MANAGERS.contains(&packages[0].as_str()))
         {
             return None;
         }
@@ -4177,9 +4409,11 @@ pub fn repo_version_query(family: PkgFamily, package: &str) -> Option<RepoVersio
             ("apt-cache", vec!["apt-cache", "policy", pkg], false)
         }
         PkgFamily::Fedora => ("dnf", vec!["dnf", "info", pkg], true),
-        PkgFamily::Suse => {
-            ("zypper", vec!["zypper", "--non-interactive", "info", pkg], true)
-        }
+        PkgFamily::Suse => (
+            "zypper",
+            vec!["zypper", "--non-interactive", "info", pkg],
+            true,
+        ),
         _ => return None,
     };
     Some(RepoVersionQuery {
@@ -4250,13 +4484,15 @@ pub fn parse_repo_version(family: PkgFamily, stdout: &str) -> Option<String> {
 /// the `check_returncode` field), so for Debian/ALT the answer is given by
 /// the presence of a version in the output. Families without a query at all
 /// answer `None`: "I do not know".
-pub fn repo_target_exists(family: PkgFamily, returncode: Option<i32>, stdout: &str) -> Option<bool> {
+pub fn repo_target_exists(
+    family: PkgFamily,
+    returncode: Option<i32>,
+    stdout: &str,
+) -> Option<bool> {
     let rc = returncode?;
     match family {
         PkgFamily::Arch | PkgFamily::Fedora | PkgFamily::Suse => Some(rc == 0),
-        PkgFamily::Debian | PkgFamily::Alt => {
-            Some(parse_repo_version(family, stdout).is_some())
-        }
+        PkgFamily::Debian | PkgFamily::Alt => Some(parse_repo_version(family, stdout).is_some()),
         _ => None,
     }
 }
@@ -4317,10 +4553,7 @@ pub fn installed_version_query(family: PkgFamily, package: &str) -> Option<Insta
     }
     let (binary, argv): (&str, Vec<&str>) = match family {
         PkgFamily::Arch => ("pacman", vec!["pacman", "-Q", pkg]),
-        PkgFamily::Debian => (
-            "dpkg-query",
-            vec!["dpkg-query", "-W", "-f=${Version}", pkg],
-        ),
+        PkgFamily::Debian => ("dpkg-query", vec!["dpkg-query", "-W", "-f=${Version}", pkg]),
         PkgFamily::Fedora | PkgFamily::Suse | PkgFamily::Alt => (
             "rpm",
             vec!["rpm", "-q", "--qf", "%{VERSION}-%{RELEASE}", pkg],
@@ -4423,10 +4656,7 @@ pub fn package_file_paths(family: PkgFamily, output: &str) -> Vec<String> {
 pub fn installed_packages_query(family: PkgFamily) -> Option<InstalledPkgQuery> {
     let (binary, argv): (&str, Vec<&str>) = match family {
         PkgFamily::Arch => ("pacman", vec!["pacman", "-Qq"]),
-        PkgFamily::Debian => (
-            "dpkg-query",
-            vec!["dpkg-query", "-W", "-f=${Package}\n"],
-        ),
+        PkgFamily::Debian => ("dpkg-query", vec!["dpkg-query", "-W", "-f=${Package}\n"]),
         PkgFamily::Fedora | PkgFamily::Suse | PkgFamily::Alt => {
             ("rpm", vec!["rpm", "-qa", "--qf", "%{NAME}\n"])
         }
@@ -4683,7 +4913,8 @@ pub fn sync_groups_cmd(family: PkgFamily, names: &[String]) -> Option<Cmd> {
 /// A trial transaction without root: `pacman -Sp --needed` prints, one name
 /// per line, everything that will be installed, and touches nothing.
 pub fn sync_preview_cmd(family: PkgFamily, targets: &[String]) -> Option<Cmd> {
-    if family != PkgFamily::Arch || targets.is_empty() || !targets.iter().all(|n| valid_pkg_name(n)) {
+    if family != PkgFamily::Arch || targets.is_empty() || !targets.iter().all(|n| valid_pkg_name(n))
+    {
         return None;
     }
     let mut argv: Vec<String> = vec![
@@ -4794,7 +5025,9 @@ pub fn install_preview(
     }
     let is_group_member = |name: &str| {
         !packages.iter().any(|p| p == name)
-            && groups.iter().any(|(_, members)| members.iter().any(|m| m == name))
+            && groups
+                .iter()
+                .any(|(_, members)| members.iter().any(|m| m == name))
     };
 
     let mut preview = InstallPreview {
@@ -4855,10 +5088,15 @@ pub fn install_preview(
                 // A conflict pulled in only by an optional group member (a login screen, an
                 // app) does not hold the desktop: the member is dropped, and the plan is
                 // recomputed without it. A mandatory one means a refusal.
-                let drops = conflict_drops(&conflicts, &expanded, packages, &is_group_member, &info);
+                let drops =
+                    conflict_drops(&conflicts, &expanded, packages, &is_group_member, &info);
                 if !drops.is_empty() {
                     for d in drops {
-                        if !preview.conflict_skipped.iter().any(|s| s.package == d.package) {
+                        if !preview
+                            .conflict_skipped
+                            .iter()
+                            .any(|s| s.package == d.package)
+                        {
                             preview.members.retain(|m| *m != d.package);
                             preview.conflict_skipped.push(d);
                         }
@@ -4873,7 +5111,11 @@ pub fn install_preview(
                 new_info = info;
             }
             preview.restart_packages = restart_packages(&new_packages, &new_info);
-            preview.deps_only = kernel_extras.iter().filter(|e| new_packages.contains(e)).cloned().collect();
+            preview.deps_only = kernel_extras
+                .iter()
+                .filter(|e| new_packages.contains(e))
+                .cloned()
+                .collect();
             preview.new_packages = new_packages;
             preview.updates = updates;
             return Some(preview);
@@ -4951,9 +5193,15 @@ fn conflict_drops(
     }
     // Direct dependencies by `Depends On`, taking `Provides` into account.
     let deps = |name: &str| -> Vec<&str> {
-        let Some(i) = info.iter().find(|i| i.name == name) else { return Vec::new() };
+        let Some(i) = info.iter().find(|i| i.name == name) else {
+            return Vec::new();
+        };
         info.iter()
-            .filter(|o| i.depends.iter().any(|d| *d == o.name || o.provides.contains(d)))
+            .filter(|o| {
+                i.depends
+                    .iter()
+                    .any(|d| *d == o.name || o.provides.contains(d))
+            })
             .map(|o| o.name.as_str())
             .collect()
     };
@@ -4971,9 +5219,17 @@ fn conflict_drops(
     let essential = |name: &str| {
         named.iter().any(|n| n == name)
             || CONFLICT_DESKTOP_PACKAGES.iter().any(|(p, _)| *p == name)
-            || crate::system::DE_DATABASE.iter().any(|(_, e)| e.check_package == name)
+            || crate::system::DE_DATABASE
+                .iter()
+                .any(|(_, e)| e.check_package == name)
     };
-    let core = closure(expanded.iter().map(String::as_str).filter(|m| essential(m) || !is_group_member(m)).collect());
+    let core = closure(
+        expanded
+            .iter()
+            .map(String::as_str)
+            .filter(|m| essential(m) || !is_group_member(m))
+            .collect(),
+    );
     let mut out: Vec<ConflictSkip> = Vec::new();
     for c in conflicts {
         // A conflict inside the set is declared by either side: the one outside the
@@ -5011,7 +5267,11 @@ fn conflict_drops(
                 .map(str::to_string)
                 .or_else(|| c.new_desktops.first().cloned())
                 .unwrap_or_default();
-            out.push(ConflictSkip { package: m.clone(), desktop, conflict: c.clone() });
+            out.push(ConflictSkip {
+                package: m.clone(),
+                desktop,
+                conflict: c.clone(),
+            });
         }
     }
     out
@@ -5035,7 +5295,8 @@ const ARCH_KERNEL: &str = "linux";
 
 /// Prebuilt modules whose DKMS variant is not named by the rule "name-dkms" /
 /// "name without -arch, plus -dkms".
-const DKMS_ALTERNATIVES: &[(&str, &str)] = &[("virtualbox-host-modules-arch", "virtualbox-host-dkms")];
+const DKMS_ALTERNATIVES: &[(&str, &str)] =
+    &[("virtualbox-host-modules-arch", "virtualbox-host-dkms")];
 
 /// Candidates for the DKMS replacement of the prebuilt module `name`, in
 /// order of preference; which of them are in the repositories is up to the caller.
@@ -5058,7 +5319,9 @@ pub fn dkms_candidates(name: &str) -> Vec<String> {
 /// container without a kernel, `find` is silent), we do not touch it: there
 /// is nothing to build a DKMS module for.
 pub fn needs_dkms_modules(planned: &[String], kernels: &[String]) -> bool {
-    planned.iter().any(|p| p == ARCH_KERNEL) && !kernels.is_empty() && !kernels.iter().any(|k| k == ARCH_KERNEL)
+    planned.iter().any(|p| p == ARCH_KERNEL)
+        && !kernels.is_empty()
+        && !kernels.iter().any(|k| k == ARCH_KERNEL)
 }
 
 /// Prebuilt modules from the plan: packages depending on the stock kernel.
@@ -5088,7 +5351,16 @@ pub fn missing_kernel_headers(kernels: &[String], installed: Option<&[String]>) 
 /// find out.
 fn installed_kernels(run: &dyn Fn(&Cmd) -> PreviewAnswer) -> Vec<String> {
     let find = Cmd::new(
-        names_argv(&["find", "/usr/lib/modules", "-mindepth", "2", "-maxdepth", "2", "-name", "pkgbase"]),
+        names_argv(&[
+            "find",
+            "/usr/lib/modules",
+            "-mindepth",
+            "2",
+            "-maxdepth",
+            "2",
+            "-name",
+            "pkgbase",
+        ]),
         None,
         true,
     );
@@ -5158,7 +5430,10 @@ pub fn kernel_module_extras(
     let available: Vec<String> = sync_info(&wanted).into_iter().map(|i| i.name).collect();
     let mut out: Vec<String> = Vec::new();
     for p in &prebuilt {
-        match dkms_candidates(p).into_iter().find(|c| available.contains(c)) {
+        match dkms_candidates(p)
+            .into_iter()
+            .find(|c| available.contains(c))
+        {
             Some(c) if !out.contains(&c) => out.push(c),
             Some(_) => {}
             // Nothing to replace with: leave pacman its choice entirely.
@@ -5270,7 +5545,10 @@ pub fn parse_pkg_info(stdout: &str) -> Vec<PkgInfo> {
         field = key.trim().to_string();
         if field == "Name" {
             flush(&mut cur, &mut out);
-            cur = Some(PkgInfo { name: value.trim().to_string(), ..PkgInfo::default() });
+            cur = Some(PkgInfo {
+                name: value.trim().to_string(),
+                ..PkgInfo::default()
+            });
             continue;
         }
         let key = field.clone();
@@ -5315,14 +5593,22 @@ fn package_conflicts(
         if let Some((_, stdout, _)) = run(&Cmd::new(argv, Some(60), true)) {
             new_info = parse_pkg_info(&stdout);
             for info in new_info.iter().filter(|i| new_packages.contains(&i.name)) {
-                for c in info.conflicts.iter().filter(|c| installed.contains(c.as_str()) || new_packages.contains(c)) {
+                for c in info
+                    .conflicts
+                    .iter()
+                    .filter(|c| installed.contains(c.as_str()) || new_packages.contains(c))
+                {
                     add(&info.name, c);
                 }
             }
         }
     }
     let mut installed_info: Vec<PkgInfo> = Vec::new();
-    if let Some((_, stdout, _)) = run(&Cmd::new(vec!["pacman".into(), "-Qi".into()], Some(60), true)) {
+    if let Some((_, stdout, _)) = run(&Cmd::new(
+        vec!["pacman".into(), "-Qi".into()],
+        Some(60),
+        true,
+    )) {
         installed_info = parse_pkg_info(&stdout);
         for info in &installed_info {
             for c in info.conflicts.iter().filter(|c| new_packages.contains(c)) {
@@ -5355,7 +5641,11 @@ fn package_conflicts(
                 .unwrap_or_default();
             new_info
                 .iter()
-                .filter(|i| i.depends.iter().any(|d| d == n || provides.contains(&d.as_str())))
+                .filter(|i| {
+                    i.depends
+                        .iter()
+                        .any(|d| d == n || provides.contains(&d.as_str()))
+                })
                 .map(|i| i.name.clone())
                 .collect()
         };
@@ -5400,7 +5690,10 @@ pub fn restart_packages(new_packages: &[String], new_info: &[PkgInfo]) -> Vec<St
 /// `mutter` (the name without trailing digits), or the incoming package
 /// provides the installed one's name.
 fn same_program(c: &PkgConflict, new_info: Option<&PkgInfo>) -> bool {
-    let bare = |s: &str| s.trim_end_matches(|ch: char| ch.is_ascii_digit()).to_string();
+    let bare = |s: &str| {
+        s.trim_end_matches(|ch: char| ch.is_ascii_digit())
+            .to_string()
+    };
     bare(&c.new_package) == c.installed
         || bare(&c.installed) == c.new_package
         || new_info.is_some_and(|i| i.provides.contains(&c.installed))
@@ -5418,11 +5711,16 @@ fn own_desktop(name: &str, info: Option<&PkgInfo>) -> Option<&'static str> {
     }
     let groups = info.map(|i| i.groups.as_slice()).unwrap_or_default();
     for g in groups {
-        let id = DESKTOP_GROUPS.iter().find(|(grp, _)| grp == g).map(|(_, id)| *id);
+        let id = DESKTOP_GROUPS
+            .iter()
+            .find(|(grp, _)| grp == g)
+            .map(|(_, id)| *id);
         for m in crate::system::DE_META {
             let hit = id == Some(m.id)
                 || g == m.id
-                || crate::system::get_packages(m.id, PkgFamily::Arch).iter().any(|p| p == g);
+                || crate::system::get_packages(m.id, PkgFamily::Arch)
+                    .iter()
+                    .any(|p| p == g);
             if hit {
                 return Some(m.display_name);
             }
@@ -5436,11 +5734,17 @@ fn own_desktop(name: &str, info: Option<&PkgInfo>) -> Option<&'static str> {
 /// stands on its own, and the desktop is guessed by the package itself. It is
 /// required, but not by desktops: empty: a table-based "mutter is GNOME"
 /// would lie if mutter is held by Budgie.
-fn holding_desktops(start: &str, infos: &[PkgInfo], parents: &dyn Fn(&str) -> Vec<String>) -> Vec<String> {
+fn holding_desktops(
+    start: &str,
+    infos: &[PkgInfo],
+    parents: &dyn Fn(&str) -> Vec<String>,
+) -> Vec<String> {
     let info = |n: &str| infos.iter().find(|i| i.name == n);
     let first = parents(start);
     if first.is_empty() {
-        return own_desktop(start, info(start)).map(|d| vec![d.to_string()]).unwrap_or_default();
+        return own_desktop(start, info(start))
+            .map(|d| vec![d.to_string()])
+            .unwrap_or_default();
     }
     let mut found: Vec<String> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -5472,11 +5776,17 @@ pub fn parse_transaction_conflicts(text: &str) -> Vec<PkgConflict> {
     }
     let mut out: Vec<PkgConflict> = Vec::new();
     for line in text.lines() {
-        let Some(head) = line.split(" are in conflict").next().filter(|_| line.contains(" are in conflict")) else {
+        let Some(head) = line
+            .split(" are in conflict")
+            .next()
+            .filter(|_| line.contains(" are in conflict"))
+        else {
             continue;
         };
         let head = head.trim().trim_start_matches("::").trim();
-        let Some((a, b)) = head.split_once(" and ") else { continue };
+        let Some((a, b)) = head.split_once(" and ") else {
+            continue;
+        };
         let c = PkgConflict {
             new_package: strip_version(a.trim()).to_string(),
             installed: strip_version(b.trim()).to_string(),
@@ -5597,7 +5907,11 @@ fn short_version(v: &str) -> String {
 fn swap_label(c: &PkgConflict) -> String {
     match swap_rule(c) {
         Some(r) if !c.installed_version.is_empty() => {
-            format!("{} {}", r.installed_name, short_version(&c.installed_version))
+            format!(
+                "{} {}",
+                r.installed_name,
+                short_version(&c.installed_version)
+            )
         }
         _ => c.installed.clone(),
     }
@@ -5611,7 +5925,9 @@ fn swap_label(c: &PkgConflict) -> String {
 pub fn conflict_swaps(p: &InstallPreview) -> Vec<PkgConflict> {
     let all = !p.conflicts.is_empty()
         && p.blocked.is_empty()
-        && p.conflicts.iter().all(|c| swap_rule(c).is_some() && c.required_by.is_empty() && !c.installed_is_new);
+        && p.conflicts
+            .iter()
+            .all(|c| swap_rule(c).is_some() && c.required_by.is_empty() && !c.installed_is_new);
     if all {
         p.conflicts.clone()
     } else {
@@ -5673,7 +5989,12 @@ pub fn conflict_swap_confirm_text(swaps: &[PkgConflict], desktop: &str) -> Strin
         "%1 (package %2) will be removed, and %3 will be installed in its place; then \
          %4 is set up as usual. It all happens in one pacman transaction: if it doesn't \
          go through, %1 stays installed.\n\nReplace it?",
-        &[&swap_labels(swaps), &installed.join(", "), &new.join(", "), &desktop],
+        &[
+            &swap_labels(swaps),
+            &installed.join(", "),
+            &new.join(", "),
+            &desktop,
+        ],
     );
     let mut notes: Vec<String> = Vec::new();
     for c in swaps {
@@ -5698,23 +6019,39 @@ pub fn conflict_swap_confirm_text(swaps: &[PkgConflict], desktop: &str) -> Strin
 /// set does not install, the installed one stays. Arch only; with an empty
 /// `replace` exactly [`install_cmd`]. Which conflicts are resolved is decided
 /// before the password ([`conflict_swap_approved`]).
-pub fn install_cmd_replacing(family: PkgFamily, packages: &[String], replace: &[String]) -> Result<Vec<String>, String> {
+pub fn install_cmd_replacing(
+    family: PkgFamily,
+    packages: &[String],
+    replace: &[String],
+) -> Result<Vec<String>, String> {
     let mut cmd = install_cmd(family, packages)?;
     if replace.is_empty() {
         return Ok(cmd);
     }
     if family != PkgFamily::Arch {
-        return Err(tr("Rexon can replace a conflicting package only with pacman."));
+        return Err(tr(
+            "Rexon can replace a conflicting package only with pacman.",
+        ));
     }
     check_pkg_names(family, replace)?;
-    let at = cmd.iter().position(|a| a == "--noconfirm").map(|i| i + 1).unwrap_or(cmd.len());
+    let at = cmd
+        .iter()
+        .position(|a| a == "--noconfirm")
+        .map(|i| i + 1)
+        .unwrap_or(cmd.len());
     cmd.insert(at, "--ask=4".to_string());
     Ok(cmd)
 }
 
 fn conflict_desktop(package: &str) -> Option<&'static str> {
-    let id = CONFLICT_DESKTOP_PACKAGES.iter().find(|(p, _)| *p == package)?.1;
-    crate::system::DE_META.iter().find(|m| m.id == id).map(|m| m.display_name)
+    let id = CONFLICT_DESKTOP_PACKAGES
+        .iter()
+        .find(|(p, _)| *p == package)?
+        .1;
+    crate::system::DE_META
+        .iter()
+        .find(|m| m.id == id)
+        .map(|m| m.display_name)
 }
 
 /// A conflict explanation for the person: one for the refusal before the
@@ -5732,11 +6069,15 @@ pub fn conflict_explanation(conflicts: &[PkgConflict]) -> String {
             continue;
         }
         let join = |v: &[String]| (!v.is_empty()).then(|| v.join(", "));
-        let target = join(&c.new_desktops).or_else(|| conflict_desktop(&c.new_package).map(str::to_string));
+        let target =
+            join(&c.new_desktops).or_else(|| conflict_desktop(&c.new_package).map(str::to_string));
         // Someone requires the installed package, but not a desktop: we do not
         // guess the desktop by the table (mutter is held by Budgie, not GNOME).
         let other = join(&c.installed_desktops).or_else(|| {
-            c.required_by.is_empty().then(|| conflict_desktop(&c.installed).map(str::to_string)).flatten()
+            c.required_by
+                .is_empty()
+                .then(|| conflict_desktop(&c.installed).map(str::to_string))
+                .flatten()
         });
         let line = match (target, other) {
             _ if c.installed_is_new => trf(
@@ -5745,9 +6086,21 @@ pub fn conflict_explanation(conflicts: &[PkgConflict]) -> String {
                  can't be installed at once.",
                 &[&c.new_package, &c.installed],
             ),
-            (Some(t), Some(o)) if t != o && c.same_program && !c.new_version.is_empty() && !c.installed_version.is_empty() => {
-                let bare = |s: &str| s.trim_end_matches(|ch: char| ch.is_ascii_digit()).to_string();
-                let program = if bare(&c.new_package) == c.installed { c.installed.clone() } else { bare(&c.installed) };
+            (Some(t), Some(o))
+                if t != o
+                    && c.same_program
+                    && !c.new_version.is_empty()
+                    && !c.installed_version.is_empty() =>
+            {
+                let bare = |s: &str| {
+                    s.trim_end_matches(|ch: char| ch.is_ascii_digit())
+                        .to_string()
+                };
+                let program = if bare(&c.new_package) == c.installed {
+                    c.installed.clone()
+                } else {
+                    bare(&c.installed)
+                };
                 trf(
                     // TRANSLATORS: %1 is the desktop being installed, %2 the installed
                     // desktop, %3 a program both need (e.g. mutter), %4 the version %1
@@ -5766,7 +6119,10 @@ pub fn conflict_explanation(conflicts: &[PkgConflict]) -> String {
                 )
             }
             (Some(t), Some(o)) if t != o => {
-                let new_label = match CONFLICT_PACKAGE_ROLES.iter().find(|(p, _)| *p == c.new_package) {
+                let new_label = match CONFLICT_PACKAGE_ROLES
+                    .iter()
+                    .find(|(p, _)| *p == c.new_package)
+                {
                     Some((_, role)) => format!("{} ({})", tr(role), c.new_package),
                     None => c.new_package.clone(),
                 };
@@ -5824,20 +6180,26 @@ pub fn conflict_skip_explanation(skips: &[ConflictSkip]) -> String {
         };
         let others = (!c.installed_desktops.is_empty()).then(|| c.installed_desktops.join(", "));
         let reason = match others {
-            Some(o) if c.same_program && !c.new_version.is_empty() && !c.installed_version.is_empty() => trf(
-                // TRANSLATORS: %1 is what is not installed (e.g. “the Pantheon
-                // login screen”), %2 a program (e.g. Mutter), %3 the version %1
-                // needs, %4 the installed desktops, %5 the version they need.
-                "⚠️ Not installing %1: it needs %2 %3, and %4 needs %2 %5 — the two \
+            Some(o)
+                if c.same_program
+                    && !c.new_version.is_empty()
+                    && !c.installed_version.is_empty() =>
+            {
+                trf(
+                    // TRANSLATORS: %1 is what is not installed (e.g. “the Pantheon
+                    // login screen”), %2 a program (e.g. Mutter), %3 the version %1
+                    // needs, %4 the installed desktops, %5 the version they need.
+                    "⚠️ Not installing %1: it needs %2 %3, and %4 needs %2 %5 — the two \
                  can't be installed at once.",
-                &[
-                    &label,
-                    &conflict_program_name(c),
-                    &major_version(&c.new_version),
-                    &o,
-                    &major_version(&c.installed_version),
-                ],
-            ),
+                    &[
+                        &label,
+                        &conflict_program_name(c),
+                        &major_version(&c.new_version),
+                        &o,
+                        &major_version(&c.installed_version),
+                    ],
+                )
+            }
             _ if c.installed_is_new => trf(
                 // TRANSLATORS: %1 is what is not installed, %2 a package the rest
                 // of the set needs.
@@ -5867,8 +6229,15 @@ pub fn conflict_skip_explanation(skips: &[ConflictSkip]) -> String {
 /// The program whose two versions the conflict involves (`mutter49` versus
 /// `mutter` → `Mutter`), as a name for the person.
 fn conflict_program_name(c: &PkgConflict) -> String {
-    let bare = |s: &str| s.trim_end_matches(|ch: char| ch.is_ascii_digit()).to_string();
-    let program = if bare(&c.new_package) == c.installed { c.installed.clone() } else { bare(&c.installed) };
+    let bare = |s: &str| {
+        s.trim_end_matches(|ch: char| ch.is_ascii_digit())
+            .to_string()
+    };
+    let program = if bare(&c.new_package) == c.installed {
+        c.installed.clone()
+    } else {
+        bare(&c.installed)
+    };
     CONFLICT_PACKAGE_NAMES
         .iter()
         .find(|(p, _)| *p == program)
@@ -5895,7 +6264,10 @@ fn installed_names(family: PkgFamily, run: &dyn Fn(&Cmd) -> PreviewAnswer) -> Op
 /// version comparison is pacman's own), the other installed ones from the
 /// plan are an own build that is newer or different. No answer: nothing is
 /// dropped.
-pub fn locally_newer(installed_planned: &[String], run: &dyn Fn(&Cmd) -> PreviewAnswer) -> Vec<String> {
+pub fn locally_newer(
+    installed_planned: &[String],
+    run: &dyn Fn(&Cmd) -> PreviewAnswer,
+) -> Vec<String> {
     if installed_planned.is_empty() {
         return Vec::new();
     }
@@ -5922,12 +6294,17 @@ pub fn locally_newer(installed_planned: &[String], run: &dyn Fn(&Cmd) -> Preview
 
 /// Split the transaction plan into (installed: updates, new). Without the
 /// installed list everything stays new.
-pub fn split_installed(planned: Vec<String>, installed: Option<Vec<String>>) -> (Vec<String>, Vec<String>) {
+pub fn split_installed(
+    planned: Vec<String>,
+    installed: Option<Vec<String>>,
+) -> (Vec<String>, Vec<String>) {
     let Some(installed) = installed else {
         return (Vec::new(), planned);
     };
     let installed: std::collections::HashSet<String> = installed.into_iter().collect();
-    planned.into_iter().partition(|name| installed.contains(name))
+    planned
+        .into_iter()
+        .partition(|name| installed.contains(name))
 }
 
 /// Live preview: commands go through `utils::run` (LANG=C). Quietly, without
@@ -6084,10 +6461,7 @@ fn valid_owner_path(path: &str) -> bool {
 /// written for "path is owned by package version" would give an empty owner
 /// map, i.e. an empty "System" list instead of an answer. The honest answer
 /// is `None`.
-pub fn file_owner_queries(
-    family: PkgFamily,
-    paths: &[String],
-) -> Option<Vec<InstalledPkgQuery>> {
+pub fn file_owner_queries(family: PkgFamily, paths: &[String]) -> Option<Vec<InstalledPkgQuery>> {
     if family != PkgFamily::Arch {
         return None;
     }
@@ -6122,8 +6496,10 @@ pub const PKG_LOCK_TIMEOUT_SECS: u64 = 300;
 pub const PKG_LOCK_WAIT_STAGE: &str = "wait_lock";
 /// What to tell the person while we wait for someone else's transaction.
 pub fn pkg_lock_wait_message() -> String {
-    tr("⏳ Waiting for the package manager to become free (another transaction \
-        is still running its hooks)…")
+    tr(
+        "⏳ Waiting for the package manager to become free (another transaction \
+        is still running its hooks)…",
+    )
 }
 /// The "lock is free" answer: families without a lock at all answer it too.
 pub const PKG_LOCK_OK: &str = "ok";
@@ -6348,7 +6724,9 @@ pub fn log_tail_line(kind: LogTailKind, raw: &str) -> Option<(String, String)> {
                 None => ("raw".to_string(), line.to_string()),
             })
         }
-        LogTailKind::Aur => crate::aur_install::progress_line(raw).map(|line| ("aur".to_string(), line)),
+        LogTailKind::Aur => {
+            crate::aur_install::progress_line(raw).map(|line| ("aur".to_string(), line))
+        }
         LogTailKind::Build => crate::aeroshell::rebuild_line(raw)
             .map(|line| (crate::aeroshell::REBUILD_LINE_STAGE.to_string(), line)),
         LogTailKind::Raw => {
@@ -6487,8 +6865,7 @@ pub const PLASMA_FORK_STOCK_REPLACEMENTS: &[(&str, &[&str])] = &[
 ];
 
 fn is_plasma_fork_name(name: &str) -> bool {
-    PLASMA_FORK_PREFIXES.iter().any(|p| name.starts_with(p))
-        || PLASMA_FORK_EXTRA.contains(&name)
+    PLASMA_FORK_PREFIXES.iter().any(|p| name.starts_with(p)) || PLASMA_FORK_EXTRA.contains(&name)
 }
 
 /// Port of `filter_plasma_forks`: pick the forks from a list of installed
@@ -6590,7 +6967,11 @@ pub fn fork_stock_target(
     let mut unchecked: Option<String> = None;
     for name in &candidates {
         match target_exists(name) {
-            Some(true) => return ForkStockTarget::Found { package: name.clone() },
+            Some(true) => {
+                return ForkStockTarget::Found {
+                    package: name.clone(),
+                }
+            }
             Some(false) => {}
             None => {
                 if unchecked.is_none() {
@@ -6806,13 +7187,23 @@ pub fn plasma_fork_reset_plan(
     if !split.removable.is_empty() {
         steps.push(format!(
             "pacman -Rns --noconfirm {}",
-            split.removable.iter().map(|f| shlex_quote(f)).collect::<Vec<_>>().join(" ")
+            split
+                .removable
+                .iter()
+                .map(|f| shlex_quote(f))
+                .collect::<Vec<_>>()
+                .join(" ")
         ));
     }
     if !split.stock.is_empty() {
         steps.push(format!(
             "pacman -S --noconfirm --needed {}",
-            split.stock.iter().map(|s| shlex_quote(s)).collect::<Vec<_>>().join(" ")
+            split
+                .stock
+                .iter()
+                .map(|s| shlex_quote(s))
+                .collect::<Vec<_>>()
+                .join(" ")
         ));
     }
     if steps.is_empty() {
@@ -6862,11 +7253,7 @@ impl TargetExistsMemo {
     /// Answer by name: asks the probe ONLY about what it has not asked yet.
     /// `None` ("could not ask") is remembered too: there is nothing to re-ask,
     /// the answer will not change, and an extra pacman run costs seconds.
-    pub fn answer(
-        &mut self,
-        package: &str,
-        probe: &dyn Fn(&str) -> Option<bool>,
-    ) -> Option<bool> {
+    pub fn answer(&mut self, package: &str, probe: &dyn Fn(&str) -> Option<bool>) -> Option<bool> {
         if let Some(known) = self.seen.get(package) {
             return *known;
         }
@@ -6938,7 +7325,10 @@ pub fn plasma_fork_preview(
         PlasmaForkReset::NoForks { .. } | PlasmaForkReset::NoActions { .. } => nothing(),
         PlasmaForkReset::Run { .. } => {
             match plasma_fork_recovery_command(forks, qi_output, &cached) {
-                Some(cmd) => PlasmaForkAnswer { ok: true, message: cmd },
+                Some(cmd) => PlasmaForkAnswer {
+                    ok: true,
+                    message: cmd,
+                },
                 None => PlasmaForkAnswer {
                     ok: false,
                     message: plasma_fork_no_command_message(),
@@ -7138,7 +7528,11 @@ pub fn plymouth_package_default(defaults_text: Option<&str>) -> Option<String> {
             // The first 6 bytes are ASCII, slicing at a character boundary is safe.
             let v = line[6..].trim();
             // The original returns from the FIRST matching line, even an empty one.
-            return if v.is_empty() { None } else { Some(v.to_string()) };
+            return if v.is_empty() {
+                None
+            } else {
+                Some(v.to_string())
+            };
         }
     }
     None
@@ -7209,7 +7603,11 @@ pub enum PlymouthReset {
     /// update-alternatives.
     NoTool,
     /// One `pkexec sh -c "set -e; …"`; `shell` is the body for the error text.
-    Run { cmd: Cmd, shell: String, target: String },
+    Run {
+        cmd: Cmd,
+        shell: String,
+        target: String,
+    },
 }
 
 /// Port of the deciding part of `reset_plymouth_to_default`.
@@ -7229,7 +7627,9 @@ pub fn plymouth_reset_plan(
         _ => return PlymouthReset::NoTarget,
     };
     if current == Some(target) {
-        return PlymouthReset::AlreadyDefault { target: target.to_string() };
+        return PlymouthReset::AlreadyDefault {
+            target: target.to_string(),
+        };
     }
     let shell = if has_set_default_theme {
         format!("plymouth-set-default-theme {} -R", shlex_quote(target))
@@ -7416,7 +7816,12 @@ pub const SDDM_REXON_FILES: &[&str] = &["zz-rexon-theme.conf"];
 /// equivalent to a case-insensitive substring search (we do not pull our own
 /// regex engine into the core).
 pub const SDDM_FORK_TOKENS: &[&str] = &[
-    "wackyideas", "sevenstart", "aeroshell", "aerothemeplasma", "se7enaero", "win7os",
+    "wackyideas",
+    "sevenstart",
+    "aeroshell",
+    "aerothemeplasma",
+    "se7enaero",
+    "win7os",
 ];
 
 fn has_sddm_fork_token(s: &str) -> bool {
@@ -7725,15 +8130,34 @@ pub const LOGIN_SESSION_SOURCES: &[SessionSource] = &[
     SessionSource {
         dirs: &[SDDM_DISTRO_CONF_D, SDDM_CONF_D],
         file: "/etc/sddm.conf",
-        keys: &[SessionKey { group: "Autologin", key: "Session" }],
+        keys: &[SessionKey {
+            group: "Autologin",
+            key: "Session",
+        }],
     },
-    SessionSource { dirs: &[], file: SDDM_STATE_FILE, keys: &[SessionKey { group: "Last", key: "Session" }] },
     SessionSource {
-        dirs: &["/usr/lib/plasmalogin/plasmalogin.conf.d", "/etc/plasmalogin.conf.d"],
+        dirs: &[],
+        file: SDDM_STATE_FILE,
+        keys: &[SessionKey {
+            group: "Last",
+            key: "Session",
+        }],
+    },
+    SessionSource {
+        dirs: &[
+            "/usr/lib/plasmalogin/plasmalogin.conf.d",
+            "/etc/plasmalogin.conf.d",
+        ],
         file: "/etc/plasmalogin.conf",
         keys: &[
-            SessionKey { group: "Autologin", key: "Session" },
-            SessionKey { group: "Greeter", key: "PreselectedSession" },
+            SessionKey {
+                group: "Autologin",
+                key: "Session",
+            },
+            SessionKey {
+                group: "Greeter",
+                key: "PreselectedSession",
+            },
         ],
     },
 ];
@@ -7754,7 +8178,11 @@ pub fn wayland_session_file(s: &SessionSuccessor) -> String {
 fn source_files(src: &SessionSource, list: &dyn Fn(&str) -> Vec<String>) -> Vec<String> {
     let mut out = Vec::new();
     for dir in src.dirs {
-        out.extend(sddm_conf_read_order(&list(dir)).iter().map(|n| format!("{dir}/{n}")));
+        out.extend(
+            sddm_conf_read_order(&list(dir))
+                .iter()
+                .map(|n| format!("{dir}/{n}")),
+        );
     }
     out.push(src.file.to_string());
     out
@@ -7762,10 +8190,16 @@ fn source_files(src: &SessionSource, list: &dyn Fn(&str) -> Vec<String>) -> Vec<
 
 /// Sessions the login screens open or offer by themselves: the resulting
 /// value of each key of each source (empty ones dropped).
-pub fn login_session_values(read: &dyn Fn(&str) -> Option<String>, list: &dyn Fn(&str) -> Vec<String>) -> Vec<String> {
+pub fn login_session_values(
+    read: &dyn Fn(&str) -> Option<String>,
+    list: &dyn Fn(&str) -> Vec<String>,
+) -> Vec<String> {
     let mut out = Vec::new();
     for src in LOGIN_SESSION_SOURCES {
-        let texts: Vec<String> = source_files(src, list).iter().filter_map(|p| read(p)).collect();
+        let texts: Vec<String> = source_files(src, list)
+            .iter()
+            .filter_map(|p| read(p))
+            .collect();
         for k in src.keys {
             out.extend(crate::login_rescue::ini_value(&texts, k.group, k.key));
         }
@@ -7828,7 +8262,9 @@ pub fn rewrite_ini_values(
         let matched = !t.starts_with('#')
             && !t.starts_with(';')
             && body.split_once('=').is_some_and(|(k, v)| {
-                keys.iter().any(|sk| sk.group == group && sk.key == k.trim()) && hit(v)
+                keys.iter()
+                    .any(|sk| sk.group == group && sk.key == k.trim())
+                    && hit(v)
             });
         if !matched {
             out.push_str(line);
@@ -7897,8 +8333,16 @@ pub fn plan_wayland_default(
             }
         }
     }
-    let after = |p: &str| edits.iter().find(|e| e.path == p).map(|e| e.text.clone()).or_else(|| read(p));
-    let still = login_session_values(&after, list).iter().any(|v| crate::update_guard::session_file_name(v) == s.x11);
+    let after = |p: &str| {
+        edits
+            .iter()
+            .find(|e| e.path == p)
+            .map(|e| e.text.clone())
+            .or_else(|| read(p))
+    };
+    let still = login_session_values(&after, list)
+        .iter()
+        .any(|v| crate::update_guard::session_file_name(v) == s.x11);
     if still {
         SessionSwitch::Elsewhere
     } else if edits.is_empty() {
@@ -7914,7 +8358,10 @@ pub fn plan_wayland_default(
 pub const SDDM_THEME_SOURCE: SessionSource = SessionSource {
     dirs: &[SDDM_DISTRO_CONF_D, SDDM_CONF_D],
     file: "/etc/sddm.conf",
-    keys: &[SessionKey { group: "Theme", key: "Current" }],
+    keys: &[SessionKey {
+        group: "Theme",
+        key: "Current",
+    }],
 };
 
 /// Our own SDDM theme file: written only when no `/etc` file sets the theme
@@ -7930,8 +8377,14 @@ pub fn sddm_theme_files(list: &dyn Fn(&str) -> Vec<String>) -> Vec<String> {
 }
 
 /// The theme SDDM shows with such settings (`None`: the built-in one).
-pub fn sddm_effective_theme(read: &dyn Fn(&str) -> Option<String>, list: &dyn Fn(&str) -> Vec<String>) -> Option<String> {
-    let texts: Vec<String> = source_files(&SDDM_THEME_SOURCE, list).iter().filter_map(|p| read(p)).collect();
+pub fn sddm_effective_theme(
+    read: &dyn Fn(&str) -> Option<String>,
+    list: &dyn Fn(&str) -> Vec<String>,
+) -> Option<String> {
+    let texts: Vec<String> = source_files(&SDDM_THEME_SOURCE, list)
+        .iter()
+        .filter_map(|p| read(p))
+        .collect();
     crate::login_rescue::ini_value(&texts, "Theme", "Current")
 }
 
@@ -7958,12 +8411,20 @@ pub fn plan_sddm_theme(
         if !path.starts_with("/etc/") {
             continue;
         }
-        if let Some(text) = read(&path).and_then(|t| rewrite_ini_values(&t, src.keys, &|_| true, &|_| theme.to_string())) {
+        if let Some(text) = read(&path)
+            .and_then(|t| rewrite_ini_values(&t, src.keys, &|_| true, &|_| theme.to_string()))
+        {
             edits.push(SessionEdit { path, text });
         }
     }
     let effective = |edits: &[SessionEdit]| {
-        let after = |p: &str| edits.iter().find(|e| e.path == p).map(|e| e.text.clone()).or_else(|| read(p));
+        let after = |p: &str| {
+            edits
+                .iter()
+                .find(|e| e.path == p)
+                .map(|e| e.text.clone())
+                .or_else(|| read(p))
+        };
         let list_after = |d: &str| {
             let mut names = list(d);
             for e in edits {
@@ -7977,7 +8438,9 @@ pub fn plan_sddm_theme(
         };
         sddm_effective_theme(&after, &list_after)
     };
-    if effective(&edits).as_deref() != Some(theme) && !edits.iter().any(|e| e.path == SDDM_REXON_THEME_CONF) {
+    if effective(&edits).as_deref() != Some(theme)
+        && !edits.iter().any(|e| e.path == SDDM_REXON_THEME_CONF)
+    {
         edits.push(SessionEdit {
             path: SDDM_REXON_THEME_CONF.to_string(),
             text: format!("[Theme]\nCurrent={theme}\n"),
@@ -8044,8 +8507,13 @@ pub const SDDM_LOOK_FILE_MAX_BYTES: u64 = 1024 * 1024;
 pub const SDDM_USER: &str = "sddm";
 /// Desktop files transferred into `~sddm/.config` (the path is inside
 /// `.config` of both the user and `sddm`). The helper accepts no others.
-pub const SDDM_LOOK_FILES: &[&str] =
-    &["kdeglobals", "plasmarc", "kcminputrc", "kwinoutputconfig.json", "fontconfig/fonts.conf"];
+pub const SDDM_LOOK_FILES: &[&str] = &[
+    "kdeglobals",
+    "plasmarc",
+    "kcminputrc",
+    "kwinoutputconfig.json",
+    "fontconfig/fonts.conf",
+];
 /// What «Reset» removes in the `sddm` home directory (besides the cache): the
 /// transferred files and the kscreen monitor layout the kcm put there.
 pub const SDDM_LOOK_RESET_PATHS: &[&str] = &[
@@ -8059,15 +8527,33 @@ pub const SDDM_LOOK_RESET_PATHS: &[&str] = &[
 
 /// SDDM settings keys touched by the look transfer (as in the kcm).
 pub const SDDM_LOOK_KEYS: &[SessionKey] = &[
-    SessionKey { group: "Theme", key: "CursorTheme" },
-    SessionKey { group: "Theme", key: "CursorSize" },
-    SessionKey { group: "Theme", key: "Font" },
-    SessionKey { group: "X11", key: "ServerArguments" },
-    SessionKey { group: "General", key: "Numlock" },
+    SessionKey {
+        group: "Theme",
+        key: "CursorTheme",
+    },
+    SessionKey {
+        group: "Theme",
+        key: "CursorSize",
+    },
+    SessionKey {
+        group: "Theme",
+        key: "Font",
+    },
+    SessionKey {
+        group: "X11",
+        key: "ServerArguments",
+    },
+    SessionKey {
+        group: "General",
+        key: "Numlock",
+    },
 ];
 
-const SDDM_LOOK_SOURCE: SessionSource =
-    SessionSource { dirs: &[SDDM_DISTRO_CONF_D, SDDM_CONF_D], file: "/etc/sddm.conf", keys: SDDM_LOOK_KEYS };
+const SDDM_LOOK_SOURCE: SessionSource = SessionSource {
+    dirs: &[SDDM_DISTRO_CONF_D, SDDM_CONF_D],
+    file: "/etc/sddm.conf",
+    keys: SDDM_LOOK_KEYS,
+};
 
 /// NumLock at login (SDDM's `[General] Numlock`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
@@ -8137,14 +8623,20 @@ pub fn server_args_with_dpi(current: &str, dpi: Option<u32>) -> String {
 /// What key `k` should become (SDDM's reading result `current`): `None`:
 /// leave alone, `Some(None)`: remove from the `/etc` files, `Some(Some(v))`:
 /// the value. `look: None` means «Reset».
-fn sddm_look_want(k: &SessionKey, look: Option<&SddmLook>, current: Option<&str>) -> Option<Option<String>> {
+fn sddm_look_want(
+    k: &SessionKey,
+    look: Option<&SddmLook>,
+    current: Option<&str>,
+) -> Option<Option<String>> {
     let nonempty = |s: String| (!s.trim().is_empty()).then_some(s);
     match (look, k.key) {
         (Some(l), "CursorTheme") => Some(l.cursor_theme.clone()),
         (Some(l), "CursorSize") => Some(l.cursor_size.map(|n| n.to_string())),
         (Some(l), "Font") => l.font.clone().map(Some),
         (Some(l), "Numlock") => l.numlock.map(|n| Some(n.value().to_string())),
-        (Some(l), "ServerArguments") => l.dpi.map(|d| nonempty(server_args_with_dpi(current.unwrap_or(""), Some(d)))),
+        (Some(l), "ServerArguments") => l
+            .dpi
+            .map(|d| nonempty(server_args_with_dpi(current.unwrap_or(""), Some(d)))),
         (None, "ServerArguments") => current
             .filter(|c| c.split_whitespace().any(|w| w == "-dpi"))
             .map(|c| nonempty(server_args_with_dpi(c, None))),
@@ -8179,7 +8671,9 @@ pub fn drop_ini_keys(text: &str, keys: &[SessionKey]) -> Option<String> {
                 let hit = !t.starts_with('#')
                     && !t.starts_with(';')
                     && !t.starts_with('[')
-                    && t.split_once('=').is_some_and(|(k, _)| keys.iter().any(|sk| sk.group == name && sk.key == k.trim()));
+                    && t.split_once('=').is_some_and(|(k, _)| {
+                        keys.iter().any(|sk| sk.group == name && sk.key == k.trim())
+                    });
                 dropped |= hit;
                 !hit
             })
@@ -8220,7 +8714,10 @@ pub(crate) fn ini_put(existing: Option<&str>, group: &str, key: &str, value: &st
         if cur != group || t.is_empty() {
             continue;
         }
-        if !t.starts_with('#') && !t.starts_with(';') && t.split_once('=').is_some_and(|(k, _)| k.trim() == key) {
+        if !t.starts_with('#')
+            && !t.starts_with(';')
+            && t.split_once('=').is_some_and(|(k, _)| k.trim() == key)
+        {
             let mut out: String = lines[..i].concat();
             out.push_str(&format!("{key}={value}\n"));
             out.push_str(&lines[i + 1..].concat());
@@ -8265,7 +8762,13 @@ pub fn plan_sddm_look(
 ) -> SessionSwitch {
     let src = &SDDM_LOOK_SOURCE;
     let mut edits: Vec<SessionEdit> = Vec::new();
-    let after = |edits: &[SessionEdit], p: &str| edits.iter().find(|e| e.path == p).map(|e| e.text.clone()).or_else(|| read(p));
+    let after = |edits: &[SessionEdit], p: &str| {
+        edits
+            .iter()
+            .find(|e| e.path == p)
+            .map(|e| e.text.clone())
+            .or_else(|| read(p))
+    };
     let files_after = |edits: &[SessionEdit]| {
         let list_after = |d: &str| {
             let mut names = list(d);
@@ -8281,24 +8784,40 @@ pub fn plan_sddm_look(
         source_files(src, &list_after)
     };
     let effective = |edits: &[SessionEdit], k: &SessionKey| {
-        let texts: Vec<String> = files_after(edits).iter().filter_map(|p| after(edits, p)).collect();
+        let texts: Vec<String> = files_after(edits)
+            .iter()
+            .filter_map(|p| after(edits, p))
+            .collect();
         crate::login_rescue::ini_value(&texts, k.group, k.key)
     };
-    let put = |edits: &mut Vec<SessionEdit>, path: &str, text: String| match edits.iter_mut().find(|e| e.path == path) {
+    let put = |edits: &mut Vec<SessionEdit>, path: &str, text: String| match edits
+        .iter_mut()
+        .find(|e| e.path == path)
+    {
         Some(e) => e.text = text,
-        None => edits.push(SessionEdit { path: path.to_string(), text }),
+        None => edits.push(SessionEdit {
+            path: path.to_string(),
+            text,
+        }),
     };
     let mut wanted: Vec<(SessionKey, String)> = Vec::new();
     for k in SDDM_LOOK_KEYS {
         let current = effective(&edits, k);
-        let Some(mut want) = sddm_look_want(k, look, current.as_deref()) else { continue };
+        let Some(mut want) = sddm_look_want(k, look, current.as_deref()) else {
+            continue;
+        };
         // «Reset»: if without the `/etc` lines the key already gives the right
         // thing (`-dpi` is gone, the package value remains), the lines are removed
         // rather than rewritten with a copy of the package value.
         if look.is_none() && want.is_some() {
             let mut trial = edits.clone();
-            for path in files_after(&trial).into_iter().filter(|p| p.starts_with("/etc/")) {
-                if let Some(n) = after(&trial, &path).and_then(|t| drop_ini_keys(&t, std::slice::from_ref(k))) {
+            for path in files_after(&trial)
+                .into_iter()
+                .filter(|p| p.starts_with("/etc/"))
+            {
+                if let Some(n) =
+                    after(&trial, &path).and_then(|t| drop_ini_keys(&t, std::slice::from_ref(k)))
+                {
                     put(&mut trial, &path, n);
                 }
             }
@@ -8306,11 +8825,18 @@ pub fn plan_sddm_look(
                 want = None;
             }
         }
-        for path in files_after(&edits).into_iter().filter(|p| p.starts_with("/etc/")) {
-            let Some(text) = after(&edits, &path) else { continue };
+        for path in files_after(&edits)
+            .into_iter()
+            .filter(|p| p.starts_with("/etc/"))
+        {
+            let Some(text) = after(&edits, &path) else {
+                continue;
+            };
             let new = match &want {
                 None => drop_ini_keys(&text, std::slice::from_ref(k)),
-                Some(v) => rewrite_ini_values(&text, std::slice::from_ref(k), &|_| true, &|_| v.clone()),
+                Some(v) => {
+                    rewrite_ini_values(&text, std::slice::from_ref(k), &|_| true, &|_| v.clone())
+                }
             };
             if let Some(n) = new {
                 put(&mut edits, &path, n);
@@ -8319,12 +8845,19 @@ pub fn plan_sddm_look(
         if let Some(v) = want {
             if effective(&edits, k).as_deref() != Some(v.as_str()) {
                 let base = after(&edits, SDDM_KDE_SETTINGS_CONF);
-                put(&mut edits, SDDM_KDE_SETTINGS_CONF, ini_put(base.as_deref(), k.group, k.key, &v));
+                put(
+                    &mut edits,
+                    SDDM_KDE_SETTINGS_CONF,
+                    ini_put(base.as_deref(), k.group, k.key, &v),
+                );
             }
             wanted.push((*k, v));
         }
     }
-    if wanted.iter().any(|(k, v)| effective(&edits, k).as_deref() != Some(v.as_str())) {
+    if wanted
+        .iter()
+        .any(|(k, v)| effective(&edits, k).as_deref() != Some(v.as_str()))
+    {
         SessionSwitch::Elsewhere
     } else if edits.is_empty() {
         SessionSwitch::Nothing
@@ -8336,7 +8869,8 @@ pub fn plan_sddm_look(
 /// Name of the SDDM theme settings file (`[SddmGreeterTheme] ConfigFile=` in
 /// `metadata.desktop`): only a simple name inside the theme directory.
 pub fn sddm_theme_config_name(metadata: &str) -> Option<String> {
-    let v = crate::login_rescue::ini_value(&[metadata.to_string()], "SddmGreeterTheme", "ConfigFile")?;
+    let v =
+        crate::login_rescue::ini_value(&[metadata.to_string()], "SddmGreeterTheme", "ConfigFile")?;
     let ok = !v.is_empty()
         && !v.contains('/')
         && !v.starts_with('.')
@@ -8393,19 +8927,30 @@ pub fn sddm_theme_qt_version(metadata: &str) -> u32 {
 }
 
 /// The background of the theme in `theme_dir` by its files.
-pub fn sddm_theme_background(theme_dir: &str, read: &dyn Fn(&str) -> Option<String>) -> SddmBackground {
+pub fn sddm_theme_background(
+    theme_dir: &str,
+    read: &dyn Fn(&str) -> Option<String>,
+) -> SddmBackground {
     let dir = theme_dir.trim_end_matches('/');
     let metadata = read(&format!("{dir}/metadata.desktop"));
     let qt = metadata.as_deref().map(sddm_theme_qt_version).unwrap_or(5);
     let Some(name) = metadata.and_then(|m| sddm_theme_config_name(&m)) else {
-        return SddmBackground { qt, ..SddmBackground::default() };
+        return SddmBackground {
+            qt,
+            ..SddmBackground::default()
+        };
     };
     let config = format!("{dir}/{name}");
     let Some(base) = read(&config) else {
-        return SddmBackground { qt, ..SddmBackground::default() };
+        return SddmBackground {
+            qt,
+            ..SddmBackground::default()
+        };
     };
     let user = read(&format!("{config}.user"));
-    let user_bg = user.as_ref().and_then(|u| crate::login_rescue::ini_value(&[u.clone()], "General", "background"));
+    let user_bg = user
+        .as_ref()
+        .and_then(|u| crate::login_rescue::ini_value(&[u.clone()], "General", "background"));
     // As KConfig with cascading: the `.user` value is stronger than the theme file.
     let clock = user
         .as_ref()
@@ -8413,7 +8958,10 @@ pub fn sddm_theme_background(theme_dir: &str, read: &dyn Fn(&str) -> Option<Stri
         .or_else(|| crate::login_rescue::ini_value(&[base.clone()], "General", "showClock"))
         .and_then(|v| kconfig_bool(&v))
         .unwrap_or(true);
-    let bg = user_bg.clone().or_else(|| crate::login_rescue::ini_value(&[base], "General", "background")).unwrap_or_default();
+    let bg = user_bg
+        .clone()
+        .or_else(|| crate::login_rescue::ini_value(&[base], "General", "background"))
+        .unwrap_or_default();
     let image = if bg.is_empty() {
         String::new()
     } else if bg.starts_with('/') {
@@ -8422,8 +8970,19 @@ pub fn sddm_theme_background(theme_dir: &str, read: &dyn Fn(&str) -> Option<Stri
         format!("{dir}/{bg}")
     };
     let custom = user_bg.as_deref().is_some_and(|b| !b.is_empty());
-    let ours = user_bg.as_deref().is_some_and(|b| sddm_background_is_ours(b));
-    SddmBackground { supported: true, config, image, custom, ours, clock, qt, ..SddmBackground::default() }
+    let ours = user_bg
+        .as_deref()
+        .is_some_and(|b| sddm_background_is_ours(b));
+    SddmBackground {
+        supported: true,
+        config,
+        image,
+        custom,
+        ours,
+        clock,
+        qt,
+        ..SddmBackground::default()
+    }
 }
 
 /// The file name is a background picture put by Rexon (`rexon-background.png`).
@@ -8436,7 +8995,12 @@ pub fn sddm_background_is_ours(name: &str) -> bool {
 /// New `<ConfigFile>.user` text with «Show clock» = `show` (as the kcm: the
 /// `showClock` key is written explicitly even for "yes"). `None`: nothing to change.
 pub fn sddm_clock_user_text(existing: Option<&str>, show: bool) -> Option<String> {
-    let t = ini_put(existing, "General", "showClock", if show { "true" } else { "false" });
+    let t = ini_put(
+        existing,
+        "General",
+        "showClock",
+        if show { "true" } else { "false" },
+    );
     (existing != Some(t.as_str())).then_some(t)
 }
 
@@ -8457,7 +9021,9 @@ pub fn qt_webp_plugin_paths(qt: u32) -> Vec<String> {
             format!("/usr/lib/{triplet}/qt{qt}/plugins"),
         ]
     };
-    dirs.into_iter().map(|d| format!("{d}/imageformats/libqwebp.so")).collect()
+    dirs.into_iter()
+        .map(|d| format!("{d}/imageformats/libqwebp.so"))
+        .collect()
 }
 
 /// Whether a greeter on Qt `qt` shows a WebP picture: the module exists in
@@ -8483,7 +9049,16 @@ pub fn sddm_background_user_text(existing: Option<&str>, image: Option<&str>) ->
         }
         None => drop_ini_keys(
             existing?,
-            &[SessionKey { group: "General", key: "background" }, SessionKey { group: "General", key: "type" }],
+            &[
+                SessionKey {
+                    group: "General",
+                    key: "background",
+                },
+                SessionKey {
+                    group: "General",
+                    key: "type",
+                },
+            ],
         ),
     }
 }
@@ -8561,7 +9136,8 @@ pub struct KeptBackground {
 
 /// Text of the `<kind>.json` mark.
 pub fn kept_background_marker(kept: &KeptBackground) -> String {
-    serde_json::json!({"file": kept.file, "source": kept.source, "set_at": kept.set_at}).to_string() + "\n"
+    serde_json::json!({"file": kept.file, "source": kept.source, "set_at": kept.set_at}).to_string()
+        + "\n"
 }
 
 /// Copy of kind `kind` in directory `dir`: the picture path and the mark. No
@@ -8572,16 +9148,24 @@ pub fn kept_login_background(
     read: &dyn Fn(&str) -> Option<String>,
     exists: &dyn Fn(&str) -> bool,
 ) -> Option<(String, KeptBackground)> {
-    let marker: serde_json::Value = serde_json::from_str(&read(&format!("{dir}/{kind}.json"))?).ok()?;
+    let marker: serde_json::Value =
+        serde_json::from_str(&read(&format!("{dir}/{kind}.json"))?).ok()?;
     let file = marker.get("file")?.as_str()?.to_string();
-    let ok = file.strip_prefix(kind).and_then(|r| r.strip_prefix('.')).is_some_and(|e| matches!(e, "png" | "jpg" | "webp"));
+    let ok = file
+        .strip_prefix(kind)
+        .and_then(|r| r.strip_prefix('.'))
+        .is_some_and(|e| matches!(e, "png" | "jpg" | "webp"));
     let path = format!("{dir}/{file}");
     if !ok || !exists(&path) {
         return None;
     }
     let kept = KeptBackground {
         file,
-        source: marker.get("source").and_then(|v| v.as_str()).unwrap_or_default().to_string(),
+        source: marker
+            .get("source")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string(),
         set_at: marker.get("set_at").and_then(|v| v.as_u64()).unwrap_or(0),
     };
     Some((path, kept))
@@ -8589,13 +9173,23 @@ pub fn kept_login_background(
 
 /// Put a copy of picture `source` (extension `ext` by signature) as kind
 /// `kind` into directory `dir` with a mark; previous copies of this kind go.
-pub fn keep_login_background_in(dir: &str, kind: &str, source: &str, ext: &str, now: u64) -> std::io::Result<String> {
+pub fn keep_login_background_in(
+    dir: &str,
+    kind: &str,
+    source: &str,
+    ext: &str,
+    now: u64,
+) -> std::io::Result<String> {
     drop_login_background_in(dir, kind);
     std::fs::create_dir_all(dir)?;
     let file = format!("{kind}.{ext}");
     let path = format!("{dir}/{file}");
     std::fs::copy(source, &path)?;
-    let marker = kept_background_marker(&KeptBackground { file, source: source.to_string(), set_at: now });
+    let marker = kept_background_marker(&KeptBackground {
+        file,
+        source: source.to_string(),
+        set_at: now,
+    });
     std::fs::write(format!("{dir}/{kind}.json"), marker)?;
     Ok(path)
 }
@@ -8610,15 +9204,19 @@ pub fn drop_login_background_in(dir: &str, kind: &str) {
 /// Copies directory on the live machine (`$XDG_DATA_HOME` or `~/.local/share`).
 pub fn login_background_keep_dir_live() -> String {
     let home = std::env::var("HOME").unwrap_or_default();
-    let xdg = std::env::var("XDG_DATA_HOME").ok().filter(|v| !v.is_empty());
+    let xdg = std::env::var("XDG_DATA_HOME")
+        .ok()
+        .filter(|v| !v.is_empty());
     login_background_keep_dir(&crate::utils::data_home(xdg.as_deref(), &home))
 }
 
 /// Path of our own copy of kind `kind` on the live machine.
 pub fn kept_login_background_live(kind: &str) -> Option<String> {
     let dir = login_background_keep_dir_live();
-    kept_login_background(&dir, kind, &|p| std::fs::read_to_string(p).ok(), &|p| std::path::Path::new(p).is_file())
-        .map(|(p, _)| p)
+    kept_login_background(&dir, kind, &|p| std::fs::read_to_string(p).ok(), &|p| {
+        std::path::Path::new(p).is_file()
+    })
+    .map(|(p, _)| p)
 }
 
 /// After a successful background change: picture `image` means put a copy (a
@@ -8632,11 +9230,16 @@ pub fn sync_kept_login_background_live(kind: &str, image: Option<&str>, webp: bo
         return;
     };
     let mut head = [0u8; 16];
-    let n = std::fs::File::open(src).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
+    let n = std::fs::File::open(src)
+        .and_then(|mut f| f.read(&mut head))
+        .unwrap_or(0);
     let Some(ext) = login_image_ext_with(&head[..n], webp) else {
         return;
     };
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
     if let Err(e) = keep_login_background_in(&dir, kind, src, ext, now) {
         crate::log_warn!("login", "копия фона экрана входа не сохранилась: {e}");
     }
@@ -8660,12 +9263,18 @@ pub fn custom_background_preview(
         if readable(current) {
             return (current.to_string(), tr("Background: your picture"));
         }
-        return (String::new(), tr("Background: your picture — no preview, Rexon has no copy of it"));
+        return (
+            String::new(),
+            tr("Background: your picture — no preview, Rexon has no copy of it"),
+        );
     }
     if readable(current) {
         (current.to_string(), tr("Background: set outside Rexon"))
     } else {
-        (String::new(), tr("Background: set outside Rexon — no preview, the file can't be read"))
+        (
+            String::new(),
+            tr("Background: set outside Rexon — no preview, the file can't be read"),
+        )
     }
 }
 
@@ -8744,9 +9353,11 @@ pub fn desktop_greeter_look(
     let mut out = DesktopLook::default();
     if plasma {
         out.look.cursor_theme = ini("kcminputrc", "Mouse", "cursorTheme");
-        out.look.cursor_size = ini("kcminputrc", "Mouse", "cursorSize").and_then(|v| crate::themes::parse_cursor_size(&v));
+        out.look.cursor_size = ini("kcminputrc", "Mouse", "cursorSize")
+            .and_then(|v| crate::themes::parse_cursor_size(&v));
         out.look.font = ini("kdeglobals", "General", "font");
-        out.look.numlock = ini("kcminputrc", "Keyboard", "NumLock").and_then(|v| SddmNumlock::from_kcminput(&v));
+        out.look.numlock =
+            ini("kcminputrc", "Keyboard", "NumLock").and_then(|v| SddmNumlock::from_kcminput(&v));
         out.look.dpi = ini("kcmfonts", "General", "forceFontDPI")
             .and_then(|v| v.parse::<u32>().ok())
             .filter(|d| (48..=480).contains(d));
@@ -8755,11 +9366,20 @@ pub fn desktop_greeter_look(
         out.look.cursor_size = other.cursor_size;
         out.look.font = other.font.as_deref().and_then(|f| {
             let (family, size, face) = crate::qt_settings::parse_font_spec_face(f);
-            (!family.is_empty())
-                .then(|| crate::qt_settings::qt_font_spec_face(&family, if size > 0 { size } else { 10 }, face))
+            (!family.is_empty()).then(|| {
+                crate::qt_settings::qt_font_spec_face(
+                    &family,
+                    if size > 0 { size } else { 10 },
+                    face,
+                )
+            })
         });
     }
-    let wanted: &[&str] = if plasma { SDDM_LOOK_FILES } else { &["kdeglobals", "fontconfig/fonts.conf"] };
+    let wanted: &[&str] = if plasma {
+        SDDM_LOOK_FILES
+    } else {
+        &["kdeglobals", "fontconfig/fonts.conf"]
+    };
     for name in wanted {
         let path = format!("{cfg}/{name}");
         if exists(&path) {
@@ -8780,7 +9400,12 @@ pub fn desktop_greeter_look(
         rows.push((look_item_screens(), has("kwinoutputconfig.json")));
     } else {
         // Outside Plasma the desktop has this in no form the login screen understands.
-        for item in [look_item_plasma_theme(), look_item_numlock(), look_item_dpi(), look_item_screens()] {
+        for item in [
+            look_item_plasma_theme(),
+            look_item_numlock(),
+            look_item_dpi(),
+            look_item_screens(),
+        ] {
             rows.push((item, false));
         }
     }
@@ -8863,7 +9488,11 @@ pub fn greeter_preview_view(plm: bool, problem: Option<String>) -> GreeterPrevie
 
 /// The «Show clock» checkbox.
 pub fn greeter_clock_view(supported: bool, checked: bool) -> GreeterClockView {
-    GreeterClockView { supported, checked, label: tr("Show clock") }
+    GreeterClockView {
+        supported,
+        checked,
+        label: tr("Show clock"),
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -8915,11 +9544,19 @@ pub fn sddm_greeter_view(
         (background.image.clone(), String::new())
     } else if background.custom {
         let kept = (!background.kept.is_empty()).then_some(background.kept.as_str());
-        custom_background_preview(background.ours, &background.image, kept, &|_| background.readable)
+        custom_background_preview(background.ours, &background.image, kept, &|_| {
+            background.readable
+        })
     } else {
         (background.image.clone(), tr("Background: the theme's own"))
     };
-    let list = |items: &[String]| items.iter().map(|i| format!("• {i}")).collect::<Vec<_>>().join("\n");
+    let list = |items: &[String]| {
+        items
+            .iter()
+            .map(|i| format!("• {i}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
     let mut confirm = if plasma {
         tr("The login screen will reflect your customizations to the following Plasma settings:")
     } else {
@@ -8996,7 +9633,12 @@ fn live_desktop_font(de: &str, config_home: &str) -> Option<String> {
             crate::utils::decode_text(&report.stdout)
         }
         qs::FontStore::File(file) => {
-            let text = std::fs::read_to_string(format!("{}/{}", config_home.trim_end_matches('/'), file.rel_path())).ok()?;
+            let text = std::fs::read_to_string(format!(
+                "{}/{}",
+                config_home.trim_end_matches('/'),
+                file.rel_path()
+            ))
+            .ok()?;
             file.read_spec(&text)
         }
     };
@@ -9007,13 +9649,16 @@ fn live_desktop_font(de: &str, config_home: &str) -> Option<String> {
 /// [`desktop_greeter_look`] on the live machine for desktop `de` (`kde` is Plasma).
 pub fn desktop_greeter_look_live(de: &str) -> DesktopLook {
     let home = std::env::var("HOME").unwrap_or_default();
-    let xdg = std::env::var("XDG_CONFIG_HOME").ok().filter(|v| !v.is_empty());
+    let xdg = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|v| !v.is_empty());
     let cfg = crate::utils::config_home(xdg.as_deref(), &home);
     let plasma = de == "kde";
     let other = if plasma {
         OtherDesktopLook::default()
     } else {
-        let cursor = |size| crate::appearance_installer::live_cursor_value(de, &home, xdg.as_deref(), size);
+        let cursor =
+            |size| crate::appearance_installer::live_cursor_value(de, &home, xdg.as_deref(), size);
         OtherDesktopLook {
             cursor_theme: cursor(false),
             cursor_size: cursor(true).and_then(|v| crate::themes::parse_cursor_size(&v)),
@@ -9035,7 +9680,11 @@ pub fn sddm_current_theme_live() -> Option<String> {
     let read = |p: &str| std::fs::read_to_string(p).ok();
     let list = |d: &str| -> Vec<String> {
         std::fs::read_dir(d)
-            .map(|it| it.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+            .map(|it| {
+                it.filter_map(|e| e.ok())
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
             .unwrap_or_default()
     };
     sddm_effective_theme(&read, &list).filter(|t| !t.trim().is_empty())
@@ -9046,11 +9695,19 @@ pub fn sddm_current_theme_live() -> Option<String> {
 pub fn sddm_greeter_view_live(de: &str, look: &DesktopLook) -> SddmGreeterView {
     let read = |p: &str| std::fs::read_to_string(p).ok();
     let theme = sddm_current_theme_live();
-    let dir = theme.as_deref().map(|t| format!("{SDDM_THEMES_DIR}/{t}")).unwrap_or_default();
-    let name = theme.as_ref().and_then(|_| read(&format!("{dir}/metadata.desktop"))).and_then(|m| {
-        crate::login_rescue::ini_value(&[m], "SddmGreeterTheme", "Name")
-    });
-    let mut background = if theme.is_some() { sddm_theme_background(&dir, &read) } else { SddmBackground::default() };
+    let dir = theme
+        .as_deref()
+        .map(|t| format!("{SDDM_THEMES_DIR}/{t}"))
+        .unwrap_or_default();
+    let name = theme
+        .as_ref()
+        .and_then(|_| read(&format!("{dir}/metadata.desktop")))
+        .and_then(|m| crate::login_rescue::ini_value(&[m], "SddmGreeterTheme", "Name"));
+    let mut background = if theme.is_some() {
+        sddm_theme_background(&dir, &read)
+    } else {
+        SddmBackground::default()
+    };
     background.webp = qt_has_webp_live(background.qt);
     background.readable = std::fs::File::open(&background.image).is_ok();
     if background.ours {
@@ -9061,7 +9718,14 @@ pub fn sddm_greeter_view_live(de: &str, look: &DesktopLook) -> SddmGreeterView {
     } else {
         String::new()
     };
-    let mut view = sddm_greeter_view(theme.as_deref(), name.as_deref(), &background, look, de == "kde", &blocked);
+    let mut view = sddm_greeter_view(
+        theme.as_deref(),
+        name.as_deref(),
+        &background,
+        look,
+        de == "kde",
+        &blocked,
+    );
     if let Some(t) = theme.as_deref() {
         view.preview = greeter_preview_view(false, sddm_preview_argv_live(t).err());
     }
@@ -9070,14 +9734,23 @@ pub fn sddm_greeter_view_live(de: &str, look: &DesktopLook) -> SddmGreeterView {
 
 /// Result of a privilege session operation for the person: `Ok(done)` on
 /// code 0, otherwise the helper's ready refusal text or `failed`.
-fn greeter_outcome(out: Option<crate::system_exec::RunOut>, done: String, failed: String) -> Result<String, String> {
+fn greeter_outcome(
+    out: Option<crate::system_exec::RunOut>,
+    done: String,
+    failed: String,
+) -> Result<String, String> {
     let Some(out) = out else {
         return Err(crate::privilege::client::ClientError::HelperMissing.human_text());
     };
     if out.returncode == Some(0) {
         return Ok(done);
     }
-    let why = out.stderr.lines().map(str::trim).rfind(|l| !l.is_empty()).map(str::to_string);
+    let why = out
+        .stderr
+        .lines()
+        .map(str::trim)
+        .rfind(|l| !l.is_empty())
+        .map(str::to_string);
     Err(why.unwrap_or(failed))
 }
 
@@ -9095,7 +9768,10 @@ pub fn sddm_background_with(
     webp: bool,
     qt: u32,
     head: &dyn Fn(&str) -> Option<Vec<u8>>,
-    run: &mut dyn FnMut(&crate::privilege::op::PrivOp, &[String]) -> Option<crate::system_exec::RunOut>,
+    run: &mut dyn FnMut(
+        &crate::privilege::op::PrivOp,
+        &[String],
+    ) -> Option<crate::system_exec::RunOut>,
 ) -> Result<String, String> {
     use crate::privilege::op::{LocalFile, PrivOp};
     if let Some(path) = image {
@@ -9106,7 +9782,10 @@ pub fn sddm_background_with(
     }
     let op = PrivOp::SddmBackground {
         theme: theme.to_string(),
-        image: image.map(|p| LocalFile { slot: 0, label: p.to_string() }),
+        image: image.map(|p| LocalFile {
+            slot: 0,
+            label: p.to_string(),
+        }),
     };
     let files: Vec<String> = image.map(|p| vec![p.to_string()]).unwrap_or_default();
     let done = if image.is_some() {
@@ -9114,7 +9793,11 @@ pub fn sddm_background_with(
     } else {
         tr("Done. The login screen shows the theme's own background again.")
     };
-    greeter_outcome(run(&op, &files), done, tr("Couldn't change the login screen background."))
+    greeter_outcome(
+        run(&op, &files),
+        done,
+        tr("Couldn't change the login screen background."),
+    )
 }
 
 /// [`sddm_background_with`] on the live machine.
@@ -9131,7 +9814,9 @@ pub fn sddm_background_live(theme: &str, image: Option<&str>) -> Result<String, 
         qt,
         &|p| {
             let mut buf = [0u8; 16];
-            let n = std::fs::File::open(p).and_then(|mut f| f.read(&mut buf)).ok()?;
+            let n = std::fs::File::open(p)
+                .and_then(|mut f| f.read(&mut buf))
+                .ok()?;
             Some(buf[..n].to_vec())
         },
         &mut |op, files| crate::privilege::run::run_live(op, files, None, &mut |_| {}),
@@ -9146,20 +9831,32 @@ pub fn sddm_background_live(theme: &str, image: Option<&str>) -> Result<String, 
 pub fn sddm_clock_with(
     theme: &str,
     show: bool,
-    run: &mut dyn FnMut(&crate::privilege::op::PrivOp, &[String]) -> Option<crate::system_exec::RunOut>,
+    run: &mut dyn FnMut(
+        &crate::privilege::op::PrivOp,
+        &[String],
+    ) -> Option<crate::system_exec::RunOut>,
 ) -> Result<String, String> {
-    let op = crate::privilege::op::PrivOp::SddmClock { theme: theme.to_string(), show };
+    let op = crate::privilege::op::PrivOp::SddmClock {
+        theme: theme.to_string(),
+        show,
+    };
     let done = if show {
         tr("Done. The login screen will show the clock.")
     } else {
         tr("Done. The login screen won't show the clock.")
     };
-    greeter_outcome(run(&op, &[]), done, tr("Couldn't change the login screen clock."))
+    greeter_outcome(
+        run(&op, &[]),
+        done,
+        tr("Couldn't change the login screen clock."),
+    )
 }
 
 /// [`sddm_clock_with`] on the live machine.
 pub fn sddm_clock_live(theme: &str, show: bool) -> Result<String, String> {
-    sddm_clock_with(theme, show, &mut |op, files| crate::privilege::run::run_live(op, files, None, &mut |_| {}))
+    sddm_clock_with(theme, show, &mut |op, files| {
+        crate::privilege::run::run_live(op, files, None, &mut |_| {})
+    })
 }
 
 // ── Live login screen preview ────────────────────────────────────────────
@@ -9207,7 +9904,9 @@ pub fn sddm_preview_argv(
     read: &dyn Fn(&str) -> Option<String>,
     executable: &dyn Fn(&str) -> bool,
 ) -> Result<Vec<String>, String> {
-    let missing = || tr("This login screen theme isn't installed in the system folder, so there's nothing to preview.");
+    let missing = || {
+        tr("This login screen theme isn't installed in the system folder, so there's nothing to preview.")
+    };
     if !plain_theme_name(theme) {
         return Err(missing());
     }
@@ -9217,8 +9916,11 @@ pub fn sddm_preview_argv(
     };
     let bin = sddm_greeter_bin(sddm_theme_qt_version(&meta));
     if !executable(&bin) {
-        // TRANSLATORS: %1 is a program path, e.g. "/usr/bin/sddm-greeter".
-        return Err(trf("Can't preview this theme: it needs %1, which isn't installed.", &[&bin]));
+        return Err(trf(
+            // TRANSLATORS: %1 is a program path, e.g. "/usr/bin/sddm-greeter".
+            "Can't preview this theme: it needs %1, which isn't installed.",
+            &[&bin],
+        ));
     }
     Ok(vec![bin, "--test-mode".into(), "--theme".into(), dir])
 }
@@ -9231,7 +9933,11 @@ pub fn is_executable_live(path: &str) -> bool {
 
 /// [`sddm_preview_argv`] on the live machine.
 pub fn sddm_preview_argv_live(theme: &str) -> Result<Vec<String>, String> {
-    sddm_preview_argv(theme, &|p| std::fs::read_to_string(p).ok(), &is_executable_live)
+    sddm_preview_argv(
+        theme,
+        &|p| std::fs::read_to_string(p).ok(),
+        &is_executable_live,
+    )
 }
 
 /// The preview failed; `lines` are the last lines the program said.
@@ -9242,12 +9948,21 @@ pub fn login_preview_failed(lines: &[String]) -> String {
         .iter()
         .map(|l| l.trim())
         .filter(|l| !l.is_empty())
-        .map(|l| if l.chars().count() > 300 { format!("{}…", l.chars().take(300).collect::<String>()) } else { l.to_string() })
+        .map(|l| {
+            if l.chars().count() > 300 {
+                format!("{}…", l.chars().take(300).collect::<String>())
+            } else {
+                l.to_string()
+            }
+        })
         .collect();
     if tail.is_empty() {
         head
     } else {
-        format!("{head}\n{}", tail[tail.len().saturating_sub(5)..].join("\n"))
+        format!(
+            "{head}\n{}",
+            tail[tail.len().saturating_sub(5)..].join("\n")
+        )
     }
 }
 
@@ -9257,7 +9972,11 @@ pub fn login_preview_failed(lines: &[String]) -> String {
 /// from a thread that lives until the end of the show). The program's output
 /// is read all the time (otherwise a chatty greeter stalls on a full pipe),
 /// the last lines go into the refusal. Being closed by us is not an error.
-pub fn run_greeter_preview(argv: &[String], stop: &std::sync::atomic::AtomicBool, max: std::time::Duration) -> Result<(), String> {
+pub fn run_greeter_preview(
+    argv: &[String],
+    stop: &std::sync::atomic::AtomicBool,
+    max: std::time::Duration,
+) -> Result<(), String> {
     use std::io::BufRead;
     use std::os::unix::process::CommandExt;
     use std::sync::atomic::Ordering;
@@ -9276,8 +9995,12 @@ pub fn run_greeter_preview(argv: &[String], stop: &std::sync::atomic::AtomicBool
             Ok(())
         });
     }
-    let mut child = cmd.spawn().map_err(|e| login_preview_failed(&[e.to_string()]))?;
-    let tail = std::sync::Arc::new(std::sync::Mutex::new(std::collections::VecDeque::<String>::new()));
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| login_preview_failed(&[e.to_string()]))?;
+    let tail = std::sync::Arc::new(std::sync::Mutex::new(
+        std::collections::VecDeque::<String>::new(),
+    ));
     let drain = child.stderr.take().map(|err| {
         let tail = tail.clone();
         std::thread::spawn(move || {
@@ -9321,7 +10044,10 @@ pub fn run_greeter_preview(argv: &[String], stop: &std::sync::atomic::AtomicBool
     if ours || status.is_some_and(|s| s.success()) {
         return Ok(());
     }
-    let lines: Vec<String> = tail.lock().map(|t| t.iter().cloned().collect()).unwrap_or_default();
+    let lines: Vec<String> = tail
+        .lock()
+        .map(|t| t.iter().cloned().collect())
+        .unwrap_or_default();
     Err(login_preview_failed(&lines))
 }
 
@@ -9337,7 +10063,9 @@ pub fn login_preview_argv_live(token: &str) -> Result<Vec<String>, String> {
     }
     match sddm_current_theme_live() {
         Some(theme) => sddm_preview_argv_live(&theme),
-        None => Err(tr("SDDM uses its built-in theme here, so there's no theme to preview.")),
+        None => Err(tr(
+            "SDDM uses its built-in theme here, so there's no theme to preview.",
+        )),
     }
 }
 
@@ -9348,7 +10076,10 @@ pub fn login_preview_argv_live(token: &str) -> Result<Vec<String>, String> {
 pub fn sddm_look_with(
     look: Option<&DesktopLook>,
     size: &dyn Fn(&str) -> Option<u64>,
-    run: &mut dyn FnMut(&crate::privilege::op::PrivOp, &[String]) -> Option<crate::system_exec::RunOut>,
+    run: &mut dyn FnMut(
+        &crate::privilege::op::PrivOp,
+        &[String],
+    ) -> Option<crate::system_exec::RunOut>,
 ) -> Result<String, String> {
     use crate::privilege::op::{LocalFile, LookFile, PrivOp};
     let (op, files, done) = match look {
@@ -9361,29 +10092,50 @@ pub fn sddm_look_with(
             let files: Vec<LookFile> = sent
                 .iter()
                 .enumerate()
-                .map(|(i, (name, path))| LookFile { source: LocalFile { slot: i as u8, label: path.clone() }, name: name.clone() })
+                .map(|(i, (name, path))| LookFile {
+                    source: LocalFile {
+                        slot: i as u8,
+                        label: path.clone(),
+                    },
+                    name: name.clone(),
+                })
                 .collect();
             let paths = sent.iter().map(|(_, p)| p.clone()).collect();
             (
-                PrivOp::SddmLook { look: Some(l.look.clone()), files },
+                PrivOp::SddmLook {
+                    look: Some(l.look.clone()),
+                    files,
+                },
                 paths,
                 tr("Done. The login screen will use these settings the next time it appears."),
             )
         }
         None => (
-            PrivOp::SddmLook { look: None, files: Vec::new() },
+            PrivOp::SddmLook {
+                look: None,
+                files: Vec::new(),
+            },
             Vec::new(),
             tr("Done. The login screen settings are back to default."),
         ),
     };
-    greeter_outcome(run(&op, &files), done, tr("Couldn't change the login screen settings."))
+    greeter_outcome(
+        run(&op, &files),
+        done,
+        tr("Couldn't change the login screen settings."),
+    )
 }
 
 /// [`sddm_look_with`] on the live machine.
 pub fn sddm_look_live(look: Option<&DesktopLook>) -> Result<String, String> {
     sddm_look_with(
         look,
-        &|p| std::fs::metadata(p).ok().filter(|m| m.is_file()).map(|m| m.len()),
+        &|p| {
+            std::fs::metadata(p)
+                .ok()
+                .filter(|m| m.is_file())
+                .map(|m| m.len())
+        },
         &mut |op, files| crate::privilege::run::run_live(op, files, None, &mut |_| {}),
     )
 }
@@ -9395,7 +10147,11 @@ pub fn x11_login_default_live() -> Option<&'static SessionSuccessor> {
     let read = |p: &str| std::fs::read_to_string(p).ok();
     let list = |d: &str| -> Vec<String> {
         std::fs::read_dir(d)
-            .map(|it| it.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+            .map(|it| {
+                it.filter_map(|e| e.ok())
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
             .unwrap_or_default()
     };
     x11_login_default(&login_session_values(&read, &list))
@@ -9430,7 +10186,8 @@ const T_SESSION_SET_ELSEWHERE: &str = n_(
     "Rexon didn't change the login screen: %1 is set as the default in a file of the system itself, which \
      Rexon doesn't edit. Nothing was changed.",
 );
-const T_WAYLAND_DEFAULT_FAILED: &str = n_("Rexon couldn't change the default session. Nothing was changed.");
+const T_WAYLAND_DEFAULT_FAILED: &str =
+    n_("Rexon couldn't change the default session. Nothing was changed.");
 
 /// "Default session" lines as templates (for checking translations).
 pub const WAYLAND_DEFAULT_TEXTS: &[&str] = &[
@@ -9510,20 +10267,29 @@ pub fn make_wayland_default_with(
     s: &SessionSuccessor,
     run: &mut dyn FnMut(&crate::privilege::op::PrivOp) -> Option<crate::system_exec::RunOut>,
 ) -> Result<String, String> {
-    let op = crate::privilege::op::PrivOp::LoginSessionWayland { x11: s.x11.to_string() };
+    let op = crate::privilege::op::PrivOp::LoginSessionWayland {
+        x11: s.x11.to_string(),
+    };
     let Some(out) = run(&op) else {
         return Err(crate::privilege::client::ClientError::HelperMissing.human_text());
     };
     if out.returncode == Some(0) {
         return Ok(wayland_default_done(s));
     }
-    let why = out.stderr.lines().map(str::trim).rfind(|l| !l.is_empty()).map(str::to_string);
+    let why = out
+        .stderr
+        .lines()
+        .map(str::trim)
+        .rfind(|l| !l.is_empty())
+        .map(str::to_string);
     Err(why.unwrap_or_else(wayland_default_failed))
 }
 
 /// [`make_wayland_default_with`] on the live machine.
 pub fn make_wayland_default_live(s: &SessionSuccessor) -> Result<String, String> {
-    make_wayland_default_with(s, &mut |op| crate::privilege::run::run_live(op, &[], None, &mut |_| {}))
+    make_wayland_default_with(s, &mut |op| {
+        crate::privilege::run::run_live(op, &[], None, &mut |_| {})
+    })
 }
 
 /// Idempotent answer of `reset_sddm_to_default` when there is nothing to delete.
@@ -9542,9 +10308,11 @@ pub fn sddm_reset_failed_message() -> String {
 /// password prompt program is in the polkit package, on Debian and Ubuntu in
 /// a separate pkexec.
 pub fn pkexec_missing_message() -> String {
-    tr("Couldn't ask for the administrator password: a component needed for \
+    tr(
+        "Couldn't ask for the administrator password: a component needed for \
         that is missing on this system. Nothing was changed.\n\
-        Install the polkit package (pkexec on Debian and Ubuntu) and try again.")
+        Install the polkit package (pkexec on Debian and Ubuntu) and try again.",
+    )
 }
 
 /// A polkit authorization refusal is recognised the same way in all recovery
@@ -9581,10 +10349,14 @@ pub const ROOT_INSTALL_SCRIPT_NAME: &str = "rexon-pkg-install";
 /// Bash for root scripts — an absolute path, so the caller's `PATH` doesn't
 /// choose the program that runs as root. NixOS has no `/bin/bash`.
 pub fn root_shell() -> &'static str {
-    ["/bin/bash", "/usr/bin/bash", "/run/current-system/sw/bin/bash"]
-        .into_iter()
-        .find(|p| is_exec_file(p))
-        .unwrap_or("/bin/bash")
+    [
+        "/bin/bash",
+        "/usr/bin/bash",
+        "/run/current-system/sw/bin/bash",
+    ]
+    .into_iter()
+    .find(|p| is_exec_file(p))
+    .unwrap_or("/bin/bash")
 }
 
 /// `pkexec <bash> -c <script> <name> <args…>`: the root script as text in
@@ -9607,9 +10379,15 @@ pub fn pkexec_script_argv(script: &str, name: &str, args: &[String]) -> Vec<Stri
 /// `Err` — a developer detail (the sizes).
 pub fn argv_fits(argv: &[String]) -> Result<(), String> {
     if let Some(long) = argv.iter().find(|a| a.len() + 1 > ARG_STRLEN_MAX) {
-        return Err(format!("argv string of {} bytes > {ARG_STRLEN_MAX}", long.len() + 1));
+        return Err(format!(
+            "argv string of {} bytes > {ARG_STRLEN_MAX}",
+            long.len() + 1
+        ));
     }
-    let total: usize = argv.iter().map(|a| a.len() + 1 + std::mem::size_of::<usize>()).sum();
+    let total: usize = argv
+        .iter()
+        .map(|a| a.len() + 1 + std::mem::size_of::<usize>())
+        .sum();
     if total > ROOT_ARGV_BUDGET {
         return Err(format!("argv of {total} bytes > {ROOT_ARGV_BUDGET}"));
     }
@@ -9706,13 +10484,7 @@ pub fn sddm_reset_outcome(
     }
     SddmResetOutcome {
         ok: false,
-        message: pkexec_failure_message(
-            code,
-            stdout,
-            stderr,
-            &sddm_reset_failed_message(),
-            shell,
-        ),
+        message: pkexec_failure_message(code, stdout, stderr, &sddm_reset_failed_message(), shell),
         removed: Vec::new(),
     }
 }
@@ -9752,9 +10524,23 @@ pub const DM_SYMLINK: &str = "/etc/systemd/system/display-manager.service";
 /// honest "is there a login screen" answer (the `ensure_display_manager`
 /// foolproof guard: install SDDM ONLY when a DM is really missing).
 pub const KNOWN_DM_UNITS: &[&str] = &[
-    "display-manager", "plasmalogin", "sddm", "gdm", "gdm3", "lightdm",
-    "lxdm", "greetd", "ly", "cosmic-greeter", "slim", "nodm", "xdm",
-    "entrance", "emptty", "ddm", "tbsm",
+    "display-manager",
+    "plasmalogin",
+    "sddm",
+    "gdm",
+    "gdm3",
+    "lightdm",
+    "lxdm",
+    "greetd",
+    "ly",
+    "cosmic-greeter",
+    "slim",
+    "nodm",
+    "xdm",
+    "entrance",
+    "emptty",
+    "ddm",
+    "tbsm",
 ];
 /// Query order in `active_login_manager` (Plasma Login Manager first: its
 /// early releases had `Provides: None`, the symlink might not exist at all;
@@ -10041,7 +10827,9 @@ pub fn unit_values(text: &str, section: &str, key: &str) -> Vec<String> {
         if !here {
             continue;
         }
-        let Some((k, v)) = s.split_once('=') else { continue };
+        let Some((k, v)) = s.split_once('=') else {
+            continue;
+        };
         if k.trim() != key {
             continue;
         }
@@ -10099,7 +10887,9 @@ pub fn dm_units_from_unit_files(files: &[(String, String)]) -> Vec<String> {
     let mut seen: Vec<&str> = Vec::new();
     let mut out: Vec<String> = Vec::new();
     for (path, text) in files {
-        let Some(name) = unit_name_from_path(path) else { continue };
+        let Some(name) = unit_name_from_path(path) else {
+            continue;
+        };
         if seen.contains(&name) {
             continue;
         }
@@ -10107,11 +10897,19 @@ pub fn dm_units_from_unit_files(files: &[(String, String)]) -> Vec<String> {
         if !dm_unit_name_listable(name) {
             continue;
         }
-        if unit_values(text, "Install", "Alias").iter().any(|a| a == DM_ALIAS) {
+        if unit_values(text, "Install", "Alias")
+            .iter()
+            .any(|a| a == DM_ALIAS)
+        {
             out.push(name.to_string());
         }
     }
-    let rank = |u: &str| KNOWN_DM_UNITS.iter().position(|k| *k == u).unwrap_or(usize::MAX);
+    let rank = |u: &str| {
+        KNOWN_DM_UNITS
+            .iter()
+            .position(|k| *k == u)
+            .unwrap_or(usize::MAX)
+    };
     out.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| a.cmp(b)));
     out
 }
@@ -10146,62 +10944,144 @@ pub struct DmSpec {
 /// the alias and tbsm, which has no graphical login of its own).
 pub const LOGIN_MANAGER_SPECS: &[DmSpec] = &[
     DmSpec {
-        unit: PLASMA_LOGIN_UNIT, label: "Plasma Login Manager", binary: "plasmalogin",
-        package: "plasma-login-manager", user: Some("plasmalogin"), pam: "plasmalogin",
-        needs_xorg: false, switchable: true,
+        unit: PLASMA_LOGIN_UNIT,
+        label: "Plasma Login Manager",
+        binary: "plasmalogin",
+        package: "plasma-login-manager",
+        user: Some("plasmalogin"),
+        pam: "plasmalogin",
+        needs_xorg: false,
+        switchable: true,
     },
     DmSpec {
-        unit: "sddm", label: "SDDM", binary: "sddm", package: "sddm",
-        user: Some("sddm"), pam: "sddm", needs_xorg: true, switchable: true,
+        unit: "sddm",
+        label: "SDDM",
+        binary: "sddm",
+        package: "sddm",
+        user: Some("sddm"),
+        pam: "sddm",
+        needs_xorg: true,
+        switchable: true,
     },
     DmSpec {
-        unit: "gdm", label: "GDM", binary: "gdm", package: "gdm",
-        user: Some("gdm"), pam: "gdm-password", needs_xorg: false, switchable: true,
+        unit: "gdm",
+        label: "GDM",
+        binary: "gdm",
+        package: "gdm",
+        user: Some("gdm"),
+        pam: "gdm-password",
+        needs_xorg: false,
+        switchable: true,
     },
     DmSpec {
-        unit: "gdm3", label: "GDM", binary: "gdm3", package: "gdm3",
-        user: Some("Debian-gdm"), pam: "gdm-password", needs_xorg: false, switchable: true,
+        unit: "gdm3",
+        label: "GDM",
+        binary: "gdm3",
+        package: "gdm3",
+        user: Some("Debian-gdm"),
+        pam: "gdm-password",
+        needs_xorg: false,
+        switchable: true,
     },
     DmSpec {
-        unit: "lightdm", label: "LightDM", binary: "lightdm", package: "lightdm",
-        user: Some("lightdm"), pam: "lightdm", needs_xorg: true, switchable: true,
+        unit: "lightdm",
+        label: "LightDM",
+        binary: "lightdm",
+        package: "lightdm",
+        user: Some("lightdm"),
+        pam: "lightdm",
+        needs_xorg: true,
+        switchable: true,
     },
     DmSpec {
-        unit: "lxdm", label: "LXDM", binary: "lxdm", package: "lxdm",
-        user: None, pam: "lxdm", needs_xorg: true, switchable: false,
+        unit: "lxdm",
+        label: "LXDM",
+        binary: "lxdm",
+        package: "lxdm",
+        user: None,
+        pam: "lxdm",
+        needs_xorg: true,
+        switchable: false,
     },
     DmSpec {
-        unit: "greetd", label: "greetd", binary: "greetd", package: "greetd",
-        user: None, pam: "greetd", needs_xorg: false, switchable: true,
+        unit: "greetd",
+        label: "greetd",
+        binary: "greetd",
+        package: "greetd",
+        user: None,
+        pam: "greetd",
+        needs_xorg: false,
+        switchable: true,
     },
     DmSpec {
-        unit: "ly", label: "Ly", binary: "ly", package: "ly",
-        user: None, pam: "ly", needs_xorg: false, switchable: false,
+        unit: "ly",
+        label: "Ly",
+        binary: "ly",
+        package: "ly",
+        user: None,
+        pam: "ly",
+        needs_xorg: false,
+        switchable: false,
     },
     DmSpec {
-        unit: "cosmic-greeter", label: "COSMIC Greeter", binary: "cosmic-greeter",
-        package: "cosmic-greeter", user: Some("cosmic-greeter"), pam: "greetd",
-        needs_xorg: false, switchable: true,
+        unit: "cosmic-greeter",
+        label: "COSMIC Greeter",
+        binary: "cosmic-greeter",
+        package: "cosmic-greeter",
+        user: Some("cosmic-greeter"),
+        pam: "greetd",
+        needs_xorg: false,
+        switchable: true,
     },
     DmSpec {
-        unit: "slim", label: "SLiM", binary: "slim", package: "slim",
-        user: None, pam: "slim", needs_xorg: true, switchable: false,
+        unit: "slim",
+        label: "SLiM",
+        binary: "slim",
+        package: "slim",
+        user: None,
+        pam: "slim",
+        needs_xorg: true,
+        switchable: false,
     },
     DmSpec {
-        unit: "nodm", label: "nodm", binary: "nodm", package: "nodm",
-        user: None, pam: "nodm", needs_xorg: true, switchable: false,
+        unit: "nodm",
+        label: "nodm",
+        binary: "nodm",
+        package: "nodm",
+        user: None,
+        pam: "nodm",
+        needs_xorg: true,
+        switchable: false,
     },
     DmSpec {
-        unit: "xdm", label: "XDM", binary: "xdm", package: "xorg-xdm",
-        user: None, pam: "xdm", needs_xorg: true, switchable: false,
+        unit: "xdm",
+        label: "XDM",
+        binary: "xdm",
+        package: "xorg-xdm",
+        user: None,
+        pam: "xdm",
+        needs_xorg: true,
+        switchable: false,
     },
     DmSpec {
-        unit: "entrance", label: "Entrance", binary: "entrance", package: "entrance",
-        user: None, pam: "entrance", needs_xorg: true, switchable: false,
+        unit: "entrance",
+        label: "Entrance",
+        binary: "entrance",
+        package: "entrance",
+        user: None,
+        pam: "entrance",
+        needs_xorg: true,
+        switchable: false,
     },
     DmSpec {
-        unit: "emptty", label: "emptty", binary: "emptty", package: "emptty",
-        user: None, pam: "emptty", needs_xorg: false, switchable: false,
+        unit: "emptty",
+        label: "emptty",
+        binary: "emptty",
+        package: "emptty",
+        user: None,
+        pam: "emptty",
+        needs_xorg: false,
+        switchable: false,
     },
     // Deepin's own login screen (an SDDM fork, the ddm 0.4 package): the login
     // window is drawn by Treeland itself (`treeland.service` as user `dde`), and
@@ -10211,8 +11091,14 @@ pub const LOGIN_MANAGER_SPECS: &[DmSpec] = &[
     // [`DESKTOP_DM_RULES`]. Whether it starts other desktops was not checked on
     // a test bench: [`dm_warnings`] and the confirmation dialog say so honestly.
     DmSpec {
-        unit: DDM_UNIT, label: "DDM", binary: "ddm", package: "ddm",
-        user: Some("dde"), pam: "ddm", needs_xorg: false, switchable: true,
+        unit: DDM_UNIT,
+        label: "DDM",
+        binary: "ddm",
+        package: "ddm",
+        user: Some("dde"),
+        pam: "ddm",
+        needs_xorg: false,
+        switchable: true,
     },
 ];
 
@@ -10358,7 +11244,11 @@ pub fn dm_compat_issues(dm_unit: &str, installed: &[String]) -> Vec<DmCompatIssu
         .filter(|r| installed.iter().any(|d| d == r.de_id))
         .filter_map(|r| {
             let harm = desktop_dm_harm(r.de_id, dm)?;
-            Some(DmCompatIssue { de_id: r.de_id.to_string(), harm, text: trf(r.harm_text, &[&name]) })
+            Some(DmCompatIssue {
+                de_id: r.de_id.to_string(),
+                harm,
+                text: trf(r.harm_text, &[&name]),
+            })
         })
         .collect();
     out.sort_by(|a, b| b.harm.cmp(&a.harm));
@@ -10405,7 +11295,10 @@ impl DmSwitchBackend {
     /// (Wehrwolfmann's decision of 20.10.2026): only systemd systems of the Arch
     /// family, Fedora and Debian/Ubuntu; openSUSE after testing on a bench.
     pub fn switch_supported(&self) -> bool {
-        matches!(self, DmSwitchBackend::Systemd | DmSwitchBackend::SystemdDebian)
+        matches!(
+            self,
+            DmSwitchBackend::Systemd | DmSwitchBackend::SystemdDebian
+        )
     }
 }
 
@@ -10471,7 +11364,11 @@ pub fn other_init_name(has: &dyn Fn(&str) -> bool, which: &dyn Fn(&str) -> bool)
 /// These are not words for translation but what is typed in a terminal.
 pub fn dm_manual_switch_command(init: &str, family: PkgFamily, unit: &str) -> Option<String> {
     let dm = unit.trim();
-    if dm.is_empty() || !dm.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)) {
+    if dm.is_empty()
+        || !dm
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+    {
         return None;
     }
     Some(match (init, family) {
@@ -10523,7 +11420,9 @@ pub fn lightdm_greeter_from_show_config(text: &str) -> Option<String> {
         if !here {
             continue;
         }
-        let Some((k, v)) = s.split_once('=') else { continue };
+        let Some((k, v)) = s.split_once('=') else {
+            continue;
+        };
         if k.split_whitespace().last() == Some("greeter-session") {
             let v = v.trim();
             found = (!v.is_empty()).then(|| v.to_string());
@@ -10575,7 +11474,11 @@ pub fn xgreeters_from(
         if exec.is_empty() || !exec_exists(&exec) {
             continue;
         }
-        all.push(DmGreeter { id: id.to_string(), name: value(text, "Name"), exec });
+        all.push(DmGreeter {
+            id: id.to_string(),
+            name: value(text, "Name"),
+            exec,
+        });
     }
     // The alternative goes last, so that on a program match the real file stays.
     all.sort_by(|a, b| {
@@ -10690,7 +11593,9 @@ pub fn toml_string_value(text: &str, section: &str, key: &str) -> Option<String>
         if !here {
             continue;
         }
-        let Some((k, v)) = s.split_once('=') else { continue };
+        let Some((k, v)) = s.split_once('=') else {
+            continue;
+        };
         if k.trim() != key {
             continue;
         }
@@ -10797,13 +11702,20 @@ pub fn sddm_theme_ready(
     let Some(meta) = metadata_text else {
         return SddmThemeState::Missing { theme };
     };
-    let qt6 = crate::de_apply::ini_value(meta, "SddmGreeterTheme", "QtVersion").as_deref()
-        == Some("6");
-    let greeter = if qt6 { SDDM_GREETER_QT6 } else { SDDM_GREETER_QT5 };
+    let qt6 =
+        crate::de_apply::ini_value(meta, "SddmGreeterTheme", "QtVersion").as_deref() == Some("6");
+    let greeter = if qt6 {
+        SDDM_GREETER_QT6
+    } else {
+        SDDM_GREETER_QT5
+    };
     if has_greeter(greeter) {
         SddmThemeState::Ready { theme }
     } else {
-        SddmThemeState::NeedsGreeter { theme, greeter: greeter.to_string() }
+        SddmThemeState::NeedsGreeter {
+            theme,
+            greeter: greeter.to_string(),
+        }
     }
 }
 
@@ -10896,11 +11808,16 @@ pub fn dm_readiness(
     }
     let blocked = DmReadiness::Blocked;
     if facts.masked {
-        return blocked(tr("This login screen is switched off in the system (the service is masked)."));
+        return blocked(tr(
+            "This login screen is switched off in the system (the service is masked).",
+        ));
     }
     if !facts.binary_exists {
-        // TRANSLATORS: %1 is a program name, e.g. sddm.
-        return blocked(trf("The login screen program %1 is missing.", &[&spec.binary]));
+        return blocked(trf(
+            // TRANSLATORS: %1 is a program name, e.g. sddm.
+            "The login screen program %1 is missing.",
+            &[&spec.binary],
+        ));
     }
     if let Some(unit) = facts.missing_units.first() {
         return blocked(trf(
@@ -10910,8 +11827,11 @@ pub fn dm_readiness(
         ));
     }
     if !facts.pam_exists {
-        // TRANSLATORS: %1 is a PAM service file name, e.g. sddm.
-        return blocked(trf("The sign-in settings file (PAM) “%1” is missing.", &[&facts.pam]));
+        return blocked(trf(
+            // TRANSLATORS: %1 is a PAM service file name, e.g. sddm.
+            "The sign-in settings file (PAM) “%1” is missing.",
+            &[&facts.pam],
+        ));
     }
     if let (Some(user), false) = (facts.user.as_deref(), facts.user_ok) {
         return blocked(trf(
@@ -10921,15 +11841,21 @@ pub fn dm_readiness(
         ));
     }
     if facts.x_sessions + facts.wayland_sessions == 0 {
-        return blocked(tr("No desktop sessions are installed — there would be nothing to sign in to."));
+        return blocked(tr(
+            "No desktop sessions are installed — there would be nothing to sign in to.",
+        ));
     }
     if facts.needs_xorg && !facts.xorg {
-        return blocked(tr("This login screen needs Xorg, and Xorg isn't installed."));
+        return blocked(tr(
+            "This login screen needs Xorg, and Xorg isn't installed.",
+        ));
     }
     if let Some(g) = &facts.greetd {
         match &g.command {
             GreetdCommand::Text(_) | GreetdCommand::Missing => {
-                return blocked(tr("greetd is set up for text sign-in — the desktop won't start."));
+                return blocked(tr(
+                    "greetd is set up for text sign-in — the desktop won't start.",
+                ));
             }
             GreetdCommand::Graphical(program) if !g.program_exists => {
                 return blocked(trf(
@@ -10970,7 +11896,11 @@ pub fn dm_readiness(
 /// Warnings that do not prevent switching.
 pub fn dm_warnings(facts: &DmFacts) -> Vec<String> {
     let mut out = Vec::new();
-    if let Some(SddmFacts { theme: SddmThemeState::Missing { theme }, .. }) = &facts.sddm {
+    if let Some(SddmFacts {
+        theme: SddmThemeState::Missing { theme },
+        ..
+    }) = &facts.sddm
+    {
         out.push(trf(
             // TRANSLATORS: %1 is a theme name.
             "The SDDM theme “%1” isn't installed — SDDM will show its built-in look.",
@@ -11070,7 +12000,11 @@ pub fn dm_rollback_command(old_unit: &str, backend: &DmSwitchBackend) -> Option<
 
 fn dm_label(unit: &str) -> String {
     let label = crate::categories::login_manager_label(unit);
-    if label.is_empty() { unit.trim().to_string() } else { label.to_string() }
+    if label.is_empty() {
+        unit.trim().to_string()
+    } else {
+        label.to_string()
+    }
 }
 
 /// Confirmation dialog title.
@@ -11126,8 +12060,11 @@ pub fn login_manager_switch_confirm(
 
 /// Result "done".
 pub fn login_manager_switch_done(new_unit: &str) -> String {
-    // TRANSLATORS: %1 is a login screen name.
-    trf("Done: %1 will be the login screen after a restart.", &[&dm_label(new_unit)])
+    trf(
+        // TRANSLATORS: %1 is a login screen name.
+        "Done: %1 will be the login screen after a restart.",
+        &[&dm_label(new_unit)],
+    )
 }
 
 /// Result "failed" with the reason from the helper.
@@ -11356,10 +12293,7 @@ fn operation_action(payload: &str) -> Option<(String, String)> {
             .collect();
         for &end in run.iter().rev() {
             if let Some(pkg) = split_after_action(&rest[end..]) {
-                return Some((
-                    format!("{}{}", act, &rest[..end]),
-                    pkg,
-                ));
+                return Some((format!("{}{}", act, &rest[..end]), pkg));
             }
         }
     }
@@ -11404,11 +12338,7 @@ fn total_size(line: &str, header: &str) -> Option<String> {
 /// skipped as already installed (`--needed`).
 fn skip_package(body: &str) -> Option<&str> {
     let name_len = body.chars().take_while(|c| !c.is_whitespace()).count();
-    let name_len: usize = body
-        .chars()
-        .take(name_len)
-        .map(|c| c.len_utf8())
-        .sum();
+    let name_len: usize = body.chars().take(name_len).map(|c| c.len_utf8()).sum();
     if name_len == 0 {
         return None;
     }
@@ -11462,9 +12392,11 @@ pub fn download_failed(output: &str) -> bool {
 /// What to tell the person when packages did not download: what happened,
 /// that nothing is broken and what to do. The raw pacman text stays in the log.
 pub fn download_failed_message() -> String {
-    tr("Couldn't download the packages: the package servers didn't respond. \
+    tr(
+        "Couldn't download the packages: the package servers didn't respond. \
         The internet connection may have dropped.\n\
-        Nothing was changed — check the connection and try again.")
+        Nothing was changed — check the connection and try again.",
+    )
 }
 
 /// Result of a failed transaction without a parsed reason: only the error lines.
@@ -11580,7 +12512,8 @@ fn is_self_answered_question(body: &str) -> bool {
         return false;
     };
     let rest = rest.trim_end();
-    (ci_strip_prefix(rest, "installation?").is_some() || ci_strip_prefix(rest, "download?").is_some())
+    (ci_strip_prefix(rest, "installation?").is_some()
+        || ci_strip_prefix(rest, "download?").is_some())
         && (rest.ends_with("[Y/n]") || rest.ends_with("[y/N]"))
 }
 
@@ -11596,8 +12529,13 @@ fn is_menu_item(line: &str) -> bool {
             let num = pair[0].strip_suffix(')').unwrap_or("");
             !num.is_empty()
                 && num.chars().all(|c| c.is_ascii_digit())
-                && pair[1].chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
-                && pair[1].chars().all(|c| c.is_ascii_alphanumeric() || "@._+-".contains(c))
+                && pair[1]
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_ascii_alphanumeric())
+                && pair[1]
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "@._+-".contains(c))
         })
 }
 
@@ -11651,13 +12589,19 @@ fn is_package_chatter(raw: &str) -> bool {
     // `==> root: 1488` (snap-pac: the config and the snapshot number).
     if let Some(rest) = line.strip_prefix("==> ") {
         if let Some((cfg, num)) = rest.split_once(": ") {
-            if !cfg.is_empty() && !cfg.contains(' ') && !num.is_empty() && num.chars().all(|c| c.is_ascii_digit()) {
+            if !cfg.is_empty()
+                && !cfg.contains(' ')
+                && !num.is_empty()
+                && num.chars().all(|c| c.is_ascii_digit())
+            {
                 return true;
             }
         }
     }
     let lower = line.to_lowercase();
-    if lower.starts_with("performing snapper ") || lower.starts_with("waiting for limine-snapper-sync") {
+    if lower.starts_with("performing snapper ")
+        || lower.starts_with("waiting for limine-snapper-sync")
+    {
         return true;
     }
     // An optional dependency line: indent, package name, then ": description"
@@ -11665,7 +12609,9 @@ fn is_package_chatter(raw: &str) -> bool {
     if raw.starts_with("    ") {
         let head = line.split([':', ' ']).next().unwrap_or("");
         let name_ok = !head.is_empty()
-            && head.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+' | '@'));
+            && head
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+' | '@'));
         let rest = line[head.len()..].trim_start();
         return name_ok && (rest.is_empty() || rest.starts_with(':') || rest.starts_with('['));
     }
@@ -11715,10 +12661,7 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
     if let Some(rest) = ci_strip_prefix(line, "downloading") {
         if let Some(rest) = strip_ws1(rest) {
             if let Some(name) = strip_ellipsis(rest) {
-                let mut ev = PacmanLine::plain(
-                    "download",
-                    trf("⬇️  Downloading: %1", &[&name]),
-                );
+                let mut ev = PacmanLine::plain("download", trf("⬇️  Downloading: %1", &[&name]));
                 ev.filename = Some(name.to_string());
                 return Some(ev);
             }
@@ -11734,10 +12677,16 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
 
     // Total Download Size / Total Installed Size
     if let Some(size) = total_size(line, "Total Download Size:") {
-        return Some(PacmanLine::plain("summary", trf("⬇️  Download size: %1", &[&size])));
+        return Some(PacmanLine::plain(
+            "summary",
+            trf("⬇️  Download size: %1", &[&size]),
+        ));
     }
     if let Some(size) = total_size(line, "Total Installed Size:") {
-        return Some(PacmanLine::plain("summary", trf("💾 Installed size: %1", &[&size])));
+        return Some(PacmanLine::plain(
+            "summary",
+            trf("💾 Installed size: %1", &[&size]),
+        ));
     }
 
     // :: A section header, but first the two interactive pacman questions that
@@ -11768,9 +12717,7 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
             // there is the one the person (or their distribution) declared primary.
             // Exactly this would be taken by `pacman -S` from a terminal, so we have no
             // right to decide for it.
-            if let Some((count, subject)) =
-                there_are_question(body, "providers available for")
-            {
+            if let Some((count, subject)) = there_are_question(body, "providers available for") {
                 let mut ev = PacmanLine::plain(
                     "prompt",
                     trf(
@@ -11798,7 +12745,10 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
             // progress follows in its own lines). Live on 08.11.2026, «Check / Repair»
             // for MATE.
             if body.to_lowercase().starts_with("retrieving packages") {
-                return Some(PacmanLine::plain("download", tr("⬇️  Downloading packages…")));
+                return Some(PacmanLine::plain(
+                    "download",
+                    tr("⬇️  Downloading packages…"),
+                ));
             }
             if is_transaction_header(body) {
                 return Some(PacmanLine::plain("prompt", String::new()));
@@ -11845,7 +12795,10 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
                 if let Some(host) = mirror_retrieve_failure(body) {
                     let mut ev = PacmanLine::plain(
                         "mirror",
-                        trf("🌐 mirror didn't respond (%1), trying another one", &[&host]),
+                        trf(
+                            "🌐 mirror didn't respond (%1), trying another one",
+                            &[&host],
+                        ),
                     );
                     ev.package = Some(host.to_string());
                     return Some(ev);
@@ -11876,10 +12829,8 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
                 if let Some(pkg) = skip_package(body) {
                     let base = strip_version_suffix(pkg);
                     let base = if base.is_empty() { pkg } else { base };
-                    let mut ev = PacmanLine::plain(
-                        "skip",
-                        trf("✅ already installed: %1", &[&base]),
-                    );
+                    let mut ev =
+                        PacmanLine::plain("skip", trf("✅ already installed: %1", &[&base]));
                     ev.package = Some(base.to_string());
                     return Some(ev);
                 }
@@ -11934,7 +12885,8 @@ pub fn parse_pacman_line(raw: &str) -> Option<PacmanLine> {
     }
     if line.starts_with("resolving ")
         || line.starts_with("looking for ")
-        || (strip_ellipsis(line).is_some() && (line.starts_with("checking ") || line.starts_with("loading ")))
+        || (strip_ellipsis(line).is_some()
+            && (line.starts_with("checking ") || line.starts_with("loading ")))
     {
         return Some(PacmanLine::plain("check", String::new()));
     }
@@ -12002,7 +12954,10 @@ pub enum EnsureDmPlan {
     /// Nothing to install or nothing to install with: not systemd, no package
     /// name for the family, no install command. Not an error: the desktop install
     /// does not fail.
-    Skipped { message: Option<String>, code: String },
+    Skipped {
+        message: Option<String>,
+        code: String,
+    },
     /// No login screen: install SDDM and enable its unit.
     Install {
         message: String,
@@ -12036,7 +12991,10 @@ pub fn ensure_dm_plan(
     }
     if !has_systemctl {
         // Not systemd: init itself manages the login screen, we do not add a second DM.
-        return EnsureDmPlan::Skipped { message: None, code: "skipped".to_string() };
+        return EnsureDmPlan::Skipped {
+            message: None,
+            code: "skipped".to_string(),
+        };
     }
     let fam = family.as_str();
     let Some(pkg) = table_get(SDDM_PKG_FOR_FAMILY, fam) else {
@@ -12068,21 +13026,24 @@ pub fn ensure_dm_plan(
         }
     };
     let sddm_unit = ["sddm".to_string()];
-    let enable_argv =
-        privileged_pkg_cmd(family, "enable-dm", &sddm_unit, pkg_helper_available)
-            .unwrap_or_else(|| {
-                vec![
-                    "pkexec".to_string(),
-                    "systemctl".to_string(),
-                    "enable".to_string(),
-                    "sddm.service".to_string(),
-                ]
-            });
+    let enable_argv = privileged_pkg_cmd(family, "enable-dm", &sddm_unit, pkg_helper_available)
+        .unwrap_or_else(|| {
+            vec![
+                "pkexec".to_string(),
+                "systemctl".to_string(),
+                "enable".to_string(),
+                "sddm.service".to_string(),
+            ]
+        });
     EnsureDmPlan::Install {
         message: tr("🖥️ No login screen — installing SDDM…"),
         fraction: 0.90,
         package: pkg.to_string(),
-        install: Cmd::new(install_argv, Some(crate::utils::DOWNLOAD_TIMEOUT_SECS), false),
+        install: Cmd::new(
+            install_argv,
+            Some(crate::utils::DOWNLOAD_TIMEOUT_SECS),
+            false,
+        ),
         enable: Cmd::new(enable_argv, Some(30), false),
         done_message: tr("✅ SDDM installed and enabled"),
         done_fraction: 0.92,
@@ -12099,17 +13060,11 @@ pub const AUR_HELPERS: &[&str] = &["yay", "paru", "trizen", "pikaur", "aurman"];
 
 /// The first AUR helper found (Arch only), or None.
 /// `has` is a live check for the binary (`shutil.which`).
-pub fn pick_aur_helper(
-    family: PkgFamily,
-    has: &dyn Fn(&str) -> bool,
-) -> Option<String> {
+pub fn pick_aur_helper(family: PkgFamily, has: &dyn Fn(&str) -> bool) -> Option<String> {
     if family != PkgFamily::Arch {
         return None;
     }
-    AUR_HELPERS
-        .iter()
-        .find(|h| has(h))
-        .map(|h| h.to_string())
+    AUR_HELPERS.iter().find(|h| has(h)).map(|h| h.to_string())
 }
 
 /// The Gentoo overlay this desktop needs (or None).
@@ -12135,7 +13090,12 @@ pub fn gentoo_overlay_tool_install_cmd(
     }
     let packages = vec![GENTOO_OVERLAY_TOOL_PACKAGE.to_string()];
     let base = install_cmd(family, &packages).ok()?;
-    Some(privileged_install_argv(family, &packages, &base, helper_available))
+    Some(privileged_install_argv(
+        family,
+        &packages,
+        &base,
+        helper_available,
+    ))
 }
 
 /// Refusal text when the package manager lock never got released.
@@ -12157,8 +13117,12 @@ fn find_counter(text: &str) -> Option<(u64, u64)> {
             continue;
         }
         let rest = &text[i + 1..];
-        let Some(close) = rest.find(')') else { continue };
-        let Some((a, b2)) = rest[..close].split_once('/') else { continue };
+        let Some(close) = rest.find(')') else {
+            continue;
+        };
+        let Some((a, b2)) = rest[..close].split_once('/') else {
+            continue;
+        };
         if a.is_empty()
             || b2.is_empty()
             || !a.bytes().all(|c| c.is_ascii_digit())
@@ -12239,7 +13203,10 @@ pub const POLKIT_AGENT_PATHS: &[&str] = &[
 /// process's own session, and for a process outside a session the user's
 /// graphical session (`auto` in logind; polkit itself chooses the same way).
 pub fn login_session_argv() -> Vec<String> {
-    ["loginctl", "show-session", "auto", "-p", "Id", "--value"].iter().map(|s| s.to_string()).collect()
+    ["loginctl", "show-session", "auto", "-p", "Id", "--value"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
 }
 
 /// Probe "is a password window (polkit agent) running for session `session_id`".
@@ -12325,9 +13292,12 @@ pub fn batch_main_result(
         let err = if !stderr.is_empty() { stderr } else { stdout };
         // pkexec without a polkit agent (bare sway, niri and other tiling ones do
         // not start one): code 127 and its own phrase, no "Not authorized" words.
-        let no_agent = ["No authentication agent found", "Агент аутентификации не найден"]
-            .iter()
-            .any(|n| err.contains(n));
+        let no_agent = [
+            "No authentication agent found",
+            "Агент аутентификации не найден",
+        ]
+        .iter()
+        .any(|n| err.contains(n));
         if err.contains("Not authorized") || code == 126 || no_agent {
             // ⛔ No "install it from a terminal" hints (Wehrwolfmann 27.11.2026): the
             // person has no terminal; what to do is said in words.
@@ -12348,14 +13318,12 @@ pub fn batch_main_result(
                     ),
                 });
             }
-            return fail(tr(
-                "The administrator password wasn't confirmed.\n\n\
+            return fail(tr("The administrator password wasn't confirmed.\n\n\
                  Possible reasons:\n\
                  • the password window didn't appear;\n\
                  • the password was wrong;\n\
                  • the password window was closed.\n\n\
-                 Try again and enter the password in the window that opens.",
-            ));
+                 Try again and enter the password in the window that opens."));
         }
         // Conflict with an installed package (pacman with `--noconfirm` answered "N"
         // and removed nothing): explain instead of showing the raw English text.
@@ -12385,7 +13353,10 @@ pub fn batch_main_result(
             ),
             (
                 "steamos_warn".into(),
-                format!("   {}", tr("Tip: pin the packages with pacman -D --asexplicit")),
+                format!(
+                    "   {}",
+                    tr("Tip: pin the packages with pacman -D --asexplicit")
+                ),
             ),
         ]);
     }
@@ -12451,7 +13422,10 @@ pub fn batch_aur_result(
         if !installed.is_empty() {
             out.push((
                 "aur_warn".to_string(),
-                format!("   {}", trf("✅ Built in time: %1", &[&installed.join(", ")])),
+                format!(
+                    "   {}",
+                    trf("✅ Built in time: %1", &[&installed.join(", ")])
+                ),
             ));
         }
         return out;
@@ -12471,7 +13445,13 @@ pub fn batch_aur_result(
     if !installed.is_empty() {
         out.push((
             "aur_warn".to_string(),
-            format!("   {}", fill(&trc("AUR packages", "✅ Installed: %1"), &[&installed.join(", ")])),
+            format!(
+                "   {}",
+                fill(
+                    &trc("AUR packages", "✅ Installed: %1"),
+                    &[&installed.join(", ")]
+                )
+            ),
         ));
     }
     out
@@ -12550,12 +13530,18 @@ pub fn mate_locale_actions(lang: &str) -> Option<(&'static str, &'static str)> {
 pub const MATE_SNAP_MAP: &[(&str, &str)] = &[
     ("firefox_firefox.desktop", "firefox.desktop"),
     ("thunderbird_thunderbird.desktop", "thunderbird.desktop"),
-    ("snap-store_snap-store.desktop", "org.gnome.Software.desktop"),
+    (
+        "snap-store_snap-store.desktop",
+        "org.gnome.Software.desktop",
+    ),
     (
         "snap-store_ubuntu-mate-welcome.desktop",
         "org.gnome.Software.desktop",
     ),
-    ("software-properties-drivers.desktop", "cachyos-hello.desktop"),
+    (
+        "software-properties-drivers.desktop",
+        "cachyos-hello.desktop",
+    ),
 ];
 
 /// Rewrite snap paths in the panel layout text to the usual ones.
@@ -12594,19 +13580,36 @@ pub const MATE_GSCHEMA_PATH: &str =
 
 /// GTK look, in descending preference.
 pub const MATE_GTK_THEME_CHAIN: &[&str] = &[
-    "Yaru-MATE-dark", "Yaru-MATE", "Yaru-dark", "Yaru",
-    "BlackMATE", "Menta", "Adwaita-dark", "Adwaita",
+    "Yaru-MATE-dark",
+    "Yaru-MATE",
+    "Yaru-dark",
+    "Yaru",
+    "BlackMATE",
+    "Menta",
+    "Adwaita-dark",
+    "Adwaita",
 ];
 
 /// Window frame look (Marco). Needs a `metacity-1` directory.
 pub const MATE_MARCO_THEME_CHAIN: &[&str] = &[
-    "Yaru-MATE-dark", "Yaru-dark", "YaruOk", "YaruGreen",
-    "BlackMATE", "Menta", "TraditionalOk", "Adwaita",
+    "Yaru-MATE-dark",
+    "Yaru-dark",
+    "YaruOk",
+    "YaruGreen",
+    "BlackMATE",
+    "Menta",
+    "TraditionalOk",
+    "Adwaita",
 ];
 
 /// Icon set.
 pub const MATE_ICON_THEME_CHAIN: &[&str] = &[
-    "Yaru-MATE-dark", "Yaru-MATE", "Yaru", "menta", "mate", "Adwaita",
+    "Yaru-MATE-dark",
+    "Yaru-MATE",
+    "Yaru",
+    "menta",
+    "mate",
+    "Adwaita",
 ];
 
 /// Mouse pointer.
@@ -12661,9 +13664,12 @@ pub fn mate_look(input: &MateLookInput) -> MateLook {
             Some(got) => {
                 notes.push(format!(
                     "  {}",
-                    // TRANSLATORS: %1 is a part of the look (theme, icons…),
-                    // %2 the wanted theme, %3 the one kept instead.
-                    trf("⚠️ %1: “%2” isn't installed — keeping “%3”", &[&what, &want, &got])
+                    trf(
+                        // TRANSLATORS: %1 is a part of the look (theme, icons…),
+                        // %2 the wanted theme, %3 the one kept instead.
+                        "⚠️ %1: “%2” isn't installed — keeping “%3”",
+                        &[&what, &want, &got]
+                    )
                 ));
                 Some(got.to_string())
             }
@@ -12680,13 +13686,21 @@ pub fn mate_look(input: &MateLookInput) -> MateLook {
             }
         }
     };
-    let gtk_theme = pick(trc("MATE look part", "Theme"), MATE_GTK_THEME_CHAIN, &input.gtk_themes);
+    let gtk_theme = pick(
+        trc("MATE look part", "Theme"),
+        MATE_GTK_THEME_CHAIN,
+        &input.gtk_themes,
+    );
     let marco_theme = pick(
         trc("MATE look part", "Window borders"),
         MATE_MARCO_THEME_CHAIN,
         &input.marco_themes,
     );
-    let icon_theme = pick(trc("MATE look part", "Icons"), MATE_ICON_THEME_CHAIN, &input.icon_themes);
+    let icon_theme = pick(
+        trc("MATE look part", "Icons"),
+        MATE_ICON_THEME_CHAIN,
+        &input.icon_themes,
+    );
     let cursor_theme = pick(
         trc("MATE look part", "Pointer"),
         MATE_CURSOR_THEME_CHAIN,
@@ -12736,7 +13750,11 @@ pub fn mate_user_settings(look: &MateLook) -> Vec<(String, String, String)> {
     if look.ubuntu_font {
         put("org.mate.interface", "font-name", "Ubuntu 11");
         put("org.mate.interface", "document-font-name", "Ubuntu 11");
-        put("org.mate.interface", "monospace-font-name", "Ubuntu Mono 13");
+        put(
+            "org.mate.interface",
+            "monospace-font-name",
+            "Ubuntu Mono 13",
+        );
     }
     put(
         "org.mate.interface",
@@ -12766,9 +13784,21 @@ pub fn mate_user_settings(look: &MateLook) -> Vec<(String, String, String)> {
         "required-components-list",
         "['windowmanager', 'panel', 'filemanager']",
     );
-    put("org.mate.session.required-components", "windowmanager", "marco");
-    put("org.mate.session.required-components", "panel", "mate-panel");
-    put("org.mate.session.required-components", "filemanager", "caja");
+    put(
+        "org.mate.session.required-components",
+        "windowmanager",
+        "marco",
+    );
+    put(
+        "org.mate.session.required-components",
+        "panel",
+        "mate-panel",
+    );
+    put(
+        "org.mate.session.required-components",
+        "filemanager",
+        "caja",
+    );
     put("org.mate.NotificationDaemon", "theme", "slider");
     if look.ubuntu_font {
         put("org.mate.pluma", "editor-font", "Ubuntu Mono 13");
@@ -12792,7 +13822,13 @@ pub fn mate_user_settings_argv(look: &MateLook) -> Vec<Vec<String>> {
     mate_user_settings(look)
         .into_iter()
         .map(|(schema, key, value)| {
-            vec!["gsettings".to_string(), "set".to_string(), schema, key, value]
+            vec![
+                "gsettings".to_string(),
+                "set".to_string(),
+                schema,
+                key,
+                value,
+            ]
         })
         .collect()
 }
@@ -12823,7 +13859,12 @@ glib-compile-schemas /usr/share/glib-2.0/schemas/\n",
 /// the same order as the stage helper.
 pub fn mate_layouts_stage_script(dst: &str, staged_files: &[String]) -> String {
     let qdst = shlex_quote(dst);
-    let own = |f: &str| format!("\"$own\"/{}", shlex_quote(f.rsplit('/').next().unwrap_or(f)));
+    let own = |f: &str| {
+        format!(
+            "\"$own\"/{}",
+            shlex_quote(f.rsplit('/').next().unwrap_or(f))
+        )
+    };
     let mut lines = vec![
         "#!/bin/bash".to_string(),
         "set -e".to_string(),
@@ -12832,15 +13873,25 @@ pub fn mate_layouts_stage_script(dst: &str, staged_files: &[String]) -> String {
     ];
     for f in staged_files {
         let o = own(f);
-        lines.push(format!("cp -RP --no-preserve=all -- {} {o}", shlex_quote(f)));
+        lines.push(format!(
+            "cp -RP --no-preserve=all -- {} {o}",
+            shlex_quote(f)
+        ));
         lines.push(format!(
             "if [ -L {o} ] || [ ! -f {o} ]; then echo {} >&2; exit 1; fi",
-            shlex_quote(&format!("not a regular file: {}", f.rsplit('/').next().unwrap_or(f)))
+            shlex_quote(&format!(
+                "not a regular file: {}",
+                f.rsplit('/').next().unwrap_or(f)
+            ))
         ));
     }
     lines.push(format!("install -d -m 0755 {qdst}"));
     for f in staged_files {
-        lines.push(format!("install -m 0644 -- {} {}", own(f), shlex_quote(&format!("{dst}/"))));
+        lines.push(format!(
+            "install -m 0644 -- {} {}",
+            own(f),
+            shlex_quote(&format!("{dst}/"))
+        ));
     }
     format!("{}\n", lines.join("\n"))
 }
@@ -12861,7 +13912,11 @@ pub const MATE_EXTRA_PACKAGES: &[(&str, &str, &[&str])] = &[
     (
         "yaru-mate",
         n_("🎨 Checking the Ubuntu MATE themes (Yaru-MATE)…"),
-        &["ubuntu-mate-themes", "ubuntu-mate-icon-themes", "humanity-icon-theme"],
+        &[
+            "ubuntu-mate-themes",
+            "ubuntu-mate-icon-themes",
+            "humanity-icon-theme",
+        ],
     ),
     (
         "ayatana",
@@ -12915,7 +13970,10 @@ pub fn mate_gschema_success_lines(look: &MateLook) -> Vec<String> {
         out.push(format!("     • {}", tr("Font: Ubuntu 11 / Ubuntu Mono 13")));
     }
     if let Some(m) = &look.marco_theme {
-        out.push(format!("     • {}", trf("WM: Marco with compositing, theme %1", &[&m])));
+        out.push(format!(
+            "     • {}",
+            trf("WM: Marco with compositing, theme %1", &[&m])
+        ));
     } else {
         out.push(format!("     • {}", tr("WM: Marco with compositing")));
     }
@@ -12935,12 +13993,19 @@ pub fn mate_post_install_summary(errors: usize) -> (Vec<String>, String) {
                     errors as u64,
                 )
             )],
-            ntr("Partly done (%n warning)", "Partly done (%n warnings)", errors as u64),
+            ntr(
+                "Partly done (%n warning)",
+                "Partly done (%n warnings)",
+                errors as u64,
+            ),
         );
     }
     (
         vec![
-            format!("\n{}", tr("✅ MATE post-install complete — the full Ubuntu MATE!")),
+            format!(
+                "\n{}",
+                tr("✅ MATE post-install complete — the full Ubuntu MATE!")
+            ),
             // TRANSLATORS: arrows ← → point the way they should in your language: in right-to-left languages swap them.
             format!("   → {}", tr("8 layouts: mate-tweak → Panel")),
             "   → Familiar | Redmond | Cupertino | Mutiny".into(),
@@ -13086,7 +14151,10 @@ mod river_init_tests {
     #[test]
     fn init_path_follows_xdg_config_home() {
         assert_eq!(river_init_path("", "/home/t"), "/home/t/.config/river/init");
-        assert_eq!(river_init_path("", "/home/t/"), "/home/t/.config/river/init");
+        assert_eq!(
+            river_init_path("", "/home/t/"),
+            "/home/t/.config/river/init"
+        );
         assert_eq!(river_init_path("/x/cfg/", "/home/t"), "/x/cfg/river/init");
     }
 
@@ -13097,9 +14165,23 @@ mod river_init_tests {
         let init = river_starter_init();
         assert!(init.starts_with("#!/bin/sh\n"));
         let arch = crate::system::get_packages("river", PkgFamily::Arch);
-        for program in ["foot", "fuzzel", "waybar", "mako", "polkit-gnome", "swaylock", "swayidle"] {
-            assert!(init.contains(program.split('-').next().unwrap()), "{program}");
-            assert!(arch.iter().any(|p| p == program), "{program} не ставится с River");
+        for program in [
+            "foot",
+            "fuzzel",
+            "waybar",
+            "mako",
+            "polkit-gnome",
+            "swaylock",
+            "swayidle",
+        ] {
+            assert!(
+                init.contains(program.split('-').next().unwrap()),
+                "{program}"
+            );
+            assert!(
+                arch.iter().any(|p| p == program),
+                "{program} не ставится с River"
+            );
         }
         assert!(arch.iter().any(|p| p == "river-classic"));
         assert!(init.contains("riverctl default-layout rivertile"));
@@ -13181,7 +14263,10 @@ fn ini_section_pairs<'a>(text: &'a str, section: &str) -> Vec<(&'a str, &'a str)
 /// occurrence), or, if there is no such section, as a new section at the end.
 fn ini_insert(text: &str, section: &str, new: &[String]) -> String {
     let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
-    match lines.iter().position(|l| ini_section_name(l) == Some(section)) {
+    match lines
+        .iter()
+        .position(|l| ini_section_name(l) == Some(section))
+    {
         Some(h) => {
             lines.splice(h + 1..h + 1, new.iter().cloned());
         }
@@ -13200,7 +14285,14 @@ fn ini_insert(text: &str, section: &str, new: &[String]) -> String {
 
 /// Some lock program in the command line.
 fn mentions_locker(value: &str) -> bool {
-    const LOCKERS: &[&str] = &["swaylock", "wf-locker", "gtklock", "waylock", "hyprlock", "loginctl lock-session"];
+    const LOCKERS: &[&str] = &[
+        "swaylock",
+        "wf-locker",
+        "gtklock",
+        "waylock",
+        "hyprlock",
+        "loginctl lock-session",
+    ];
     LOCKERS.iter().any(|l| value.contains(l))
 }
 
@@ -13214,11 +14306,14 @@ fn mentions_locker(value: &str) -> bool {
 /// only in the documentation.
 pub fn wayfire_lock_edit(ini: &str) -> Option<String> {
     let command = ini_section_pairs(ini, "command");
-    let has_binding = command
-        .iter()
-        .any(|(k, v)| matches!(*k, "binding_lock" | "command_lock") || (k.starts_with("command_") && mentions_locker(v)));
+    let has_binding = command.iter().any(|(k, v)| {
+        matches!(*k, "binding_lock" | "command_lock")
+            || (k.starts_with("command_") && mentions_locker(v))
+    });
     let autostart = ini_section_pairs(ini, "autostart");
-    let has_idle = autostart.iter().any(|(k, v)| *k == "idle" || v.contains("swayidle"));
+    let has_idle = autostart
+        .iter()
+        .any(|(k, v)| *k == "idle" || v.contains("swayidle"));
     let mut text = ini.to_string();
     if !has_binding {
         text = ini_insert(
@@ -13232,7 +14327,14 @@ pub fn wayfire_lock_edit(ini: &str) -> Option<String> {
         );
     }
     if !has_idle {
-        text = ini_insert(&text, "autostart", &[format!("# {LOCK_HEADER}"), format!("idle = {SWAYIDLE_LOCK}")]);
+        text = ini_insert(
+            &text,
+            "autostart",
+            &[
+                format!("# {LOCK_HEADER}"),
+                format!("idle = {SWAYIDLE_LOCK}"),
+            ],
+        );
     }
     (text != ini).then_some(text)
 }
@@ -13251,9 +14353,17 @@ pub fn lxqt_lock_edit(existing: Option<&str>) -> Option<String> {
     let general = ini_section_pairs(text, "General");
     let set = |key: &str| general.iter().any(|(k, v)| *k == key && !v.is_empty());
     let mut out = existing.map(str::to_string);
-    for (key, value) in [("lock_command", LXQT_X11_LOCK_COMMAND), ("lock_command_wayland", LOCK_COMMAND)] {
+    for (key, value) in [
+        ("lock_command", LXQT_X11_LOCK_COMMAND),
+        ("lock_command_wayland", LOCK_COMMAND),
+    ] {
         if !set(key) {
-            out = Some(crate::defaults::set_ini_value(out.as_deref(), "[General]", key, value));
+            out = Some(crate::defaults::set_ini_value(
+                out.as_deref(),
+                "[General]",
+                key,
+                value,
+            ));
         }
     }
     out.filter(|t| Some(t.as_str()) != existing)
@@ -13284,7 +14394,12 @@ fn mentions_idle(code: &str) -> bool {
 
 /// Live (non-comment) lines of all texts.
 fn live_lines<'a>(texts: &[&'a str], code: fn(&str) -> &str) -> Vec<&'a str> {
-    texts.iter().flat_map(|t| t.lines()).map(code).filter(|c| !c.is_empty()).collect()
+    texts
+        .iter()
+        .flat_map(|t| t.lines())
+        .map(code)
+        .filter(|c| !c.is_empty())
+        .collect()
 }
 
 /// A key combination as a set: `Mod4+Shift+Escape` → {escape, mod4, shift};
@@ -13294,7 +14409,16 @@ fn key_combo(keys: &str, seps: &[char]) -> Vec<String> {
         .split(|c: char| seps.contains(&c))
         .map(|k| k.trim().to_ascii_lowercase())
         .filter(|k| !k.is_empty())
-        .map(|k| if matches!(k.as_str(), "$mod" | "$mainmod" | "super" | "mainmod" | "win") { "mod4".to_string() } else { k })
+        .map(|k| {
+            if matches!(
+                k.as_str(),
+                "$mod" | "$mainmod" | "super" | "mainmod" | "win"
+            ) {
+                "mod4".to_string()
+            } else {
+                k
+            }
+        })
         .collect();
     v.sort();
     v.dedup();
@@ -13321,11 +14445,16 @@ pub fn sway_lock_edit(main: &str, included: &[String], idle_elsewhere: bool) -> 
     let lines = live_lines(&all, crate::keyboard_layout::hash_code);
     let has_binding = lines.iter().any(|l| {
         let mut words = l.split_whitespace();
-        let Some(first) = words.next() else { return false };
+        let Some(first) = words.next() else {
+            return false;
+        };
         if first != "bindsym" && first != "bindcode" {
             return false;
         }
-        let combo = words.find(|w| !w.starts_with("--")).map(|k| key_combo(k, &['+'])).unwrap_or_default();
+        let combo = words
+            .find(|w| !w.starts_with("--"))
+            .map(|k| key_combo(k, &['+']))
+            .unwrap_or_default();
         mentions_locker(l) || is_super_shift_escape(&combo)
     });
     let has_idle = idle_elsewhere || lines.iter().any(|l| mentions_idle(l));
@@ -13359,10 +14488,19 @@ pub struct HyprLockEdit {
 /// The Hyprland sample config has neither a hyprlock binding nor a
 /// hypridle autostart: the packages are installed, yet the screen locks
 /// neither by key nor when idle.
-pub fn hypr_lock_edit(lua: bool, main: &str, included: &[String], idle_elsewhere: bool) -> Option<HyprLockEdit> {
+pub fn hypr_lock_edit(
+    lua: bool,
+    main: &str,
+    included: &[String],
+    idle_elsewhere: bool,
+) -> Option<HyprLockEdit> {
     let mut all: Vec<&str> = vec![main];
     all.extend(included.iter().map(String::as_str));
-    let code = if lua { crate::keyboard_layout::lua_code } else { crate::keyboard_layout::hash_code };
+    let code = if lua {
+        crate::keyboard_layout::lua_code
+    } else {
+        crate::keyboard_layout::hash_code
+    };
     let lines = live_lines(&all, code);
     let has_binding = lines.iter().any(|l| {
         if lua {
@@ -13370,9 +14508,14 @@ pub fn hypr_lock_edit(lua: bool, main: &str, included: &[String], idle_elsewhere
                 return false;
             }
             let low = l.to_ascii_lowercase();
-            mentions_locker(l) || (low.contains("escape") && low.contains("shift") && (low.contains("super") || low.contains("mainmod")))
+            mentions_locker(l)
+                || (low.contains("escape")
+                    && low.contains("shift")
+                    && (low.contains("super") || low.contains("mainmod")))
         } else {
-            let Some((k, v)) = l.split_once('=') else { return false };
+            let Some((k, v)) = l.split_once('=') else {
+                return false;
+            };
             if !k.trim().starts_with("bind") {
                 return false;
             }
@@ -13407,7 +14550,10 @@ pub fn hypr_lock_edit(lua: bool, main: &str, included: &[String], idle_elsewhere
     }
     let mark = if lua { "--" } else { "#" };
     let snippet = format!("{mark} {LOCK_HEADER}\n{}\n", block.join("\n"));
-    Some(HyprLockEdit { text: crate::keyboard_layout::append(main, &snippet), idle: !has_idle })
+    Some(HyprLockEdit {
+        text: crate::keyboard_layout::append(main, &snippet),
+        idle: !has_idle,
+    })
 }
 
 /// Minimal `hypridle.conf`: lock after 5 minutes idle, before sleep and on
@@ -13528,7 +14674,10 @@ pub fn hyprlock_conf() -> String {
     let text = skin_hex("text_primary");
     // TRANSLATORS: placeholder in the password field of the lock screen (hyprlock).
     // `#` starts a comment in hyprlock.conf, a newline ends the value.
-    let placeholder: String = tr("Password…").chars().filter(|c| *c != '#' && *c != '\n').collect();
+    let placeholder: String = tr("Password…")
+        .chars()
+        .filter(|c| *c != '#' && *c != '\n')
+        .collect();
     format!(
         "# {LOOK_HEADER}\n\
 # Reference: https://wiki.hypr.land/Hypr-Ecosystem/hyprlock/\n\
@@ -13552,7 +14701,17 @@ pub fn lock_look_written(locker: &str, path: &str) -> String {
 /// swayidle autostart for niri (`spawn-at-startup` takes one argument per
 /// word; swayidle passes its lock commands to `sh -c` itself).
 fn niri_swayidle_node() -> String {
-    let args = ["swayidle", "-w", "timeout", "300", LOCK_COMMAND, "before-sleep", LOCK_COMMAND, "lock", LOCK_COMMAND];
+    let args = [
+        "swayidle",
+        "-w",
+        "timeout",
+        "300",
+        LOCK_COMMAND,
+        "before-sleep",
+        LOCK_COMMAND,
+        "lock",
+        LOCK_COMMAND,
+    ];
     let quoted: Vec<String> = args.iter().map(|a| format!("\"{a}\"")).collect();
     format!("spawn-at-startup {}", quoted.join(" "))
 }
@@ -13586,7 +14745,13 @@ pub fn niri_idle_edit(main: &str, included: &[String], idle_elsewhere: bool) -> 
 pub fn idle_service_paths(config_home: &str, daemon: &str) -> Vec<String> {
     let base = format!("{}/systemd/user", config_home.trim_end_matches('/'));
     let mut v = vec![format!("{base}/{daemon}.service")];
-    for target in ["graphical-session", "default", "sway-session", "hyprland-session", "niri"] {
+    for target in [
+        "graphical-session",
+        "default",
+        "sway-session",
+        "hyprland-session",
+        "niri",
+    ] {
         v.push(format!("{base}/{target}.target.wants/{daemon}.service"));
     }
     v
@@ -13606,21 +14771,30 @@ pub fn lock_setup_no_config(desktop: &str, path: &str) -> String {
 
 /// Log line: screen lock configured.
 pub fn lock_setup_written(desktop: &str, keys: &str, path: &str) -> String {
-    // TRANSLATORS: %1 is a desktop (Wayfire, LXQt…), %2 a key combination,
-    // %3 a file path.
-    trf("🔒 %1: screen lock set up (%3) — lock it with %2", &[&desktop, &keys, &path])
+    trf(
+        // TRANSLATORS: %1 is a desktop (Wayfire, LXQt…), %2 a key combination,
+        // %3 a file path.
+        "🔒 %1: screen lock set up (%3) — lock it with %2",
+        &[&desktop, &keys, &path],
+    )
 }
 
 /// Log line: the person already set up locking themselves.
 pub fn lock_setup_kept(desktop: &str, path: &str) -> String {
-    // TRANSLATORS: %1 is a desktop, %2 a file path.
-    trf("ℹ️ %1: the screen lock is already set up in your settings (%2) — left as is", &[&desktop, &path])
+    trf(
+        // TRANSLATORS: %1 is a desktop, %2 a file path.
+        "ℹ️ %1: the screen lock is already set up in your settings (%2) — left as is",
+        &[&desktop, &path],
+    )
 }
 
 /// Log line: writing the lock setting failed.
 pub fn lock_setup_failed(desktop: &str, path: &str, why: &str) -> String {
-    // TRANSLATORS: %1 is a desktop, %2 a file path, %3 the reason.
-    trf("⚠️ %1: couldn't set up the screen lock in %2: %3. Locking the screen may not work.", &[&desktop, &path, &why])
+    trf(
+        // TRANSLATORS: %1 is a desktop, %2 a file path, %3 the reason.
+        "⚠️ %1: couldn't set up the screen lock in %2: %3. Locking the screen may not work.",
+        &[&desktop, &path, &why],
+    )
 }
 
 #[cfg(test)]
@@ -13636,45 +14810,98 @@ mod lock_setup_tests {
         let sway = swaylock_config();
         assert!(sway.starts_with(&format!("# {LOOK_HEADER}\n")), "{sway}");
         assert!(sway.contains("\ncolor=1b2838\n"), "{sway}");
-        assert!(sway.contains("\nindicator-idle-visible\n") && sway.contains("\nkey-hl-color=66c0f4\n"), "{sway}");
+        assert!(
+            sway.contains("\nindicator-idle-visible\n") && sway.contains("\nkey-hl-color=66c0f4\n"),
+            "{sway}"
+        );
         for line in sway.lines().filter(|l| !l.starts_with('#')) {
             // Every line is a bare long option, values are rrggbb[aa].
             let (opt, value) = line.split_once('=').unwrap_or((line, ""));
-            assert!(!opt.starts_with('-') && opt.chars().all(|c| c.is_ascii_lowercase() || c == '-'), "{line}");
-            assert!(value.is_empty() || value.parse::<u32>().is_ok() || (matches!(value.len(), 6 | 8) && value.chars().all(|c| c.is_ascii_hexdigit())), "{line}");
+            assert!(
+                !opt.starts_with('-') && opt.chars().all(|c| c.is_ascii_lowercase() || c == '-'),
+                "{line}"
+            );
+            assert!(
+                value.is_empty()
+                    || value.parse::<u32>().is_ok()
+                    || (matches!(value.len(), 6 | 8)
+                        && value.chars().all(|c| c.is_ascii_hexdigit())),
+                "{line}"
+            );
         }
 
         let hypr = hyprlock_conf();
-        assert!(hypr.contains("background {\n    monitor =\n    color = rgb(1b2838)\n}"), "{hypr}");
-        assert!(!hypr.contains("screenshot") && !hypr.contains("blur"), "{hypr}");
-        assert!(hypr.contains("text = $TIME") && hypr.contains("input-field {") && hypr.contains("fade_on_empty = false"), "{hypr}");
-        assert!(hypr.contains("placeholder_text = <i>Password…</i>"), "{hypr}");
+        assert!(
+            hypr.contains("background {\n    monitor =\n    color = rgb(1b2838)\n}"),
+            "{hypr}"
+        );
+        assert!(
+            !hypr.contains("screenshot") && !hypr.contains("blur"),
+            "{hypr}"
+        );
+        assert!(
+            hypr.contains("text = $TIME")
+                && hypr.contains("input-field {")
+                && hypr.contains("fade_on_empty = false"),
+            "{hypr}"
+        );
+        assert!(
+            hypr.contains("placeholder_text = <i>Password…</i>"),
+            "{hypr}"
+        );
         // Braces balance: every block is closed.
-        assert_eq!(hypr.matches('{').count(), hypr.matches('}').count(), "{hypr}");
+        assert_eq!(
+            hypr.matches('{').count(),
+            hypr.matches('}').count(),
+            "{hypr}"
+        );
     }
 
     #[test]
     fn lock_look_config_paths_follow_lockers_search_order() {
         assert_eq!(
             swaylock_config_paths("/home/u/", "/home/u/.config"),
-            ["/home/u/.swaylock/config", "/home/u/.config/swaylock/config", "/etc/swaylock/config"]
+            [
+                "/home/u/.swaylock/config",
+                "/home/u/.config/swaylock/config",
+                "/etc/swaylock/config"
+            ]
         );
-        assert_eq!(hyprlock_config_paths("/x/cfg/"), ["/x/cfg/hypr/hyprlock.conf", "/etc/xdg/hypr/hyprlock.conf"]);
+        assert_eq!(
+            hyprlock_config_paths("/x/cfg/"),
+            ["/x/cfg/hypr/hyprlock.conf", "/etc/xdg/hypr/hyprlock.conf"]
+        );
     }
 
     #[test]
     fn wayfire_gets_lock_key_and_idle_once() {
         let out = wayfire_lock_edit("").unwrap();
-        assert!(out.contains(&format!("[command]\n# {LOCK_HEADER}\n")), "{out}");
-        assert!(out.contains("binding_lock = <super> <shift> KEY_ESC\ncommand_lock = swaylock -f\n"), "{out}");
-        assert!(out.contains(&format!("[autostart]\n# {LOCK_HEADER}\nidle = {SWAYIDLE_LOCK}\n")), "{out}");
+        assert!(
+            out.contains(&format!("[command]\n# {LOCK_HEADER}\n")),
+            "{out}"
+        );
+        assert!(
+            out.contains("binding_lock = <super> <shift> KEY_ESC\ncommand_lock = swaylock -f\n"),
+            "{out}"
+        );
+        assert!(
+            out.contains(&format!(
+                "[autostart]\n# {LOCK_HEADER}\nidle = {SWAYIDLE_LOCK}\n"
+            )),
+            "{out}"
+        );
         // A second run changes nothing.
         assert_eq!(wayfire_lock_edit(&out), None);
 
         // Own sections: the lines go into them, what was there stays intact.
         let ini = "[input]\nxkb_layout = us,ru\n\n[command]\nbinding_terminal = <super> KEY_ENTER\ncommand_terminal = foot\n";
         let out = wayfire_lock_edit(ini).unwrap();
-        assert!(out.starts_with(&format!("[input]\nxkb_layout = us,ru\n\n[command]\n# {LOCK_HEADER}\n")), "{out}");
+        assert!(
+            out.starts_with(&format!(
+                "[input]\nxkb_layout = us,ru\n\n[command]\n# {LOCK_HEADER}\n"
+            )),
+            "{out}"
+        );
         assert!(out.contains("command_terminal = foot\n"), "{out}");
         assert_eq!(out.matches("[command]").count(), 1, "{out}");
     }
@@ -13704,10 +14931,17 @@ mod lock_setup_tests {
         assert_eq!(sway_lock_edit(&out, &[], false), None);
         // A commented out example from /etc/sway/config is not a setting.
         let system = "# exec swayidle -w \\\n#   timeout 300 'swaylock -f -c 000000'\nbindsym $mod+Shift+e exec swaynag\n".to_string();
-        assert!(sway_lock_edit("include /etc/sway/config\n", &[system], false).unwrap().contains("exec swayidle"));
+        assert!(
+            sway_lock_edit("include /etc/sway/config\n", &[system], false)
+                .unwrap()
+                .contains("exec swayidle")
+        );
         // Own locker on another key — no key is added.
         let out = sway_lock_edit("bindsym --to-code $mod+l exec gtklock\n", &[], false).unwrap();
-        assert!(!out.contains("bindsym Mod4") && out.contains("exec swayidle"), "{out}");
+        assert!(
+            !out.contains("bindsym Mod4") && out.contains("exec swayidle"),
+            "{out}"
+        );
         // Super+Shift+Esc taken by something else — not overridden.
         let out = sway_lock_edit("bindsym $mod+Shift+Escape exec foot\n", &[], false).unwrap();
         assert!(!out.contains("bindsym Mod4"), "{out}");
@@ -13715,8 +14949,13 @@ mod lock_setup_tests {
         let inc = vec!["exec_always swayidle -w before-sleep gtklock\n".to_string()];
         let out = sway_lock_edit("x\n", &inc, false).unwrap();
         assert!(!out.contains("exec swayidle"), "{out}");
-        assert!(!sway_lock_edit("x\n", &[], true).unwrap().contains("exec swayidle"));
-        assert_eq!(sway_lock_edit("bindsym Mod4+x exec swaylock\n", &[], true), None);
+        assert!(!sway_lock_edit("x\n", &[], true)
+            .unwrap()
+            .contains("exec swayidle"));
+        assert_eq!(
+            sway_lock_edit("bindsym Mod4+x exec swaylock\n", &[], true),
+            None
+        );
     }
 
     #[test]
@@ -13726,15 +14965,42 @@ mod lock_setup_tests {
         assert!(edit.text.ends_with(&format!("# {LOCK_HEADER}\nbind = SUPER SHIFT, Escape, exec, hyprlock\nexec-once = hypridle\n")), "{}", edit.text);
         assert_eq!(hypr_lock_edit(false, &edit.text, &[], false), None);
         // Own hyprlock on Super+L and hypridle as a unit — nothing to add.
-        assert_eq!(hypr_lock_edit(false, "bind = $mainMod, L, exec, hyprlock\n", &[], true), None);
+        assert_eq!(
+            hypr_lock_edit(false, "bind = $mainMod, L, exec, hyprlock\n", &[], true),
+            None
+        );
         // Super+Shift+Esc taken — no key added, hypridle is.
-        let edit = hypr_lock_edit(false, "bind = SUPER_SHIFT, escape, exec, foot\n", &[], false).unwrap();
-        assert!(!edit.text.contains("hyprlock") && edit.text.contains("exec-once = hypridle"), "{}", edit.text);
+        let edit = hypr_lock_edit(
+            false,
+            "bind = SUPER_SHIFT, escape, exec, foot\n",
+            &[],
+            false,
+        )
+        .unwrap();
+        assert!(
+            !edit.text.contains("hyprlock") && edit.text.contains("exec-once = hypridle"),
+            "{}",
+            edit.text
+        );
         // Commented out — not the user's own.
-        assert!(hypr_lock_edit(false, "# exec-once = hypridle\n", &[], false).unwrap().idle);
+        assert!(
+            hypr_lock_edit(false, "# exec-once = hypridle\n", &[], false)
+                .unwrap()
+                .idle
+        );
         // hypridle in an included file.
-        let edit = hypr_lock_edit(false, "source = ~/.config/hypr/auto.conf\n", &["exec-once = hypridle\n".into()], false).unwrap();
-        assert!(!edit.idle && edit.text.contains("bind = SUPER SHIFT, Escape"), "{}", edit.text);
+        let edit = hypr_lock_edit(
+            false,
+            "source = ~/.config/hypr/auto.conf\n",
+            &["exec-once = hypridle\n".into()],
+            false,
+        )
+        .unwrap();
+        assert!(
+            !edit.idle && edit.text.contains("bind = SUPER SHIFT, Escape"),
+            "{}",
+            edit.text
+        );
 
         let lua = "local mainMod = \"SUPER\"\n-- hl.exec_cmd(\"hypridle\")\n";
         let edit = hypr_lock_edit(true, lua, &[], false).unwrap();
@@ -13747,7 +15013,11 @@ mod lock_setup_tests {
         assert_eq!(hypr_lock_edit(true, own, &[], false), None);
 
         let conf = hypridle_conf();
-        assert!(conf.contains("lock_cmd = pidof hyprlock || hyprlock\n") && conf.contains("timeout = 300\n"), "{conf}");
+        assert!(
+            conf.contains("lock_cmd = pidof hyprlock || hyprlock\n")
+                && conf.contains("timeout = 300\n"),
+            "{conf}"
+        );
     }
 
     #[test]
@@ -13761,36 +15031,67 @@ mod lock_setup_tests {
         assert_eq!(niri_idle_edit(&out, &[], false), None);
         // A disabled node and a comment don't count; an included file and a
         // unit do.
-        assert!(niri_idle_edit("/-spawn-at-startup \"swayidle\"\n// swayidle\n", &[], false).is_some());
-        assert_eq!(niri_idle_edit(kdl, &["spawn-sh-at-startup \"swayidle -w\"\n".into()], false), None);
+        assert!(
+            niri_idle_edit("/-spawn-at-startup \"swayidle\"\n// swayidle\n", &[], false).is_some()
+        );
+        assert_eq!(
+            niri_idle_edit(
+                kdl,
+                &["spawn-sh-at-startup \"swayidle -w\"\n".into()],
+                false
+            ),
+            None
+        );
         assert_eq!(niri_idle_edit(kdl, &[], true), None);
     }
 
     #[test]
     fn idle_services_are_looked_up_in_config_home() {
         let v = idle_service_paths("/home/t/.config/", "swayidle");
-        assert!(v.contains(&"/home/t/.config/systemd/user/swayidle.service".to_string()), "{v:?}");
-        assert!(v.contains(&"/home/t/.config/systemd/user/graphical-session.target.wants/swayidle.service".to_string()), "{v:?}");
+        assert!(
+            v.contains(&"/home/t/.config/systemd/user/swayidle.service".to_string()),
+            "{v:?}"
+        );
+        assert!(
+            v.contains(
+                &"/home/t/.config/systemd/user/graphical-session.target.wants/swayidle.service"
+                    .to_string()
+            ),
+            "{v:?}"
+        );
     }
 
     #[test]
     fn lxqt_gets_both_lock_commands_once() {
         let out = lxqt_lock_edit(None).unwrap();
         assert!(out.contains("[General]\n"), "{out}");
-        assert!(out.contains("lock_command=xscreensaver-command -lock\n"), "{out}");
+        assert!(
+            out.contains("lock_command=xscreensaver-command -lock\n"),
+            "{out}"
+        );
         assert!(out.contains("lock_command_wayland=swaylock -f\n"), "{out}");
         assert_eq!(lxqt_lock_edit(Some(&out)), None);
 
         // Own X11 command intact, the missing Wayland one is appended; neighbouring
         // keys of the file are not touched.
-        let mine = "[General]\nwindow_manager=openbox\nlock_command=i3lock\n\n[Mouse]\ncursor_size=24\n";
+        let mine =
+            "[General]\nwindow_manager=openbox\nlock_command=i3lock\n\n[Mouse]\ncursor_size=24\n";
         let out = lxqt_lock_edit(Some(mine)).unwrap();
-        assert!(out.contains("lock_command=i3lock\n") && !out.contains("xscreensaver"), "{out}");
+        assert!(
+            out.contains("lock_command=i3lock\n") && !out.contains("xscreensaver"),
+            "{out}"
+        );
         assert!(out.contains("lock_command_wayland=swaylock -f\n"), "{out}");
-        assert!(out.contains("window_manager=openbox\n") && out.ends_with("[Mouse]\ncursor_size=24\n"), "{out}");
+        assert!(
+            out.contains("window_manager=openbox\n") && out.ends_with("[Mouse]\ncursor_size=24\n"),
+            "{out}"
+        );
         // An empty value is not a setting (the LXQt settings window writes it like that).
         let out = lxqt_lock_edit(Some("[General]\nlock_command=\n")).unwrap();
-        assert!(out.contains("lock_command=xscreensaver-command -lock\n"), "{out}");
+        assert!(
+            out.contains("lock_command=xscreensaver-command -lock\n"),
+            "{out}"
+        );
         assert!(!out.contains("lock_command=\n"), "{out}");
     }
 }
@@ -13817,11 +15118,7 @@ pub struct ExtraPkgTexts {
 }
 
 /// Gather everything the install-extras step may say and run.
-pub fn extra_packages_texts(
-    tag: &str,
-    missing: &[String],
-    helper: Option<&str>,
-) -> ExtraPkgTexts {
+pub fn extra_packages_texts(tag: &str, missing: &[String], helper: Option<&str>) -> ExtraPkgTexts {
     let list = missing.join(", ");
     let mut argv = Vec::new();
     if let Some(h) = helper {
@@ -13830,13 +15127,18 @@ pub fn extra_packages_texts(
     ExtraPkgTexts {
         not_arch: format!(
             "  {}",
-            tr("ℹ️ These add-ons are only built for Arch/CachyOS for now — \
-                skipping this step on this system")
+            tr(
+                "ℹ️ These add-ons are only built for Arch/CachyOS for now — \
+                skipping this step on this system"
+            )
         ),
         already: format!("  {}", tr("✅ Already installed")),
         no_helper: format!(
             "  {}",
-            trf("⚠️ No AUR helper found — install these yourself: %1", &[&list])
+            trf(
+                "⚠️ No AUR helper found — install these yourself: %1",
+                &[&list]
+            )
         ),
         no_helper_error: format!("no aur helper for {}", tag),
         installing: format!("  {}", trf("📥 Installing: %1…", &[&list])),
@@ -13868,8 +15170,14 @@ mod helper_path_tests {
     /// splits again, and the policy diverges from argv.
     #[test]
     fn manual_install_constants_built_from_name() {
-        assert_eq!(DE_HELPER_PATH, helper_path_in(HELPER_DIR_SYSTEM, DE_HELPER_NAME));
-        assert_eq!(PKG_HELPER_PATH, helper_path_in(HELPER_DIR_SYSTEM, PKG_HELPER_NAME));
+        assert_eq!(
+            DE_HELPER_PATH,
+            helper_path_in(HELPER_DIR_SYSTEM, DE_HELPER_NAME)
+        );
+        assert_eq!(
+            PKG_HELPER_PATH,
+            helper_path_in(HELPER_DIR_SYSTEM, PKG_HELPER_NAME)
+        );
         assert_eq!(
             STAGE_HELPER_PATH,
             helper_path_in(HELPER_DIR_SYSTEM, STAGE_HELPER_NAME)
@@ -13890,10 +15198,12 @@ mod helper_path_tests {
             pick_helper_path(PKG_HELPER_NAME, &|p| p == PKG_HELPER_PATH),
             PKG_HELPER_PATH
         );
-        assert_eq!(pick_helper_path(PKG_HELPER_NAME, &|_| false), PKG_HELPER_PATH);
+        assert_eq!(
+            pick_helper_path(PKG_HELPER_NAME, &|_| false),
+            PKG_HELPER_PATH
+        );
     }
 }
-
 
 #[cfg(test)]
 mod no_polkit_agent_tests {
@@ -13992,33 +15302,45 @@ mod pkg_arg_security_tests {
     #[test]
     fn path_instead_of_package_name_rejected() {
         let families = [
-            PkgFamily::Arch, PkgFamily::Debian, PkgFamily::Fedora,
-            PkgFamily::Suse, PkgFamily::Gentoo, PkgFamily::Alpine,
-            PkgFamily::Void, PkgFamily::Solus, PkgFamily::Clear,
-            PkgFamily::Alt, PkgFamily::Nix,
+            PkgFamily::Arch,
+            PkgFamily::Debian,
+            PkgFamily::Fedora,
+            PkgFamily::Suse,
+            PkgFamily::Gentoo,
+            PkgFamily::Alpine,
+            PkgFamily::Void,
+            PkgFamily::Solus,
+            PkgFamily::Clear,
+            PkgFamily::Alt,
+            PkgFamily::Nix,
         ];
         for family in families {
             for bad in ATTACKS {
                 let pkgs = vec![(*bad).to_string()];
                 assert!(
                     !is_safe_pkg_arg(family, bad),
-                    "{}: allowlist пропустил {bad:?}", family.as_str()
+                    "{}: allowlist пропустил {bad:?}",
+                    family.as_str()
                 );
                 assert!(
                     install_cmd(family, &pkgs).is_err(),
-                    "{}: install_cmd собрал команду на {bad:?}", family.as_str()
+                    "{}: install_cmd собрал команду на {bad:?}",
+                    family.as_str()
                 );
                 assert!(
                     remove_cmd(family, &pkgs).is_err(),
-                    "{}: remove_cmd собрал команду на {bad:?}", family.as_str()
+                    "{}: remove_cmd собрал команду на {bad:?}",
+                    family.as_str()
                 );
                 assert!(
                     privileged_pkg_cmd(family, "install", &pkgs, true).is_none(),
-                    "{}: помощник позван с {bad:?}", family.as_str()
+                    "{}: помощник позван с {bad:?}",
+                    family.as_str()
                 );
                 assert!(
                     privileged_pkg_cmd(family, "remove", &pkgs, true).is_none(),
-                    "{}: помощник позван с {bad:?}", family.as_str()
+                    "{}: помощник позван с {bad:?}",
+                    family.as_str()
                 );
                 // An honest name next to a planted one does not launder it.
                 let mixed = vec!["mate".to_string(), (*bad).to_string()];
@@ -14031,12 +15353,14 @@ mod pkg_arg_security_tests {
                 let pkgs = vec![(*bad).to_string()];
                 assert!(
                     !is_safe_pkg_arg(family, bad),
-                    "{}: относительный путь {bad:?} принят за имя", family.as_str()
+                    "{}: относительный путь {bad:?} принят за имя",
+                    family.as_str()
                 );
                 assert!(install_cmd(family, &pkgs).is_err(), "{bad:?} в установке");
                 assert!(
                     privileged_pkg_cmd(family, "install", &pkgs, true).is_none(),
-                    "{}: помощник позван с путём {bad:?}", family.as_str()
+                    "{}: помощник позван с путём {bad:?}",
+                    family.as_str()
                 );
             }
             for bad in SET_ATTACKS {
@@ -14046,12 +15370,14 @@ mod pkg_arg_security_tests {
                 let pkgs = vec![(*bad).to_string()];
                 assert!(
                     !is_safe_pkg_arg(family, bad),
-                    "{}: набор {bad:?} принят за имя пакета", family.as_str()
+                    "{}: набор {bad:?} принят за имя пакета",
+                    family.as_str()
                 );
                 assert!(remove_cmd(family, &pkgs).is_err(), "{bad:?} в удалении");
                 assert!(
                     privileged_pkg_cmd(family, "remove", &pkgs, true).is_none(),
-                    "{}: помощник позван с набором {bad:?}", family.as_str()
+                    "{}: помощник позван с набором {bad:?}",
+                    family.as_str()
                 );
             }
         }
@@ -14062,23 +15388,55 @@ mod pkg_arg_security_tests {
     #[test]
     fn honest_package_names_pass() {
         let cases: &[(PkgFamily, &[&str])] = &[
-            (PkgFamily::Arch, &[
-                "plasma-desktop", "qt6-base", "python-pyside6", "xorg-server",
-                "lib32-mesa", "ttf-dejavu", "gcc-libs", "libstdc++5", "g++",
-                "sddm", "mate", "mate-extra", "cinnamon-translations",
-            ]),
-            (PkgFamily::Debian, &[
-                "plasma-desktop", "qt6-base-dev", "python3-pyside6",
-                "libstdc++6", "libc6:i386", "xfce4", "lightdm",
-            ]),
-            (PkgFamily::Fedora, &[
-                "@gnome-desktop", "@kde-desktop-environment", "qt6-qtbase",
-                "lightdm-gtk-greeter",
-            ]),
-            (PkgFamily::Gentoo, &[
-                "gnome-extra/cinnamon", "dev-lang/python:3.12",
-                "x11-misc/sddm", "kde-plasma/plasma-meta", "mate-base/mate",
-            ]),
+            (
+                PkgFamily::Arch,
+                &[
+                    "plasma-desktop",
+                    "qt6-base",
+                    "python-pyside6",
+                    "xorg-server",
+                    "lib32-mesa",
+                    "ttf-dejavu",
+                    "gcc-libs",
+                    "libstdc++5",
+                    "g++",
+                    "sddm",
+                    "mate",
+                    "mate-extra",
+                    "cinnamon-translations",
+                ],
+            ),
+            (
+                PkgFamily::Debian,
+                &[
+                    "plasma-desktop",
+                    "qt6-base-dev",
+                    "python3-pyside6",
+                    "libstdc++6",
+                    "libc6:i386",
+                    "xfce4",
+                    "lightdm",
+                ],
+            ),
+            (
+                PkgFamily::Fedora,
+                &[
+                    "@gnome-desktop",
+                    "@kde-desktop-environment",
+                    "qt6-qtbase",
+                    "lightdm-gtk-greeter",
+                ],
+            ),
+            (
+                PkgFamily::Gentoo,
+                &[
+                    "gnome-extra/cinnamon",
+                    "dev-lang/python:3.12",
+                    "x11-misc/sddm",
+                    "kde-plasma/plasma-meta",
+                    "mate-base/mate",
+                ],
+            ),
             (PkgFamily::Suse, &["plasma6-desktop", "libQt6Core6"]),
             (PkgFamily::Alt, &["plasma5-desktop", "libstdc++6"]),
         ];
@@ -14086,25 +15444,33 @@ mod pkg_arg_security_tests {
             for n in *names {
                 assert!(
                     is_safe_pkg_arg(*family, n),
-                    "{}: честное имя {n:?} отвергнуто", family.as_str()
+                    "{}: честное имя {n:?} отвергнуто",
+                    family.as_str()
                 );
             }
             let pkgs: Vec<String> = names.iter().map(|s| (*s).to_string()).collect();
-            let cmd = install_cmd(*family, &pkgs)
-                .unwrap_or_else(|e| panic!("{}: {e}", family.as_str()));
+            let cmd =
+                install_cmd(*family, &pkgs).unwrap_or_else(|e| panic!("{}: {e}", family.as_str()));
             for n in *names {
                 assert!(
                     cmd.iter().any(|a| a == n),
-                    "{}: имя {n:?} не попало в команду целиком", family.as_str()
+                    "{}: имя {n:?} не попало в команду целиком",
+                    family.as_str()
                 );
             }
             // Vital packages (`gcc-libs`, `lib32-mesa`) are not removed by the raw
             // removal path; the rest is.
-            let removable: Vec<String> =
-                pkgs.iter().filter(|p| !is_vital_package(p)).cloned().collect();
+            let removable: Vec<String> = pkgs
+                .iter()
+                .filter(|p| !is_vital_package(p))
+                .cloned()
+                .collect();
             remove_cmd(*family, &removable).expect("удаление честных имён");
             if removable.len() != pkgs.len() {
-                assert!(remove_cmd(*family, &pkgs).is_err(), "вечное в сыром удалении");
+                assert!(
+                    remove_cmd(*family, &pkgs).is_err(),
+                    "вечное в сыром удалении"
+                );
             }
             if PKG_HELPER_FAMILIES.contains(&family.as_str()) {
                 let argv = privileged_pkg_cmd(*family, "install", &pkgs, true)
@@ -14112,7 +15478,8 @@ mod pkg_arg_security_tests {
                 for n in *names {
                     assert!(
                         argv.iter().any(|a| a == n),
-                        "{}: помощник потерял {n:?}", family.as_str()
+                        "{}: помощник потерял {n:?}",
+                        family.as_str()
                     );
                 }
             }
@@ -14135,7 +15502,10 @@ mod pkg_arg_security_tests {
             }
         }
         for dm in DE_HELPER_DISPLAY_MANAGERS {
-            assert!(!PKG_HELPER_VITAL.contains(dm), "экран входа {dm} в вечном списке");
+            assert!(
+                !PKG_HELPER_VITAL.contains(dm),
+                "экран входа {dm} в вечном списке"
+            );
         }
     }
 
@@ -14176,7 +15546,11 @@ mod pkg_arg_security_tests {
         );
         for (id, fam) in crate::system::ID_MAP {
             assert!(pkg.contains(id), "ID {id} потерян в детекции помощника");
-            assert!(pkg.contains(fam.as_str()), "семейство {} потеряно", fam.as_str());
+            assert!(
+                pkg.contains(fam.as_str()),
+                "семейство {} потеряно",
+                fam.as_str()
+            );
         }
         // The command is an array of arguments, not a string for the shell.
         for f in PKG_HELPER_FAMILIES {
@@ -14186,7 +15560,10 @@ mod pkg_arg_security_tests {
             );
         }
         assert!(de.contains("PKG_CMD=("), "de-helper: команда не массивом");
-        assert!(de.contains("UPD_CMD=("), "de-helper: обновление не массивом");
+        assert!(
+            de.contains("UPD_CMD=("),
+            "de-helper: обновление не массивом"
+        );
         // The package name is checked by the same rule as in the core.
         assert!(
             pkg.contains("'^[A-Za-z0-9][A-Za-z0-9._+:-]*$'"),
@@ -14208,15 +15585,27 @@ mod pkg_arg_security_tests {
         use std::io::Write;
         use std::process::Command;
 
-        let dir = std::env::temp_dir()
-            .join(format!("rexon_pkg_helper_stand_{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("rexon_pkg_helper_stand_{}", std::process::id()));
         let stub = dir.join("stub");
         std::fs::create_dir_all(&stub).expect("каталог стенда");
         // Fake package managers: they print argv and do nothing. The real manager
         // is not run even once in this check.
-        for bin in ["pacman", "apt-get", "dpkg", "rpm", "dnf", "yum", "zypper",
-                    "emerge", "apk", "xbps-install", "eopkg", "swupd",
-                    "systemctl"] {
+        for bin in [
+            "pacman",
+            "apt-get",
+            "dpkg",
+            "rpm",
+            "dnf",
+            "yum",
+            "zypper",
+            "emerge",
+            "apk",
+            "xbps-install",
+            "eopkg",
+            "swupd",
+            "systemctl",
+        ] {
             let p = stub.join(bin);
             let mut f = std::fs::File::create(&p).expect("подставной бинарь");
             writeln!(f, "#!/bin/bash\necho \"STUB $(basename \"$0\") $*\"")
@@ -14243,12 +15632,29 @@ mod pkg_arg_security_tests {
         // the system PATH.
         let src = pkg_helper_script();
         let want = "export PATH=/usr/sbin:/usr/bin:/sbin:/bin";
-        assert_eq!(PKG_HELPER_SCRIPT_TMPL.matches(want).count(), 1, "строка PATH помощника изменилась");
-        assert_eq!(DM_FALLBACK_SCRIPT.matches(want).count(), 1, "строка PATH сценария отката изменилась");
-        assert_eq!(src.matches(want).count(), 2, "строка PATH встречается не там, где ждали");
+        assert_eq!(
+            PKG_HELPER_SCRIPT_TMPL.matches(want).count(),
+            1,
+            "строка PATH помощника изменилась"
+        );
+        assert_eq!(
+            DM_FALLBACK_SCRIPT.matches(want).count(),
+            1,
+            "строка PATH сценария отката изменилась"
+        );
+        assert_eq!(
+            src.matches(want).count(),
+            2,
+            "строка PATH встречается не там, где ждали"
+        );
         let own = src.find(want).expect("строка PATH помощника");
-        let embedded = src.find(DM_FALLBACK_SCRIPT.trim_end()).expect("встроенный сценарий отката");
-        assert!(own < embedded, "первая строка PATH — не помощника, а сценария отката");
+        let embedded = src
+            .find(DM_FALLBACK_SCRIPT.trim_end())
+            .expect("встроенный сценарий отката");
+        assert!(
+            own < embedded,
+            "первая строка PATH — не помощника, а сценария отката"
+        );
         let script = src.replacen(want, &format!("export PATH={}", stub.display()), 1);
         let path = dir.join("rexon-pkg-helper");
         std::fs::write(&path, &script).expect("запись помощника");
@@ -14307,8 +15713,7 @@ mod pkg_arg_security_tests {
 
         // 2. Honest names (from the core's tables: the install whitelist since
         //    28.10.2026) pass and go out as SEPARATE arguments.
-        let (code, out, err) =
-            run(&["arch", "install", "konsole", "sddm", "mpv"]);
+        let (code, out, err) = run(&["arch", "install", "konsole", "sddm", "mpv"]);
         if err.contains("unsupported family") {
             // NixOS and unknown machines: the helper honestly refuses, and that is
             // exactly what should happen: there is no argv to compare then.
@@ -14317,8 +15722,7 @@ mod pkg_arg_security_tests {
             assert_eq!(code, 0, "честные имена отвергнуты: {err}");
             assert!(out.starts_with("STUB "), "менеджер не позван: {out}");
             assert!(
-                out.trim_end()
-                    .ends_with(" konsole sddm mpv"),
+                out.trim_end().ends_with(" konsole sddm mpv"),
                 "имена попали в команду не отдельными аргументами: {out}"
             );
         }
@@ -14358,9 +15762,21 @@ mod imply_umbrella_tests {
     fn policies() -> Vec<(&'static str, String, String)> {
         let pkg_dir = |name| helper_path_in(HELPER_DIR_PACKAGE, name);
         vec![
-            (DE_INSTALL_ACTION, de_policy_xml(), de_policy_xml_for(&pkg_dir(DE_HELPER_NAME))),
-            (PKG_ACTION, pkg_policy_xml(), pkg_policy_xml_for(&pkg_dir(PKG_HELPER_NAME))),
-            (STAGE_ACTION, stage_policy_xml(), stage_policy_xml_for(&pkg_dir(STAGE_HELPER_NAME))),
+            (
+                DE_INSTALL_ACTION,
+                de_policy_xml(),
+                de_policy_xml_for(&pkg_dir(DE_HELPER_NAME)),
+            ),
+            (
+                PKG_ACTION,
+                pkg_policy_xml(),
+                pkg_policy_xml_for(&pkg_dir(PKG_HELPER_NAME)),
+            ),
+            (
+                STAGE_ACTION,
+                stage_policy_xml(),
+                stage_policy_xml_for(&pkg_dir(STAGE_HELPER_NAME)),
+            ),
             (
                 SYSTEM_INSTALL_ACTION,
                 system_policy_xml(),
@@ -14414,7 +15830,10 @@ mod imply_umbrella_tests {
         for family in [PkgFamily::Arch, PkgFamily::Debian] {
             let rule = passwordless_rules_js(family);
             for gone in [SYSTEM_INSTALL_ACTION, STAGE_ACTION, PKG_ACTION] {
-                assert!(!rule.contains(&format!("\"{gone}\"")), "{gone} в правиле:\n{rule}");
+                assert!(
+                    !rule.contains(&format!("\"{gone}\"")),
+                    "{gone} в правиле:\n{rule}"
+                );
             }
         }
     }
@@ -14445,10 +15864,22 @@ mod session_action_tests {
     fn session_policy_asks_password_every_time_and_points_to_helper() {
         let pkg = helper_path_in(HELPER_DIR_PACKAGE, SESSION_HELPER_NAME);
         assert_eq!(pkg, "/usr/lib/rexon-priv-helper");
-        assert_eq!(SESSION_HELPER_PATH, helper_path_in(HELPER_DIR_SYSTEM, SESSION_HELPER_NAME));
-        assert_eq!(SESSION_POLICY_PATH, format!("/usr/share/polkit-1/actions/{SESSION_ACTION}.policy"));
-        for (path, xml) in [(SESSION_HELPER_PATH.to_string(), session_policy_xml()), (pkg.clone(), session_policy_xml_for(&pkg))] {
-            assert!(xml.contains(&format!("<action id=\"{SESSION_ACTION}\">")), "{xml}");
+        assert_eq!(
+            SESSION_HELPER_PATH,
+            helper_path_in(HELPER_DIR_SYSTEM, SESSION_HELPER_NAME)
+        );
+        assert_eq!(
+            SESSION_POLICY_PATH,
+            format!("/usr/share/polkit-1/actions/{SESSION_ACTION}.policy")
+        );
+        for (path, xml) in [
+            (SESSION_HELPER_PATH.to_string(), session_policy_xml()),
+            (pkg.clone(), session_policy_xml_for(&pkg)),
+        ] {
+            assert!(
+                xml.contains(&format!("<action id=\"{SESSION_ACTION}\">")),
+                "{xml}"
+            );
             for tag in ["allow_any", "allow_inactive", "allow_active"] {
                 assert_eq!(elem(&xml, tag), "auth_admin", "{tag}:\n{xml}");
             }
@@ -14457,7 +15888,9 @@ mod session_action_tests {
             assert!(xml.contains(&format!(
                 "<annotate key=\"org.freedesktop.policykit.exec.path\">{path}</annotate>"
             )));
-            assert!(xml.contains("<annotate key=\"org.freedesktop.policykit.exec.allow_gui\">true</annotate>"));
+            assert!(xml.contains(
+                "<annotate key=\"org.freedesktop.policykit.exec.allow_gui\">true</annotate>"
+            ));
             assert!(xml.contains("<description>") && xml.contains("<message>"));
             assert_eq!(xml.matches("<action ").count(), 1);
         }
@@ -14469,17 +15902,38 @@ mod session_action_tests {
     fn session_action_is_not_passwordless_and_not_implied() {
         assert!(!PASSWORDLESS_ACTIONS.contains(&SESSION_ACTION));
         assert!(!PKG_IMPLIES.contains(&SESSION_ACTION));
-        for family in [PkgFamily::Arch, PkgFamily::Debian, PkgFamily::Fedora, PkgFamily::Unknown] {
+        for family in [
+            PkgFamily::Arch,
+            PkgFamily::Debian,
+            PkgFamily::Fedora,
+            PkgFamily::Unknown,
+        ] {
             let rule = passwordless_rules_js(family);
-            assert!(!rule.contains(SESSION_ACTION), "{SESSION_ACTION} в правиле:\n{rule}");
+            assert!(
+                !rule.contains(SESSION_ACTION),
+                "{SESSION_ACTION} в правиле:\n{rule}"
+            );
         }
-        for xml in [de_policy_xml(), pkg_policy_xml(), stage_policy_xml(), system_policy_xml()] {
-            assert!(!xml.contains(SESSION_ACTION), "чужая политика упоминает {SESSION_ACTION}:\n{xml}");
+        for xml in [
+            de_policy_xml(),
+            pkg_policy_xml(),
+            stage_policy_xml(),
+            system_policy_xml(),
+        ] {
+            assert!(
+                !xml.contains(SESSION_ACTION),
+                "чужая политика упоминает {SESSION_ACTION}:\n{xml}"
+            );
         }
         assert!(!session_policy_xml().contains(IMPLY_KEY));
         // And the other way: the session does not pull in the old actions.
         let own = session_policy_xml();
-        for other in [DE_INSTALL_ACTION, PKG_ACTION, STAGE_ACTION, SYSTEM_INSTALL_ACTION] {
+        for other in [
+            DE_INSTALL_ACTION,
+            PKG_ACTION,
+            STAGE_ACTION,
+            SYSTEM_INSTALL_ACTION,
+        ] {
             assert!(!own.contains(other), "{other} в политике сеанса");
         }
     }
@@ -14491,8 +15945,14 @@ mod session_action_tests {
         let xml = session_policy_xml();
         for code in ["ru", "de"] {
             if crate::system_l10n::languages().contains(&code) {
-                assert!(xml.contains(&format!("<description xml:lang=\"{code}\">")), "{code}:\n{xml}");
-                assert!(xml.contains(&format!("<message xml:lang=\"{code}\">")), "{code}:\n{xml}");
+                assert!(
+                    xml.contains(&format!("<description xml:lang=\"{code}\">")),
+                    "{code}:\n{xml}"
+                );
+                assert!(
+                    xml.contains(&format!("<message xml:lang=\"{code}\">")),
+                    "{code}:\n{xml}"
+                );
             }
         }
     }
@@ -14512,17 +15972,27 @@ mod de_helper_log_tests {
     /// "run the rest").
     fn run_log_part(tag: &str, log_path: &str) -> (i32, String) {
         let full = de_helper_script();
-        let cut = full.find("# Packages for the de_id|family pair").expect("раздел пакетов в помощнике");
+        let cut = full
+            .find("# Packages for the de_id|family pair")
+            .expect("раздел пакетов в помощнике");
         let script = format!("{}echo REXON_BODY\nexit 3\n", &full[..cut]);
         let dir = std::env::temp_dir().join(format!("rexon-de-log-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let stub = dir.join("setpriv");
-        std::fs::write(&stub, "#!/bin/bash\nwhile [ \"$1\" != \"--\" ]; do shift; done; shift; exec \"$@\"\n").unwrap();
+        std::fs::write(
+            &stub,
+            "#!/bin/bash\nwhile [ \"$1\" != \"--\" ]; do shift; done; shift; exec \"$@\"\n",
+        )
+        .unwrap();
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
         let uid = String::from_utf8(Command::new("id").arg("-u").output().unwrap().stdout).unwrap();
-        let path = format!("{}:{}", dir.display(), std::env::var("PATH").unwrap_or_default());
+        let path = format!(
+            "{}:{}",
+            dir.display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
         let out = Command::new("bash")
             .arg("-c")
             .arg(script)
@@ -14533,7 +16003,10 @@ mod de_helper_log_tests {
             .output()
             .unwrap();
         let _ = std::fs::remove_dir_all(&dir);
-        (out.status.code().unwrap_or(-1), String::from_utf8_lossy(&out.stderr).into_owned())
+        (
+            out.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
     }
 
     #[test]
@@ -14560,8 +16033,15 @@ mod de_helper_log_tests {
     #[test]
     fn desktop_helper_does_not_chown_or_write_log_as_root() {
         let text = de_helper_script();
-        for line in text.lines().map(str::trim_start).filter(|l| !l.starts_with('#')) {
-            assert!(!line.contains("chown"), "chown в помощнике установки стола: {line}");
+        for line in text
+            .lines()
+            .map(str::trim_start)
+            .filter(|l| !l.starts_with('#'))
+        {
+            assert!(
+                !line.contains("chown"),
+                "chown в помощнике установки стола: {line}"
+            );
         }
         assert!(!text.contains("exec >>"), "запись журнала от root");
         assert!(text.contains("setpriv --reuid=\"$log_uid\""));
@@ -14580,7 +16060,8 @@ mod stage_helper_copy_tests {
     use std::process::Command;
 
     fn dir(tag: &str) -> PathBuf {
-        let d = PathBuf::from("/tmp").join(format!("rexon-stage-test-{tag}-{}", std::process::id()));
+        let d =
+            PathBuf::from("/tmp").join(format!("rexon-stage-test-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -14597,7 +16078,9 @@ mod stage_helper_copy_tests {
     /// nothing is written into the system.
     fn run(staged: &Path, pkexec_uid: &str) -> (bool, String) {
         let full = stage_helper_script();
-        let cut = full.find("# ── Handling by category").expect("раздел раскладки");
+        let cut = full
+            .find("# ── Handling by category")
+            .expect("раздел раскладки");
         let script = format!(
             "{}[ -f \"$real_staged/bg.png\" ] && echo REXON_VALIDATED\nexit 0\n",
             &full[..cut]
@@ -14610,7 +16093,8 @@ mod stage_helper_copy_tests {
             .env("PKEXEC_UID", pkexec_uid)
             .output()
             .unwrap();
-        let ok = out.status.success() && String::from_utf8_lossy(&out.stdout).contains("REXON_VALIDATED");
+        let ok = out.status.success()
+            && String::from_utf8_lossy(&out.stdout).contains("REXON_VALIDATED");
         (ok, String::from_utf8_lossy(&out.stderr).into_owned())
     }
 
@@ -14632,8 +16116,12 @@ mod stage_helper_copy_tests {
         assert!(!ok && err.contains("link"), "{err}");
         std::fs::remove_file(d.join("shadow.png")).unwrap();
         let (ok, err) = run(&d, "0");
-        assert!(!ok && err.contains("does not belong to the caller"), "{err}");
-        let link = PathBuf::from("/tmp").join(format!("rexon-stage-test-lnk-{}", std::process::id()));
+        assert!(
+            !ok && err.contains("does not belong to the caller"),
+            "{err}"
+        );
+        let link =
+            PathBuf::from("/tmp").join(format!("rexon-stage-test-lnk-{}", std::process::id()));
         let _ = std::fs::remove_file(&link);
         symlink("/usr", &link).unwrap();
         let (ok, err) = run(&link, &uid());
@@ -14682,7 +16170,8 @@ mod pkg_helper_rebuild_tests {
     }
 
     fn stand(tag: &str) -> Stand {
-        let root = std::env::temp_dir().join(format!("rexon-pkg-rebuild-{tag}-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("rexon-pkg-rebuild-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let stub = root.join("stub");
         let home = root.join("home");
@@ -14708,16 +16197,28 @@ mod pkg_helper_rebuild_tests {
         );
         std::fs::write(root.join("db"), "bash\nfirefox\ngimp\nlinux\n").unwrap();
         std::fs::write(root.join("deps"), "firefox\n").unwrap();
-        exec(&stub.join("getent"), "#!/bin/bash\necho \"u:x:$3:$3::$FAKE_HOME:/bin/bash\"\n");
+        exec(
+            &stub.join("getent"),
+            "#!/bin/bash\necho \"u:x:$3:$3::$FAKE_HOME:/bin/bash\"\n",
+        );
         exec(&stub.join("chown"), "#!/bin/bash\nexit 0\n");
         let osr = root.join("os-release");
         std::fs::write(&osr, "ID=arch\n").unwrap();
 
         let mut text = pkg_helper_script();
         for (from, to) in [
-            ("export PATH=/usr/sbin:/usr/bin:/sbin:/bin", format!("export PATH={}:/usr/bin:/bin", stub.display())),
-            ("for f in /etc/os-release /usr/lib/os-release; do", format!("for f in {}; do", osr.display())),
-            ("mktemp -d /var/tmp/rexon-pkg-helper.XXXXXXXX", format!("mktemp -d {}/h.XXXXXXXX", work.display())),
+            (
+                "export PATH=/usr/sbin:/usr/bin:/sbin:/bin",
+                format!("export PATH={}:/usr/bin:/bin", stub.display()),
+            ),
+            (
+                "for f in /etc/os-release /usr/lib/os-release; do",
+                format!("for f in {}; do", osr.display()),
+            ),
+            (
+                "mktemp -d /var/tmp/rexon-pkg-helper.XXXXXXXX",
+                format!("mktemp -d {}/h.XXXXXXXX", work.display()),
+            ),
         ] {
             assert!(text.contains(from), "строка помощника изменилась: {from}");
             text = text.replacen(from, &to, 1);
@@ -14735,7 +16236,12 @@ mod pkg_helper_rebuild_tests {
             self.home.join(".cache/rexon/rebuild/foo")
         }
 
-        fn run_env(&self, args: &[&str], pkexec_uid: Option<&str>, env: &[(&str, &str)]) -> (i32, String, String) {
+        fn run_env(
+            &self,
+            args: &[&str],
+            pkexec_uid: Option<&str>,
+            env: &[(&str, &str)],
+        ) -> (i32, String, String) {
             let mut cmd = Command::new("bash");
             cmd.arg(&self.script)
                 .args(args)
@@ -14766,7 +16272,10 @@ mod pkg_helper_rebuild_tests {
         }
 
         fn work_is_clean(&self) -> bool {
-            std::fs::read_dir(self.root.join("work")).unwrap().next().is_none()
+            std::fs::read_dir(self.root.join("work"))
+                .unwrap()
+                .next()
+                .is_none()
         }
     }
 
@@ -14779,29 +16288,54 @@ mod pkg_helper_rebuild_tests {
         let f = file.to_string_lossy().into_owned();
         let (code, _, err) = st.run(&["arch", "build-deps", "vala", "base-devel"]);
         assert_eq!(code, 0, "{err}");
-        assert_eq!(st.record().as_deref(), Some("base-devel\nvala\n"), "запись build-deps");
-        let (code, out, err) = st.run(&["arch", "install-built", "plain", &f, "vala", "base-devel"]);
+        assert_eq!(
+            st.record().as_deref(),
+            Some("base-devel\nvala\n"),
+            "запись build-deps"
+        );
+        let (code, out, err) =
+            st.run(&["arch", "install-built", "plain", &f, "vala", "base-devel"]);
         assert_eq!(code, 0, "{err}");
-        let u = out.lines().find(|l| l.starts_with("STUB pacman -U")).expect("pacman -U");
+        let u = out
+            .lines()
+            .find(|l| l.starts_with("STUB pacman -U"))
+            .expect("pacman -U");
         assert!(u.starts_with("STUB pacman -U --noconfirm -- "), "{u}");
-        assert!(!u.contains("--ask") && !u.contains(&f), "pacman получил файл пользователя: {u}");
+        assert!(
+            !u.contains("--ask") && !u.contains(&f),
+            "pacman получил файл пользователя: {u}"
+        );
         assert!(out.contains("GOT PKG 600"), "{out}");
-        assert!(out.contains("STUB pacman -Rns --noconfirm -- vala base-devel"), "{out}");
+        assert!(
+            out.contains("STUB pacman -Rns --noconfirm -- vala base-devel"),
+            "{out}"
+        );
         assert!(st.work_is_clean(), "своя копия не убрана");
         assert_eq!(st.record(), None, "запись build-deps не стёрта");
 
         let (code, out, _) = st.run(&["arch", "install-built", "replace", &f]);
         assert_eq!(code, 0);
-        assert!(out.contains("STUB pacman -U --noconfirm --ask=4 -- "), "{out}");
+        assert!(
+            out.contains("STUB pacman -U --noconfirm --ask=4 -- "),
+            "{out}"
+        );
         assert!(!out.contains("-Rns"), "{out}");
 
         // Build deps not removed: not an error, but said out loud.
         st.run(&["arch", "build-deps", "gperf"]);
-        let (code, out, err) = st.run_env(&["arch", "install-built", "plain", &f, "gperf"], Some(&uid()), &[("FAKE_R_RC", "1")]);
+        let (code, out, err) = st.run_env(
+            &["arch", "install-built", "plain", &f, "gperf"],
+            Some(&uid()),
+            &[("FAKE_R_RC", "1")],
+        );
         assert_eq!(code, 0, "{err}");
         assert!(out.contains("build-only packages kept"), "{out}");
         // Did not install: pacman's code, build deps are not touched.
-        let (code, out, _) = st.run_env(&["arch", "install-built", "plain", &f, "vala"], Some(&uid()), &[("FAKE_U_RC", "1")]);
+        let (code, out, _) = st.run_env(
+            &["arch", "install-built", "plain", &f, "vala"],
+            Some(&uid()),
+            &[("FAKE_U_RC", "1")],
+        );
         assert_eq!(code, 1);
         assert!(!out.contains("-Rns"), "{out}");
     }
@@ -14826,7 +16360,12 @@ mod pkg_helper_rebuild_tests {
         std::fs::write(evil_dir.join("foo-1-1-x86_64.pkg.tar.zst"), "EVIL").unwrap();
         symlink(&evil_dir, st.home.join(".cache/rexon/rebuild/evil")).unwrap();
         // Not a package file by name.
-        for name in ["foo.tar.gz", "foo.sh", "foo.pkg.tar.zst.sig", ".foo-1-1-x86_64.pkg.tar.zst"] {
+        for name in [
+            "foo.tar.gz",
+            "foo.sh",
+            "foo.pkg.tar.zst.sig",
+            ".foo-1-1-x86_64.pkg.tar.zst",
+        ] {
             std::fs::write(st.rebuild().join(name), "EVIL").unwrap();
         }
         // A directory with a package name.
@@ -14837,15 +16376,33 @@ mod pkg_helper_rebuild_tests {
         let cases: Vec<(Vec<String>, &str)> = vec![
             (vec![p(&outside)], "outside"),
             (vec![p(&link)], "link"),
-            (vec![format!("{}/evil/foo-1-1-x86_64.pkg.tar.zst", p(&st.home.join(".cache/rexon/rebuild")))], "outside"),
+            (
+                vec![format!(
+                    "{}/evil/foo-1-1-x86_64.pkg.tar.zst",
+                    p(&st.home.join(".cache/rexon/rebuild"))
+                )],
+                "outside",
+            ),
             (vec![format!("{rb}/foo.tar.gz")], "makepkg"),
             (vec![format!("{rb}/foo.sh")], "makepkg"),
             (vec![format!("{rb}/foo.pkg.tar.zst.sig")], "makepkg"),
             (vec![format!("{rb}/.foo-1-1-x86_64.pkg.tar.zst")], "makepkg"),
-            (vec![format!("{rb}/dir-1-1-x86_64.pkg.tar.zst")], "not a regular file"),
+            (
+                vec![format!("{rb}/dir-1-1-x86_64.pkg.tar.zst")],
+                "not a regular file",
+            ),
             (vec!["foo-1-1-x86_64.pkg.tar.zst".into()], "outside"),
-            (vec!["/usr/pacman-7.0.0-1-x86_64.pkg.tar.zst".into()], "outside"),
-            (vec![format!("{rb}/../foo/foo-1-1-x86_64.pkg.tar.zst"), "linux".into()], "vital"),
+            (
+                vec!["/usr/pacman-7.0.0-1-x86_64.pkg.tar.zst".into()],
+                "outside",
+            ),
+            (
+                vec![
+                    format!("{rb}/../foo/foo-1-1-x86_64.pkg.tar.zst"),
+                    "linux".into(),
+                ],
+                "vital",
+            ),
             (vec![p(&good), "/tmp/x.pkg.tar.zst".into()], "not a path"),
             (vec![p(&good), "-dd".into()], "'-'"),
         ];
@@ -14862,11 +16419,22 @@ mod pkg_helper_rebuild_tests {
         assert_eq!(code, 2);
         assert!(!out.contains("STUB"));
         // Not via pkexec and a foreign caller (the directory is not theirs).
-        let (code, out, err) = st.run_env(&["arch", "install-built", "plain", &p(&good)], None, &[]);
-        assert!(code == 2 && !out.contains("STUB") && err.contains("pkexec"), "{err}");
+        let (code, out, err) =
+            st.run_env(&["arch", "install-built", "plain", &p(&good)], None, &[]);
+        assert!(
+            code == 2 && !out.contains("STUB") && err.contains("pkexec"),
+            "{err}"
+        );
         let other = (uid().parse::<u64>().unwrap() + 1).to_string();
-        let (code, out, err) = st.run_env(&["arch", "install-built", "plain", &p(&good)], Some(&other), &[]);
-        assert!(code == 2 && !out.contains("STUB") && err.contains("outside"), "{err}");
+        let (code, out, err) = st.run_env(
+            &["arch", "install-built", "plain", &p(&good)],
+            Some(&other),
+            &[],
+        );
+        assert!(
+            code == 2 && !out.contains("STUB") && err.contains("outside"),
+            "{err}"
+        );
         assert!(st.work_is_clean());
     }
 
@@ -14885,12 +16453,26 @@ mod pkg_helper_rebuild_tests {
         assert_eq!(code, 0, "{err}");
         assert!(out.contains("STUB pacman -U"), "{out}");
         assert!(!out.contains("-Rns"), "снято без записи: {out}");
-        assert!(out.contains("firefox was not installed for this build"), "{out}");
+        assert!(
+            out.contains("firefox was not installed for this build"),
+            "{out}"
+        );
         // There is a record, but it only has vala: unrelated ones are not removed.
         st.run(&["arch", "build-deps", "vala"]);
-        let (code, out, _) = st.run(&["arch", "install-built", "plain", &f, "vala", "firefox", "gimp"]);
+        let (code, out, _) = st.run(&[
+            "arch",
+            "install-built",
+            "plain",
+            &f,
+            "vala",
+            "firefox",
+            "gimp",
+        ]);
         assert_eq!(code, 0);
-        assert!(out.contains("STUB pacman -Rns --noconfirm -- vala\n"), "{out}");
+        assert!(
+            out.contains("STUB pacman -Rns --noconfirm -- vala\n"),
+            "{out}"
+        );
         // Installed by build-deps, but the "dependency" mark was removed: it stays.
         st.run(&["arch", "build-deps", "meson"]);
         std::fs::write(st.root.join("deps"), "firefox\n").unwrap();
@@ -14908,13 +16490,29 @@ mod pkg_helper_rebuild_tests {
     #[cfg_attr(feature = "isolated-checks", ignore = "needs the system bash")]
     fn build_dependencies_only_by_names() {
         let st = stand("deps");
-        let (code, out, err) = st.run(&["arch", "build-deps", "cmake>=3.20", "vala", "libfoo.so=1-64", "base-devel"]);
+        let (code, out, err) = st.run(&[
+            "arch",
+            "build-deps",
+            "cmake>=3.20",
+            "vala",
+            "libfoo.so=1-64",
+            "base-devel",
+        ]);
         assert_eq!(code, 0, "{err}");
         assert_eq!(
             out.trim(),
             "STUB pacman -S --needed --noconfirm --asdeps -- cmake>=3.20 vala libfoo.so=1-64 base-devel"
         );
-        for bad in ["/tmp/x.pkg.tar.zst", "x.pkg.tar.zst", "-dd", "cmake>=$(id)", "cmake>=", "a>=1 b", "../x", ">=1"] {
+        for bad in [
+            "/tmp/x.pkg.tar.zst",
+            "x.pkg.tar.zst",
+            "-dd",
+            "cmake>=$(id)",
+            "cmake>=",
+            "a>=1 b",
+            "../x",
+            ">=1",
+        ] {
             let (code, out, _) = st.run(&["arch", "build-deps", bad]);
             assert_eq!(code, 2, "{bad}");
             assert!(!out.contains("STUB"), "{bad}: {out}");
@@ -14929,7 +16527,10 @@ mod pkg_helper_rebuild_tests {
     fn rebuild_steps_only_on_arch() {
         let st = stand("deb");
         std::fs::write(st.root.join("os-release"), "ID=debian\n").unwrap();
-        for args in [["debian", "build-deps", "vala"], ["arch", "install-built", "plain"]] {
+        for args in [
+            ["debian", "build-deps", "vala"],
+            ["arch", "install-built", "plain"],
+        ] {
             let (code, out, err) = st.run(&args);
             assert_eq!(code, 2, "{args:?}");
             assert!(!out.contains("STUB"));
@@ -14957,7 +16558,10 @@ mod pacman_lock_path_tests {
     #[test]
     fn dbpath_without_trailing_slash() {
         assert_eq!(pacman_lock_path(Some("/srv/pacdb\n")), "/srv/pacdb/db.lck");
-        assert_eq!(pacman_lock_path(Some("  /srv/pacdb  ")), "/srv/pacdb/db.lck");
+        assert_eq!(
+            pacman_lock_path(Some("  /srv/pacdb  ")),
+            "/srv/pacdb/db.lck"
+        );
     }
 
     #[test]
@@ -14982,7 +16586,12 @@ mod pacman_lock_path_tests {
 
     #[test]
     fn other_families_keep_static_paths() {
-        for f in [PkgFamily::Debian, PkgFamily::Fedora, PkgFamily::Suse, PkgFamily::Unknown] {
+        for f in [
+            PkgFamily::Debian,
+            PkgFamily::Fedora,
+            PkgFamily::Suse,
+            PkgFamily::Unknown,
+        ] {
             let want: Vec<String> = lock_paths(f).iter().map(|s| s.to_string()).collect();
             assert_eq!(lock_paths_live(f), want, "{}", f.as_str());
         }
@@ -14995,7 +16604,8 @@ mod install_preview_tests {
 
     /// How pacman splits a refusal across streams (measured 08.10.2026):
     /// "error:" goes to stderr, the list of unresolvable dependencies to stdout.
-    const ERR_ONLINE_ACCOUNTS: &str = "error: failed to prepare transaction (could not satisfy dependencies)\n";
+    const ERR_ONLINE_ACCOUNTS: &str =
+        "error: failed to prepare transaction (could not satisfy dependencies)\n";
     const OUT_ONLINE_ACCOUNTS: &str = ":: unable to satisfy dependency 'libcamel-1.2.so=67-64' required by switchboard-plug-online-accounts\n\
         :: unable to satisfy dependency 'libedataserver-1.2.so=27-64' required by switchboard-plug-online-accounts\n";
 
@@ -15023,16 +16633,34 @@ mod install_preview_tests {
             // Conflict check: this set has none.
             return Some((0, String::new(), String::new()));
         }
-        assert_eq!(&a[..6], &names(&["pacman", "-Sp", "--needed", "--noconfirm", "--print-format", "%n"])[..]);
+        assert_eq!(
+            &a[..6],
+            &names(&[
+                "pacman",
+                "-Sp",
+                "--needed",
+                "--noconfirm",
+                "--print-format",
+                "%n"
+            ])[..]
+        );
         assert!(cmd.lang_c, "вывод pacman разбирается только под LANG=C");
-        if a.iter().any(|x| x == "pantheon" || x == "switchboard-plug-online-accounts") {
+        if a.iter()
+            .any(|x| x == "pantheon" || x == "switchboard-plug-online-accounts")
+        {
             return Some((1, OUT_ONLINE_ACCOUNTS.into(), ERR_ONLINE_ACCOUNTS.into()));
         }
-        Some((0, "gala\nwingpanel\nmutter\nlightdm\n".into(), String::new()))
+        Some((
+            0,
+            "gala\nwingpanel\nmutter\nlightdm\n".into(),
+            String::new(),
+        ))
     }
 
     fn conflict_pairs(c: &[PkgConflict]) -> Vec<(&str, &str)> {
-        c.iter().map(|c| (c.new_package.as_str(), c.installed.as_str())).collect()
+        c.iter()
+            .map(|c| (c.new_package.as_str(), c.installed.as_str()))
+            .collect()
     }
 
     /// Recorded 19.10.2026 (CachyOS, KDE Plasma 6.8): `LC_ALL=C pacman -Si
@@ -15066,7 +16694,10 @@ mod install_preview_tests {
     /// (`deepin-session-ui<5`) does not count.
     fn deepin_on_kde(cmd: &Cmd) -> PreviewAnswer {
         let a: Vec<&str> = cmd.argv.iter().map(String::as_str).collect();
-        assert!(cmd.lang_c, "вывод pacman разбирается только под LANG=C: {a:?}");
+        assert!(
+            cmd.lang_c,
+            "вывод pacman разбирается только под LANG=C: {a:?}"
+        );
         match a.as_slice() {
             ["pacman", "-Sg", ..] => Some((1, String::new(), String::new())),
             ["pacman", "-Sp", ..] => Some((
@@ -15074,7 +16705,11 @@ mod install_preview_tests {
                 "deepin-kwin\ndeepin-session-shell\nlightdm\n".into(),
                 String::new(),
             )),
-            ["pacman", "-Qq"] => Some((0, "glibc\nkwin\nplasma-workspace\ndeepin-session-ui\n".into(), String::new())),
+            ["pacman", "-Qq"] => Some((
+                0,
+                "glibc\nkwin\nplasma-workspace\ndeepin-session-ui\n".into(),
+                String::new(),
+            )),
             ["pacman", "-Si", rest @ ..] => {
                 assert_eq!(rest, ["deepin-kwin", "deepin-session-shell", "lightdm"]);
                 Some((0, SI_DEEPIN_KWIN.into(), String::new()))
@@ -15092,11 +16727,13 @@ mod install_preview_tests {
 
     #[test]
     fn conflict_with_installed_package_blocks_install() {
-        let p = install_preview(PkgFamily::Arch, &names(&["deepin", "lightdm"]), &deepin_on_kde).unwrap();
-        assert_eq!(
-            conflict_pairs(&p.conflicts),
-            vec![("deepin-kwin", "kwin")]
-        );
+        let p = install_preview(
+            PkgFamily::Arch,
+            &names(&["deepin", "lightdm"]),
+            &deepin_on_kde,
+        )
+        .unwrap();
+        assert_eq!(conflict_pairs(&p.conflicts), vec![("deepin-kwin", "kwin")]);
         assert!(!p.installable());
         assert!(p.blocked.is_empty());
     }
@@ -15109,7 +16746,11 @@ mod install_preview_tests {
             let a: Vec<&str> = cmd.argv.iter().map(String::as_str).collect();
             match a.as_slice() {
                 ["pacman", "-Sg", ..] => Some((1, String::new(), String::new())),
-                ["pacman", "-Sp", ..] => Some((0, "power-profiles-daemon\ncosmic-comp\n".into(), String::new())),
+                ["pacman", "-Sp", ..] => Some((
+                    0,
+                    "power-profiles-daemon\ncosmic-comp\n".into(),
+                    String::new(),
+                )),
                 ["pacman", "-Qq"] => Some((0, "glibc\ntuned-ppd\n".into(), String::new())),
                 ["pacman", "-Si", ..] => Some((
                     0,
@@ -15129,7 +16770,12 @@ mod install_preview_tests {
                 other => panic!("неожиданная команда {other:?}"),
             }
         };
-        let p = install_preview(PkgFamily::Arch, &names(&["cosmic-comp", "power-profiles-daemon"]), &run).unwrap();
+        let p = install_preview(
+            PkgFamily::Arch,
+            &names(&["cosmic-comp", "power-profiles-daemon"]),
+            &run,
+        )
+        .unwrap();
         assert_eq!(
             conflict_pairs(&p.conflicts),
             vec![("power-profiles-daemon", "tuned-ppd")]
@@ -15185,7 +16831,10 @@ mod install_preview_tests {
 
     fn pantheon_on_budgie(cmd: &Cmd) -> PreviewAnswer {
         let a: Vec<&str> = cmd.argv.iter().map(String::as_str).collect();
-        assert!(cmd.lang_c, "вывод pacman разбирается только под LANG=C: {a:?}");
+        assert!(
+            cmd.lang_c,
+            "вывод pacman разбирается только под LANG=C: {a:?}"
+        );
         match a.as_slice() {
             ["pacman", "-Sg", ..] => Some((1, String::new(), String::new())),
             ["pacman", "-Sp", ..] => Some((0, "mutter49\ngala\nlightdm\n".into(), String::new())),
@@ -15202,11 +16851,19 @@ mod install_preview_tests {
     /// GNOME" would be a lie here: there is no GNOME on the machine.
     #[test]
     fn conflict_names_desktops_through_required_by() {
-        let p = install_preview(PkgFamily::Arch, &names(&["gala", "lightdm"]), &pantheon_on_budgie).unwrap();
+        let p = install_preview(
+            PkgFamily::Arch,
+            &names(&["gala", "lightdm"]),
+            &pantheon_on_budgie,
+        )
+        .unwrap();
         assert!(!p.installable());
         assert_eq!(p.conflicts.len(), 1, "{:#?}", p.conflicts);
         let c = &p.conflicts[0];
-        assert_eq!((c.new_package.as_str(), c.installed.as_str()), ("mutter49", "mutter"));
+        assert_eq!(
+            (c.new_package.as_str(), c.installed.as_str()),
+            ("mutter49", "mutter")
+        );
         assert_eq!(c.new_desktops, names(&["Pantheon"]));
         assert_eq!(c.installed_desktops, names(&["Budgie"]));
         assert_eq!(c.new_version, "49.8-1.1");
@@ -15248,7 +16905,10 @@ mod install_preview_tests {
                 ["pacman", "-Si", ..] => Some((0, SI_RIVER_CLASSIC.into(), String::new())),
                 ["pacman", "-Qi"] => Some((
                     0,
-                    QI_RIVER_05.replace("Required By     : None", &format!("Required By     : {required_by}")),
+                    QI_RIVER_05.replace(
+                        "Required By     : None",
+                        &format!("Required By     : {required_by}"),
+                    ),
                     String::new(),
                 )),
                 other => panic!("неожиданная команда {other:?}"),
@@ -15262,18 +16922,36 @@ mod install_preview_tests {
     #[test]
     fn river_05_conflict_is_explained_and_offered_for_replacement() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let p = install_preview(PkgFamily::Arch, &names(&["river-classic", "waybar"]), &river_over_05("None")).unwrap();
-        assert_eq!(conflict_pairs(&p.conflicts), vec![("river-classic", "river")]);
+        let p = install_preview(
+            PkgFamily::Arch,
+            &names(&["river-classic", "waybar"]),
+            &river_over_05("None"),
+        )
+        .unwrap();
+        assert_eq!(
+            conflict_pairs(&p.conflicts),
+            vec![("river-classic", "river")]
+        );
         assert!(!p.installable());
         let text = conflict_explanation(&p.conflicts);
-        assert!(text.contains("River 0.5") && text.contains("river-classic"), "{text}");
-        assert!(!text.contains("conflicts with the installed package"), "общий текст не нужен: {text}");
+        assert!(
+            text.contains("River 0.5") && text.contains("river-classic"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("conflicts with the installed package"),
+            "общий текст не нужен: {text}"
+        );
 
         let swaps = conflict_swaps(&p);
         assert_eq!(conflict_pairs(&swaps), vec![("river-classic", "river")]);
         assert_eq!(conflict_swap_button(&swaps), "🔁 Replace River 0.5");
         let confirm = conflict_swap_confirm_text(&swaps, "River");
-        assert!(confirm.contains("River 0.5 (package river)") && confirm.contains("~/.config/river/init"), "{confirm}");
+        assert!(
+            confirm.contains("River 0.5 (package river)")
+                && confirm.contains("~/.config/river/init"),
+            "{confirm}"
+        );
 
         // Without consent there is no replacement; consent to a different name neither.
         assert!(!conflict_swap_approved(&p, &[]));
@@ -15285,7 +16963,12 @@ mod install_preview_tests {
     /// do not offer a replacement, the refusal stays.
     #[test]
     fn river_05_needed_by_another_package_is_not_offered_for_replacement() {
-        let p = install_preview(PkgFamily::Arch, &names(&["river-classic", "waybar"]), &river_over_05("kwm")).unwrap();
+        let p = install_preview(
+            PkgFamily::Arch,
+            &names(&["river-classic", "waybar"]),
+            &river_over_05("kwm"),
+        )
+        .unwrap();
         assert!(!p.installable());
         assert!(conflict_swaps(&p).is_empty());
         assert!(!conflict_swap_approved(&p, &names(&["river"])));
@@ -15294,7 +16977,12 @@ mod install_preview_tests {
     /// Another desktop is not resolved by replacement: Deepin next to KDE Plasma.
     #[test]
     fn foreign_desktop_conflict_is_never_offered_for_replacement() {
-        let p = install_preview(PkgFamily::Arch, &names(&["deepin", "lightdm"]), &deepin_on_kde).unwrap();
+        let p = install_preview(
+            PkgFamily::Arch,
+            &names(&["deepin", "lightdm"]),
+            &deepin_on_kde,
+        )
+        .unwrap();
         assert!(conflict_swaps(&p).is_empty());
         assert!(!conflict_swap_approved(&p, &names(&["kwin"])));
     }
@@ -15311,13 +16999,26 @@ mod install_preview_tests {
     #[test]
     fn install_cmd_replacing_answers_the_conflict_question() {
         let pkgs = names(&["river-classic", "waybar"]);
-        assert_eq!(install_cmd_replacing(PkgFamily::Arch, &pkgs, &[]).unwrap(), install_cmd(PkgFamily::Arch, &pkgs).unwrap());
+        assert_eq!(
+            install_cmd_replacing(PkgFamily::Arch, &pkgs, &[]).unwrap(),
+            install_cmd(PkgFamily::Arch, &pkgs).unwrap()
+        );
         assert_eq!(
             install_cmd_replacing(PkgFamily::Arch, &pkgs, &names(&["river"])).unwrap(),
-            names(&["pacman", "-S", "--needed", "--noconfirm", "--ask=4", "river-classic", "waybar"])
+            names(&[
+                "pacman",
+                "-S",
+                "--needed",
+                "--noconfirm",
+                "--ask=4",
+                "river-classic",
+                "waybar"
+            ])
         );
         assert!(install_cmd_replacing(PkgFamily::Fedora, &pkgs, &names(&["river"])).is_err());
-        assert!(install_cmd_replacing(PkgFamily::Arch, &pkgs, &names(&["/tmp/x.pkg.tar.zst"])).is_err());
+        assert!(
+            install_cmd_replacing(PkgFamily::Arch, &pkgs, &names(&["/tmp/x.pkg.tar.zst"])).is_err()
+        );
     }
 
     /// With a replacement the set goes through the wrapper (the helper has no
@@ -15327,8 +17028,18 @@ mod install_preview_tests {
         let det = DistroDetector::from_os_release_files(Some("ID=cachyos\nNAME=CachyOS\n"), None);
         let table = names(crate::system::de_entry_packages_for("river", "arch").unwrap());
         let plan = install_batch_plan_with_deps(
-            PkgFamily::Arch, &det, &table, &[], &names(&["river"]), &[], None, true, Some("river"), true,
-            "/tmp/a.sh", "/tmp/a.log",
+            PkgFamily::Arch,
+            &det,
+            &table,
+            &[],
+            &names(&["river"]),
+            &[],
+            None,
+            true,
+            Some("river"),
+            true,
+            "/tmp/a.sh",
+            "/tmp/a.log",
         )
         .unwrap();
         assert!(!plan.used_de_helper);
@@ -15340,8 +17051,14 @@ mod install_preview_tests {
     #[test]
     fn conflict_names_requiring_packages_when_no_desktop_holds_it() {
         let qi = QI_BUDGIE_MUTTER
-            .replace("Required By     : budgie-desktop\n", "Required By     : some-app\n")
-            .replace("Name            : budgie-desktop", "Name            : some-app")
+            .replace(
+                "Required By     : budgie-desktop\n",
+                "Required By     : some-app\n",
+            )
+            .replace(
+                "Name            : budgie-desktop",
+                "Name            : some-app",
+            )
             .replace("Groups          : budgie\n", "Groups          : None\n");
         let run = |cmd: &Cmd| -> PreviewAnswer {
             if cmd.argv[1] == "-Qi" {
@@ -15359,13 +17076,18 @@ mod install_preview_tests {
     /// answers "N", nothing is removed).
     #[test]
     fn transaction_conflict_is_parsed() {
-        let out = ":: deepin-kwin-6.0.8-12.1 and kwin-6.8.0-1.1 are in conflict. Remove kwin? [y/N] \n\
+        let out =
+            ":: deepin-kwin-6.0.8-12.1 and kwin-6.8.0-1.1 are in conflict. Remove kwin? [y/N] \n\
                    error: unresolvable package conflicts detected\n\
                    error: failed to prepare transaction (conflicting dependencies)\n\
                    :: deepin-kwin-6.0.8-12.1 and kwin-6.8.0-1.1 are in conflict\n";
         assert_eq!(
             parse_transaction_conflicts(out),
-            vec![PkgConflict { new_package: "deepin-kwin".into(), installed: "kwin".into(), ..PkgConflict::default() }]
+            vec![PkgConflict {
+                new_package: "deepin-kwin".into(),
+                installed: "kwin".into(),
+                ..PkgConflict::default()
+            }]
         );
         // Conflict via "provides" and an epoch in the version.
         assert_eq!(
@@ -15377,13 +17099,17 @@ mod install_preview_tests {
 
     #[test]
     fn broken_group_member_is_skipped_and_group_expanded() {
-        let p = install_preview(PkgFamily::Arch, &names(&["pantheon", "lightdm"]), &pantheon).unwrap();
+        let p =
+            install_preview(PkgFamily::Arch, &names(&["pantheon", "lightdm"]), &pantheon).unwrap();
         assert_eq!(p.groups, vec![("pantheon".to_string(), 3)]);
         assert_eq!(p.skipped, names(&["switchboard-plug-online-accounts"]));
         assert!(p.installable());
         assert_eq!(p.targets, names(&["gala", "wingpanel", "lightdm"]));
         assert_eq!(p.new_packages.len(), 4);
-        assert_eq!(p.missing_members(), names(&["gala", "wingpanel", "lightdm"]));
+        assert_eq!(
+            p.missing_members(),
+            names(&["gala", "wingpanel", "lightdm"])
+        );
         assert_eq!(p.dependency_count(), 1);
         assert_eq!(p.installed_members(), 0);
     }
@@ -15429,9 +17155,15 @@ mod install_preview_tests {
     fn pantheon_real(with_mutter: bool, gala_on_mutter49: bool) -> impl Fn(&Cmd) -> PreviewAnswer {
         move |cmd: &Cmd| {
             let a: Vec<&str> = cmd.argv.iter().map(String::as_str).collect();
-            assert!(cmd.lang_c, "вывод pacman разбирается только под LANG=C: {a:?}");
-            let installed: Vec<&str> =
-                if with_mutter { vec!["glibc", "mutter", "gnome-shell", "budgie-desktop"] } else { vec!["glibc"] };
+            assert!(
+                cmd.lang_c,
+                "вывод pacman разбирается только под LANG=C: {a:?}"
+            );
+            let installed: Vec<&str> = if with_mutter {
+                vec!["glibc", "mutter", "gnome-shell", "budgie-desktop"]
+            } else {
+                vec!["glibc"]
+            };
             match a.as_slice() {
                 ["pacman", "-Sg", ..] => Some((
                     1,
@@ -15490,18 +17222,40 @@ mod install_preview_tests {
     #[test]
     fn optional_member_conflict_is_dropped_not_blocking() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let p = install_preview(PkgFamily::Arch, &names(&["pantheon", "lightdm"]), &pantheon_real(true, false)).unwrap();
+        let p = install_preview(
+            PkgFamily::Arch,
+            &names(&["pantheon", "lightdm"]),
+            &pantheon_real(true, false),
+        )
+        .unwrap();
         assert!(p.installable(), "{p:#?}");
         assert!(p.conflicts.is_empty());
-        assert!(!p.targets.iter().any(|t| t == "lightdm-pantheon-greeter"), "{:?}", p.targets);
-        assert!(p.targets.iter().any(|t| t == "gala") && p.targets.iter().any(|t| t == "pantheon-session"));
+        assert!(
+            !p.targets.iter().any(|t| t == "lightdm-pantheon-greeter"),
+            "{:?}",
+            p.targets
+        );
+        assert!(
+            p.targets.iter().any(|t| t == "gala")
+                && p.targets.iter().any(|t| t == "pantheon-session")
+        );
         assert!(!p.members.iter().any(|t| t == "lightdm-pantheon-greeter"));
-        assert!(!p.new_packages.iter().any(|t| t == "mutter49"), "{:?}", p.new_packages);
+        assert!(
+            !p.new_packages.iter().any(|t| t == "mutter49"),
+            "{:?}",
+            p.new_packages
+        );
         assert_eq!(p.conflict_skipped.len(), 1, "{:#?}", p.conflict_skipped);
         let s = &p.conflict_skipped[0];
         assert_eq!(s.package, "lightdm-pantheon-greeter");
         assert_eq!(s.desktop, "Pantheon");
-        assert_eq!((s.conflict.new_package.as_str(), s.conflict.installed.as_str()), ("mutter49", "mutter"));
+        assert_eq!(
+            (
+                s.conflict.new_package.as_str(),
+                s.conflict.installed.as_str()
+            ),
+            ("mutter49", "mutter")
+        );
         assert_eq!(s.conflict.installed_desktops, names(&["GNOME", "Budgie"]));
         assert_eq!(
             conflict_skip_explanation(&p.conflict_skipped),
@@ -15509,7 +17263,10 @@ mod install_preview_tests {
              Mutter 51 — the two can't be installed at once. You can sign in to Pantheon from the \
              regular login screen; everything else will be installed."
         );
-        assert_eq!(crate::qt_desktops::packages_notice(&p), conflict_skip_explanation(&p.conflict_skipped));
+        assert_eq!(
+            crate::qt_desktops::packages_notice(&p),
+            conflict_skip_explanation(&p.conflict_skipped)
+        );
     }
 
     /// On a machine without mutter the same group pulls in BOTH mutter (gala)
@@ -15520,7 +17277,12 @@ mod install_preview_tests {
     #[test]
     fn conflict_inside_the_set_drops_optional_member() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let p = install_preview(PkgFamily::Arch, &names(&["pantheon", "lightdm"]), &pantheon_real(false, false)).unwrap();
+        let p = install_preview(
+            PkgFamily::Arch,
+            &names(&["pantheon", "lightdm"]),
+            &pantheon_real(false, false),
+        )
+        .unwrap();
         assert!(p.installable(), "{p:#?}");
         assert_eq!(p.conflict_skipped.len(), 1, "{:#?}", p.conflict_skipped);
         let s = &p.conflict_skipped[0];
@@ -15539,7 +17301,12 @@ mod install_preview_tests {
     /// was before gala 8.6.2-4).
     #[test]
     fn group_without_conflict_installs_whole() {
-        let p = install_preview(PkgFamily::Arch, &names(&["pantheon", "lightdm"]), &pantheon_real(false, true)).unwrap();
+        let p = install_preview(
+            PkgFamily::Arch,
+            &names(&["pantheon", "lightdm"]),
+            &pantheon_real(false, true),
+        )
+        .unwrap();
         assert!(p.installable(), "{p:#?}");
         assert!(p.conflict_skipped.is_empty());
         assert!(p.conflicts.is_empty());
@@ -15553,7 +17320,12 @@ mod install_preview_tests {
     /// mutter49, as before gala 8.6.2-4) is the old honest refusal: it cannot be dropped.
     #[test]
     fn essential_member_conflict_still_blocks() {
-        let p = install_preview(PkgFamily::Arch, &names(&["pantheon", "lightdm"]), &pantheon_real(true, true)).unwrap();
+        let p = install_preview(
+            PkgFamily::Arch,
+            &names(&["pantheon", "lightdm"]),
+            &pantheon_real(true, true),
+        )
+        .unwrap();
         assert!(!p.installable(), "{p:#?}");
         assert!(p.conflict_skipped.is_empty(), "{:#?}", p.conflict_skipped);
         assert_eq!(conflict_pairs(&p.conflicts), vec![("mutter49", "mutter")]);
@@ -15566,7 +17338,11 @@ mod install_preview_tests {
             if cmd.argv[1] == "-Sg" {
                 return Some((1, String::new(), String::new()));
             }
-            Some((1, String::new(), "error: target not found: lightdm\n".into()))
+            Some((
+                1,
+                String::new(),
+                "error: target not found: lightdm\n".into(),
+            ))
         };
         let p = install_preview(PkgFamily::Arch, &names(&["lightdm"]), &run).unwrap();
         assert!(!p.installable());
@@ -15579,7 +17355,11 @@ mod install_preview_tests {
             if cmd.argv[1] == "-Sg" {
                 return Some((0, "cosmic a\ncosmic b\n".into(), String::new()));
             }
-            Some((0, String::new(), "warning: a is up to date -- skipping\n".into()))
+            Some((
+                0,
+                String::new(),
+                "warning: a is up to date -- skipping\n".into(),
+            ))
         };
         let p = install_preview(PkgFamily::Arch, &names(&["cosmic"]), &run).unwrap();
         assert!(p.new_packages.is_empty());
@@ -15596,9 +17376,21 @@ mod install_preview_tests {
     fn outdated_installed_members_are_updates_not_missing() {
         let run = |cmd: &Cmd| -> PreviewAnswer {
             match cmd.argv[1].as_str() {
-                "-Sg" => Some((0, "mate mate-applets\nmate mate-panel\nmate mate-netbook\n".into(), String::new())),
-                "-Qq" => Some((0, "mate-applets\nmate-netbook\nglibc\n".into(), String::new())),
-                _ => Some((0, "mate-applets\nmate-netbook\nmate-panel\nlibmatepanel\n".into(), String::new())),
+                "-Sg" => Some((
+                    0,
+                    "mate mate-applets\nmate mate-panel\nmate mate-netbook\n".into(),
+                    String::new(),
+                )),
+                "-Qq" => Some((
+                    0,
+                    "mate-applets\nmate-netbook\nglibc\n".into(),
+                    String::new(),
+                )),
+                _ => Some((
+                    0,
+                    "mate-applets\nmate-netbook\nmate-panel\nlibmatepanel\n".into(),
+                    String::new(),
+                )),
             }
         };
         let p = install_preview(PkgFamily::Arch, &names(&["mate"]), &run).unwrap();
@@ -15619,18 +17411,28 @@ mod install_preview_tests {
         let run = |cmd: &Cmd| -> PreviewAnswer {
             let has = |n: &str| cmd.argv.iter().any(|a| a == n);
             match cmd.argv[1].as_str() {
-                "-Sg" => Some((0, "mate caja\nmate mate-panel\nmate mate-applets\n".into(), String::new())),
+                "-Sg" => Some((
+                    0,
+                    "mate caja\nmate mate-panel\nmate mate-applets\n".into(),
+                    String::new(),
+                )),
                 "-Qq" => Some((0, "caja\nmate-applets\nglibc\n".into(), String::new())),
                 "-Qu" => Some((0, "mate-applets\n".into(), String::new())),
                 // The first pass goes over the group: our own Caja gets into the plan too;
                 // after expanding the group without it, only the others.
-                _ if has("mate") || has("caja") => Some((0, "caja\nmate-applets\nmate-panel\n".into(), String::new())),
+                _ if has("mate") || has("caja") => {
+                    Some((0, "caja\nmate-applets\nmate-panel\n".into(), String::new()))
+                }
                 _ => Some((0, "mate-applets\nmate-panel\n".into(), String::new())),
             }
         };
         let p = install_preview(PkgFamily::Arch, &names(&["mate"]), &run).unwrap();
         assert_eq!(p.kept_local, names(&["caja"]));
-        assert!(!p.targets.contains(&"caja".to_string()), "в транзакцию не идёт: {:?}", p.targets);
+        assert!(
+            !p.targets.contains(&"caja".to_string()),
+            "в транзакцию не идёт: {:?}",
+            p.targets
+        );
         assert_eq!(p.updates, names(&["mate-applets"]));
         assert_eq!(p.new_packages, names(&["mate-panel"]));
     }
@@ -15668,7 +17470,11 @@ mod install_preview_tests {
             if cmd.argv[1] == "-Sg" {
                 return Some((1, String::new(), String::new()));
             }
-            Some((1, String::new(), "error: failed to init transaction (unable to lock database)\n".into()))
+            Some((
+                1,
+                String::new(),
+                "error: failed to init transaction (unable to lock database)\n".into(),
+            ))
         };
         assert!(install_preview(PkgFamily::Arch, &names(&["kde"]), &run).is_none());
         assert!(install_preview(PkgFamily::Debian, &names(&["kde"]), &run).is_none());
@@ -15679,47 +17485,87 @@ mod install_preview_tests {
 
     #[test]
     fn dkms_modules_only_without_the_arch_kernel() {
-        let plan = names(&["deepin-file-manager", "deepin-anything", "deepin-anything-arch", "linux"]);
+        let plan = names(&[
+            "deepin-file-manager",
+            "deepin-anything",
+            "deepin-anything-arch",
+            "linux",
+        ]);
         // The stock kernel is installed: the prebuilt module works.
         assert!(!needs_dkms_modules(&plan, &names(&["linux"])));
-        assert!(!needs_dkms_modules(&plan, &names(&["linux", "linux-cachyos"])));
+        assert!(!needs_dkms_modules(
+            &plan,
+            &names(&["linux", "linux-cachyos"])
+        ));
         // Only other kernels: the stock one is not let into the transaction.
         assert!(needs_dkms_modules(&plan, &names(&["linux-cachyos"])));
-        assert!(needs_dkms_modules(&plan, &names(&["linux-cachyos", "linux-cachyos-lts"])));
+        assert!(needs_dkms_modules(
+            &plan,
+            &names(&["linux-cachyos", "linux-cachyos-lts"])
+        ));
         assert!(needs_dkms_modules(&plan, &names(&["linux-lts"])));
         // Kernels unknown: as before.
         assert!(!needs_dkms_modules(&plan, &[]));
         // `linux` is not pulled in: nothing to change.
-        assert!(!needs_dkms_modules(&names(&["deepin-anything-dkms", "dkms"]), &names(&["linux-cachyos"])));
+        assert!(!needs_dkms_modules(
+            &names(&["deepin-anything-dkms", "dkms"]),
+            &names(&["linux-cachyos"])
+        ));
     }
 
     #[test]
     fn dkms_names_and_headers() {
-        assert_eq!(dkms_candidates("deepin-anything-arch"), names(&["deepin-anything-dkms", "deepin-anything-arch-dkms"]));
-        assert_eq!(dkms_candidates("vhba-module"), names(&["vhba-module-dkms"]));
-        assert_eq!(dkms_candidates("virtualbox-host-modules-arch")[0], "virtualbox-host-dkms");
-        let installed = names(&["linux-cachyos", "linux-cachyos-headers", "linux-cachyos-lts"]);
         assert_eq!(
-            missing_kernel_headers(&names(&["linux-cachyos", "linux-cachyos-lts"]), Some(&installed)),
+            dkms_candidates("deepin-anything-arch"),
+            names(&["deepin-anything-dkms", "deepin-anything-arch-dkms"])
+        );
+        assert_eq!(dkms_candidates("vhba-module"), names(&["vhba-module-dkms"]));
+        assert_eq!(
+            dkms_candidates("virtualbox-host-modules-arch")[0],
+            "virtualbox-host-dkms"
+        );
+        let installed = names(&[
+            "linux-cachyos",
+            "linux-cachyos-headers",
+            "linux-cachyos-lts",
+        ]);
+        assert_eq!(
+            missing_kernel_headers(
+                &names(&["linux-cachyos", "linux-cachyos-lts"]),
+                Some(&installed)
+            ),
             names(&["linux-cachyos-lts-headers"])
         );
-        assert_eq!(missing_kernel_headers(&names(&["linux-lts"]), None), names(&["linux-lts-headers"]));
+        assert_eq!(
+            missing_kernel_headers(&names(&["linux-lts"]), None),
+            names(&["linux-lts-headers"])
+        );
         let info = parse_pkg_info(
             "Name            : deepin-anything-arch\nDepends On      : linux\n\n\
              Name            : deepin-anything\nDepends On      : DEEPIN-ANYTHING-MODULE  qt6-base\n\n\
              Name            : linux\nDepends On      : coreutils  kmod\n",
         );
-        assert_eq!(prebuilt_module_packages(&info), names(&["deepin-anything-arch"]));
+        assert_eq!(
+            prebuilt_module_packages(&info),
+            names(&["deepin-anything-arch"])
+        );
     }
 
     /// Fake pacman of the owner's machine: kernels `kernels` (+ `-headers` from
     /// `headers_installed`), the `deepin` set pulls in `deepin-anything-arch` and
     /// `linux` while `deepin-anything-dkms` is not among the targets.
-    fn deepin_machine(kernels: &'static [&'static str], installed_extra: &'static [&'static str]) -> impl Fn(&Cmd) -> PreviewAnswer {
+    fn deepin_machine(
+        kernels: &'static [&'static str],
+        installed_extra: &'static [&'static str],
+    ) -> impl Fn(&Cmd) -> PreviewAnswer {
         move |cmd: &Cmd| {
             let a: Vec<&str> = cmd.argv.iter().map(String::as_str).collect();
             match a.as_slice() {
-                ["pacman", "-Sg", ..] => Some((0, "deepin deepin-file-manager\ndeepin deepin-session\n".into(), String::new())),
+                ["pacman", "-Sg", ..] => Some((
+                    0,
+                    "deepin deepin-file-manager\ndeepin deepin-session\n".into(),
+                    String::new(),
+                )),
                 ["pacman", "-Qq"] => {
                     let mut list: Vec<&str> = vec!["glibc"];
                     list.extend(kernels);
@@ -15728,15 +17574,24 @@ mod install_preview_tests {
                 }
                 ["find", "/usr/lib/modules", ..] => Some((
                     0,
-                    kernels.iter().enumerate().map(|(i, _)| format!("/usr/lib/modules/{i}.0-x/pkgbase\n")).collect(),
+                    kernels
+                        .iter()
+                        .enumerate()
+                        .map(|(i, _)| format!("/usr/lib/modules/{i}.0-x/pkgbase\n"))
+                        .collect(),
                     String::new(),
                 )),
                 ["pacman", "-Qqo", files @ ..] => {
                     assert_eq!(files.len(), kernels.len());
-                    Some((0, kernels.iter().map(|k| format!("{k}\n")).collect(), String::new()))
+                    Some((
+                        0,
+                        kernels.iter().map(|k| format!("{k}\n")).collect(),
+                        String::new(),
+                    ))
                 }
                 ["pacman", "-Sp", ..] => {
-                    let mut out = "deepin-file-manager\ndeepin-session\ndeepin-anything\n".to_string();
+                    let mut out =
+                        "deepin-file-manager\ndeepin-session\ndeepin-anything\n".to_string();
                     if a.contains(&"deepin-anything-dkms") {
                         out.push_str("deepin-anything-dkms\ndkms\n");
                         for t in a.iter().filter(|t| t.ends_with("-headers")) {
@@ -15759,7 +17614,9 @@ mod install_preview_tests {
                             "deepin-anything-arch-dkms" => continue,
                             _ => "glibc",
                         };
-                        out.push_str(&format!("Name            : {n}\nDepends On      : {deps}\n\n"));
+                        out.push_str(&format!(
+                            "Name            : {n}\nDepends On      : {deps}\n\n"
+                        ));
                     }
                     Some((0, out, String::new()))
                 }
@@ -15771,15 +17628,35 @@ mod install_preview_tests {
 
     #[test]
     fn deepin_on_cachyos_takes_dkms_not_the_arch_kernel() {
-        let run = deepin_machine(&["linux-cachyos", "linux-cachyos-lts"], &["linux-cachyos-headers"]);
+        let run = deepin_machine(
+            &["linux-cachyos", "linux-cachyos-lts"],
+            &["linux-cachyos-headers"],
+        );
         let p = install_preview(PkgFamily::Arch, &names(&["deepin", "lightdm"]), &run).unwrap();
-        assert_eq!(p.targets, names(&["deepin", "lightdm", "deepin-anything-dkms", "linux-cachyos-lts-headers"]));
-        assert!(!p.new_packages.iter().any(|n| n == "linux" || n == "deepin-anything-arch"), "{:?}", p.new_packages);
+        assert_eq!(
+            p.targets,
+            names(&[
+                "deepin",
+                "lightdm",
+                "deepin-anything-dkms",
+                "linux-cachyos-lts-headers"
+            ])
+        );
+        assert!(
+            !p.new_packages
+                .iter()
+                .any(|n| n == "linux" || n == "deepin-anything-arch"),
+            "{:?}",
+            p.new_packages
+        );
         assert!(p.new_packages.iter().any(|n| n == "deepin-anything-dkms"));
         // These are dependencies, not desktop packages; already installed headers
         // (`linux-cachyos-headers`) do not get the mark.
         assert!(!p.members.iter().any(|n| n == "deepin-anything-dkms"));
-        assert_eq!(p.deps_only, names(&["deepin-anything-dkms", "linux-cachyos-lts-headers"]));
+        assert_eq!(
+            p.deps_only,
+            names(&["deepin-anything-dkms", "linux-cachyos-lts-headers"])
+        );
         // A kernel module loads at boot: a reboot is needed after the install; the
         // headers and `dkms` itself do not require one.
         assert_eq!(p.restart_packages, names(&["deepin-anything-dkms"]));
@@ -15789,7 +17666,12 @@ mod install_preview_tests {
     fn deepin_with_the_arch_kernel_keeps_the_prebuilt_module() {
         for kernels in [&["linux"][..], &["linux", "linux-cachyos"][..]] {
             let kernels: &'static [&'static str] = Box::leak(kernels.to_vec().into_boxed_slice());
-            let p = install_preview(PkgFamily::Arch, &names(&["deepin", "lightdm"]), &deepin_machine(kernels, &[])).unwrap();
+            let p = install_preview(
+                PkgFamily::Arch,
+                &names(&["deepin", "lightdm"]),
+                &deepin_machine(kernels, &[]),
+            )
+            .unwrap();
             assert_eq!(p.targets, names(&["deepin", "lightdm"]));
             assert!(p.new_packages.iter().any(|n| n == "deepin-anything-arch"));
             assert!(p.deps_only.is_empty());
@@ -15808,7 +17690,16 @@ mod install_preview_tests {
             depends: names(deps),
             ..PkgInfo::default()
         };
-        let new = names(&["river", "foot", "wlroots0.19", "lightdm", "nvidia", "zfs-dkms", "linux", "linux-headers"]);
+        let new = names(&[
+            "river",
+            "foot",
+            "wlroots0.19",
+            "lightdm",
+            "nvidia",
+            "zfs-dkms",
+            "linux",
+            "linux-headers",
+        ]);
         let infos = [
             info("river", &["wlroots0.19", "libxkbcommon"]),
             info("foot", &["fcft"]),
@@ -15817,7 +17708,10 @@ mod install_preview_tests {
             info("zfs-dkms", &["dkms"]),
             info("linux-headers", &["pahole"]),
         ];
-        assert_eq!(restart_packages(&new, &infos), names(&["nvidia", "zfs-dkms", "linux"]));
+        assert_eq!(
+            restart_packages(&new, &infos),
+            names(&["nvidia", "zfs-dkms", "linux"])
+        );
         // No information: the names decide: `*-dkms` and the kernel itself.
         assert_eq!(restart_packages(&new, &[]), names(&["zfs-dkms", "linux"]));
         // An ordinary desktop (River 24.10.2026): logging out is enough.
@@ -15826,8 +17720,16 @@ mod install_preview_tests {
 
     #[test]
     fn deepin_on_arch_lts_only_gets_lts_headers() {
-        let p = install_preview(PkgFamily::Arch, &names(&["deepin"]), &deepin_machine(&["linux-lts"], &[])).unwrap();
-        assert_eq!(p.targets, names(&["deepin", "deepin-anything-dkms", "linux-lts-headers"]));
+        let p = install_preview(
+            PkgFamily::Arch,
+            &names(&["deepin"]),
+            &deepin_machine(&["linux-lts"], &[]),
+        )
+        .unwrap();
+        assert_eq!(
+            p.targets,
+            names(&["deepin", "deepin-anything-dkms", "linux-lts-headers"])
+        );
         assert!(!p.new_packages.iter().any(|n| n == "linux"));
     }
 
@@ -15841,7 +17743,11 @@ mod install_preview_tests {
         // The helper installs its part of the table as always (Python parity,
         // the arch-de-helper-kde case).
         assert!(de_helper_covers("pantheon", PkgFamily::Arch, &table[1..]));
-        assert!(!de_helper_covers("pantheon", PkgFamily::Arch, &names(&["gala"])));
+        assert!(!de_helper_covers(
+            "pantheon",
+            PkgFamily::Arch,
+            &names(&["gala"])
+        ));
     }
 
     /// The root helper does not install the `deepin` group (with deepin-session
@@ -15857,13 +17763,18 @@ mod install_preview_tests {
     /// the `path` file (TOCTOU, see `pkexec_script_argv`).
     fn script_of(plan: &BatchPlan, path: &str) -> String {
         assert!(
-            !plan.steps.iter().any(|s| matches!(s, PlanStep::WriteFile { path: p, .. } if p == path)),
+            !plan
+                .steps
+                .iter()
+                .any(|s| matches!(s, PlanStep::WriteFile { path: p, .. } if p == path)),
             "the wrapper must not be written to {path}"
         );
         plan.steps
             .iter()
             .find_map(|s| match s {
-                PlanStep::Run { cmd, .. } if cmd.argv.get(2).map(String::as_str) == Some("-c") => Some(cmd.argv[3].clone()),
+                PlanStep::Run { cmd, .. } if cmd.argv.get(2).map(String::as_str) == Some("-c") => {
+                    Some(cmd.argv[3].clone())
+                }
                 _ => None,
             })
             .unwrap_or_default()
@@ -15872,34 +17783,89 @@ mod install_preview_tests {
     #[test]
     fn kernel_module_deps_are_marked_in_the_same_script() {
         let det = DistroDetector::from_os_release_files(Some("ID=cachyos\nNAME=CachyOS\n"), None);
-        let pkgs = names(&["deepin", "lightdm", "deepin-anything-dkms", "linux-cachyos-lts-headers"]);
+        let pkgs = names(&[
+            "deepin",
+            "lightdm",
+            "deepin-anything-dkms",
+            "linux-cachyos-lts-headers",
+        ]);
         // A foreign name in the mark (not from the set) is dropped.
         let deps = names(&["deepin-anything-dkms", "linux-cachyos-lts-headers", "linux"]);
         let plan = install_batch_plan_with_deps(
-            PkgFamily::Arch, &det, &pkgs, &deps, &[], &[], None, true, Some("deepin"), true, "/tmp/a.sh", "/tmp/a.log",
+            PkgFamily::Arch,
+            &det,
+            &pkgs,
+            &deps,
+            &[],
+            &[],
+            None,
+            true,
+            Some("deepin"),
+            true,
+            "/tmp/a.sh",
+            "/tmp/a.log",
         )
         .unwrap();
         // A set not from the helper's table: the wrapper, one pkexec.
         assert!(!plan.used_de_helper);
         let script = script_of(&plan, "/tmp/a.sh");
         let install = script.find("pacman -S --needed").expect(&script);
-        let mark = script.find("pacman -D --asdeps deepin-anything-dkms linux-cachyos-lts-headers\n").expect(&script);
+        let mark = script
+            .find("pacman -D --asdeps deepin-anything-dkms linux-cachyos-lts-headers\n")
+            .expect(&script);
         assert!(mark > install, "{script}");
-        assert!(script.contains("set -e"), "пометка только после успешной установки");
-        let pkexecs = plan.steps.iter().filter(|s| matches!(s, PlanStep::Run { needs_root: true, .. })).count();
+        assert!(
+            script.contains("set -e"),
+            "пометка только после успешной установки"
+        );
+        let pkexecs = plan
+            .steps
+            .iter()
+            .filter(|s| {
+                matches!(
+                    s,
+                    PlanStep::Run {
+                        needs_root: true,
+                        ..
+                    }
+                )
+            })
+            .count();
         assert_eq!(pkexecs, 1);
 
         // Without a mark, as before: a set from the table goes through the helper.
         let table = names(crate::system::de_entry_packages_for("pantheon", "arch").unwrap());
         let plan = install_batch_plan_with_deps(
-            PkgFamily::Arch, &det, &table, &[], &[], &[], None, true, Some("pantheon"), true, "/tmp/a.sh", "/tmp/a.log",
+            PkgFamily::Arch,
+            &det,
+            &table,
+            &[],
+            &[],
+            &[],
+            None,
+            true,
+            Some("pantheon"),
+            true,
+            "/tmp/a.sh",
+            "/tmp/a.log",
         )
         .unwrap();
         assert!(plan.used_de_helper);
         // Deepin never via the helper, even as a set from the table.
         let table = names(crate::system::de_entry_packages_for("deepin", "arch").unwrap());
         let plan = install_batch_plan_with_deps(
-            PkgFamily::Arch, &det, &table, &[], &[], &[], None, true, Some("deepin"), true, "/tmp/a.sh", "/tmp/a.log",
+            PkgFamily::Arch,
+            &det,
+            &table,
+            &[],
+            &[],
+            &[],
+            None,
+            true,
+            Some("deepin"),
+            true,
+            "/tmp/a.sh",
+            "/tmp/a.log",
         )
         .unwrap();
         assert!(!plan.used_de_helper);
@@ -15913,13 +17879,19 @@ mod wayland_default_session_tests {
     use std::collections::HashMap;
 
     fn fs(files: &[(&str, &str)]) -> HashMap<String, String> {
-        files.iter().map(|(p, t)| (p.to_string(), t.to_string())).collect()
+        files
+            .iter()
+            .map(|(p, t)| (p.to_string(), t.to_string()))
+            .collect()
     }
 
     fn plan_on(files: &HashMap<String, String>) -> SessionSwitch {
         let read = |p: &str| files.get(p).cloned();
         let list = |d: &str| {
-            files.keys().filter_map(|p| p.strip_prefix(&format!("{d}/")).map(str::to_string)).collect::<Vec<_>>()
+            files
+                .keys()
+                .filter_map(|p| p.strip_prefix(&format!("{d}/")).map(str::to_string))
+                .collect::<Vec<_>>()
         };
         plan_wayland_default(&X11_SESSION_SUCCESSORS[0], &read, &list)
     }
@@ -15943,14 +17915,23 @@ mod wayland_default_session_tests {
             "[Last]\nSession=/usr/share/wayland-sessions/plasma.desktop\n"
         );
         // Already Wayland or another X11 session: nothing to change.
-        assert_eq!(retarget_session("[Autologin]\nSession=plasma\n", keys, s), None);
-        assert_eq!(retarget_session("[Autologin]\nSession=xfce\n", keys, s), None);
+        assert_eq!(
+            retarget_session("[Autologin]\nSession=plasma\n", keys, s),
+            None
+        );
+        assert_eq!(
+            retarget_session("[Autologin]\nSession=xfce\n", keys, s),
+            None
+        );
     }
 
     fn theme_on(theme: &str, files: &HashMap<String, String>) -> SessionSwitch {
         let read = |p: &str| files.get(p).cloned();
         let list = |d: &str| {
-            files.keys().filter_map(|p| p.strip_prefix(&format!("{d}/")).map(str::to_string)).collect::<Vec<_>>()
+            files
+                .keys()
+                .filter_map(|p| p.strip_prefix(&format!("{d}/")).map(str::to_string))
+                .collect::<Vec<_>>()
         };
         plan_sddm_theme(theme, &read, &list)
     }
@@ -15963,7 +17944,9 @@ mod wayland_default_session_tests {
             ("/etc/sddm.conf.d/kde_settings.conf", "[Autologin]\nSession=plasma\n\n[Theme]\nCurrent=breeze\nCursorTheme=breeze_cursors\n"),
             ("/etc/sddm.conf", "[General]\nX=1\n\n[Theme]\nCurrent=breeze\nCursorSize=32\n"),
         ]);
-        let SessionSwitch::Edits(e) = theme_on("sugar-dark", &files) else { panic!() };
+        let SessionSwitch::Edits(e) = theme_on("sugar-dark", &files) else {
+            panic!()
+        };
         assert_eq!(
             e,
             vec![
@@ -15980,8 +17963,16 @@ mod wayland_default_session_tests {
             after.insert(x.path, x.text);
         }
         let read = |p: &str| after.get(p).cloned();
-        let list = |d: &str| after.keys().filter_map(|p| p.strip_prefix(&format!("{d}/")).map(str::to_string)).collect::<Vec<_>>();
-        assert_eq!(sddm_effective_theme(&read, &list).as_deref(), Some("sugar-dark"));
+        let list = |d: &str| {
+            after
+                .keys()
+                .filter_map(|p| p.strip_prefix(&format!("{d}/")).map(str::to_string))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            sddm_effective_theme(&read, &list).as_deref(),
+            Some("sugar-dark")
+        );
     }
 
     #[test]
@@ -15989,36 +17980,66 @@ mod wayland_default_session_tests {
         // Not set anywhere: an own file.
         assert_eq!(
             theme_on("t", &fs(&[])),
-            SessionSwitch::Edits(vec![SessionEdit { path: SDDM_REXON_THEME_CONF.into(), text: "[Theme]\nCurrent=t\n".into() }])
+            SessionSwitch::Edits(vec![SessionEdit {
+                path: SDDM_REXON_THEME_CONF.into(),
+                text: "[Theme]\nCurrent=t\n".into()
+            }])
         );
         // Only in the package file: we do not touch it, we override it with ours.
-        let SessionSwitch::Edits(e) = theme_on("t", &fs(&[("/usr/lib/sddm/sddm.conf.d/default.conf", "[Theme]\nCurrent=\n")])) else {
+        let SessionSwitch::Edits(e) = theme_on(
+            "t",
+            &fs(&[(
+                "/usr/lib/sddm/sddm.conf.d/default.conf",
+                "[Theme]\nCurrent=\n",
+            )]),
+        ) else {
             panic!()
         };
-        assert_eq!(e.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(), [SDDM_REXON_THEME_CONF]);
+        assert_eq!(
+            e.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(),
+            [SDDM_REXON_THEME_CONF]
+        );
         // The key in a foreign group and in a comment is not a theme.
-        let SessionSwitch::Edits(e) = theme_on("t", &fs(&[("/etc/sddm.conf", "# Current=x\n[General]\nCurrent=x\n")])) else {
+        let SessionSwitch::Edits(e) = theme_on(
+            "t",
+            &fs(&[("/etc/sddm.conf", "# Current=x\n[General]\nCurrent=x\n")]),
+        ) else {
             panic!()
         };
-        assert_eq!(e.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(), [SDDM_REXON_THEME_CONF]);
+        assert_eq!(
+            e.iter().map(|e| e.path.as_str()).collect::<Vec<_>>(),
+            [SDDM_REXON_THEME_CONF]
+        );
     }
 
     #[test]
     fn sddm_theme_already_selected_or_own_file_edited_in_place() {
-        assert_eq!(theme_on("t", &fs(&[("/etc/sddm.conf", "[Theme]\nCurrent=t\n")])), SessionSwitch::Nothing);
+        assert_eq!(
+            theme_on("t", &fs(&[("/etc/sddm.conf", "[Theme]\nCurrent=t\n")])),
+            SessionSwitch::Nothing
+        );
         // The previous own file is edited, no second one appears; an empty
         // `Current=` in `/etc/sddm.conf` (the built-in theme) is a value too.
         let SessionSwitch::Edits(e) = theme_on(
             "new",
-            &fs(&[(SDDM_REXON_THEME_CONF, "[Theme]\nCurrent=old\n"), ("/etc/sddm.conf", "[Theme]\nCurrent=\n")]),
+            &fs(&[
+                (SDDM_REXON_THEME_CONF, "[Theme]\nCurrent=old\n"),
+                ("/etc/sddm.conf", "[Theme]\nCurrent=\n"),
+            ]),
         ) else {
             panic!()
         };
         assert_eq!(
             e,
             vec![
-                SessionEdit { path: SDDM_REXON_THEME_CONF.into(), text: "[Theme]\nCurrent=new\n".into() },
-                SessionEdit { path: "/etc/sddm.conf".into(), text: "[Theme]\nCurrent=new\n".into() },
+                SessionEdit {
+                    path: SDDM_REXON_THEME_CONF.into(),
+                    text: "[Theme]\nCurrent=new\n".into()
+                },
+                SessionEdit {
+                    path: "/etc/sddm.conf".into(),
+                    text: "[Theme]\nCurrent=new\n".into()
+                },
             ]
         );
     }
@@ -16030,23 +18051,43 @@ mod wayland_default_session_tests {
         // `/etc` and SDDM's last session are edited; the package file without X11
         // is not touched.
         let SessionSwitch::Edits(e) = plan_on(&fs(&[
-            ("/usr/lib/sddm/sddm.conf.d/default.conf", "[Autologin]\nRelogin=false\n"),
-            ("/etc/sddm.conf.d/kde_settings.conf", "[Autologin]\nSession=plasmax11.desktop\n"),
+            (
+                "/usr/lib/sddm/sddm.conf.d/default.conf",
+                "[Autologin]\nRelogin=false\n",
+            ),
+            (
+                "/etc/sddm.conf.d/kde_settings.conf",
+                "[Autologin]\nSession=plasmax11.desktop\n",
+            ),
             ("/etc/sddm.conf", "[Autologin]\nSession=plasmax11\n"),
-            (SDDM_STATE_FILE, "[Last]\nSession=/usr/share/xsessions/plasmax11.desktop\n"),
-            ("/etc/plasmalogin.conf.d/10.conf", "[Greeter]\nPreselectedSession=plasmax11.desktop\n"),
+            (
+                SDDM_STATE_FILE,
+                "[Last]\nSession=/usr/share/xsessions/plasmax11.desktop\n",
+            ),
+            (
+                "/etc/plasmalogin.conf.d/10.conf",
+                "[Greeter]\nPreselectedSession=plasmax11.desktop\n",
+            ),
         ])) else {
             panic!()
         };
         let paths: Vec<&str> = e.iter().map(|e| e.path.as_str()).collect();
         assert_eq!(
             paths,
-            ["/etc/sddm.conf.d/kde_settings.conf", "/etc/sddm.conf", SDDM_STATE_FILE, "/etc/plasmalogin.conf.d/10.conf"]
+            [
+                "/etc/sddm.conf.d/kde_settings.conf",
+                "/etc/sddm.conf",
+                SDDM_STATE_FILE,
+                "/etc/plasmalogin.conf.d/10.conf"
+            ]
         );
         // X11 is in the package file, and `/etc` does not override it: change nothing.
         assert_eq!(
             plan_on(&fs(&[
-                ("/usr/lib/plasmalogin/plasmalogin.conf.d/x.conf", "[Autologin]\nSession=plasmax11\n"),
+                (
+                    "/usr/lib/plasmalogin/plasmalogin.conf.d/x.conf",
+                    "[Autologin]\nSession=plasmax11\n"
+                ),
                 ("/etc/sddm.conf", "[Autologin]\nSession=plasmax11\n"),
             ])),
             SessionSwitch::Elsewhere
@@ -16076,10 +18117,21 @@ mod wayland_default_session_tests {
             seen.push(op.clone());
             Some(out(0, String::new()))
         });
-        assert_eq!(ok.as_deref(), Ok("Plasma (Wayland) is now the default session on the login screen."));
-        assert_eq!(seen, [crate::privilege::op::PrivOp::LoginSessionWayland { x11: "plasmax11".into() }]);
+        assert_eq!(
+            ok.as_deref(),
+            Ok("Plasma (Wayland) is now the default session on the login screen.")
+        );
+        assert_eq!(
+            seen,
+            [crate::privilege::op::PrivOp::LoginSessionWayland {
+                x11: "plasmax11".into()
+            }]
+        );
         let refused = make_wayland_default_with(s, &mut |_| {
-            Some(out(1, crate::privilege::client::key_text("refused.wayland-session-missing.plasmax11")))
+            Some(out(
+                1,
+                crate::privilege::client::key_text("refused.wayland-session-missing.plasmax11"),
+            ))
         });
         assert_eq!(
             refused,
@@ -16090,8 +18142,13 @@ mod wayland_default_session_tests {
 
     #[test]
     fn default_login_screen_session_recognized() {
-        let found = |v: &[&str]| x11_login_default(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>()).map(|s| s.x11);
-        assert_eq!(found(&["plasma", "/usr/share/xsessions/plasmax11.desktop"]), Some("plasmax11"));
+        let found = |v: &[&str]| {
+            x11_login_default(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>()).map(|s| s.x11)
+        };
+        assert_eq!(
+            found(&["plasma", "/usr/share/xsessions/plasmax11.desktop"]),
+            Some("plasmax11")
+        );
         assert_eq!(found(&["plasma.desktop", "xfce"]), None);
         // Each pair is different, and the X11 session does not match its own pair.
         for s in X11_SESSION_SUCCESSORS {
@@ -16126,7 +18183,8 @@ mod pacman_self_answered_tests {
             assert!(hidden(line), "{line}");
         }
         // The question header stays, with the answer that was chosen.
-        let head = parse_pacman_line(":: There are 2 providers available for gsettings-qt:").unwrap();
+        let head =
+            parse_pacman_line(":: There are 2 providers available for gsettings-qt:").unwrap();
         assert_eq!(head.stage, "prompt");
         assert!(!head.message.is_empty());
     }

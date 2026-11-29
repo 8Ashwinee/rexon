@@ -100,7 +100,12 @@ impl NativeModule {
 
     /// Order of preference if several screensaver daemons live in the session.
     pub fn all() -> &'static [NativeModule] {
-        &[NativeModule::Mate, NativeModule::Xfce, NativeModule::Deepin, NativeModule::XScreenSaver]
+        &[
+            NativeModule::Mate,
+            NativeModule::Xfce,
+            NativeModule::Deepin,
+            NativeModule::XScreenSaver,
+        ]
     }
 
     /// The daemon's name on the session bus, if it has one. The names come from the
@@ -112,7 +117,10 @@ impl NativeModule {
             // deepin-screensaver and xscreensaver are recognized by process.
             NativeModule::Deepin | NativeModule::XScreenSaver => return None,
         };
-        bridge::COMPANIONS.iter().map(|c| c.service).find(|s| *s == wanted)
+        bridge::COMPANIONS
+            .iter()
+            .map(|c| c.service)
+            .find(|s| *s == wanted)
     }
 }
 
@@ -240,11 +248,19 @@ pub const OVERLAY_GLOBALS_NEEDED: [&str; 2] = ["zwlr_layer_shell_v1", "ext_idle_
 /// ([`crate::wallpaper_engine::mutter_family_wayland`]): needed exactly where
 /// Mutter/Muffin runs on Wayland.
 fn shell_extension_for(de: &str, session: SessionKind) -> Option<ShellExtension> {
-    let session_type = if session == SessionKind::Wayland { "wayland" } else { "x11" };
+    let session_type = if session == SessionKind::Wayland {
+        "wayland"
+    } else {
+        "x11"
+    };
     if !crate::wallpaper_engine::mutter_family_wayland(de, session_type) {
         return None;
     }
-    Some(if de == "gnome" { ShellExtension::Gnome } else { ShellExtension::Cinnamon })
+    Some(if de == "gnome" {
+        ShellExtension::Gnome
+    } else {
+        ShellExtension::Cinnamon
+    })
 }
 
 /// By which route the screensaver works here (the environment table is section
@@ -258,12 +274,19 @@ pub fn route(f: &RouteFacts) -> Route {
             // The stock module — for a live daemon. Under MATE this is
             // mate-screensaver, under XFCE xfce4-screensaver, under LXQt-X11
             // usually xscreensaver; the order — [`NativeModule::all`].
-            if let Some(m) = NativeModule::all().iter().copied().find(|m| f.savers.has(*m)) {
+            if let Some(m) = NativeModule::all()
+                .iter()
+                .copied()
+                .find(|m| f.savers.has(*m))
+            {
                 return Route::Native(m);
             }
             // KDE-X11, GNOME-X11, Cinnamon (cinnamon-screensaver without
             // hacks), Budgie-X11, Pantheon-X11, XFCE with light-locker…
-            Route::Own { idle: IdleSource::XScreenSaverExt, show: ShowMethod::X11OverrideRedirect }
+            Route::Own {
+                idle: IdleSource::XScreenSaverExt,
+                show: ShowMethod::X11OverrideRedirect,
+            }
         }
         SessionKind::Wayland => {
             if f.gamescope || f.wayland.is_some_and(|w| w.compositor == "gamescope") {
@@ -281,7 +304,10 @@ pub fn route(f: &RouteFacts) -> Route {
                     ShellExtension::Gnome => IdleSource::MutterIdleMonitor,
                     ShellExtension::Cinnamon => IdleSource::MuffinIdleMonitor,
                 };
-                return Route::Own { idle, show: ShowMethod::ShellExtension(ext) };
+                return Route::Own {
+                    idle,
+                    show: ShowMethod::ShellExtension(ext),
+                };
             }
             let Some(w) = f.wayland else {
                 return Route::Unsupported(Unsupported::NoCompositorFacts);
@@ -294,7 +320,10 @@ pub fn route(f: &RouteFacts) -> Route {
             if !missing.is_empty() {
                 return Route::Unsupported(Unsupported::MissingGlobals(missing));
             }
-            Route::Own { idle: IdleSource::ExtIdleNotify, show: ShowMethod::LayerShellOverlay }
+            Route::Own {
+                idle: IdleSource::ExtIdleNotify,
+                show: ShowMethod::LayerShellOverlay,
+            }
         }
     }
 }
@@ -390,7 +419,10 @@ pub fn show_policy(r: &Route) -> Option<ShowPolicy> {
                 eat_wake_input: true,
                 ..base
             },
-            ShowMethod::ShellExtension(_) => ShowPolicy { eat_wake_input: true, ..base },
+            ShowMethod::ShellExtension(_) => ShowPolicy {
+                eat_wake_input: true,
+                ..base
+            },
         }),
     }
 }
@@ -446,7 +478,11 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { idle_after_ac_s: 180, idle_after_battery_s: None, show_over_fullscreen: false }
+        Settings {
+            idle_after_ac_s: 180,
+            idle_after_battery_s: None,
+            show_over_fullscreen: false,
+        }
     }
 }
 
@@ -643,7 +679,6 @@ pub fn motion_wakes(dx: f64, dy: f64) -> bool {
     dx.hypot(dy) >= WAKE_MOTION_PX
 }
 
-
 // ============================================================================
 // Environment timers: when it will dim, blank and lock the screen
 // ============================================================================
@@ -682,10 +717,14 @@ pub struct DesktopTimers {
 impl DesktopTimers {
     /// The earliest step (on a tie — the harsher one: locking matters more).
     pub fn first(&self) -> Option<(Stage, u32)> {
-        [(Stage::Dim, self.dim_s), (Stage::Blank, self.blank_s), (Stage::Lock, self.lock_s)]
-            .into_iter()
-            .filter_map(|(st, t)| t.map(|t| (st, t)))
-            .min_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
+        [
+            (Stage::Dim, self.dim_s),
+            (Stage::Blank, self.blank_s),
+            (Stage::Lock, self.lock_s),
+        ]
+        .into_iter()
+        .filter_map(|(st, t)| t.map(|t| (st, t)))
+        .min_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
     }
 
     fn note(&mut self, stage: Stage, t: u32) {
@@ -790,7 +829,9 @@ pub fn kde_timers(
         t.blank_s = positive(parse_int(pd("TurnOffDisplayIdleTimeoutSec")).unwrap_or(off_default));
     }
     if parse_bool(ksl("Autolock")).unwrap_or(true) {
-        let mins = ksl("Timeout").and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(5.0);
+        let mins = ksl("Timeout")
+            .and_then(|v| v.trim().parse::<f64>().ok())
+            .unwrap_or(5.0);
         t.lock_s = positive((mins * 60.0).round() as i64);
     }
     if parse_bool(pd("LockBeforeTurnOffDisplay")).unwrap_or(is_mobile) {
@@ -841,11 +882,20 @@ pub fn xfconf_reader(io: &dyn LookIo) -> impl Fn(&str, &str) -> Option<String> +
 ///   `idle-delay` = 0 — after 60 s. Power saving mode dims after 30 s — it is not
 ///   visible in the settings, we do not take it into account.
 pub fn gnome_timers(get: Get) -> DesktopTimers {
-    let idle = parse_int(get("org.gnome.desktop.session", "idle-delay")).unwrap_or(300).max(0) as u32;
-    let mut t = DesktopTimers { blank_s: positive(idle.into()), ..Default::default() };
+    let idle = parse_int(get("org.gnome.desktop.session", "idle-delay"))
+        .unwrap_or(300)
+        .max(0) as u32;
+    let mut t = DesktopTimers {
+        blank_s: positive(idle.into()),
+        ..Default::default()
+    };
     t.lock_s = gnome_family_lock(get, "org.gnome.desktop", idle, 1);
     if parse_bool(get("org.gnome.settings-daemon.plugins.power", "idle-dim")).unwrap_or(true) {
-        t.dim_s = if idle == 0 { Some(60) } else { Some(idle / 2).filter(|d| *d >= 10) };
+        t.dim_s = if idle == 0 {
+            Some(60)
+        } else {
+            Some(idle / 2).filter(|d| *d >= 10)
+        };
     }
     t
 }
@@ -859,7 +909,8 @@ fn gnome_family_lock(get: Get, prefix: &str, idle_s: u32, unit: u32) -> Option<u
     }
     let saver = format!("{prefix}.screensaver");
     let enabled = parse_bool(get(&saver, "lock-enabled")).unwrap_or(true);
-    let forbidden = parse_bool(get(&format!("{prefix}.lockdown"), "disable-lock-screen")).unwrap_or(false);
+    let forbidden =
+        parse_bool(get(&format!("{prefix}.lockdown"), "disable-lock-screen")).unwrap_or(false);
     if !enabled || forbidden {
         return None;
     }
@@ -876,16 +927,29 @@ fn gnome_family_lock(get: Get, prefix: &str, idle_s: u32, unit: u32) -> Option<u
 ///   `idle-dim-battery` (yes) after `idle-dim-time` (s, 90); blanking
 ///   `sleep-display-ac` / `sleep-display-battery` (s, 1800; 0 — never).
 pub fn cinnamon_timers(get: Get, on_battery: bool) -> DesktopTimers {
-    let idle = parse_int(get("org.cinnamon.desktop.session", "idle-delay")).unwrap_or(900).max(0) as u32;
-    let activates =
-        parse_bool(get("org.cinnamon.desktop.screensaver", "idle-activation-enabled")).unwrap_or(true);
+    let idle = parse_int(get("org.cinnamon.desktop.session", "idle-delay"))
+        .unwrap_or(900)
+        .max(0) as u32;
+    let activates = parse_bool(get(
+        "org.cinnamon.desktop.screensaver",
+        "idle-activation-enabled",
+    ))
+    .unwrap_or(true);
     let saver_s = if activates { idle } else { 0 };
     let mut t = DesktopTimers {
         blank_s: positive(saver_s.into()),
         lock_s: gnome_family_lock(get, "org.cinnamon.desktop", saver_s, 1),
         ..Default::default()
     };
-    power_dim_and_sleep(get, "org.cinnamon.settings-daemon.plugins.power", on_battery, (false, true), 90, (1800, 1800), &mut t);
+    power_dim_and_sleep(
+        get,
+        "org.cinnamon.settings-daemon.plugins.power",
+        on_battery,
+        (false, true),
+        90,
+        (1800, 1800),
+        &mut t,
+    );
     t
 }
 
@@ -899,15 +963,26 @@ pub fn cinnamon_timers(get: Get, on_battery: bool) -> DesktopTimers {
 ///   (yes) after `idle-dim-time` (s, 10); blanking `sleep-display-ac` (s, 1800)
 ///   / `sleep-display-battery` (s, 600).
 pub fn mate_timers(get: Get, on_battery: bool) -> DesktopTimers {
-    let idle_min = parse_int(get("org.mate.session", "idle-delay")).unwrap_or(5).max(0) as u32;
-    let activates = parse_bool(get("org.mate.screensaver", "idle-activation-enabled")).unwrap_or(true);
+    let idle_min = parse_int(get("org.mate.session", "idle-delay"))
+        .unwrap_or(5)
+        .max(0) as u32;
+    let activates =
+        parse_bool(get("org.mate.screensaver", "idle-activation-enabled")).unwrap_or(true);
     let saver_s = if activates { minutes(idle_min) } else { 0 };
     let mut t = DesktopTimers {
         blank_s: positive(saver_s.into()),
         lock_s: gnome_family_lock(get, "org.mate", saver_s, 60),
         ..Default::default()
     };
-    power_dim_and_sleep(get, "org.mate.power-manager", on_battery, (false, true), 10, (1800, 600), &mut t);
+    power_dim_and_sleep(
+        get,
+        "org.mate.power-manager",
+        on_battery,
+        (false, true),
+        10,
+        (1800, 600),
+        &mut t,
+    );
     t
 }
 
@@ -923,12 +998,24 @@ fn power_dim_and_sleep(
     t: &mut DesktopTimers,
 ) {
     let (dim_key, dim_on, sleep_key, sleep_def) = if on_battery {
-        ("idle-dim-battery", dim_default.1, "sleep-display-battery", sleep_default.1)
+        (
+            "idle-dim-battery",
+            dim_default.1,
+            "sleep-display-battery",
+            sleep_default.1,
+        )
     } else {
-        ("idle-dim-ac", dim_default.0, "sleep-display-ac", sleep_default.0)
+        (
+            "idle-dim-ac",
+            dim_default.0,
+            "sleep-display-ac",
+            sleep_default.0,
+        )
     };
     if parse_bool(get(schema, dim_key)).unwrap_or(dim_on) {
-        if let Some(d) = positive(parse_int(get(schema, "idle-dim-time")).unwrap_or(dim_time_default)) {
+        if let Some(d) =
+            positive(parse_int(get(schema, "idle-dim-time")).unwrap_or(dim_time_default))
+        {
             t.note(Stage::Dim, d);
         }
     }
@@ -951,7 +1038,9 @@ pub fn budgie_timers(get: Get, wayland: bool) -> DesktopTimers {
     if !wayland {
         return gnome_timers(get);
     }
-    let idle = parse_int(get("org.gnome.desktop.session", "idle-delay")).unwrap_or(300).max(0) as u32;
+    let idle = parse_int(get("org.gnome.desktop.session", "idle-delay"))
+        .unwrap_or(300)
+        .max(0) as u32;
     let mut t = DesktopTimers {
         blank_s: positive(idle.into()),
         lock_s: gnome_family_lock(get, "org.gnome.desktop", idle, 1),
@@ -978,17 +1067,31 @@ pub fn budgie_timers(get: Get, wayland: bool) -> DesktopTimers {
 ///   (min, 10/15), `dpms-on-battery-sleep` / `-off` (min, 5/10); 0 — never;
 /// * dimming `brightness-on-ac` / `brightness-on-battery` (s, 9/300), the value 9
 ///   means "never".
-pub fn xfce_timers(get: Get, saver_installed: bool, power_manager_installed: bool, on_battery: bool) -> DesktopTimers {
+pub fn xfce_timers(
+    get: Get,
+    saver_installed: bool,
+    power_manager_installed: bool,
+    on_battery: bool,
+) -> DesktopTimers {
     let mut t = DesktopTimers::default();
     if saver_installed {
         let ch = "xfce4-screensaver";
         let on = |p: &str| parse_bool(get(ch, p)).unwrap_or(true);
         if on("/saver/enabled") && on("/saver/idle-activation/enabled") {
-            let saver = positive(minutes(parse_int(get(ch, "/saver/idle-activation/delay")).unwrap_or(5).max(0) as u32).into());
+            let saver = positive(
+                minutes(
+                    parse_int(get(ch, "/saver/idle-activation/delay"))
+                        .unwrap_or(5)
+                        .max(0) as u32,
+                )
+                .into(),
+            );
             t.blank_s = saver;
             if let Some(s) = saver {
                 if on("/lock/enabled") && on("/lock/saver-activation/enabled") {
-                    let d = parse_int(get(ch, "/lock/saver-activation/delay")).unwrap_or(0).max(0) as u32;
+                    let d = parse_int(get(ch, "/lock/saver-activation/delay"))
+                        .unwrap_or(0)
+                        .max(0) as u32;
                     t.lock_s = Some(s.saturating_add(minutes(d)));
                 }
             }
@@ -998,9 +1101,23 @@ pub fn xfce_timers(get: Get, saver_installed: bool, power_manager_installed: boo
         let ch = "xfce4-power-manager";
         let prop = |k: &str| get(ch, &format!("/xfce4-power-manager/{k}"));
         let (sleep_k, off_k, sleep_d, off_d, bri_k, bri_d) = if on_battery {
-            ("dpms-on-battery-sleep", "dpms-on-battery-off", 5, 10, "brightness-on-battery", 300)
+            (
+                "dpms-on-battery-sleep",
+                "dpms-on-battery-off",
+                5,
+                10,
+                "brightness-on-battery",
+                300,
+            )
         } else {
-            ("dpms-on-ac-sleep", "dpms-on-ac-off", 10, 15, "brightness-on-ac", 9)
+            (
+                "dpms-on-ac-sleep",
+                "dpms-on-ac-off",
+                10,
+                15,
+                "brightness-on-ac",
+                9,
+            )
         };
         if parse_bool(prop("dpms-enabled")).unwrap_or(true) {
             for (k, d) in [(sleep_k, sleep_d), (off_k, off_d)] {
@@ -1035,7 +1152,15 @@ pub struct IdleRule {
 /// `lock_cmd` — the daemon's own lock command (`general:lock_cmd` in hypridle,
 /// the `lock` event in swayidle): `loginctl lock-session` ends in it.
 pub fn classify_idle_command(cmd: &str, lock_cmd: Option<&str>) -> Option<Stage> {
-    const LOCK: &[&str] = &["lock-session", "hyprlock", "swaylock", "gtklock", "waylock", "i3lock", "xsecurelock"];
+    const LOCK: &[&str] = &[
+        "lock-session",
+        "hyprlock",
+        "swaylock",
+        "gtklock",
+        "waylock",
+        "i3lock",
+        "xsecurelock",
+    ];
     const BLANK: &[&str] = &[
         "dpms off",
         "dpms, off",
@@ -1049,12 +1174,20 @@ pub fn classify_idle_command(cmd: &str, lock_cmd: Option<&str>) -> Option<Stage>
         "suspend-then-hibernate",
         "loginctl suspend",
     ];
-    const DIM: &[&str] = &["brightnessctl", "light -S", "light -U", "Screenlock.Dim", "ddcutil"];
+    const DIM: &[&str] = &[
+        "brightnessctl",
+        "light -S",
+        "light -U",
+        "Screenlock.Dim",
+        "ddcutil",
+    ];
     let c = cmd.trim();
     if c.is_empty() {
         return None;
     }
-    if LOCK.iter().any(|m| c.contains(m)) || lock_cmd.is_some_and(|l| !l.trim().is_empty() && c.contains(l.trim())) {
+    if LOCK.iter().any(|m| c.contains(m))
+        || lock_cmd.is_some_and(|l| !l.trim().is_empty() && c.contains(l.trim()))
+    {
         return Some(Stage::Lock);
     }
     if BLANK.iter().any(|m| c.contains(m)) {
@@ -1233,7 +1366,9 @@ pub fn split_shell_words(s: &str) -> Vec<String> {
 /// line.
 pub fn swayidle_args_in_line(line: &str) -> Option<Vec<String>> {
     let words = split_shell_words(line);
-    let at = words.iter().position(|w| w.rsplit('/').next() == Some("swayidle"))?;
+    let at = words
+        .iter()
+        .position(|w| w.rsplit('/').next() == Some("swayidle"))?;
     Some(words[at + 1..].to_vec())
 }
 
@@ -1250,7 +1385,10 @@ pub fn parse_swayidle_config(text: &str) -> Vec<String> {
 
 /// The file from `-C <path>`, if it is given.
 pub fn swayidle_config_arg(args: &[String]) -> Option<&str> {
-    args.iter().position(|a| a == "-C").and_then(|i| args.get(i + 1)).map(String::as_str)
+    args.iter()
+        .position(|a| a == "-C")
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
 }
 
 /// swayidle rules: `timeout <s> <command> [resume <command>]`, the event
@@ -1296,7 +1434,8 @@ pub fn swayidle_timers(args: &[String]) -> DesktopTimers {
 pub fn wayfire_timers(ini: &str) -> DesktopTimers {
     let mut t = DesktopTimers::default();
     for k in ["dpms_timeout", "screensaver_timeout"] {
-        if let Some(s) = parse_int(crate::shell_palette::ini_get(ini, "idle", k)).and_then(positive) {
+        if let Some(s) = parse_int(crate::shell_palette::ini_get(ini, "idle", k)).and_then(positive)
+        {
             t.note(Stage::Blank, s);
         }
     }
@@ -1324,7 +1463,12 @@ pub fn read_timers(io: &dyn LookIo, ctx: &LookCtx, on_battery: bool) -> Option<D
         "budgie" => budgie_timers(&gs, ctx.wayland),
         "xfce" => {
             let xf = xfconf_reader(io);
-            xfce_timers(&xf, io.have("xfce4-screensaver"), io.have("xfce4-power-manager"), on_battery)
+            xfce_timers(
+                &xf,
+                io.have("xfce4-screensaver"),
+                io.have("xfce4-power-manager"),
+                on_battery,
+            )
         }
         "hyprland" => hypridle_timers(&io.read(&ctx.cfg("hypr/hypridle.conf"))?),
         "wayfire" => wayfire_timers(&io.read(&ctx.cfg("wayfire.ini"))?),
@@ -1344,10 +1488,22 @@ mod tests {
     }
 
     fn full_wl(compositor: &str) -> WaylandFacts {
-        wl(compositor, &["wl_compositor", "wl_shm", "zwlr_layer_shell_v1", "ext_idle_notifier_v1"])
+        wl(
+            compositor,
+            &[
+                "wl_compositor",
+                "wl_shm",
+                "zwlr_layer_shell_v1",
+                "ext_idle_notifier_v1",
+            ],
+        )
     }
 
-    fn facts<'a>(de: &'a str, session: SessionKind, wayland: Option<&'a WaylandFacts>) -> RouteFacts<'a> {
+    fn facts<'a>(
+        de: &'a str,
+        session: SessionKind,
+        wayland: Option<&'a WaylandFacts>,
+    ) -> RouteFacts<'a> {
         RouteFacts {
             de: Some(de),
             session,
@@ -1358,8 +1514,14 @@ mod tests {
         }
     }
 
-    const OVERLAY: Route = Route::Own { idle: IdleSource::ExtIdleNotify, show: ShowMethod::LayerShellOverlay };
-    const X11_OWN: Route = Route::Own { idle: IdleSource::XScreenSaverExt, show: ShowMethod::X11OverrideRedirect };
+    const OVERLAY: Route = Route::Own {
+        idle: IdleSource::ExtIdleNotify,
+        show: ShowMethod::LayerShellOverlay,
+    };
+    const X11_OWN: Route = Route::Own {
+        idle: IdleSource::XScreenSaverExt,
+        show: ShowMethod::X11OverrideRedirect,
+    };
 
     #[test]
     fn session_kind_follows_env() {
@@ -1386,7 +1548,11 @@ mod tests {
             ("xfce", "labwc"),
         ] {
             let w = full_wl(comp);
-            assert_eq!(route(&facts(de, SessionKind::Wayland, Some(&w))), OVERLAY, "{de}/{comp}");
+            assert_eq!(
+                route(&facts(de, SessionKind::Wayland, Some(&w))),
+                OVERLAY,
+                "{de}/{comp}"
+            );
         }
     }
 
@@ -1395,7 +1561,10 @@ mod tests {
         let w = wl("weston", &["wl_compositor", "wl_shm"]);
         assert_eq!(
             route(&facts("weston", SessionKind::Wayland, Some(&w))),
-            Route::Unsupported(Unsupported::MissingGlobals(vec!["zwlr_layer_shell_v1", "ext_idle_notifier_v1"]))
+            Route::Unsupported(Unsupported::MissingGlobals(vec![
+                "zwlr_layer_shell_v1",
+                "ext_idle_notifier_v1"
+            ]))
         );
         let w = wl("x", &["zwlr_layer_shell_v1"]);
         assert_eq!(
@@ -1412,7 +1581,10 @@ mod tests {
     fn gnome_and_cinnamon_wayland_need_our_extension() {
         let w = wl("gnome-shell", &["wl_compositor"]);
         let mut f = facts("gnome", SessionKind::Wayland, Some(&w));
-        assert_eq!(route(&f), Route::Unsupported(Unsupported::ShellExtensionOff(ShellExtension::Gnome)));
+        assert_eq!(
+            route(&f),
+            Route::Unsupported(Unsupported::ShellExtensionOff(ShellExtension::Gnome))
+        );
         f.shell_extension_enabled = true;
         assert_eq!(
             route(&f),
@@ -1422,7 +1594,10 @@ mod tests {
             }
         );
         let mut f = facts("cinnamon-mint", SessionKind::Wayland, None);
-        assert_eq!(route(&f), Route::Unsupported(Unsupported::ShellExtensionOff(ShellExtension::Cinnamon)));
+        assert_eq!(
+            route(&f),
+            Route::Unsupported(Unsupported::ShellExtensionOff(ShellExtension::Cinnamon))
+        );
         f.shell_extension_enabled = true;
         assert_eq!(
             route(&f),
@@ -1441,7 +1616,10 @@ mod tests {
             Route::Unsupported(Unsupported::PantheonWayland)
         );
         let g = wl("gamescope", &["wl_compositor"]);
-        assert_eq!(route(&facts("kde", SessionKind::Wayland, Some(&g))), Route::SteamOnly);
+        assert_eq!(
+            route(&facts("kde", SessionKind::Wayland, Some(&g))),
+            Route::SteamOnly
+        );
         let mut f = facts("kde", SessionKind::Wayland, None);
         f.gamescope = true;
         assert_eq!(route(&f), Route::SteamOnly);
@@ -1465,7 +1643,10 @@ mod tests {
         for de in ["kde", "gnome", "cinnamon-mint", "budgie", "pantheon"] {
             assert_eq!(route(&facts(de, SessionKind::X11, None)), X11_OWN, "{de}");
         }
-        assert_eq!(route(&facts("kde", SessionKind::None, None)), Route::Unsupported(Unsupported::NoDisplay));
+        assert_eq!(
+            route(&facts("kde", SessionKind::None, None)),
+            Route::Unsupported(Unsupported::NoDisplay)
+        );
     }
 
     #[test]
@@ -1473,10 +1654,22 @@ mod tests {
         assert_eq!(NativeModule::Mate.bus_name(), Some("org.mate.ScreenSaver"));
         assert_eq!(NativeModule::Xfce.bus_name(), Some("org.xfce.ScreenSaver"));
         let s = NativeSavers::from_bus(|n| n == "org.mate.ScreenSaver", false, true);
-        assert_eq!(s, NativeSavers { mate: true, xfce: false, deepin: false, xscreensaver: true });
+        assert_eq!(
+            s,
+            NativeSavers {
+                mate: true,
+                xfce: false,
+                deepin: false,
+                xscreensaver: true
+            }
+        );
         // cinnamon-screensaver and gnome-shell have no hacks — they do not become a
         // stock module.
-        let s = NativeSavers::from_bus(|n| n == "org.cinnamon.ScreenSaver" || n == "org.gnome.ScreenSaver", false, false);
+        let s = NativeSavers::from_bus(
+            |n| n == "org.cinnamon.ScreenSaver" || n == "org.gnome.ScreenSaver",
+            false,
+            false,
+        );
         assert_eq!(s, NativeSavers::default());
     }
 
@@ -1522,13 +1715,35 @@ mod tests {
     #[test]
     fn guard_x11_never_raises_over_lock() {
         let mut x11_routes = Vec::new();
-        for de in ["kde", "gnome", "cinnamon-mint", "mate", "xfce", "budgie", "pantheon", "lxqt", "deepin"] {
+        for de in [
+            "kde",
+            "gnome",
+            "cinnamon-mint",
+            "mate",
+            "xfce",
+            "budgie",
+            "pantheon",
+            "lxqt",
+            "deepin",
+        ] {
             for savers in [
                 NativeSavers::default(),
-                NativeSavers { mate: true, ..Default::default() },
-                NativeSavers { xfce: true, ..Default::default() },
-                NativeSavers { deepin: true, ..Default::default() },
-                NativeSavers { xscreensaver: true, ..Default::default() },
+                NativeSavers {
+                    mate: true,
+                    ..Default::default()
+                },
+                NativeSavers {
+                    xfce: true,
+                    ..Default::default()
+                },
+                NativeSavers {
+                    deepin: true,
+                    ..Default::default()
+                },
+                NativeSavers {
+                    xscreensaver: true,
+                    ..Default::default()
+                },
             ] {
                 let mut f = facts(de, SessionKind::X11, None);
                 f.savers = savers;
@@ -1540,7 +1755,11 @@ mod tests {
             assert!(!p.grab_keyboard && !p.grab_pointer, "{r:?}");
             match r {
                 Route::Native(_) => {
-                    assert_eq!(p.raise, RaisePolicy::Never, "в чужом окне не поднимаемся: {r:?}");
+                    assert_eq!(
+                        p.raise,
+                        RaisePolicy::Never,
+                        "в чужом окне не поднимаемся: {r:?}"
+                    );
                     assert_eq!(p.input, InputWatch::Owner);
                 }
                 Route::Own { idle, show } => {
@@ -1583,7 +1802,8 @@ mod tests {
         let mut checked = 0;
         for sub in ["src", "cpp"] {
             let dir = gui.join(sub);
-            let entries = std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+            let entries =
+                std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
             for entry in entries.flatten() {
                 let name = entry.file_name().to_string_lossy().into_owned();
                 if !(name.starts_with("idle_screensaver") || name.starts_with("screensaver_show")) {
@@ -1607,14 +1827,24 @@ mod tests {
         for c in bridge::COMPANIONS {
             assert!(s.contains(&c.service));
         }
-        assert_eq!(inhibit_query(&bridge::GNOME_SESSION), Some(("IsInhibited", Some(8))));
-        assert_eq!(inhibit_query(&bridge::POWER_MANAGEMENT), Some(("HasInhibit", None)));
+        assert_eq!(
+            inhibit_query(&bridge::GNOME_SESSION),
+            Some(("IsInhibited", Some(8)))
+        );
+        assert_eq!(
+            inhibit_query(&bridge::POWER_MANAGEMENT),
+            Some(("HasInhibit", None))
+        );
         assert_eq!(inhibit_query(&bridge::WAYLAND_IDLE), None);
         assert!(bridge::UPSTREAMS.iter().all(|u| inhibit_query(u).is_some()));
     }
 
     fn idle_moment(idle_s: u64) -> Moment {
-        Moment { idle_ms: idle_s * 1000, session_active: true, ..Default::default() }
+        Moment {
+            idle_ms: idle_s * 1000,
+            session_active: true,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -1626,7 +1856,11 @@ mod tests {
 
     #[test]
     fn may_start_safety_beats_everything() {
-        let s = Settings { show_over_fullscreen: true, idle_after_battery_s: Some(60), ..Default::default() };
+        let s = Settings {
+            show_over_fullscreen: true,
+            idle_after_battery_s: Some(60),
+            ..Default::default()
+        };
         let mut m = idle_moment(10_000);
         m.locked = true;
         m.inhibits.session_idle = true;
@@ -1648,9 +1882,18 @@ mod tests {
     fn may_start_respects_video_battery_and_games() {
         let s = Settings::default();
         for inh in [
-            Inhibits { session_idle: true, ..Default::default() },
-            Inhibits { power_management: true, ..Default::default() },
-            Inhibits { bridge_holds: 2, ..Default::default() },
+            Inhibits {
+                session_idle: true,
+                ..Default::default()
+            },
+            Inhibits {
+                power_management: true,
+                ..Default::default()
+            },
+            Inhibits {
+                bridge_holds: 2,
+                ..Default::default()
+            },
         ] {
             let mut m = idle_moment(10_000);
             m.inhibits = inh;
@@ -1659,8 +1902,15 @@ mod tests {
         }
         let mut m = idle_moment(10_000);
         m.on_battery = true;
-        assert_eq!(may_start(&m, &s), Err(Refusal::OnBattery), "на батарее по умолчанию выкл");
-        let on_batt = Settings { idle_after_battery_s: Some(60), ..s };
+        assert_eq!(
+            may_start(&m, &s),
+            Err(Refusal::OnBattery),
+            "на батарее по умолчанию выкл"
+        );
+        let on_batt = Settings {
+            idle_after_battery_s: Some(60),
+            ..s
+        };
         m.idle_ms = 59_000;
         assert_eq!(may_start(&m, &on_batt), Err(Refusal::NotIdleYet));
         m.idle_ms = 60_000;
@@ -1672,7 +1922,10 @@ mod tests {
         m.fullscreen_focused = false;
         m.steam_game_running = true;
         assert_eq!(may_start(&m, &s), Err(Refusal::SteamGame));
-        let over = Settings { show_over_fullscreen: true, ..s };
+        let over = Settings {
+            show_over_fullscreen: true,
+            ..s
+        };
         m.fullscreen_focused = true;
         assert_eq!(may_start(&m, &over), Ok(()));
     }
@@ -1694,7 +1947,10 @@ mod tests {
             Event::ShownTooLong,
         ] {
             assert!(must_stop(&e, &s, false), "{e:?}");
-            assert!(must_stop(&e, &s, true), "предпросмотр тоже снимается: {e:?}");
+            assert!(
+                must_stop(&e, &s, true),
+                "предпросмотр тоже снимается: {e:?}"
+            );
         }
         for e in [
             Event::SaverActiveChanged(false),
@@ -1713,7 +1969,10 @@ mod tests {
         let s = Settings::default();
         assert!(must_stop(&Event::OnBattery(true), &s, false));
         assert!(!must_stop(&Event::OnBattery(true), &s, true));
-        let on_batt = Settings { idle_after_battery_s: Some(120), ..s };
+        let on_batt = Settings {
+            idle_after_battery_s: Some(120),
+            ..s
+        };
         assert!(!must_stop(&Event::OnBattery(true), &on_batt, false));
         assert!(must_stop(&Event::InhibitAdded, &s, false));
         assert!(!must_stop(&Event::InhibitAdded, &s, true));
@@ -1725,7 +1984,7 @@ mod tests {
         assert!(!motion_wakes(0.0, 0.0));
         assert!(!motion_wakes(1.0, -1.0));
         assert!(!motion_wakes(6.0, 7.0)); // 9.2 px
-        // A real move wakes it, in any direction.
+                                          // A real move wakes it, in any direction.
         assert!(motion_wakes(10.0, 0.0));
         assert!(motion_wakes(0.0, -10.0));
         assert!(motion_wakes(-8.0, 6.0)); // exactly 10 px
@@ -1743,13 +2002,19 @@ mod timer_tests {
 
     /// A gsettings/xfconf fake: `(schema, key) → value`.
     fn fake(pairs: &[(&str, &str, &str)]) -> impl Fn(&str, &str) -> Option<String> {
-        let map: HashMap<(String, String), String> =
-            pairs.iter().map(|(s, k, v)| ((s.to_string(), k.to_string()), v.to_string())).collect();
+        let map: HashMap<(String, String), String> = pairs
+            .iter()
+            .map(|(s, k, v)| ((s.to_string(), k.to_string()), v.to_string()))
+            .collect();
         move |s, k| map.get(&(s.to_string(), k.to_string())).cloned()
     }
 
     fn t(dim: Option<u32>, blank: Option<u32>, lock: Option<u32>) -> DesktopTimers {
-        DesktopTimers { dim_s: dim, blank_s: blank, lock_s: lock }
+        DesktopTimers {
+            dim_s: dim,
+            blank_s: blank,
+            lock_s: lock,
+        }
     }
 
     #[test]
@@ -1759,15 +2024,27 @@ mod timer_tests {
         assert_eq!(order_problem(120, &x), None);
         assert_eq!(order_problem(150, &x), Some((Stage::Dim, 150)));
         let y = t(None, Some(300), Some(300));
-        assert_eq!(y.first(), Some((Stage::Lock, 300)), "при равенстве — блокировка");
+        assert_eq!(
+            y.first(),
+            Some((Stage::Lock, 300)),
+            "при равенстве — блокировка"
+        );
         assert_eq!(order_problem(600, &DesktopTimers::default()), None);
     }
 
     #[test]
     fn suggested_delay_stays_before_first_stage() {
         assert_eq!(suggested_delay(&t(Some(150), Some(300), None)), 120);
-        assert_eq!(suggested_delay(&t(None, None, Some(600))), 180, "не длиннее умолчания");
-        assert_eq!(suggested_delay(&t(Some(30), None, None)), 60, "не короче минуты");
+        assert_eq!(
+            suggested_delay(&t(None, None, Some(600))),
+            180,
+            "не длиннее умолчания"
+        );
+        assert_eq!(
+            suggested_delay(&t(Some(30), None, None)),
+            60,
+            "не короче минуты"
+        );
         assert_eq!(suggested_delay(&DesktopTimers::default()), 180);
         let d = suggested_delay(&t(None, Some(200), None));
         assert!(d < 200 && order_problem(d, &t(None, Some(200), None)).is_none());
@@ -1775,10 +2052,19 @@ mod timer_tests {
 
     #[test]
     fn kde_defaults_without_files() {
-        assert_eq!(kde_timers(None, None, PowerProfile::Ac, false), t(Some(300), Some(600), Some(300)));
-        assert_eq!(kde_timers(None, None, PowerProfile::Battery, false), t(Some(120), Some(300), Some(300)));
+        assert_eq!(
+            kde_timers(None, None, PowerProfile::Ac, false),
+            t(Some(300), Some(600), Some(300))
+        );
+        assert_eq!(
+            kde_timers(None, None, PowerProfile::Battery, false),
+            t(Some(120), Some(300), Some(300))
+        );
         // On a "mobile" device locking comes no later than blanking.
-        assert_eq!(kde_timers(None, None, PowerProfile::LowBattery, true), t(Some(30), Some(60), Some(60)));
+        assert_eq!(
+            kde_timers(None, None, PowerProfile::LowBattery, true),
+            t(Some(30), Some(60), Some(60))
+        );
     }
 
     #[test]
@@ -1786,11 +2072,20 @@ mod timer_tests {
         let ksl = "[Daemon]\nAutolock=true\nTimeout=2.5\nLockGrace=5\n";
         let pd = "[AC][Display]\nDimDisplayIdleTimeoutSec=90\nTurnOffDisplayIdleTimeoutSec=-1\n\
                   [Battery][Display]\nDimDisplayWhenIdle=false\nLockBeforeTurnOffDisplay=true\n";
-        assert_eq!(kde_timers(Some(ksl), Some(pd), PowerProfile::Ac, false), t(Some(90), None, Some(150)));
-        assert_eq!(kde_timers(Some(ksl), Some(pd), PowerProfile::Battery, false), t(None, Some(300), Some(150)));
+        assert_eq!(
+            kde_timers(Some(ksl), Some(pd), PowerProfile::Ac, false),
+            t(Some(90), None, Some(150))
+        );
+        assert_eq!(
+            kde_timers(Some(ksl), Some(pd), PowerProfile::Battery, false),
+            t(None, Some(300), Some(150))
+        );
         let off = "[Daemon]\nAutolock=false\n";
         let pd2 = "[AC][Display]\nTurnOffDisplayWhenIdle=false\nDimDisplayWhenIdle=false\n";
-        assert_eq!(kde_timers(Some(off), Some(pd2), PowerProfile::Ac, false), DesktopTimers::default());
+        assert_eq!(
+            kde_timers(Some(off), Some(pd2), PowerProfile::Ac, false),
+            DesktopTimers::default()
+        );
     }
 
     #[test]
@@ -1803,14 +2098,22 @@ mod timer_tests {
         ]);
         assert_eq!(gnome_timers(&g), t(Some(300), Some(600), Some(630)));
         let never = fake(&[("org.gnome.desktop.session", "idle-delay", "0")]);
-        assert_eq!(gnome_timers(&never), t(Some(60), None, None), "без гашения gsd затемняет через минуту");
+        assert_eq!(
+            gnome_timers(&never),
+            t(Some(60), None, None),
+            "без гашения gsd затемняет через минуту"
+        );
         let short = fake(&[
             ("org.gnome.desktop.session", "idle-delay", "15"),
             ("org.gnome.desktop.lockdown", "disable-lock-screen", "true"),
         ]);
         assert_eq!(gnome_timers(&short), t(None, Some(15), None));
         let nodim = fake(&[
-            ("org.gnome.settings-daemon.plugins.power", "idle-dim", "false"),
+            (
+                "org.gnome.settings-daemon.plugins.power",
+                "idle-dim",
+                "false",
+            ),
             ("org.gnome.desktop.screensaver", "lock-enabled", "false"),
         ]);
         assert_eq!(gnome_timers(&nodim), t(None, Some(300), None));
@@ -1820,18 +2123,44 @@ mod timer_tests {
     fn cinnamon_timers_by_power_source() {
         let none = fake(&[]);
         assert_eq!(cinnamon_timers(&none, false), t(None, Some(900), Some(900)));
-        assert_eq!(cinnamon_timers(&none, true), t(Some(90), Some(900), Some(900)));
+        assert_eq!(
+            cinnamon_timers(&none, true),
+            t(Some(90), Some(900), Some(900))
+        );
         let c = fake(&[
             ("org.cinnamon.desktop.session", "idle-delay", "300"),
             ("org.cinnamon.desktop.screensaver", "lock-delay", "60"),
-            ("org.cinnamon.settings-daemon.plugins.power", "sleep-display-ac", "240"),
-            ("org.cinnamon.settings-daemon.plugins.power", "idle-dim-ac", "true"),
-            ("org.cinnamon.settings-daemon.plugins.power", "idle-dim-time", "120"),
+            (
+                "org.cinnamon.settings-daemon.plugins.power",
+                "sleep-display-ac",
+                "240",
+            ),
+            (
+                "org.cinnamon.settings-daemon.plugins.power",
+                "idle-dim-ac",
+                "true",
+            ),
+            (
+                "org.cinnamon.settings-daemon.plugins.power",
+                "idle-dim-time",
+                "120",
+            ),
         ]);
-        assert_eq!(cinnamon_timers(&c, false), t(Some(120), Some(240), Some(360)));
+        assert_eq!(
+            cinnamon_timers(&c, false),
+            t(Some(120), Some(240), Some(360))
+        );
         let off = fake(&[
-            ("org.cinnamon.desktop.screensaver", "idle-activation-enabled", "false"),
-            ("org.cinnamon.settings-daemon.plugins.power", "sleep-display-ac", "0"),
+            (
+                "org.cinnamon.desktop.screensaver",
+                "idle-activation-enabled",
+                "false",
+            ),
+            (
+                "org.cinnamon.settings-daemon.plugins.power",
+                "sleep-display-ac",
+                "0",
+            ),
         ]);
         assert_eq!(cinnamon_timers(&off, false), DesktopTimers::default());
     }
@@ -1859,7 +2188,11 @@ mod timer_tests {
             ("com.solus-project.budgie-wm", "dimming-delay", "10"),
         ]);
         let from_gsettings = budgie_timers(&b, true);
-        assert_eq!(from_gsettings, t(Some(30), Some(600), Some(630)), "затемнение сжато до 30 с");
+        assert_eq!(
+            from_gsettings,
+            t(Some(30), Some(600), Some(630)),
+            "затемнение сжато до 30 с"
+        );
         // The same line budgie-daemon assembles for swayidle (the sample was composed
         // by hand from the description of its logic).
         let line = "swayidle -w timeout 30 'dbus-send --type=method_call --dest=org.buddiesofbudgie.BudgieScreenlock \
@@ -1868,30 +2201,73 @@ mod timer_tests {
                     timeout 630 'gtklock -d' before-sleep 'gtklock -d'";
         let args = swayidle_args_in_line(line).unwrap();
         assert_eq!(swayidle_timers(&args), from_gsettings);
-        assert_eq!(budgie_timers(&fake(&[]), false), gnome_timers(&fake(&[])), "X11 — как GNOME");
+        assert_eq!(
+            budgie_timers(&fake(&[]), false),
+            gnome_timers(&fake(&[])),
+            "X11 — как GNOME"
+        );
         let nodim = fake(&[]);
-        assert_eq!(budgie_timers(&nodim, true).dim_s, None, "dimming-delay не задан — затемнения нет");
+        assert_eq!(
+            budgie_timers(&nodim, true).dim_s,
+            None,
+            "dimming-delay не задан — затемнения нет"
+        );
     }
 
     #[test]
     fn xfce_screensaver_and_power_manager() {
         let none = fake(&[]);
-        assert_eq!(xfce_timers(&none, true, true, false), t(None, Some(300), Some(300)));
-        assert_eq!(xfce_timers(&none, true, true, true), t(Some(300), Some(300), Some(300)));
-        assert_eq!(xfce_timers(&none, false, false, false), DesktopTimers::default());
+        assert_eq!(
+            xfce_timers(&none, true, true, false),
+            t(None, Some(300), Some(300))
+        );
+        assert_eq!(
+            xfce_timers(&none, true, true, true),
+            t(Some(300), Some(300), Some(300))
+        );
+        assert_eq!(
+            xfce_timers(&none, false, false, false),
+            DesktopTimers::default()
+        );
         let x = fake(&[
             ("xfce4-screensaver", "/saver/idle-activation/delay", "15"),
             ("xfce4-screensaver", "/lock/saver-activation/delay", "1"),
-            ("xfce4-power-manager", "/xfce4-power-manager/dpms-on-ac-sleep", "0"),
-            ("xfce4-power-manager", "/xfce4-power-manager/dpms-on-ac-off", "20"),
-            ("xfce4-power-manager", "/xfce4-power-manager/brightness-on-ac", "120"),
+            (
+                "xfce4-power-manager",
+                "/xfce4-power-manager/dpms-on-ac-sleep",
+                "0",
+            ),
+            (
+                "xfce4-power-manager",
+                "/xfce4-power-manager/dpms-on-ac-off",
+                "20",
+            ),
+            (
+                "xfce4-power-manager",
+                "/xfce4-power-manager/brightness-on-ac",
+                "120",
+            ),
         ]);
-        assert_eq!(xfce_timers(&x, true, true, false), t(Some(120), Some(900), Some(960)));
+        assert_eq!(
+            xfce_timers(&x, true, true, false),
+            t(Some(120), Some(900), Some(960))
+        );
         let nolock = fake(&[
-            ("xfce4-screensaver", "/lock/saver-activation/enabled", "false"),
-            ("xfce4-power-manager", "/xfce4-power-manager/dpms-enabled", "false"),
+            (
+                "xfce4-screensaver",
+                "/lock/saver-activation/enabled",
+                "false",
+            ),
+            (
+                "xfce4-power-manager",
+                "/xfce4-power-manager/dpms-enabled",
+                "false",
+            ),
         ]);
-        assert_eq!(xfce_timers(&nolock, true, true, false), t(None, Some(300), None));
+        assert_eq!(
+            xfce_timers(&nolock, true, true, false),
+            t(None, Some(300), None)
+        );
     }
 
     #[test]
@@ -1918,29 +2294,49 @@ mod timer_tests {
         assert_eq!(args[6], r#"swaymsg "output * power off""#);
         assert_eq!(swayidle_timers(&args), t(None, Some(600), Some(300)));
         assert_eq!(swayidle_args_in_line("exec mako"), None);
-        assert!(swayidle_args_in_line("/usr/bin/swayidle").unwrap().is_empty());
+        assert!(swayidle_args_in_line("/usr/bin/swayidle")
+            .unwrap()
+            .is_empty());
 
         let cfg = "# конфиг\ntimeout 240 'loginctl lock-session'\nlock 'swaylock -f'\ntimeout 120 'brightnessctl set 20%' resume 'brightnessctl -r'\n";
         let args = parse_swayidle_config(cfg);
         assert_eq!(swayidle_timers(&args), t(Some(120), None, Some(240)));
-        let with_c: Vec<String> = ["-w", "-C", "/x/cfg"].iter().map(|s| s.to_string()).collect();
+        let with_c: Vec<String> = ["-w", "-C", "/x/cfg"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         assert_eq!(swayidle_config_arg(&with_c), Some("/x/cfg"));
         assert_eq!(swayidle_timers(&with_c), DesktopTimers::default());
     }
 
     #[test]
     fn shell_words_follow_sh_rules() {
-        assert_eq!(split_shell_words(r#"a 'b c' "d \"e\"" f\ g ''"#), vec!["a", "b c", "d \"e\"", "f g", ""]);
+        assert_eq!(
+            split_shell_words(r#"a 'b c' "d \"e\"" f\ g ''"#),
+            vec!["a", "b c", "d \"e\"", "f g", ""]
+        );
         assert_eq!(split_shell_words(r#""x\y""#), vec!["x\\y"]);
         assert!(split_shell_words("   ").is_empty());
     }
 
     #[test]
     fn classify_known_commands() {
-        assert_eq!(classify_idle_command("loginctl lock-session", None), Some(Stage::Lock));
-        assert_eq!(classify_idle_command("my-locker", Some("my-locker")), Some(Stage::Lock));
-        assert_eq!(classify_idle_command("niri msg action power-off-monitors", None), Some(Stage::Blank));
-        assert_eq!(classify_idle_command("systemctl suspend-then-hibernate", None), Some(Stage::Blank));
+        assert_eq!(
+            classify_idle_command("loginctl lock-session", None),
+            Some(Stage::Lock)
+        );
+        assert_eq!(
+            classify_idle_command("my-locker", Some("my-locker")),
+            Some(Stage::Lock)
+        );
+        assert_eq!(
+            classify_idle_command("niri msg action power-off-monitors", None),
+            Some(Stage::Blank)
+        );
+        assert_eq!(
+            classify_idle_command("systemctl suspend-then-hibernate", None),
+            Some(Stage::Blank)
+        );
         assert_eq!(classify_idle_command("light -S 10", None), Some(Stage::Dim));
         assert_eq!(classify_idle_command("notify-send hi", None), None);
         assert_eq!(classify_idle_command("", Some("")), None);
@@ -1965,8 +2361,12 @@ mod timer_tests {
             let a: Vec<&str> = argv.iter().map(String::as_str).collect();
             match a.as_slice() {
                 ["gsettings", "get", "org.mate.session", "idle-delay"] => (true, "10\n".into()),
-                ["gsettings", "get", "org.gnome.desktop.session", "idle-delay"] => (true, "uint32 120\n".into()),
-                ["xfconf-query", "-c", "xfce4-screensaver", "-p", "/saver/idle-activation/delay"] => (true, "3\n".into()),
+                ["gsettings", "get", "org.gnome.desktop.session", "idle-delay"] => {
+                    (true, "uint32 120\n".into())
+                }
+                ["xfconf-query", "-c", "xfce4-screensaver", "-p", "/saver/idle-activation/delay"] => {
+                    (true, "3\n".into())
+                }
                 _ => (false, "нет ключа".into()),
             }
         }
@@ -1986,24 +2386,55 @@ mod timer_tests {
 
     #[test]
     fn read_timers_dispatches_by_desktop() {
-        let io = FakeIo { files: HashMap::new(), tools: vec!["gsettings", "xfconf-query", "xfce4-screensaver"] };
+        let io = FakeIo {
+            files: HashMap::new(),
+            tools: vec!["gsettings", "xfconf-query", "xfce4-screensaver"],
+        };
         let ctx = |de: &str| LookCtx::new(de, "/home/u", None);
-        assert_eq!(read_timers(&io, &ctx("mate"), false), Some(t(None, Some(600), Some(600))));
-        assert_eq!(read_timers(&io, &ctx("gnome"), false), Some(t(Some(60), Some(120), Some(120))));
-        assert_eq!(read_timers(&io, &ctx("xfce"), false), Some(t(None, Some(180), Some(180))));
+        assert_eq!(
+            read_timers(&io, &ctx("mate"), false),
+            Some(t(None, Some(600), Some(600)))
+        );
+        assert_eq!(
+            read_timers(&io, &ctx("gnome"), false),
+            Some(t(Some(60), Some(120), Some(120)))
+        );
+        assert_eq!(
+            read_timers(&io, &ctx("xfce"), false),
+            Some(t(None, Some(180), Some(180)))
+        );
         assert_eq!(read_timers(&io, &ctx("cosmic"), false), None);
-        assert_eq!(read_timers(&io, &ctx("hyprland"), false), None, "нет hypridle.conf");
+        assert_eq!(
+            read_timers(&io, &ctx("hyprland"), false),
+            None,
+            "нет hypridle.conf"
+        );
 
         let mut files = HashMap::new();
-        files.insert("/home/u/.config/kscreenlockerrc".to_string(), "[Daemon]\nTimeout=10\n".to_string());
+        files.insert(
+            "/home/u/.config/kscreenlockerrc".to_string(),
+            "[Daemon]\nTimeout=10\n".to_string(),
+        );
         files.insert(
             "/home/u/.config/hypr/hypridle.conf".to_string(),
             "listener {\ntimeout = 200\non-timeout = hyprlock\n}\n".to_string(),
         );
-        let io = FakeIo { files, tools: vec![] };
-        assert_eq!(read_timers(&io, &ctx("kde"), false), Some(t(Some(300), Some(600), Some(600))));
-        assert_eq!(read_timers(&io, &ctx("hyprland"), false), Some(t(None, None, Some(200))));
+        let io = FakeIo {
+            files,
+            tools: vec![],
+        };
+        assert_eq!(
+            read_timers(&io, &ctx("kde"), false),
+            Some(t(Some(300), Some(600), Some(600)))
+        );
+        assert_eq!(
+            read_timers(&io, &ctx("hyprland"), false),
+            Some(t(None, None, Some(200)))
+        );
         // Without gsettings in PATH — schema defaults, not a panic.
-        assert_eq!(read_timers(&io, &ctx("gnome"), false), Some(gnome_timers(&fake(&[]))));
+        assert_eq!(
+            read_timers(&io, &ctx("gnome"), false),
+            Some(gnome_timers(&fake(&[])))
+        );
     }
 }

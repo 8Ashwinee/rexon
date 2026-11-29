@@ -15,8 +15,8 @@
 //! `suggest_scale`/`needs_upscale`.
 
 use rexon_core::upscaler::{
-    needs_upscale, process_wallpapers_in_dir, suggest_scale, upscale, RunResult,
-    UpIo, MIN_DESKTOP_WIDTH,
+    needs_upscale, process_wallpapers_in_dir, suggest_scale, upscale, RunResult, UpIo,
+    MIN_DESKTOP_WIDTH,
 };
 use serde_json::Value;
 
@@ -26,8 +26,7 @@ fn fx() -> Value {
 
 /// base64 decoder (standard alphabet) for the `stdout_b64` field.
 fn b64d(s: &str) -> Vec<u8> {
-    const AL: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const AL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let idx = |c: u8| -> u32 { AL.iter().position(|&a| a == c).unwrap() as u32 };
     let raw: Vec<u8> = s.bytes().filter(|c| *c != b'=').collect();
     let mut out = Vec::with_capacity(raw.len() * 3 / 4);
@@ -56,7 +55,11 @@ struct MockIo {
 
 impl MockIo {
     fn new(journal: Vec<Value>, scenario: &str) -> Self {
-        MockIo { journal, pos: 0, scenario: scenario.to_string() }
+        MockIo {
+            journal,
+            pos: 0,
+            scenario: scenario.to_string(),
+        }
     }
 
     fn next(&mut self, op: &str) -> Value {
@@ -99,7 +102,13 @@ impl UpIo for MockIo {
             .iter()
             .map(|v| v.as_str().unwrap().to_string())
             .collect();
-        assert_eq!(argv, exp_argv, "[{}] argv на шаге {}", self.scenario, self.pos - 1);
+        assert_eq!(
+            argv,
+            exp_argv,
+            "[{}] argv на шаге {}",
+            self.scenario,
+            self.pos - 1
+        );
         assert_eq!(
             timeout,
             e["timeout"].as_u64().unwrap(),
@@ -115,31 +124,56 @@ impl UpIo for MockIo {
 
     fn which(&mut self, name: &str) -> Option<String> {
         let e = self.next("which");
-        assert_eq!(name, e["name"].as_str().unwrap(), "[{}] which name", self.scenario);
+        assert_eq!(
+            name,
+            e["name"].as_str().unwrap(),
+            "[{}] which name",
+            self.scenario
+        );
         e["result"].as_str().map(str::to_string)
     }
 
     fn exists(&mut self, path: &str) -> bool {
         let e = self.next("exists");
-        assert_eq!(path, e["path"].as_str().unwrap(), "[{}] exists path", self.scenario);
+        assert_eq!(
+            path,
+            e["path"].as_str().unwrap(),
+            "[{}] exists path",
+            self.scenario
+        );
         e["result"].as_bool().unwrap()
     }
 
     fn is_file(&mut self, path: &str) -> bool {
         let e = self.next("is_file");
-        assert_eq!(path, e["path"].as_str().unwrap(), "[{}] is_file path", self.scenario);
+        assert_eq!(
+            path,
+            e["path"].as_str().unwrap(),
+            "[{}] is_file path",
+            self.scenario
+        );
         e["result"].as_bool().unwrap()
     }
 
     fn access_x(&mut self, path: &str) -> bool {
         let e = self.next("access_x");
-        assert_eq!(path, e["path"].as_str().unwrap(), "[{}] access_x path", self.scenario);
+        assert_eq!(
+            path,
+            e["path"].as_str().unwrap(),
+            "[{}] access_x path",
+            self.scenario
+        );
         e["result"].as_bool().unwrap()
     }
 
     fn remove_file(&mut self, path: &str) {
         let e = self.next("remove_file");
-        assert_eq!(path, e["path"].as_str().unwrap(), "[{}] remove_file path", self.scenario);
+        assert_eq!(
+            path,
+            e["path"].as_str().unwrap(),
+            "[{}] remove_file path",
+            self.scenario
+        );
     }
 
     fn download_realesrgan(&mut self) -> Option<String> {
@@ -149,7 +183,12 @@ impl UpIo for MockIo {
 
     fn listdir(&mut self, path: &str) -> Vec<String> {
         let e = self.next("listdir");
-        assert_eq!(path, e["path"].as_str().unwrap(), "[{}] listdir path", self.scenario);
+        assert_eq!(
+            path,
+            e["path"].as_str().unwrap(),
+            "[{}] listdir path",
+            self.scenario
+        );
         e["result"]
             .as_array()
             .unwrap()
@@ -160,8 +199,18 @@ impl UpIo for MockIo {
 
     fn replace(&mut self, src: &str, dst: &str) {
         let e = self.next("replace");
-        assert_eq!(src, e["src"].as_str().unwrap(), "[{}] replace src", self.scenario);
-        assert_eq!(dst, e["dst"].as_str().unwrap(), "[{}] replace dst", self.scenario);
+        assert_eq!(
+            src,
+            e["src"].as_str().unwrap(),
+            "[{}] replace src",
+            self.scenario
+        );
+        assert_eq!(
+            dst,
+            e["dst"].as_str().unwrap(),
+            "[{}] replace dst",
+            self.scenario
+        );
     }
 }
 
@@ -170,7 +219,11 @@ fn suggest_scale_table() {
     let d = fx();
     for row in d["suggest_scale"].as_array().unwrap() {
         let r = row.as_array().unwrap();
-        let (w, h, exp) = (r[0].as_i64().unwrap(), r[1].as_i64().unwrap(), r[2].as_i64().unwrap());
+        let (w, h, exp) = (
+            r[0].as_i64().unwrap(),
+            r[1].as_i64().unwrap(),
+            r[2].as_i64().unwrap(),
+        );
         assert_eq!(suggest_scale(w, h), exp, "suggest_scale({w},{h})");
     }
 }
@@ -188,7 +241,11 @@ fn needs_upscale_size_table() {
     let d = fx();
     for row in d["needs_upscale_size"].as_array().unwrap() {
         let r = row.as_array().unwrap();
-        let (w, h, exp) = (r[0].as_i64().unwrap(), r[1].as_i64().unwrap(), r[2].as_bool().unwrap());
+        let (w, h, exp) = (
+            r[0].as_i64().unwrap(),
+            r[1].as_i64().unwrap(),
+            r[2].as_bool().unwrap(),
+        );
         let stdout = format!("{w} {h}").into_bytes();
         let journal = vec![serde_json::json!({
             "op": "run",
@@ -198,15 +255,18 @@ fn needs_upscale_size_table() {
             "stdout_b64": b64e(&stdout),
         })];
         let mut io = MockIo::new(journal, &format!("needs_upscale({w},{h})"));
-        assert_eq!(needs_upscale(&mut io, "/img"), exp, "needs_upscale({w},{h})");
+        assert_eq!(
+            needs_upscale(&mut io, "/img"),
+            exp,
+            "needs_upscale({w},{h})"
+        );
         io.done();
     }
 }
 
 /// base64 encoder for building stdout locally in the needs_upscale table.
 fn b64e(data: &[u8]) -> String {
-    const AL: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const AL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for chunk in data.chunks(3) {
         let b0 = chunk[0] as u32;
@@ -215,8 +275,16 @@ fn b64e(data: &[u8]) -> String {
         let n = (b0 << 16) | (b1 << 8) | b2;
         out.push(AL[(n >> 18) as usize & 63] as char);
         out.push(AL[(n >> 12) as usize & 63] as char);
-        out.push(if chunk.len() > 1 { AL[(n >> 6) as usize & 63] as char } else { '=' });
-        out.push(if chunk.len() > 2 { AL[n as usize & 63] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            AL[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            AL[n as usize & 63] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -245,9 +313,7 @@ fn scenarios_replay() {
                 );
                 Value::String(res)
             }
-            "needs_upscale" => {
-                Value::Bool(needs_upscale(&mut io, call["path"].as_str().unwrap()))
-            }
+            "needs_upscale" => Value::Bool(needs_upscale(&mut io, call["path"].as_str().unwrap())),
             "process_dir" => Value::from(process_wallpapers_in_dir(
                 &mut io,
                 call["data_dir"].as_str().unwrap(),
@@ -275,7 +341,10 @@ struct SizeIo {
 impl UpIo for SizeIo {
     fn run(&mut self, _argv: Vec<String>, _timeout: u64) -> RunResult {
         self.runs += 1;
-        RunResult { ok: false, stdout: Vec::new() }
+        RunResult {
+            ok: false,
+            stdout: Vec::new(),
+        }
     }
     fn which(&mut self, _name: &str) -> Option<String> {
         None
@@ -305,23 +374,38 @@ impl UpIo for SizeIo {
 #[test]
 fn image_size_hook_replaces_identify() {
     // 640×480 — less than 1024, upscale needed; identify was never called.
-    let mut io = SizeIo { size: Some((640, 480)), runs: 0 };
+    let mut io = SizeIo {
+        size: Some((640, 480)),
+        runs: 0,
+    };
     assert!(needs_upscale(&mut io, "/img.png"));
-    assert_eq!(io.runs, 0, "identify не должен запускаться при своём размере");
+    assert_eq!(
+        io.runs, 0,
+        "identify не должен запускаться при своём размере"
+    );
 
     // 1920×1080 — already enough.
-    let mut io = SizeIo { size: Some((1920, 1080)), runs: 0 };
+    let mut io = SizeIo {
+        size: Some((1920, 1080)),
+        runs: 0,
+    };
     assert!(!needs_upscale(&mut io, "/img.png"));
     assert_eq!(io.runs, 0);
 
     // (0, 0) from the executor is final (Python already tried both Pillow and
     // identify), no repeated run.
-    let mut io = SizeIo { size: Some((0, 0)), runs: 0 };
+    let mut io = SizeIo {
+        size: Some((0, 0)),
+        runs: 0,
+    };
     assert!(!needs_upscale(&mut io, "/img.png"));
     assert_eq!(io.runs, 0);
 
     // The executor cannot — fallback via identify (one attempt).
-    let mut io = SizeIo { size: None, runs: 0 };
+    let mut io = SizeIo {
+        size: None,
+        runs: 0,
+    };
     assert!(!needs_upscale(&mut io, "/img.png"));
     assert_eq!(io.runs, 1, "без хука ядро обязано звать identify");
 }

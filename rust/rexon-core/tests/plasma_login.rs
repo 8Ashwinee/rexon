@@ -14,7 +14,9 @@
 
 use std::os::fd::OwnedFd;
 
-use rexon_core::plasma_login::{self as plm, KauthBus, KauthCall, KauthReply, PlmFacts, PlmLook, QVariant};
+use rexon_core::plasma_login::{
+    self as plm, KauthBus, KauthCall, KauthReply, PlmFacts, PlmLook, QVariant,
+};
 use rexon_core::system_plan::{DesktopLook, SddmLook, SddmNumlock};
 use serde_json::{json, Value};
 
@@ -30,8 +32,14 @@ fn golden() -> Value {
 }
 
 fn qt(name: &str) -> Vec<u8> {
-    let hex = golden()["qt"][name].as_str().unwrap_or_else(|| panic!("нет qt.{name}")).to_string();
-    (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect()
+    let hex = golden()["qt"][name]
+        .as_str()
+        .unwrap_or_else(|| panic!("нет qt.{name}"))
+        .to_string();
+    (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+        .collect()
 }
 
 fn s(v: &str) -> QVariant {
@@ -56,16 +64,22 @@ struct Fake {
 
 impl Fake {
     fn ok() -> Self {
-        Fake { calls: Vec::new(), reply: Ok(qt("reply_success")) }
+        Fake {
+            calls: Vec::new(),
+            reply: Ok(qt("reply_success")),
+        }
     }
 }
 
 impl KauthBus for Fake {
     fn perform(&mut self, call: KauthCall) -> Result<Vec<u8>, String> {
-        let args = plm::decode_qvariant_map(&call.arguments).expect("аргументы разбираются как QVariantMap");
-        let args: serde_json::Map<String, Value> = args.iter().map(|(k, v)| (k.clone(), var_json(v))).collect();
+        let args = plm::decode_qvariant_map(&call.arguments)
+            .expect("аргументы разбираются как QVariantMap");
+        let args: serde_json::Map<String, Value> =
+            args.iter().map(|(k, v)| (k.clone(), var_json(v))).collect();
         let fds: Vec<&String> = call.fds.iter().map(|(k, _)| k).collect();
-        self.calls.push(json!({"action": call.action, "arguments": args, "fds": fds}));
+        self.calls
+            .push(json!({"action": call.action, "arguments": args, "fds": fds}));
         self.reply.clone()
     }
 }
@@ -79,7 +93,9 @@ impl KauthBus for Never {
 }
 
 fn some_fd() -> Option<OwnedFd> {
-    std::fs::File::open(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")).ok().map(OwnedFd::from)
+    std::fs::File::open(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
+        .ok()
+        .map(OwnedFd::from)
 }
 
 const JPEG: &[u8] = &[0xff, 0xd8, 0xff, 0xe0, 0, 0x10, b'J', b'F', b'I', b'F'];
@@ -122,10 +138,19 @@ fn plasma_desktop() -> DesktopLook {
 
 fn user_files() -> std::collections::BTreeMap<String, String> {
     [
-        ("/home/u/.config/kdeglobals", "[General]\nColorScheme=BreezeDark\nfont=Inter,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n"),
-        ("/home/u/.config/kcminputrc", "[Keyboard]\nNumLock=0\n\n[Mouse]\ncursorTheme=Bibata-Modern-Ice\ncursorSize=24\n"),
+        (
+            "/home/u/.config/kdeglobals",
+            "[General]\nColorScheme=BreezeDark\nfont=Inter,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\n",
+        ),
+        (
+            "/home/u/.config/kcminputrc",
+            "[Keyboard]\nNumLock=0\n\n[Mouse]\ncursorTheme=Bibata-Modern-Ice\ncursorSize=24\n",
+        ),
         ("/home/u/.config/plasmarc", "[Theme]\nname=breeze-dark\n"),
-        ("/home/u/.config/kxkbrc", "[Layout]\nLayoutList=us,ru\nUse=true\n"),
+        (
+            "/home/u/.config/kxkbrc",
+            "[Layout]\nLayoutList=us,ru\nUse=true\n",
+        ),
         ("/home/u/.config/fontconfig/fonts.conf", "<fontconfig/>\n"),
     ]
     .iter()
@@ -136,8 +161,14 @@ fn user_files() -> std::collections::BTreeMap<String, String> {
 fn sync_call(look: &PlmLook) -> Value {
     let files = user_files();
     let mut bus = Fake::ok();
-    plm::look_with(&vm_facts(), Some(look), &|p| files.get(p).cloned(), &|p| files.get(p).map(|t| t.len() as u64), &mut bus)
-        .unwrap();
+    plm::look_with(
+        &vm_facts(),
+        Some(look),
+        &|p| files.get(p).cloned(),
+        &|p| files.get(p).map(|t| t.len() as u64),
+        &mut bus,
+    )
+    .unwrap();
     bus.calls.remove(0)
 }
 
@@ -169,7 +200,10 @@ fn cases() -> Value {
     let files = user_files();
     let exists = |p: &str| files.contains_key(p);
     let plasma = plm::plm_look(true, "/home/u/.config", &plasma_desktop(), &exists);
-    out.insert("look_plasma_items".into(), json!({"items": plasma.items, "missing": plasma.missing}));
+    out.insert(
+        "look_plasma_items".into(),
+        json!({"items": plasma.items, "missing": plasma.missing}),
+    );
     out.insert("look_plasma_sync".into(), sync_call(&plasma));
     // Outside Plasma: Qt colors and fontconfig as files, font and cursor as values.
     let other = DesktopLook {
@@ -182,7 +216,10 @@ fn cases() -> Value {
         ..DesktopLook::default()
     };
     let gnome = plm::plm_look(false, "/home/u/.config", &other, &exists);
-    out.insert("look_other_items".into(), json!({"items": gnome.items, "missing": gnome.missing}));
+    out.insert(
+        "look_other_items".into(),
+        json!({"items": gnome.items, "missing": gnome.missing}),
+    );
     out.insert("look_other_sync".into(), sync_call(&gnome));
     // «Reset».
     let mut bus = Fake::ok();
@@ -211,12 +248,18 @@ fn qdatastream_bytes_like_qt() {
                   Image=file:///var/lib/plasmalogin/wallpapers/rexon-background.jpg\n";
     // The insertion order is reversed — QMap writes by keys anyway.
     let save = vec![
-        ("wallpapers".to_string(), QVariant::StringList(vec!["rexon-background.jpg".into()])),
+        (
+            "wallpapers".to_string(),
+            QVariant::StringList(vec!["rexon-background.jpg".into()]),
+        ),
         ("config".to_string(), s(config)),
     ];
     assert_eq!(plm::encode_qvariant_map(&save), qt("save_args"));
     let sync = vec![
-        ("kdeglobals".to_string(), s("[General]\nfont=Noto Sans,10\nИмя=Фон 🎨\n")),
+        (
+            "kdeglobals".to_string(),
+            s("[General]\nfont=Noto Sans,10\nИмя=Фон 🎨\n"),
+        ),
         ("fontconfig/fonts.conf".to_string(), QVariant::String(None)),
         ("plasmarc".to_string(), s("")),
     ];
@@ -237,20 +280,41 @@ fn qdatastream_bytes_like_qt() {
 fn helper_replies_like_kauth() {
     let _lang = i18n_pin::en();
     let r = |n: &str| plm::decode_reply(&qt(n)).unwrap();
-    assert_eq!((r("reply_success").kind, r("reply_success").code), (plm::REPLY_SUCCESS, 0));
-    assert_eq!((r("reply_helper_error").kind, r("reply_helper_error").code), (plm::REPLY_HELPER_ERROR, -1));
+    assert_eq!(
+        (r("reply_success").kind, r("reply_success").code),
+        (plm::REPLY_SUCCESS, 0)
+    );
+    assert_eq!(
+        (r("reply_helper_error").kind, r("reply_helper_error").code),
+        (plm::REPLY_HELPER_ERROR, -1)
+    );
     assert_eq!(r("reply_denied").code, plm::ERR_AUTHORIZATION_DENIED);
     assert_eq!(r("reply_cancelled").code, plm::ERR_USER_CANCELLED);
     assert_eq!(r("reply_busy").code, plm::ERR_HELPER_BUSY);
     let d = r("reply_helper_error_desc");
     assert_eq!(d.description, "Нет");
-    assert_eq!(d.data, vec![("b".to_string(), QVariant::Bool(true)), ("n".to_string(), QVariant::Int(5))]);
-    for n in ["reply_success", "reply_helper_error", "reply_denied", "reply_helper_error_desc"] {
+    assert_eq!(
+        d.data,
+        vec![
+            ("b".to_string(), QVariant::Bool(true)),
+            ("n".to_string(), QVariant::Int(5))
+        ]
+    );
+    for n in [
+        "reply_success",
+        "reply_helper_error",
+        "reply_denied",
+        "reply_helper_error_desc",
+    ] {
         assert_eq!(plm::encode_reply(&r(n)), qt(n), "{n}");
     }
     assert!(plm::reply_outcome(&r("reply_success")).is_ok());
-    assert!(plm::reply_outcome(&r("reply_denied")).unwrap_err().contains("password"));
-    assert!(plm::reply_outcome(&r("reply_helper_error_desc")).unwrap_err().ends_with("\nНет"));
+    assert!(plm::reply_outcome(&r("reply_denied"))
+        .unwrap_err()
+        .contains("password"));
+    assert!(plm::reply_outcome(&r("reply_helper_error_desc"))
+        .unwrap_err()
+        .ends_with("\nНет"));
     // Garbage and truncation are a parse error, not a panic.
     assert!(plm::decode_reply(&[0, 0, 0]).is_err());
     assert!(plm::decode_reply(&[0xff, 0xff, 0xff, 0xff]).is_err());
@@ -261,31 +325,71 @@ fn helper_replies_like_kauth() {
 fn refusals_before_password_and_bus_errors() {
     let _lang = i18n_pin::en();
     // Not a picture — the helper is not called.
-    let e = plm::background_with(&vm_facts(), Some("/x/a.txt"), &|_| Some(b"hello".to_vec()), &|_| some_fd(), &mut Never)
-        .unwrap_err();
+    let e = plm::background_with(
+        &vm_facts(),
+        Some("/x/a.txt"),
+        &|_| Some(b"hello".to_vec()),
+        &|_| some_fd(),
+        &mut Never,
+    )
+    .unwrap_err();
     assert!(e.contains("PNG and JPEG"));
     // No helper / no user account — an honest reason, without a call.
-    let no_helper = PlmFacts { helper: false, ..vm_facts() };
-    assert!(bg(&no_helper, None, &mut Never).unwrap_err().contains("helper isn't installed"));
-    let no_user = PlmFacts { home: None, ..vm_facts() };
-    assert!(plm::look_with(&no_user, None, &|_| None, &|_| None, &mut Never).unwrap_err().contains("plasmalogin"));
+    let no_helper = PlmFacts {
+        helper: false,
+        ..vm_facts()
+    };
+    assert!(bg(&no_helper, None, &mut Never)
+        .unwrap_err()
+        .contains("helper isn't installed"));
+    let no_user = PlmFacts {
+        home: None,
+        ..vm_facts()
+    };
+    assert!(
+        plm::look_with(&no_user, None, &|_| None, &|_| None, &mut Never)
+            .unwrap_err()
+            .contains("plasmalogin")
+    );
     // The password was not entered.
-    let mut bus = Fake { calls: Vec::new(), reply: Ok(qt("reply_cancelled")) };
-    assert!(bg(&vm_facts(), None, &mut bus).unwrap_err().contains("password"));
+    let mut bus = Fake {
+        calls: Vec::new(),
+        reply: Ok(qt("reply_cancelled")),
+    };
+    assert!(bg(&vm_facts(), None, &mut bus)
+        .unwrap_err()
+        .contains("password"));
     // The bus is unavailable, and an incomprehensible answer.
-    let mut bus = Fake { calls: Vec::new(), reply: Err("org.freedesktop.DBus.Error.ServiceUnknown".into()) };
-    assert!(bg(&vm_facts(), None, &mut bus).unwrap_err().contains("ServiceUnknown"));
-    let mut bus = Fake { calls: Vec::new(), reply: Ok(vec![1, 2, 3]) };
-    assert!(bg(&vm_facts(), None, &mut bus).unwrap_err().contains("doesn't understand"));
+    let mut bus = Fake {
+        calls: Vec::new(),
+        reply: Err("org.freedesktop.DBus.Error.ServiceUnknown".into()),
+    };
+    assert!(bg(&vm_facts(), None, &mut bus)
+        .unwrap_err()
+        .contains("ServiceUnknown"));
+    let mut bus = Fake {
+        calls: Vec::new(),
+        reply: Ok(vec![1, 2, 3]),
+    };
+    assert!(bg(&vm_facts(), None, &mut bus)
+        .unwrap_err()
+        .contains("doesn't understand"));
 }
 
 #[test]
 fn section_look() {
     let _lang = i18n_pin::en();
-    let look = PlmLook { plasma: true, items: vec!["A".into()], ..PlmLook::default() };
+    let look = PlmLook {
+        plasma: true,
+        items: vec!["A".into()],
+        ..PlmLook::default()
+    };
     let std_view = plm::greeter_view(&vm_facts(), &look, "/usr/share/wallpapers/Next/x.png", "");
     assert!(std_view.visible && std_view.can_change);
-    assert_eq!(std_view.background.image, "/usr/share/wallpapers/Next/x.png");
+    assert_eq!(
+        std_view.background.image,
+        "/usr/share/wallpapers/Next/x.png"
+    );
     assert!(!std_view.background.can_reset);
     let mut own = vm_facts();
     own.config = Some(plm::background_config(&own, Some("rexon-background.png")));
@@ -293,24 +397,57 @@ fn section_look() {
     // copy — an honest label without a preview.
     let own_view = plm::greeter_view(&own, &look, "/std.png", "");
     assert_eq!(own_view.background.image, "");
-    assert!(own_view.background.state.contains("no preview"), "{}", own_view.background.state);
+    assert!(
+        own_view.background.state.contains("no preview"),
+        "{}",
+        own_view.background.state
+    );
     assert!(own_view.background.can_reset);
-    let kept = PlmFacts { kept: Some("/home/u/.local/share/rexon/login-background/plm.png".into()), ..own.clone() };
+    let kept = PlmFacts {
+        kept: Some("/home/u/.local/share/rexon/login-background/plm.png".into()),
+        ..own.clone()
+    };
     let kept_view = plm::greeter_view(&kept, &look, "/std.png", "");
-    assert_eq!(kept_view.background.image, "/home/u/.local/share/rexon/login-background/plm.png");
+    assert_eq!(
+        kept_view.background.image,
+        "/home/u/.local/share/rexon/login-background/plm.png"
+    );
     assert_eq!(kept_view.background.state, "Background: your picture");
     // The background was not set by Rexon: readable — shown, not readable — no preview.
     let mut other = vm_facts();
     other.config = Some("[Greeter][Wallpaper][org.kde.image][General]\nImage=file:///var/lib/plasmalogin/wallpapers/mine.jpg\n".into());
     let other_view = plm::greeter_view(&other, &look, "/std.png", "");
     assert_eq!(other_view.background.image, "");
-    assert!(other_view.background.state.contains("set outside Rexon"), "{}", other_view.background.state);
-    let readable = PlmFacts { image_readable: true, ..other };
-    assert_eq!(plm::greeter_view(&readable, &look, "", "").background.image, "/var/lib/plasmalogin/wallpapers/mine.jpg");
+    assert!(
+        other_view.background.state.contains("set outside Rexon"),
+        "{}",
+        other_view.background.state
+    );
+    let readable = PlmFacts {
+        image_readable: true,
+        ..other
+    };
+    assert_eq!(
+        plm::greeter_view(&readable, &look, "", "").background.image,
+        "/var/lib/plasmalogin/wallpapers/mine.jpg"
+    );
     assert!(plm::is_own_background("rexon-background.webp") && !plm::is_own_background("mine.jpg"));
-    let blocked = plm::greeter_view(&PlmFacts { helper: false, ..vm_facts() }, &look, "", "");
+    let blocked = plm::greeter_view(
+        &PlmFacts {
+            helper: false,
+            ..vm_facts()
+        },
+        &look,
+        "",
+        "",
+    );
     assert!(!blocked.can_change && !blocked.blocked.is_empty());
-    let r = KauthReply { data: Vec::new(), code: 0, kind: plm::REPLY_SUCCESS, description: String::new() };
+    let r = KauthReply {
+        data: Vec::new(),
+        code: 0,
+        kind: plm::REPLY_SUCCESS,
+        description: String::new(),
+    };
     assert_eq!(plm::decode_reply(&plm::encode_reply(&r)).unwrap(), r);
 }
 
@@ -324,15 +461,31 @@ fn clock_like_kcm() {
     let facts = vm_facts();
     assert!(!plm::show_clock(&facts), "в ВМ часы выключены");
     let on = plm::clock_config(&facts, true);
-    assert!(!on.contains("ShowClock") && on.contains("User=tester"), "{on}");
-    let bare = PlmFacts { config: Some("[Autologin]\nUser=tester\n".into()), layers: Vec::new(), ..vm_facts() };
+    assert!(
+        !on.contains("ShowClock") && on.contains("User=tester"),
+        "{on}"
+    );
+    let bare = PlmFacts {
+        config: Some("[Autologin]\nUser=tester\n".into()),
+        layers: Vec::new(),
+        ..vm_facts()
+    };
     assert!(plm::show_clock(&bare));
     assert!(plm::clock_config(&bare, false).contains("[Greeter]\nShowClock=false"));
-    let layered = PlmFacts { config: None, layers: vec!["[Greeter]\nShowClock=false\n".into()], ..vm_facts() };
-    assert!(plm::clock_config(&layered, true).contains("ShowClock=true"), "умолчание слоя — нет, «да» пишется");
+    let layered = PlmFacts {
+        config: None,
+        layers: vec!["[Greeter]\nShowClock=false\n".into()],
+        ..vm_facts()
+    };
+    assert!(
+        plm::clock_config(&layered, true).contains("ShowClock=true"),
+        "умолчание слоя — нет, «да» пишется"
+    );
     // Without a custom picture — only the settings text.
     let mut bus = Fake::ok();
-    assert!(plm::clock_with(&facts, true, &|_| None, &mut bus).unwrap().contains("show the clock"));
+    assert!(plm::clock_with(&facts, true, &|_| None, &mut bus)
+        .unwrap()
+        .contains("show the clock"));
     let call = bus.calls.remove(0);
     assert_eq!(call["action"], plm::ACTION_SAVE);
     assert!(call["arguments"].get("wallpapers").is_none(), "{call}");
@@ -341,17 +494,38 @@ fn clock_like_kcm() {
     bg(&facts, Some("/home/u/Картинки/Закат.jpg"), &mut bus).unwrap();
     let own = apply_save(&facts, &bus.calls.remove(0));
     let mut bus = Fake::ok();
-    plm::clock_with(&own, false, &|p| (p == "/var/lib/plasmalogin/wallpapers/rexon-background.jpg").then(some_fd).flatten(), &mut bus)
-        .unwrap();
+    plm::clock_with(
+        &own,
+        false,
+        &|p| {
+            (p == "/var/lib/plasmalogin/wallpapers/rexon-background.jpg")
+                .then(some_fd)
+                .flatten()
+        },
+        &mut bus,
+    )
+    .unwrap();
     let call = bus.calls.remove(0);
-    assert_eq!(call["arguments"]["wallpapers"], json!(["rexon-background.jpg"]));
+    assert_eq!(
+        call["arguments"]["wallpapers"],
+        json!(["rexon-background.jpg"])
+    );
     assert_eq!(call["fds"], json!(["_fd_rexon-background.jpg"]));
     let config = call["arguments"]["config"].as_str().unwrap();
-    assert!(config.contains("ShowClock=false") && config.contains("Image=file:///var/lib/plasmalogin/wallpapers/rexon-background.jpg"), "{config}");
+    assert!(
+        config.contains("ShowClock=false")
+            && config.contains("Image=file:///var/lib/plasmalogin/wallpapers/rexon-background.jpg"),
+        "{config}"
+    );
     // Did not open — a refusal, the helper is not called (the background will not silently vanish).
-    assert!(plm::clock_with(&own, false, &|_| None, &mut Never).unwrap_err().contains("background"));
+    assert!(plm::clock_with(&own, false, &|_| None, &mut Never)
+        .unwrap_err()
+        .contains("background"));
     // View: the checkbox is always there, the state comes from the settings.
-    let look = PlmLook { plasma: true, ..PlmLook::default() };
+    let look = PlmLook {
+        plasma: true,
+        ..PlmLook::default()
+    };
     let v = plm::greeter_view(&facts, &look, "", "");
     assert!(v.clock.supported && !v.clock.checked);
     assert!(v.preview.tooltip.contains("mypassword"));
@@ -362,15 +536,37 @@ fn clock_like_kcm() {
 fn webp_in_plm() {
     let _lang = i18n_pin::en();
     let webp: &[u8] = b"RIFF\x10\0\0\0WEBPVP8 ";
-    let e = plm::background_with(&vm_facts(), Some("/x.webp"), &|_| Some(webp.to_vec()), &|_| some_fd(), &mut Never)
-        .unwrap_err();
+    let e = plm::background_with(
+        &vm_facts(),
+        Some("/x.webp"),
+        &|_| Some(webp.to_vec()),
+        &|_| some_fd(),
+        &mut Never,
+    )
+    .unwrap_err();
     assert!(e.contains("qt6-imageformats"), "{e}");
-    let with = PlmFacts { webp: true, ..vm_facts() };
+    let with = PlmFacts {
+        webp: true,
+        ..vm_facts()
+    };
     let mut bus = Fake::ok();
-    plm::background_with(&with, Some("/x.webp"), &|_| Some(webp.to_vec()), &|_| some_fd(), &mut bus).unwrap();
-    assert_eq!(bus.calls[0]["arguments"]["wallpapers"], json!(["rexon-background.webp"]));
+    plm::background_with(
+        &with,
+        Some("/x.webp"),
+        &|_| Some(webp.to_vec()),
+        &|_| some_fd(),
+        &mut bus,
+    )
+    .unwrap();
+    assert_eq!(
+        bus.calls[0]["arguments"]["wallpapers"],
+        json!(["rexon-background.webp"])
+    );
     let look = PlmLook::default();
-    assert!(plm::greeter_view(&with, &look, "", "").background.filter.contains("*.webp"));
+    assert!(plm::greeter_view(&with, &look, "", "")
+        .background
+        .filter
+        .contains("*.webp"));
 }
 
 /// The preview is `plasma-login-greeter --test` from the libexec directory (6.8.2).
@@ -381,8 +577,13 @@ fn plm_preview() {
         plm::preview_argv(&|p| p == "/usr/libexec/plasma-login-greeter").unwrap(),
         ["/usr/libexec/plasma-login-greeter", "--test"]
     );
-    assert_eq!(plm::preview_argv(&|p| p.starts_with("/usr/")).unwrap()[0], "/usr/lib/plasma-login-greeter");
-    assert!(plm::preview_argv(&|_| false).unwrap_err().contains("isn't installed"));
+    assert_eq!(
+        plm::preview_argv(&|p| p.starts_with("/usr/")).unwrap()[0],
+        "/usr/lib/plasma-login-greeter"
+    );
+    assert!(plm::preview_argv(&|_| false)
+        .unwrap_err()
+        .contains("isn't installed"));
 }
 
 /// Real D-Bus: a private bus and a fake helper service.
@@ -420,13 +621,19 @@ mod bus {
                     (k, b)
                 })
                 .collect();
-            self.seen.lock().unwrap().push((action, caller_id, details.len(), arguments, fds));
+            self.seen
+                .lock()
+                .unwrap()
+                .push((action, caller_id, details.len(), arguments, fds));
             self.reply.clone()
         }
     }
 
     #[test]
-    #[cfg_attr(feature = "isolated-checks", ignore = "needs the machine's dbus-daemon")]
+    #[cfg_attr(
+        feature = "isolated-checks",
+        ignore = "needs the machine's dbus-daemon"
+    )]
     fn call_over_real_bus() {
         let mut daemon = std::process::Command::new("dbus-daemon")
             .args(["--session", "--nofork", "--print-address=1"])
@@ -434,21 +641,32 @@ mod bus {
             .spawn()
             .expect("dbus-daemon");
         let mut addr = String::new();
-        BufReader::new(daemon.stdout.as_mut().unwrap()).read_line(&mut addr).unwrap();
+        BufReader::new(daemon.stdout.as_mut().unwrap())
+            .read_line(&mut addr)
+            .unwrap();
         let addr = addr.trim().to_string();
         let seen: Seen = Arc::default();
         let _server = zbus::blocking::connection::Builder::address(addr.as_str())
             .unwrap()
             .name(plm::HELPER_ID)
             .unwrap()
-            .serve_at("/", FakeHelper { seen: seen.clone(), reply: qt("reply_success") })
+            .serve_at(
+                "/",
+                FakeHelper {
+                    seen: seen.clone(),
+                    reply: qt("reply_success"),
+                },
+            )
             .unwrap()
             .build()
             .unwrap();
-        let picture = std::env::temp_dir().join(format!("rexon-plm-bus-{}.jpg", std::process::id()));
+        let picture =
+            std::env::temp_dir().join(format!("rexon-plm-bus-{}.jpg", std::process::id()));
         std::fs::write(&picture, JPEG).unwrap();
         let path = picture.to_string_lossy().into_owned();
-        let mut client = plm::SystemKauth { address: Some(addr.clone()) };
+        let mut client = plm::SystemKauth {
+            address: Some(addr.clone()),
+        };
         let done = plm::background_with(
             &vm_facts(),
             Some(&path),
@@ -456,7 +674,9 @@ mod bus {
             &|p| std::fs::File::open(p).ok().map(OwnedFd::from),
             &mut client,
         );
-        let mut client = plm::SystemKauth { address: Some(addr) };
+        let mut client = plm::SystemKauth {
+            address: Some(addr),
+        };
         let reset = plm::look_with(&vm_facts(), None, &|_| None, &|_| None, &mut client);
         let _ = std::fs::remove_file(&picture);
         let _ = daemon.kill();
@@ -470,8 +690,12 @@ mod bus {
         assert!(caller.starts_with(b":"), "callerID — имя соединения");
         assert_eq!(*details, 0);
         let args = plm::decode_qvariant_map(args).unwrap();
-        assert!(args.iter().any(|(k, v)| k == "wallpapers" && *v == QVariant::StringList(vec!["rexon-background.jpg".into()])));
-        assert_eq!(fds, &vec![("_fd_rexon-background.jpg".to_string(), JPEG.to_vec())]);
+        assert!(args.iter().any(|(k, v)| k == "wallpapers"
+            && *v == QVariant::StringList(vec!["rexon-background.jpg".into()])));
+        assert_eq!(
+            fds,
+            &vec![("_fd_rexon-background.jpg".to_string(), JPEG.to_vec())]
+        );
         assert_eq!(seen[1].0, plm::ACTION_RESET);
         assert_eq!(seen[1].3, qt("empty_map"));
     }

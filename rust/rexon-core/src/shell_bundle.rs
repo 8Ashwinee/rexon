@@ -55,7 +55,10 @@ pub fn shells_for(de_id: &str) -> &'static [DesktopShell] {
 
 /// Shell by identifier (`DesktopShell::as_str`).
 pub fn shell_by_id(id: &str) -> Option<DesktopShell> {
-    DesktopShell::all().iter().copied().find(|s| s.as_str() == id)
+    DesktopShell::all()
+        .iter()
+        .copied()
+        .find(|s| s.as_str() == id)
 }
 
 /// The shell executable — it shows whether the package is installed.
@@ -255,9 +258,10 @@ pub fn config_target(
     };
     let create_with = match wm {
         // Our own file shadows the system one — so first of all we include it.
-        "sway" if exists("/etc/sway/config") => {
-            Some(vec![format!("include {}", crate::themes::sway_path("/etc/sway/config"))])
-        }
+        "sway" if exists("/etc/sway/config") => Some(vec![format!(
+            "include {}",
+            crate::themes::sway_path("/etc/sway/config")
+        )]),
         _ => None,
     };
     Some(ConfigFile {
@@ -278,8 +282,17 @@ pub fn marker_dir(home: &str, xdg_state_home: Option<&str>) -> String {
 }
 
 /// Marker of the «compositor with a shell» mode.
-pub fn marker_path(wm: &str, shell: DesktopShell, home: &str, xdg_state_home: Option<&str>) -> String {
-    format!("{}/{wm}-{}", marker_dir(home, xdg_state_home), shell.as_str())
+pub fn marker_path(
+    wm: &str,
+    shell: DesktopShell,
+    home: &str,
+    xdg_state_home: Option<&str>,
+) -> String {
+    format!(
+        "{}/{wm}-{}",
+        marker_dir(home, xdg_state_home),
+        shell.as_str()
+    )
 }
 
 /// Whether the marker path can be written into the launch line without inner quotes.
@@ -361,12 +374,22 @@ pub fn enable_plan(
         path: target.path.clone(),
         reason,
     };
-    let body = match ca::launch_line(target.syntax, &block_id(shell), &autostart_argv(shell, &marker)) {
+    let body = match ca::launch_line(
+        target.syntax,
+        &block_id(shell),
+        &autostart_argv(shell, &marker),
+    ) {
         Ok(b) => b,
         Err(r) => return refused(r),
     };
     let preamble = target.create_with.clone().unwrap_or_default();
-    match ca::upsert_text(existing.as_deref(), target.syntax, &block_id(shell), &body, &preamble) {
+    match ca::upsert_text(
+        existing.as_deref(),
+        target.syntax,
+        &block_id(shell),
+        &body,
+        &preamble,
+    ) {
         Ok(TextEdit::Write(content)) => EnablePlan::Write {
             path: target.path.clone(),
             content,
@@ -420,7 +443,9 @@ pub fn block_installed(
     xdg_config_home: Option<&str>,
     read: &dyn Fn(&str) -> Option<String>,
 ) -> bool {
-    !disable_plan(wm, shell, home, xdg_config_home, read).path.is_empty()
+    !disable_plan(wm, shell, home, xdg_config_home, read)
+        .path
+        .is_empty()
 }
 
 // ============================================================================
@@ -454,7 +479,11 @@ pub fn install_warnings(
     hypr_lua: bool,
     hypr_strays: bool,
 ) -> Vec<Warning> {
-    let mut out = vec![Warning::OwnWallpaper, Warning::ColorScheme, Warning::NotificationsAndTray];
+    let mut out = vec![
+        Warning::OwnWallpaper,
+        Warning::ColorScheme,
+        Warning::NotificationsAndTray,
+    ];
     if shell == DesktopShell::DankMaterialShell && wm == "hyprland" && hypr_lua && hypr_strays {
         out.push(Warning::DmsMovesHyprlandConf);
     }

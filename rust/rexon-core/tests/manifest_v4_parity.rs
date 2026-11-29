@@ -21,10 +21,14 @@ mod i18n_pin;
 
 /// Every Python case → the same verdict and error text from the Rust port.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn validate_matches_python_all_cases() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
-    let golden: Value = serde_json::from_str(include_str!("golden/manifest_v4_cases.json")).unwrap();
+    let golden: Value =
+        serde_json::from_str(include_str!("golden/manifest_v4_cases.json")).unwrap();
     let cases = golden.as_array().expect("массив кейсов");
     for case in cases {
         let name = case["name"].as_str().unwrap();
@@ -47,7 +51,10 @@ fn golden_dir() -> PathBuf {
 /// Reading `manifest.json` from REAL archives matches Python — including
 /// malformed inputs: a non-UTF-8 manifest, a truncated ZIP, an archive without a manifest.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn read_manifest_text_matches_python() {
     let _lang = i18n_pin::ru(); // the Python golden is Russian, it lives in po/ru.po
     let golden: Value =
@@ -58,7 +65,11 @@ fn read_manifest_text_matches_python() {
         let got = read_manifest_text(&golden_dir().join(name));
         match (want["error"].as_str(), &got) {
             (None, Ok(text)) => {
-                assert_eq!(text, want["text"].as_str().unwrap(), "{name}: текст манифеста");
+                assert_eq!(
+                    text,
+                    want["text"].as_str().unwrap(),
+                    "{name}: текст манифеста"
+                );
             }
             // Python's KeyError → NoManifest; in Python the text is wrapped in quotes
             // (str(KeyError) adds the repr), we compare the content without them.
@@ -69,7 +80,11 @@ fn read_manifest_text_matches_python() {
             // We compare the text, not only the type: it is appended to the installer's
             // message and reaches the buyer's window verbatim.
             (Some("BadZipFile"), Err(ParseError::BadZip(m))) => {
-                assert_eq!(m, want["msg"].as_str().unwrap(), "{name}: текст «битый архив»");
+                assert_eq!(
+                    m,
+                    want["msg"].as_str().unwrap(),
+                    "{name}: текст «битый архив»"
+                );
             }
             _ => panic!("{name}: Python дал {want}, порт — {got:?}"),
         }
@@ -83,7 +98,10 @@ fn read_manifest_text_matches_python() {
 #[test]
 fn cp1251_manifest_is_replaced_not_rejected() {
     let text = read_manifest_text(&golden_dir().join("manifest_cp1251.rxn")).unwrap();
-    assert!(text.contains('\u{fffd}'), "ожидались U+FFFD, получено {text}");
+    assert!(
+        text.contains('\u{fffd}'),
+        "ожидались U+FFFD, получено {text}"
+    );
     // The JSON itself is valid (the replacement landed inside a value string) —
     // so the broken encoding is caught not by the parser but by the user's eye in the UI.
     let meta: Value = serde_json::from_str(&text).unwrap();
@@ -95,11 +113,13 @@ fn cp1251_manifest_is_replaced_not_rejected() {
 #[test]
 fn english_validation_errors_have_no_russian() {
     let _lang = i18n_pin::en();
-    let golden: Value = serde_json::from_str(include_str!("golden/manifest_v4_cases.json")).unwrap();
+    let golden: Value =
+        serde_json::from_str(include_str!("golden/manifest_v4_cases.json")).unwrap();
     for case in golden.as_array().unwrap() {
         let (_, msg) = validate_v4_manifest(&case["meta"]);
         assert!(
-            !msg.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
+            !msg.chars()
+                .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
             "{}: {msg}",
             case["name"]
         );

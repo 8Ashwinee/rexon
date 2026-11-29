@@ -40,8 +40,7 @@ pub const COMMUNITY_IMG_BASE: &str =
 pub const COMMUNITY_IMG_BASE_LEGACY: &str =
     "https://cdn.fastly.steamstatic.com/steamcommunity/public/images/";
 /// Economy CDN — fallback when an item has no action link (`_ECONOMY_IMG_BASE`).
-pub const ECONOMY_IMG_BASE: &str =
-    "https://community.fastly.steamstatic.com/economy/image/";
+pub const ECONOMY_IMG_BASE: &str = "https://community.fastly.steamstatic.com/economy/image/";
 /// Default name for an equipped background without a title (the original says
 /// "Equipped background"; in the UI language).
 pub fn default_equipped_name() -> String {
@@ -249,8 +248,7 @@ pub fn parse_inventory_backgrounds(
             .and_then(Value::as_array)
             .map(|tags| {
                 tags.iter().any(|t| {
-                    s(t, "category") == "item_class"
-                        && s(t, "internal_name") == "item_class_3"
+                    s(t, "category") == "item_class" && s(t, "internal_name") == "item_class_3"
                 })
             })
             .unwrap_or(false);

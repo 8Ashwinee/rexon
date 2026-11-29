@@ -30,7 +30,10 @@ mod i18n_pin;
 
 /// The same deterministic tree as in the golden capture script (snap.py).
 const TREE: &[(&str, &str)] = &[
-    ("manifest.json", "{\"format_version\": 4, \"type\": \"wallpaper-video-adaptive\", \"title\": \"Demo\"}"),
+    (
+        "manifest.json",
+        "{\"format_version\": 4, \"type\": \"wallpaper-video-adaptive\", \"title\": \"Demo\"}",
+    ),
     ("data/video/1080p.mp4", "VIDEO-1080-BYTES"),
     ("data/audio/ru.mp3", "AUDIO-RU-BYTES"),
     ("icon.png", "PNG-BYTES"),
@@ -105,7 +108,10 @@ fn parse_reads_python_sample_rxn() {
 fn parse_missing_is_not_found() {
     use rexon_core::manifest_v4::ParseError;
     let missing = unique_tmp("nope").with_extension("rxn");
-    assert!(matches!(parse_v4_manifest(&missing), Err(ParseError::NotFound(_))));
+    assert!(matches!(
+        parse_v4_manifest(&missing),
+        Err(ParseError::NotFound(_))
+    ));
 }
 
 /// `safe_zip_extract` rejects ZipSlip (`../evil.txt`) BEFORE writing files.
@@ -116,7 +122,10 @@ fn extract_rejects_zipslip() {
     std::fs::create_dir_all(&dest).unwrap();
     let evil = golden_dir().join("zipslip.rxn");
     let res = safe_zip_extract(&evil, &dest);
-    assert!(matches!(res, Err(ArchiveError::ZipSlip(_))), "ожидался ZipSlip, получено {res:?}");
+    assert!(
+        matches!(res, Err(ArchiveError::ZipSlip(_))),
+        "ожидался ZipSlip, получено {res:?}"
+    );
     // Not a single file was written outside dest.
     assert!(!dest.parent().unwrap().join("evil.txt").exists());
     let _ = std::fs::remove_dir_all(&dest);

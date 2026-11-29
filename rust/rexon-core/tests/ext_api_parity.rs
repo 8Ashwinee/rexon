@@ -29,11 +29,7 @@ fn theme_commands_match_python() {
         let got = theme_apply_command(de, kind, name);
         let want: Option<Vec<String>> = match &case["argv"] {
             Value::Null => None,
-            Value::Array(a) => Some(
-                a.iter()
-                    .map(|v| v.as_str().unwrap().to_string())
-                    .collect(),
-            ),
+            Value::Array(a) => Some(a.iter().map(|v| v.as_str().unwrap().to_string()).collect()),
             other => panic!("argv не массив/null: {other}"),
         };
         assert_eq!(got, want, "argv расходится: de={de}, kind={:?}", kind);
@@ -58,7 +54,11 @@ fn copy_target_matches_python() {
         if want.is_none() {
             refused += 1;
         }
-        assert_eq!(copy_target(base, src), want, "цель расходится: base={base}, src={src}");
+        assert_eq!(
+            copy_target(base, src),
+            want,
+            "цель расходится: base={base}, src={src}"
+        );
     }
     assert_eq!(cases.len(), 8);
     assert_eq!(refused, 2, "кейсы мусорного src_dir обязаны быть в эталоне");

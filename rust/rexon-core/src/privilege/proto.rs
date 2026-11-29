@@ -423,11 +423,16 @@ pub fn send_frame_with_fds(
         return send_frame(fd, frame);
     }
     if fds.len() > MAX_FDS {
-        return Err(ProtoError::Fds(format!("{} descriptors exceed the limit {MAX_FDS}", fds.len())));
+        return Err(ProtoError::Fds(format!(
+            "{} descriptors exceed the limit {MAX_FDS}",
+            fds.len()
+        )));
     }
     if frame.is_empty() {
         // The peer would read an empty frame as EOF, and the fds would be lost with it.
-        return Err(ProtoError::Malformed("an empty frame with descriptors".into()));
+        return Err(ProtoError::Malformed(
+            "an empty frame with descriptors".into(),
+        ));
     }
     if frame.len() > MAX_FRAME {
         return Err(ProtoError::TooLarge(frame.len()));
@@ -536,9 +541,7 @@ pub fn recv_frame_with_fds(
                     let len = (*cmsg).cmsg_len as usize - (data as usize - cmsg as usize);
                     let count = len / std::mem::size_of::<libc::c_int>();
                     for i in 0..count {
-                        let raw = std::ptr::read_unaligned(
-                            data.cast::<libc::c_int>().add(i),
-                        );
+                        let raw = std::ptr::read_unaligned(data.cast::<libc::c_int>().add(i));
                         if raw >= 0 {
                             owned.push(OwnedFd::from_raw_fd(raw));
                         }
@@ -550,7 +553,9 @@ pub fn recv_frame_with_fds(
             }
         }
         if msg.msg_flags & libc::MSG_CTRUNC != 0 {
-            return Err(ProtoError::Fds("control data truncated (MSG_CTRUNC)".into()));
+            return Err(ProtoError::Fds(
+                "control data truncated (MSG_CTRUNC)".into(),
+            ));
         }
         if foreign {
             return Err(ProtoError::Fds("control data is not SCM_RIGHTS".into()));
@@ -1007,7 +1012,11 @@ mod tests {
     /// copies of the writing end are closed — this checks that the helper kept
     /// none of them.
     fn pipe_sees_eof(r: BorrowedFd<'_>) -> bool {
-        let mut pfd = libc::pollfd { fd: r.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+        let mut pfd = libc::pollfd {
+            fd: r.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
         // SAFETY: a single pollfd.
         let rc = unsafe { libc::poll(&mut pfd, 1, 5000) };
         if rc <= 0 {
@@ -1022,7 +1031,10 @@ mod tests {
     /// the sender's check (as a foreign peer would).
     fn raw_send_fds(sock: BorrowedFd<'_>, frame: &[u8], fds: &[libc::c_int]) {
         let mut control = vec![0u64; cmsg_space_words(fds.len())];
-        let mut iov = libc::iovec { iov_base: frame.as_ptr() as *mut _, iov_len: frame.len() };
+        let mut iov = libc::iovec {
+            iov_base: frame.as_ptr() as *mut _,
+            iov_len: frame.len(),
+        };
         // SAFETY: as in send_frame_with_fds.
         unsafe {
             let mut msg: libc::msghdr = std::mem::zeroed();
@@ -1034,8 +1046,15 @@ mod tests {
             (*cmsg).cmsg_level = libc::SOL_SOCKET;
             (*cmsg).cmsg_type = libc::SCM_RIGHTS;
             (*cmsg).cmsg_len = libc::CMSG_LEN(std::mem::size_of_val(fds) as u32) as _;
-            std::ptr::copy_nonoverlapping(fds.as_ptr().cast::<u8>(), libc::CMSG_DATA(cmsg), std::mem::size_of_val(fds));
-            assert_eq!(libc::sendmsg(sock.as_raw_fd(), &msg, libc::MSG_NOSIGNAL), frame.len() as isize);
+            std::ptr::copy_nonoverlapping(
+                fds.as_ptr().cast::<u8>(),
+                libc::CMSG_DATA(cmsg),
+                std::mem::size_of_val(fds),
+            );
+            assert_eq!(
+                libc::sendmsg(sock.as_raw_fd(), &msg, libc::MSG_NOSIGNAL),
+                frame.len() as isize
+            );
         }
     }
 
@@ -1062,7 +1081,10 @@ mod tests {
         let (got, fds) = recv_frame_with_fds(b.as_fd()).unwrap().unwrap();
         assert_eq!(decode::<Client>(&got).unwrap(), Client::Cancel { id: 7 });
         assert_eq!(fds.len(), 2);
-        assert!(fds.iter().all(|f| is_cloexec(f.as_fd())), "received fds must be CLOEXEC");
+        assert!(
+            fds.iter().all(|f| is_cloexec(f.as_fd())),
+            "received fds must be CLOEXEC"
+        );
         let mut f = std::fs::File::from(fds.into_iter().next().unwrap());
         let mut s = String::new();
         std::io::Read::read_to_string(&mut f, &mut s).unwrap();
@@ -1083,7 +1105,10 @@ mod tests {
         assert!(fds.is_empty());
         assert_eq!(decode::<Client>(&frame).unwrap(), Client::Cancel { id: 1 });
         send_frame_with_fds(a.as_fd(), &encode(&Client::Cancel { id: 2 }).unwrap(), &[]).unwrap();
-        assert_eq!(recv_msg::<Client>(b.as_fd()).unwrap(), Some(Client::Cancel { id: 2 }));
+        assert_eq!(
+            recv_msg::<Client>(b.as_fd()).unwrap(),
+            Some(Client::Cancel { id: 2 })
+        );
         drop(a);
         assert!(recv_frame_with_fds(b.as_fd()).unwrap().is_none());
     }
@@ -1094,10 +1119,19 @@ mod tests {
         let (a, _b) = seqpacket_pair().unwrap();
         let (_r, w) = pipe_cloexec();
         let many: Vec<BorrowedFd<'_>> = (0..=MAX_FDS).map(|_| w.as_fd()).collect();
-        assert!(matches!(send_frame_with_fds(a.as_fd(), b"{}", &many), Err(ProtoError::Fds(_))));
-        assert!(matches!(send_frame_with_fds(a.as_fd(), b"", &[w.as_fd()]), Err(ProtoError::Malformed(_))));
+        assert!(matches!(
+            send_frame_with_fds(a.as_fd(), b"{}", &many),
+            Err(ProtoError::Fds(_))
+        ));
+        assert!(matches!(
+            send_frame_with_fds(a.as_fd(), b"", &[w.as_fd()]),
+            Err(ProtoError::Malformed(_))
+        ));
         let big = vec![b' '; MAX_FRAME + 1];
-        assert!(matches!(send_frame_with_fds(a.as_fd(), &big, &[w.as_fd()]), Err(ProtoError::TooLarge(_))));
+        assert!(matches!(
+            send_frame_with_fds(a.as_fd(), &big, &[w.as_fd()]),
+            Err(ProtoError::TooLarge(_))
+        ));
     }
 
     /// A foreign peer sends MAX_FDS+2 descriptors: the kernel truncates the
@@ -1115,7 +1149,10 @@ mod tests {
             a
         });
         let r = recv_frame_with_fds(b.as_fd());
-        assert!(matches!(r, Err(ProtoError::Fds(ref e)) if e.contains("MSG_CTRUNC")), "{r:?}");
+        assert!(
+            matches!(r, Err(ProtoError::Fds(ref e)) if e.contains("MSG_CTRUNC")),
+            "{r:?}"
+        );
         let _a = writer.join().unwrap();
         assert!(pipe_sees_eof(pr.as_fd()), "received fds must be closed");
     }
@@ -1128,13 +1165,21 @@ mod tests {
         let sz: libc::c_int = 4 * MAX_FRAME as libc::c_int;
         // SAFETY: setsockopt with an int.
         unsafe {
-            libc::setsockopt(a.as_raw_fd(), libc::SOL_SOCKET, libc::SO_SNDBUF, (&sz as *const libc::c_int).cast(), 4);
+            libc::setsockopt(
+                a.as_raw_fd(),
+                libc::SOL_SOCKET,
+                libc::SO_SNDBUF,
+                (&sz as *const libc::c_int).cast(),
+                4,
+            );
         }
         let (pr, pw) = pipe_cloexec();
         let big = vec![b' '; MAX_FRAME + 10];
         raw_send_fds(a.as_fd(), &big, &[pw.as_raw_fd()]);
         drop(pw);
-        assert!(matches!(recv_frame_with_fds(b.as_fd()), Err(ProtoError::TooLarge(n)) if n == MAX_FRAME + 10));
+        assert!(
+            matches!(recv_frame_with_fds(b.as_fd()), Err(ProtoError::TooLarge(n)) if n == MAX_FRAME + 10)
+        );
         assert!(pipe_sees_eof(pr.as_fd()));
     }
 }

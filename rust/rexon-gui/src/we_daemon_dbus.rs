@@ -237,8 +237,7 @@ impl Default for DaemonDBusClientRust {
 
 impl cxx_qt::Initialize for qobject::DaemonDBusClient {
     fn initialize(mut self: Pin<&mut Self>) {
-        let this: *mut qobject::DaemonDBusClient =
-            unsafe { self.as_mut().get_unchecked_mut() };
+        let this: *mut qobject::DaemonDBusClient = unsafe { self.as_mut().get_unchecked_mut() };
         // The subscriptions are set up BEFORE the first poll: between the poll
         // and the subscription the daemon could appear, and we would not notice.
         unsafe { qobject::rexon_we_dbus_watch(this.cast()) };

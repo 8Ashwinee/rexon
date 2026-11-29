@@ -30,7 +30,9 @@ pub fn xdg_config_home() -> Option<String> {
 /// for it only for the `/run/user/<uid>/systemd` path.
 pub fn uid() -> u32 {
     use std::os::unix::fs::MetadataExt;
-    std::fs::metadata("/proc/self").map(|m| m.uid()).unwrap_or(0)
+    std::fs::metadata("/proc/self")
+        .map(|m| m.uid())
+        .unwrap_or(0)
 }
 
 /// Live file system checks for `we_client::find_daemon_binary`.
@@ -138,7 +140,9 @@ pub fn present_engine_layouts() -> Vec<rexon_core::we_client::EngineLayout> {
     use rexon_core::we_client::DaemonFs;
     rexon_core::we_client::engine_layouts()
         .into_iter()
-        .filter(|l| std::path::Path::new(&l.plugins_dir()).is_dir() || FsProbe.is_exec_file(&l.daemon))
+        .filter(|l| {
+            std::path::Path::new(&l.plugins_dir()).is_dir() || FsProbe.is_exec_file(&l.daemon)
+        })
         .collect()
 }
 
@@ -480,10 +484,8 @@ fn qextra_choice() -> &'static rexon_core::qml_modules::QExtraChoice {
         let args: Vec<String> = std::env::args_os()
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect();
-        let platform = qm::requested_qpa_platform(
-            &args,
-            std::env::var("QT_QPA_PLATFORM").ok().as_deref(),
-        );
+        let platform =
+            qm::requested_qpa_platform(&args, std::env::var("QT_QPA_PLATFORM").ok().as_deref());
         let rhi = qm::scene_graph_uses_rhi(
             platform.as_deref(),
             std::env::var("QT_QUICK_BACKEND").ok().as_deref(),
@@ -537,7 +539,9 @@ pub fn register_filter_model() -> bool {
             if !std::path::Path::new(&so).is_file() {
                 continue;
             }
-            let Ok(path) = CString::new(so.as_str()) else { continue };
+            let Ok(path) = CString::new(so.as_str()) else {
+                continue;
+            };
             let handle = unsafe { dlopen(path.as_ptr(), RTLD_NOW) };
             if handle.is_null() {
                 rexon_core::log_warn!("wallpaper", "модель фильтров не загрузилась: {so}");
@@ -552,7 +556,10 @@ pub fn register_filter_model() -> bool {
             register();
             return true;
         }
-        rexon_core::log_warn!("wallpaper", "сборка rexon-qt-filter не найдена — редактор фильтров обоев будет пуст");
+        rexon_core::log_warn!(
+            "wallpaper",
+            "сборка rexon-qt-filter не найдена — редактор фильтров обоев будет пуст"
+        );
         false
     })
 }
@@ -579,9 +586,12 @@ pub fn prewarm() -> bool {
         return false;
     }
     let mut engine = cxx_qt_lib::QQmlApplicationEngine::new();
-    let Some(mut eng) = engine.as_mut() else { return false };
+    let Some(mut eng) = engine.as_mut() else {
+        return false;
+    };
     for dir in engine_import_dirs().iter().rev() {
-        eng.as_mut().add_import_path(&cxx_qt_lib::QString::from(dir.as_str()));
+        eng.as_mut()
+            .add_import_path(&cxx_qt_lib::QString::from(dir.as_str()));
     }
     let file = rexon_core::qml_modules::qml_path(&vendor, rexon_core::qml_modules::PREWARM_QML);
     eng.as_mut().load(&crate::we_page::local_file_url(&file));
@@ -595,7 +605,10 @@ pub fn prewarm() -> bool {
 pub fn prepare_process() {
     let pkg = discover_pkg_dir();
     if pkg.is_empty() {
-        rexon_core::log_warn!("wallpaper", "пакет rexon/ рядом не найден — вкладка обоев откроется без своих страниц");
+        rexon_core::log_warn!(
+            "wallpaper",
+            "пакет rexon/ рядом не найден — вкладка обоев откроется без своих страниц"
+        );
     }
     // The `waywallen.ui` types and the Notify/App singletons — before
     // connecting to the daemon: it sends the start snapshot only once. At
@@ -627,17 +640,20 @@ pub unsafe fn prepare_engine(engine: *mut std::ffi::c_void) -> bool {
     // `addImportPath` puts the path AT THE START of the list — we walk from
     // the end, so that the most wanted directory ends up first.
     for dir in engine_import_dirs().iter().rev() {
-        eng.as_mut().add_import_path(&cxx_qt_lib::QString::from(dir.as_str()));
+        eng.as_mut()
+            .add_import_path(&cxx_qt_lib::QString::from(dir.as_str()));
     }
     let vendor = vendor_qml_dir();
     if !vendor.is_empty() {
-        eng.as_mut().add_import_path(&cxx_qt_lib::QString::from(vendor.as_str()));
+        eng.as_mut()
+            .add_import_path(&cxx_qt_lib::QString::from(vendor.as_str()));
         // The vendor directory contains a QML replacement of the `QExtra` module,
         // and it is first in the list. The real plugin is taken because its module
         // directory goes even earlier; if it is not chosen, the list is left
         // alone, and the replacement works.
         if let rexon_core::qml_modules::QExtraChoice::Real { dir, .. } = qextra_choice() {
-            eng.as_mut().add_import_path(&cxx_qt_lib::QString::from(dir.as_str()));
+            eng.as_mut()
+                .add_import_path(&cxx_qt_lib::QString::from(dir.as_str()));
         }
     }
     let xdg_cache = match std::env::var("XDG_CACHE_HOME") {

@@ -47,7 +47,11 @@ pub fn cache_dir(home: &str) -> String {
 /// [`cache_dir`] without reading the environment: the cache root is `xdg_cache_home`, and without
 /// it `<home>/.cache`.
 pub fn cache_dir_in(xdg_cache_home: Option<&str>, home: &str) -> String {
-    format!("{}/{}", crate::utils::cache_home(xdg_cache_home, home), crate::utils::REXON_DIR_NAME)
+    format!(
+        "{}/{}",
+        crate::utils::cache_home(xdg_cache_home, home),
+        crate::utils::REXON_DIR_NAME
+    )
 }
 
 /// Whether `$XDG_CACHE_HOME` (`xdg`) applies to the directory `home`: only when
@@ -271,7 +275,10 @@ pub fn parse_preview_urls(raw: Option<&str>) -> Vec<String> {
     let Some(arr) = parsed.as_array() else {
         return Vec::new();
     };
-    arr.iter().filter(|v| json_truthy(v)).map(python_str).collect()
+    arr.iter()
+        .filter(|v| json_truthy(v))
+        .map(python_str)
+        .collect()
 }
 
 /// Python truthiness of a JSON value (`if u`): null/false/0/""/[]/{} → false.
@@ -511,7 +518,10 @@ impl LiveCache {
         let _ = std::fs::create_dir_all(&dir);
         let _ = std::fs::create_dir_all(&previews);
         let conn = rusqlite::Connection::open(db_path(home)).ok();
-        let mut cache = LiveCache { conn, preview_dir: previews };
+        let mut cache = LiveCache {
+            conn,
+            preview_dir: previews,
+        };
         cache.init_schema();
         cache
     }
@@ -582,8 +592,10 @@ impl LiveCache {
     pub fn get_item_detail(&mut self, content_id: &str, max_age: f64) -> Option<ThemeItem> {
         let at = {
             let conn = self.conn.as_ref()?;
-            conn.query_row(SELECT_DETAIL_AT, [content_id], |r| r.get::<_, Option<f64>>(0))
-                .ok()?
+            conn.query_row(SELECT_DETAIL_AT, [content_id], |r| {
+                r.get::<_, Option<f64>>(0)
+            })
+            .ok()?
         };
         if is_detail_stale(at, now_epoch(), max_age) {
             return None;
@@ -601,10 +613,7 @@ impl LiveCache {
         if insert_item_keep_detail(conn, item, now).is_err() {
             return;
         }
-        let _ = conn.execute(
-            UPDATE_DETAIL_AT,
-            rusqlite::params![now, item.id.as_str()],
-        );
+        let _ = conn.execute(UPDATE_DETAIL_AT, rusqlite::params![now, item.id.as_str()]);
     }
 
     /// A search page from the cache — port of `get_list` (stale = miss).
@@ -616,7 +625,9 @@ impl LiveCache {
                 Ok((
                     r.get::<_, Option<String>>(0).unwrap_or_default(),
                     r.get::<_, Option<i64>>(1).unwrap_or_default().unwrap_or(0),
-                    r.get::<_, Option<f64>>(2).unwrap_or_default().unwrap_or(0.0),
+                    r.get::<_, Option<f64>>(2)
+                        .unwrap_or_default()
+                        .unwrap_or(0.0),
                 ))
             })
             .ok()?;
@@ -650,7 +661,10 @@ impl LiveCache {
         }
         let ids: Vec<String> = items.iter().map(|i| i.id.clone()).collect();
         let vals = list_insert_values(key, &join_ids(&ids), total, now);
-        if tx.execute(INSERT_LIST, rusqlite::params_from_iter(bind(&vals))).is_err() {
+        if tx
+            .execute(INSERT_LIST, rusqlite::params_from_iter(bind(&vals)))
+            .is_err()
+        {
             return;
         }
         let _ = tx.commit();
@@ -835,11 +849,23 @@ mod live_tests {
     #[test]
     fn cache_dir_follows_xdg_only_for_the_live_home() {
         assert_eq!(cache_dir_in(None, "/home/u"), "/home/u/.cache/rexon");
-        assert_eq!(cache_dir_in(Some("/stand/cache"), "/home/u"), "/stand/cache/rexon");
+        assert_eq!(
+            cache_dir_in(Some("/stand/cache"), "/home/u"),
+            "/stand/cache/rexon"
+        );
         assert_eq!(cache_dir_in(Some(""), "/home/u/"), "/home/u/.cache/rexon");
-        assert_eq!(xdg_cache_for("/home/u", "/home/u", "/stand/cache"), Some("/stand/cache"));
-        assert_eq!(xdg_cache_for("/home/u/", "/home/u", "/stand/cache"), Some("/stand/cache"));
-        assert_eq!(xdg_cache_for("/tmp/fake-home", "/home/u", "/stand/cache"), None);
+        assert_eq!(
+            xdg_cache_for("/home/u", "/home/u", "/stand/cache"),
+            Some("/stand/cache")
+        );
+        assert_eq!(
+            xdg_cache_for("/home/u/", "/home/u", "/stand/cache"),
+            Some("/stand/cache")
+        );
+        assert_eq!(
+            xdg_cache_for("/tmp/fake-home", "/home/u", "/stand/cache"),
+            None
+        );
         assert_eq!(xdg_cache_for("/home/u", "/home/u", ""), None);
         assert_eq!(xdg_cache_for("/home/u", "/home/u", "relative/cache"), None);
         assert_eq!(xdg_cache_for("/home/u", "", "/stand/cache"), None);
@@ -922,7 +948,10 @@ mod live_tests {
         let home = TempHome::new("stale");
         let mut cache = LiveCache::open(&home.0);
         cache.put_list("ключ", &[item("1", "Тема")], 1);
-        assert!(cache.get_list("ключ").is_some(), "свежая страница обязана найтись");
+        assert!(
+            cache.get_list("ключ").is_some(),
+            "свежая страница обязана найтись"
+        );
 
         // Age the record right in the database: a live check cannot wait an hour.
         let old = now_epoch() - LIST_TTL - 1.0;
@@ -977,7 +1006,9 @@ mod live_tests {
         std::fs::write(&file, b"png").expect("файл превью");
         cache.put_preview("https://example.invalid/p.png", &file);
         assert_eq!(
-            cache.get_preview("https://example.invalid/p.png").as_deref(),
+            cache
+                .get_preview("https://example.invalid/p.png")
+                .as_deref(),
             Some(file.as_str())
         );
 
@@ -1019,7 +1050,10 @@ mod live_tests {
             .expect("состарить");
         }
         let mut third = LiveCache::open(&home.0);
-        assert!(third.get_item_detail("6", ttl).is_none(), "старше суток — в сеть");
+        assert!(
+            third.get_item_detail("6", ttl).is_none(),
+            "старше суток — в сеть"
+        );
     }
 
     /// The full translation cycle: written → read by ANOTHER instance →
@@ -1043,7 +1077,11 @@ mod live_tests {
         );
         // There is no foreign key in the cache — otherwise a translation would replace neighboring text.
         assert!(second.get_translation("нет такого").is_none());
-        assert_eq!(second.purge_stale_translations(), 0, "свежему переводу чистка не грозит");
+        assert_eq!(
+            second.purge_stale_translations(),
+            0,
+            "свежему переводу чистка не грозит"
+        );
 
         // Age it by a month and a second right in the database: a live check cannot wait 30
         // days.
@@ -1056,11 +1094,22 @@ mod live_tests {
             .expect("состарить");
         }
         let mut third = LiveCache::open(&home.0);
-        assert!(third.get_translation(&key).is_none(), "перевод старше TTL — промах");
+        assert!(
+            third.get_translation(&key).is_none(),
+            "перевод старше TTL — промах"
+        );
         // The lazy purge on read already removed the row, the one-off one finds
         // nothing: both roads lead to an empty table.
-        assert_eq!(third.purge_stale_translations(), 0, "ленивая чистка уже удалила запись");
-        assert_eq!(rows_in_translations(&home.0), 0, "протухшая строка не смеет копиться");
+        assert_eq!(
+            third.purge_stale_translations(),
+            0,
+            "ленивая чистка уже удалила запись"
+        );
+        assert_eq!(
+            rows_in_translations(&home.0),
+            0,
+            "протухшая строка не смеет копиться"
+        );
 
         // A record under the same key is written again (UPSERT, not a duplicate).
         third.put_translation(&key, "Тёмное оформление");
@@ -1081,7 +1130,10 @@ mod live_tests {
         let now = 1_000_000.0;
         assert!(is_detail_stale(None, now, 10.0));
         assert!(is_detail_stale(Some(0.0), now, 10.0), "`not at` оригинала");
-        assert!(!is_detail_stale(Some(now - 10.0), now, 10.0), "ровно срок — ещё свежо");
+        assert!(
+            !is_detail_stale(Some(now - 10.0), now, 10.0),
+            "ровно срок — ещё свежо"
+        );
         assert!(is_detail_stale(Some(now - 10.5), now, 10.0));
     }
 

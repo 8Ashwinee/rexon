@@ -514,7 +514,10 @@ mod tests {
         let stub = b"#!/bin/sh\n";
         assert!(!binary_is_runnable(stub, stub.len() as u64, "x86_64"));
         // And all of the product's output on it: "installed" no longer comes out.
-        assert!(is_installed(true, true), "старая проверка заглушку пропускала");
+        assert!(
+            is_installed(true, true),
+            "старая проверка заглушку пропускала"
+        );
         assert!(!is_installed_usable(true, true, false));
     }
 

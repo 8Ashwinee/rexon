@@ -139,10 +139,7 @@ struct SoundTree {
 
 impl SoundTree {
     fn new(tag: &str, entries: &[&str]) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "rexon-snd-{}-{tag}",
-            std::process::id()
-        ));
+        let root = std::env::temp_dir().join(format!("rexon-snd-{}-{tag}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         for rel in entries {
             let full = root.join(rel);
@@ -232,9 +229,11 @@ fn wallpaper_format_matches_python() {
 /// does not depend on names.
 #[test]
 fn sound_themes_are_only_real_themes() {
-    const THEME: &str = "[Sound Theme]\nName=T\nDirectories=stereo\n[stereo]\nOutputProfile=stereo\n";
+    const THEME: &str =
+        "[Sound Theme]\nName=T\nDirectories=stereo\n[stereo]\nOutputProfile=stereo\n";
     for own in ["oxygen", "чужая-тема"] {
-        let root = std::env::temp_dir().join(format!("rexon-snd-{}-real-{own}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("rexon-snd-{}-real-{own}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let put = |rel: &str, text: &str| {
             let p = root.join(rel);
@@ -258,7 +257,11 @@ fn sound_themes_are_only_real_themes() {
             root.join("sys").to_string_lossy().into_owned(),
             root.join("user").to_string_lossy().into_owned(),
         ];
-        let mut want = vec!["Ocean".to_string(), own.to_string(), "тема с пробелом".to_string()];
+        let mut want = vec![
+            "Ocean".to_string(),
+            own.to_string(),
+            "тема с пробелом".to_string(),
+        ];
         want.sort();
         assert_eq!(qs::list_sound_themes(&dirs), want, "темы при имени {own}");
         let _ = fs::remove_dir_all(&root);
@@ -331,7 +334,10 @@ fn showcase_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn event_meta_matches_python() {
     let _lang = i18n_pin::ru();
     for case in golden()["sound_event_meta"].as_array().unwrap() {
@@ -411,7 +417,10 @@ fn pretty_desktop_id_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn pretty_backup_ts_matches_python() {
     let _lang = i18n_pin::ru();
     for case in golden()["pretty_backup_ts"].as_array().unwrap() {
@@ -425,7 +434,10 @@ fn pretty_backup_ts_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn files_word_matches_python() {
     let _lang = i18n_pin::ru();
     // The file count in the backup string is now declined by the translation
@@ -434,7 +446,11 @@ fn files_word_matches_python() {
     for case in golden()["files_word"].as_array().unwrap() {
         let n = case[0].as_i64().unwrap();
         let want = case[1].as_str().unwrap();
-        assert_eq!(plural(n, "файл", "файла", "файлов"), want, "склонение для {n}");
+        assert_eq!(
+            plural(n, "файл", "файла", "файлов"),
+            want,
+            "склонение для {n}"
+        );
         assert_eq!(
             i18n::ntr("%n file", "%n files", n as u64),
             format!("{n} {want}"),
@@ -454,18 +470,27 @@ fn font_spec_keeps_size_with_quotes() {
         qs::parse_font_spec("'Noto Sans 11'"),
         ("Noto Sans".to_string(), 11)
     );
-    assert_eq!(qs::parse_font_spec("Ubuntu 11 "), ("Ubuntu".to_string(), 11));
+    assert_eq!(
+        qs::parse_font_spec("Ubuntu 11 "),
+        ("Ubuntu".to_string(), 11)
+    );
 }
 
 /// Fix 2: month length. `strptime` knew it, a hand-written parser might not —
 /// check that «30 февраля» stays undecoded.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn pretty_backup_ts_checks_month_length() {
     let _lang = i18n_pin::ru();
     assert_eq!(qs::pretty_backup_ts("20260230_010203"), "20260230_010203");
     assert_eq!(qs::pretty_backup_ts("20260229_010203"), "20260229_010203");
-    assert_eq!(qs::pretty_backup_ts("20240229_010203"), "29.02.2024 в 01:02");
+    assert_eq!(
+        qs::pretty_backup_ts("20240229_010203"),
+        "29.02.2024 в 01:02"
+    );
 }
 
 /// Fix 3: the user's theme directory comes from `XDG_DATA_HOME`, not from a
@@ -506,10 +531,14 @@ fn sound_backend_covers_every_de() {
     // On a clean profile the key is absent, and KF6 treats it as enabled — read
     // with the same default.
     assert_eq!(
-        qs::sound_read_argv_for("kde", qs::SoundSetting::EventSounds, "/usr/bin/kreadconfig6")
-            .unwrap()
-            .last()
-            .unwrap(),
+        qs::sound_read_argv_for(
+            "kde",
+            qs::SoundSetting::EventSounds,
+            "/usr/bin/kreadconfig6"
+        )
+        .unwrap()
+        .last()
+        .unwrap(),
         "true"
     );
     assert_eq!(
@@ -553,19 +582,35 @@ fn sound_argv_needs_kde_tool() {
 fn sound_theme_plan_writes_both_and_verifies() {
     // KDE: kdeglobals + gsettings (GTK programs read libcanberra).
     let plan = qs::sound_theme_plan(
-        "kde", "zorinos2", "/usr/bin/kwriteconfig6", "/usr/bin/kreadconfig6", true);
+        "kde",
+        "zorinos2",
+        "/usr/bin/kwriteconfig6",
+        "/usr/bin/kreadconfig6",
+        true,
+    );
     assert_eq!(plan.write.len(), 2);
     assert_eq!(plan.write[0][0], "/usr/bin/kwriteconfig6");
     assert_eq!(plan.write[0].last().unwrap(), "zorinos2");
     assert_eq!(
         plan.write[1],
-        vec!["gsettings", "set", "org.gnome.desktop.sound", "theme-name", "zorinos2"]
+        vec![
+            "gsettings",
+            "set",
+            "org.gnome.desktop.sound",
+            "theme-name",
+            "zorinos2"
+        ]
     );
     assert_eq!(plan.verify.unwrap()[0], "/usr/bin/kreadconfig6");
 
     // No gsettings — no auxiliary command is offered.
     let plan = qs::sound_theme_plan(
-        "kde", "zorinos2", "/usr/bin/kwriteconfig6", "/usr/bin/kreadconfig6", false);
+        "kde",
+        "zorinos2",
+        "/usr/bin/kwriteconfig6",
+        "/usr/bin/kreadconfig6",
+        false,
+    );
     assert_eq!(plan.write.len(), 1);
 
     // GNOME: the main mechanism is the common branch itself — there must be no duplicate.
@@ -583,21 +628,50 @@ fn sound_theme_plan_writes_both_and_verifies() {
     // A non-KDE environment with kwriteconfig6: the theme reaches KDE/Qt programs
     // too (kdeglobals [Sounds] Theme, notifying the running ones).
     let plan = qs::sound_theme_plan(
-        "cinnamon-mint", "ocean", "/usr/bin/kwriteconfig6", "/usr/bin/kreadconfig6", true);
+        "cinnamon-mint",
+        "ocean",
+        "/usr/bin/kwriteconfig6",
+        "/usr/bin/kreadconfig6",
+        true,
+    );
     assert_eq!(
         plan.write,
         vec![
-            svec(&["gsettings", "set", "org.cinnamon.desktop.sound", "theme-name", "ocean"]),
-            svec(&["gsettings", "set", "org.gnome.desktop.sound", "theme-name", "ocean"]),
             svec(&[
-                "/usr/bin/kwriteconfig6", "--file", "kdeglobals", "--group", "Sounds",
-                "--key", "Theme", "--notify", "ocean",
+                "gsettings",
+                "set",
+                "org.cinnamon.desktop.sound",
+                "theme-name",
+                "ocean"
+            ]),
+            svec(&[
+                "gsettings",
+                "set",
+                "org.gnome.desktop.sound",
+                "theme-name",
+                "ocean"
+            ]),
+            svec(&[
+                "/usr/bin/kwriteconfig6",
+                "--file",
+                "kdeglobals",
+                "--group",
+                "Sounds",
+                "--key",
+                "Theme",
+                "--notify",
+                "ocean",
             ]),
         ]
     );
     assert_eq!(
         plan.verify.unwrap(),
-        svec(&["gsettings", "get", "org.cinnamon.desktop.sound", "theme-name"])
+        svec(&[
+            "gsettings",
+            "get",
+            "org.cinnamon.desktop.sound",
+            "theme-name"
+        ])
     );
 }
 
@@ -612,26 +686,62 @@ fn event_sounds_plan_per_desktop() {
     let kw = "/usr/bin/kwriteconfig6";
     let kr = "/usr/bin/kreadconfig6";
     let kde_enable = |v: &str| {
-        svec(&[kw, "--file", "kdeglobals", "--group", "Sounds", "--key", "Enable", "--notify", v])
+        svec(&[
+            kw,
+            "--file",
+            "kdeglobals",
+            "--group",
+            "Sounds",
+            "--key",
+            "Enable",
+            "--notify",
+            v,
+        ])
     };
     let drop_stale = svec(&[
-        kw, "--file", "kdeglobals", "--group", "Sounds", "--key", "EnableNotificationSounds",
+        kw,
+        "--file",
+        "kdeglobals",
+        "--group",
+        "Sounds",
+        "--key",
+        "EnableNotificationSounds",
         "--delete",
     ]);
-    let gnome = |v: &str| svec(&["gsettings", "set", "org.gnome.desktop.sound", "event-sounds", v]);
+    let gnome = |v: &str| {
+        svec(&[
+            "gsettings",
+            "set",
+            "org.gnome.desktop.sound",
+            "event-sounds",
+            v,
+        ])
+    };
 
     let plan = qs::sound_plan("kde", qs::SoundSetting::EventSounds, "false", kw, kr, true);
-    assert_eq!(plan.write, vec![kde_enable("false"), gnome("false"), drop_stale.clone()]);
+    assert_eq!(
+        plan.write,
+        vec![kde_enable("false"), gnome("false"), drop_stale.clone()]
+    );
     assert_eq!(plan.verify.unwrap()[0], kr);
 
     let plan = qs::sound_plan("gnome", qs::SoundSetting::EventSounds, "true", kw, kr, true);
-    assert_eq!(plan.write, vec![gnome("true"), kde_enable("true"), drop_stale.clone()]);
+    assert_eq!(
+        plan.write,
+        vec![gnome("true"), kde_enable("true"), drop_stale.clone()]
+    );
 
     let plan = qs::sound_plan("mate", qs::SoundSetting::EventSounds, "false", "", "", true);
     assert_eq!(
         plan.write,
         vec![
-            svec(&["gsettings", "set", "org.mate.sound", "event-sounds", "false"]),
+            svec(&[
+                "gsettings",
+                "set",
+                "org.mate.sound",
+                "event-sounds",
+                "false"
+            ]),
             gnome("false"),
         ]
     );
@@ -640,7 +750,15 @@ fn event_sounds_plan_per_desktop() {
     assert_eq!(
         plan.write,
         vec![svec(&[
-            "xfconf-query", "-c", "xsettings", "-p", "/Net/EnableEventSounds", "-n", "-t", "bool", "-s",
+            "xfconf-query",
+            "-c",
+            "xsettings",
+            "-p",
+            "/Net/EnableEventSounds",
+            "-n",
+            "-t",
+            "bool",
+            "-s",
             "true",
         ])]
     );
@@ -658,14 +776,36 @@ fn xfce_font_write_creates_missing_property() {
     ] {
         assert_eq!(
             qs::font_write_argv("xfce", target, "Noto Sans", 12, "").unwrap(),
-            svec(&["xfconf-query", "-c", channel, "-p", prop, "-n", "-t", "string", "-s", "Noto Sans 12"]),
+            svec(&[
+                "xfconf-query",
+                "-c",
+                channel,
+                "-p",
+                prop,
+                "-n",
+                "-t",
+                "string",
+                "-s",
+                "Noto Sans 12"
+            ]),
             "{target}"
         );
     }
     let plan = qs::sound_plan("xfce", qs::SoundSetting::Theme, "ocean", "", "", false);
     assert_eq!(
         plan.write[0],
-        svec(&["xfconf-query", "-c", "xsettings", "-p", "/Net/SoundThemeName", "-n", "-t", "string", "-s", "ocean"])
+        svec(&[
+            "xfconf-query",
+            "-c",
+            "xsettings",
+            "-p",
+            "/Net/SoundThemeName",
+            "-n",
+            "-t",
+            "string",
+            "-s",
+            "ocean"
+        ])
     );
 }
 
@@ -675,7 +815,10 @@ fn xfce_font_write_creates_missing_property() {
 /// `freedesktop`, and on a clean profile the «Звуковая тема» row showed the name
 /// of a theme the person never chose; the placeholder row was unreachable.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn unset_sound_theme_reaches_the_label() {
     let _lang = i18n_pin::ru();
     // Nothing to show — said so with an empty string: the page sets the
@@ -736,7 +879,10 @@ fn parse_sound_values() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn compliance_summary_words() {
     let _lang = i18n_pin::ru();
     let case = |pairs: &[(&str, &str)]| {
@@ -763,7 +909,10 @@ fn compliance_summary_words() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn backup_row_label_reads_like_a_sentence() {
     let _lang = i18n_pin::ru();
     assert_eq!(
@@ -782,13 +931,22 @@ fn backup_row_label_reads_like_a_sentence() {
     assert_eq!(qs::backup_reason_label("своё"), "своё");
     // Every reason Rexon writes has words: "before_switch" used to reach the
     // person as the raw machine string.
-    assert_eq!(qs::backup_reason_label("before_switch"), "авто, перед сменой стола");
-    assert_eq!(qs::backup_reason_label("before_layout"), "авто, перед сменой раскладки");
+    assert_eq!(
+        qs::backup_reason_label("before_switch"),
+        "авто, перед сменой стола"
+    );
+    assert_eq!(
+        qs::backup_reason_label("before_layout"),
+        "авто, перед сменой раскладки"
+    );
     assert_eq!(qs::backup_reason_label("migrated"), "прежней версией Rexon");
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn de_display_never_shows_unknown() {
     let _lang = i18n_pin::ru();
     // The desktop name as on the «Рабочие столы» tab, not an abbreviation.
@@ -802,7 +960,10 @@ fn de_display_never_shows_unknown() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn youtube_lists_are_paired() {
     let _lang = i18n_pin::ru();
     let by_label: BTreeMap<String, &str> = qs::yt_qualities().into_iter().collect();
@@ -863,7 +1024,11 @@ fn font_plan_table_per_desktop() {
             prop: prop.to_string(),
         })
     };
-    let cosmic = |key: &str| FontStore::File(FontFile::CosmicTk { key: key.to_string() });
+    let cosmic = |key: &str| {
+        FontStore::File(FontFile::CosmicTk {
+            key: key.to_string(),
+        })
+    };
     let lxqt = |key: &str| {
         FontStore::File(FontFile::QtIni {
             path: "lxqt/lxqt.conf".to_string(),
@@ -890,8 +1055,18 @@ fn font_plan_table_per_desktop() {
         ("kde", "system", kc("General", "font"), vec![g_sys()]),
         ("kde", "mono", kc("General", "fixed"), vec![g_mono()]),
         ("kde", "title", kc("WM", "activeFont"), vec![]),
-        ("xfce", "system", xf("xsettings", "/Gtk/FontName"), vec![g_sys(), qt6ct("general")]),
-        ("xfce", "mono", xf("xsettings", "/Gtk/MonospaceFontName"), vec![g_mono(), qt6ct("fixed")]),
+        (
+            "xfce",
+            "system",
+            xf("xsettings", "/Gtk/FontName"),
+            vec![g_sys(), qt6ct("general")],
+        ),
+        (
+            "xfce",
+            "mono",
+            xf("xsettings", "/Gtk/MonospaceFontName"),
+            vec![g_mono(), qt6ct("fixed")],
+        ),
         ("xfce", "title", xf("xfwm4", "/general/title_font"), vec![]),
         ("gnome", "system", g_sys(), vec![qt6ct("general")]),
         ("gnome", "mono", g_mono(), vec![qt6ct("fixed")]),
@@ -912,16 +1087,36 @@ fn font_plan_table_per_desktop() {
             gs("org.cinnamon.desktop.wm.preferences", "titlebar-font"),
             vec![],
         ),
-        ("mate", "system", gs("org.mate.interface", "font-name"), vec![g_sys(), qt6ct("general")]),
+        (
+            "mate",
+            "system",
+            gs("org.mate.interface", "font-name"),
+            vec![g_sys(), qt6ct("general")],
+        ),
         (
             "mate",
             "mono",
             gs("org.mate.interface", "monospace-font-name"),
             vec![g_mono(), qt6ct("fixed")],
         ),
-        ("mate", "title", gs("org.mate.Marco.general", "titlebar-font"), vec![]),
-        ("cosmic", "system", cosmic("interface_font"), vec![qt6ct("general")]),
-        ("cosmic", "mono", cosmic("monospace_font"), vec![qt6ct("fixed")]),
+        (
+            "mate",
+            "title",
+            gs("org.mate.Marco.general", "titlebar-font"),
+            vec![],
+        ),
+        (
+            "cosmic",
+            "system",
+            cosmic("interface_font"),
+            vec![qt6ct("general")],
+        ),
+        (
+            "cosmic",
+            "mono",
+            cosmic("monospace_font"),
+            vec![qt6ct("fixed")],
+        ),
         ("lxqt", "system", lxqt("font"), vec![g_sys()]),
         ("lxqt", "mono", lxqt("fixedFont"), vec![g_mono()]),
         ("sway", "system", g_sys(), vec![qt6ct("general")]),
@@ -933,7 +1128,11 @@ fn font_plan_table_per_desktop() {
         let plan = qs::font_plan(de, target);
         assert_eq!(plan.primary, primary, "{de}/{target}: родное хранилище");
         assert_eq!(plan.also, also, "{de}/{target}: спутники");
-        assert_eq!(plan.gtk_ini, target == "system", "{de}/{target}: settings.ini");
+        assert_eq!(
+            plan.gtk_ini,
+            target == "system",
+            "{de}/{target}: settings.ini"
+        );
         // The native command store matches what font_backend returns
         // (the Python bridge still uses it).
         if let FontStore::Cmd(backend) = &plan.primary {
@@ -964,7 +1163,15 @@ fn font_plan_table_per_desktop() {
     for de in ["kde", "xfce"] {
         assert!(qs::font_plan(de, "title").extra.is_empty(), "{de}");
     }
-    for de in ["gnome", "cinnamon-mint", "mate", "cosmic", "lxqt", "kde", "xfce"] {
+    for de in [
+        "gnome",
+        "cinnamon-mint",
+        "mate",
+        "cosmic",
+        "lxqt",
+        "kde",
+        "xfce",
+    ] {
         for target in ["system", "mono"] {
             assert!(qs::font_plan(de, target).extra.is_empty(), "{de}/{target}");
         }
@@ -992,11 +1199,18 @@ fn font_title_offered_only_where_a_wm_reads_it() {
         );
     }
     for de in ["cosmic", "sway", "hyprland", "niri", "deepin", ""] {
-        assert_eq!(qs::font_targets_for(de), vec!["system", "mono", "small", "toolbar", "menu", "document"], "{de}");
+        assert_eq!(
+            qs::font_targets_for(de),
+            vec!["system", "mono", "small", "toolbar", "menu", "document"],
+            "{de}"
+        );
     }
     // LXQt: title only with a recognized window manager, icon labels
     // — from pcmanfm-qt.
-    assert_eq!(qs::font_targets_for("lxqt"), vec!["system", "mono", "small", "toolbar", "menu", "document", "desktop"]);
+    assert_eq!(
+        qs::font_targets_for("lxqt"),
+        vec!["system", "mono", "small", "toolbar", "menu", "document", "desktop"]
+    );
 }
 
 /// «Маленький», «панели инструментов», «меню»: in KDE the native kdeglobals
@@ -1008,9 +1222,23 @@ fn font_title_offered_only_where_a_wm_reads_it() {
 #[test]
 fn extra_fonts_reach_every_desktop() {
     use qs::{FontFile, FontStore, SoundBackend};
-    let css = |v: &str, t: &str| FontStore::File(FontFile::GtkCss { version: v.to_string(), target: t.to_string() });
-    let qss = |tool: &str, t: &str| FontStore::File(FontFile::QtCtQss { tool: tool.to_string(), target: t.to_string() });
-    for (target, key) in [("small", "smallestReadableFont"), ("toolbar", "toolBarFont"), ("menu", "menuFont")] {
+    let css = |v: &str, t: &str| {
+        FontStore::File(FontFile::GtkCss {
+            version: v.to_string(),
+            target: t.to_string(),
+        })
+    };
+    let qss = |tool: &str, t: &str| {
+        FontStore::File(FontFile::QtCtQss {
+            tool: tool.to_string(),
+            target: t.to_string(),
+        })
+    };
+    for (target, key) in [
+        ("small", "smallestReadableFont"),
+        ("toolbar", "toolBarFont"),
+        ("menu", "menuFont"),
+    ] {
         let kde = FontStore::Cmd(SoundBackend::KConfig {
             file: "kdeglobals".to_string(),
             group: "General".to_string(),
@@ -1018,22 +1246,48 @@ fn extra_fonts_reach_every_desktop() {
         });
         let plan = qs::font_plan("kde", target);
         assert_eq!(plan.primary, kde, "{target}");
-        assert_eq!(plan.also, vec![css("3.0", target), css("4.0", target)], "kde/{target}");
+        assert_eq!(
+            plan.also,
+            vec![css("3.0", target), css("4.0", target)],
+            "kde/{target}"
+        );
         assert!(plan.extra.is_empty() && !plan.gtk_ini, "{target}");
-        for de in ["gnome", "xfce", "cinnamon-mint", "mate", "budgie", "pantheon", "cosmic", "deepin", "hyprland", "sway", "niri", ""] {
+        for de in [
+            "gnome",
+            "xfce",
+            "cinnamon-mint",
+            "mate",
+            "budgie",
+            "pantheon",
+            "cosmic",
+            "deepin",
+            "hyprland",
+            "sway",
+            "niri",
+            "",
+        ] {
             assert!(qs::font_target_available(de, target), "{de}/{target}");
             let plan = qs::font_plan(de, target);
             assert_eq!(plan.primary, css("3.0", target), "{de}/{target}");
             assert_eq!(
                 plan.also,
-                vec![css("4.0", target), qss("qt6ct", target), qss("qt5ct", target), kde.clone()],
+                vec![
+                    css("4.0", target),
+                    qss("qt6ct", target),
+                    qss("qt5ct", target),
+                    kde.clone()
+                ],
                 "{de}/{target}"
             );
             assert!(plan.extra.is_empty() && !plan.gtk_ini, "{de}/{target}");
         }
         let plan = qs::font_plan("lxqt", target);
         assert_eq!(plan.primary, css("3.0", target), "lxqt/{target}");
-        assert_eq!(plan.also, vec![css("4.0", target), kde.clone()], "lxqt/{target}");
+        assert_eq!(
+            plan.also,
+            vec![css("4.0", target), kde.clone()],
+            "lxqt/{target}"
+        );
     }
     assert_eq!(
         qs::font_targets_shown("gnome"),
@@ -1050,8 +1304,12 @@ fn extra_fonts_reach_every_desktop() {
     );
     // The title is still not shown where there is nowhere to write;
     // desktop icon labels are visible but disabled.
-    assert!(qs::font_targets_shown("sway").iter().all(|(t, ok)| *t != "title" && (*ok || *t == "desktop")));
-    assert!(qs::font_targets_shown("kde").iter().all(|(t, ok)| *ok != (*t == "desktop")));
+    assert!(qs::font_targets_shown("sway")
+        .iter()
+        .all(|(t, ok)| *t != "title" && (*ok || *t == "desktop")));
+    assert!(qs::font_targets_shown("kde")
+        .iter()
+        .all(|(t, ok)| *ok != (*t == "desktop")));
     assert!(qs::font_targets_shown("mate").iter().all(|(_, ok)| *ok));
 }
 
@@ -1060,11 +1318,22 @@ fn extra_fonts_reach_every_desktop() {
 fn extra_fonts_scope_is_honest() {
     let _lang = i18n_pin::en();
     let gnome = qs::extra_fonts_scope_note("gnome");
-    assert!(gnome.contains("gtk.css") && gnome.contains("qt6ct") && gnome.contains("GNOME Shell"), "{gnome}");
+    assert!(
+        gnome.contains("gtk.css") && gnome.contains("qt6ct") && gnome.contains("GNOME Shell"),
+        "{gnome}"
+    );
     let cosmic = qs::extra_fonts_scope_note("cosmic");
-    assert!(cosmic.contains("In COSMIC apps only the interface and monospace fonts change, without the size"), "{cosmic}");
+    assert!(
+        cosmic.contains(
+            "In COSMIC apps only the interface and monospace fonts change, without the size"
+        ),
+        "{cosmic}"
+    );
     let lxqt = qs::extra_fonts_scope_note("lxqt");
-    assert!(lxqt.contains("LXQt's Qt apps don't take them") && !lxqt.contains("qt6ct"), "{lxqt}");
+    assert!(
+        lxqt.contains("LXQt's Qt apps don't take them") && !lxqt.contains("qt6ct"),
+        "{lxqt}"
+    );
     let kde = qs::extra_fonts_scope_note("kde");
     assert!(kde.contains("GTK apps") && !kde.contains("qt6ct"), "{kde}");
     for de in ["gnome", "cosmic", "lxqt", "kde", "xfce", ""] {
@@ -1081,43 +1350,93 @@ fn extra_fonts_gtk_css_block() {
     struct Fake(Vec<(String, String)>, Option<String>);
     impl FontFileIo for Fake {
         fn read(&self, rel: &str) -> Option<String> {
-            self.0.iter().find(|(p, _)| p == rel).map(|(_, t)| t.clone())
+            self.0
+                .iter()
+                .find(|(p, _)| p == rel)
+                .map(|(_, t)| t.clone())
         }
         fn link_target(&self, _rel: &str) -> Option<String> {
             self.1.clone()
         }
     }
-    let menu = FontFile::GtkCss { version: "3.0".to_string(), target: "menu".to_string() };
-    let small = FontFile::GtkCss { version: "3.0".to_string(), target: "small".to_string() };
+    let menu = FontFile::GtkCss {
+        version: "3.0".to_string(),
+        target: "menu".to_string(),
+    };
+    let small = FontFile::GtkCss {
+        version: "3.0".to_string(),
+        target: "small".to_string(),
+    };
     let before = "@import 'colors.css';\n\nbutton { color: red; }\n";
     let text = menu.new_text(Some(before), "Noto Sans", 11);
-    assert!(text.starts_with("@import 'colors.css';\n\nbutton { color: red; }\n\n/* >>> Rexon: fonts"), "{text}");
+    assert!(
+        text.starts_with("@import 'colors.css';\n\nbutton { color: red; }\n\n/* >>> Rexon: fonts"),
+        "{text}"
+    );
     assert!(text.contains("menubar, menubar > menuitem, menu, menuitem, popover.menu, popover.menu modelbutton {\n  font-family: \"Noto Sans\";\n  font-size: 11pt;\n}"), "{text}");
     let text = small.new_text(Some(&text), "Cantarell", 8);
     let text = menu.new_text(Some(&text), "Fira Sans", 12);
     assert_eq!(text.matches("/* >>> Rexon: fonts").count(), 1, "{text}");
-    assert_eq!(qs::parse_font_spec(&menu.read_spec(&text)), ("Fira Sans".to_string(), 12));
-    assert_eq!(qs::parse_font_spec(&small.read_spec(&text)), ("Cantarell".to_string(), 8));
-    assert!(text.contains("statusbar, .caption, .caption-heading {"), "{text}");
-    assert!(text.trim_end().ends_with("/* <<< Rexon: fonts */"), "{text}");
+    assert_eq!(
+        qs::parse_font_spec(&menu.read_spec(&text)),
+        ("Fira Sans".to_string(), 12)
+    );
+    assert_eq!(
+        qs::parse_font_spec(&small.read_spec(&text)),
+        ("Cantarell".to_string(), 8)
+    );
+    assert!(
+        text.contains("statusbar, .caption, .caption-heading {"),
+        "{text}"
+    );
+    assert!(
+        text.trim_end().ends_with("/* <<< Rexon: fonts */"),
+        "{text}"
+    );
     assert!(text.contains("button { color: red; }"));
     // Quotes in the name are escaped.
     let odd = menu.new_text(None, "Odd \"Name\"", 10);
     assert!(odd.contains("font-family: \"Odd \\\"Name\\\"\";"), "{odd}");
     // GTK 4 — its own nodes.
-    let gtk4 = FontFile::GtkCss { version: "4.0".to_string(), target: "toolbar".to_string() };
-    assert!(gtk4.new_text(None, "Inter", 10).contains(".toolbar, .toolbar button {"));
+    let gtk4 = FontFile::GtkCss {
+        version: "4.0".to_string(),
+        target: "toolbar".to_string(),
+    };
+    assert!(gtk4
+        .new_text(None, "Inter", 10)
+        .contains(".toolbar, .toolbar button {"));
     // A broken block: not touched.
     let broken = "a {}\n/* >>> Rexon: fonts (managed by Rexon, edits are overwritten) */\nb {}\n";
     assert_eq!(menu.try_new_text(Some(broken), "X", 10), None);
-    assert_eq!(menu.file_writes("/c", &Fake(vec![("gtk-3.0/gtk.css".into(), broken.into())], None), "X", 10), None);
+    assert_eq!(
+        menu.file_writes(
+            "/c",
+            &Fake(vec![("gtk-3.0/gtk.css".into(), broken.into())], None),
+            "X",
+            10
+        ),
+        None
+    );
     // A link to a theme: a regular file with the theme's @import and our block.
     let w = menu
-        .file_writes("/c", &Fake(vec![], Some("/home/u/.themes/My Theme/gtk-3.0/gtk.css".into())), "X", 10)
+        .file_writes(
+            "/c",
+            &Fake(
+                vec![],
+                Some("/home/u/.themes/My Theme/gtk-3.0/gtk.css".into()),
+            ),
+            "X",
+            10,
+        )
         .unwrap();
     assert_eq!(w.len(), 1);
     assert!(w[0].replace_link);
-    assert!(w[0].text.starts_with("@import url(\"file:///home/u/.themes/My%20Theme/gtk-3.0/gtk.css\");\n"), "{}", w[0].text);
+    assert!(
+        w[0].text
+            .starts_with("@import url(\"file:///home/u/.themes/My%20Theme/gtk-3.0/gtk.css\");\n"),
+        "{}",
+        w[0].text
+    );
 }
 
 /// Style of the menu, toolbar and small fonts in our block: the "write → read"
@@ -1129,64 +1448,150 @@ fn extra_fonts_gtk_css_block() {
 #[test]
 fn extra_fonts_keep_face() {
     use qs::{FontFace, FontFile, FontStore, SoundBackend};
-    let norm = |(f, s, face): (String, i32, FontFace)| (f, s, if face.weight == 0 { 400 } else { face.weight }, face.italic);
-    let bold_italic = FontFace { weight: 700, italic: true };
+    let norm = |(f, s, face): (String, i32, FontFace)| {
+        (
+            f,
+            s,
+            if face.weight == 0 { 400 } else { face.weight },
+            face.italic,
+        )
+    };
+    let bold_italic = FontFace {
+        weight: 700,
+        italic: true,
+    };
     for file in [
-        FontFile::GtkCss { version: "3.0".to_string(), target: "menu".to_string() },
-        FontFile::GtkCss { version: "4.0".to_string(), target: "toolbar".to_string() },
-        FontFile::QtCtQss { tool: "qt6ct".to_string(), target: "small".to_string() },
+        FontFile::GtkCss {
+            version: "3.0".to_string(),
+            target: "menu".to_string(),
+        },
+        FontFile::GtkCss {
+            version: "4.0".to_string(),
+            target: "toolbar".to_string(),
+        },
+        FontFile::QtCtQss {
+            tool: "qt6ct".to_string(),
+            target: "small".to_string(),
+        },
     ] {
         let mut text: Option<String> = None;
         for face in [
             bold_italic,
-            FontFace { weight: 600, italic: false },
-            FontFace { weight: 400, italic: true },
-            FontFace { weight: 400, italic: false },
+            FontFace {
+                weight: 600,
+                italic: false,
+            },
+            FontFace {
+                weight: 400,
+                italic: true,
+            },
+            FontFace {
+                weight: 400,
+                italic: false,
+            },
         ] {
-            let written = file.try_new_text_face(text.as_deref(), "Noto Sans", 9, face).unwrap();
+            let written = file
+                .try_new_text_face(text.as_deref(), "Noto Sans", 9, face)
+                .unwrap();
             assert_eq!(
                 norm(qs::parse_font_spec_face(&file.read_spec(&written))),
                 ("Noto Sans".to_string(), 9, face.weight, face.italic),
                 "{file:?} {face:?}: {written}"
             );
-            assert_eq!(written.contains("font-weight:"), face.weight != 400, "{written}");
-            assert_eq!(written.contains("font-style: italic;"), face.italic, "{written}");
+            assert_eq!(
+                written.contains("font-weight:"),
+                face.weight != 400,
+                "{written}"
+            );
+            assert_eq!(
+                written.contains("font-style: italic;"),
+                face.italic,
+                "{written}"
+            );
             text = Some(written);
         }
-        let bold = file.try_new_text_face(text.as_deref(), "Noto Sans", 9, bold_italic).unwrap();
+        let bold = file
+            .try_new_text_face(text.as_deref(), "Noto Sans", 9, bold_italic)
+            .unwrap();
         assert_eq!(file.read_spec(&bold), "Noto Sans Bold Italic 9");
-        assert!(bold.contains("/* rexon:font ") && bold.contains(" 9 face=700,1 Noto Sans */"), "{bold}");
-        assert!(bold.contains("  font-size: 9pt;\n  font-weight: 700;\n  font-style: italic;\n}"), "{bold}");
+        assert!(
+            bold.contains("/* rexon:font ") && bold.contains(" 9 face=700,1 Noto Sans */"),
+            "{bold}"
+        );
+        assert!(
+            bold.contains("  font-size: 9pt;\n  font-weight: 700;\n  font-style: italic;\n}"),
+            "{bold}"
+        );
         // No style selected (an old call without the dialog) — the previous one stays.
         let kept = file.try_new_text(Some(&bold), "Inter", 10).unwrap();
         assert_eq!(file.read_spec(&kept), "Inter Bold Italic 10");
         // «Изменить все шрифты»: the style is read from the block and written
         // with the new family — both into the block and into kdeglobals.
         let (_, _, face) = qs::parse_font_spec_face(&file.read_spec(&bold));
-        let changed = file.try_new_text_face(Some(&bold), "Fira Sans", 11, face).unwrap();
+        let changed = file
+            .try_new_text_face(Some(&bold), "Fira Sans", 11, face)
+            .unwrap();
         assert_eq!(file.read_spec(&changed), "Fira Sans Bold Italic 11");
         let kde = FontStore::Cmd(SoundBackend::KConfig {
             file: "kdeglobals".to_string(),
             group: "General".to_string(),
             key: "menuFont".to_string(),
         });
-        let argv = qs::font_store_write_argv_face(&kde, "Fira Sans", 11, face, "kwriteconfig6").unwrap();
-        assert_eq!(argv.last().map(String::as_str), Some("Fira Sans,11,-1,5,700,1,0,0,0,0,0,0,0,0,0,1"));
+        let argv =
+            qs::font_store_write_argv_face(&kde, "Fira Sans", 11, face, "kwriteconfig6").unwrap();
+        assert_eq!(
+            argv.last().map(String::as_str),
+            Some("Fira Sans,11,-1,5,700,1,0,0,0,0,0,0,0,0,0,1")
+        );
     }
     // QSS: properties that Qt style sheets understand.
-    let qss = FontFile::QtCtQss { tool: "qt6ct".to_string(), target: "toolbar".to_string() };
-    let t = qss.try_new_text_face(None, "Inter", 10, FontFace { weight: 600, italic: true }).unwrap();
+    let qss = FontFile::QtCtQss {
+        tool: "qt6ct".to_string(),
+        target: "toolbar".to_string(),
+    };
+    let t = qss
+        .try_new_text_face(
+            None,
+            "Inter",
+            10,
+            FontFace {
+                weight: 600,
+                italic: true,
+            },
+        )
+        .unwrap();
     assert!(t.contains("QToolButton {\n  font-family: \"Inter\";\n  font-size: 10pt;\n  font-weight: 600;\n  font-style: italic;\n}"), "{t}");
     // A marker of an earlier version — without a style; the new one next to it — with one.
     let old = "/* >>> Rexon: fonts (managed by Rexon, edits are overwritten) */\n/* rexon:font menu 9 Noto Sans */\nmenu {}\n/* rexon:font small 8 face=300,0 Cantarell Light */\n/* <<< Rexon: fonts */\n";
     let fonts = qs::extra_fonts_parse(old);
     assert_eq!(fonts.len(), 2);
-    assert_eq!((fonts[0].family.as_str(), fonts[0].size, fonts[0].face), ("Noto Sans", 9, FontFace::default()));
-    assert_eq!((fonts[1].family.as_str(), fonts[1].face), ("Cantarell Light", FontFace { weight: 300, italic: false }));
-    let menu = FontFile::GtkCss { version: "3.0".to_string(), target: "menu".to_string() };
+    assert_eq!(
+        (fonts[0].family.as_str(), fonts[0].size, fonts[0].face),
+        ("Noto Sans", 9, FontFace::default())
+    );
+    assert_eq!(
+        (fonts[1].family.as_str(), fonts[1].face),
+        (
+            "Cantarell Light",
+            FontFace {
+                weight: 300,
+                italic: false
+            }
+        )
+    );
+    let menu = FontFile::GtkCss {
+        version: "3.0".to_string(),
+        target: "menu".to_string(),
+    };
     assert_eq!(menu.read_spec(old), "Noto Sans 9");
     // A corrupted style field is part of the family, as with old markers.
-    assert_eq!(qs::extra_fonts_parse("/* >>> Rexon: fonts */\n/* rexon:font menu 9 face=x Odd */\n/* <<< Rexon: fonts */")[0].family, "face=x Odd");
+    assert_eq!(
+        qs::extra_fonts_parse(
+            "/* >>> Rexon: fonts */\n/* rexon:font menu 9 face=x Odd */\n/* <<< Rexon: fonts */"
+        )[0]
+        .family,
+        "face=x Odd"
+    );
 }
 
 /// qt6ct: the style sheet is written only if qt6ct is set up (`qt6ct.conf`
@@ -1197,35 +1602,86 @@ fn extra_fonts_qtct_stylesheet() {
     struct Fake(Vec<(String, String)>);
     impl FontFileIo for Fake {
         fn read(&self, rel: &str) -> Option<String> {
-            self.0.iter().find(|(p, _)| p == rel).map(|(_, t)| t.clone())
+            self.0
+                .iter()
+                .find(|(p, _)| p == rel)
+                .map(|(_, t)| t.clone())
         }
         fn link_target(&self, _rel: &str) -> Option<String> {
             None
         }
     }
-    let menu = FontFile::QtCtQss { tool: "qt6ct".to_string(), target: "menu".to_string() };
+    let menu = FontFile::QtCtQss {
+        tool: "qt6ct".to_string(),
+        target: "menu".to_string(),
+    };
     assert_eq!(menu.rel_path(), "qt6ct/qss/rexon-fonts.qss");
-    assert_eq!(menu.file_writes("/c", &Fake(vec![]), "Noto Sans", 10), None, "qt6ct не настроен");
+    assert_eq!(
+        menu.file_writes("/c", &Fake(vec![]), "Noto Sans", 10),
+        None,
+        "qt6ct не настроен"
+    );
     let conf = "[Appearance]\nstyle=Fusion\n\n[Interface]\nstylesheets=/usr/share/qt6ct/qss/fusion-fixes.qss\n";
-    let w = menu.file_writes("/c", &Fake(vec![("qt6ct/qt6ct.conf".into(), conf.into())]), "Noto Sans", 10).unwrap();
+    let w = menu
+        .file_writes(
+            "/c",
+            &Fake(vec![("qt6ct/qt6ct.conf".into(), conf.into())]),
+            "Noto Sans",
+            10,
+        )
+        .unwrap();
     assert_eq!(w.len(), 2);
-    assert!(w[0].text.contains("QMenuBar, QMenu {\n  font-family: \"Noto Sans\";\n  font-size: 10pt;\n}"), "{}", w[0].text);
-    assert!(!w[0].text.contains("//"), "qt6ct вырезает «//…» до конца строки");
+    assert!(
+        w[0].text
+            .contains("QMenuBar, QMenu {\n  font-family: \"Noto Sans\";\n  font-size: 10pt;\n}"),
+        "{}",
+        w[0].text
+    );
+    assert!(
+        !w[0].text.contains("//"),
+        "qt6ct вырезает «//…» до конца строки"
+    );
     assert_eq!(
         qs::qtct_conf_stylesheets(&w[1].text),
-        vec!["/usr/share/qt6ct/qss/fusion-fixes.qss".to_string(), "/c/qt6ct/qss/rexon-fonts.qss".to_string()]
+        vec![
+            "/usr/share/qt6ct/qss/fusion-fixes.qss".to_string(),
+            "/c/qt6ct/qss/rexon-fonts.qss".to_string()
+        ]
     );
     assert!(w[1].text.contains("style=Fusion"));
     // Already listed — conf is not rewritten; the second font coexists with the first.
-    let fs = Fake(vec![("qt6ct/qt6ct.conf".into(), w[1].text.clone()), ("qt6ct/qss/rexon-fonts.qss".into(), w[0].text.clone())]);
-    let tool = FontFile::QtCtQss { tool: "qt6ct".to_string(), target: "toolbar".to_string() };
+    let fs = Fake(vec![
+        ("qt6ct/qt6ct.conf".into(), w[1].text.clone()),
+        ("qt6ct/qss/rexon-fonts.qss".into(), w[0].text.clone()),
+    ]);
+    let tool = FontFile::QtCtQss {
+        tool: "qt6ct".to_string(),
+        target: "toolbar".to_string(),
+    };
     let w2 = tool.file_writes("/c", &fs, "Inter", 9).unwrap();
     assert_eq!(w2.len(), 1);
-    assert!(w2[0].text.contains("QToolButton {") && w2[0].text.contains("QMenuBar, QMenu {"), "{}", w2[0].text);
+    assert!(
+        w2[0].text.contains("QToolButton {") && w2[0].text.contains("QMenuBar, QMenu {"),
+        "{}",
+        w2[0].text
+    );
     // An empty QSettings list and paths with a comma.
-    assert_eq!(qs::qtct_conf_with_stylesheet("[Interface]\nstylesheets=@Invalid()\n", "/a.qss").map(|t| qs::qtct_conf_stylesheets(&t)), Some(vec!["/a.qss".to_string()]));
-    let t = qs::qtct_conf_with_stylesheet("[Interface]\nstylesheets=\"/x,y.qss\", /z.qss\n", "/a.qss").unwrap();
-    assert_eq!(qs::qtct_conf_stylesheets(&t), vec!["/x,y.qss".to_string(), "/z.qss".to_string(), "/a.qss".to_string()]);
+    assert_eq!(
+        qs::qtct_conf_with_stylesheet("[Interface]\nstylesheets=@Invalid()\n", "/a.qss")
+            .map(|t| qs::qtct_conf_stylesheets(&t)),
+        Some(vec!["/a.qss".to_string()])
+    );
+    let t =
+        qs::qtct_conf_with_stylesheet("[Interface]\nstylesheets=\"/x,y.qss\", /z.qss\n", "/a.qss")
+            .unwrap();
+    assert_eq!(
+        qs::qtct_conf_stylesheets(&t),
+        vec![
+            "/x,y.qss".to_string(),
+            "/z.qss".to_string(),
+            "/a.qss".to_string()
+        ]
+    );
 }
 
 /// Writing to each store: command argv and file text.
@@ -1253,23 +1709,37 @@ fn font_store_writes() {
             .unwrap(),
         "Noto Sans,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
     );
-    assert_eq!(qs::font_store_write_argv(&plan.primary, "Noto Sans", 11, ""), None);
+    assert_eq!(
+        qs::font_store_write_argv(&plan.primary, "Noto Sans", 11, ""),
+        None
+    );
     // A file is not written by a command.
-    let cosmic = FontStore::File(FontFile::CosmicTk { key: "interface_font".to_string() });
-    assert_eq!(qs::font_store_write_argv(&cosmic, "Noto Sans", 11, ""), None);
+    let cosmic = FontStore::File(FontFile::CosmicTk {
+        key: "interface_font".to_string(),
+    });
+    assert_eq!(
+        qs::font_store_write_argv(&cosmic, "Noto Sans", 11, ""),
+        None
+    );
 
     // COSMIC: the FontConfig RON structure, as cosmic-config writes it.
     let FontStore::File(file) = qs::font_plan("cosmic", "mono").primary else {
         panic!("у COSMIC родное хранилище — файл");
     };
-    assert_eq!(file.rel_path(), "cosmic/com.system76.CosmicTk/v1/monospace_font");
+    assert_eq!(
+        file.rel_path(),
+        "cosmic/com.system76.CosmicTk/v1/monospace_font"
+    );
     let text = file.new_text(None, "Fira Mono", 12);
     assert_eq!(
         text,
         "// Rexon: font (managed by Rexon)\n(\n    family: \"Fira Mono\",\n    weight: Normal,\n    stretch: Normal,\n    style: Normal,\n)"
     );
     assert_eq!(file.read_spec(&text), "Fira Mono");
-    assert_eq!(qs::font_value_text(&file.read_spec(&text)).contains("Fira Mono"), true);
+    assert_eq!(
+        qs::font_value_text(&file.read_spec(&text)).contains("Fira Mono"),
+        true
+    );
     assert!(file.may_create());
 
     // LXQt: [Qt] font in lxqt.conf, a quoted QFont string; neighbouring keys and
@@ -1278,12 +1748,22 @@ fn font_store_writes() {
         panic!("у LXQt родное хранилище — файл");
     };
     assert_eq!(file.rel_path(), "lxqt/lxqt.conf");
-    let before = "[General]\ntheme=frost\n\n[Qt]\nfont=\"Sans,11,-1,5,50,0,0,0,0,0\"\nstyle=Fusion\n";
+    let before =
+        "[General]\ntheme=frost\n\n[Qt]\nfont=\"Sans,11,-1,5,50,0,0,0,0,0\"\nstyle=Fusion\n";
     let text = file.new_text(Some(before), "Noto Sans", 10);
-    assert!(text.contains("font=\"Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\""), "{text}");
-    assert!(text.contains("theme=frost") && text.contains("style=Fusion"), "{text}");
+    assert!(
+        text.contains("font=\"Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\""),
+        "{text}"
+    );
+    assert!(
+        text.contains("theme=frost") && text.contains("style=Fusion"),
+        "{text}"
+    );
     assert!(!text.contains("Sans,11,"), "{text}");
-    assert_eq!(qs::parse_font_spec(&file.read_spec(&text)), ("Noto Sans".to_string(), 10));
+    assert_eq!(
+        qs::parse_font_spec(&file.read_spec(&text)),
+        ("Noto Sans".to_string(), 10)
+    );
     // fixedFont is not confused with font.
     let FontStore::File(mono) = qs::font_plan("lxqt", "mono").primary else {
         panic!("у LXQt родное хранилище — файл");
@@ -1291,7 +1771,10 @@ fn font_store_writes() {
     let text = mono.new_text(Some(&text), "Hack", 9);
     assert!(text.contains("font=\"Noto Sans,10,"), "{text}");
     assert!(text.contains("fixedFont=\"Hack,9,"), "{text}");
-    assert_eq!(qs::parse_font_spec(&mono.read_spec(&text)), ("Hack".to_string(), 9));
+    assert_eq!(
+        qs::parse_font_spec(&mono.read_spec(&text)),
+        ("Hack".to_string(), 9)
+    );
 
     // qt6ct — only into an already existing file.
     let plan = qs::font_plan("sway", "system");
@@ -1301,24 +1784,28 @@ fn font_store_writes() {
     assert!(!qt6ct.may_create());
     assert_eq!(qt6ct.rel_path(), "qt6ct/qt6ct.conf");
     let text = qt6ct.new_text(Some("[Appearance]\nstyle=Fusion\n"), "Noto Sans", 10);
-    assert!(text.contains("[Fonts]\ngeneral=\"Noto Sans,10,-1,5,400,"), "{text}");
+    assert!(
+        text.contains("[Fonts]\ngeneral=\"Noto Sans,10,-1,5,400,"),
+        "{text}"
+    );
 }
 
 /// The file dialog filter is built from the same lists as format detection.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn dialog_filter_lists_every_known_ext() {
     let _lang = i18n_pin::ru();
     // The set is pinned as a string: iterating over the list itself would be a
     // tautology and would miss a lost extension (verified by the ".tif forgotten"
     // mutation). The dialog opens on the button's "native" group — it is first,
     // as it was before the other groups appeared.
-    assert!(qs::wallpaper_dialog_filter("static").starts_with(
-        "Изображения (*.jpg *.jpeg *.png *.webp *.bmp *.tiff *.tif);;"
-    ));
-    assert!(qs::wallpaper_dialog_filter("video").starts_with(
-        "Видео (*.mp4 *.webm *.mkv *.avi *.mov *.m4v *.wmv *.mpg *.mpeg *.gif);;"
-    ));
+    assert!(qs::wallpaper_dialog_filter("static")
+        .starts_with("Изображения (*.jpg *.jpeg *.png *.webp *.bmp *.tiff *.tif);;"));
+    assert!(qs::wallpaper_dialog_filter("video")
+        .starts_with("Видео (*.mp4 *.webm *.mkv *.avi *.mov *.m4v *.wmv *.mpg *.mpeg *.gif);;"));
     let images = qs::wallpaper_dialog_filter("static");
     for ext in qs::STATIC_EXTS {
         assert!(images.contains(&format!("*.{ext}")), "{images} без {ext}");
@@ -1337,7 +1824,10 @@ fn dialog_filter_lists_every_known_ext() {
 /// but the tab did not know about it: detection returned `"static"`, the filter
 /// did not show `.swf`, and the clip the person picked went to the static image display.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn swf_is_reachable_from_file_dialog() {
     let _lang = i18n_pin::ru();
     assert_eq!(qs::detect_wallpaper_format("/home/w/ролик.swf"), "swf");
@@ -1359,7 +1849,10 @@ fn swf_is_reachable_from_file_dialog() {
 
 /// The "choose wallpaper" dialog shows ALL applicable files in one list.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn auto_dialog_shows_every_wallpaper_kind() {
     let _lang = i18n_pin::ru();
     let f = qs::wallpaper_dialog_filter("auto");
@@ -1369,10 +1862,7 @@ fn auto_dialog_shows_every_wallpaper_kind() {
         // Every extension from the filter can be detected by the tab into a format
         // the engine accepts (not "static by default" for .swf).
         let fmt = qs::detect_wallpaper_format(&format!("x.{ext}"));
-        assert!(
-            ["static", "video", "swf"].contains(&fmt),
-            "{ext} → {fmt}"
-        );
+        assert!(["static", "video", "swf"].contains(&fmt), "{ext} → {fmt}");
     }
     // The groups for those who want to narrow down are still there.
     for group in ["Изображения (", "Видео (", "Flash ("] {
@@ -1385,7 +1875,10 @@ fn auto_dialog_shows_every_wallpaper_kind() {
 // ── Tab lists and texts ─────────────────────────────────────────────────
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn fm_choices_match_python() {
     let _lang = i18n_pin::ru();
     let g = golden();
@@ -1437,7 +1930,10 @@ fn fm_display_covers_every_known_manager() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn font_target_texts_match_python() {
     let _lang = i18n_pin::ru();
     let g = golden();
@@ -1483,7 +1979,10 @@ fn font_target_texts_match_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn wallpaper_status_matches_python() {
     let _lang = i18n_pin::ru();
     for case in golden()["wallpaper_status"].as_array().unwrap() {
@@ -1513,7 +2012,10 @@ fn wallpaper_status_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn restore_native_message_matches_python() {
     let _lang = i18n_pin::ru();
     for case in golden()["restore_native"].as_array().unwrap() {
@@ -1541,7 +2043,10 @@ fn restore_native_message_matches_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn protection_status_matches_python() {
     let _lang = i18n_pin::ru();
     for case in golden()["protection_status"].as_array().unwrap() {
@@ -1578,7 +2083,10 @@ fn protection_status_matches_python() {
 /// without a snapshot there is no green answer and the button that fixes it is
 /// named; with a snapshot the former wording is untouched.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn protection_reports_green_only_after_a_snapshot() {
     let _lang = i18n_pin::ru();
     let nothing = qs::protection_status_text(0, &[]);
@@ -1593,7 +2101,10 @@ fn protection_reports_green_only_after_a_snapshot() {
     // Exactly the button standing next to it in the section is named — otherwise
     // the advice drifts away from the window at the first label edit.
     let button = qs::text("prot.snapshot", &[]).unwrap();
-    assert!(nothing.contains(&button), "не названа кнопка «{button}»: {nothing}");
+    assert!(
+        nothing.contains(&button),
+        "не названа кнопка «{button}»: {nothing}"
+    );
 
     // Snapshot taken, no differences — now it is green.
     assert!(qs::protection_status_text(2, &[]).contains("✅ Всё на месте"));
@@ -1604,14 +2115,20 @@ fn protection_reports_green_only_after_a_snapshot() {
         "gnome-terminal".to_string(),
     )];
     let text = qs::protection_status_text(2, &changed);
-    assert!(text.contains("Терминал: konsole → gnome-terminal"), "{text}");
+    assert!(
+        text.contains("Терминал: konsole → gnome-terminal"),
+        "{text}"
+    );
 }
 
 /// Fix 4: the theme file dialog did not show `.gadget`, although the importer
 /// accepts such files. All former groups are kept word for word, the missing
 /// one is added.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn import_filter_keeps_old_groups_and_adds_gadget() {
     let _lang = i18n_pin::ru();
     use rexon_core::importers;
@@ -1631,12 +2148,27 @@ fn import_filter_keeps_old_groups_and_adds_gadget() {
         assert!(now.contains(group), "потеряна группа «{group}» из {now}");
     }
     assert!(now.contains("Гаджеты рабочего стола (*.gadget)"), "{now}");
-    assert!(now.contains("Наборы курсоров (*.zip *.rar *.7z *.crs)"), "{now}");
+    assert!(
+        now.contains("Наборы курсоров (*.zip *.rar *.7z *.crs)"),
+        "{now}"
+    );
     assert!(now.ends_with("Все файлы (*)"), "{now}");
     // The list of accepted extensions is the same as the dispatcher's.
     for ext in [
-        ".themepack", ".THEME", ".msstyles", ".ico", ".7tsp", ".cur", ".inf", ".dream", ".wmv",
-        ".gadget", ".zip", ".rar", ".7z", ".crs",
+        ".themepack",
+        ".THEME",
+        ".msstyles",
+        ".ico",
+        ".7tsp",
+        ".cur",
+        ".inf",
+        ".dream",
+        ".wmv",
+        ".gadget",
+        ".zip",
+        ".rar",
+        ".7z",
+        ".crs",
     ] {
         assert!(importers::is_importable_ext(ext), "{ext} потерян");
     }
@@ -1648,7 +2180,10 @@ fn import_filter_keeps_old_groups_and_adds_gadget() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn ambient_texts() {
     let _lang = i18n_pin::ru();
     assert_eq!(qs::ambient_sound_id("/a/b/дождь.ogg"), "manual_дождь.ogg");
@@ -1677,7 +2212,11 @@ fn as_phrase(template: &str) -> String {
     let mut out = String::new();
     let mut chars = template.chars().peekable();
     while let Some(c) = chars.next() {
-        if c == '%' && chars.peek().is_some_and(|d| d.is_ascii_digit() && *d != '0') {
+        if c == '%'
+            && chars
+                .peek()
+                .is_some_and(|d| d.is_ascii_digit() && *d != '0')
+        {
             while chars.peek().is_some_and(char::is_ascii_digit) {
                 chars.next();
             }
@@ -2077,12 +2616,18 @@ const SECTION_RENAMES: &[(&str, &str)] = &[("plasmaGroup", "panelGroup")];
 
 /// The id the golden files know section `id` by.
 fn golden_id(id: &str) -> &str {
-    SECTION_RENAMES.iter().find(|(_, new)| *new == id).map_or(id, |(old, _)| old)
+    SECTION_RENAMES
+        .iter()
+        .find(|(_, new)| *new == id)
+        .map_or(id, |(old, _)| old)
 }
 
 /// The id a golden section has today.
 fn current_id(id: &str) -> &str {
-    SECTION_RENAMES.iter().find(|(old, _)| *old == id).map_or(id, |(_, new)| new)
+    SECTION_RENAMES
+        .iter()
+        .find(|(old, _)| *old == id)
+        .map_or(id, |(_, new)| new)
 }
 
 /// Sections whose title AND description were rewritten after the Russian
@@ -2100,16 +2645,34 @@ const AFTER_RU_SNAPSHOT_RETITLED: &[(&str, &str, &str)] = &[(
 fn removed_sections_and_texts_are_gone() {
     const SETTINGS_QML: &str = include_str!("../../rexon-gui/qml/SettingsPage.qml");
     for id in SECTION_REMOVALS {
-        assert!(!qs::SECTIONS.iter().any(|(s, _, _)| s == id), "{id} снова в таблице разделов");
-        assert!(!qs::section_order().contains(id), "{id} снова в порядке показа");
-        assert!(!SETTINGS_QML.contains(&format!("\"{id}\"")), "{id} снова в разметке страницы");
+        assert!(
+            !qs::SECTIONS.iter().any(|(s, _, _)| s == id),
+            "{id} снова в таблице разделов"
+        );
+        assert!(
+            !qs::section_order().contains(id),
+            "{id} снова в порядке показа"
+        );
+        assert!(
+            !SETTINGS_QML.contains(&format!("\"{id}\"")),
+            "{id} снова в разметке страницы"
+        );
     }
     for key in TEXT_REMOVALS {
-        assert!(qs::text_template(key).is_none(), "подпись {key} снова в каталоге");
+        assert!(
+            qs::text_template(key).is_none(),
+            "подпись {key} снова в каталоге"
+        );
     }
     for (old, new) in SECTION_RENAMES {
-        assert!(!qs::section_order().contains(old), "{old} is back under its former name");
-        assert!(!SETTINGS_QML.contains(&format!("\"{old}\"")), "{old} is back in the page markup");
+        assert!(
+            !qs::section_order().contains(old),
+            "{old} is back under its former name"
+        );
+        assert!(
+            !SETTINGS_QML.contains(&format!("\"{old}\"")),
+            "{old} is back in the page markup"
+        );
         assert!(qs::section_order().contains(new), "{new} is missing");
     }
 }
@@ -2190,7 +2753,10 @@ const SECTION_FIXES: &[(&str, &str, &str)] = &[
 ];
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn every_tab_text_comes_from_python() {
     let _lang = i18n_pin::ru();
     let g = golden();
@@ -2229,7 +2795,10 @@ fn every_tab_text_comes_from_python() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn tab_sections_match_python() {
     let _lang = i18n_pin::ru();
     let g = golden();
@@ -2242,7 +2811,11 @@ fn tab_sections_match_python() {
     for (id, title, desc) in qs::SECTIONS {
         // The table holds English `msgid`s; the golden data remembers Russian.
         // gettext returns the catalog header for an empty `msgid` — not translated.
-        let title = &if title.is_empty() { String::new() } else { i18n::tr(title) };
+        let title = &if title.is_empty() {
+            String::new()
+        } else {
+            i18n::tr(title)
+        };
         let desc = &i18n::tr(desc);
         if SECTION_ADDITIONS.contains(id) {
             // An added section must really be NEW: if it is found in the golden
@@ -2307,12 +2880,18 @@ fn section_order_matches_python() {
     assert_eq!(ours, want, "порядок секций вкладки");
     // An added section must stand in display order, not "somewhere".
     for id in SECTION_ADDITIONS {
-        assert!(qs::section_order().iter().any(|s| s == id), "{id} не в порядке показа");
+        assert!(
+            qs::section_order().iter().any(|s| s == id),
+            "{id} не в порядке показа"
+        );
     }
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn sound_section_names_current_de() {
     let _lang = i18n_pin::ru();
     let (_, desc) = qs::section_texts("soundThemeGroup", "COSMIC").unwrap();
@@ -2325,7 +2904,10 @@ fn sound_section_names_current_de() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn text_lookup_is_loud_about_unknown_keys() {
     let _lang = i18n_pin::ru();
     // An empty label in the window looks "intended" — the core must answer
@@ -2338,20 +2920,29 @@ fn text_lookup_is_loud_about_unknown_keys() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn clip_counts_letters_not_bytes() {
     let _lang = i18n_pin::ru();
     // A Russian string truncated by bytes falls apart in the middle of a letter.
     let text = "яяяяя";
     assert_eq!(qs::clip(text, 3), "яяя");
     assert_eq!(qs::clip(text, 99), text);
-    assert_eq!(qs::wallpaper_done(true, &"я".repeat(200)).chars().count(), 160 + "✅ Обои применены: ".chars().count());
+    assert_eq!(
+        qs::wallpaper_done(true, &"я".repeat(200)).chars().count(),
+        160 + "✅ Обои применены: ".chars().count()
+    );
 }
 
 /// The wallpaper is set, but with a caveat: a warning icon instead of a green
 /// check, and the caveat itself is not truncated together with a long name.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn wallpaper_done_with_warning_is_not_a_green_check() {
     let _lang = i18n_pin::ru();
     let warning = "Остановите их во вкладке «Wallpaper Engine». ".repeat(6);
@@ -2361,19 +2952,34 @@ fn wallpaper_done_with_warning_is_not_a_green_check() {
     assert!(line.ends_with(warning.trim()), "оговорка обрезана: {line}");
     assert!(qs::status_is_warning(&line));
     // Without a caveat and on failure — the former strings.
-    assert_eq!(qs::wallpaper_done_warned(true, "лес", None), qs::wallpaper_done(true, "лес"));
-    assert_eq!(qs::wallpaper_done_warned(true, "лес", Some("  ")), qs::wallpaper_done(true, "лес"));
-    assert_eq!(qs::wallpaper_done_warned(false, "нет", Some("x")), qs::wallpaper_done(false, "нет"));
+    assert_eq!(
+        qs::wallpaper_done_warned(true, "лес", None),
+        qs::wallpaper_done(true, "лес")
+    );
+    assert_eq!(
+        qs::wallpaper_done_warned(true, "лес", Some("  ")),
+        qs::wallpaper_done(true, "лес")
+    );
+    assert_eq!(
+        qs::wallpaper_done_warned(false, "нет", Some("x")),
+        qs::wallpaper_done(false, "нет")
+    );
     assert!(!qs::status_is_warning(&qs::wallpaper_done(true, "лес")));
     assert!(qs::status_is_warning(&qs::wallpaper_done(false, "нет")));
     // YouTube and web — the same fork.
     let yt = qs::done_or_warned(true, "ролик", Some("оговорка"), qs::youtube_done);
     assert!(yt.starts_with("⚠️ ") && yt.ends_with("оговорка"), "{yt}");
-    assert_eq!(qs::done_or_warned(true, "ролик", None, qs::youtube_done), qs::youtube_done(true, "ролик"));
+    assert_eq!(
+        qs::done_or_warned(true, "ролик", None, qs::youtube_done),
+        qs::youtube_done(true, "ролик")
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn ytdlp_button_follows_system() {
     let _lang = i18n_pin::ru();
     // Fix of the original: after installation the button must become «Обновить».
@@ -2428,12 +3034,17 @@ fn web_url_becomes_file_scheme() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn import_failure_speaks_human() {
     let _lang = i18n_pin::ru();
     assert_eq!(qs::import_failure_reason(true, "нечто"), "файл не найден");
-    assert_eq!(qs::import_failure_reason(false, "  "), 
-               "файл повреждён или формат не поддерживается");
+    assert_eq!(
+        qs::import_failure_reason(false, "  "),
+        "файл повреждён или формат не поддерживается"
+    );
     assert_eq!(qs::import_failure_reason(false, " битый zip "), "битый zip");
     let (note, status) = qs::import_success_texts("  ", &[]);
     assert!(note.contains("«тема»") && status.contains("тема"));
@@ -2442,7 +3053,10 @@ fn import_failure_speaks_human() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn blur_words_match_the_action() {
     let _lang = i18n_pin::ru();
     assert_eq!(qs::blur_result("blur", true), "Текущие обои размыты");
@@ -2457,7 +3071,10 @@ fn blur_words_match_the_action() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn protection_types_keep_terminal_last() {
     let _lang = i18n_pin::ru();
     let types = qs::protection_types();
@@ -2473,7 +3090,10 @@ fn protection_types_keep_terminal_last() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn statuses_pick_the_right_sign() {
     let _lang = i18n_pin::ru();
     assert!(qs::restore_native_status("x", true).starts_with("⚠️"));
@@ -2491,10 +3111,16 @@ fn statuses_pick_the_right_sign() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn panel_backups_are_counted_and_confirmed() {
     let _lang = i18n_pin::ru();
-    assert_eq!(qs::panel_backups_header(10), "<b>Сохранённые копии (10):</b>");
+    assert_eq!(
+        qs::panel_backups_header(10),
+        "<b>Сохранённые копии (10):</b>"
+    );
     let (title, question) = qs::panel_restore_confirm("MATE", "20260620_011005", &[], false, false);
     assert_eq!(title, "Восстановить?");
     // The question asks with the human date the list row shows (rule #13) and
@@ -2507,9 +3133,21 @@ fn panel_backups_are_counted_and_confirmed() {
     let (_, broken) = qs::panel_restore_confirm("MATE", "мусор", &[], false, false);
     assert!(broken.contains("мусор"));
     // Shared GNOME branches and a desktop that applies shortcuts at login.
-    let (_, shared) = qs::panel_restore_confirm("GNOME", "20260620_011005", &["Budgie".to_string()], true, false);
-    assert!(shared.contains("Сочетания клавиш Budgie тоже изменятся"), "{shared}");
-    assert!(shared.ends_with("Сочетания клавиш вступят в силу после повторного входа в систему."), "{shared}");
+    let (_, shared) = qs::panel_restore_confirm(
+        "GNOME",
+        "20260620_011005",
+        &["Budgie".to_string()],
+        true,
+        false,
+    );
+    assert!(
+        shared.contains("Сочетания клавиш Budgie тоже изменятся"),
+        "{shared}"
+    );
+    assert!(
+        shared.ends_with("Сочетания клавиш вступят в силу после повторного входа в систему."),
+        "{shared}"
+    );
     let (_, deepin) = qs::panel_restore_confirm("Deepin", "20260620_011005", &[], false, true);
     assert!(deepin.ends_with("Службы стола на секунду перезапустятся: тема, слайд-шоу обоев и питание могут мигнуть."), "{deepin}");
     assert_eq!(qs::PANEL_BACKUPS_SHOWN, 5);
@@ -2517,11 +3155,17 @@ fn panel_backups_are_counted_and_confirmed() {
 
 /// The section's own words, as the person reads them.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn panel_protection_texts_russian() {
     let _lang = i18n_pin::ru();
     let get = |k: &str| qs::text(k, &["X".to_string(), "Y".to_string()]).unwrap();
-    assert_eq!(get("panel.backup_title"), "<b>Сохранить текущий вид панели</b>");
+    assert_eq!(
+        get("panel.backup_title"),
+        "<b>Сохранить текущий вид панели</b>"
+    );
     assert_eq!(
         get("panel.backup_sub"),
         "Rexon сделает копию панелей, апплетов и сочетаний клавиш вашего рабочего стола — вернуть её можно будет в один клик"
@@ -2529,13 +3173,25 @@ fn panel_protection_texts_russian() {
     assert_eq!(get("panel.backup"), "📦 Сохранить копию");
     assert_eq!(get("panel.no_backups"), "Сохранённых копий пока нет");
     assert_eq!(get("panel.others"), "Копии других столов (X)");
-    assert_eq!(get("panel.unsupported"), "Rexon пока не умеет делать копии панели этого стола.");
-    assert_eq!(get("panel.other_de"), "X подхватит копию при следующем входе в этот стол.");
+    assert_eq!(
+        get("panel.unsupported"),
+        "Rexon пока не умеет делать копии панели этого стола."
+    );
+    assert_eq!(
+        get("panel.other_de"),
+        "X подхватит копию при следующем входе в этот стол."
+    );
     assert_eq!(get("panel.saved"), "Копия сохранена: X");
     assert_eq!(get("panel.restored"), "Возвращена копия от X");
-    assert_eq!(get("panel.backup_error"), "⚠️ Не удалось сохранить копию: X");
+    assert_eq!(
+        get("panel.backup_error"),
+        "⚠️ Не удалось сохранить копию: X"
+    );
     let parts = vec!["panel".to_string(), "shortcuts".to_string()];
-    assert_eq!(qs::panel_tip(&parts), "Что копируется: панели и апплеты, сочетания клавиш");
+    assert_eq!(
+        qs::panel_tip(&parts),
+        "Что копируется: панели и апплеты, сочетания клавиш"
+    );
     let snap = rexon_core::backup::PanelSnapshot {
         de: "mate".into(),
         timestamp: "20261125_100000".into(),
@@ -2641,7 +3297,10 @@ fn status_colors_are_frozen() {
 #[test]
 fn qml_page_builds_every_section() {
     let qml = read_sample(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../rexon-gui/qml/SettingsPage.qml"),
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../rexon-gui/qml/SettingsPage.qml"
+        ),
         "QML-страница «Настройки»",
     );
 
@@ -2665,7 +3324,10 @@ fn qml_page_builds_every_section() {
 /// serialization, and it reached the buyer as is. Now the string is parsed by
 /// the same `parse_font_spec` that opens the chooser dialog.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn font_value_is_human_not_config_line() {
     let _lang = i18n_pin::ru();
     let kde = "Segoe UI,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0";
@@ -2712,12 +3374,18 @@ fn layout_and_colors_are_frozen() {
     let expected = [
         format!(
             "setContentsMargins({}, {}, {}, {})",
-            qs::PAGE_MARGIN, qs::PAGE_MARGIN, qs::PAGE_MARGIN, qs::PAGE_MARGIN
+            qs::PAGE_MARGIN,
+            qs::PAGE_MARGIN,
+            qs::PAGE_MARGIN,
+            qs::PAGE_MARGIN
         ),
         format!("setSpacing({})", qs::PAGE_SPACING),
         format!(
             "setContentsMargins({}, {}, {}, {})",
-            qs::GROUP_MARGIN_H, qs::GROUP_MARGIN_V, qs::GROUP_MARGIN_H, qs::GROUP_MARGIN_V
+            qs::GROUP_MARGIN_H,
+            qs::GROUP_MARGIN_V,
+            qs::GROUP_MARGIN_H,
+            qs::GROUP_MARGIN_V
         ),
         format!("setSpacing({})", qs::GROUP_SPACING),
         format!("border-radius: {}px", qs::GROUP_RADIUS),
@@ -2725,7 +3393,8 @@ fn layout_and_colors_are_frozen() {
         neutral(&group_border),
         format!(
             "border-radius: {}px; padding: {}px",
-            qs::POLKIT_BANNER_RADIUS, qs::POLKIT_BANNER_PADDING
+            qs::POLKIT_BANNER_RADIUS,
+            qs::POLKIT_BANNER_PADDING
         ),
         neutral(&banner_bg),
         neutral(&banner_border),
@@ -2735,20 +3404,25 @@ fn layout_and_colors_are_frozen() {
         format!("border: 1px solid {}", btn.border),
         format!(
             "padding: {}px {}px",
-            qs::PRIMARY_BTN_PADDING_V, qs::PRIMARY_BTN_PADDING_H
+            qs::PRIMARY_BTN_PADDING_V,
+            qs::PRIMARY_BTN_PADDING_H
         ),
         neutral(&btn.disabled_background),
         neutral(&btn.disabled_border),
         neutral(&btn.disabled_text),
         format!(
             "padding: {}px {}px",
-            qs::DANGER_BTN_PADDING_V, qs::DANGER_BTN_PADDING_H
+            qs::DANGER_BTN_PADDING_V,
+            qs::DANGER_BTN_PADDING_H
         ),
         neutral(&danger_off_bg),
         neutral(&danger_off_text),
         format!(
             "setContentsMargins({}, {}, {}, {})",
-            qs::FM_ROW_MARGIN_H, qs::FM_ROW_MARGIN_V, qs::FM_ROW_MARGIN_H, qs::FM_ROW_MARGIN_V
+            qs::FM_ROW_MARGIN_H,
+            qs::FM_ROW_MARGIN_V,
+            qs::FM_ROW_MARGIN_H,
+            qs::FM_ROW_MARGIN_V
         ),
         format!("setSpacing({})", qs::FM_ROW_SPACING),
         format!("border-radius: {}px", qs::FM_ROW_RADIUS),
@@ -2775,17 +3449,12 @@ fn layout_and_colors_are_frozen() {
         ),
         format!("background-color: {}", qs::ambient_row_color(true)),
         format!("setFixedWidth({})", qs::AMBIENT_ROW_BUTTON_WIDTH),
-        format!(
-            "rgba(220,80,80,{})",
-            qs::AMBIENT_STOP_FILL_ALPHA
-        ),
-        format!(
-            "rgba(220,80,80,{})",
-            qs::AMBIENT_STOP_FILL_HOVER_ALPHA
-        ),
+        format!("rgba(220,80,80,{})", qs::AMBIENT_STOP_FILL_ALPHA),
+        format!("rgba(220,80,80,{})", qs::AMBIENT_STOP_FILL_HOVER_ALPHA),
         format!(
             "padding: {}px {}px",
-            qs::AMBIENT_STOP_PADDING_V, qs::AMBIENT_STOP_PADDING_H
+            qs::AMBIENT_STOP_PADDING_V,
+            qs::AMBIENT_STOP_PADDING_H
         ),
         format!("setSpacing({})", qs::LIB_GRID_SPACING),
         format!("setContentsMargins(0, {}, 0, 0)", qs::LIB_GRID_TOP_MARGIN),
@@ -2794,7 +3463,10 @@ fn layout_and_colors_are_frozen() {
         format!("border-radius: {}px", qs::LIB_CARD_RADIUS),
         format!(
             "setContentsMargins({}, {}, {}, {})",
-            qs::LIB_INFO_MARGIN_H, qs::LIB_INFO_MARGIN_V, qs::LIB_INFO_MARGIN_H, qs::LIB_INFO_MARGIN_V
+            qs::LIB_INFO_MARGIN_H,
+            qs::LIB_INFO_MARGIN_V,
+            qs::LIB_INFO_MARGIN_H,
+            qs::LIB_INFO_MARGIN_V
         ),
         format!("setSpacing({})", qs::LIB_INFO_SPACING),
         format!("setSpacing({})", qs::LIB_BUTTON_SPACING),
@@ -2808,7 +3480,11 @@ fn layout_and_colors_are_frozen() {
         format!("setSpacing({})", qs::PANEL_ROW_SPACING),
         format!("setSpacing({})", qs::INFO_BOX_SPACING),
     ];
-    assert_eq!(expected.to_vec(), LAYOUT_FROZEN, "раскладка или краски вкладки сдвинулись");
+    assert_eq!(
+        expected.to_vec(),
+        LAYOUT_FROZEN,
+        "раскладка или краски вкладки сдвинулись"
+    );
 }
 
 const LAYOUT_FROZEN: &[&str] = &[
@@ -3032,7 +3708,10 @@ fn toast_qss_and_qml_toast_style_agree() {
 
     // ── 4. The banner markup takes everything from the door's skin ───────
     let qml = read_sample(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../rexon-gui/qml/RexonToast.qml"),
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../rexon-gui/qml/RexonToast.qml"
+        ),
         "общая разметка плашки",
     );
     for needle in [
@@ -3051,14 +3730,16 @@ fn toast_qss_and_qml_toast_style_agree() {
         // banner never fades, and that is exactly how it hung for 29 minutes.
         "interval: plate.timeoutMs",
     ] {
-        assert!(
-            qml.contains(needle),
-            "разметка плашки потеряла «{needle}»"
-        );
+        assert!(qml.contains(needle), "разметка плашки потеряла «{needle}»");
     }
     // Palette tokens and "centre anchoring" cannot be in the banner: both are
     // exactly the door that was closed.
-    for forbidden in ["root.pal", "root.col", "anchors.horizontalCenter", "anchors.centerIn"] {
+    for forbidden in [
+        "root.pal",
+        "root.col",
+        "anchors.horizontalCenter",
+        "anchors.centerIn",
+    ] {
         assert!(
             !qml.contains(forbidden),
             "плашка снова рисует себя сама: «{forbidden}»"
@@ -3074,7 +3755,11 @@ fn toast_qss_and_qml_toast_style_agree() {
             &format!("{}{}", env!("CARGO_MANIFEST_DIR"), file),
             &format!("разметка вкладки «{name}»"),
         );
-        for needle in ["RexonToast {", "timeoutMs: page.toastTimeoutMs", "metrics: page"] {
+        for needle in [
+            "RexonToast {",
+            "timeoutMs: page.toastTimeoutMs",
+            "metrics: page",
+        ] {
             assert!(
                 page_qml.contains(needle),
                 "вкладка «{name}» ставит не общую плашку: нет «{needle}»"
@@ -3087,8 +3772,26 @@ fn toast_qss_and_qml_toast_style_agree() {
 /// case. Written out here anew, not taken from the core: a check against the
 /// list it itself verifies would verify nothing.
 const CASE_WORDS: &[&str] = &[
-    "для", "на", "в", "во", "у", "с", "со", "к", "ко", "о", "об", "из", "от", "под", "при",
-    "по", "до", "без", "окружения", "приложения",
+    "для",
+    "на",
+    "в",
+    "во",
+    "у",
+    "с",
+    "со",
+    "к",
+    "ко",
+    "о",
+    "об",
+    "из",
+    "от",
+    "под",
+    "при",
+    "по",
+    "до",
+    "без",
+    "окружения",
+    "приложения",
 ];
 
 /// The text, if the unrecognized desktop's name in it stands after a
@@ -3133,7 +3836,10 @@ fn unknown_de_after_preposition(text: &str) -> Option<String> {
 /// wallpaper engine refusal with the unrecognized desktop's name at every
 /// substitution point.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn unknown_desktop_is_never_put_after_a_preposition() {
     let _lang = i18n_pin::ru();
     let name = rexon_core::screenshots::unknown_de_name();
@@ -3155,8 +3861,16 @@ fn unknown_desktop_is_never_put_after_a_preposition() {
         texts.push(qs::section_texts(id, name).unwrap().1);
     }
     let unknown = rexon_core::screenshots::display_name("");
-    texts.push(qs::restore_native_message(1, &Vec::<String>::new(), &unknown));
-    texts.push(qs::restore_native_message(2, &["Терминал".to_string()], name));
+    texts.push(qs::restore_native_message(
+        1,
+        &Vec::<String>::new(),
+        &unknown,
+    ));
+    texts.push(qs::restore_native_message(
+        2,
+        &["Терминал".to_string()],
+        name,
+    ));
     for de in ["", "unknown", "generic"] {
         for step in
             rexon_core::wallpaper_engine::static_plan(de, "wayland", "/tmp/a.png", &[], "swww")
@@ -3175,8 +3889,14 @@ fn unknown_desktop_is_never_put_after_a_preposition() {
     let (_, sound) = qs::section_texts("soundThemeGroup", name).unwrap();
     assert!(sound.contains("для вашего рабочего стола"), "{sound}");
     let quick = qs::text("quickfix.unknown_de", &[name.to_string()]).unwrap();
-    assert!(quick.starts_with("Для вашего рабочего стола набор"), "{quick}");
-    assert!(texts.iter().any(|t| t.contains("на вашем рабочем столе")), "отказ обоев не склонён");
+    assert!(
+        quick.starts_with("Для вашего рабочего стола набор"),
+        "{quick}"
+    );
+    assert!(
+        texts.iter().any(|t| t.contains("на вашем рабочем столе")),
+        "отказ обоев не склонён"
+    );
     // A known name is substituted as is.
     assert_eq!(
         qs::text("quickfix.button", &["KDE Plasma".to_string()]).unwrap(),
@@ -3188,13 +3908,19 @@ fn unknown_desktop_is_never_put_after_a_preposition() {
 /// ⭐ The background sound failure names the real cause: «нужен mpv» only when
 /// mpv really is missing; when it is installed — that the file does not play.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn ambient_failure_names_the_real_reason() {
     let _lang = i18n_pin::ru();
     let without = qs::ambient_start_failed_status(false);
     let with = qs::ambient_start_failed_status(true);
     assert!(without.contains("mpv"), "{without}");
-    assert!(!with.contains("mpv"), "при установленном mpv просят mpv: {with}");
+    assert!(
+        !with.contains("mpv"),
+        "при установленном mpv просят mpv: {with}"
+    );
     assert_ne!(with, without);
     assert!(!with.is_empty());
 }
@@ -3203,7 +3929,10 @@ fn ambient_failure_names_the_real_reason() {
 /// sound that did not survive a restart is a failure, not «громкость задана»;
 /// the sound is gone — and so it says.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn ambient_volume_status_tells_the_truth() {
     let _lang = i18n_pin::ru();
     let ok = qs::ambient_volume_status(Some("дождь.ogg"), 30, true, true);
@@ -3218,12 +3947,21 @@ fn ambient_volume_status_tells_the_truth() {
 /// ⭐ The sound stop result names the sound, and does not report «остановлен»
 /// about a sound that is already gone.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn ambient_stopped_status_tells_the_truth() {
     let _lang = i18n_pin::ru();
-    assert_eq!(qs::ambient_stopped_status(Some("дождь.ogg")), "⏹️ Остановлен: дождь.ogg");
+    assert_eq!(
+        qs::ambient_stopped_status(Some("дождь.ogg")),
+        "⏹️ Остановлен: дождь.ogg"
+    );
     let gone = qs::ambient_stopped_status(None);
-    assert!(!gone.contains("Остановлен"), "о пропавшем звуке сказано «остановлен»: {gone}");
+    assert!(
+        !gone.contains("Остановлен"),
+        "о пропавшем звуке сказано «остановлен»: {gone}"
+    );
     assert_eq!(gone, qs::ambient_volume_status(None, 50, false, true));
 }
 
@@ -3233,21 +3971,39 @@ fn ambient_stopped_status_tells_the_truth() {
 
 /// The battery and game checkboxes of the «Обои» section — in Russian and in human words.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn wallpaper_pause_texts_russian() {
     let _lang = i18n_pin::ru();
     let get = |k: &str| qs::text(k, &[]).unwrap();
-    assert_eq!(get("wp.pause_battery"), "Ставить обои на паузу при работе от батареи");
-    assert_eq!(get("wp.pause_game"), "Ставить обои на паузу во время игры (игровой режим)");
+    assert_eq!(
+        get("wp.pause_battery"),
+        "Ставить обои на паузу при работе от батареи"
+    );
+    assert_eq!(
+        get("wp.pause_game"),
+        "Ставить обои на паузу во время игры (игровой режим)"
+    );
 }
 
 /// The «Ссылки на сайты» section (the question before an external link, 16.11.2026).
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn links_texts_russian() {
     let _lang = i18n_pin::ru();
-    assert_eq!(qs::text("links.reset", &[]).unwrap(), "Снова спрашивать для всех сайтов");
-    let (_, title, _) = qs::SECTIONS.iter().find(|(id, _, _)| *id == "linksGroup").unwrap();
+    assert_eq!(
+        qs::text("links.reset", &[]).unwrap(),
+        "Снова спрашивать для всех сайтов"
+    );
+    let (_, title, _) = qs::SECTIONS
+        .iter()
+        .find(|(id, _, _)| *id == "linksGroup")
+        .unwrap();
     assert_eq!(i18n::tr(title), "🔗 Ссылки на сайты");
 }
 
@@ -3266,7 +4022,10 @@ fn ru_before() -> Value {
 /// in the code before the migration (the snapshot was taken from that day's
 /// `qt_settings.rs`).
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn russian_catalog_keeps_old_texts() {
     let _lang = i18n_pin::ru();
     let before = ru_before();
@@ -3295,12 +4054,21 @@ fn russian_catalog_keeps_old_texts() {
     );
     for (id, title, desc) in qs::SECTIONS {
         if AFTER_RU_SNAPSHOT_SECTIONS.contains(id) {
-            assert!(!sections.contains_key(*id), "{id} помечен новым, а в снимке он был");
+            assert!(
+                !sections.contains_key(*id),
+                "{id} помечен новым, а в снимке он был"
+            );
             continue;
         }
         let want = &sections[golden_id(id)];
-        if let Some((_, title_now, desc_now)) = AFTER_RU_SNAPSHOT_RETITLED.iter().find(|(k, _, _)| k == id) {
-            assert_ne!(want[0].as_str().unwrap(), *title_now, "{id}: the snapshot already knows the new title");
+        if let Some((_, title_now, desc_now)) =
+            AFTER_RU_SNAPSHOT_RETITLED.iter().find(|(k, _, _)| k == id)
+        {
+            assert_ne!(
+                want[0].as_str().unwrap(),
+                *title_now,
+                "{id}: the snapshot already knows the new title"
+            );
             assert_eq!(i18n::tr(title), *title_now, "заголовок {id}");
             assert_eq!(i18n::tr(desc), *desc_now, "описание {id}");
             continue;
@@ -3309,7 +4077,11 @@ fn russian_catalog_keeps_old_texts() {
             assert_eq!(i18n::tr(title), want[0].as_str().unwrap(), "заголовок {id}");
         }
         if let Some((_, now)) = AFTER_RU_SNAPSHOT_REWORDED.iter().find(|(k, _)| k == id) {
-            assert_ne!(want[1].as_str().unwrap(), *now, "{id}: снимок уже знает новое описание");
+            assert_ne!(
+                want[1].as_str().unwrap(),
+                *now,
+                "{id}: снимок уже знает новое описание"
+            );
             assert_eq!(i18n::tr(desc), *now, "описание {id}");
             continue;
         }
@@ -3323,7 +4095,10 @@ fn russian_catalog_keeps_old_texts() {
     }
 
     // Assembled strings — whole, as the person saw them.
-    assert_eq!(qs::pretty_backup_ts("20260620_011005"), "20.06.2026 в 01:10");
+    assert_eq!(
+        qs::pretty_backup_ts("20260620_011005"),
+        "20.06.2026 в 01:10"
+    );
     assert_eq!(
         qs::restore_native_message(2, &["Терминал".to_string()], "KDE"),
         "Восстановлено 2 приложения для KDE, не нашлось в системе: Терминал"
@@ -3338,12 +4113,18 @@ fn russian_catalog_keeps_old_texts() {
     );
     assert_eq!(qs::wallpaper_dialog_title("static"), "Выбрать: картинка");
     assert_eq!(qs::wallpaper_dialog_title("auto"), "Выбрать: обои");
-    assert_eq!(qs::event_meta("complete"), ("✅".to_string(), "Готово".to_string()));
+    assert_eq!(
+        qs::event_meta("complete"),
+        ("✅".to_string(), "Готово".to_string())
+    );
     assert_eq!(
         qs::fm_choices()[0].1,
         "⚙️  Автоматически (по рабочему столу)"
     );
-    assert_eq!(rexon_core::constants::type_label("theme-gtk").as_deref(), Some("Тема GTK"));
+    assert_eq!(
+        rexon_core::constants::type_label("theme-gtk").as_deref(),
+        Some("Тема GTK")
+    );
 }
 
 /// The tab's English interface: not a single Russian letter in the catalog,
@@ -3356,7 +4137,10 @@ fn russian_catalog_keeps_old_texts() {
 #[test]
 fn english_tab_has_no_russian() {
     let _lang = i18n_pin::en();
-    let cyrillic = |s: &str| s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'));
+    let cyrillic = |s: &str| {
+        s.chars()
+            .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    };
     let args = vec!["KDE".to_string(), "x".to_string(), "y".to_string()];
     let mut all: Vec<String> = Vec::new();
     for (key, _) in qs::TEXTS {
@@ -3386,7 +4170,9 @@ fn english_tab_has_no_russian() {
         all.push(qs::wallpaper_dialog_title(kind));
     }
     let pairs = |p: &[(&str, &str)]| -> Vec<(String, String)> {
-        p.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+        p.iter()
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .collect()
     };
     all.extend([
         qs::ambient_file_filter(),
@@ -3412,7 +4198,14 @@ fn english_tab_has_no_russian() {
             &[("Browser".to_string(), "a".to_string(), "b".to_string())],
         ),
         qs::youtube_starting_status("best", "stream", true),
-        qs::panel_restore_confirm("KDE Plasma", "20260620_011005", &["Budgie".to_string()], true, true).1,
+        qs::panel_restore_confirm(
+            "KDE Plasma",
+            "20260620_011005",
+            &["Budgie".to_string()],
+            true,
+            true,
+        )
+        .1,
         qs::panel_tip(&["panel".to_string(), "shortcuts".to_string()]),
         qs::panel_others_header(2),
         qs::onboarding_replay_button(),
@@ -3435,7 +4228,10 @@ fn english_tab_has_no_russian() {
 #[test]
 fn english_phrases_read_naturally() {
     let _lang = i18n_pin::en();
-    assert_eq!(qs::pretty_backup_ts("20260620_011005"), "20.06.2026 at 01:10");
+    assert_eq!(
+        qs::pretty_backup_ts("20260620_011005"),
+        "20.06.2026 at 01:10"
+    );
     assert_eq!(
         qs::backup_row_label("20260620_011005", "manual", 1),
         "📁 20.06.2026 at 01:10  ·  manually  ·  1 file"
@@ -3470,7 +4266,10 @@ fn english_phrases_read_naturally() {
     assert_eq!(qs::de_display("unknown", "", ""), "YOUR DESKTOP");
     assert_eq!(qs::de_display("unknown", "niri:wlroots", ""), "NIRI");
     assert_eq!(qs::wallpaper_dialog_title("video"), "Choose a video");
-    assert_eq!(qs::font_apply_status(false, "System Font", "", 0), "⚠️ System Font: could not apply");
+    assert_eq!(
+        qs::font_apply_status(false, "System Font", "", 0),
+        "⚠️ System Font: could not apply"
+    );
     assert_eq!(
         qs::youtube_starting_status("best", "stream", false),
         "⏳ YouTube (Best available, Stream, sound off) — this may take a while…"
@@ -3486,7 +4285,10 @@ fn english_phrases_read_naturally() {
 
 /// Russian labels of the «Язык» section — exactly as they were approved.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn language_section_russian() {
     let _lang = i18n_pin::ru();
     let (title, desc) = qs::section_texts("langGroup", "KDE").unwrap();
@@ -3495,7 +4297,10 @@ fn language_section_russian() {
     let one = |key: &str, a: &str| qs::text(key, &[a.to_string()]).unwrap();
     assert_eq!(one("lang.row", ""), "<b>Язык:</b>");
     assert_eq!(one("lang.system", "Русский"), "Как в системе (Русский)");
-    assert_eq!(one("lang.restart_hint", ""), "Язык сменится после перезапуска Rexon.");
+    assert_eq!(
+        one("lang.restart_hint", ""),
+        "Язык сменится после перезапуска Rexon."
+    );
     assert_eq!(one("lang.restart", ""), "Перезапустить Rexon");
     assert_eq!(one("lang.saved", "English"), "🌐 Язык сохранён: English");
     assert_eq!(
@@ -3509,10 +4314,22 @@ fn language_section_russian() {
 #[test]
 fn admin_strip_russian_matches_tray() {
     let _lang = i18n_pin::ru();
-    assert_eq!(qs::text_template("admin.info").as_deref(), Some("Rexon может изменять систему до закрытия окна"));
-    assert_eq!(qs::text_template("admin.revoke").as_deref(), Some("Запретить сейчас"));
-    assert_eq!(qs::text_msgid("admin.info"), rexon_core::tray::label_msgid("admin.info"));
-    assert_eq!(qs::text_msgid("admin.revoke"), rexon_core::tray::label_msgid("admin.revoke"));
+    assert_eq!(
+        qs::text_template("admin.info").as_deref(),
+        Some("Rexon может изменять систему до закрытия окна")
+    );
+    assert_eq!(
+        qs::text_template("admin.revoke").as_deref(),
+        Some("Запретить сейчас")
+    );
+    assert_eq!(
+        qs::text_msgid("admin.info"),
+        rexon_core::tray::label_msgid("admin.info")
+    );
+    assert_eq!(
+        qs::text_msgid("admin.revoke"),
+        rexon_core::tray::label_msgid("admin.revoke")
+    );
 }
 
 /// English labels of the «Язык» section.
@@ -3524,7 +4341,10 @@ fn language_section_english() {
     assert_eq!(desc, "The language of Rexon's windows, menus and messages");
     let one = |key: &str, a: &str| qs::text(key, &[a.to_string()]).unwrap();
     assert_eq!(one("lang.system", "English"), "Same as system (English)");
-    assert_eq!(one("lang.restart_hint", ""), "The language will change after Rexon restarts.");
+    assert_eq!(
+        one("lang.restart_hint", ""),
+        "The language will change after Rexon restarts."
+    );
     assert_eq!(one("lang.restart", ""), "Restart Rexon");
 }
 
@@ -3532,15 +4352,25 @@ fn language_section_english() {
 /// by its own name, not a translation (otherwise a person who accidentally
 /// switched to a foreign language would not find their own).
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn language_choices_use_native_names() {
     let _lang = i18n_pin::ru();
     let choices = qs::language_choices();
     assert_eq!(choices[0].0, "system");
-    assert!(choices[0].1.starts_with("Как в системе ("), "{:?}", choices[0]);
+    assert!(
+        choices[0].1.starts_with("Как в системе ("),
+        "{:?}",
+        choices[0]
+    );
     assert_eq!(choices[1], ("en".to_string(), "English".to_string()));
     // The check built the Russian catalog itself — so «Русский» is in the list.
-    assert!(choices.contains(&("ru".to_string(), "Русский".to_string())), "{choices:?}");
+    assert!(
+        choices.contains(&("ru".to_string(), "Русский".to_string())),
+        "{choices:?}"
+    );
     assert!(qs::language_choice_valid("en"));
     assert!(qs::language_choice_valid("system"));
     assert!(!qs::language_choice_valid("xx"));
@@ -3560,7 +4390,13 @@ fn restart_args_reopen_settings() {
     let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
     assert_eq!(qs::restart_args(&[]), s(&["--section=settings"]));
     assert_eq!(
-        qs::restart_args(&s(&["--tray", "--section=steam", "--page=compare", "--selftest", "-v"])),
+        qs::restart_args(&s(&[
+            "--tray",
+            "--section=steam",
+            "--page=compare",
+            "--selftest",
+            "-v"
+        ])),
         s(&["-v", "--section=settings"])
     );
 }
@@ -3572,13 +4408,22 @@ fn restart_args_reopen_settings() {
 fn gtk_font_goes_to_real_gtk_dirs() {
     assert_eq!(
         qs::gtk_font_ini_paths("/h/.config/"),
-        ["/h/.config/gtk-3.0/settings.ini", "/h/.config/gtk-4.0/settings.ini"]
+        [
+            "/h/.config/gtk-3.0/settings.ini",
+            "/h/.config/gtk-4.0/settings.ini"
+        ]
     );
     assert_eq!(
         qs::stray_gtk_font_dirs("/h/.config"),
         [
-            ("/h/.config/gtk-gtk-3.0".to_string(), "/h/.config/gtk-gtk-3.0/settings.ini".to_string()),
-            ("/h/.config/gtk-gtk-4.0".to_string(), "/h/.config/gtk-gtk-4.0/settings.ini".to_string()),
+            (
+                "/h/.config/gtk-gtk-3.0".to_string(),
+                "/h/.config/gtk-gtk-3.0/settings.ini".to_string()
+            ),
+            (
+                "/h/.config/gtk-gtk-4.0".to_string(),
+                "/h/.config/gtk-gtk-4.0/settings.ini".to_string()
+            ),
         ]
     );
 }
@@ -3600,7 +4445,10 @@ fn stray_gtk_font_dir_removed_only_if_ours() {
         &only,
         Some("[Settings]\ngtk-font-name=Noto Serif 13\ngtk-theme-name=Adwaita\n")
     ));
-    assert!(!qs::stray_gtk_font_dir_removable(&only, Some("[Other]\ngtk-font-name=X 1\n")));
+    assert!(!qs::stray_gtk_font_dir_removable(
+        &only,
+        Some("[Other]\ngtk-font-name=X 1\n")
+    ));
     assert!(!qs::stray_gtk_font_dir_removable(&only, None));
     assert!(!qs::stray_gtk_font_dir_removable(&[], Some(ours)));
 }
@@ -3620,19 +4468,43 @@ fn sound_theme_exists_only_on_top_level_with_index() {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(p, text).unwrap();
     };
-    put("user/sounds/Ocean/index.theme", "[Sound Theme]\nName=Ocean\n");
-    put("user/sounds/Sounds/Zorin/index.theme", "[Sound Theme]\nName=Zorin\n");
+    put(
+        "user/sounds/Ocean/index.theme",
+        "[Sound Theme]\nName=Ocean\n",
+    );
+    put(
+        "user/sounds/Sounds/Zorin/index.theme",
+        "[Sound Theme]\nName=Zorin\n",
+    );
     put("user/sounds/NoIndex/stereo/bell.oga", "x");
     put("user/sounds/IconLike/index.theme", "[Icon Theme]\nName=x\n");
-    put("sys/sounds/freedesktop/index.theme", "[Sound Theme]\nName=Default\n");
+    put(
+        "sys/sounds/freedesktop/index.theme",
+        "[Sound Theme]\nName=Default\n",
+    );
     let dirs = vec![
         base.join("user/sounds").to_string_lossy().into_owned(),
         base.join("sys/sounds").to_string_lossy().into_owned(),
     ];
     assert!(qs::sound_theme_exists(&dirs, "Ocean"));
-    assert!(qs::sound_theme_exists(&dirs, "freedesktop"), "второй каталог XDG тоже ищется");
-    for bad in ["Sounds", "Zorin", "NoIndex", "IconLike", "", "Sounds/Zorin", "..", "Нет"] {
-        assert!(!qs::sound_theme_exists(&dirs, bad), "«{bad}» не тема на верхнем уровне");
+    assert!(
+        qs::sound_theme_exists(&dirs, "freedesktop"),
+        "второй каталог XDG тоже ищется"
+    );
+    for bad in [
+        "Sounds",
+        "Zorin",
+        "NoIndex",
+        "IconLike",
+        "",
+        "Sounds/Zorin",
+        "..",
+        "Нет",
+    ] {
+        assert!(
+            !qs::sound_theme_exists(&dirs, bad),
+            "«{bad}» не тема на верхнем уровне"
+        );
     }
     let _ = std::fs::remove_dir_all(&base);
 }
@@ -3641,7 +4513,11 @@ fn sound_theme_exists_only_on_top_level_with_index() {
 fn xdg_sound_theme_dirs_follow_spec_order() {
     assert_eq!(
         qs::xdg_sound_theme_dirs("/h/.local/share/", None),
-        ["/h/.local/share/sounds", "/usr/local/share/sounds", "/usr/share/sounds"]
+        [
+            "/h/.local/share/sounds",
+            "/usr/local/share/sounds",
+            "/usr/share/sounds"
+        ]
     );
     assert_eq!(
         qs::xdg_sound_theme_dirs("/h/d", Some("/opt/share:/usr/share::/opt/share/")),
@@ -3654,7 +4530,10 @@ fn missing_sound_theme_message_names_the_theme() {
     let _lang = i18n_pin::ru();
     let msg = qs::sound_theme_missing_message("Sounds");
     assert!(msg.contains("«Sounds»"), "{msg}");
-    assert!(!msg.contains("примен"), "это отказ, а не «применена»: {msg}");
+    assert!(
+        !msg.contains("примен"),
+        "это отказ, а не «применена»: {msg}"
+    );
 }
 
 // ── Font rendering: antialiasing, subpixels, hinting ─────────────────────
@@ -3677,7 +4556,9 @@ fn font_rendering_native_keys_per_desktop() {
                         let name = match b {
                             SoundBackend::GSettings { schema, key } => format!("{schema} {key}"),
                             SoundBackend::Xfconf { channel, prop } => format!("{channel} {prop}"),
-                            SoundBackend::KConfig { file, group, key } => format!("{file} [{group}] {key}"),
+                            SoundBackend::KConfig { file, group, key } => {
+                                format!("{file} [{group}] {key}")
+                            }
                             SoundBackend::Dde { .. } => "dde".to_string(),
                         };
                         (*k, name)
@@ -3691,23 +4572,45 @@ fn font_rendering_native_keys_per_desktop() {
     assert_eq!(
         keys,
         vec![
-            (RenderKey::Antialias, "kdeglobals [General] XftAntialias".to_string()),
-            (RenderKey::HintStyle, "kdeglobals [General] XftHintStyle".to_string()),
-            (RenderKey::SubPixel, "kdeglobals [General] XftSubPixel".to_string()),
+            (
+                RenderKey::Antialias,
+                "kdeglobals [General] XftAntialias".to_string()
+            ),
+            (
+                RenderKey::HintStyle,
+                "kdeglobals [General] XftHintStyle".to_string()
+            ),
+            (
+                RenderKey::SubPixel,
+                "kdeglobals [General] XftSubPixel".to_string()
+            ),
         ]
     );
     let (d, keys) = names("xfce").unwrap();
     assert_eq!(d, RenderDialect::Xfce);
     assert_eq!(
         keys.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>(),
-        ["xsettings /Xft/Antialias", "xsettings /Xft/Hinting", "xsettings /Xft/HintStyle", "xsettings /Xft/RGBA"]
+        [
+            "xsettings /Xft/Antialias",
+            "xsettings /Xft/Hinting",
+            "xsettings /Xft/HintStyle",
+            "xsettings /Xft/RGBA"
+        ]
     );
     for (de, schema, prefix) in [
         ("gnome", "org.gnome.desktop.interface", "font-"),
         ("budgie", "org.gnome.desktop.interface", "font-"),
         ("pantheon", "org.gnome.desktop.interface", "font-"),
-        ("cinnamon", "org.cinnamon.settings-daemon.plugins.xsettings", ""),
-        ("cinnamon-mint", "org.cinnamon.settings-daemon.plugins.xsettings", ""),
+        (
+            "cinnamon",
+            "org.cinnamon.settings-daemon.plugins.xsettings",
+            "",
+        ),
+        (
+            "cinnamon-mint",
+            "org.cinnamon.settings-daemon.plugins.xsettings",
+            "",
+        ),
         ("mate", "org.mate.font-rendering", ""),
     ] {
         let (d, keys) = names(de).unwrap();
@@ -3722,7 +4625,9 @@ fn font_rendering_native_keys_per_desktop() {
         );
     }
     // No page of its own — fonts.conf itself is the native store.
-    for de in ["lxqt", "cosmic", "deepin", "hyprland", "sway", "niri", "unknown", ""] {
+    for de in [
+        "lxqt", "cosmic", "deepin", "hyprland", "sway", "niri", "unknown", "",
+    ] {
         assert!(qs::render_native_store(de).is_none(), "{de}");
     }
 }
@@ -3738,10 +4643,21 @@ fn font_rendering_plan_values() {
     };
     let plan = qs::rendering_plan("xfce", &r, "", true);
     let xf = |prop: &str, ty: &str, v: &str| -> Vec<String> {
-        ["xfconf-query", "-c", "xsettings", "-p", prop, "-n", "-t", ty, "-s", v]
-            .iter()
-            .map(|s| s.to_string())
-            .collect()
+        [
+            "xfconf-query",
+            "-c",
+            "xsettings",
+            "-p",
+            prop,
+            "-n",
+            "-t",
+            ty,
+            "-s",
+            v,
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
     };
     assert_eq!(
         plan.primary,
@@ -3760,7 +4676,11 @@ fn font_rendering_plan_values() {
     };
     assert_eq!(
         plan.also,
-        vec![gs("font-antialiasing", "rgba"), gs("font-hinting", "full"), gs("font-rgba-order", "bgr")]
+        vec![
+            gs("font-antialiasing", "rgba"),
+            gs("font-hinting", "full"),
+            gs("font-rgba-order", "bgr")
+        ]
     );
     // Without gsettings the common layer is not offered.
     assert!(qs::rendering_plan("xfce", &r, "", false).also.is_empty());
@@ -3773,16 +4693,33 @@ fn font_rendering_plan_values() {
     let kde = qs::rendering_plan("kde", &r, "/usr/bin/kwriteconfig6", true);
     assert_eq!(
         kde.primary[1],
-        ["/usr/bin/kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "XftHintStyle", "--notify", "hintfull"]
-            .iter()
-            .map(|s| s.to_string())
-            .collect::<Vec<_>>()
+        [
+            "/usr/bin/kwriteconfig6",
+            "--file",
+            "kdeglobals",
+            "--group",
+            "General",
+            "--key",
+            "XftHintStyle",
+            "--notify",
+            "hintfull"
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect::<Vec<_>>()
     );
     // No antialiasing: GNOME "none", subpixels removed.
-    let off = qs::FontRendering { antialias: false, ..r.clone() }.normalized();
+    let off = qs::FontRendering {
+        antialias: false,
+        ..r.clone()
+    }
+    .normalized();
     assert_eq!(off.subpixel, "none");
     assert_eq!(off.gnome_antialiasing(), "none");
-    let gray = qs::FontRendering { subpixel: "none".to_string(), ..r.clone() };
+    let gray = qs::FontRendering {
+        subpixel: "none".to_string(),
+        ..r.clone()
+    };
     assert_eq!(gray.gnome_antialiasing(), "grayscale");
     assert_eq!(gray.gnome_rgba_order(), "rgb");
     // Tiling sessions: no native store, but GTK gets the GNOME keys.
@@ -3797,7 +4734,11 @@ fn font_rendering_answers_and_merge() {
     use qs::{RenderDialect as D, RenderKey as K};
     let gnome = qs::parse_render_answers(
         D::Gnome,
-        &[(K::Antialias, "'rgba'\n".into()), (K::HintStyle, "'medium'".into()), (K::SubPixel, "'vbgr'".into())],
+        &[
+            (K::Antialias, "'rgba'\n".into()),
+            (K::HintStyle, "'medium'".into()),
+            (K::SubPixel, "'vbgr'".into()),
+        ],
     );
     assert_eq!(gnome.antialias, Some(true));
     assert_eq!(gnome.subpixel.as_deref(), Some("vbgr"));
@@ -3816,8 +4757,17 @@ fn font_rendering_answers_and_merge() {
     assert_eq!(xfce.antialias, Some(false));
     assert_eq!(xfce.hinting.as_deref(), Some("none"));
     // "-1" in XFCE means unset.
-    assert_eq!(qs::parse_render_answers(D::Xfce, &[(K::Antialias, "-1".into())]).antialias, None);
-    let kde = qs::parse_render_answers(D::Kde, &[(K::Antialias, "".into()), (K::HintStyle, "hintslight".into())]);
+    assert_eq!(
+        qs::parse_render_answers(D::Xfce, &[(K::Antialias, "-1".into())]).antialias,
+        None
+    );
+    let kde = qs::parse_render_answers(
+        D::Kde,
+        &[
+            (K::Antialias, "".into()),
+            (K::HintStyle, "hintslight".into()),
+        ],
+    );
     assert_eq!(kde.antialias, None);
     assert_eq!(kde.hinting.as_deref(), Some("slight"));
 
@@ -3832,8 +4782,15 @@ fn font_rendering_answers_and_merge() {
     assert!(merged.antialias);
     assert_eq!(merged.subpixel, "vbgr");
     assert_eq!(merged.hinting, "medium");
-    assert_eq!(merged.exclude, Some((7, 12)), "диапазон — только из fonts.conf");
-    assert_eq!(qs::merge_rendering(&Default::default(), &Default::default()), qs::FontRendering::default());
+    assert_eq!(
+        merged.exclude,
+        Some((7, 12)),
+        "диапазон — только из fonts.conf"
+    );
+    assert_eq!(
+        qs::merge_rendering(&Default::default(), &Default::default()),
+        qs::FontRendering::default()
+    );
 }
 
 const FOREIGN_FONTS_CONF: &str = r#"<?xml version="1.0"?>
@@ -3872,7 +4829,10 @@ fn fontconfig_block_merges_and_round_trips() {
     assert_eq!(back.hinting.as_deref(), Some("slight"));
     assert_eq!(back.exclude, Some((8, 15)));
     // Range in pixels — at 96 DPI 8pt = 11px, 15pt = 20px.
-    assert!(fresh.contains("<double>11</double>") && fresh.contains("<double>20</double>"), "{fresh}");
+    assert!(
+        fresh.contains("<double>11</double>") && fresh.contains("<double>20</double>"),
+        "{fresh}"
+    );
 
     // A foreign file: everything foreign in place, our block last.
     let merged = qs::fontconfig_with_block(Some(FOREIGN_FONTS_CONF), &block).unwrap();
@@ -3884,8 +4844,13 @@ fn fontconfig_block_merges_and_round_trips() {
     assert_eq!(qs::fontconfig_rendering(&merged).antialias, Some(true));
 
     // A repeated write replaces the block instead of accumulating.
-    let r2 = qs::FontRendering { hinting: "full".to_string(), exclude: None, ..r.clone() };
-    let again = qs::fontconfig_with_block(Some(&merged), &qs::fontconfig_block(&r2, Some(120))).unwrap();
+    let r2 = qs::FontRendering {
+        hinting: "full".to_string(),
+        exclude: None,
+        ..r.clone()
+    };
+    let again =
+        qs::fontconfig_with_block(Some(&merged), &qs::fontconfig_block(&r2, Some(120))).unwrap();
     assert_eq!(again.matches(">>> Rexon").count(), 1, "{again}");
     assert_eq!(again.matches("<<< Rexon").count(), 1);
     let back = qs::fontconfig_rendering(&again);
@@ -3893,10 +4858,13 @@ fn fontconfig_block_merges_and_round_trips() {
     assert_eq!(back.exclude, None);
     assert_eq!(back.dpi, Some(120));
     // And the same thing twice in a row — without text drift.
-    let twice = qs::fontconfig_with_block(Some(&again), &qs::fontconfig_block(&r2, Some(120))).unwrap();
+    let twice =
+        qs::fontconfig_with_block(Some(&again), &qs::fontconfig_block(&r2, Some(120))).unwrap();
     assert_eq!(twice, again);
     // The foreign content did not move meanwhile.
-    assert!(again.starts_with(&FOREIGN_FONTS_CONF[..FOREIGN_FONTS_CONF.find("</fontconfig>").unwrap()]));
+    assert!(
+        again.starts_with(&FOREIGN_FONTS_CONF[..FOREIGN_FONTS_CONF.find("</fontconfig>").unwrap()])
+    );
 }
 
 /// A broken file and a cut block mean refusal, not a guess: an error in
@@ -3917,9 +4885,13 @@ fn fontconfig_block_refuses_to_guess() {
         );
     }
     let cut = "<fontconfig>\n  <!-- >>> Rexon: font rendering (managed by Rexon, edits are overwritten) -->\n</fontconfig>\n";
-    assert_eq!(qs::fontconfig_with_block(Some(cut), &block), Err(qs::FontconfigRefusal::BrokenBlock));
+    assert_eq!(
+        qs::fontconfig_with_block(Some(cut), &block),
+        Err(qs::FontconfigRefusal::BrokenBlock)
+    );
     // An empty `<fontconfig/>` root is expanded.
-    let out = qs::fontconfig_with_block(Some("<?xml version=\"1.0\"?>\n<fontconfig/>\n"), &block).unwrap();
+    let out = qs::fontconfig_with_block(Some("<?xml version=\"1.0\"?>\n<fontconfig/>\n"), &block)
+        .unwrap();
     assert!(out.contains("<fontconfig>\n  <!-- >>> Rexon"), "{out}");
     assert_eq!(qs::fontconfig_rendering(&out).antialias, Some(true));
 }
@@ -3969,18 +4941,32 @@ fn fontconfig_reads_kde_shaped_file() {
 
 /// Antialiasing labels in Russian: the catalog knows them instead of returning English.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn font_rendering_texts_russian() {
     let _lang = i18n_pin::ru();
     assert_eq!(qs::text_template("font.aa").as_deref(), Some("Сглаживание"));
     assert_eq!(qs::text_template("font.aa_to").as_deref(), Some("до"));
-    assert_eq!(qs::text_template("font.hinting").as_deref(), Some("Хинтинг:"));
+    assert_eq!(
+        qs::text_template("font.hinting").as_deref(),
+        Some("Хинтинг:")
+    );
     let hint: Vec<String> = qs::hinting_choices().into_iter().map(|(_, l)| l).collect();
     assert_eq!(hint, ["Нет", "Лёгкий", "Средний", "Полный"]);
     let sub: Vec<String> = qs::subpixel_choices().into_iter().map(|(_, l)| l).collect();
-    assert_eq!(sub, ["Нет", "RGB", "BGR", "Вертикальная RGB", "Вертикальная BGR"]);
-    let refused = qs::rendering_status(&qs::RenderingOutcome::FontconfigRefused("/h/.config/fontconfig/fonts.conf".into()));
-    assert!(refused.contains("/h/.config/fontconfig/fonts.conf") && refused.contains("не тронул"), "{refused}");
+    assert_eq!(
+        sub,
+        ["Нет", "RGB", "BGR", "Вертикальная RGB", "Вертикальная BGR"]
+    );
+    let refused = qs::rendering_status(&qs::RenderingOutcome::FontconfigRefused(
+        "/h/.config/fontconfig/fonts.conf".into(),
+    ));
+    assert!(
+        refused.contains("/h/.config/fontconfig/fonts.conf") && refused.contains("не тронул"),
+        "{refused}"
+    );
     assert!(qs::rendering_status(&qs::RenderingOutcome::Saved).starts_with("✅ Сглаживание"));
 }
 
@@ -3994,7 +4980,11 @@ fn font_render_presets_follow_mate() {
         subpixel: "bgr".to_string(),
         hinting: "none".to_string(),
     };
-    assert_eq!(qs::render_preset_of(&mine), None, "своя настройка — ни один набор");
+    assert_eq!(
+        qs::render_preset_of(&mine),
+        None,
+        "своя настройка — ни один набор"
+    );
     let want = [
         ("monochrome", false, "none", "full"),
         ("best_shapes", true, "none", "medium"),
@@ -4003,33 +4993,63 @@ fn font_render_presets_follow_mate() {
     ];
     for (id, aa, sub, hint) in want {
         let p = qs::render_preset(id, &mine).expect(id);
-        assert_eq!((p.antialias, p.subpixel.as_str(), p.hinting.as_str()), (aa, sub, hint), "{id}");
+        assert_eq!(
+            (p.antialias, p.subpixel.as_str(), p.hinting.as_str()),
+            (aa, sub, hint),
+            "{id}"
+        );
         assert_eq!(p.exclude, Some((6, 10)), "{id}: диапазон остаётся");
         assert_eq!(qs::render_preset_of(&p), Some(id), "{id}: узнаётся обратно");
     }
     // Without antialiasing subpixels are "none" — «Субпиксельное» sets RGB.
     let gray = qs::render_preset("best_shapes", &mine).unwrap();
-    assert_eq!(qs::render_preset("subpixel", &gray).unwrap().subpixel, "rgb");
+    assert_eq!(
+        qs::render_preset("subpixel", &gray).unwrap().subpixel,
+        "rgb"
+    );
     assert!(qs::render_preset("nonsense", &mine).is_none());
     assert_eq!(qs::render_preset_choices().len(), qs::RENDER_PRESETS.len());
 }
 
 /// Ready-made preset labels in Russian.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "нужна живая машина: собирает po/ru.po настоящим msgfmt"
+)]
 fn font_render_presets_russian() {
     let _lang = i18n_pin::ru();
-    assert_eq!(qs::text_template("font.render_presets").as_deref(), Some("Быстрый выбор:"));
-    let labels: Vec<String> = qs::render_preset_choices().into_iter().map(|(_, l, _)| l).collect();
-    assert_eq!(labels, ["Монохромный", "Лучшие формы", "Лучший контраст", "Субпиксельное (ЖК-экраны)"]);
-    assert!(qs::render_preset_choices().iter().all(|(_, _, tip)| tip.chars().any(|c| ('а'..='я').contains(&c))));
+    assert_eq!(
+        qs::text_template("font.render_presets").as_deref(),
+        Some("Быстрый выбор:")
+    );
+    let labels: Vec<String> = qs::render_preset_choices()
+        .into_iter()
+        .map(|(_, l, _)| l)
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            "Монохромный",
+            "Лучшие формы",
+            "Лучший контраст",
+            "Субпиксельное (ЖК-экраны)"
+        ]
+    );
+    assert!(qs::render_preset_choices()
+        .iter()
+        .all(|(_, _, tip)| tip.chars().any(|c| ('а'..='я').contains(&c))));
 }
 
 // ── «Изменить все шрифты» and forced DPI ─────────────────────────────────
 
 fn now(list: &[(&str, &str, i32)]) -> Vec<qs::FontNow> {
     list.iter()
-        .map(|(t, f, s)| qs::FontNow { target: t.to_string(), family: f.to_string(), size: *s })
+        .map(|(t, f, s)| qs::FontNow {
+            target: t.to_string(),
+            family: f.to_string(),
+            size: *s,
+        })
         .collect()
 }
 
@@ -4045,10 +5065,19 @@ fn change_all_fonts_rules() {
         ("title", "Noto Sans", 10),
     ]);
     let (plan, kept) = qs::change_all_fonts(&cur, "Inter", 12, "both", false);
-    let got: Vec<(&str, &str, i32)> = plan.iter().map(|f| (f.target.as_str(), f.family.as_str(), f.size)).collect();
+    let got: Vec<(&str, &str, i32)> = plan
+        .iter()
+        .map(|f| (f.target.as_str(), f.family.as_str(), f.size))
+        .collect();
     assert_eq!(
         got,
-        [("system", "Inter", 12), ("mono", "Hack", 12), ("small", "Inter", 10), ("menu", "Inter", 12), ("title", "Inter", 12)]
+        [
+            ("system", "Inter", 12),
+            ("mono", "Hack", 12),
+            ("small", "Inter", 10),
+            ("menu", "Inter", 12),
+            ("title", "Inter", 12)
+        ]
     );
     assert!(kept);
     // A monospace family goes into monospace too.
@@ -4063,7 +5092,10 @@ fn change_all_fonts_rules() {
     assert_eq!(plan[2].size, 9);
     // Family only — the sizes stay their own.
     let (plan, _) = qs::change_all_fonts(&cur, "Inter", 20, "family", false);
-    assert_eq!(plan.iter().map(|f| f.size).collect::<Vec<_>>(), [10, 10, 8, 10, 10]);
+    assert_eq!(
+        plan.iter().map(|f| f.size).collect::<Vec<_>>(),
+        [10, 10, 8, 10, 10]
+    );
     // No monospace of its own, and a regular one is chosen — monospace is not touched.
     let bare = now(&[("system", "Noto Sans", 10), ("mono", "", 0)]);
     let (plan, _) = qs::change_all_fonts(&bare, "Inter", 11, "both", false);
@@ -4072,11 +5104,17 @@ fn change_all_fonts_rules() {
 
 #[test]
 fn fc_spacing_decides_monospace() {
-    assert_eq!(qs::fc_spacing_argv("DejaVu Sans Mono"), ["fc-list", ":family=DejaVu Sans Mono", "spacing"]);
+    assert_eq!(
+        qs::fc_spacing_argv("DejaVu Sans Mono"),
+        ["fc-list", ":family=DejaVu Sans Mono", "spacing"]
+    );
     assert_eq!(qs::fc_spacing_argv("Foo-Bar:X")[1], ":family=Foo\\-Bar\\:X");
     assert!(qs::parse_fc_spacing(":spacing=100\n:spacing=100\n"));
     assert!(qs::parse_fc_spacing(":spacing=90\n"));
-    assert!(!qs::parse_fc_spacing(":\n:spacing=100\n"), "есть пропорциональное начертание");
+    assert!(
+        !qs::parse_fc_spacing(":\n:spacing=100\n"),
+        "есть пропорциональное начертание"
+    );
     assert!(!qs::parse_fc_spacing(""), "семейство не найдено");
 }
 
@@ -4086,18 +5124,28 @@ fn fc_spacing_decides_monospace() {
 fn font_dpi_store_per_desktop() {
     use qs::FontDpiStore as S;
     assert_eq!(qs::font_dpi_store("kde", false), Some(S::Kde));
-    assert_eq!(qs::font_dpi_store("kde", true), None, "Plasma Wayland: шрифты следуют масштабу экрана");
+    assert_eq!(
+        qs::font_dpi_store("kde", true),
+        None,
+        "Plasma Wayland: шрифты следуют масштабу экрана"
+    );
     assert_eq!(qs::font_dpi_store("xfce", true), Some(S::Xfce));
     assert_eq!(qs::font_dpi_store("mate", false), Some(S::Mate));
     assert_eq!(qs::font_dpi_store("lxqt", false), Some(S::Fontconfig));
     assert_eq!(
         qs::font_dpi_store("cinnamon-mint", false),
-        Some(S::TextScaling { schema: "org.cinnamon.desktop.interface".into() })
+        Some(S::TextScaling {
+            schema: "org.cinnamon.desktop.interface".into()
+        })
     );
-    for de in ["gnome", "budgie", "pantheon", "cosmic", "deepin", "hyprland", ""] {
+    for de in [
+        "gnome", "budgie", "pantheon", "cosmic", "deepin", "hyprland", "",
+    ] {
         assert_eq!(
             qs::font_dpi_store(de, true),
-            Some(S::TextScaling { schema: "org.gnome.desktop.interface".into() }),
+            Some(S::TextScaling {
+                schema: "org.gnome.desktop.interface".into()
+            }),
             "{de}"
         );
     }
@@ -4106,18 +5154,32 @@ fn font_dpi_store_per_desktop() {
         v(qs::font_dpi_write_argv(&S::Kde, Some(120), "kwriteconfig6")),
         "kwriteconfig6 --file kcmfonts --group General --key forceFontDPI --notify 120"
     );
-    assert_eq!(v(qs::font_dpi_write_argv(&S::Kde, None, "kwriteconfig6")).rsplit(' ').next(), Some("0"));
+    assert_eq!(
+        v(qs::font_dpi_write_argv(&S::Kde, None, "kwriteconfig6"))
+            .rsplit(' ')
+            .next(),
+        Some("0")
+    );
     assert_eq!(
         v(qs::font_dpi_write_argv(&S::Xfce, None, "")),
         "xfconf-query -c xsettings -p /Xft/DPI -n -t int -s -1"
     );
-    assert_eq!(v(qs::font_dpi_write_argv(&S::Mate, Some(110), "")), "gsettings set org.mate.font-rendering dpi 110.0");
-    let gnome = S::TextScaling { schema: "org.gnome.desktop.interface".into() };
+    assert_eq!(
+        v(qs::font_dpi_write_argv(&S::Mate, Some(110), "")),
+        "gsettings set org.mate.font-rendering dpi 110.0"
+    );
+    let gnome = S::TextScaling {
+        schema: "org.gnome.desktop.interface".into(),
+    };
     assert_eq!(
         v(qs::font_dpi_write_argv(&gnome, Some(120), "")),
         "gsettings set org.gnome.desktop.interface text-scaling-factor 1.25"
     );
-    assert_eq!(qs::font_dpi_value(&gnome, Some(1000)), "3.00", "схема не пускает выше 3.0");
+    assert_eq!(
+        qs::font_dpi_value(&gnome, Some(1000)),
+        "3.00",
+        "схема не пускает выше 3.0"
+    );
     assert_eq!(qs::font_dpi_value(&gnome, None), "1.0");
     assert!(qs::font_dpi_write_argv(&S::Fontconfig, Some(120), "").is_none());
     // Reading back.
@@ -4146,8 +5208,13 @@ fn deepin_x11_font_dpi_is_refused() {
     assert_eq!(note, rexon_core::dde::not_treeland_message());
     // The others keep the former label.
     assert_eq!(qs::font_dpi_note_for("kde", None), qs::font_dpi_note(None));
-    let gnome = qs::FontDpiStore::TextScaling { schema: "org.gnome.desktop.interface".into() };
-    assert_eq!(qs::font_dpi_note_for("deepin", Some(&gnome)), qs::font_dpi_note(Some(&gnome)));
+    let gnome = qs::FontDpiStore::TextScaling {
+        schema: "org.gnome.desktop.interface".into(),
+    };
+    assert_eq!(
+        qs::font_dpi_note_for("deepin", Some(&gnome)),
+        qs::font_dpi_note(Some(&gnome))
+    );
 }
 
 /// Old GNOME: rendering lives in the settings daemon schema, with the same
@@ -4160,7 +5227,10 @@ fn legacy_gnome_xsettings_rendering() {
         subpixel: "bgr".to_string(),
         hinting: "full".to_string(),
     };
-    let argv: Vec<String> = qs::legacy_rendering_argv(&r).into_iter().map(|a| a.join(" ")).collect();
+    let argv: Vec<String> = qs::legacy_rendering_argv(&r)
+        .into_iter()
+        .map(|a| a.join(" "))
+        .collect();
     assert_eq!(
         argv,
         vec![
@@ -4174,23 +5244,40 @@ fn legacy_gnome_xsettings_rendering() {
         "gsettings writable org.gnome.settings-daemon.plugins.xsettings antialiasing"
     );
     assert!(qs::legacy_render_available("true\n"));
-    assert!(!qs::legacy_render_available(""), "ключа нет — gsettings ничего не напечатал");
+    assert!(
+        !qs::legacy_render_available(""),
+        "ключа нет — gsettings ничего не напечатал"
+    );
     let (dialect, reads) = qs::legacy_rendering_read_argv();
     assert_eq!(reads.len(), 3);
     let parts = qs::parse_render_answers(
         dialect,
-        &reads.iter().map(|(k, _)| (*k, match k {
-            qs::RenderKey::Antialias => "'grayscale'".to_string(),
-            qs::RenderKey::HintStyle => "'medium'".to_string(),
-            _ => "'rgb'".to_string(),
-        })).collect::<Vec<_>>(),
+        &reads
+            .iter()
+            .map(|(k, _)| {
+                (
+                    *k,
+                    match k {
+                        qs::RenderKey::Antialias => "'grayscale'".to_string(),
+                        qs::RenderKey::HintStyle => "'medium'".to_string(),
+                        _ => "'rgb'".to_string(),
+                    },
+                )
+            })
+            .collect::<Vec<_>>(),
     );
     assert_eq!(parts.antialias, Some(true));
     assert_eq!(parts.subpixel.as_deref(), Some("none"));
     assert_eq!(parts.hinting.as_deref(), Some("medium"));
     // Old keys are read only when the new ones gave nothing.
-    assert!(qs::rendering_needs_legacy(&qs::RenderingParts::default(), true));
-    assert!(!qs::rendering_needs_legacy(&qs::RenderingParts::default(), false));
+    assert!(qs::rendering_needs_legacy(
+        &qs::RenderingParts::default(),
+        true
+    ));
+    assert!(!qs::rendering_needs_legacy(
+        &qs::RenderingParts::default(),
+        false
+    ));
     assert!(!qs::rendering_needs_legacy(&parts, true));
     for de in ["gnome", "budgie", "pantheon"] {
         assert!(qs::legacy_render_is_native(de), "{de}");
@@ -4212,30 +5299,57 @@ fn font_dpi_xresources() {
     for de in ["gnome", "budgie", "pantheon"] {
         assert_eq!(
             qs::font_dpi_store(de, false),
-            Some(S::TextScaling { schema: "org.gnome.desktop.interface".into() }),
+            Some(S::TextScaling {
+                schema: "org.gnome.desktop.interface".into()
+            }),
             "{de}: своя служба настроек раздаёт Xft/DPI сама"
         );
     }
     assert!(qs::font_dpi_xresources_also("lxqt", false));
     assert!(!qs::font_dpi_xresources_also("lxqt", true));
     assert!(!qs::font_dpi_xresources_also("xfce", false));
-    assert_eq!(qs::font_dpi_write_argv(&S::Xresources, Some(120), ""), None, "это файл");
+    assert_eq!(
+        qs::font_dpi_write_argv(&S::Xresources, Some(120), ""),
+        None,
+        "это файл"
+    );
 
     let user = "! мои ресурсы\nXTerm*faceName: Hack\nXft.dpi: 96\n";
     let text = qs::xresources_with_dpi(Some(user), Some(144)).unwrap();
     assert!(text.starts_with(user.trim_end()), "{text}");
     assert!(text.ends_with("! >>> Rexon: font DPI (managed by Rexon, edits are overwritten)\nXft.dpi: 144\n! <<< Rexon: font DPI\n"), "{text}");
-    assert_eq!(qs::xresources_dpi(&text), Some(144), "наш блок последний — он и действует");
+    assert_eq!(
+        qs::xresources_dpi(&text),
+        Some(144),
+        "наш блок последний — он и действует"
+    );
     let again = qs::xresources_with_dpi(Some(&text), Some(120)).unwrap();
     assert_eq!(again.matches(">>> Rexon").count(), 1);
     assert_eq!(qs::xresources_dpi(&again), Some(120));
     let off = qs::xresources_with_dpi(Some(&again), None).unwrap();
     assert_eq!(off, user);
-    assert_eq!(qs::xresources_dpi(&off), Some(96), "чужое значение остаётся");
-    assert_eq!(qs::xresources_with_dpi(None, Some(110)).unwrap().lines().nth(1), Some("Xft.dpi: 110"));
-    assert_eq!(qs::xresources_with_dpi(Some("! >>> Rexon: font DPI\nXft.dpi: 1\n"), Some(2)), None, "разорванный блок");
+    assert_eq!(
+        qs::xresources_dpi(&off),
+        Some(96),
+        "чужое значение остаётся"
+    );
+    assert_eq!(
+        qs::xresources_with_dpi(None, Some(110))
+            .unwrap()
+            .lines()
+            .nth(1),
+        Some("Xft.dpi: 110")
+    );
+    assert_eq!(
+        qs::xresources_with_dpi(Some("! >>> Rexon: font DPI\nXft.dpi: 1\n"), Some(2)),
+        None,
+        "разорванный блок"
+    );
     assert_eq!(qs::xresources_dpi("! Xft.dpi: 200\n"), None, "комментарий");
-    assert_eq!(qs::xrdb_merge_argv("/r/x.ad").join(" "), "xrdb -nocpp -merge /r/x.ad");
+    assert_eq!(
+        qs::xrdb_merge_argv("/r/x.ad").join(" "),
+        "xrdb -nocpp -merge /r/x.ad"
+    );
     let _lang = i18n_pin::en();
     assert!(qs::font_dpi_note(Some(&S::Xresources)).contains("~/.Xresources"));
 }
@@ -4245,8 +5359,17 @@ fn font_dpi_xresources() {
 #[test]
 fn font_manager_list_and_files() {
     let dirs = qs::font_user_dirs("/home/u", "/home/u/.local/share");
-    assert_eq!(dirs, vec!["/home/u/.local/share/fonts".to_string(), "/home/u/.fonts".to_string()]);
-    assert_eq!(qs::fc_list_fonts_argv().join(" "), "fc-list --format %{family[0]}\t%{style[0]}\t%{file}\t%{foundry}\t%{lang}\n");
+    assert_eq!(
+        dirs,
+        vec![
+            "/home/u/.local/share/fonts".to_string(),
+            "/home/u/.fonts".to_string()
+        ]
+    );
+    assert_eq!(
+        qs::fc_list_fonts_argv().join(" "),
+        "fc-list --format %{family[0]}\t%{style[0]}\t%{file}\t%{foundry}\t%{lang}\n"
+    );
     let out = "Noto Sans\tBold\t/usr/share/fonts/noto/NotoSans-Bold.ttf\n\
                Noto Sans\tRegular\t/usr/share/fonts/noto/NotoSans-Regular.ttf\n\
                Noto Sans\tThin Italic\t/usr/share/fonts/noto/NotoSans-ThinItalic.ttf\n\
@@ -4257,13 +5380,35 @@ fn font_manager_list_and_files() {
                Evil\tRegular\t/home/u/.local/share/fonts/../../../../usr/share/fonts/x.ttf\n";
     let fonts = qs::parse_fc_list_fonts(out, &dirs);
     assert_eq!(fonts.len(), 6, "повтор снят, битая строка пропущена");
-    assert!(fonts.iter().find(|f| f.family == "alpha Mono").unwrap().user);
-    assert_eq!(fonts.iter().find(|f| f.family == "alpha Mono").unwrap().style, "Regular");
+    assert!(
+        fonts
+            .iter()
+            .find(|f| f.family == "alpha Mono")
+            .unwrap()
+            .user
+    );
+    assert_eq!(
+        fonts
+            .iter()
+            .find(|f| f.family == "alpha Mono")
+            .unwrap()
+            .style,
+        "Regular"
+    );
     assert!(fonts.iter().find(|f| f.family == "Old").unwrap().user);
-    assert!(!fonts.iter().find(|f| f.family == "Evil").unwrap().user, "`..` не выводит из каталога");
+    assert!(
+        !fonts.iter().find(|f| f.family == "Evil").unwrap().user,
+        "`..` не выводит из каталога"
+    );
     assert!(!fonts.iter().find(|f| f.family == "Noto Sans").unwrap().user);
-    assert!(!qs::font_file_is_user("/home/u/.local/share/fonts", &dirs), "сам каталог — не файл");
-    assert!(!qs::font_file_is_user("/home/u/.local/share/fontsX/a.ttf", &dirs));
+    assert!(
+        !qs::font_file_is_user("/home/u/.local/share/fonts", &dirs),
+        "сам каталог — не файл"
+    );
+    assert!(!qs::font_file_is_user(
+        "/home/u/.local/share/fontsX/a.ttf",
+        &dirs
+    ));
 
     // A variable font: the whole file (without a name) and its named styles —
     // the italic file gets no extra «Regular».
@@ -4272,39 +5417,71 @@ fn font_manager_list_and_files() {
                Adwaita Sans\tBold Italic\t/f/AdwaitaSans-Italic.ttf\n\
                Adwaita Sans\t\t/f/AdwaitaSans-Regular.ttf\n\
                Adwaita Sans\tRegular\t/f/AdwaitaSans-Regular.ttf\n";
-    let styles: Vec<(String, String)> =
-        qs::parse_fc_list_fonts(var, &dirs).into_iter().map(|f| (f.style, f.file)).collect();
+    let styles: Vec<(String, String)> = qs::parse_fc_list_fonts(var, &dirs)
+        .into_iter()
+        .map(|f| (f.style, f.file))
+        .collect();
     assert_eq!(
         styles,
         vec![
-            ("Italic".to_string(), "/f/AdwaitaSans-Italic.ttf".to_string()),
-            ("Bold Italic".to_string(), "/f/AdwaitaSans-Italic.ttf".to_string()),
-            ("Regular".to_string(), "/f/AdwaitaSans-Regular.ttf".to_string()),
+            (
+                "Italic".to_string(),
+                "/f/AdwaitaSans-Italic.ttf".to_string()
+            ),
+            (
+                "Bold Italic".to_string(),
+                "/f/AdwaitaSans-Italic.ttf".to_string()
+            ),
+            (
+                "Regular".to_string(),
+                "/f/AdwaitaSans-Regular.ttf".to_string()
+            ),
         ]
     );
 
     let groups = qs::group_font_families(&fonts);
     let names: Vec<&str> = groups.iter().map(|g| g.family.as_str()).collect();
-    assert_eq!(names, vec!["alpha Mono", "Evil", "Noto Sans", "Old"], "по алфавиту без учёта регистра");
+    assert_eq!(
+        names,
+        vec!["alpha Mono", "Evil", "Noto Sans", "Old"],
+        "по алфавиту без учёта регистра"
+    );
     let noto = groups.iter().find(|g| g.family == "Noto Sans").unwrap();
     let styles: Vec<&str> = noto.styles.iter().map(|f| f.style.as_str()).collect();
-    assert_eq!(styles, vec!["Thin Italic", "Regular", "Bold"], "от тонкого к жирному");
+    assert_eq!(
+        styles,
+        vec!["Thin Italic", "Regular", "Bold"],
+        "от тонкого к жирному"
+    );
     assert!(noto.has_system() && !noto.has_user());
     assert!(qs::font_family_matches("Noto Sans Mono", "sans mono"));
     assert!(!qs::font_family_matches("Noto Sans", "serif"));
 
-    assert!(qs::font_install_ext_ok("/x/A.TTF") && qs::font_install_ext_ok("a.woff2") && qs::font_install_ext_ok("b.pcf.gz"));
+    assert!(
+        qs::font_install_ext_ok("/x/A.TTF")
+            && qs::font_install_ext_ok("a.woff2")
+            && qs::font_install_ext_ok("b.pcf.gz")
+    );
     assert!(!qs::font_install_ext_ok("a.zip"));
     assert!(qs::font_install_filter().contains("*.otf"));
-    assert_eq!(qs::fc_query_families_argv("/x/a.ttc").join(" "), "fc-query --format %{family[0]}\n /x/a.ttc");
-    assert_eq!(qs::parse_fc_query_families("A\nB\nA\n\n"), vec!["A".to_string(), "B".to_string()]);
+    assert_eq!(
+        qs::fc_query_families_argv("/x/a.ttc").join(" "),
+        "fc-query --format %{family[0]}\n /x/a.ttc"
+    );
+    assert_eq!(
+        qs::parse_fc_query_families("A\nB\nA\n\n"),
+        vec!["A".to_string(), "B".to_string()]
+    );
     assert!(qs::parse_fc_query_families("").is_empty());
     assert_eq!(
         qs::font_install_dest("/home/u/.local/share", "/tmp/dl/My Font.ttf").as_deref(),
         Some("/home/u/.local/share/fonts/My Font.ttf")
     );
     assert_eq!(qs::font_install_dest("/d", "/"), None);
-    assert_eq!(qs::fc_cache_argv("/d/fonts").join(" "), "fc-cache -f /d/fonts");
+    assert_eq!(
+        qs::fc_cache_argv("/d/fonts").join(" "),
+        "fc-cache -f /d/fonts"
+    );
 }
 
 /// «Управление шрифтами» labels: the question before deletion also names the
@@ -4312,20 +5489,39 @@ fn font_manager_list_and_files() {
 #[test]
 fn font_manager_texts_english() {
     let _lang = i18n_pin::en();
-    let (title, text) = qs::font_remove_confirm("Inter", 2, &["Inter".to_string(), "Inter Display".to_string()]);
+    let (title, text) = qs::font_remove_confirm(
+        "Inter",
+        2,
+        &["Inter".to_string(), "Inter Display".to_string()],
+    );
     assert_eq!(title, "Remove Font");
-    assert!(text.starts_with("Remove the font Inter (2 files)?"), "{text}");
+    assert!(
+        text.starts_with("Remove the font Inter (2 files)?"),
+        "{text}"
+    );
     assert!(text.contains("Inter Display"), "{text}");
     let (_, one) = qs::font_remove_confirm("Inter", 1, &["Inter".to_string()]);
-    assert!(one.starts_with("Remove the font Inter (1 file)?") && !one.contains("also hold"), "{one}");
+    assert!(
+        one.starts_with("Remove the font Inter (1 file)?") && !one.contains("also hold"),
+        "{one}"
+    );
     assert!(qs::font_remove_status("Inter", 0, 0).contains("together with that package"));
-    assert_eq!(qs::font_remove_status("Inter", 2, 0), "✅ Font removed: Inter");
+    assert_eq!(
+        qs::font_remove_status("Inter", 2, 0),
+        "✅ Font removed: Inter"
+    );
     assert_eq!(qs::font_manager_summary(3, 1), "3 font families, yours: 1");
     assert_eq!(
-        qs::font_install_status(&qs::FontInstallOutcome::Installed(vec!["A".into(), "B".into()])),
+        qs::font_install_status(&qs::FontInstallOutcome::Installed(vec![
+            "A".into(),
+            "B".into()
+        ])),
         "✅ Font installed: A, B"
     );
-    assert!(qs::font_install_status(&qs::FontInstallOutcome::NotAFont("x.txt".into())).contains("x.txt"));
+    assert!(
+        qs::font_install_status(&qs::FontInstallOutcome::NotAFont("x.txt".into()))
+            .contains("x.txt")
+    );
     assert_eq!(
         qs::font_install_status(&qs::FontInstallOutcome::InstalledForAll(vec!["A".into()])),
         "✅ Font installed for all users: A"
@@ -4333,8 +5529,21 @@ fn font_manager_texts_english() {
     assert!(qs::font_remove_shared_note().contains("password"));
     let keys: Vec<&str> = qs::font_manager_texts().iter().map(|(k, _)| *k).collect();
     for k in [
-        "open", "close", "search", "install", "remove", "system", "user", "empty", "pick", "sample", "no_fclist",
-        "shared", "install_all_tip", "scope_tip", "copy_shared",
+        "open",
+        "close",
+        "search",
+        "install",
+        "remove",
+        "system",
+        "user",
+        "empty",
+        "pick",
+        "sample",
+        "no_fclist",
+        "shared",
+        "install_all_tip",
+        "scope_tip",
+        "copy_shared",
     ] {
         assert!(keys.contains(&k), "{k}");
     }
@@ -4352,20 +5561,41 @@ fn font_manager_origin_filter_and_sample() {
                Noto Sans\tRegular\t/usr/share/fonts/noto/NotoSans-Regular.ttf\n";
     let groups = qs::group_font_families(&qs::parse_fc_list_fonts(out, &dirs));
     let names = |v: &[qs::FontFamilyGroup]| v.iter().map(|g| g.family.clone()).collect::<Vec<_>>();
-    assert_eq!(names(&qs::font_group_view(&groups, "all", "")), vec!["Inter", "Mine", "Noto Sans"]);
+    assert_eq!(
+        names(&qs::font_group_view(&groups, "all", "")),
+        vec!["Inter", "Mine", "Noto Sans"]
+    );
     let user = qs::font_group_view(&groups, "user", "");
     assert_eq!(names(&user), vec!["Inter", "Mine"]);
-    assert_eq!(user[0].styles.len(), 1, "у смешанного семейства в «Личных» только свои начертания");
+    assert_eq!(
+        user[0].styles.len(),
+        1,
+        "у смешанного семейства в «Личных» только свои начертания"
+    );
     assert_eq!(user[0].styles[0].style, "Italic");
     let system = qs::font_group_view(&groups, "system", "");
     assert_eq!(names(&system), vec!["Inter", "Noto Sans"]);
     assert_eq!(system[0].styles.len(), 2);
-    assert_eq!(names(&qs::font_group_view(&groups, "nonsense", "")).len(), 3, "неизвестный фильтр — все");
+    assert_eq!(
+        names(&qs::font_group_view(&groups, "nonsense", "")).len(),
+        3,
+        "неизвестный фильтр — все"
+    );
     let italic = qs::font_group_view(&groups, "all", "INTER italic");
     assert_eq!(names(&italic), vec!["Inter"]);
-    assert_eq!(italic[0].styles.iter().map(|f| f.style.as_str()).collect::<Vec<_>>(), vec!["Italic"]);
+    assert_eq!(
+        italic[0]
+            .styles
+            .iter()
+            .map(|f| f.style.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Italic"]
+    );
     assert!(qs::font_group_view(&groups, "system", "mine").is_empty());
-    assert_eq!(names(&qs::font_group_view(&groups, "all", "sans")), vec!["Noto Sans"]);
+    assert_eq!(
+        names(&qs::font_group_view(&groups, "all", "sans")),
+        vec!["Noto Sans"]
+    );
     // «Для всех пользователей» (/usr/local/share/fonts): neither the user's own
     // nor from a package — deleted with a password; a neighbouring directory is not it.
     let shared = qs::parse_fc_list_fonts(
@@ -4375,34 +5605,56 @@ fn font_manager_origin_filter_and_sample() {
          Ad\tLight\t/usr/local/share/fonts/../fonts/Ad-Light.ttf\n",
         &dirs,
     );
-    assert_eq!(shared.iter().map(|f| f.shared).collect::<Vec<_>>(), vec![true, true, false, false]);
+    assert_eq!(
+        shared.iter().map(|f| f.shared).collect::<Vec<_>>(),
+        vec![true, true, false, false]
+    );
     assert!(shared.iter().all(|f| !f.user));
     let g = &qs::group_font_families(&shared)[0];
     assert!(g.has_shared() && g.has_packaged() && g.has_system() && !g.has_user());
     assert!(groups.iter().all(|g| !g.has_shared()));
     assert_eq!(qs::FONT_ORIGINS, &["all", "user", "system"]);
     let _lang = i18n_pin::en();
-    let labels: Vec<String> = qs::font_origin_choices().into_iter().map(|(_, l)| l).collect();
+    let labels: Vec<String> = qs::font_origin_choices()
+        .into_iter()
+        .map(|(_, l)| l)
+        .collect();
     assert_eq!(labels, vec!["All", "Personal", "System"]);
     assert_eq!(qs::FONT_SAMPLE_SIZE, (12, 48, 16));
     // «Для себя / для всех»: an unknown value means "for myself" (no password).
     assert_eq!(qs::FONT_INSTALL_SCOPES, &["user", "all"]);
-    let scopes: Vec<String> = qs::font_install_scope_choices(true).into_iter().map(|(_, l)| l).collect();
+    let scopes: Vec<String> = qs::font_install_scope_choices(true)
+        .into_iter()
+        .map(|(_, l)| l)
+        .collect();
     assert_eq!(scopes, vec!["Just for me", "For all users"]);
     // NixOS and SteamOS: "for everyone" is not offered (the helper would refuse there).
-    let only_me: Vec<&str> = qs::font_install_scope_choices(false).into_iter().map(|(id, _)| id).collect();
+    let only_me: Vec<&str> = qs::font_install_scope_choices(false)
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
     assert_eq!(only_me, vec!["user"]);
     use rexon_core::system::PkgFamily;
     assert!(qs::font_shared_supported(PkgFamily::Arch, false));
     assert!(!qs::font_shared_supported(PkgFamily::Nix, false));
     assert!(!qs::font_shared_supported(PkgFamily::Arch, true));
     assert!(qs::font_install_scope_is_all("all"));
-    assert!(!qs::font_install_scope_is_all("user") && !qs::font_install_scope_is_all("") && !qs::font_install_scope_is_all("ALL"));
-    assert_eq!(qs::font_shared_dest("/home/u/Мой шрифт.ttf").as_deref(), Some("/usr/local/share/fonts/Мой шрифт.ttf"));
+    assert!(
+        !qs::font_install_scope_is_all("user")
+            && !qs::font_install_scope_is_all("")
+            && !qs::font_install_scope_is_all("ALL")
+    );
+    assert_eq!(
+        qs::font_shared_dest("/home/u/Мой шрифт.ttf").as_deref(),
+        Some("/usr/local/share/fonts/Мой шрифт.ttf")
+    );
     assert_eq!(qs::font_shared_dest("/"), None);
     let texts = qs::font_manager_texts();
     let sample = &texts.iter().find(|(k, _)| *k == "sample_size").unwrap().1;
-    assert!(sample.contains("%1"), "кегль подставляет страница: {sample}");
+    assert!(
+        sample.contains("%1"),
+        "кегль подставляет страница: {sample}"
+    );
 }
 
 /// Disabling a font without deleting: our `<rejectfont>` block in fonts.conf
@@ -4411,46 +5663,94 @@ fn font_manager_origin_filter_and_sample() {
 /// and a broken file mean refusal.
 #[test]
 fn font_manager_disable_rejectfont_block() {
-    let files = vec!["/home/u/.fonts/A&B.ttf".to_string(), "/usr/share/fonts/x/X.otf".to_string()];
+    let files = vec![
+        "/home/u/.fonts/A&B.ttf".to_string(),
+        "/usr/share/fonts/x/X.otf".to_string(),
+    ];
     let block = qs::fontconfig_reject_block(&files);
     assert_eq!(
         block,
         "  <!-- >>> Rexon: disabled fonts (managed by Rexon, edits are overwritten) -->\n  <selectfont>\n    <rejectfont>\n      <glob>/home/u/.fonts/A&amp;B.ttf</glob>\n      <glob>/usr/share/fonts/x/X.otf</glob>\n    </rejectfont>\n  </selectfont>\n  <!-- <<< Rexon: disabled fonts -->\n"
     );
     assert_eq!(qs::fontconfig_reject_block(&[]), "");
-    assert_eq!(qs::fontconfig_reject_block(&["/f/*.ttf".to_string(), "rel.ttf".to_string()]), "", "шаблон и относительный путь не пишутся");
+    assert_eq!(
+        qs::fontconfig_reject_block(&["/f/*.ttf".to_string(), "rel.ttf".to_string()]),
+        "",
+        "шаблон и относительный путь не пишутся"
+    );
     assert!(qs::font_glob_safe("/usr/share/fonts/a b.ttf"));
-    assert!(!qs::font_glob_safe("/f/a?.ttf") && !qs::font_glob_safe("/f/../a.ttf") && !qs::font_glob_safe("a.ttf"));
+    assert!(
+        !qs::font_glob_safe("/f/a?.ttf")
+            && !qs::font_glob_safe("/f/../a.ttf")
+            && !qs::font_glob_safe("a.ttf")
+    );
 
     // A new file.
     let fresh = qs::fontconfig_with_disabled(None, &files).unwrap();
-    assert!(fresh.starts_with("<?xml version=\"1.0\"?>\n<!DOCTYPE fontconfig"), "{fresh}");
+    assert!(
+        fresh.starts_with("<?xml version=\"1.0\"?>\n<!DOCTYPE fontconfig"),
+        "{fresh}"
+    );
     assert_eq!(qs::fontconfig_disabled_files(&fresh), files);
     // A foreign file with a rendering block and its own rejectfont: everything foreign in place.
     let user = "<?xml version=\"1.0\"?>\n<fontconfig>\n  <selectfont><rejectfont><glob>/theirs/*.pcf.gz</glob></rejectfont></selectfont>\n  <match target=\"pattern\"><edit name=\"dpi\" mode=\"assign\"><double>96</double></edit></match>\n</fontconfig>\n";
-    let with_render = qs::fontconfig_with_block(Some(user), &qs::fontconfig_block(&qs::FontRendering::default(), None)).unwrap();
+    let with_render = qs::fontconfig_with_block(
+        Some(user),
+        &qs::fontconfig_block(&qs::FontRendering::default(), None),
+    )
+    .unwrap();
     let text = qs::fontconfig_with_disabled(Some(&with_render), &files).unwrap();
-    assert!(text.contains("<glob>/theirs/*.pcf.gz</glob>") && text.contains(">>> Rexon: font rendering"), "{text}");
-    assert_eq!(qs::fontconfig_disabled_files(&text), files, "чужой rejectfont — не наш");
-    assert_eq!(qs::fontconfig_rendering(&text), qs::fontconfig_rendering(&with_render), "отрисовка не задета");
+    assert!(
+        text.contains("<glob>/theirs/*.pcf.gz</glob>")
+            && text.contains(">>> Rexon: font rendering"),
+        "{text}"
+    );
+    assert_eq!(
+        qs::fontconfig_disabled_files(&text),
+        files,
+        "чужой rejectfont — не наш"
+    );
+    assert_eq!(
+        qs::fontconfig_rendering(&text),
+        qs::fontconfig_rendering(&with_render),
+        "отрисовка не задета"
+    );
     // A repeat gives one block; rewritten rendering does not touch the disabled ones.
     let again = qs::fontconfig_with_disabled(Some(&text), &files[..1]).unwrap();
     assert_eq!(again.matches(">>> Rexon: disabled fonts").count(), 1);
     assert_eq!(qs::fontconfig_disabled_files(&again), files[..1].to_vec());
-    let rerender = qs::fontconfig_with_block(Some(&again), &qs::fontconfig_block(&qs::FontRendering::default(), Some(120))).unwrap();
-    assert_eq!(qs::fontconfig_disabled_files(&rerender), files[..1].to_vec());
+    let rerender = qs::fontconfig_with_block(
+        Some(&again),
+        &qs::fontconfig_block(&qs::FontRendering::default(), Some(120)),
+    )
+    .unwrap();
+    assert_eq!(
+        qs::fontconfig_disabled_files(&rerender),
+        files[..1].to_vec()
+    );
     // A font reset removes only the rendering block.
     let reset = qs::fontconfig_without_block(&rerender).unwrap();
     assert_eq!(qs::fontconfig_disabled_files(&reset), files[..1].to_vec());
     // Everything enabled back: the block is removed, foreign content as it was.
     let back = qs::fontconfig_with_disabled(Some(&text), &[]).unwrap();
     assert_eq!(back, with_render);
-    assert!(qs::fontconfig_is_bare(&qs::fontconfig_with_disabled(Some(&fresh), &[]).unwrap()), "наш файл без остатка — удалить");
-    assert!(qs::fontconfig_is_bare(&qs::fontconfig_with_disabled(None, &[]).unwrap()));
+    assert!(
+        qs::fontconfig_is_bare(&qs::fontconfig_with_disabled(Some(&fresh), &[]).unwrap()),
+        "наш файл без остатка — удалить"
+    );
+    assert!(qs::fontconfig_is_bare(
+        &qs::fontconfig_with_disabled(None, &[]).unwrap()
+    ));
     // Refusals.
-    assert_eq!(qs::fontconfig_with_disabled(Some("<fontconfig><oops></fontconfig>"), &files), Err(qs::FontconfigRefusal::Malformed));
+    assert_eq!(
+        qs::fontconfig_with_disabled(Some("<fontconfig><oops></fontconfig>"), &files),
+        Err(qs::FontconfigRefusal::Malformed)
+    );
     let broken = "<fontconfig>\n  <!-- >>> Rexon: disabled fonts -->\n</fontconfig>\n";
-    assert_eq!(qs::fontconfig_with_disabled(Some(broken), &files), Err(qs::FontconfigRefusal::BrokenBlock));
+    assert_eq!(
+        qs::fontconfig_with_disabled(Some(broken), &files),
+        Err(qs::FontconfigRefusal::BrokenBlock)
+    );
     assert!(qs::fontconfig_disabled_files(broken).is_empty());
 
     // Which files are toggled and what comes out.
@@ -4461,26 +5761,68 @@ fn font_manager_disable_rejectfont_block() {
          Mine\tRegular\t/home/u/.fonts/mine.ttf\n",
         &dirs,
     );
-    assert_eq!(qs::font_toggle_files(&fonts, "Inter", ""), vec!["/usr/share/fonts/Inter-Bold.otf", "/usr/share/fonts/Inter-Regular.otf"]);
-    assert_eq!(qs::font_toggle_files(&fonts, "Inter", "/usr/share/fonts/Inter-Bold.otf"), vec!["/usr/share/fonts/Inter-Bold.otf"]);
+    assert_eq!(
+        qs::font_toggle_files(&fonts, "Inter", ""),
+        vec![
+            "/usr/share/fonts/Inter-Bold.otf",
+            "/usr/share/fonts/Inter-Regular.otf"
+        ]
+    );
+    assert_eq!(
+        qs::font_toggle_files(&fonts, "Inter", "/usr/share/fonts/Inter-Bold.otf"),
+        vec!["/usr/share/fonts/Inter-Bold.otf"]
+    );
     assert!(qs::font_toggle_files(&fonts, "Nope", "").is_empty());
     let cur = vec!["/a".to_string()];
-    assert_eq!(qs::font_disabled_after(&cur, &["/b".to_string(), "/a".to_string()], false), vec!["/a", "/b"]);
-    assert_eq!(qs::font_disabled_after(&cur, &["/a".to_string()], true), Vec::<String>::new());
+    assert_eq!(
+        qs::font_disabled_after(&cur, &["/b".to_string(), "/a".to_string()], false),
+        vec!["/a", "/b"]
+    );
+    assert_eq!(
+        qs::font_disabled_after(&cur, &["/a".to_string()], true),
+        Vec::<String>::new()
+    );
     // Protection: the system font and "all fonts" cannot be disabled; a single style can.
     let all_inter = qs::font_toggle_files(&fonts, "Inter", "");
-    assert_eq!(qs::font_disable_refusal(&fonts, &all_inter, &["inter".to_string()]), Some(qs::FontToggleOutcome::InUse("Inter".to_string())));
-    assert_eq!(qs::font_disable_refusal(&fonts, &all_inter[..1], &["Inter".to_string()]), None);
-    assert_eq!(qs::font_disable_refusal(&fonts, &all_inter, &["Mine".to_string(), String::new()]), None);
+    assert_eq!(
+        qs::font_disable_refusal(&fonts, &all_inter, &["inter".to_string()]),
+        Some(qs::FontToggleOutcome::InUse("Inter".to_string()))
+    );
+    assert_eq!(
+        qs::font_disable_refusal(&fonts, &all_inter[..1], &["Inter".to_string()]),
+        None
+    );
+    assert_eq!(
+        qs::font_disable_refusal(&fonts, &all_inter, &["Mine".to_string(), String::new()]),
+        None
+    );
     let everything: Vec<String> = fonts.iter().map(|f| f.file.clone()).collect();
-    assert_eq!(qs::font_disable_refusal(&fonts, &everything, &[]), Some(qs::FontToggleOutcome::LastFonts));
+    assert_eq!(
+        qs::font_disable_refusal(&fonts, &everything, &[]),
+        Some(qs::FontToggleOutcome::LastFonts)
+    );
 
     let _lang = i18n_pin::en();
-    assert!(qs::font_toggle_status(&qs::FontToggleOutcome::Disabled("Inter".into())).starts_with("⏸️ Font disabled: Inter."));
-    assert!(qs::font_toggle_status(&qs::FontToggleOutcome::InUse("Inter".into())).contains("system font"));
-    assert!(qs::font_toggle_status(&qs::FontToggleOutcome::Refused("/c/fonts.conf".into())).contains("/c/fonts.conf"));
-    assert_eq!(qs::font_disable_confirm("Inter", &["Inter".to_string()]), None, "обратимо — без вопроса");
-    let (title, text) = qs::font_disable_confirm("Inter", &["Inter".to_string(), "Inter Display".to_string()]).unwrap();
+    assert!(
+        qs::font_toggle_status(&qs::FontToggleOutcome::Disabled("Inter".into()))
+            .starts_with("⏸️ Font disabled: Inter.")
+    );
+    assert!(
+        qs::font_toggle_status(&qs::FontToggleOutcome::InUse("Inter".into()))
+            .contains("system font")
+    );
+    assert!(
+        qs::font_toggle_status(&qs::FontToggleOutcome::Refused("/c/fonts.conf".into()))
+            .contains("/c/fonts.conf")
+    );
+    assert_eq!(
+        qs::font_disable_confirm("Inter", &["Inter".to_string()]),
+        None,
+        "обратимо — без вопроса"
+    );
+    let (title, text) =
+        qs::font_disable_confirm("Inter", &["Inter".to_string(), "Inter Display".to_string()])
+            .unwrap();
     assert_eq!(title, "Disable Font");
     assert!(text.contains("Inter Display"), "{text}");
 }
@@ -4507,12 +5849,24 @@ fn font_manager_duplicates() {
          Off\tRegular\t/usr/share/fonts/off.ttf\n",
         &dirs,
     );
-    for f in fonts.iter_mut().filter(|f| f.file == "/home/u/.fonts/off.ttf") {
+    for f in fonts
+        .iter_mut()
+        .filter(|f| f.file == "/home/u/.fonts/off.ttf")
+    {
         f.disabled = true;
     }
-    let real = |p: &str| if p == "/home/u/.fonts/link.ttf" { "/usr/share/fonts/link.ttf".to_string() } else { p.to_string() };
+    let real = |p: &str| {
+        if p == "/home/u/.fonts/link.ttf" {
+            "/usr/share/fonts/link.ttf".to_string()
+        } else {
+            p.to_string()
+        }
+    };
     let dups = qs::find_font_duplicates(&fonts, &real);
-    let keys: Vec<(String, String)> = dups.iter().map(|d| (d.family.clone(), d.style.clone())).collect();
+    let keys: Vec<(String, String)> = dups
+        .iter()
+        .map(|d| (d.family.clone(), d.style.clone()))
+        .collect();
     assert_eq!(
         keys,
         vec![
@@ -4522,10 +5876,20 @@ fn font_manager_duplicates() {
         ]
     );
     let inter = &dups[2];
-    assert_eq!(inter.copies.iter().map(|c| c.user).collect::<Vec<_>>(), vec![false, true], "системная — первой");
-    assert!(dups[0].copies.iter().all(|c| !c.user), "системные дубликаты показываются, удалить нечего");
+    assert_eq!(
+        inter.copies.iter().map(|c| c.user).collect::<Vec<_>>(),
+        vec![false, true],
+        "системная — первой"
+    );
+    assert!(
+        dups[0].copies.iter().all(|c| !c.user),
+        "системные дубликаты показываются, удалить нечего"
+    );
     let _lang = i18n_pin::en();
-    assert_eq!(qs::font_duplicates_summary(3), "3 styles are installed more than once");
+    assert_eq!(
+        qs::font_duplicates_summary(3),
+        "3 styles are installed more than once"
+    );
     assert!(qs::font_duplicates_summary(0).starts_with("No duplicates"));
 }
 
@@ -4536,32 +5900,109 @@ fn font_manager_duplicates() {
 #[test]
 fn cosmic_font_config_face() {
     use qs::{FontFace, FontFile, FontFileIo, FontStore};
-    assert_eq!(qs::parse_font_face("Fira Sans,11,700,1"), FontFace { weight: 700, italic: true });
-    assert_eq!(qs::parse_font_face("Fira Sans,11"), FontFace::default(), "старый ответ окна — без начертания");
-    assert_eq!(qs::parse_font_spec("Fira Sans,11,700,1"), ("Fira Sans".to_string(), 11), "кегль читается по-прежнему");
-    for (w, name) in [(0, "Normal"), (100, "Thin"), (200, "ExtraLight"), (300, "Light"), (400, "Normal"),
-                      (500, "Medium"), (600, "Semibold"), (700, "Bold"), (800, "ExtraBold"), (900, "Black"), (650, "Bold")] {
+    assert_eq!(
+        qs::parse_font_face("Fira Sans,11,700,1"),
+        FontFace {
+            weight: 700,
+            italic: true
+        }
+    );
+    assert_eq!(
+        qs::parse_font_face("Fira Sans,11"),
+        FontFace::default(),
+        "старый ответ окна — без начертания"
+    );
+    assert_eq!(
+        qs::parse_font_spec("Fira Sans,11,700,1"),
+        ("Fira Sans".to_string(), 11),
+        "кегль читается по-прежнему"
+    );
+    for (w, name) in [
+        (0, "Normal"),
+        (100, "Thin"),
+        (200, "ExtraLight"),
+        (300, "Light"),
+        (400, "Normal"),
+        (500, "Medium"),
+        (600, "Semibold"),
+        (700, "Bold"),
+        (800, "ExtraBold"),
+        (900, "Black"),
+        (650, "Bold"),
+    ] {
         assert_eq!(qs::cosmic_weight_name(w), name, "{w}");
     }
-    let FontStore::File(file) = qs::font_plan("cosmic", "system").primary else { panic!("файл") };
-    assert_eq!(file, FontFile::CosmicTk { key: "interface_font".to_string() });
-    let text = file.try_new_text_face(None, "Fira Sans", 11, FontFace { weight: 600, italic: true }).unwrap();
+    let FontStore::File(file) = qs::font_plan("cosmic", "system").primary else {
+        panic!("файл")
+    };
+    assert_eq!(
+        file,
+        FontFile::CosmicTk {
+            key: "interface_font".to_string()
+        }
+    );
+    let text = file
+        .try_new_text_face(
+            None,
+            "Fira Sans",
+            11,
+            FontFace {
+                weight: 600,
+                italic: true,
+            },
+        )
+        .unwrap();
     assert_eq!(text, "// Rexon: font (managed by Rexon)\n(\n    family: \"Fira Sans\",\n    weight: Semibold,\n    stretch: Normal,\n    style: Italic,\n)");
     assert_eq!(file.read_spec(&text), "Fira Sans");
-    assert_eq!(qs::cosmic_font_face_fields(&text), ("Semibold".to_string(), "Italic".to_string()));
+    assert_eq!(
+        qs::cosmic_font_face_fields(&text),
+        ("Semibold".to_string(), "Italic".to_string())
+    );
     // Through the write plan — the same text into the same file.
     struct NoFiles;
     impl FontFileIo for NoFiles {
-        fn read(&self, _: &str) -> Option<String> { None }
-        fn link_target(&self, _: &str) -> Option<String> { None }
+        fn read(&self, _: &str) -> Option<String> {
+            None
+        }
+        fn link_target(&self, _: &str) -> Option<String> {
+            None
+        }
     }
-    let w = file.file_writes_face("/c", &NoFiles, "Fira Mono", 12, FontFace { weight: 700, italic: false }).unwrap();
-    assert_eq!(w[0].rel_path, "cosmic/com.system76.CosmicTk/v1/interface_font");
-    assert_eq!(qs::cosmic_font_face_fields(&w[0].text), ("Bold".to_string(), "Normal".to_string()));
-    // LXQt keeps the style in QFont fields (weight, slant).
-    let FontStore::File(lxqt) = qs::font_plan("lxqt", "system").primary else { panic!("файл") };
+    let w = file
+        .file_writes_face(
+            "/c",
+            &NoFiles,
+            "Fira Mono",
+            12,
+            FontFace {
+                weight: 700,
+                italic: false,
+            },
+        )
+        .unwrap();
     assert_eq!(
-        lxqt.try_new_text_face(None, "A", 10, FontFace { weight: 700, italic: true }).as_deref(),
+        w[0].rel_path,
+        "cosmic/com.system76.CosmicTk/v1/interface_font"
+    );
+    assert_eq!(
+        qs::cosmic_font_face_fields(&w[0].text),
+        ("Bold".to_string(), "Normal".to_string())
+    );
+    // LXQt keeps the style in QFont fields (weight, slant).
+    let FontStore::File(lxqt) = qs::font_plan("lxqt", "system").primary else {
+        panic!("файл")
+    };
+    assert_eq!(
+        lxqt.try_new_text_face(
+            None,
+            "A",
+            10,
+            FontFace {
+                weight: 700,
+                italic: true
+            }
+        )
+        .as_deref(),
         Some("[Qt]\nfont=\"A,10,-1,5,700,1,0,0,0,0,0,0,0,0,0,1\"\n")
     );
 }
@@ -4577,12 +6018,17 @@ fn font_layers_reset_plan_takes_only_ours() {
         links: BTreeSet<String>,
     }
     impl qs::FontLayerFs for Mem {
-        fn read(&self, p: &str) -> Option<String> { self.files.get(p).cloned() }
-        fn is_link(&self, p: &str) -> bool { self.links.contains(p) }
+        fn read(&self, p: &str) -> Option<String> {
+            self.files.get(p).cloned()
+        }
+        fn is_link(&self, p: &str) -> bool {
+            self.links.contains(p)
+        }
     }
     let r = qs::FontRendering::default();
     let fc_foreign = "<?xml version=\"1.0\"?>\n<!DOCTYPE fontconfig SYSTEM \"urn:fontconfig:fonts.dtd\">\n<fontconfig>\n  <!-- KDE -->\n  <match target=\"font\">\n    <edit name=\"embeddedbitmap\" mode=\"assign\">\n      <bool>false</bool>\n    </edit>\n  </match>\n</fontconfig>\n";
-    let fc_ours = qs::fontconfig_with_block(Some(fc_foreign), &qs::fontconfig_block(&r, Some(110))).unwrap();
+    let fc_ours =
+        qs::fontconfig_with_block(Some(fc_foreign), &qs::fontconfig_block(&r, Some(110))).unwrap();
     let css_ours = qs::text_with_extra_fonts_block(
         Some("@import url(\"file:///usr/share/themes/A%20B/gtk-3.0/gtk.css\");\n"),
         "/* >>> Rexon: fonts (managed by Rexon, edits are overwritten) */\n/* <<< Rexon: fonts */\n",
@@ -4591,15 +6037,30 @@ fn font_layers_reset_plan_takes_only_ours() {
     let mut files = BTreeMap::new();
     files.insert("/c/fontconfig/fonts.conf".to_string(), fc_ours);
     files.insert("/c/gtk-3.0/gtk.css".to_string(), css_ours);
-    files.insert("/usr/share/themes/A B/gtk-3.0/gtk.css".to_string(), "x".to_string());
+    files.insert(
+        "/usr/share/themes/A B/gtk-3.0/gtk.css".to_string(),
+        "x".to_string(),
+    );
     // A block broken by hand — do not touch.
-    files.insert("/c/gtk-4.0/gtk.css".to_string(), "/* >>> Rexon: fonts */\nmenu {}\n".to_string());
-    files.insert("/h/.Xresources".to_string(), qs::xresources_with_dpi(None, Some(120)).unwrap());
+    files.insert(
+        "/c/gtk-4.0/gtk.css".to_string(),
+        "/* >>> Rexon: fonts */\nmenu {}\n".to_string(),
+    );
+    files.insert(
+        "/h/.Xresources".to_string(),
+        qs::xresources_with_dpi(None, Some(120)).unwrap(),
+    );
     // A link is not our file, even with a marker inside.
-    files.insert("/c/qt6ct/qss/rexon-fonts.qss".to_string(), "/* >>> Rexon: fonts */".to_string());
+    files.insert(
+        "/c/qt6ct/qss/rexon-fonts.qss".to_string(),
+        "/* >>> Rexon: fonts */".to_string(),
+    );
     let links: BTreeSet<String> = ["/c/qt6ct/qss/rexon-fonts.qss".to_string()].into();
     // COSMIC without a marker — rewritten by «Параметры», not ours.
-    files.insert("/c/cosmic/com.system76.CosmicTk/v1/monospace_font".to_string(), "(family: \"X\")".to_string());
+    files.insert(
+        "/c/cosmic/com.system76.CosmicTk/v1/monospace_font".to_string(),
+        "(family: \"X\")".to_string(),
+    );
     files.insert(
         "/c/cosmic/com.system76.CosmicTk/v1/interface_font".to_string(),
         qs::cosmic_font_ron("Fira Sans"),
@@ -4608,17 +6069,32 @@ fn font_layers_reset_plan_takes_only_ours() {
     assert_eq!(
         plan,
         vec![
-            Relink { path: "/c/gtk-3.0/gtk.css".into(), target: "/usr/share/themes/A B/gtk-3.0/gtk.css".into() },
-            Write { path: "/c/fontconfig/fonts.conf".into(), text: fc_foreign.into() },
-            Remove { path: "/h/.Xresources".into() },
-            Remove { path: "/c/cosmic/com.system76.CosmicTk/v1/interface_font".into() },
+            Relink {
+                path: "/c/gtk-3.0/gtk.css".into(),
+                target: "/usr/share/themes/A B/gtk-3.0/gtk.css".into()
+            },
+            Write {
+                path: "/c/fontconfig/fonts.conf".into(),
+                text: fc_foreign.into()
+            },
+            Remove {
+                path: "/h/.Xresources".into()
+            },
+            Remove {
+                path: "/c/cosmic/com.system76.CosmicTk/v1/interface_font".into()
+            },
         ]
     );
     // An empty fonts.conf — only our skeleton.
     let bare = qs::fontconfig_with_block(None, &qs::fontconfig_block(&r, None)).unwrap();
-    assert!(qs::fontconfig_is_bare(&qs::fontconfig_without_block(&bare).unwrap()));
+    assert!(qs::fontconfig_is_bare(
+        &qs::fontconfig_without_block(&bare).unwrap()
+    ));
     assert!(!qs::fontconfig_is_bare(fc_foreign));
-    assert!(!qs::fontconfig_is_bare("<fontconfig>\n  <!-- моё -->\n</fontconfig>\n"), "комментарий человека — не пусто");
+    assert!(
+        !qs::fontconfig_is_bare("<fontconfig>\n  <!-- моё -->\n</fontconfig>\n"),
+        "комментарий человека — не пусто"
+    );
     // A foreign gtk.css line before and after our block stays.
     let mid = qs::text_without_extra_fonts_block(
         "a {}\n/* >>> Rexon: fonts (x) */\nmenu {}\n/* <<< Rexon: fonts */\nb {}\n",
@@ -4626,7 +6102,11 @@ fn font_layers_reset_plan_takes_only_ours() {
     .unwrap();
     assert_eq!(mid, "a {}\n\nb {}\n");
     assert_eq!(qs::text_without_extra_fonts_block("a {}\n"), None);
-    assert_eq!(qs::gtk_css_import_only("@import url(\"colors.css\");"), None, "относительный адрес — не наша ссылка");
+    assert_eq!(
+        qs::gtk_css_import_only("@import url(\"colors.css\");"),
+        None,
+        "относительный адрес — не наша ссылка"
+    );
 }
 
 // ── Title font in LXQt and labwc ─────────────────────────────────────────
@@ -4636,7 +6116,8 @@ fn font_layers_reset_plan_takes_only_ours() {
 /// of the file stays as it was; what is written is read back.
 #[test]
 fn rc_xml_title_font_golden() {
-    let golden: Value = serde_json::from_str(include_str!("golden/rc_xml_title_font.json")).unwrap();
+    let golden: Value =
+        serde_json::from_str(include_str!("golden/rc_xml_title_font.json")).unwrap();
     for case in golden["cases"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
         let wm = match case["wm"].as_str().unwrap() {
@@ -4647,20 +6128,35 @@ fn rc_xml_title_font_golden() {
         let family = case["family"].as_str().unwrap();
         let size = case["size"].as_i64().unwrap() as i32;
         if let Some(before) = case["read_before"].as_array() {
-            let want = (before[0].as_str().unwrap().to_string(), before[1].as_i64().unwrap() as i32);
+            let want = (
+                before[0].as_str().unwrap().to_string(),
+                before[1].as_i64().unwrap() as i32,
+            );
             assert_eq!(qs::rc_xml_title_font(input.unwrap()), Some(want), "{name}");
         }
         let got = qs::rc_xml_with_title_font(input, wm, family, size);
         assert_eq!(got.as_deref(), case["expected"].as_str(), "{name}");
         if let Some(text) = got {
-            assert_eq!(qs::rc_xml_title_font(&text), Some((family.to_string(), size)), "{name}: читается обратно");
-            assert_eq!(qs::rc_xml_with_title_font(Some(&text), wm, family, size).as_deref(), Some(text.as_str()), "{name}: повтор ничего не меняет");
+            assert_eq!(
+                qs::rc_xml_title_font(&text),
+                Some((family.to_string(), size)),
+                "{name}: читается обратно"
+            );
+            assert_eq!(
+                qs::rc_xml_with_title_font(Some(&text), wm, family, size).as_deref(),
+                Some(text.as_str()),
+                "{name}: повтор ничего не меняет"
+            );
             let file = qs::FontFile::RcXml { wm };
             // The read string also carries the style from the file's `<weight>`/`<slant>`,
             // which a write without a style does not touch.
             let (f, s, face) = qs::parse_font_spec_face(&file.read_spec(&text));
             assert_eq!((f.as_str(), s), (family, size), "{name}");
-            assert_eq!(Some(face), qs::rc_xml_title_font_face(&text).map(|t| t.2), "{name}");
+            assert_eq!(
+                Some(face),
+                qs::rc_xml_title_font_face(&text).map(|t| t.2),
+                "{name}"
+            );
         }
     }
 }
@@ -4673,18 +6169,51 @@ fn title_wm_from_lxqt_session_conf() {
     let user = "[General]\nwindow_manager=openbox\ncompositor=labwc\n";
     assert_eq!(qs::title_wm_for("lxqt", &[user], false), Some(W::Openbox));
     assert_eq!(qs::title_wm_for("lxqt", &[user], true), Some(W::Labwc));
-    assert_eq!(qs::title_wm_for("lxqt", &["[General]\nwindow_manager=/usr/bin/xfwm4 --replace\n"], false), Some(W::Xfwm4));
-    assert_eq!(qs::title_wm_for("lxqt", &["[General]\nwindow_manager=kwin_x11\n"], false), Some(W::KWin));
-    assert_eq!(qs::title_wm_for("lxqt", &["[General]\ncompositor=kwin_wayland\n"], true), Some(W::KWin));
-    assert_eq!(qs::title_wm_for("lxqt", &["[General]\nwindow_manager=marco\n"], false), Some(W::Marco));
+    assert_eq!(
+        qs::title_wm_for(
+            "lxqt",
+            &["[General]\nwindow_manager=/usr/bin/xfwm4 --replace\n"],
+            false
+        ),
+        Some(W::Xfwm4)
+    );
+    assert_eq!(
+        qs::title_wm_for("lxqt", &["[General]\nwindow_manager=kwin_x11\n"], false),
+        Some(W::KWin)
+    );
+    assert_eq!(
+        qs::title_wm_for("lxqt", &["[General]\ncompositor=kwin_wayland\n"], true),
+        Some(W::KWin)
+    );
+    assert_eq!(
+        qs::title_wm_for("lxqt", &["[General]\nwindow_manager=marco\n"], false),
+        Some(W::Marco)
+    );
     // The user's file without the key — the system one applies.
     let system = "[General]\nwindow_manager=openbox\n";
-    assert_eq!(qs::title_wm_for("lxqt", &["[General]\nleave_confirmation=true\n", system], false), Some(W::Openbox));
+    assert_eq!(
+        qs::title_wm_for(
+            "lxqt",
+            &["[General]\nleave_confirmation=true\n", system],
+            false
+        ),
+        Some(W::Openbox)
+    );
     // Not chosen, unknown or foreign to the session — no title font is offered.
     assert_eq!(qs::title_wm_for("lxqt", &[], false), None);
-    assert_eq!(qs::title_wm_for("lxqt", &["[General]\nwindow_manager=icewm\n"], false), None);
-    assert_eq!(qs::title_wm_for("lxqt", &["[General]\ncompositor=Hyprland\n"], true), None);
-    assert_eq!(qs::title_wm_for("lxqt", &[user.replace("openbox", "labwc").as_str()], false), None, "labwc на X11 не бывает");
+    assert_eq!(
+        qs::title_wm_for("lxqt", &["[General]\nwindow_manager=icewm\n"], false),
+        None
+    );
+    assert_eq!(
+        qs::title_wm_for("lxqt", &["[General]\ncompositor=Hyprland\n"], true),
+        None
+    );
+    assert_eq!(
+        qs::title_wm_for("lxqt", &[user.replace("openbox", "labwc").as_str()], false),
+        None,
+        "labwc на X11 не бывает"
+    );
     assert_eq!(qs::title_wm_for("labwc", &[], true), Some(W::Labwc));
     assert_eq!(qs::title_wm_for("sway", &[user], true), Some(W::Sway));
 }
@@ -4694,24 +6223,51 @@ fn title_wm_from_lxqt_session_conf() {
 #[test]
 fn title_font_plan_follows_session_wm() {
     use qs::{FontFile, FontStore, TitleWm as W};
-    for (wm, prog, path) in [(W::Openbox, "openbox", "openbox/rc.xml"), (W::Labwc, "labwc", "labwc/rc.xml")] {
+    for (wm, prog, path) in [
+        (W::Openbox, "openbox", "openbox/rc.xml"),
+        (W::Labwc, "labwc", "labwc/rc.xml"),
+    ] {
         let plan = qs::font_plan_wm("lxqt", "title", Some(wm));
         assert_eq!(plan.primary, FontStore::File(FontFile::RcXml { wm }));
         assert!(plan.also.is_empty() && plan.extra.is_empty() && !plan.gtk_ini);
-        assert_eq!(plan.notify, vec![vec![prog.to_string(), "--reconfigure".to_string()]]);
+        assert_eq!(
+            plan.notify,
+            vec![vec![prog.to_string(), "--reconfigure".to_string()]]
+        );
         assert_eq!(FontFile::RcXml { wm }.rel_path(), path);
         assert!(qs::font_target_available_wm("lxqt", "title", Some(wm)));
     }
     assert!(FontFile::RcXml { wm: W::Labwc }.may_create());
-    assert!(!FontFile::RcXml { wm: W::Openbox }.may_create(), "свой rc.xml Openbox заменяет системный целиком");
-    assert_eq!(qs::font_plan_wm("lxqt", "title", Some(W::Xfwm4)), qs::font_plan("xfce", "title"));
-    assert_eq!(qs::font_plan_wm("lxqt", "title", Some(W::Marco)), qs::font_plan("mate", "title"));
-    assert_eq!(qs::font_plan_wm("lxqt", "title", Some(W::KWin)), qs::font_plan("kde", "title"));
-    assert_eq!(qs::font_plan_wm("labwc", "title", Some(W::Labwc)).primary, FontStore::File(FontFile::RcXml { wm: W::Labwc }));
+    assert!(
+        !FontFile::RcXml { wm: W::Openbox }.may_create(),
+        "свой rc.xml Openbox заменяет системный целиком"
+    );
+    assert_eq!(
+        qs::font_plan_wm("lxqt", "title", Some(W::Xfwm4)),
+        qs::font_plan("xfce", "title")
+    );
+    assert_eq!(
+        qs::font_plan_wm("lxqt", "title", Some(W::Marco)),
+        qs::font_plan("mate", "title")
+    );
+    assert_eq!(
+        qs::font_plan_wm("lxqt", "title", Some(W::KWin)),
+        qs::font_plan("kde", "title")
+    );
+    assert_eq!(
+        qs::font_plan_wm("labwc", "title", Some(W::Labwc)).primary,
+        FontStore::File(FontFile::RcXml { wm: W::Labwc })
+    );
     // Other targets in LXQt do not depend on the window manager.
-    assert_eq!(qs::font_plan_wm("lxqt", "system", Some(W::Openbox)), qs::font_plan("lxqt", "system"));
+    assert_eq!(
+        qs::font_plan_wm("lxqt", "system", Some(W::Openbox)),
+        qs::font_plan("lxqt", "system")
+    );
     // Other environments are not overridden by the session's window manager.
-    assert_eq!(qs::font_plan_wm("mate", "title", Some(W::Openbox)), qs::font_plan("mate", "title"));
+    assert_eq!(
+        qs::font_plan_wm("mate", "title", Some(W::Openbox)),
+        qs::font_plan("mate", "title")
+    );
     assert!(qs::font_targets_shown_wm("lxqt", Some(W::Openbox)).contains(&("title", true)));
     assert!(qs::font_plan("kde", "title").notify.is_empty());
 }
@@ -4725,8 +6281,13 @@ fn sway_title_font_plan_and_pango() {
     assert!(qs::font_targets_shown_wm("sway", Some(W::Sway)).contains(&("title", true)));
     let plan = qs::font_plan_wm("sway", "title", Some(W::Sway));
     assert_eq!(plan.primary, FontStore::File(FontFile::SwayConf));
-    assert!(plan.also.is_empty() && plan.extra.is_empty() && plan.notify.is_empty() && !plan.gtk_ini);
-    assert_eq!(qs::font_plan_wm("sway", "system", Some(W::Sway)), qs::font_plan("sway", "system"));
+    assert!(
+        plan.also.is_empty() && plan.extra.is_empty() && plan.notify.is_empty() && !plan.gtk_ini
+    );
+    assert_eq!(
+        qs::font_plan_wm("sway", "system", Some(W::Sway)),
+        qs::font_plan("sway", "system")
+    );
     assert_eq!(FontFile::SwayConf.rel_path(), "sway/rexon-title-font.conf");
     // Not written as a single file: a block in the config with a sway check is needed.
     struct NoFiles;
@@ -4738,32 +6299,90 @@ fn sway_title_font_plan_and_pango() {
             None
         }
     }
-    assert!(FontFile::SwayConf.file_writes("/h/.config", &NoFiles, "Noto Sans", 11).is_none());
+    assert!(FontFile::SwayConf
+        .file_writes("/h/.config", &NoFiles, "Noto Sans", 11)
+        .is_none());
 
     // Pango description: weight and slant as words, regular without a word.
-    assert_eq!(qs::pango_font_desc("Noto Sans", 11, FontFace::default()), "Noto Sans 11");
-    assert_eq!(qs::pango_font_desc("Noto Sans", 11, FontFace { weight: 700, italic: true }), "Noto Sans Bold Italic 11");
-    assert_eq!(qs::pango_font_desc("Inter", 9, FontFace { weight: 600, italic: false }), "Inter Semi-Bold 9");
-    assert_eq!(qs::pango_font_desc("Inter", 9, FontFace { weight: 400, italic: false }), "Inter 9");
+    assert_eq!(
+        qs::pango_font_desc("Noto Sans", 11, FontFace::default()),
+        "Noto Sans 11"
+    );
+    assert_eq!(
+        qs::pango_font_desc(
+            "Noto Sans",
+            11,
+            FontFace {
+                weight: 700,
+                italic: true
+            }
+        ),
+        "Noto Sans Bold Italic 11"
+    );
+    assert_eq!(
+        qs::pango_font_desc(
+            "Inter",
+            9,
+            FontFace {
+                weight: 600,
+                italic: false
+            }
+        ),
+        "Inter Semi-Bold 9"
+    );
+    assert_eq!(
+        qs::pango_font_desc(
+            "Inter",
+            9,
+            FontFace {
+                weight: 400,
+                italic: false
+            }
+        ),
+        "Inter 9"
+    );
     for (desc, family, size, weight, italic) in [
         ("pango:Noto Sans Bold Italic 11", "Noto Sans", 11, 700, true),
         ("monospace 10", "monospace", 10, 0, false),
-        ("\"pango:DejaVu Sans Mono 9.5\"", "DejaVu Sans Mono", 10, 0, false),
+        (
+            "\"pango:DejaVu Sans Mono 9.5\"",
+            "DejaVu Sans Mono",
+            10,
+            0,
+            false,
+        ),
         ("pango:Inter Semi-Bold 9", "Inter", 9, 600, false),
         ("Cantarell, Noto Sans 12", "Cantarell", 12, 0, false),
         ("pango:Bold 10", "Bold", 10, 0, false),
         ("Noto Sans", "Noto Sans", 10, 0, false),
     ] {
         let (f, s, face) = qs::parse_pango_font_desc(desc);
-        assert_eq!((f.as_str(), s, face.weight, face.italic), (family, size, weight, italic), "{desc}");
+        assert_eq!(
+            (f.as_str(), s, face.weight, face.italic),
+            (family, size, weight, italic),
+            "{desc}"
+        );
     }
-    let content = qs::sway_title_font_content("Noto Sans", 11, FontFace { weight: 700, italic: false });
-    assert!(content.lines().any(|l| l == "font pango:Noto Sans Bold 11"), "{content}");
+    let content = qs::sway_title_font_content(
+        "Noto Sans",
+        11,
+        FontFace {
+            weight: 700,
+            italic: false,
+        },
+    );
+    assert!(
+        content.lines().any(|l| l == "font pango:Noto Sans Bold 11"),
+        "{content}"
+    );
     assert_eq!(FontFile::SwayConf.read_spec(&content), "Noto Sans Bold 11");
 
     // The last top-level `font`; `bar { font … }` is the bar font.
     let config = "font pango:Old 8\n# font pango:Commented 20\nbar {\n    font pango:Bar 30\n    colors {\n    }\n}\nfont pango:New Bold 12\nmode \"resize\" {\n    font x 1\n}\n";
-    assert_eq!(qs::sway_font_value(config).as_deref(), Some("pango:New Bold 12"));
+    assert_eq!(
+        qs::sway_font_value(config).as_deref(),
+        Some("pango:New Bold 12")
+    );
     assert_eq!(qs::sway_font_value("bar {\n font pango:Bar 30\n}\n"), None);
 }
 
@@ -4791,7 +6410,9 @@ fn sway_title_font_apply_writes_block_and_reads_back() {
             self.files.borrow().get(path).cloned()
         }
         fn write(&self, path: &str, text: &str) -> bool {
-            self.files.borrow_mut().insert(path.to_string(), text.to_string());
+            self.files
+                .borrow_mut()
+                .insert(path.to_string(), text.to_string());
             true
         }
         fn list_dir(&self, _: &str) -> Vec<String> {
@@ -4801,28 +6422,66 @@ fn sway_title_font_apply_writes_block_and_reads_back() {
     let ctx = LookCtx::new("sway", "/h", None);
     let config = "/h/.config/sway/config";
     let own = "/h/.config/sway/rexon-title-font.conf";
-    let io = Fake { files: RefCell::new(BTreeMap::new()), ran: RefCell::new(Vec::new()) };
+    let io = Fake {
+        files: RefCell::new(BTreeMap::new()),
+        ran: RefCell::new(Vec::new()),
+    };
     // No config anywhere — the sway default font.
-    assert_eq!(qs::sway_title_font_current(&io, &ctx), qs::SWAY_DEFAULT_FONT);
+    assert_eq!(
+        qs::sway_title_font_current(&io, &ctx),
+        qs::SWAY_DEFAULT_FONT
+    );
     assert_eq!(qs::sway_title_font_spec(&io, &ctx), "monospace 10");
-    io.write(config, "font pango:Old Sans 8\nbar {\n    font pango:Bar 30\n}\n");
+    io.write(
+        config,
+        "font pango:Old Sans 8\nbar {\n    font pango:Bar 30\n}\n",
+    );
     assert_eq!(qs::sway_title_font_spec(&io, &ctx), "Old Sans 8");
 
-    let face = qs::FontFace { weight: 700, italic: false };
+    let face = qs::FontFace {
+        weight: 700,
+        italic: false,
+    };
     qs::sway_title_font_apply(&io, &ctx, "Noto Sans", 11, face).unwrap();
     let text = io.read(config).unwrap();
-    assert!(text.starts_with("font pango:Old Sans 8\n"), "чужое не тронуто: {text}");
+    assert!(
+        text.starts_with("font pango:Old Sans 8\n"),
+        "чужое не тронуто: {text}"
+    );
     assert!(text.contains(">>> Rexon: title bar font"), "{text}");
-    assert!(text.lines().any(|l| l == format!("include {own}")), "{text}");
-    assert_eq!(io.read(own).as_deref().and_then(qs::sway_font_value).as_deref(), Some("pango:Noto Sans Bold 11"));
-    assert!(io.ran.borrow().iter().any(|a| a == &["swaymsg".to_string(), "font pango:Noto Sans Bold 11".to_string()]));
-    assert!(!io.ran.borrow().iter().any(|a| a.iter().any(|s| s == "reload")), "без reload: он перезапускает swaybg");
+    assert!(
+        text.lines().any(|l| l == format!("include {own}")),
+        "{text}"
+    );
+    assert_eq!(
+        io.read(own)
+            .as_deref()
+            .and_then(qs::sway_font_value)
+            .as_deref(),
+        Some("pango:Noto Sans Bold 11")
+    );
+    assert!(io.ran.borrow().iter().any(|a| a
+        == &[
+            "swaymsg".to_string(),
+            "font pango:Noto Sans Bold 11".to_string()
+        ]));
+    assert!(
+        !io.ran
+            .borrow()
+            .iter()
+            .any(|a| a.iter().any(|s| s == "reload")),
+        "без reload: он перезапускает swaybg"
+    );
     assert_eq!(qs::sway_title_font_spec(&io, &ctx), "Noto Sans Bold 11");
 
     // A repeat rewrites the same block instead of adding a second one.
     qs::sway_title_font_apply(&io, &ctx, "Inter", 9, qs::FontFace::default()).unwrap();
     let text = io.read(config).unwrap();
-    assert_eq!(text.matches(">>> Rexon: title bar font").count(), 1, "{text}");
+    assert_eq!(
+        text.matches(">>> Rexon: title bar font").count(),
+        1,
+        "{text}"
+    );
     assert_eq!(qs::sway_title_font_spec(&io, &ctx), "Inter 9");
 
     // The block was removed by hand — our file no longer applies, the config is read.
@@ -4830,12 +6489,18 @@ fn sway_title_font_apply_writes_block_and_reads_back() {
     assert_eq!(qs::sway_title_font_spec(&io, &ctx), "Old Sans 8");
 
     // No personal config — the system one is seeded, and the block goes into it.
-    let io = Fake { files: RefCell::new(BTreeMap::new()), ran: RefCell::new(Vec::new()) };
+    let io = Fake {
+        files: RefCell::new(BTreeMap::new()),
+        ran: RefCell::new(Vec::new()),
+    };
     io.write("/etc/sway/config", "font pango:System 10\n");
     assert_eq!(qs::sway_title_font_spec(&io, &ctx), "System 10");
     qs::sway_title_font_apply(&io, &ctx, "Noto Sans", 11, qs::FontFace::default()).unwrap();
     let text = io.read(config).unwrap();
-    assert!(text.starts_with("font pango:System 10\n") && text.contains(&format!("include {own}")), "{text}");
+    assert!(
+        text.starts_with("font pango:System 10\n") && text.contains(&format!("include {own}")),
+        "{text}"
+    );
     assert_eq!(qs::sway_title_font_spec(&io, &ctx), "Noto Sans 11");
 }
 
@@ -4846,12 +6511,24 @@ fn title_font_note_is_honest() {
     // checked: without pinning, a neighbouring check switches the language to Russian.
     let _lang = i18n_pin::en();
     assert_eq!(qs::title_font_note("kde", None), None);
-    assert_eq!(qs::title_font_note("lxqt", Some(qs::TitleWm::Openbox)), None);
-    assert!(qs::title_font_note("lxqt", None).unwrap().contains("Openbox"));
-    assert!(qs::title_font_note("cosmic", None).unwrap().contains("interface font"));
+    assert_eq!(
+        qs::title_font_note("lxqt", Some(qs::TitleWm::Openbox)),
+        None
+    );
+    assert!(qs::title_font_note("lxqt", None)
+        .unwrap()
+        .contains("Openbox"));
+    assert!(qs::title_font_note("cosmic", None)
+        .unwrap()
+        .contains("interface font"));
     assert_eq!(qs::title_font_note("sway", Some(qs::TitleWm::Sway)), None);
     for de in ["hyprland", "niri"] {
-        assert!(qs::title_font_note(de, None).unwrap().contains("no title bars"), "{de}");
+        assert!(
+            qs::title_font_note(de, None)
+                .unwrap()
+                .contains("no title bars"),
+            "{de}"
+        );
     }
 }
 
@@ -4865,26 +6542,74 @@ fn font_face_between_pango_and_qfont() {
     for (raw, family, size, f) in [
         ("'Sans Bold 10'", "Sans", 10, face(700, false)),
         ("Sans Italic 10", "Sans", 10, face(0, true)),
-        ("Noto Sans Semi-Bold Italic 11", "Noto Sans", 11, face(600, true)),
+        (
+            "Noto Sans Semi-Bold Italic 11",
+            "Noto Sans",
+            11,
+            face(600, true),
+        ),
         ("Ubuntu 11", "Ubuntu", 11, face(0, false)),
         ("Cantarell", "Cantarell", 0, face(0, false)),
         ("Noto Sans,11", "Noto Sans", 11, face(0, false)),
-        ("Sans,10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1", "Sans", 10, face(700, false)),
-        ("Sans,10,-1,5,400,1,0,0,0,0,0,0,0,0,0,1", "Sans", 10, face(400, true)),
-        ("Inter,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,SemiBold", "Inter", 9, face(600, false)),
+        (
+            "Sans,10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1",
+            "Sans",
+            10,
+            face(700, false),
+        ),
+        (
+            "Sans,10,-1,5,400,1,0,0,0,0,0,0,0,0,0,1",
+            "Sans",
+            10,
+            face(400, true),
+        ),
+        (
+            "Inter,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,SemiBold",
+            "Inter",
+            9,
+            face(600, false),
+        ),
         // Qt 5: weight on the old scale (75 bold, 63 semi-bold).
         ("Sans,10,-1,5,75,0,0,0,0,0", "Sans", 10, face(700, false)),
-        ("Sans,10,-1,5,63,1,0,0,0,0,Semibold Italic", "Sans", 10, face(600, true)),
+        (
+            "Sans,10,-1,5,63,1,0,0,0,0,Semibold Italic",
+            "Sans",
+            10,
+            face(600, true),
+        ),
         // An old Rexon entry with a word in the weight field.
-        ("Noto Sans,11,-1,5,Regular,0,0,0,0,0", "Noto Sans", 11, face(400, false)),
+        (
+            "Noto Sans,11,-1,5,Regular,0,0,0,0,0",
+            "Noto Sans",
+            11,
+            face(400, false),
+        ),
     ] {
-        assert_eq!(qs::parse_font_spec_face(raw), (family.to_string(), size, f), "{raw}");
+        assert_eq!(
+            qs::parse_font_spec_face(raw),
+            (family.to_string(), size, f),
+            "{raw}"
+        );
     }
-    assert_eq!(qs::kde_font_spec_face("Sans", 10, face(700, false)), "Sans,10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1");
-    assert_eq!(qs::kde_font_spec_face("Sans", 10, face(0, true)), "Sans,10,-1,5,400,1,0,0,0,0,0,0,0,0,0,1");
-    assert_eq!(qs::kde_font_spec_face("Sans", 10, FontFace::default()), qs::kde_font_spec("Sans", 10));
+    assert_eq!(
+        qs::kde_font_spec_face("Sans", 10, face(700, false)),
+        "Sans,10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1"
+    );
+    assert_eq!(
+        qs::kde_font_spec_face("Sans", 10, face(0, true)),
+        "Sans,10,-1,5,400,1,0,0,0,0,0,0,0,0,0,1"
+    );
+    assert_eq!(
+        qs::kde_font_spec_face("Sans", 10, FontFace::default()),
+        qs::kde_font_spec("Sans", 10)
+    );
     // Round trip Pango → QFont → Pango.
-    for desc in ["Sans Bold 10", "Sans Italic 10", "Noto Sans Semi-Bold Italic 11", "Ubuntu 11"] {
+    for desc in [
+        "Sans Bold 10",
+        "Sans Italic 10",
+        "Noto Sans Semi-Bold Italic 11",
+        "Ubuntu 11",
+    ] {
         let (family, size, f) = qs::parse_font_spec_face(desc);
         let (family, size, f) = qs::parse_font_spec_face(&qs::kde_font_spec_face(&family, size, f));
         assert_eq!(qs::pango_font_desc(&family, size, f), desc);
@@ -4892,15 +6617,24 @@ fn font_face_between_pango_and_qfont() {
     // Writing per store: KDE — QFont fields, gsettings/xfconf — Pango words.
     let bold = face(700, true);
     assert_eq!(
-        qs::font_write_argv_face("mate", "title", "Sans", 10, bold, "").unwrap().last().unwrap(),
+        qs::font_write_argv_face("mate", "title", "Sans", 10, bold, "")
+            .unwrap()
+            .last()
+            .unwrap(),
         "Sans Bold Italic 10"
     );
     assert_eq!(
-        qs::font_write_argv_face("xfce", "system", "Sans", 10, bold, "").unwrap().last().unwrap(),
+        qs::font_write_argv_face("xfce", "system", "Sans", 10, bold, "")
+            .unwrap()
+            .last()
+            .unwrap(),
         "Sans Bold Italic 10"
     );
     assert_eq!(
-        qs::font_write_argv_face("kde", "title", "Sans", 10, bold, "kwriteconfig6").unwrap().last().unwrap(),
+        qs::font_write_argv_face("kde", "title", "Sans", 10, bold, "kwriteconfig6")
+            .unwrap()
+            .last()
+            .unwrap(),
         "Sans,10,-1,5,700,1,0,0,0,0,0,0,0,0,0,1"
     );
     assert_eq!(
@@ -4917,14 +6651,51 @@ fn font_face_between_pango_and_qfont() {
 fn font_face_round_trip_every_store() {
     use qs::{FontFace, FontFile, TitleWm};
     let faces = [
-        ("Bold", FontFace { weight: 700, italic: false }),
-        ("Italic", FontFace { weight: 400, italic: true }),
-        ("Semi-Bold", FontFace { weight: 600, italic: false }),
-        ("Bold Italic", FontFace { weight: 700, italic: true }),
-        ("Regular", FontFace { weight: 400, italic: false }),
+        (
+            "Bold",
+            FontFace {
+                weight: 700,
+                italic: false,
+            },
+        ),
+        (
+            "Italic",
+            FontFace {
+                weight: 400,
+                italic: true,
+            },
+        ),
+        (
+            "Semi-Bold",
+            FontFace {
+                weight: 600,
+                italic: false,
+            },
+        ),
+        (
+            "Bold Italic",
+            FontFace {
+                weight: 700,
+                italic: true,
+            },
+        ),
+        (
+            "Regular",
+            FontFace {
+                weight: 400,
+                italic: false,
+            },
+        ),
     ];
     // Regular weight reads sometimes as 0 (Pango, rc.xml), sometimes as 400 (QFont).
-    let norm = |(f, s, face): (String, i32, FontFace)| (f, s, if face.weight == 0 { 400 } else { face.weight }, face.italic);
+    let norm = |(f, s, face): (String, i32, FontFace)| {
+        (
+            f,
+            s,
+            if face.weight == 0 { 400 } else { face.weight },
+            face.italic,
+        )
+    };
 
     // Commands: the value is the last argument; `gsettings get` (quoted),
     // `xfconf-query` and `kreadconfig6` return it the same way.
@@ -4938,9 +6709,14 @@ fn font_face_round_trip_every_store() {
         ("kde", "system", false),
     ] {
         for (name, face) in faces {
-            let argv = qs::font_write_argv_face(de, target, "Noto Sans", 11, face, "kwriteconfig6").unwrap();
+            let argv = qs::font_write_argv_face(de, target, "Noto Sans", 11, face, "kwriteconfig6")
+                .unwrap();
             let value = argv.last().unwrap();
-            let raw = if quoted { format!("'{value}'\n") } else { format!("{value}\n") };
+            let raw = if quoted {
+                format!("'{value}'\n")
+            } else {
+                format!("{value}\n")
+            };
             assert_eq!(
                 norm(qs::parse_font_spec_face(&raw)),
                 ("Noto Sans".to_string(), 11, face.weight, face.italic),
@@ -4951,8 +6727,12 @@ fn font_face_round_trip_every_store() {
     // Pango words and QFont fields — the ones the desktops write themselves.
     let mate = qs::font_write_argv_face("mate", "title", "Sans", 10, faces[2].1, "").unwrap();
     assert_eq!(mate.last().map(String::as_str), Some("Sans Semi-Bold 10"));
-    let kde = qs::font_write_argv_face("kde", "title", "Sans", 10, faces[0].1, "kwriteconfig6").unwrap();
-    assert_eq!(kde.last().map(String::as_str), Some("Sans,10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1"));
+    let kde =
+        qs::font_write_argv_face("kde", "title", "Sans", 10, faces[0].1, "kwriteconfig6").unwrap();
+    assert_eq!(
+        kde.last().map(String::as_str),
+        Some("Sans,10,-1,5,700,0,0,0,0,0,0,0,0,0,0,1")
+    );
 
     // rc.xml: Openbox has only `Bold`/`Normal` weight — semi-bold becomes bold;
     // labwc keeps the Pango steps.
@@ -4961,41 +6741,78 @@ fn font_face_round_trip_every_store() {
         let file = FontFile::RcXml { wm };
         let mut text = start.map(str::to_string);
         for (name, face) in faces {
-            let written = file.try_new_text_face(text.as_deref(), "Noto Sans", 11, face).unwrap();
-            let want = if wm == TitleWm::Openbox && face.weight == 600 { 700 } else { face.weight };
+            let written = file
+                .try_new_text_face(text.as_deref(), "Noto Sans", 11, face)
+                .unwrap();
+            let want = if wm == TitleWm::Openbox && face.weight == 600 {
+                700
+            } else {
+                face.weight
+            };
             assert_eq!(
                 norm(qs::parse_font_spec_face(&file.read_spec(&written))),
                 ("Noto Sans".to_string(), 11, want, face.italic),
                 "{wm:?} {name}: {written}"
             );
             // The inactive window gets the same style, no second element is created.
-            assert_eq!(written.matches("place=\"InactiveWindow\"").count(), 1, "{written}");
+            assert_eq!(
+                written.matches("place=\"InactiveWindow\"").count(),
+                1,
+                "{written}"
+            );
             assert_eq!(written.matches("<weight>").count(), 2, "{written}");
             text = Some(written);
         }
         // No style chosen — `<weight>`/`<slant>` stay as they were.
-        let bold = file.try_new_text_face(text.as_deref(), "Noto Sans", 11, faces[0].1).unwrap();
-        let kept = file.try_new_text_face(Some(&bold), "Inter", 9, FontFace::default()).unwrap();
-        assert_eq!(norm(qs::parse_font_spec_face(&file.read_spec(&kept))), ("Inter".to_string(), 9, 700, false));
+        let bold = file
+            .try_new_text_face(text.as_deref(), "Noto Sans", 11, faces[0].1)
+            .unwrap();
+        let kept = file
+            .try_new_text_face(Some(&bold), "Inter", 9, FontFace::default())
+            .unwrap();
+        assert_eq!(
+            norm(qs::parse_font_spec_face(&file.read_spec(&kept))),
+            ("Inter".to_string(), 9, 700, false)
+        );
     }
-    let labwc = FontFile::RcXml { wm: TitleWm::Labwc }.try_new_text_face(None, "Inter", 9, faces[2].1).unwrap();
-    assert!(labwc.contains("<weight>semibold</weight>") && labwc.contains("<slant>normal</slant>"), "{labwc}");
-    let ob = FontFile::RcXml { wm: TitleWm::Openbox }.try_new_text_face(Some(openbox), "Inter", 9, faces[1].1).unwrap();
-    assert!(ob.contains("<weight>Normal</weight>") && ob.contains("<slant>Italic</slant>"), "{ob}");
-    assert!(ob.contains("<name>Clearlooks</name>") && ob.contains("<keyboard/>"), "чужое не тронуто: {ob}");
+    let labwc = FontFile::RcXml { wm: TitleWm::Labwc }
+        .try_new_text_face(None, "Inter", 9, faces[2].1)
+        .unwrap();
+    assert!(
+        labwc.contains("<weight>semibold</weight>") && labwc.contains("<slant>normal</slant>"),
+        "{labwc}"
+    );
+    let ob = FontFile::RcXml {
+        wm: TitleWm::Openbox,
+    }
+    .try_new_text_face(Some(openbox), "Inter", 9, faces[1].1)
+    .unwrap();
+    assert!(
+        ob.contains("<weight>Normal</weight>") && ob.contains("<slant>Italic</slant>"),
+        "{ob}"
+    );
+    assert!(
+        ob.contains("<name>Clearlooks</name>") && ob.contains("<keyboard/>"),
+        "чужое не тронуто: {ob}"
+    );
 
     // sway: our file with a `font pango:…` line.
     for (name, face) in faces {
         let content = qs::sway_title_font_content("Noto Sans", 11, face);
         assert_eq!(
-            norm(qs::parse_font_spec_face(&FontFile::SwayConf.read_spec(&content))),
+            norm(qs::parse_font_spec_face(
+                &FontFile::SwayConf.read_spec(&content)
+            )),
             ("Noto Sans".to_string(), 11, face.weight, face.italic),
             "sway {name}: {content}"
         );
     }
 
     // The tab label shows the style from a QFont entry too.
-    assert!(qs::font_value_text("Sans,10,-1,5,700,1,0,0,0,0,0,0,0,0,0,1").contains("Sans Bold Italic 10"));
+    assert!(
+        qs::font_value_text("Sans,10,-1,5,700,1,0,0,0,0,0,0,0,0,0,1")
+            .contains("Sans Bold Italic 10")
+    );
     assert!(qs::font_value_text("'Sans Semi-Bold 10'").contains("Sans Semi-Bold 10"));
 }
 
@@ -5007,32 +6824,77 @@ fn font_face_round_trip_every_store() {
 #[test]
 fn document_font_goes_to_gsettings_everywhere() {
     use qs::{FontStore, SoundBackend};
-    let gs = |schema: &str, key: &str| FontStore::Cmd(SoundBackend::GSettings { schema: schema.into(), key: key.into() });
+    let gs = |schema: &str, key: &str| {
+        FontStore::Cmd(SoundBackend::GSettings {
+            schema: schema.into(),
+            key: key.into(),
+        })
+    };
     let gnome = gs("org.gnome.desktop.interface", "document-font-name");
     let plan = qs::font_plan("mate", "document");
     assert_eq!(plan.primary, gs("org.mate.interface", "document-font-name"));
     assert_eq!(plan.also, vec![gnome.clone()]);
     assert!(plan.extra.is_empty() && plan.notify.is_empty() && !plan.gtk_ini);
-    for de in ["gnome", "cinnamon", "cinnamon-mint", "budgie", "pantheon", "kde", "xfce", "lxqt", "cosmic", "sway", "hyprland", ""] {
+    for de in [
+        "gnome",
+        "cinnamon",
+        "cinnamon-mint",
+        "budgie",
+        "pantheon",
+        "kde",
+        "xfce",
+        "lxqt",
+        "cosmic",
+        "sway",
+        "hyprland",
+        "",
+    ] {
         assert!(qs::font_target_available(de, "document"), "{de}");
         let plan = qs::font_plan(de, "document");
         assert_eq!(plan.primary, gnome, "{de}");
-        assert!(plan.also.is_empty() && plan.extra.is_empty() && !plan.gtk_ini, "{de}");
+        assert!(
+            plan.also.is_empty() && plan.extra.is_empty() && !plan.gtk_ini,
+            "{de}"
+        );
     }
     assert_eq!(
-        qs::font_write_argv_face("kde", "document", "Noto Serif", 12, qs::FontFace { weight: 700, italic: false }, "kwriteconfig6")
-            .unwrap(),
-        ["gsettings", "set", "org.gnome.desktop.interface", "document-font-name", "Noto Serif Bold 12"]
+        qs::font_write_argv_face(
+            "kde",
+            "document",
+            "Noto Serif",
+            12,
+            qs::FontFace {
+                weight: 700,
+                italic: false
+            },
+            "kwriteconfig6"
+        )
+        .unwrap(),
+        [
+            "gsettings",
+            "set",
+            "org.gnome.desktop.interface",
+            "document-font-name",
+            "Noto Serif Bold 12"
+        ]
     );
     // The explanation says who does not read it.
     let _lang = i18n_pin::en();
     assert!(qs::document_font_note().contains("Qt"));
     let (label, _tip, title) = qs::font_target_texts("document");
-    assert!(label.contains("Documents") && title == "Document Font", "{label} / {title}");
+    assert!(
+        label.contains("Documents") && title == "Document Font",
+        "{label} / {title}"
+    );
     // A KDE font reset removes it too.
     assert_eq!(
         rexon_core::app::document_font_reset_argv("/usr/bin/gsettings"),
-        ["/usr/bin/gsettings", "reset", "org.gnome.desktop.interface", "document-font-name"]
+        [
+            "/usr/bin/gsettings",
+            "reset",
+            "org.gnome.desktop.interface",
+            "document-font-name"
+        ]
     );
 }
 
@@ -5042,32 +6904,71 @@ fn document_font_goes_to_gsettings_everywhere() {
 #[test]
 fn desktop_icon_font_per_desktop() {
     use qs::{FontStore, SoundBackend};
-    let gs = |schema: &str, key: &str| FontStore::Cmd(SoundBackend::GSettings { schema: schema.into(), key: key.into() });
+    let gs = |schema: &str, key: &str| {
+        FontStore::Cmd(SoundBackend::GSettings {
+            schema: schema.into(),
+            key: key.into(),
+        })
+    };
     for de in ["cinnamon", "cinnamon-mint"] {
         let plan = qs::font_plan(de, "desktop");
         assert_eq!(plan.primary, gs("org.nemo.desktop", "font"), "{de}");
-        assert!(plan.also.is_empty() && plan.extra.is_empty() && !plan.gtk_ini, "{de}");
+        assert!(
+            plan.also.is_empty() && plan.extra.is_empty() && !plan.gtk_ini,
+            "{de}"
+        );
     }
     let plan = qs::font_plan("mate", "desktop");
     assert_eq!(plan.primary, gs("org.mate.caja.desktop", "font"));
     assert!(plan.also.is_empty() && plan.extra.is_empty() && !plan.gtk_ini);
     assert_eq!(
-        qs::font_write_argv_face("mate", "desktop", "Ubuntu", 11, qs::FontFace { weight: 0, italic: true }, "").unwrap(),
-        ["gsettings", "set", "org.mate.caja.desktop", "font", "Ubuntu Italic 11"]
+        qs::font_write_argv_face(
+            "mate",
+            "desktop",
+            "Ubuntu",
+            11,
+            qs::FontFace {
+                weight: 0,
+                italic: true
+            },
+            ""
+        )
+        .unwrap(),
+        [
+            "gsettings",
+            "set",
+            "org.mate.caja.desktop",
+            "font",
+            "Ubuntu Italic 11"
+        ]
     );
 
     // XFCE: the size as a number in /desktop-icons/font-size (double), the switch
     // before writing the size.
     assert!(qs::font_target_size_only("xfce", "desktop"));
-    assert!(!qs::font_target_size_only("mate", "desktop") && !qs::font_target_size_only("xfce", "system"));
+    assert!(
+        !qs::font_target_size_only("mate", "desktop")
+            && !qs::font_target_size_only("xfce", "system")
+    );
     let plan = qs::font_plan("xfce", "desktop");
-    let store = FontStore::Cmd(SoundBackend::Xfconf { channel: "xfce4-desktop".into(), prop: "/desktop-icons/font-size".into() });
+    let store = FontStore::Cmd(SoundBackend::Xfconf {
+        channel: "xfce4-desktop".into(),
+        prop: "/desktop-icons/font-size".into(),
+    });
     assert_eq!(plan.primary, store);
     assert!(plan.also.is_empty() && !plan.gtk_ini);
     assert_eq!(
         plan.extra,
         vec![vec![
-            "xfconf-query", "-c", "xfce4-desktop", "-p", "/desktop-icons/use-custom-font-size", "-n", "-t", "bool", "-s",
+            "xfconf-query",
+            "-c",
+            "xfce4-desktop",
+            "-p",
+            "/desktop-icons/use-custom-font-size",
+            "-n",
+            "-t",
+            "bool",
+            "-s",
             "true",
         ]
         .into_iter()
@@ -5075,22 +6976,51 @@ fn desktop_icon_font_per_desktop() {
         .collect::<Vec<_>>()]
     );
     assert_eq!(
-        qs::font_store_write_argv_face(&store, "Ignored Family", 9, qs::FontFace::default(), "").unwrap(),
-        ["xfconf-query", "-c", "xfce4-desktop", "-p", "/desktop-icons/font-size", "-n", "-t", "double", "-s", "9"]
+        qs::font_store_write_argv_face(&store, "Ignored Family", 9, qs::FontFace::default(), "")
+            .unwrap(),
+        [
+            "xfconf-query",
+            "-c",
+            "xfce4-desktop",
+            "-p",
+            "/desktop-icons/font-size",
+            "-n",
+            "-t",
+            "double",
+            "-s",
+            "9"
+        ]
     );
     // Reading: custom size enabled — the interface font with that size; disabled
     // or unset — the interface font as a whole.
-    assert_eq!(qs::xfdesktop_font_spec("true", "12.000000", "Sans Bold 10"), "Sans Bold 12");
-    assert_eq!(qs::xfdesktop_font_spec("false", "12.000000", "Sans 10"), "Sans 10");
+    assert_eq!(
+        qs::xfdesktop_font_spec("true", "12.000000", "Sans Bold 10"),
+        "Sans Bold 12"
+    );
+    assert_eq!(
+        qs::xfdesktop_font_spec("false", "12.000000", "Sans 10"),
+        "Sans 10"
+    );
     assert_eq!(qs::xfdesktop_font_spec("", "", "'Sans 10'"), "Sans 10");
-    assert_eq!(qs::xfdesktop_font_spec("true", "oops", "Sans 10"), "Sans 10");
+    assert_eq!(
+        qs::xfdesktop_font_spec("true", "oops", "Sans 10"),
+        "Sans 10"
+    );
     assert_eq!(
         qs::xfdesktop_use_size_read_argv(),
-        ["xfconf-query", "-c", "xfce4-desktop", "-p", "/desktop-icons/use-custom-font-size"]
+        [
+            "xfconf-query",
+            "-c",
+            "xfce4-desktop",
+            "-p",
+            "/desktop-icons/use-custom-font-size"
+        ]
     );
 
     // Where there is no key — disabled, with an honest reason.
-    for de in ["kde", "gnome", "budgie", "pantheon", "cosmic", "sway", "hyprland", "deepin", ""] {
+    for de in [
+        "kde", "gnome", "budgie", "pantheon", "cosmic", "sway", "hyprland", "deepin", "",
+    ] {
         assert!(!qs::font_target_available(de, "desktop"), "{de}");
         assert!(qs::desktop_font_note(de).is_some(), "{de}");
     }
@@ -5099,10 +7029,17 @@ fn desktop_icon_font_per_desktop() {
         assert_eq!(qs::desktop_font_note(de), None, "{de}");
     }
     let _lang = i18n_pin::en();
-    assert!(qs::desktop_font_note("xfce").unwrap().contains("only the size"));
-    assert!(qs::desktop_font_note("kde").unwrap().contains("interface font"));
+    assert!(qs::desktop_font_note("xfce")
+        .unwrap()
+        .contains("only the size"));
+    assert!(qs::desktop_font_note("kde")
+        .unwrap()
+        .contains("interface font"));
     let (label, _tip, title) = qs::font_target_texts("desktop");
-    assert!(label.contains("Desktop") && title == "Desktop Font", "{label} / {title}");
+    assert!(
+        label.contains("Desktop") && title == "Desktop Font",
+        "{label} / {title}"
+    );
 }
 
 // ── LXQt desktop icon labels (pcmanfm-qt) ───────────────────────────────
@@ -5192,15 +7129,20 @@ impl Drop for LxqtStand {
 }
 
 /// The system file as in the pcmanfm-qt package (abridged): wallpaper, shortcuts, colours.
-const PCMANFM_SYSTEM: &str = "[System]\nIconThemeName=elementary\nTerminal=qterminal\n\n[Desktop]\n\
+const PCMANFM_SYSTEM: &str =
+    "[System]\nIconThemeName=elementary\nTerminal=qterminal\n\n[Desktop]\n\
 DesktopShortcuts=Home, Trash, Computer, Network\nWallpaperMode=stretch\n\
 Wallpaper=/usr/share/lxqt/wallpapers/waves-logo.png\nBgColor=#000000\n\
 Font=\"Sans Serif,12,-1,5,50,0,0,0,0,0\"\n\n[Volume]\nMountOnStartup=true\n";
 
 /// All lines except `Font` are the same, in the same order.
 fn same_except_font(a: &str, b: &str) {
-    let keep =
-        |t: &str| t.split_inclusive('\n').filter(|l| !l.starts_with("Font=")).map(str::to_string).collect::<Vec<_>>();
+    let keep = |t: &str| {
+        t.split_inclusive('\n')
+            .filter(|l| !l.starts_with("Font="))
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
     assert_eq!(keep(a), keep(b));
 }
 
@@ -5209,11 +7151,27 @@ fn same_except_font(a: &str, b: &str) {
 /// section — it is appended. The value is a quoted QFont.
 #[test]
 fn pcmanfm_font_line_edit_keeps_other_bytes() {
-    let v = qs::pcmanfm_font_value("Noto Sans", 9, qs::FontFace { weight: 700, italic: true });
+    let v = qs::pcmanfm_font_value(
+        "Noto Sans",
+        9,
+        qs::FontFace {
+            weight: 700,
+            italic: true,
+        },
+    );
     assert_eq!(v, "\"Noto Sans,9,-1,5,700,1,0,0,0,0,0,0,0,0,0,1\"");
     let out = qs::pcmanfm_with_desktop_font(Some(PCMANFM_SYSTEM), &v);
-    assert_eq!(out, PCMANFM_SYSTEM.replace("Font=\"Sans Serif,12,-1,5,50,0,0,0,0,0\"", &format!("Font={v}")));
-    assert_eq!(qs::pcmanfm_desktop_font_raw(&out).as_deref(), Some(v.as_str()));
+    assert_eq!(
+        out,
+        PCMANFM_SYSTEM.replace(
+            "Font=\"Sans Serif,12,-1,5,50,0,0,0,0,0\"",
+            &format!("Font={v}")
+        )
+    );
+    assert_eq!(
+        qs::pcmanfm_desktop_font_raw(&out).as_deref(),
+        Some(v.as_str())
+    );
 
     let crlf = "[Desktop]\r\nWallpaper=/a.png\r\nFont=\"A,1\"\r\n[X]\r\nFont=keep";
     assert_eq!(
@@ -5222,12 +7180,18 @@ fn pcmanfm_font_line_edit_keeps_other_bytes() {
     );
     // `Font` of a foreign section is neither touched nor read.
     assert_eq!(qs::pcmanfm_desktop_font_raw("[X]\nFont=a\n"), None);
-    assert_eq!(qs::pcmanfm_with_desktop_font(Some("[X]\nFont=a"), "b"), "[X]\nFont=a\n\n[Desktop]\nFont=b\n");
+    assert_eq!(
+        qs::pcmanfm_with_desktop_font(Some("[X]\nFont=a"), "b"),
+        "[X]\nFont=a\n\n[Desktop]\nFont=b\n"
+    );
     assert_eq!(
         qs::pcmanfm_with_desktop_font(Some("[Desktop]\nWallpaper=/a.png\n"), "b"),
         "[Desktop]\nFont=b\nWallpaper=/a.png\n"
     );
-    assert_eq!(qs::pcmanfm_with_desktop_font(None, "b"), "[Desktop]\nFont=b\n");
+    assert_eq!(
+        qs::pcmanfm_with_desktop_font(None, "b"),
+        "[Desktop]\nFont=b\n"
+    );
     assert_eq!(
         qs::pcmanfm_without_desktop_font(&out),
         PCMANFM_SYSTEM.replace("Font=\"Sans Serif,12,-1,5,50,0,0,0,0,0\"\n", "")
@@ -5236,13 +7200,18 @@ fn pcmanfm_font_line_edit_keeps_other_bytes() {
     // Reading gives a QFont entry without quotes, understood by the common parser.
     let file = qs::FontFile::PcmanfmDesktop;
     assert_eq!(file.rel_path(), "pcmanfm-qt/lxqt/settings.conf");
-    assert_eq!(file.read_spec(PCMANFM_SYSTEM), "Sans Serif,12,-1,5,50,0,0,0,0,0");
+    assert_eq!(
+        file.read_spec(PCMANFM_SYSTEM),
+        "Sans Serif,12,-1,5,50,0,0,0,0,0"
+    );
     assert!(!file.may_create());
     let (family, size, _) = qs::parse_font_spec_face(&file.read_spec(PCMANFM_SYSTEM));
     assert_eq!((family.as_str(), size), ("Sans Serif", 12));
     let plan = qs::font_plan("lxqt", "desktop");
     assert_eq!(plan.primary, qs::FontStore::File(file));
-    assert!(plan.also.is_empty() && plan.extra.is_empty() && plan.notify.is_empty() && !plan.gtk_ini);
+    assert!(
+        plan.also.is_empty() && plan.extra.is_empty() && plan.notify.is_empty() && !plan.gtk_ini
+    );
 }
 
 /// Lookup order as in `Settings::profileDir`: the user's DIRECTORY shadows the
@@ -5250,14 +7219,28 @@ fn pcmanfm_font_line_edit_keeps_other_bytes() {
 #[test]
 fn pcmanfm_seed_follows_profile_dir() {
     let st = LxqtStand::new("seed");
-    assert_eq!(qs::pcmanfm_seed(&st.paths).source, qs::PcmanfmSource::Builtin);
+    assert_eq!(
+        qs::pcmanfm_seed(&st.paths).source,
+        qs::PcmanfmSource::Builtin
+    );
     st.put_system(PCMANFM_SYSTEM);
     let seed = qs::pcmanfm_seed(&st.paths);
-    assert!(matches!(seed.source, qs::PcmanfmSource::System(ref p) if p.ends_with("sys/pcmanfm-qt/lxqt/settings.conf")));
+    assert!(
+        matches!(seed.source, qs::PcmanfmSource::System(ref p) if p.ends_with("sys/pcmanfm-qt/lxqt/settings.conf"))
+    );
     assert_eq!(seed.text.as_deref(), Some(PCMANFM_SYSTEM));
     std::fs::create_dir_all(st.paths.own_dir()).unwrap();
-    assert_eq!(qs::pcmanfm_seed(&st.paths), qs::PcmanfmSeed { source: qs::PcmanfmSource::Own, text: None });
-    assert_eq!(qs::pcmanfm_config_dirs("/a:/b/:/a"), vec!["/a", "/b", "/etc/xdg", "/usr/share"]);
+    assert_eq!(
+        qs::pcmanfm_seed(&st.paths),
+        qs::PcmanfmSeed {
+            source: qs::PcmanfmSource::Own,
+            text: None
+        }
+    );
+    assert_eq!(
+        qs::pcmanfm_config_dirs("/a:/b/:/a"),
+        vec!["/a", "/b", "/etc/xdg", "/usr/share"]
+    );
     assert_eq!(qs::pcmanfm_config_dirs(""), vec!["/etc/xdg", "/usr/share"]);
 }
 
@@ -5270,31 +7253,64 @@ fn pcmanfm_no_own_file_seeds_from_system_and_restores() {
     let st = LxqtStand::new("seedcopy");
     st.put_system(PCMANFM_SYSTEM);
     let bus = FakeDesktop::new(false);
-    let applied =
-        qs::pcmanfm_desktop_font_apply(&st.paths, &bus, "DejaVu Serif", 15, qs::FontFace::default()).unwrap();
+    let applied = qs::pcmanfm_desktop_font_apply(
+        &st.paths,
+        &bus,
+        "DejaVu Serif",
+        15,
+        qs::FontFace::default(),
+    )
+    .unwrap();
     assert_eq!(applied, qs::PcmanfmApplied { restarted: false });
-    assert_eq!((bus.quits.get(), bus.starts.get()), (0, 0), "стол не работал — не трогаем");
+    assert_eq!(
+        (bus.quits.get(), bus.starts.get()),
+        (0, 0),
+        "стол не работал — не трогаем"
+    );
     let own = st.own().expect("свой файл заведён");
     same_except_font(&own, PCMANFM_SYSTEM);
     assert!(own.contains("Wallpaper=/usr/share/lxqt/wallpapers/waves-logo.png\n"));
-    assert_eq!(qs::pcmanfm_desktop_font_spec(&st.paths), "DejaVu Serif,15,-1,5,400,0,0,0,0,0,0,0,0,0,0,1");
+    assert_eq!(
+        qs::pcmanfm_desktop_font_spec(&st.paths),
+        "DejaVu Serif,15,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    );
     let record = qs::pcmanfm_font_record(&st.paths).expect("запись «как было»");
     assert!(!record.had_file);
-    assert_eq!(record.font.as_deref(), Some("\"Sans Serif,12,-1,5,50,0,0,0,0,0\""));
+    assert_eq!(
+        record.font.as_deref(),
+        Some("\"Sans Serif,12,-1,5,50,0,0,0,0,0\"")
+    );
     assert_eq!(record.created_dirs.len(), 2);
     // The system file is untouched.
-    assert_eq!(std::fs::read_to_string(st.root.join("sys/pcmanfm-qt/lxqt/settings.conf")).unwrap(), PCMANFM_SYSTEM);
+    assert_eq!(
+        std::fs::read_to_string(st.root.join("sys/pcmanfm-qt/lxqt/settings.conf")).unwrap(),
+        PCMANFM_SYSTEM
+    );
 
     // Second edit: the "as before" record is the former one.
-    qs::pcmanfm_desktop_font_apply(&st.paths, &bus, "Noto Sans", 10, qs::FontFace::default()).unwrap();
-    assert_eq!(qs::pcmanfm_font_record(&st.paths).unwrap().font, record.font);
+    qs::pcmanfm_desktop_font_apply(&st.paths, &bus, "Noto Sans", 10, qs::FontFace::default())
+        .unwrap();
+    assert_eq!(
+        qs::pcmanfm_font_record(&st.paths).unwrap().font,
+        record.font
+    );
 
     assert_eq!(qs::pcmanfm_desktop_font_restore(&st.paths, &bus), Ok(true));
     assert_eq!(st.own(), None);
-    assert!(!std::path::Path::new(&format!("{}/pcmanfm-qt", st.paths.config_home)).exists(), "каталоги сняты");
+    assert!(
+        !std::path::Path::new(&format!("{}/pcmanfm-qt", st.paths.config_home)).exists(),
+        "каталоги сняты"
+    );
     assert!(qs::pcmanfm_font_record(&st.paths).is_none());
-    assert!(matches!(qs::pcmanfm_seed(&st.paths).source, qs::PcmanfmSource::System(_)));
-    assert_eq!(qs::pcmanfm_desktop_font_restore(&st.paths, &bus), Ok(false), "второй раз — нечего");
+    assert!(matches!(
+        qs::pcmanfm_seed(&st.paths).source,
+        qs::PcmanfmSource::System(_)
+    ));
+    assert_eq!(
+        qs::pcmanfm_desktop_font_restore(&st.paths, &bus),
+        Ok(false),
+        "второй раз — нечего"
+    );
 }
 
 /// A user file exists: one line changes, a copy of the file goes to the backup;
@@ -5311,7 +7327,11 @@ fn pcmanfm_own_file_one_line_and_restore_keeps_later_changes() {
     let own = st.own().unwrap();
     same_except_font(&own, &mine);
     assert_ne!(own, mine);
-    assert_eq!(std::fs::read_to_string(format!("{}/settings.conf", st.paths.backup_dir)).unwrap(), mine, "копия");
+    assert_eq!(
+        std::fs::read_to_string(format!("{}/settings.conf", st.paths.backup_dir)).unwrap(),
+        mine,
+        "копия"
+    );
     assert!(qs::pcmanfm_font_record(&st.paths).unwrap().had_file);
 
     // The person changed the wallpaper after us.
@@ -5323,7 +7343,10 @@ fn pcmanfm_own_file_one_line_and_restore_keeps_later_changes() {
     let st = LxqtStand::new("own-nofont");
     st.put_own("[Desktop]\nWallpaper=/w.png\n");
     qs::pcmanfm_desktop_font_apply(&st.paths, &bus, "Ubuntu", 11, qs::FontFace::default()).unwrap();
-    assert_eq!(st.own().unwrap(), "[Desktop]\nFont=\"Ubuntu,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\"\nWallpaper=/w.png\n");
+    assert_eq!(
+        st.own().unwrap(),
+        "[Desktop]\nFont=\"Ubuntu,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\"\nWallpaper=/w.png\n"
+    );
     qs::pcmanfm_desktop_font_restore(&st.paths, &bus).unwrap();
     assert_eq!(st.own().unwrap(), "[Desktop]\nWallpaper=/w.png\n");
 
@@ -5333,11 +7356,20 @@ fn pcmanfm_own_file_one_line_and_restore_keeps_later_changes() {
     st.put_system(PCMANFM_SYSTEM);
     std::fs::create_dir_all(st.paths.own_dir()).unwrap();
     qs::pcmanfm_desktop_font_apply(&st.paths, &bus, "Ubuntu", 11, qs::FontFace::default()).unwrap();
-    assert_eq!(st.own().unwrap(), "[Desktop]\nFont=\"Ubuntu,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\"\n");
-    assert!(qs::pcmanfm_font_record(&st.paths).unwrap().created_dirs.is_empty());
+    assert_eq!(
+        st.own().unwrap(),
+        "[Desktop]\nFont=\"Ubuntu,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\"\n"
+    );
+    assert!(qs::pcmanfm_font_record(&st.paths)
+        .unwrap()
+        .created_dirs
+        .is_empty());
     qs::pcmanfm_desktop_font_restore(&st.paths, &bus).unwrap();
     assert_eq!(st.own(), None);
-    assert!(std::path::Path::new(&st.paths.own_dir()).is_dir(), "чужой каталог остаётся");
+    assert!(
+        std::path::Path::new(&st.paths.own_dir()).is_dir(),
+        "чужой каталог остаётся"
+    );
 }
 
 /// Neither user nor system settings: touch nothing and say why.
@@ -5348,7 +7380,9 @@ fn pcmanfm_without_any_settings_refuses() {
     let bus = FakeDesktop::new(false);
     let why = qs::pcmanfm_refusal(&st.paths, &bus).expect("отказ");
     assert!(why.contains("settings.conf"), "{why}");
-    let err = qs::pcmanfm_desktop_font_apply(&st.paths, &bus, "Ubuntu", 11, qs::FontFace::default()).unwrap_err();
+    let err =
+        qs::pcmanfm_desktop_font_apply(&st.paths, &bus, "Ubuntu", 11, qs::FontFace::default())
+            .unwrap_err();
     assert_eq!(err, why);
     assert_eq!(st.own(), None);
     assert!(!std::path::Path::new(&format!("{}/pcmanfm-qt", st.paths.config_home)).exists());
@@ -5374,20 +7408,29 @@ fn pcmanfm_live_desktop_closed_first_and_restarted() {
         std::fs::create_dir_all(&own_dir).unwrap();
         std::fs::write(&own_file, &saved_on_quit).unwrap();
     });
-    let applied = qs::pcmanfm_desktop_font_apply(&st.paths, &bus, "Ubuntu", 11, qs::FontFace::default()).unwrap();
+    let applied =
+        qs::pcmanfm_desktop_font_apply(&st.paths, &bus, "Ubuntu", 11, qs::FontFace::default())
+            .unwrap();
     assert_eq!(applied, qs::PcmanfmApplied { restarted: true });
     assert_eq!((bus.quits.get(), bus.starts.get()), (1, 1));
     same_except_font(&st.own().unwrap(), &saved);
-    assert_eq!(std::fs::read_to_string(format!("{}/settings.conf", st.paths.backup_dir)).unwrap(), saved);
+    assert_eq!(
+        std::fs::read_to_string(format!("{}/settings.conf", st.paths.backup_dir)).unwrap(),
+        saved
+    );
     assert!(qs::pcmanfm_applied_note(applied).contains("restarted"));
-    assert!(qs::pcmanfm_applied_note(qs::PcmanfmApplied { restarted: false }).contains("next time"));
+    assert!(
+        qs::pcmanfm_applied_note(qs::PcmanfmApplied { restarted: false }).contains("next time")
+    );
 
     // Did not close: no copy, no edit, and no second one is started.
     let st = LxqtStand::new("stuck");
     st.put_own(PCMANFM_SYSTEM);
     let mut bus = FakeDesktop::new(true);
     bus.obeys_quit = false;
-    let err = qs::pcmanfm_desktop_font_apply(&st.paths, &bus, "Ubuntu", 11, qs::FontFace::default()).unwrap_err();
+    let err =
+        qs::pcmanfm_desktop_font_apply(&st.paths, &bus, "Ubuntu", 11, qs::FontFace::default())
+            .unwrap_err();
     assert!(err.contains("didn't close"), "{err}");
     assert_eq!(st.own().unwrap(), PCMANFM_SYSTEM);
     assert!(qs::pcmanfm_font_record(&st.paths).is_none());
@@ -5412,10 +7455,19 @@ fn pcmanfm_bus_commands() {
     );
     let start = qs::lxqt_start_desktop_argv();
     assert!(!start.iter().any(|a| a == "--print-reply"));
-    assert_eq!(start.last().map(String::as_str), Some("string:lxqt-desktop.desktop"));
+    assert_eq!(
+        start.last().map(String::as_str),
+        Some("string:lxqt-desktop.desktop")
+    );
     assert!(start.contains(&"org.lxqt.session.startModule".to_string()));
-    assert_eq!(qs::pcmanfm_desktop_spawn_argv(), ["setsid", "-f", "pcmanfm-qt", "--desktop", "--profile=lxqt"]);
-    assert_eq!(qs::dbus_name_has_owner_argv("x").last().map(String::as_str), Some("string:x"));
+    assert_eq!(
+        qs::pcmanfm_desktop_spawn_argv(),
+        ["setsid", "-f", "pcmanfm-qt", "--desktop", "--profile=lxqt"]
+    );
+    assert_eq!(
+        qs::dbus_name_has_owner_argv("x").last().map(String::as_str),
+        Some("string:x")
+    );
     let _lang = i18n_pin::en();
     assert!(qs::pcmanfm_restore_texts().1.contains("wallpaper"));
     assert!(qs::pcmanfm_restore_status(&Ok(false)).contains("nothing"));
@@ -5431,7 +7483,11 @@ fn pcmanfm_restore_keeps_wallpaper_when_dir_stays() {
     st.put_system(PCMANFM_SYSTEM);
     let bus = FakeDesktop::new(false);
     qs::pcmanfm_desktop_font_apply(&st.paths, &bus, "Ubuntu", 11, qs::FontFace::default()).unwrap();
-    std::fs::write(format!("{}/recent-files.conf", st.paths.own_dir()), "[Recent]\n").unwrap();
+    std::fs::write(
+        format!("{}/recent-files.conf", st.paths.own_dir()),
+        "[Recent]\n",
+    )
+    .unwrap();
     assert_eq!(qs::pcmanfm_desktop_font_restore(&st.paths, &bus), Ok(true));
     assert_eq!(st.own().as_deref(), Some(PCMANFM_SYSTEM));
 }

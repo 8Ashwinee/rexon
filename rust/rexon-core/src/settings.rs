@@ -64,7 +64,11 @@ impl SettingsManager {
         let config_file = config_dir.join("settings.json");
         std::fs::create_dir_all(&config_dir)?;
         let settings = load_settings(&config_file);
-        Ok(Self { config_dir, config_file, settings })
+        Ok(Self {
+            config_dir,
+            config_file,
+            settings,
+        })
     }
 
     /// Saving goes through the shared door — [`crate::utils::atomic_write`].
@@ -110,7 +114,9 @@ pub fn detect_file_manager(exists: &dyn Fn(&str) -> bool) -> String {
 
 /// Whether the executable `cmd` exists in one of the PATH directories.
 fn command_exists(cmd: &str) -> bool {
-    let Some(path) = std::env::var_os("PATH") else { return false };
+    let Some(path) = std::env::var_os("PATH") else {
+        return false;
+    };
     std::env::split_paths(&path).any(|dir| dir.join(cmd).is_file())
 }
 

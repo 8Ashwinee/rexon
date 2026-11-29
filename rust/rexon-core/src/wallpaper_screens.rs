@@ -124,7 +124,10 @@ pub enum EdidError {
 /// Descriptor text: up to 13 bytes, the end is `0x0A`, the tail is spaces.
 /// Non-printable characters are dropped: no garbage goes into the key and the label.
 fn descriptor_text(raw: &[u8]) -> String {
-    let end = raw.iter().position(|&b| b == 0x0A || b == 0x00).unwrap_or(raw.len());
+    let end = raw
+        .iter()
+        .position(|&b| b == 0x0A || b == 0x00)
+        .unwrap_or(raw.len());
     raw[..end]
         .iter()
         .filter(|b| (0x20..0x7F).contains(*b))
@@ -194,7 +197,9 @@ pub fn parse_edid(bytes: &[u8]) -> Result<EdidInfo, EdidError> {
 pub fn pnp_vendor_name(pnp_ids_text: &str, pnp_id: &str) -> Option<String> {
     pnp_ids_text.lines().find_map(|line| {
         let (code, name) = line.split_once('\t')?;
-        (code.trim().eq_ignore_ascii_case(pnp_id)).then(|| name.trim().to_string()).filter(|n| !n.is_empty())
+        (code.trim().eq_ignore_ascii_case(pnp_id))
+            .then(|| name.trim().to_string())
+            .filter(|n| !n.is_empty())
     })
 }
 
@@ -275,7 +280,11 @@ fn serial_equal(qt_serial: &str, edid: &EdidInfo) -> bool {
     if q.is_empty() {
         return false;
     }
-    if edid.serial_text.as_deref().is_some_and(|t| t.eq_ignore_ascii_case(q)) {
+    if edid
+        .serial_text
+        .as_deref()
+        .is_some_and(|t| t.eq_ignore_ascii_case(q))
+    {
         return true;
     }
     edid.serial_number != 0
@@ -334,7 +343,10 @@ pub fn match_score(screen: &ScreenFacts, out: &DrmOutput) -> Option<u32> {
     }
     if !screen.name.is_empty() && screen.name.eq_ignore_ascii_case(&out.connector) {
         score += 6;
-    } else if let (Some(a), Some(b)) = (connector_family(&screen.name), connector_family(&out.connector)) {
+    } else if let (Some(a), Some(b)) = (
+        connector_family(&screen.name),
+        connector_family(&out.connector),
+    ) {
         if a == b {
             score += 2;
         } else if a.0 == b.0 {
@@ -403,18 +415,36 @@ pub struct ScreenIdentity {
 
 /// Clean a key part: no separators and no surrounding spaces.
 fn key_part(s: &str) -> String {
-    s.trim().chars().map(|c| if c == ':' || c == CONNECTOR_SEP { '_' } else { c }).collect()
+    s.trim()
+        .chars()
+        .map(|c| {
+            if c == ':' || c == CONNECTOR_SEP {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect()
 }
 
 /// A key from the EDID: `edid:SAM:7140:H4ZR123456` (the product code is 4 hex digits).
 pub fn edid_base_key(edid: &EdidInfo) -> String {
-    format!("edid:{}:{:04X}:{}", edid.pnp_id, edid.product_code, key_part(&edid.serial()))
+    format!(
+        "edid:{}:{:04X}:{}",
+        edid.pnp_id,
+        edid.product_code,
+        key_part(&edid.serial())
+    )
 }
 
 /// A key from Qt's words: `qt:Manufacturer:Model:Serial`; all three empty —
 /// `port:<name>`.
 pub fn screen_base_key(screen: &ScreenFacts) -> String {
-    let (m, md, s) = (key_part(&screen.manufacturer), key_part(&screen.model), key_part(&screen.serial));
+    let (m, md, s) = (
+        key_part(&screen.manufacturer),
+        key_part(&screen.model),
+        key_part(&screen.serial),
+    );
     if md.is_empty() && s.is_empty() {
         // The manufacturer alone is not enough for a key — that is a brand, not a monitor.
         return format!("port:{}", key_part(&screen.name));
@@ -451,7 +481,9 @@ pub fn identify_screens(screens: &[ScreenFacts], outputs: &[DrmOutput]) -> Vec<S
                     key: String::new(),
                     base: screen_base_key(s),
                     screen_name: s.name.clone(),
-                    connector: out.map(|o| o.connector.clone()).unwrap_or_else(|| s.name.clone()),
+                    connector: out
+                        .map(|o| o.connector.clone())
+                        .unwrap_or_else(|| s.name.clone()),
                     label: s.model.trim().to_string(),
                     from_edid: false,
                 },
@@ -513,7 +545,11 @@ impl WallpaperSource {
     fn from_value(v: &Value) -> Option<WallpaperSource> {
         let o = v.as_object()?;
         let s = |k: &str| o.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-        let src = WallpaperSource { path: s("path"), format: s("format"), name: s("name") };
+        let src = WallpaperSource {
+            path: s("path"),
+            format: s("format"),
+            name: s("name"),
+        };
         (!src.path.is_empty()).then_some(src)
     }
 }
@@ -563,7 +599,9 @@ impl ScreenAssignments {
         if let Some(mons) = obj.get("monitors").and_then(Value::as_object) {
             for (key, v) in mons {
                 let Some(o) = v.as_object() else { continue };
-                let Some(source) = o.get("source").and_then(WallpaperSource::from_value) else { continue };
+                let Some(source) = o.get("source").and_then(WallpaperSource::from_value) else {
+                    continue;
+                };
                 let s = |k: &str| o.get(k).and_then(Value::as_str).unwrap_or("").to_string();
                 monitors.insert(
                     key.clone(),
@@ -591,7 +629,12 @@ impl ScreenAssignments {
             mons.insert(key.clone(), Value::Object(m));
         }
         let mut obj = Map::new();
-        obj.insert("all".into(), self.all.as_ref().map_or(Value::Null, WallpaperSource::to_value));
+        obj.insert(
+            "all".into(),
+            self.all
+                .as_ref()
+                .map_or(Value::Null, WallpaperSource::to_value),
+        );
         obj.insert("monitors".into(), Value::Object(mons));
         Value::Object(obj)
     }
@@ -621,7 +664,12 @@ impl ScreenAssignments {
                 }
                 self.monitors.insert(
                     id.key.clone(),
-                    MonitorEntry { source, label: id.label.clone(), connector: id.connector.clone(), last_seen: now },
+                    MonitorEntry {
+                        source,
+                        label: id.label.clone(),
+                        connector: id.connector.clone(),
+                        last_seen: now,
+                    },
                 );
             }
         }
@@ -661,7 +709,9 @@ impl ScreenAssignments {
 
     /// The monitor's own wallpaper, if any.
     pub fn monitor_source(&self, id: &ScreenIdentity) -> Option<&WallpaperSource> {
-        self.lookup_key(id).and_then(|k| self.monitors.get(&k)).map(|e| &e.source)
+        self.lookup_key(id)
+            .and_then(|k| self.monitors.get(&k))
+            .map(|e| &e.source)
     }
 
     /// What to show on the screen: its own wallpaper, otherwise «on all»,
@@ -682,8 +732,11 @@ impl ScreenAssignments {
             }
         }
         if self.monitors.len() > REMEMBER_MONITORS {
-            let mut by_age: Vec<(u64, String)> =
-                self.monitors.iter().map(|(k, e)| (e.last_seen, k.clone())).collect();
+            let mut by_age: Vec<(u64, String)> = self
+                .monitors
+                .iter()
+                .map(|(k, e)| (e.last_seen, k.clone()))
+                .collect();
             by_age.sort();
             let extra = self.monitors.len() - REMEMBER_MONITORS;
             for (_, k) in by_age.into_iter().take(extra) {
@@ -796,7 +849,11 @@ pub fn format_screens_arg(screens: &[String]) -> String {
 /// Parsing the [`SCREENS_FLAG`] value; empty — "all screens" (the former
 /// behavior of the host without the switch).
 pub fn parse_screens_arg(raw: &str) -> Vec<String> {
-    raw.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
+    raw.split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 // ============================================================================
@@ -832,7 +889,12 @@ impl Default for HotplugSettle {
 impl HotplugSettle {
     /// Settling with the given deadlines.
     pub fn new(quiet_ms: u64, max_wait_ms: u64) -> HotplugSettle {
-        HotplugSettle { quiet_ms, max_wait_ms: max_wait_ms.max(quiet_ms), first: None, last: None }
+        HotplugSettle {
+            quiet_ms,
+            max_wait_ms: max_wait_ms.max(quiet_ms),
+            first: None,
+            last: None,
+        }
     }
 
     /// An event arrived.
@@ -908,10 +970,20 @@ pub fn read_drm_outputs(root: &Path, pnp_ids_text: Option<&str>) -> Vec<DrmOutpu
             let name = e.file_name().to_string_lossy().into_owned();
             let connector = connector_from_sysfs_name(&name)?.to_string();
             let dir = e.path();
-            let connected = std::fs::read_to_string(dir.join("status")).is_ok_and(|s| s.trim() == "connected");
-            let edid = std::fs::read(dir.join("edid")).ok().and_then(|b| parse_edid(&b).ok());
-            let vendor_name = edid.as_ref().and_then(|e| pnp_ids_text.and_then(|t| pnp_vendor_name(t, &e.pnp_id)));
-            Some(DrmOutput { connector, connected, edid, vendor_name })
+            let connected =
+                std::fs::read_to_string(dir.join("status")).is_ok_and(|s| s.trim() == "connected");
+            let edid = std::fs::read(dir.join("edid"))
+                .ok()
+                .and_then(|b| parse_edid(&b).ok());
+            let vendor_name = edid
+                .as_ref()
+                .and_then(|e| pnp_ids_text.and_then(|t| pnp_vendor_name(t, &e.pnp_id)));
+            Some(DrmOutput {
+                connector,
+                connected,
+                edid,
+                vendor_name,
+            })
         })
         .collect();
     out.sort_by(|a, b| a.connector.cmp(&b.connector));
@@ -920,7 +992,9 @@ pub fn read_drm_outputs(root: &Path, pnp_ids_text: Option<&str>) -> Vec<DrmOutpu
 
 /// This machine's outputs.
 pub fn live_drm_outputs() -> Vec<DrmOutput> {
-    let pnp = PNP_IDS_PATHS.iter().find_map(|p| std::fs::read_to_string(p).ok());
+    let pnp = PNP_IDS_PATHS
+        .iter()
+        .find_map(|p| std::fs::read_to_string(p).ok());
     read_drm_outputs(Path::new(DRM_SYSFS_DIR), pnp.as_deref())
 }
 
@@ -947,7 +1021,10 @@ pub enum WallpaperOrientation {
 
 impl WallpaperOrientation {
     /// Filter items, in panel order.
-    pub const ALL: [WallpaperOrientation; 2] = [WallpaperOrientation::Landscape, WallpaperOrientation::Portrait];
+    pub const ALL: [WallpaperOrientation; 2] = [
+        WallpaperOrientation::Landscape,
+        WallpaperOrientation::Portrait,
+    ];
 
     /// Orientation of a `width`×`height` frame; a zero size — unknown.
     pub fn of(width: u32, height: u32) -> Option<WallpaperOrientation> {
@@ -969,7 +1046,9 @@ impl WallpaperOrientation {
     }
 
     pub fn from_key(key: &str) -> Option<WallpaperOrientation> {
-        WallpaperOrientation::ALL.into_iter().find(|o| o.key() == key)
+        WallpaperOrientation::ALL
+            .into_iter()
+            .find(|o| o.key() == key)
     }
 
     /// Label: in the tile line and in the filter item.
@@ -998,19 +1077,26 @@ pub fn orientation_group_label() -> String {
 /// crops (the Rexon video host does that: `PreserveAspectCrop`); otherwise
 /// the desktop decides how to fit it (it sets pictures itself). For
 /// horizontal ones — `None`: there is nothing to warn about.
-pub fn orientation_warning(orientation: WallpaperOrientation, crops_to_fill: bool) -> Option<String> {
+pub fn orientation_warning(
+    orientation: WallpaperOrientation,
+    crops_to_fill: bool,
+) -> Option<String> {
     use crate::i18n::tr;
     if orientation != WallpaperOrientation::Portrait {
         return None;
     }
     Some(if crops_to_fill {
-        tr("⚠️ Vertical wallpaper: made for a screen turned upright or for a phone. On a regular \
+        tr(
+            "⚠️ Vertical wallpaper: made for a screen turned upright or for a phone. On a regular \
             landscape screen it fills the width, so only the middle part of the frame is visible — \
-            the top and bottom are cut off.")
+            the top and bottom are cut off.",
+        )
     } else {
-        tr("⚠️ Vertical wallpaper: made for a screen turned upright or for a phone. On a regular \
+        tr(
+            "⚠️ Vertical wallpaper: made for a screen turned upright or for a phone. On a regular \
             landscape screen the desktop either cuts off the top and bottom or adds bars at the \
-            sides — it depends on its wallpaper settings.")
+            sides — it depends on its wallpaper settings.",
+        )
     })
 }
 
@@ -1035,7 +1121,11 @@ mod tests {
     fn make_edid(spec: &EdidSpec) -> Vec<u8> {
         let mut b = vec![0u8; 128];
         b[..8].copy_from_slice(&EDID_HEADER);
-        let c: Vec<u16> = spec.pnp.bytes().map(|ch| u16::from(ch - b'A' + 1)).collect();
+        let c: Vec<u16> = spec
+            .pnp
+            .bytes()
+            .map(|ch| u16::from(ch - b'A' + 1))
+            .collect();
         let word = (c[0] << 10) | (c[1] << 5) | c[2];
         b[8..10].copy_from_slice(&word.to_be_bytes());
         b[10..12].copy_from_slice(&spec.product.to_le_bytes());
@@ -1074,7 +1164,14 @@ mod tests {
     }
 
     fn spec(pnp: &str, product: u16, serial: u32) -> EdidSpec<'_> {
-        EdidSpec { pnp, product, serial, name: None, serial_text: None, extra: None }
+        EdidSpec {
+            pnp,
+            product,
+            serial,
+            name: None,
+            serial_text: None,
+            extra: None,
+        }
     }
 
     fn out(connector: &str, edid: Option<&EdidSpec>) -> DrmOutput {
@@ -1087,18 +1184,31 @@ mod tests {
     }
 
     fn qt(name: &str, manufacturer: &str, model: &str, serial: &str) -> ScreenFacts {
-        ScreenFacts { name: name.into(), manufacturer: manufacturer.into(), model: model.into(), serial: serial.into() }
+        ScreenFacts {
+            name: name.into(),
+            manufacturer: manufacturer.into(),
+            model: model.into(),
+            serial: serial.into(),
+        }
     }
 
     fn src(path: &str, format: &str) -> WallpaperSource {
-        WallpaperSource { path: path.into(), format: format.into(), name: String::new() }
+        WallpaperSource {
+            path: path.into(),
+            format: format.into(),
+            name: String::new(),
+        }
     }
 
     // ── EDID ──────────────────────────────────────────────────────────
 
     #[test]
     fn edid_full_monitor() {
-        let s = EdidSpec { name: Some("DELL U2723QE"), serial_text: Some("7XK2R93"), ..spec("DEL", 0x41B2, 0x3031_4C42) };
+        let s = EdidSpec {
+            name: Some("DELL U2723QE"),
+            serial_text: Some("7XK2R93"),
+            ..spec("DEL", 0x41B2, 0x3031_4C42)
+        };
         let e = parse_edid(&make_edid(&s)).unwrap();
         assert_eq!(e.pnp_id, "DEL");
         assert_eq!(e.product_code, 0x41B2);
@@ -1115,7 +1225,11 @@ mod tests {
     fn edid_numeric_serial_and_empty_serial() {
         let e = parse_edid(&make_edid(&spec("SAM", 0x7140, 12345))).unwrap();
         assert_eq!(e.serial(), "12345");
-        let e = parse_edid(&make_edid(&EdidSpec { extra: Some("LP140WF1"), ..spec("CMN", 0x1629, 0) })).unwrap();
+        let e = parse_edid(&make_edid(&EdidSpec {
+            extra: Some("LP140WF1"),
+            ..spec("CMN", 0x1629, 0)
+        }))
+        .unwrap();
         assert_eq!(e.serial(), "");
         assert_eq!(e.extra_text, vec!["LP140WF1".to_string()]);
         assert_eq!(edid_base_key(&e), "edid:CMN:1629:");
@@ -1123,7 +1237,11 @@ mod tests {
 
     #[test]
     fn edid_thirteen_char_name_without_terminator() {
-        let e = parse_edid(&make_edid(&EdidSpec { name: Some("ABCDEFGHIJKLM"), ..spec("ACR", 1, 1) })).unwrap();
+        let e = parse_edid(&make_edid(&EdidSpec {
+            name: Some("ABCDEFGHIJKLM"),
+            ..spec("ACR", 1, 1)
+        }))
+        .unwrap();
         assert_eq!(e.monitor_name.as_deref(), Some("ABCDEFGHIJKLM"));
     }
 
@@ -1151,7 +1269,10 @@ mod tests {
 
     #[test]
     fn edid_garbage_in_text_is_dropped() {
-        let mut b = make_edid(&EdidSpec { name: Some("AB"), ..spec("DEL", 1, 1) });
+        let mut b = make_edid(&EdidSpec {
+            name: Some("AB"),
+            ..spec("DEL", 1, 1)
+        });
         let off = DESCRIPTOR_OFFSETS[1] + 5;
         b[off + 1] = 0x07; // non-printable inside the name
         let e = parse_edid(&b).unwrap();
@@ -1169,7 +1290,10 @@ mod tests {
     #[test]
     fn sysfs_names() {
         assert_eq!(connector_from_sysfs_name("card1-eDP-1"), Some("eDP-1"));
-        assert_eq!(connector_from_sysfs_name("card2-HDMI-A-1"), Some("HDMI-A-1"));
+        assert_eq!(
+            connector_from_sysfs_name("card2-HDMI-A-1"),
+            Some("HDMI-A-1")
+        );
         assert_eq!(connector_from_sysfs_name("card1"), None);
         assert_eq!(connector_from_sysfs_name("renderD128"), None);
         assert_eq!(connector_from_sysfs_name("version"), None);
@@ -1190,11 +1314,21 @@ mod tests {
 
     #[test]
     fn wayland_match_by_connector_with_no_serial_from_qt() {
-        let dell = EdidSpec { name: Some("DELL U2723QE"), serial_text: Some("7XK2R93"), ..spec("DEL", 0x41B2, 1) };
-        let sam = EdidSpec { name: Some("LS27A600"), ..spec("SAM", 0x7140, 777) };
+        let dell = EdidSpec {
+            name: Some("DELL U2723QE"),
+            serial_text: Some("7XK2R93"),
+            ..spec("DEL", 0x41B2, 1)
+        };
+        let sam = EdidSpec {
+            name: Some("LS27A600"),
+            ..spec("SAM", 0x7140, 777)
+        };
         let outs = vec![out("DP-1", Some(&dell)), out("HDMI-A-1", Some(&sam))];
         // Wayland: no serial, the manufacturer as a name.
-        let screens = vec![qt("HDMI-A-1", "Samsung Electric Company", "LS27A600", ""), qt("DP-1", "Dell Inc.", "DELL U2723QE", "")];
+        let screens = vec![
+            qt("HDMI-A-1", "Samsung Electric Company", "LS27A600", ""),
+            qt("DP-1", "Dell Inc.", "DELL U2723QE", ""),
+        ];
         assert_eq!(match_screens(&screens, &outs), vec![Some(1), Some(0)]);
         let ids = identify_screens(&screens, &outs);
         assert_eq!(ids[0].key, "edid:SAM:7140:777");
@@ -1205,18 +1339,32 @@ mod tests {
 
     #[test]
     fn x11_nvidia_names_differ_but_serial_matches() {
-        let a = EdidSpec { name: Some("XG27AQ"), serial_text: Some("AAA111"), ..spec("AUS", 0x27A1, 0) };
-        let b = EdidSpec { name: Some("XG27AQ"), serial_text: Some("BBB222"), ..spec("AUS", 0x27A1, 0) };
+        let a = EdidSpec {
+            name: Some("XG27AQ"),
+            serial_text: Some("AAA111"),
+            ..spec("AUS", 0x27A1, 0)
+        };
+        let b = EdidSpec {
+            name: Some("XG27AQ"),
+            serial_text: Some("BBB222"),
+            ..spec("AUS", 0x27A1, 0)
+        };
         let outs = vec![out("DP-1", Some(&a)), out("DP-2", Some(&b))];
         // The nvidia driver on X11 numbers them from zero: DP-0, DP-1. By name the
         // pairs get crossed — the serial decides.
-        let screens = vec![qt("DP-0", "AUS", "XG27AQ", "BBB222"), qt("DP-1", "AUS", "XG27AQ", "AAA111")];
+        let screens = vec![
+            qt("DP-0", "AUS", "XG27AQ", "BBB222"),
+            qt("DP-1", "AUS", "XG27AQ", "AAA111"),
+        ];
         assert_eq!(match_screens(&screens, &outs), vec![Some(1), Some(0)]);
     }
 
     #[test]
     fn conflicting_serial_forbids_pair_even_on_same_port() {
-        let a = EdidSpec { serial_text: Some("AAA111"), ..spec("AUS", 1, 0) };
+        let a = EdidSpec {
+            serial_text: Some("AAA111"),
+            ..spec("AUS", 1, 0)
+        };
         let o = out("DP-1", Some(&a));
         assert_eq!(match_score(&qt("DP-1", "AUS", "", "ZZZ999"), &o), None);
     }
@@ -1224,9 +1372,15 @@ mod tests {
     #[test]
     fn manufacturer_alone_is_not_enough() {
         let a = spec("DEL", 1, 5);
-        let o = DrmOutput { vendor_name: Some("Dell Inc.".into()), ..out("DP-3", Some(&a)) };
+        let o = DrmOutput {
+            vendor_name: Some("Dell Inc.".into()),
+            ..out("DP-3", Some(&a))
+        };
         assert_eq!(match_score(&qt("Virtual-1", "Dell", "", ""), &o), Some(1));
-        assert_eq!(match_screens(&[qt("Virtual-1", "Dell", "", "")], &[o]), vec![None]);
+        assert_eq!(
+            match_screens(&[qt("Virtual-1", "Dell", "", "")], &[o]),
+            vec![None]
+        );
     }
 
     #[test]
@@ -1238,9 +1392,15 @@ mod tests {
 
     #[test]
     fn two_identical_monitors_without_serial_get_port_in_key() {
-        let s = EdidSpec { name: Some("HP 24f"), ..spec("HPN", 0x3456, 0) };
+        let s = EdidSpec {
+            name: Some("HP 24f"),
+            ..spec("HPN", 0x3456, 0)
+        };
         let outs = vec![out("DP-1", Some(&s)), out("HDMI-A-1", Some(&s))];
-        let screens = vec![qt("DP-1", "", "HP 24f", ""), qt("HDMI-A-1", "", "HP 24f", "")];
+        let screens = vec![
+            qt("DP-1", "", "HP 24f", ""),
+            qt("HDMI-A-1", "", "HP 24f", ""),
+        ];
         let ids = identify_screens(&screens, &outs);
         assert_eq!(ids[0].key, "edid:HPN:3456:@DP-1");
         assert_eq!(ids[1].key, "edid:HPN:3456:@HDMI-A-1");
@@ -1252,7 +1412,12 @@ mod tests {
 
     #[test]
     fn no_edid_falls_back_to_qt_then_port() {
-        let outs = vec![DrmOutput { connector: "Virtual-1".into(), connected: true, edid: None, vendor_name: None }];
+        let outs = vec![DrmOutput {
+            connector: "Virtual-1".into(),
+            connected: true,
+            edid: None,
+            vendor_name: None,
+        }];
         let ids = identify_screens(&[qt("Virtual-1", "", "", "")], &outs);
         assert_eq!(ids[0].key, "port:Virtual-1");
         assert!(!ids[0].from_edid);
@@ -1264,7 +1429,10 @@ mod tests {
 
     #[test]
     fn laptop_panel_label_from_unspecified_text() {
-        let s = EdidSpec { extra: Some("N140HCA-EAC"), ..spec("CMN", 0x1629, 0) };
+        let s = EdidSpec {
+            extra: Some("N140HCA-EAC"),
+            ..spec("CMN", 0x1629, 0)
+        };
         let ids = identify_screens(&[qt("eDP-1", "", "", "")], &[out("eDP-1", Some(&s))]);
         assert_eq!(ids[0].label, "N140HCA-EAC");
         assert_eq!(ids[0].key, "edid:CMN:1629:");
@@ -1300,14 +1468,21 @@ mod tests {
         assert!(!a.per_monitor());
         // A corrupted value — also the former behavior.
         settings.insert(KEY_SCREENS.into(), Value::from("мусор"));
-        assert_eq!(ScreenAssignments::from_settings(&settings), ScreenAssignments::default());
+        assert_eq!(
+            ScreenAssignments::from_settings(&settings),
+            ScreenAssignments::default()
+        );
     }
 
     #[test]
     fn settings_round_trip_keeps_other_keys() {
         let mut a = ScreenAssignments::default();
         a.assign(&ApplyTarget::AllScreens, src("/v/a.mp4", "video"), 1);
-        a.assign(&ApplyTarget::Monitor(id("edid:DEL:41B2:X", "edid:DEL:41B2:X", "DP-1")), src("https://x", "web"), 7);
+        a.assign(
+            &ApplyTarget::Monitor(id("edid:DEL:41B2:X", "edid:DEL:41B2:X", "DP-1")),
+            src("https://x", "web"),
+            7,
+        );
         let mut settings = Map::new();
         settings.insert("theme".into(), Value::from("auto"));
         a.write_settings(&mut settings);
@@ -1318,16 +1493,26 @@ mod tests {
         // A record without a path is dropped, not turned into an empty wallpaper.
         let text = r#"{"wallpaper_screens":{"all":{"path":""},"monitors":{"k":{"source":{"format":"video"}}}}}"#;
         let m: Map<String, Value> = serde_json::from_str(text).unwrap();
-        assert_eq!(ScreenAssignments::from_settings(&m), ScreenAssignments::default());
+        assert_eq!(
+            ScreenAssignments::from_settings(&m),
+            ScreenAssignments::default()
+        );
     }
 
     #[test]
     fn all_screens_clears_per_monitor() {
         let mut a = ScreenAssignments::default();
-        a.assign(&ApplyTarget::Monitor(id("k1", "k1", "DP-1")), src("/a", "video"), 1);
+        a.assign(
+            &ApplyTarget::Monitor(id("k1", "k1", "DP-1")),
+            src("/a", "video"),
+            1,
+        );
         a.assign(&ApplyTarget::AllScreens, src("/b", "video"), 2);
         assert!(a.monitors.is_empty());
-        assert_eq!(a.source_for(&id("k1", "k1", "DP-1")), Some(&src("/b", "video")));
+        assert_eq!(
+            a.source_for(&id("k1", "k1", "DP-1")),
+            Some(&src("/b", "video"))
+        );
     }
 
     #[test]
@@ -1335,7 +1520,11 @@ mod tests {
         let mut a = ScreenAssignments::default();
         a.assign(&ApplyTarget::AllScreens, src("/all.mp4", "video"), 1);
         let ext = id("edid:SAM:7140:777", "edid:SAM:7140:777", "HDMI-A-1");
-        a.assign(&ApplyTarget::Monitor(ext.clone()), src("/sam.mp4", "video"), 2);
+        a.assign(
+            &ApplyTarget::Monitor(ext.clone()),
+            src("/sam.mp4", "video"),
+            2,
+        );
         let lap = id("edid:CMN:1629:", "edid:CMN:1629:", "eDP-1");
         // Disconnected — only the laptop is in the plan.
         let plan = plan_show(std::slice::from_ref(&lap), &a);
@@ -1354,21 +1543,42 @@ mod tests {
     fn twin_monitors_lookup_between_key_forms() {
         let mut a = ScreenAssignments::default();
         // While there is no second one — a record without the connector.
-        a.assign(&ApplyTarget::Monitor(id("hp:", "hp:", "DP-1")), src("/one", "video"), 1);
+        a.assign(
+            &ApplyTarget::Monitor(id("hp:", "hp:", "DP-1")),
+            src("/one", "video"),
+            1,
+        );
         // A twin arrived: both have keys with the connector; the first is recognized by the base.
-        assert_eq!(a.source_for(&id("hp:@DP-1", "hp:", "DP-1")), Some(&src("/one", "video")));
+        assert_eq!(
+            a.source_for(&id("hp:@DP-1", "hp:", "DP-1")),
+            Some(&src("/one", "video"))
+        );
         // Assigned by the forms with the connector — the old record without the connector is gone.
-        a.assign(&ApplyTarget::Monitor(id("hp:@DP-1", "hp:", "DP-1")), src("/one", "video"), 2);
-        a.assign(&ApplyTarget::Monitor(id("hp:@HDMI-A-1", "hp:", "HDMI-A-1")), src("/two", "video"), 2);
+        a.assign(
+            &ApplyTarget::Monitor(id("hp:@DP-1", "hp:", "DP-1")),
+            src("/one", "video"),
+            2,
+        );
+        a.assign(
+            &ApplyTarget::Monitor(id("hp:@HDMI-A-1", "hp:", "HDMI-A-1")),
+            src("/two", "video"),
+            2,
+        );
         assert_eq!(a.monitors.len(), 2);
         // The twin was taken away: the remaining one alone on DP-1 — its record with the connector.
-        assert_eq!(a.source_for(&id("hp:", "hp:", "DP-1")), Some(&src("/one", "video")));
+        assert_eq!(
+            a.source_for(&id("hp:", "hp:", "DP-1")),
+            Some(&src("/one", "video"))
+        );
         // Two records with a connector, but one monitor and on a third port — we
         // do not guess which of the two it is.
         assert_eq!(a.monitor_source(&id("hp:", "hp:", "DP-3")), None);
         // One of the recorded ones — we guess.
         a.monitors.remove("hp:@HDMI-A-1");
-        assert_eq!(a.monitor_source(&id("hp:", "hp:", "DP-3")), Some(&src("/one", "video")));
+        assert_eq!(
+            a.monitor_source(&id("hp:", "hp:", "DP-3")),
+            Some(&src("/one", "video"))
+        );
     }
 
     #[test]
@@ -1387,7 +1597,11 @@ mod tests {
         let mut a = ScreenAssignments::default();
         for i in 0..(REMEMBER_MONITORS as u64 + 3) {
             let k = format!("k{i}");
-            a.assign(&ApplyTarget::Monitor(id(&k, &k, "DP-1")), src("/x", "video"), 100 + i);
+            a.assign(
+                &ApplyTarget::Monitor(id(&k, &k, "DP-1")),
+                src("/x", "video"),
+                100 + i,
+            );
         }
         a.mark_seen(&[], 1000);
         assert_eq!(a.monitors.len(), REMEMBER_MONITORS);
@@ -1401,14 +1615,22 @@ mod tests {
     fn same_wallpaper_is_one_process() {
         let mut a = ScreenAssignments::default();
         a.assign(&ApplyTarget::AllScreens, src("/a.mp4", "video"), 1);
-        let screens = vec![id("k1", "k1", "DP-1"), id("k2", "k2", "HDMI-A-1"), id("k3", "k3", "eDP-1")];
+        let screens = vec![
+            id("k1", "k1", "DP-1"),
+            id("k2", "k2", "HDMI-A-1"),
+            id("k3", "k3", "eDP-1"),
+        ];
         let plan = plan_show(&screens, &a);
         assert_eq!(plan.groups.len(), 1);
         assert_eq!(plan.groups[0].screens, vec!["DP-1", "HDMI-A-1", "eDP-1"]);
         assert!(plan.uncovered.is_empty());
         // The second monitor has its own wallpaper — a second process; the third has
         // the same as «on all» (a different label) — it is in the first group.
-        a.assign(&ApplyTarget::Monitor(screens[1].clone()), src("https://w", "web"), 1);
+        a.assign(
+            &ApplyTarget::Monitor(screens[1].clone()),
+            src("https://w", "web"),
+            1,
+        );
         let mut same = src("/a.mp4", "video");
         same.name = "другая подпись".into();
         a.assign(&ApplyTarget::Monitor(screens[2].clone()), same, 1);
@@ -1423,8 +1645,16 @@ mod tests {
     #[test]
     fn same_path_other_format_is_other_process() {
         let mut a = ScreenAssignments::default();
-        a.assign(&ApplyTarget::Monitor(id("k1", "k1", "DP-1")), src("/dir", "video"), 1);
-        a.assign(&ApplyTarget::Monitor(id("k2", "k2", "DP-2")), src("/dir", "web"), 1);
+        a.assign(
+            &ApplyTarget::Monitor(id("k1", "k1", "DP-1")),
+            src("/dir", "video"),
+            1,
+        );
+        a.assign(
+            &ApplyTarget::Monitor(id("k2", "k2", "DP-2")),
+            src("/dir", "web"),
+            1,
+        );
         let plan = plan_show(&[id("k1", "k1", "DP-1"), id("k2", "k2", "DP-2")], &a);
         assert_eq!(plan.groups.len(), 2);
     }
@@ -1432,7 +1662,11 @@ mod tests {
     #[test]
     fn no_all_and_no_own_means_uncovered() {
         let mut a = ScreenAssignments::default();
-        a.assign(&ApplyTarget::Monitor(id("k1", "k1", "DP-1")), src("/a", "video"), 1);
+        a.assign(
+            &ApplyTarget::Monitor(id("k1", "k1", "DP-1")),
+            src("/a", "video"),
+            1,
+        );
         let plan = plan_show(&[id("k1", "k1", "DP-1"), id("k2", "k2", "DP-2")], &a);
         assert_eq!(plan.groups.len(), 1);
         assert_eq!(plan.uncovered, vec!["DP-2"]);
@@ -1495,7 +1729,10 @@ mod tests {
 
     #[test]
     fn two_separate_hotplugs_settle_twice() {
-        assert_eq!(settle_times(&[0, 100, 5000, 5200], 2000, 10_000), vec![2100, 7200]);
+        assert_eq!(
+            settle_times(&[0, 100, 5000, 5200], 2000, 10_000),
+            vec![2100, 7200]
+        );
     }
 
     #[test]
@@ -1528,9 +1765,20 @@ mod tests {
             std::fs::write(d.join("status"), format!("{status}\n")).unwrap();
             std::fs::write(d.join("edid"), edid).unwrap();
         };
-        mk("card1-eDP-1", "connected", &make_edid(&spec("CMN", 0x1629, 0)));
+        mk(
+            "card1-eDP-1",
+            "connected",
+            &make_edid(&spec("CMN", 0x1629, 0)),
+        );
         mk("card1-DP-1", "disconnected", &[]);
-        mk("card2-HDMI-A-1", "connected", &make_edid(&EdidSpec { name: Some("LS27A600"), ..spec("SAM", 0x7140, 9) }));
+        mk(
+            "card2-HDMI-A-1",
+            "connected",
+            &make_edid(&EdidSpec {
+                name: Some("LS27A600"),
+                ..spec("SAM", 0x7140, 9)
+            }),
+        );
         std::fs::create_dir_all(root.join("renderD128")).unwrap();
         std::fs::write(root.join("version"), "x").unwrap();
         let outs = read_drm_outputs(&root, Some("SAM\tSamsung Electric Company\n"));
@@ -1538,10 +1786,16 @@ mod tests {
         let names: Vec<&str> = outs.iter().map(|o| o.connector.as_str()).collect();
         assert_eq!(names, vec!["DP-1", "HDMI-A-1", "eDP-1"]);
         assert!(!outs[0].connected && outs[0].edid.is_none());
-        assert_eq!(outs[1].vendor_name.as_deref(), Some("Samsung Electric Company"));
+        assert_eq!(
+            outs[1].vendor_name.as_deref(),
+            Some("Samsung Electric Company")
+        );
         assert_eq!(outs[2].edid.as_ref().unwrap().pnp_id, "CMN");
         // A Wayland screen with a manufacturer name matches by connector + name.
-        let ids = identify_screens(&[qt("HDMI-A-1", "Samsung Electric Company", "LS27A600", "")], &outs);
+        let ids = identify_screens(
+            &[qt("HDMI-A-1", "Samsung Electric Company", "LS27A600", "")],
+            &outs,
+        );
         assert_eq!(ids[0].key, "edid:SAM:7140:9");
     }
 
@@ -1551,7 +1805,11 @@ mod tests {
         // Axon records: "2160x3840" is a vertical video, "3840x2160" a regular one.
         assert_eq!(WallpaperOrientation::of(2160, 3840), Some(Portrait));
         assert_eq!(WallpaperOrientation::of(3840, 2160), Some(Landscape));
-        assert_eq!(WallpaperOrientation::of(1080, 1080), Some(Landscape), "a square counts as horizontal");
+        assert_eq!(
+            WallpaperOrientation::of(1080, 1080),
+            Some(Landscape),
+            "a square counts as horizontal"
+        );
         assert_eq!(WallpaperOrientation::of(0, 1080), None);
         for o in WallpaperOrientation::ALL {
             assert_eq!(WallpaperOrientation::from_key(o.key()), Some(o));
@@ -1561,6 +1819,9 @@ mod tests {
         assert!(orientation_warning(Landscape, true).is_none());
         let crop = orientation_warning(Portrait, true).unwrap();
         let desk = orientation_warning(Portrait, false).unwrap();
-        assert_ne!(crop, desk, "the video host always crops, the desktop follows its own settings");
+        assert_ne!(
+            crop, desk,
+            "the video host always crops, the desktop follows its own settings"
+        );
     }
 }

@@ -86,7 +86,10 @@ pub fn is_browser_mime(mime: &str) -> bool {
 
 /// MIME for an application type (`MIME_TYPES.get`).
 pub fn mime_for(app_type: &str) -> Option<&'static str> {
-    MIME_TYPES.iter().find(|(k, _)| *k == app_type).map(|(_, v)| *v)
+    MIME_TYPES
+        .iter()
+        .find(|(k, _)| *k == app_type)
+        .map(|(_, v)| *v)
 }
 
 /// Human names of application types: what the customer reads in
@@ -157,9 +160,9 @@ pub fn desktop_owned_files(de_id: &str) -> Vec<String> {
 /// header) or one of the terminal list marks.
 pub fn is_rexon_desktop_file(text: &str) -> bool {
     is_rexon_mimeapps(text)
-        || text
-            .lines()
-            .any(|l| l.trim() == TERMINALS_LIST_CHOSEN_MARK || l.trim() == TERMINALS_LIST_NATIVE_MARK)
+        || text.lines().any(|l| {
+            l.trim() == TERMINALS_LIST_CHOSEN_MARK || l.trim() == TERMINALS_LIST_NATIVE_MARK
+        })
 }
 
 /// Lists older versions wrote under a name no desktop reads: (wrong, right).
@@ -183,7 +186,9 @@ pub enum MisnamedFix {
 pub fn misnamed_mimeapps_fix(old: Option<&str>, right: Option<&str>) -> MisnamedFix {
     match old {
         Some(text) if is_rexon_mimeapps(text) => match right {
-            None => MisnamedFix::Move { content: text.to_string() },
+            None => MisnamedFix::Move {
+                content: text.to_string(),
+            },
             Some(_) => MisnamedFix::DropOld,
         },
         _ => MisnamedFix::Nothing,
@@ -272,10 +277,16 @@ pub const DE_NATIVE_APPS: &[(&str, &[(&str, &str)])] = &[
             ("audio/x-wav", "org.gnome.Decibels.desktop"),
             ("application/zip", "org.gnome.FileRoller.desktop"),
             ("application/gzip", "org.gnome.FileRoller.desktop"),
-            ("application/x-7z-compressed", "org.gnome.FileRoller.desktop"),
+            (
+                "application/x-7z-compressed",
+                "org.gnome.FileRoller.desktop",
+            ),
             ("application/x-rar", "org.gnome.FileRoller.desktop"),
             ("application/x-tar", "org.gnome.FileRoller.desktop"),
-            ("application/x-compressed-tar", "org.gnome.FileRoller.desktop"),
+            (
+                "application/x-compressed-tar",
+                "org.gnome.FileRoller.desktop",
+            ),
             ("application/epub+zip", "org.gnome.Papers.desktop"),
             ("image/vnd.djvu", "org.gnome.Papers.desktop"),
             ("text/calendar", "org.gnome.Calendar.desktop"),
@@ -391,10 +402,16 @@ pub const DE_NATIVE_APPS: &[(&str, &[(&str, &str)])] = &[
             ("audio/x-wav", "org.gnome.Lollypop.desktop"),
             ("application/zip", "org.gnome.FileRoller.desktop"),
             ("application/gzip", "org.gnome.FileRoller.desktop"),
-            ("application/x-7z-compressed", "org.gnome.FileRoller.desktop"),
+            (
+                "application/x-7z-compressed",
+                "org.gnome.FileRoller.desktop",
+            ),
             ("application/x-rar", "org.gnome.FileRoller.desktop"),
             ("application/x-tar", "org.gnome.FileRoller.desktop"),
-            ("application/x-compressed-tar", "org.gnome.FileRoller.desktop"),
+            (
+                "application/x-compressed-tar",
+                "org.gnome.FileRoller.desktop",
+            ),
             ("image/vnd.djvu", "atril.desktop"),
             ("text/xml", "org.gnome.gedit.desktop"),
         ],
@@ -444,7 +461,10 @@ pub const DE_NATIVE_APPS: &[(&str, &[(&str, &str)])] = &[
 ];
 
 fn native_apps_for(de_id: &str) -> Option<&'static [(&'static str, &'static str)]> {
-    DE_NATIVE_APPS.iter().find(|(k, _)| *k == de_id).map(|(_, v)| *v)
+    DE_NATIVE_APPS
+        .iter()
+        .find(|(k, _)| *k == de_id)
+        .map(|(_, v)| *v)
 }
 
 // ============================================================================
@@ -460,7 +480,12 @@ pub struct Rules(pub Vec<(String, bool)>);
 impl Rules {
     /// Default rules, a port of the `self.rules` initialisation.
     pub fn defaults() -> Rules {
-        Rules(DEFAULT_RULES.iter().map(|(k, v)| (k.to_string(), *v)).collect())
+        Rules(
+            DEFAULT_RULES
+                .iter()
+                .map(|(k, v)| (k.to_string(), *v))
+                .collect(),
+        )
     }
 
     /// `self.rules.get(key)`.
@@ -527,7 +552,10 @@ pub fn serialize_snapshot(
     }
     let mut outer = Map::new();
     outer.insert("protected_apps".to_string(), Value::Object(inner));
-    outer.insert("last_updated".to_string(), Value::String(last_updated.to_string()));
+    outer.insert(
+        "last_updated".to_string(),
+        Value::String(last_updated.to_string()),
+    );
     to_pretty(&Value::Object(outer))
 }
 
@@ -593,7 +621,10 @@ pub fn terminal_exec_schema(desktop: &str) -> Option<&'static str> {
     }
     if de.split(':').any(|t| t == "dde" || t == "deepin") {
         Some(DEEPIN_TERMINAL_SCHEMA)
-    } else if ["gnome", "cinnamon", "budgie", "pantheon"].iter().any(|x| de.contains(x)) {
+    } else if ["gnome", "cinnamon", "budgie", "pantheon"]
+        .iter()
+        .any(|x| de.contains(x))
+    {
         Some("org.gnome.desktop.default-applications.terminal")
     } else if de.contains("mate") {
         Some("org.mate.applications-terminal")
@@ -694,7 +725,11 @@ pub const TERMINALS_LIST_NATIVE_MARK: &str = "# Rexon: native terminal of this d
 /// Text of the own desktop's list. The terminal is on the FIRST line: that
 /// is what [`get_current_terminal`] reads.
 pub fn desktop_terminals_list_text(terminal_desktop: &str, chosen: bool) -> String {
-    let mark = if chosen { TERMINALS_LIST_CHOSEN_MARK } else { TERMINALS_LIST_NATIVE_MARK };
+    let mark = if chosen {
+        TERMINALS_LIST_CHOSEN_MARK
+    } else {
+        TERMINALS_LIST_NATIVE_MARK
+    };
     format!("{terminal_desktop}\n{mark}\n")
 }
 
@@ -702,7 +737,10 @@ pub fn desktop_terminals_list_text(terminal_desktop: &str, chosen: bool) -> Stri
 /// [`TERMINALS_LIST_CHOSEN_MARK`] mark); `None` means no choice or a
 /// foreign list.
 pub fn chosen_terminal_in_list(content: &str) -> Option<String> {
-    if !content.lines().any(|l| l.trim() == TERMINALS_LIST_CHOSEN_MARK) {
+    if !content
+        .lines()
+        .any(|l| l.trim() == TERMINALS_LIST_CHOSEN_MARK)
+    {
         return None;
     }
     let first = content.lines().next().unwrap_or("").trim();
@@ -712,7 +750,10 @@ pub fn chosen_terminal_in_list(content: &str) -> Option<String> {
 /// Which list to read as "the current terminal": the own desktop's list if
 /// it has a first line (`xdg-terminal-exec` takes it before the common
 /// one), otherwise the common `xdg-terminals.list`.
-pub fn effective_terminals_list(desktop_list: Option<String>, general: Option<String>) -> Option<String> {
+pub fn effective_terminals_list(
+    desktop_list: Option<String>,
+    general: Option<String>,
+) -> Option<String> {
     desktop_list
         .filter(|c| c.lines().next().is_some_and(|l| !l.trim().is_empty()))
         .or(general)
@@ -753,7 +794,10 @@ pub const TERMINAL_CANDIDATES: &[(&str, &[&str])] = &[
     ("qterminal", &["qterminal.desktop"]),
     ("deepin-terminal", &["deepin-terminal.desktop"]),
     ("cosmic-term", &["com.system76.CosmicTerm.desktop"]),
-    ("io.elementary.terminal", &["io.elementary.terminal.desktop"]),
+    (
+        "io.elementary.terminal",
+        &["io.elementary.terminal.desktop"],
+    ),
     ("alacritty", &["Alacritty.desktop", "alacritty.desktop"]),
     ("kitty", &["kitty.desktop"]),
     ("foot", &["foot.desktop"]),
@@ -794,10 +838,12 @@ pub fn pick_terminal(available: &[String], desktops_present: &[String]) -> Optio
 /// will open their own. Rule #13: we say so in plain words rather than stay
 /// silent.
 pub fn terminal_exec_missing_note() -> String {
-    tr("Some apps will open their own terminal instead of the one you chose: a \
+    tr(
+        "Some apps will open their own terminal instead of the one you chose: a \
         system-wide choice needs the xdg-terminal-exec utility, and it isn't \
         installed. Rexon has already saved your choice — install the \
-        “xdg-terminal-exec” package and it will work everywhere.")
+        “xdg-terminal-exec” package and it will work everywhere.",
+    )
 }
 
 /// Terminal status text for the UI: empty if there is nothing to warn about.
@@ -837,7 +883,10 @@ pub fn set_ini_value(existing: Option<&str>, section: &str, key: &str, value: &s
     // `key = value` with spaces is the same key (that is how, for example,
     // `wayfire.ini` is written): otherwise the key would be appended a second
     // time next to the old one.
-    let is_key = |s: &str| s.strip_prefix(key).is_some_and(|rest| rest.trim_start().starts_with('='));
+    let is_key = |s: &str| {
+        s.strip_prefix(key)
+            .is_some_and(|rest| rest.trim_start().starts_with('='))
+    };
 
     for line in &lines {
         let stripped = line.trim();
@@ -870,8 +919,13 @@ pub fn set_ini_value(existing: Option<&str>, section: &str, key: &str, value: &s
 /// first header, otherwise the line goes before it (or at the end of a file
 /// without sections).
 fn set_sectionless_value(existing: Option<&str>, key: &str, value: &str) -> String {
-    let lines: Vec<&str> = existing.map(|t| t.split_inclusive('\n').collect()).unwrap_or_default();
-    let is_key = |s: &str| s.strip_prefix(key).is_some_and(|rest| rest.trim_start().starts_with('='));
+    let lines: Vec<&str> = existing
+        .map(|t| t.split_inclusive('\n').collect())
+        .unwrap_or_default();
+    let is_key = |s: &str| {
+        s.strip_prefix(key)
+            .is_some_and(|rest| rest.trim_start().starts_with('='))
+    };
     let new_line = format!("{key}={value}\n");
     let mut out: Vec<String> = Vec::new();
     let mut done = false;
@@ -890,7 +944,11 @@ fn set_sectionless_value(existing: Option<&str>, key: &str, value: &str) -> Stri
             done = true;
             continue;
         }
-        out.push(if line.ends_with('\n') { (*line).to_string() } else { format!("{line}\n") });
+        out.push(if line.ends_with('\n') {
+            (*line).to_string()
+        } else {
+            format!("{line}\n")
+        });
     }
     if !done {
         out.push(new_line);
@@ -919,7 +977,12 @@ pub enum TermStep {
     Run { argv: Vec<String> },
     /// `_set_ini_value(path, section, key, value)` (read-modify-write).
     #[serde(rename = "setini")]
-    SetIni { path: String, section: String, key: String, value: String },
+    SetIni {
+        path: String,
+        section: String,
+        key: String,
+        value: String,
+    },
 }
 
 /// Where the environment keeps ITS OWN default terminal: one table for the
@@ -1037,7 +1100,13 @@ fn gsettings_terminal_steps(schema: &str, exec: &str) -> Vec<TermStep> {
         .into_iter()
         .zip([exec, terminal_exec_arg(exec)])
         .map(|(key, val)| TermStep::Run {
-            argv: vec!["gsettings".into(), "set".into(), schema.into(), key.into(), val.into()],
+            argv: vec![
+                "gsettings".into(),
+                "set".into(),
+                schema.into(),
+                key.into(),
+                val.into(),
+            ],
         })
         .collect()
 }
@@ -1082,7 +1151,8 @@ impl XfceHelper {
 }
 
 /// System helper directories (`$XDG_DATA_DIRS` by default).
-pub const XFCE_SYSTEM_HELPER_DIRS: &[&str] = &["/usr/local/share/xfce4/helpers", "/usr/share/xfce4/helpers"];
+pub const XFCE_SYSTEM_HELPER_DIRS: &[&str] =
+    &["/usr/local/share/xfce4/helpers", "/usr/share/xfce4/helpers"];
 
 /// Whether the system has a `<name>.desktop` helper.
 pub fn xfce_system_helper_exists(name: &str) -> bool {
@@ -1121,7 +1191,12 @@ fn data_home_beside(cfg: &str) -> String {
 /// `helpers.rc`, and if the system has no helper for it
 /// (`has_system_helper == false`), first our own `custom-…` helper in
 /// `~/.local/share/xfce4/helpers`.
-pub fn xfce_helper_steps(kind: XfceHelper, binary: &str, cfg: &str, has_system_helper: bool) -> Vec<TermStep> {
+pub fn xfce_helper_steps(
+    kind: XfceHelper,
+    binary: &str,
+    cfg: &str,
+    has_system_helper: bool,
+) -> Vec<TermStep> {
     let mut steps = Vec::new();
     let value = if has_system_helper {
         binary.to_string()
@@ -1160,7 +1235,10 @@ pub fn terminal_home_steps_with(
     match home {
         TerminalHome::Kde => {
             let kd = format!("{cfg}/kdeglobals");
-            let pairs = [("TerminalApplication", exec.as_str()), ("TerminalService", terminal_desktop)];
+            let pairs = [
+                ("TerminalApplication", exec.as_str()),
+                ("TerminalService", terminal_desktop),
+            ];
             let mut steps: Vec<TermStep> = pairs
                 .iter()
                 .map(|(key, val)| TermStep::SetIni {
@@ -1172,9 +1250,14 @@ pub fn terminal_home_steps_with(
                 .collect();
             steps.extend(pairs.iter().map(|(key, val)| TermStep::Run {
                 argv: vec![
-                    "kwriteconfig6".into(), "--file".into(), "kdeglobals".into(),
-                    "--group".into(), "General".into(), "--key".into(),
-                    (*key).into(), (*val).into(),
+                    "kwriteconfig6".into(),
+                    "--file".into(),
+                    "kdeglobals".into(),
+                    "--group".into(),
+                    "General".into(),
+                    "--key".into(),
+                    (*key).into(),
+                    (*val).into(),
                 ],
             }));
             steps
@@ -1203,8 +1286,11 @@ pub fn terminal_home_steps_with(
             let app_id = terminal_desktop.trim_end_matches(".desktop");
             let mut steps = vec![TermStep::Run {
                 argv: vec![
-                    "gsettings".into(), "set".into(), DEEPIN_TERMINAL_SCHEMA.into(),
-                    "app-id".into(), app_id.into(),
+                    "gsettings".into(),
+                    "set".into(),
+                    DEEPIN_TERMINAL_SCHEMA.into(),
+                    "app-id".into(),
+                    app_id.into(),
                 ],
             }];
             steps.extend(gsettings_terminal_steps(DEEPIN_TERMINAL_SCHEMA, &exec));
@@ -1254,10 +1340,16 @@ pub fn set_terminal_plan_with(
         });
     }
     // 2. The GNOME schema: GLib programs read it in any environment.
-    steps.extend(terminal_home_steps(TerminalHome::Gnome, terminal_desktop, &cfg));
+    steps.extend(terminal_home_steps(
+        TerminalHome::Gnome,
+        terminal_desktop,
+        &cfg,
+    ));
     // 3. environment.d/rexon-terminal.conf.
     let env_dir = format!("{cfg}/environment.d");
-    steps.push(TermStep::MakeDirs { path: env_dir.clone() });
+    steps.push(TermStep::MakeDirs {
+        path: env_dir.clone(),
+    });
     steps.push(TermStep::WriteFile {
         path: format!("{env_dir}/rexon-terminal.conf"),
         content: format!("TERMINAL={exec}\n"),
@@ -1265,10 +1357,20 @@ pub fn set_terminal_plan_with(
 
     // ── NATIVE PLACE OF THE ENVIRONMENT ── (GNOME/Budgie are already written by the common layer.)
     if de_home != TerminalHome::Gnome {
-        steps.extend(terminal_home_steps_with(de_home, terminal_desktop, &cfg, xfce_helper_exists));
+        steps.extend(terminal_home_steps_with(
+            de_home,
+            terminal_desktop,
+            &cfg,
+            xfce_helper_exists,
+        ));
     }
     for extra in terminal_extra_homes(desktop) {
-        steps.extend(terminal_home_steps_with(*extra, terminal_desktop, &cfg, xfce_helper_exists));
+        steps.extend(terminal_home_steps_with(
+            *extra,
+            terminal_desktop,
+            &cfg,
+            xfce_helper_exists,
+        ));
     }
 
     steps
@@ -1360,10 +1462,7 @@ pub fn compute_snapshot(
 /// installer, exactly what the protection guards against. Retaking stays
 /// with the "Remember now" button, i.e. with a deliberate action by the
 /// person.
-pub fn should_snapshot_at_startup(
-    rules: &Rules,
-    remembered: &[(String, Option<String>)],
-) -> bool {
+pub fn should_snapshot_at_startup(rules: &Rules, remembered: &[(String, Option<String>)]) -> bool {
     rules.enabled() && remembered.is_empty()
 }
 
@@ -1441,7 +1540,9 @@ pub fn restore_defaults(
         }
 
         // The DE is NOT switched: restore the old one + remember the new one.
-        outcome.set_calls.push((app_type.clone(), saved_desktop.to_string()));
+        outcome
+            .set_calls
+            .push((app_type.clone(), saved_desktop.to_string()));
         outcome.results.push((app_type.clone(), "restored".into()));
 
         if let Some(cur_desktop) = cur {
@@ -1516,7 +1617,8 @@ pub fn resolve_choice(
         if let Some(e) = out.protected_apps.iter_mut().find(|(k, _)| k == app_type) {
             e.1 = Some(new_desktop);
         } else {
-            out.protected_apps.push((app_type.to_string(), Some(new_desktop)));
+            out.protected_apps
+                .push((app_type.to_string(), Some(new_desktop)));
         }
     }
     out
@@ -1550,8 +1652,14 @@ pub fn get_status_summary(
         };
         let mut row = Map::new();
         row.insert("type".into(), Value::String(app_type.to_string()));
-        row.insert("saved".into(), Value::String(saved.unwrap_or("—").to_string()));
-        row.insert("current".into(), Value::String(cur.unwrap_or("—").to_string()));
+        row.insert(
+            "saved".into(),
+            Value::String(saved.unwrap_or("—").to_string()),
+        );
+        row.insert(
+            "current".into(),
+            Value::String(cur.unwrap_or("—").to_string()),
+        );
         row.insert("protected".into(), Value::Bool(rules.protect(app_type)));
         row.insert("changed".into(), changed);
         rows.push(Value::Object(row));
@@ -1609,8 +1717,12 @@ pub fn parse_mimeapps_list(content: &str) -> Vec<(String, String)> {
         if in_section {
             if let Some(eq) = line.find('=') {
                 let mime = line[..eq].trim().to_string();
-                let desktop =
-                    line[eq + 1..].trim().split(';').next().unwrap_or("").to_string();
+                let desktop = line[eq + 1..]
+                    .trim()
+                    .split(';')
+                    .next()
+                    .unwrap_or("")
+                    .to_string();
                 // dict[mime] = desktop (overwriting keeps the position).
                 if let Some(e) = result.iter_mut().find(|(m, _)| *m == mime) {
                     e.1 = desktop;
@@ -1815,7 +1927,10 @@ pub fn adopt_session_choices(
     let mut cur = text.to_string();
     let mut changed = false;
     for (mime, desktop) in after {
-        let was = before.iter().find(|(m, _)| m == mime).map(|(_, d)| d.as_str());
+        let was = before
+            .iter()
+            .find(|(m, _)| m == mime)
+            .map(|(_, d)| d.as_str());
         if was == Some(desktop.as_str()) {
             continue;
         }
@@ -1904,7 +2019,11 @@ pub fn protect_de_mimeapps(
         outcome.valid_counts.push(valid.len());
 
         // Quirk: "updated" if the PARSED dictionary is non-empty (not whether the file exists).
-        let action = if existing.is_empty() { "created" } else { "updated" };
+        let action = if existing.is_empty() {
+            "created"
+        } else {
+            "updated"
+        };
         outcome.results.push((de_id.clone(), action.to_string()));
     }
 

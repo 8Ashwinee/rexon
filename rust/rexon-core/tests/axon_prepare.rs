@@ -20,14 +20,18 @@ const KEY: &[u8] = b"test-key-not-razer";
 const BOM: &str = "\u{feff}";
 
 fn bench(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join("axon_prepare").join(name);
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("axon_prepare")
+        .join(name);
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
 }
 
 fn payload(seed: u32) -> Vec<u8> {
-    (0..200_000u32).flat_map(|i| (i.wrapping_mul(2654435761) ^ seed).to_le_bytes()).collect()
+    (0..200_000u32)
+        .flat_map(|i| (i.wrapping_mul(2654435761) ^ seed).to_le_bytes())
+        .collect()
 }
 
 /// A downloaded wallpaper: the `config` description as is and a ZIP container with `data`.
@@ -57,7 +61,11 @@ impl Home {
         ax::load_library(&self.env())
     }
     fn opts(&self, keep: bool) -> ap::Options {
-        ap::Options { originals_root: self.env().originals_root(), keep_media: keep, pause: Duration::ZERO }
+        ap::Options {
+            originals_root: self.env().originals_root(),
+            keep_media: keep,
+            pause: Duration::ZERO,
+        }
     }
     fn dir(&self, name: &str) -> PathBuf {
         self.store.join(name)
@@ -101,12 +109,31 @@ fn home(name: &str) -> Home {
     ]);
     fs::create_dir_all(&account).unwrap();
     fs::write(account.join(ax::LIBRARY_FILE), format!("{BOM}{lib}")).unwrap();
-    encrypted(&store.join("1203421603840"), "3840x2160.mp4", &compact("3840x2160.mp4"), &payload(1));
-    encrypted(&store.join("1324121603840"), "3840x2160.mp4", &pretty("3840x2160.mp4"), &payload(2));
-    encrypted(&store.join("1003821603840"), "space.mp4", &compact("space.mp4"), &payload(3));
+    encrypted(
+        &store.join("1203421603840"),
+        "3840x2160.mp4",
+        &compact("3840x2160.mp4"),
+        &payload(1),
+    );
+    encrypted(
+        &store.join("1324121603840"),
+        "3840x2160.mp4",
+        &pretty("3840x2160.mp4"),
+        &payload(2),
+    );
+    encrypted(
+        &store.join("1003821603840"),
+        "space.mp4",
+        &compact("space.mp4"),
+        &payload(3),
+    );
     let old = store.join("1111121603840");
     fs::create_dir_all(old.join("Resource")).unwrap();
-    fs::write(old.join(ax::RESOURCE_CONFIG), "{\"Type\":\"VIDEO\",\"Source\":\"Resource\\\\old.mp4\"}").unwrap();
+    fs::write(
+        old.join(ax::RESOURCE_CONFIG),
+        "{\"Type\":\"VIDEO\",\"Source\":\"Resource\\\\old.mp4\"}",
+    )
+    .unwrap();
     fs::write(old.join("Resource/old.mp4"), b"old plain video").unwrap();
     Home { home, store }
 }
@@ -120,7 +147,10 @@ fn no_stop() -> bool {
 }
 
 fn listing(dir: &Path) -> Vec<String> {
-    let mut v: Vec<String> = fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    let mut v: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
     v.sort();
     v
 }
@@ -129,15 +159,31 @@ fn listing(dir: &Path) -> Vec<String> {
 fn pass_prepares_in_place_and_keeps_text_byte_exact() {
     let h = home("pass");
     let lib = h.lib();
-    assert_eq!(ap::counts(&lib, &h.opts(false).originals_root), ap::Counts { prepared: 0, remaining: 3 });
+    assert_eq!(
+        ap::counts(&lib, &h.opts(false).originals_root),
+        ap::Counts {
+            prepared: 0,
+            remaining: 3
+        }
+    );
 
     let busy = |w: &ax::AxonWallpaper| ap::is_busy(w, &Default::default());
     let r = ap::run_pass_with_key(KEY, &lib, &h.opts(false), &busy, &no_stop);
-    assert_eq!(r, ap::PassReport { prepared: 2, busy: 1, failed: 0 });
+    assert_eq!(
+        r,
+        ap::PassReport {
+            prepared: 2,
+            busy: 1,
+            failed: 0
+        }
+    );
 
     // The video is in place of the container, under the same name, no temporary files.
     let sky = h.dir("1203421603840");
-    assert_eq!(fs::read(sky.join("Resource/3840x2160.mp4")).unwrap(), payload(1));
+    assert_eq!(
+        fs::read(sky.join("Resource/3840x2160.mp4")).unwrap(),
+        payload(1)
+    );
     assert_eq!(listing(&sky.join("Resource")), ["3840x2160.mp4"]);
     assert_eq!(listing(&sky), ["Resource", "ResourceConfig.txt"]);
     // The description: exactly without two fields.
@@ -148,7 +194,10 @@ fn pass_prepares_in_place_and_keeps_text_byte_exact() {
     );
     // BOM, CRLF and tabs are intact.
     let arcade = h.dir("1324121603840");
-    assert_eq!(fs::read(arcade.join("Resource/3840x2160.mp4")).unwrap(), payload(2));
+    assert_eq!(
+        fs::read(arcade.join("Resource/3840x2160.mp4")).unwrap(),
+        payload(2)
+    );
     assert_eq!(
         fs::read_to_string(arcade.join(ax::RESOURCE_CONFIG)).unwrap(),
         format!(
@@ -158,26 +207,66 @@ fn pass_prepares_in_place_and_keeps_text_byte_exact() {
     );
     // The backup copy: the original description byte for byte, no video.
     let backup = h.opts(false).originals_root.join("13241");
-    assert_eq!(fs::read_to_string(backup.join(ax::RESOURCE_CONFIG)).unwrap(), pretty("3840x2160.mp4"));
+    assert_eq!(
+        fs::read_to_string(backup.join(ax::RESOURCE_CONFIG)).unwrap(),
+        pretty("3840x2160.mp4")
+    );
     assert_eq!(listing(&backup), [ax::RESOURCE_CONFIG, ap::ORIGIN_FILE]);
     // The playing ones are untouched, and so are the old ones.
     let space = h.dir("1003821603840");
-    assert_eq!(fs::read_to_string(space.join(ax::RESOURCE_CONFIG)).unwrap(), compact("space.mp4"));
-    assert_eq!(fs::read(h.dir("1111121603840/Resource/old.mp4")).unwrap(), b"old plain video");
+    assert_eq!(
+        fs::read_to_string(space.join(ax::RESOURCE_CONFIG)).unwrap(),
+        compact("space.mp4")
+    );
+    assert_eq!(
+        fs::read(h.dir("1111121603840/Resource/old.mp4")).unwrap(),
+        b"old plain video"
+    );
     assert!(!h.opts(false).originals_root.join("11111").exists());
 
     let lib = h.lib();
-    assert_eq!(ap::counts(&lib, &h.opts(false).originals_root), ap::Counts { prepared: 2, remaining: 1 });
+    assert_eq!(
+        ap::counts(&lib, &h.opts(false).originals_root),
+        ap::Counts {
+            prepared: 2,
+            remaining: 1
+        }
+    );
     // A repeated pass does nothing (and writes nothing).
-    let before = fs::metadata(sky.join(ax::RESOURCE_CONFIG)).unwrap().modified().unwrap();
+    let before = fs::metadata(sky.join(ax::RESOURCE_CONFIG))
+        .unwrap()
+        .modified()
+        .unwrap();
     let r = ap::run_pass_with_key(KEY, &lib, &h.opts(false), &busy, &no_stop);
-    assert_eq!(r, ap::PassReport { prepared: 0, busy: 1, failed: 0 });
-    assert_eq!(fs::metadata(sky.join(ax::RESOURCE_CONFIG)).unwrap().modified().unwrap(), before);
+    assert_eq!(
+        r,
+        ap::PassReport {
+            prepared: 0,
+            busy: 1,
+            failed: 0
+        }
+    );
+    assert_eq!(
+        fs::metadata(sky.join(ax::RESOURCE_CONFIG))
+            .unwrap()
+            .modified()
+            .unwrap(),
+        before
+    );
     // Stopped playing — they get prepared.
     let r = ap::run_pass_with_key(KEY, &lib, &h.opts(false), &never, &no_stop);
     assert_eq!(r.prepared, 1);
-    assert_eq!(fs::read(space.join("Resource/space.mp4")).unwrap(), payload(3));
-    assert_eq!(ap::counts(&h.lib(), &h.opts(false).originals_root), ap::Counts { prepared: 3, remaining: 0 });
+    assert_eq!(
+        fs::read(space.join("Resource/space.mp4")).unwrap(),
+        payload(3)
+    );
+    assert_eq!(
+        ap::counts(&h.lib(), &h.opts(false).originals_root),
+        ap::Counts {
+            prepared: 3,
+            remaining: 0
+        }
+    );
 }
 
 #[test]
@@ -190,19 +279,29 @@ fn file_open_by_a_process_is_busy() {
     assert!(ap::is_busy(sky, &open), "{open:?}");
     assert!(!ap::is_busy(lib.get("13241").unwrap(), &open));
     drop(holder);
-    assert!(!ap::is_busy(sky, &ap::open_files_under(&[h.store.canonicalize().unwrap()])));
+    assert!(!ap::is_busy(
+        sky,
+        &ap::open_files_under(&[h.store.canonicalize().unwrap()])
+    ));
 }
 
 #[test]
 fn stop_and_errors_do_not_block_others() {
     let h = home("errors");
     // A corrupted container in 12034 — 13241 is prepared anyway.
-    fs::write(h.dir("1203421603840/Resource/3840x2160.mp4"), b"PK\x03\x04 broken").unwrap();
+    fs::write(
+        h.dir("1203421603840/Resource/3840x2160.mp4"),
+        b"PK\x03\x04 broken",
+    )
+    .unwrap();
     let r = ap::run_pass_with_key(KEY, &h.lib(), &h.opts(false), &never, &no_stop);
     assert_eq!((r.prepared, r.failed), (2, 1));
     // The failure spoiled nothing: the description is the same, no temporary files.
     let sky = h.dir("1203421603840");
-    assert_eq!(fs::read_to_string(sky.join(ax::RESOURCE_CONFIG)).unwrap(), compact("3840x2160.mp4"));
+    assert_eq!(
+        fs::read_to_string(sky.join(ax::RESOURCE_CONFIG)).unwrap(),
+        compact("3840x2160.mp4")
+    );
     assert_eq!(listing(&sky.join("Resource")), ["3840x2160.mp4"]);
     // Stopping — before the first wallpaper.
     let h = home("stop");
@@ -216,7 +315,10 @@ fn wrong_key_fails_without_damage() {
     let r = ap::run_pass_with_key(b"other", &h.lib(), &h.opts(false), &never, &no_stop);
     assert_eq!((r.prepared, r.failed), (0, 3));
     let sky = h.dir("1203421603840");
-    assert_eq!(fs::read_to_string(sky.join(ax::RESOURCE_CONFIG)).unwrap(), compact("3840x2160.mp4"));
+    assert_eq!(
+        fs::read_to_string(sky.join(ax::RESOURCE_CONFIG)).unwrap(),
+        compact("3840x2160.mp4")
+    );
     assert!(rexon_core::axon_extract::is_zip_file(&sky.join("Resource/3840x2160.mp4")).unwrap());
     assert_eq!(listing(&sky.join("Resource")), ["3840x2160.mp4"]);
 }
@@ -228,18 +330,32 @@ fn interrupted_after_media_is_finished_next_time() {
     let backup = h.opts(false).originals_root.join("12034");
     // As if interrupted between decryption and editing the description.
     fs::create_dir_all(&backup).unwrap();
-    fs::copy(sky.join(ax::RESOURCE_CONFIG), backup.join(ax::RESOURCE_CONFIG)).unwrap();
+    fs::copy(
+        sky.join(ax::RESOURCE_CONFIG),
+        backup.join(ax::RESOURCE_CONFIG),
+    )
+    .unwrap();
     fs::write(sky.join("Resource/3840x2160.mp4"), payload(1)).unwrap();
     fs::write(sky.join("Resource/.3840x2160.mp4.tmp-999999"), b"junk").unwrap();
     let out = ap::prepare_dir_with_key(KEY, &sky, &backup, false).unwrap();
     assert_eq!(out, ap::Outcome::Prepared);
-    assert!(!fs::read_to_string(sky.join(ax::RESOURCE_CONFIG)).unwrap().contains("SourceEncrypted"));
+    assert!(!fs::read_to_string(sky.join(ax::RESOURCE_CONFIG))
+        .unwrap()
+        .contains("SourceEncrypted"));
     // Without a copy such a case is an error, not a blind edit.
     let arcade = h.dir("1324121603840");
     fs::write(arcade.join("Resource/3840x2160.mp4"), payload(2)).unwrap();
-    let err = ap::prepare_dir_with_key(KEY, &arcade, &h.opts(false).originals_root.join("13241"), false);
+    let err = ap::prepare_dir_with_key(
+        KEY,
+        &arcade,
+        &h.opts(false).originals_root.join("13241"),
+        false,
+    );
     assert!(err.is_err());
-    assert_eq!(fs::read_to_string(arcade.join(ax::RESOURCE_CONFIG)).unwrap(), pretty("3840x2160.mp4"));
+    assert_eq!(
+        fs::read_to_string(arcade.join(ax::RESOURCE_CONFIG)).unwrap(),
+        pretty("3840x2160.mp4")
+    );
 }
 
 #[test]
@@ -255,7 +371,10 @@ fn apply_takes_prepared_file_from_resource() {
     assert!(!env.cache_root().exists(), "кэш не нужен");
     // Old ones without encryption — the old way (through preparation and the cache).
     let old = lib.get("11111").unwrap();
-    assert_eq!(ap::prepare_for_apply(old, None, &env), Err(ax::unavailable_text()));
+    assert_eq!(
+        ap::prepare_for_apply(old, None, &env),
+        Err(ax::unavailable_text())
+    );
 }
 
 #[test]
@@ -267,10 +386,20 @@ fn restore_puts_original_descriptions_back() {
     let sky = h.dir("1203421603840");
     assert!(root.join("12034/3840x2160.mp4").is_file());
     let r = ap::restore_originals(&root);
-    assert_eq!(r, ap::RestoreReport { restored: 3, with_media: 3, failed: 0 });
+    assert_eq!(
+        r,
+        ap::RestoreReport {
+            restored: 3,
+            with_media: 3,
+            failed: 0
+        }
+    );
     // Everything as it was: the description byte for byte, the container is ZIP again with the same
     // password — decrypting again gives the same video.
-    assert_eq!(fs::read_to_string(sky.join(ax::RESOURCE_CONFIG)).unwrap(), compact("3840x2160.mp4"));
+    assert_eq!(
+        fs::read_to_string(sky.join(ax::RESOURCE_CONFIG)).unwrap(),
+        compact("3840x2160.mp4")
+    );
     let out = h.home.join("check");
     let p = rexon_core::axon_extract::extract_with_key(KEY, &sky, &out).unwrap();
     assert_eq!(fs::read(p).unwrap(), payload(1));
@@ -282,10 +411,23 @@ fn restore_puts_original_descriptions_back() {
     let root = h.opts(false).originals_root;
     ap::run_pass_with_key(KEY, &h.lib(), &h.opts(false), &never, &no_stop);
     let r = ap::restore_originals(&root);
-    assert_eq!(r, ap::RestoreReport { restored: 3, with_media: 0, failed: 0 });
+    assert_eq!(
+        r,
+        ap::RestoreReport {
+            restored: 3,
+            with_media: 0,
+            failed: 0
+        }
+    );
     let sky = h.dir("1203421603840");
-    assert_eq!(fs::read_to_string(sky.join(ax::RESOURCE_CONFIG)).unwrap(), compact("3840x2160.mp4"));
-    assert_eq!(fs::read(sky.join("Resource/3840x2160.mp4")).unwrap(), payload(1));
+    assert_eq!(
+        fs::read_to_string(sky.join(ax::RESOURCE_CONFIG)).unwrap(),
+        compact("3840x2160.mp4")
+    );
+    assert_eq!(
+        fs::read(sky.join("Resource/3840x2160.mp4")).unwrap(),
+        payload(1)
+    );
     // The next pass (if turned on again) recognizes the half-done ones by the copy.
     let r = ap::run_pass_with_key(KEY, &h.lib(), &h.opts(false), &never, &no_stop);
     assert_eq!(r.prepared, 3);
@@ -300,8 +442,13 @@ fn restore_puts_original_descriptions_back() {
 #[test]
 #[ignore]
 fn stand_background_on_copied_library() {
-    let Some(home) = std::env::var_os("REXON_AXON_STAND_HOME").map(PathBuf::from) else { return };
-    assert!(home.to_string_lossy().contains("stand"), "стенд — только на копии библиотеки");
+    let Some(home) = std::env::var_os("REXON_AXON_STAND_HOME").map(PathBuf::from) else {
+        return;
+    };
+    assert!(
+        home.to_string_lossy().contains("stand"),
+        "стенд — только на копии библиотеки"
+    );
     std::env::set_var("HOME", &home);
     std::env::set_var("XDG_CONFIG_HOME", home.join(".config"));
     for k in ["WINEPREFIX", "XDG_CACHE_HOME", "XDG_DATA_HOME"] {
@@ -324,13 +471,20 @@ fn stand_background_on_copied_library() {
     ap::spawn_background(Duration::ZERO);
     wait(&|| counts().remaining <= 2 && counts().prepared >= 1);
     std::thread::sleep(Duration::from_secs(2));
-    println!("первый проход (играющие пропущены): {:?}, идёт: {}", counts(), ap::is_running());
+    println!(
+        "первый проход (играющие пропущены): {:?}, идёт: {}",
+        counts(),
+        ap::is_running()
+    );
     ap::request_stop();
     wait(&|| !ap::is_running());
 
     // The wallpaper stopped playing — in the library copy.
     let (env, _) = ap::live_env();
-    for acc in fs::read_dir(ax::find_roots(&env)[0].root.clone()).unwrap().flatten() {
+    for acc in fs::read_dir(ax::find_roots(&env)[0].root.clone())
+        .unwrap()
+        .flatten()
+    {
         let lib = acc.path().join(ax::LIBRARY_FILE);
         if let Ok(text) = fs::read_to_string(&lib) {
             fs::write(&lib, text.replace("\"Playing\"", "\"Installed\"")).unwrap();
@@ -345,7 +499,13 @@ fn stand_background_on_copied_library() {
     let lib = ax::load_library(&env);
     for w in &lib.wallpapers {
         if let Ok(p) = ap::prepare_for_apply(w, None, &env) {
-            println!("ПРИМЕНИТЬ {} «{}»: {} ({})", w.id, w.title, p.path.display(), p.format);
+            println!(
+                "ПРИМЕНИТЬ {} «{}»: {} ({})",
+                w.id,
+                w.title,
+                p.path.display(),
+                p.format
+            );
         }
     }
     // A repeated run does nothing.

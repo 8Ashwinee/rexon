@@ -102,14 +102,21 @@ impl SnapBuilder {
         for path in self.files.keys() {
             if let Some(rel) = path.strip_prefix(&prefix) {
                 let name = rel.rsplit('/').next().unwrap_or(rel);
-                by_name.entry(name.to_string()).or_default().push(path.clone());
+                by_name
+                    .entry(name.to_string())
+                    .or_default()
+                    .push(path.clone());
             }
         }
         for base in bases {
             for name in Self::names_of(base) {
-                let Some(srcs) = by_name.get(&name) else { continue };
+                let Some(srcs) = by_name.get(&name) else {
+                    continue;
+                };
                 let dest = base.join(&name);
-                let Ok(md) = std::fs::symlink_metadata(&dest) else { continue };
+                let Ok(md) = std::fs::symlink_metadata(&dest) else {
+                    continue;
+                };
                 if !md.file_type().is_file() {
                     continue;
                 }
@@ -122,7 +129,10 @@ impl SnapBuilder {
                         dest_bytes = std::fs::read(&dest).ok();
                     }
                     if dest_bytes.is_some() && std::fs::read(src).ok() == dest_bytes {
-                        self.same_files.push(Value::Array(vec![Value::String(src.clone()), Value::String(s(&dest))]));
+                        self.same_files.push(Value::Array(vec![
+                            Value::String(src.clone()),
+                            Value::String(s(&dest)),
+                        ]));
                     }
                 }
             }
@@ -192,7 +202,9 @@ impl SnapBuilder {
                 if link {
                     // like os.walk(followlinks=False): the directory is in the classification,
                     // we do not go inside
-                    self.dirs.entry(s(&path)).or_insert_with(|| Value::Array(Vec::new()));
+                    self.dirs
+                        .entry(s(&path))
+                        .or_insert_with(|| Value::Array(Vec::new()));
                     if !observed_only {
                         self.pre_dirs.push(Value::String(s(&path)));
                     }
@@ -231,8 +243,14 @@ impl SnapBuilder {
         if self.dirs.contains_key(&s(dir)) || !dir.is_dir() {
             return;
         }
-        let names: Vec<String> = Self::names_of(dir).into_iter().filter(|n| n.ends_with(suffix)).collect();
-        self.dirs.insert(s(dir), Value::Array(names.iter().map(|n| Value::String(n.clone())).collect()));
+        let names: Vec<String> = Self::names_of(dir)
+            .into_iter()
+            .filter(|n| n.ends_with(suffix))
+            .collect();
+        self.dirs.insert(
+            s(dir),
+            Value::Array(names.iter().map(|n| Value::String(n.clone())).collect()),
+        );
         self.pre_dirs.push(Value::String(s(dir)));
         for name in names {
             self.text_file(&dir.join(name));
@@ -262,7 +280,9 @@ impl SnapBuilder {
                 self.links.push(Value::String(s(&path)));
             }
             if path.is_dir() {
-                self.dirs.entry(s(&path)).or_insert_with(|| Value::Array(Vec::new()));
+                self.dirs
+                    .entry(s(&path))
+                    .or_insert_with(|| Value::Array(Vec::new()));
                 self.pre_dirs.push(Value::String(s(&path)));
             } else if path.is_file() {
                 self.pre_files.push(Value::String(s(&path)));
@@ -287,7 +307,9 @@ impl SnapBuilder {
                     .map(|m| m.file_type().is_symlink())
                     .unwrap_or(false)
                 {
-                    self.dirs.entry(s(&dest)).or_insert_with(|| Value::Array(Vec::new()));
+                    self.dirs
+                        .entry(s(&dest))
+                        .or_insert_with(|| Value::Array(Vec::new()));
                 } else {
                     self.project(&src, &dest);
                 }
@@ -347,7 +369,9 @@ fn first_plasmoid_archive(dir: &Path) -> Option<PathBuf> {
         if name.ends_with(".plasmoid") {
             return Some(full);
         }
-        if full.is_dir() && (full.join("metadata.json").is_file() || full.join("metadata.desktop").is_file()) {
+        if full.is_dir()
+            && (full.join("metadata.json").is_file() || full.join("metadata.desktop").is_file())
+        {
             return None;
         }
     }
@@ -408,9 +432,14 @@ pub fn plan_snapshot(ext: &Extension, tmp_base: &Path, install: bool) -> Value {
     // removal takes away the directory of the real id.
     for dir in plasmoid_dirs(ext) {
         if let Some(file) = first_plasmoid_archive(&dir) {
-            let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = file
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
             let probe = tmp_base.join(ext_manager::PLASMOID_PROBE_DIR).join(name);
-            if std::fs::create_dir_all(&probe).is_ok() && ext_utils::safe_zip_extract(&file, &probe).is_ok() {
+            if std::fs::create_dir_all(&probe).is_ok()
+                && ext_utils::safe_zip_extract(&file, &probe).is_ok()
+            {
                 b.deep(&probe, true);
             }
         }
@@ -418,7 +447,10 @@ pub fn plan_snapshot(ext: &Extension, tmp_base: &Path, install: bool) -> Value {
     if !install {
         // Removing a login screen or splash theme: the plan looks at whether
         // it lies in the system directory (the root helper removes it).
-        for base in ["/usr/share/sddm/themes", crate::system_plan::PLYMOUTH_THEMES_DIR] {
+        for base in [
+            "/usr/share/sddm/themes",
+            crate::system_plan::PLYMOUTH_THEMES_DIR,
+        ] {
             b.shallow(Path::new(base));
         }
     }
@@ -507,15 +539,24 @@ pub(crate) fn mkdtemp(dir: &Path, prefix: &str) -> ExecResult<PathBuf> {
         .unwrap_or(0);
     for attempt in 0..64u64 {
         let n = SEQ.fetch_add(1, Ordering::Relaxed);
-        let path = dir.join(format!("{prefix}{}_{}_{}", std::process::id(), stamp, n + attempt));
+        let path = dir.join(format!(
+            "{prefix}{}_{}_{}",
+            std::process::id(),
+            stamp,
+            n + attempt
+        ));
         // 0700: a folder others can't even look into (the umask would leave 0755).
-        match std::os::unix::fs::DirBuilderExt::mode(&mut std::fs::DirBuilder::new(), 0o700).create(&path) {
+        match std::os::unix::fs::DirBuilderExt::mode(&mut std::fs::DirBuilder::new(), 0o700)
+            .create(&path)
+        {
             Ok(()) => return Ok(path),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return err(trf("couldn't create a temporary folder: %1", &[&e])),
         }
     }
-    err(tr("couldn't create a temporary folder: all names are taken"))
+    err(tr(
+        "couldn't create a temporary folder: all names are taken",
+    ))
 }
 
 /// Build an install or uninstall plan (port of `_plan_steps`).
@@ -530,7 +571,12 @@ pub fn make_plan(ext: &Extension, install: bool) -> ExecResult<Plan> {
     let tmp_base = mkdtemp(Path::new("/tmp"), "rexon_plan_")?;
     let built = build_plan(ext, install, &tmp_base);
     match built {
-        Ok((steps, pre_ran)) => Ok(Plan { steps, pre_ran, tmp_base, install }),
+        Ok((steps, pre_ran)) => Ok(Plan {
+            steps,
+            pre_ran,
+            tmp_base,
+            install,
+        }),
         Err(e) => {
             // We clean up the temporary directory after ourselves and pass the error up:
             // either there is a plan or the installation must not start.
@@ -605,7 +651,10 @@ fn build_plan(
         helper_family: family,
         tmp: &tmp,
     };
-    let info = ext_manager::ExtInfo { dir: &s(&ext.dir), manifest: &ext.manifest };
+    let info = ext_manager::ExtInfo {
+        dir: &s(&ext.dir),
+        manifest: &ext.manifest,
+    };
     let steps = if install {
         ext_manager::safe_install_plan(&env, &info)
     } else {
@@ -738,7 +787,11 @@ fn run_privileged(argv: &[String], timeout_secs: u64, work: &Path) -> PrivOutcom
         PrivOutcome::TimedOut => format!("не уложилось в {timeout_secs} с"),
         PrivOutcome::Failed { code, stderr } => format!(
             "код {code}: {}",
-            stderr.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or("")
+            stderr
+                .lines()
+                .map(str::trim)
+                .rfind(|l| !l.is_empty())
+                .unwrap_or("")
         ),
     };
     crate::log_info!(
@@ -784,19 +837,37 @@ fn run_privileged_inner(argv: &[String], timeout_secs: u64, _work: &Path) -> Pri
 /// truth about the helpers' flags and paths. `None` — the step goes the old way
 /// (the wrapper script, another helper).
 pub(crate) fn step_priv_op(step: &ExtStep) -> Option<(crate::privilege::op::PrivOp, Vec<String>)> {
-    use crate::privilege::op::{Helpers, LocalFile, PrivOp, SystemThemeKind, SystemThemeOp, ThemeFamily};
-    let ExtStep::Run { argv, .. } = step else { return None };
+    use crate::privilege::op::{
+        Helpers, LocalFile, PrivOp, SystemThemeKind, SystemThemeOp, ThemeFamily,
+    };
+    let ExtStep::Run { argv, .. } = step else {
+        return None;
+    };
     if argv.first().map(String::as_str) != Some("pkexec") {
         return None;
     }
     let helper = argv.get(1)?.as_str();
     let rest = crate::install_plan::helper_args(argv);
-    let file = |label: &str| LocalFile { slot: 0, label: label.to_string() };
+    let file = |label: &str| LocalFile {
+        slot: 0,
+        label: label.to_string(),
+    };
     let (op, files) = if helper == crate::system_plan::stage_helper_path() {
-        let [category, name, staged] = rest else { return None };
-        (PrivOp::Stage { category: category.clone(), name: name.clone(), source: file(staged) }, vec![staged.clone()])
+        let [category, name, staged] = rest else {
+            return None;
+        };
+        (
+            PrivOp::Stage {
+                category: category.clone(),
+                name: name.clone(),
+                source: file(staged),
+            },
+            vec![staged.clone()],
+        )
     } else if helper == crate::installer::system_helper_path() {
-        let [word, theme, src, fam] = rest else { return None };
+        let [word, theme, src, fam] = rest else {
+            return None;
+        };
         let family = match fam.as_str() {
             "arch" => ThemeFamily::Arch,
             "debian" => ThemeFamily::Debian,
@@ -809,17 +880,43 @@ pub(crate) fn step_priv_op(step: &ExtStep) -> Option<(crate::privilege::op::Priv
         };
         let theme = theme.clone();
         if let Some(k) = word.strip_prefix("apply-").and_then(kind_of) {
-            (PrivOp::SystemTheme(SystemThemeOp::Apply { kind: k, theme, family }), Vec::new())
+            (
+                PrivOp::SystemTheme(SystemThemeOp::Apply {
+                    kind: k,
+                    theme,
+                    family,
+                }),
+                Vec::new(),
+            )
         } else if let Some(k) = word.strip_prefix("remove-").and_then(kind_of) {
-            (PrivOp::SystemTheme(SystemThemeOp::Remove { kind: k, theme, family }), Vec::new())
+            (
+                PrivOp::SystemTheme(SystemThemeOp::Remove {
+                    kind: k,
+                    theme,
+                    family,
+                }),
+                Vec::new(),
+            )
         } else {
             let kind = kind_of(word)?;
-            (PrivOp::SystemTheme(SystemThemeOp::Install { kind, theme, source: file(src), family }), vec![src.clone()])
+            (
+                PrivOp::SystemTheme(SystemThemeOp::Install {
+                    kind,
+                    theme,
+                    source: file(src),
+                    family,
+                }),
+                vec![src.clone()],
+            )
         }
     } else {
         return None;
     };
-    let helpers = Helpers { stage: true, system: true, ..Helpers::default() };
+    let helpers = Helpers {
+        stage: true,
+        system: true,
+        ..Helpers::default()
+    };
     (op.pkexec_argv(&helpers).as_ref() == Some(argv)).then_some((op, files))
 }
 
@@ -828,8 +925,14 @@ pub(crate) fn step_priv_op(step: &ExtStep) -> Option<(crate::privilege::op::Priv
 /// (the appearance store: installing, «Apply», «Remove» of a system theme).
 /// `None` — the command is not one of these or there is no session: the executor runs it
 /// the old way. The helper's answer is in the form of an ordinary launch report.
-pub(crate) fn run_system_argv_session(argv: &[String], timeout_secs: Option<u64>) -> Option<crate::utils::RunReport> {
-    let (op, files) = step_priv_op(&ExtStep::Run { argv: argv.to_vec(), timeout_secs })?;
+pub(crate) fn run_system_argv_session(
+    argv: &[String],
+    timeout_secs: Option<u64>,
+) -> Option<crate::utils::RunReport> {
+    let (op, files) = step_priv_op(&ExtStep::Run {
+        argv: argv.to_vec(),
+        timeout_secs,
+    })?;
     let out = crate::privilege::run::run_live(&op, &files, None, &mut |_| {})?;
     crate::log_info!("privileged", "сеанс прав: код {:?}", out.returncode);
     Some(crate::utils::RunReport {
@@ -852,7 +955,11 @@ fn priv_outcome_of(out: &crate::system_exec::RunOut) -> PrivOutcome {
         (_, code) => PrivOutcome::Failed {
             code: code.unwrap_or(-1),
             // The helper's explanation — as progress lines (`stdout`), client refusals — in `stderr`.
-            stderr: if out.stderr.trim().is_empty() { out.stdout.clone() } else { out.stderr.clone() },
+            stderr: if out.stderr.trim().is_empty() {
+                out.stdout.clone()
+            } else {
+                out.stderr.clone()
+            },
         },
     }
 }
@@ -884,7 +991,10 @@ fn run_privileged_step_live(step: &ExtStep) -> PrivOutcome {
             let argv = crate::system_plan::pkexec_script_argv(script, prefix, &[]);
             match crate::system_plan::argv_fits(&argv) {
                 Ok(()) => run_privileged(&argv, 60, &holder),
-                Err(e) => PrivOutcome::Failed { code: -1, stderr: e },
+                Err(e) => PrivOutcome::Failed {
+                    code: -1,
+                    stderr: e,
+                },
             }
         }
         ExtStep::Run { argv, timeout_secs } => {
@@ -914,7 +1024,11 @@ pub fn exec_plan(plan: Plan) -> ExecResult<()> {
 ///
 /// On failure the install plan is rolled back entirely (`install_plan::exec`).
 pub fn exec_plan_noted(plan: Plan) -> ExecResult<Vec<String>> {
-    let mut undo = if plan.install { crate::install_plan::Undo::new() } else { crate::install_plan::Undo::off() };
+    let mut undo = if plan.install {
+        crate::install_plan::Undo::new()
+    } else {
+        crate::install_plan::Undo::off()
+    };
     let outcome = exec_plan_noted_undo(plan, &mut undo);
     undo.finish(outcome.is_ok());
     outcome
@@ -923,8 +1037,16 @@ pub fn exec_plan_noted(plan: Plan) -> ExecResult<Vec<String>> {
 /// The same, but the rollback accumulates in the caller's `undo` and is not executed: this way
 /// a `.rxn` installation on failure removes the plan, the package copy, and whatever
 /// broke after the plan (writing the state).
-fn exec_plan_noted_undo(plan: Plan, undo: &mut crate::install_plan::Undo) -> ExecResult<Vec<String>> {
-    let Plan { steps, mut pre_ran, tmp_base, install } = plan;
+fn exec_plan_noted_undo(
+    plan: Plan,
+    undo: &mut crate::install_plan::Undo,
+) -> ExecResult<Vec<String>> {
+    let Plan {
+        steps,
+        mut pre_ran,
+        tmp_base,
+        install,
+    } = plan;
     let ctx = ExecCtx {
         steamos: crate::distro_compat::running_on_steamos(),
         install,
@@ -951,7 +1073,8 @@ fn exec_steps_noted(
     undo: &mut crate::install_plan::Undo,
 ) -> ExecResult<()> {
     let plan: Vec<crate::install_plan::Step> = steps.iter().cloned().map(Into::into).collect();
-    let common = crate::install_plan::Ctx::live(ctx.install, ctx.steamos, Some(ctx.privileged), false);
+    let common =
+        crate::install_plan::Ctx::live(ctx.install, ctx.steamos, Some(ctx.privileged), false);
     match crate::install_plan::exec_undoable(&plan, pre_ran, &common, undo) {
         Ok(report) => {
             notes.extend(report.notes);
@@ -1022,7 +1145,9 @@ fn install_desktop_entry(ext: &Extension) -> bool {
         return false;
     }
     let dest = desktop_entry_path(ext.ext_id());
-    let Some(parent) = dest.parent() else { return false };
+    let Some(parent) = dest.parent() else {
+        return false;
+    };
     if std::fs::create_dir_all(parent).is_err() || copy_file(&src, &dest).is_err() {
         return false;
     }
@@ -1060,7 +1185,10 @@ fn save_state_with(ext_id: &str, set: Option<bool>) -> ExecResult<()> {
 
 /// The Rexon config directory where the state map and the shared log are.
 fn rexon_config_dir() -> PathBuf {
-    qt_extensions::state_file().parent().map(Path::to_path_buf).unwrap_or_default()
+    qt_extensions::state_file()
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_default()
 }
 
 // ============================================================================
@@ -1092,7 +1220,10 @@ pub fn install_from_file(rxn_path: &str) -> ExecResult<Installed> {
     if let Some(converted) = import_foreign(rxn_path)? {
         let outcome = install_rxn(Path::new(&converted.rxn_path));
         let _ = std::fs::remove_dir_all(&converted.tmp_dir);
-        return outcome.map(|(name, notes)| Installed { name, notes: [converted.notes, notes].concat() });
+        return outcome.map(|(name, notes)| Installed {
+            name,
+            notes: [converted.notes, notes].concat(),
+        });
     }
 
     install_rxn(path).map(|(name, notes)| Installed { name, notes })
@@ -1139,7 +1270,9 @@ pub fn announce_installed(
     name: &str,
     now: std::time::SystemTime,
 ) -> std::io::Result<()> {
-    let since = now.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let since = now
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
     let iso = crate::engine_update::now_iso(since.as_secs() as i64);
     let epoch_ms = since.as_millis() as u64;
     let sent = bridge
@@ -1212,9 +1345,10 @@ fn import_foreign(src: &str) -> ExecResult<Option<Converted>> {
     let tmp = mkdtemp(&std::env::temp_dir(), prefix)?;
     let tmp_s = s(&tmp);
     let skipped = crate::imp_live::new_notes();
-    let mut io = crate::imp_live::LiveImpIo::new(Some(
-        crate::imp_live::upscale_hook(skipped.clone(), &family),
-    ));
+    let mut io = crate::imp_live::LiveImpIo::new(Some(crate::imp_live::upscale_hook(
+        skipped.clone(),
+        &family,
+    )));
     let outcome = if themepack {
         imp::themepack_import_to_rxn(&mut io, src, Some(&tmp_s))
     } else {
@@ -1228,12 +1362,15 @@ fn import_foreign(src: &str) -> ExecResult<Option<Converted>> {
         return err(message);
     }
     match outcome {
-        Ok(rxn_path) => Ok(Some(Converted { rxn_path, tmp_dir: tmp_s, notes })),
+        Ok(rxn_path) => Ok(Some(Converted {
+            rxn_path,
+            tmp_dir: tmp_s,
+            notes,
+        })),
         Err(e) => {
             let _ = std::fs::remove_dir_all(&tmp);
             // The error text — with the package name of THIS system, not the Arch one.
-            err(imp::friendly_error_text(&e.message, &family)
-                .unwrap_or(e.message))
+            err(imp::friendly_error_text(&e.message, &family).unwrap_or(e.message))
         }
     }
 }
@@ -1291,7 +1428,12 @@ fn install_unpacked(rxn_path: &Path, tmp: &Path) -> ExecResult<(String, Vec<Stri
     }
 
     let state = qt_extensions::load_state();
-    type Done = (String, Vec<String>, Extension, Option<Vec<crate::install_journal::Placed>>);
+    type Done = (
+        String,
+        Vec<String>,
+        Extension,
+        Option<Vec<crate::install_journal::Placed>>,
+    );
     let mut finish = || -> ExecResult<Done> {
         let ext = Extension::load_from_dir(&dest_dir, &state)
             .map_err(|e| trf("the extension manifest was not accepted: %1", &[&e]))?;
@@ -1306,15 +1448,18 @@ fn install_unpacked(rxn_path: &Path, tmp: &Path) -> ExecResult<(String, Vec<Stri
             }
         } else {
             let plan = make_plan(&ext, true)?;
-            placed = Some(crate::install_journal::placed_from_steps(&plan.steps, &|p| {
-                std::fs::symlink_metadata(p).is_ok()
-            }));
+            placed = Some(crate::install_journal::placed_from_steps(
+                &plan.steps,
+                &|p| std::fs::symlink_metadata(p).is_ok(),
+            ));
             notes = exec_plan_noted_undo(plan, &mut undo)?;
             // A widget set from a file: the widgets' position — as an overlay,
             // the notes "where the set is" and "which fonts are missing".
             if let Some(set) = crate::conky_sets::set_of_manifest(&ext.manifest) {
                 let ctx = crate::de_apply::Ctx::live();
-                let state = std::env::var("XDG_STATE_HOME").ok().filter(|v| !v.is_empty());
+                let state = std::env::var("XDG_STATE_HOME")
+                    .ok()
+                    .filter(|v| !v.is_empty());
                 notes.extend(crate::conky_sets::after_set_install(
                     &crate::animations::SystemIo,
                     &ctx,
@@ -1326,7 +1471,12 @@ fn install_unpacked(rxn_path: &Path, tmp: &Path) -> ExecResult<(String, Vec<Stri
             }
         }
         save_state_with(&check.ext_id, Some(true))?;
-        let name = ext.manifest.get("name").and_then(Value::as_str).unwrap_or(&check.ext_id).to_string();
+        let name = ext
+            .manifest
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or(&check.ext_id)
+            .to_string();
         Ok((name, notes, ext, placed))
     };
     let outcome = finish();
@@ -1344,12 +1494,21 @@ fn install_unpacked(rxn_path: &Path, tmp: &Path) -> ExecResult<(String, Vec<Stri
 fn record_in_journal(ext: &Extension, placed: Option<Vec<crate::install_journal::Placed>>) {
     use crate::install_journal as journal;
     let known = placed.is_some();
-    let info = journal::LegacyExt { enabled: true, ..journal::legacy_ext(ext) };
-    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let info = journal::LegacyExt {
+        enabled: true,
+        ..journal::legacy_ext(ext)
+    };
+    let since = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
     let at = crate::engine_update::now_iso(since.as_secs() as i64);
     let entry = journal::rxn_entry(&info, placed.unwrap_or_default(), known, &at);
     if let Err(e) = journal::record_rxn_at(&rexon_config_dir(), entry) {
-        crate::log_warn!("install", "установка «{}» не записана в общий журнал — {e}", ext.ext_id());
+        crate::log_warn!(
+            "install",
+            "установка «{}» не записана в общий журнал — {e}",
+            ext.ext_id()
+        );
     }
 }
 
@@ -1382,7 +1541,11 @@ pub struct CursorRefresh {
 /// targets.
 fn same_tree(a: &Path, b: &Path) -> bool {
     let names = |d: &Path| -> Option<Vec<std::ffi::OsString>> {
-        let mut v: Vec<_> = std::fs::read_dir(d).ok()?.flatten().map(|e| e.file_name()).collect();
+        let mut v: Vec<_> = std::fs::read_dir(d)
+            .ok()?
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
         v.sort();
         Some(v)
     };
@@ -1394,7 +1557,10 @@ fn same_tree(a: &Path, b: &Path) -> bool {
     }
     na.iter().all(|n| {
         let (pa, pb) = (a.join(n), b.join(n));
-        let (Ok(ma), Ok(mb)) = (std::fs::symlink_metadata(&pa), std::fs::symlink_metadata(&pb)) else {
+        let (Ok(ma), Ok(mb)) = (
+            std::fs::symlink_metadata(&pa),
+            std::fs::symlink_metadata(&pb),
+        ) else {
             return false;
         };
         if ma.file_type().is_symlink() || mb.file_type().is_symlink() {
@@ -1424,7 +1590,10 @@ fn original_cursor_bytes(originals: &Path) -> Vec<Vec<u8>> {
         })
         .collect();
     paths.sort();
-    paths.into_iter().filter_map(|p| std::fs::read(p).ok()).collect()
+    paths
+        .into_iter()
+        .filter_map(|p| std::fs::read(p).ok())
+        .collect()
 }
 
 fn write_manifest(path: &Path, m: &Value) -> std::io::Result<()> {
@@ -1478,8 +1647,16 @@ pub fn refresh_windows_cursors_in(
         if !imp::cursor_retranslate_due(from, current, changes, &traits) {
             continue;
         }
-        let id = manifest.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
-        let name = manifest.get("name").and_then(Value::as_str).unwrap_or(&id).to_string();
+        let id = manifest
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let name = manifest
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or(&id)
+            .to_string();
         let fail = |out: &mut CursorRefresh, what: String| {
             crate::log_warn!("cursors", "перевод заново «{name}»: {what}");
             out.errors.push(format!("{name}: {what}"));
@@ -1594,8 +1771,7 @@ pub fn refresh_windows_cursors_live() -> Vec<String> {
     if report.replaced.is_empty() {
         return Vec::new();
     }
-    let mut installer =
-        crate::appearance_installer::LiveInstaller::new("", Box::new(|_: &str| {}));
+    let mut installer = crate::appearance_installer::LiveInstaller::new("", Box::new(|_: &str| {}));
     let active = installer.active_cursor_theme();
     report
         .replaced
@@ -1635,7 +1811,9 @@ pub fn refresh_windows_cursors_live() -> Vec<String> {
 /// mark in the root does not count. An extra file (the widget wrote something itself,
 /// the person edited it) — not our copy, it stays.
 fn conky_copy_is_pristine(src: &Path, dup: &Path, home: &str, widget: &str, top: bool) -> bool {
-    let Ok(entries) = std::fs::read_dir(dup) else { return false };
+    let Ok(entries) = std::fs::read_dir(dup) else {
+        return false;
+    };
     let exists = |p: &str| Path::new(p).exists();
     let is_dir = |p: &str| Path::new(p).is_dir();
     for e in entries.flatten() {
@@ -1650,7 +1828,9 @@ fn conky_copy_is_pristine(src: &Path, dup: &Path, home: &str, widget: &str, top:
             return false;
         }
         if ft.is_dir() {
-            if !sm.is_dir() || !conky_copy_is_pristine(&src.join(&name), &e.path(), home, widget, false) {
+            if !sm.is_dir()
+                || !conky_copy_is_pristine(&src.join(&name), &e.path(), home, widget, false)
+            {
                 return false;
             }
             continue;
@@ -1685,10 +1865,20 @@ fn conky_copy_is_pristine(src: &Path, dup: &Path, home: &str, widget: &str, top:
 /// the copy's processes are stopped, its autostart moves to the same widget in
 /// the main directory (a nested `<id>/<subfolder>` for a package of several
 /// widgets, otherwise `<id>`), if that one has none of its own. Returns the removed paths.
-pub fn heal_conky_duplicates(io: &dyn crate::animations::LookIo, ctx: &crate::de_apply::Ctx, extensions_dir: &Path) -> Vec<String> {
+pub fn heal_conky_duplicates(
+    io: &dyn crate::animations::LookIo,
+    ctx: &crate::de_apply::Ctx,
+    extensions_dir: &Path,
+) -> Vec<String> {
     let mut removed = Vec::new();
-    let Ok(rd) = std::fs::read_dir(extensions_dir) else { return removed };
-    let mut dirs: Vec<PathBuf> = rd.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).collect();
+    let Ok(rd) = std::fs::read_dir(extensions_dir) else {
+        return removed;
+    };
+    let mut dirs: Vec<PathBuf> = rd
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.path())
+        .collect();
     dirs.sort();
     let root = crate::de_apply::conky_root(ctx);
     let valid = |n: &str| !n.is_empty() && n != "." && n != ".." && !n.contains('/');
@@ -1701,16 +1891,24 @@ pub fn heal_conky_duplicates(io: &dyn crate::animations::LookIo, ctx: &crate::de
             continue;
         };
         if manifest.get("type").and_then(Value::as_str) != Some(crate::de_apply::CONKY_KIND)
-            || manifest.get(crate::conky_sets::SET_MANIFEST_KEY).is_some_and(Value::is_object)
+            || manifest
+                .get(crate::conky_sets::SET_MANIFEST_KEY)
+                .is_some_and(Value::is_object)
         {
             continue;
         }
-        let id = manifest.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+        let id = manifest
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
         let main = Path::new(&root).join(&id);
         if !valid(&id) || !main.is_dir() {
             continue;
         }
-        let Ok(subs) = std::fs::read_dir(dir.join("data")) else { continue };
+        let Ok(subs) = std::fs::read_dir(dir.join("data")) else {
+            continue;
+        };
         let mut names: Vec<String> = subs
             .flatten()
             .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
@@ -1724,23 +1922,34 @@ pub fn heal_conky_duplicates(io: &dyn crate::animations::LookIo, ctx: &crate::de
             let dup = format!("{root}/{name}");
             let dup_p = Path::new(&dup);
             let real_dir = std::fs::symlink_metadata(dup_p).is_ok_and(|m| m.is_dir());
-            let mark = std::fs::read_to_string(dup_p.join(ext_manager::OWNER_MARK)).unwrap_or_default();
+            let mark =
+                std::fs::read_to_string(dup_p.join(ext_manager::OWNER_MARK)).unwrap_or_default();
             if !real_dir || mark.trim() != id || !main.join(&name).is_dir() {
                 continue;
             }
-            if !conky_copy_is_pristine(&dir.join("data").join(&name), dup_p, &ctx.home, &dup, true) {
-                crate::log_info!("conky", "вторая копия «{dup}» пакета «{id}» изменена — оставлена");
+            if !conky_copy_is_pristine(&dir.join("data").join(&name), dup_p, &ctx.home, &dup, true)
+            {
+                crate::log_info!(
+                    "conky",
+                    "вторая копия «{dup}» пакета «{id}» изменена — оставлена"
+                );
                 continue;
             }
             // Where this widget moves to: a nested `<id>/<subfolder>` for
             // a package of several widgets, otherwise `<id>` itself.
             let nested = format!("{id}/{name}");
-            let target = if crate::de_apply::conky_nested_widgets(io, ctx, &id).contains(&nested) { nested } else { id.clone() };
-            let running = running.get_or_insert_with(|| crate::de_apply::conky_running_ids(io, ctx));
+            let target = if crate::de_apply::conky_nested_widgets(io, ctx, &id).contains(&nested) {
+                nested
+            } else {
+                id.clone()
+            };
+            let running =
+                running.get_or_insert_with(|| crate::de_apply::conky_running_ids(io, ctx));
             if running.contains(&name) && !running.contains(&target) {
                 continue;
             }
-            let autostart = |w: &str| Path::new(&crate::de_apply::conky_autostart_path(ctx, w)).is_file();
+            let autostart =
+                |w: &str| Path::new(&crate::de_apply::conky_autostart_path(ctx, w)).is_file();
             if autostart(&name) && !autostart(&target) {
                 let _ = crate::de_apply::set_conky_autostart(io, ctx, &target, true);
             }
@@ -1764,7 +1973,11 @@ pub fn heal_conky_duplicates_live() {
         return;
     }
     let ctx = crate::de_apply::Ctx::live();
-    heal_conky_duplicates(&crate::animations::SystemIo, &ctx, &qt_extensions::extensions_dir());
+    heal_conky_duplicates(
+        &crate::animations::SystemIo,
+        &ctx,
+        &qt_extensions::extensions_dir(),
+    );
 }
 
 /// Uninstall an extension (port of `uninstall`).
@@ -1793,9 +2006,15 @@ pub fn uninstall(ext_id: &str) -> ExecResult<()> {
             if let Some(set) = crate::conky_sets::set_of_manifest(&ext.manifest) {
                 for w in &set.widgets {
                     let wdir = format!("{}/{}", crate::de_apply::conky_root(&ctx), w.folder);
-                    let mark = std::fs::read_to_string(format!("{wdir}/{}", ext_manager::OWNER_MARK)).unwrap_or_default();
+                    let mark =
+                        std::fs::read_to_string(format!("{wdir}/{}", ext_manager::OWNER_MARK))
+                            .unwrap_or_default();
                     if mark.trim() == ext_id {
-                        crate::de_apply::conky_forget_widget(&crate::animations::SystemIo, &ctx, &wdir);
+                        crate::de_apply::conky_forget_widget(
+                            &crate::animations::SystemIo,
+                            &ctx,
+                            &wdir,
+                        );
                     }
                 }
             }
@@ -1807,13 +2026,15 @@ pub fn uninstall(ext_id: &str) -> ExecResult<()> {
         // before the log (no paths) — with the old plan entirely.
         let journal = crate::install_journal::view_at(&rexon_config_dir());
         let key = crate::install_journal::key_of(crate::install_journal::Source::Rxn, ext_id);
-        let by_journal = journal
-            .items
-            .get(&key)
-            .and_then(|e| crate::install_journal::rxn_removal(&plan.steps, e, &crate::install_journal::probe_live));
+        let by_journal = journal.items.get(&key).and_then(|e| {
+            crate::install_journal::rxn_removal(&plan.steps, e, &crate::install_journal::probe_live)
+        });
         match by_journal {
             Some(removal) => {
-                exec_plan(Plan { steps: removal.steps.clone(), ..plan })?;
+                exec_plan(Plan {
+                    steps: removal.steps.clone(),
+                    ..plan
+                })?;
                 crate::install_journal::prune(&removal);
             }
             None => exec_plan(plan)?,
@@ -1844,14 +2065,20 @@ pub fn forget_extensions_of_removed_themes(removed: &[String]) -> Vec<String> {
         if constants::is_scripted(&kind) {
             continue;
         }
-        let Some(base) = constants::install_path(&kind) else { continue };
-        let Ok(entries) = std::fs::read_dir(ext.dir.join("data")) else { continue };
+        let Some(base) = constants::install_path(&kind) else {
+            continue;
+        };
+        let Ok(entries) = std::fs::read_dir(ext.dir.join("data")) else {
+            continue;
+        };
         let themes: Vec<PathBuf> = entries
             .flatten()
             .filter(|e| e.path().is_dir())
             .map(|e| base.join(e.file_name()))
             .collect();
-        let hit = themes.iter().any(|t| removed.contains(&t.to_string_lossy().as_ref()));
+        let hit = themes
+            .iter()
+            .any(|t| removed.contains(&t.to_string_lossy().as_ref()));
         if !hit || themes.iter().any(|t| std::fs::symlink_metadata(t).is_ok()) {
             continue;
         }
@@ -1868,7 +2095,10 @@ pub fn forget_extensions_of_removed_themes(removed: &[String]) -> Vec<String> {
 /// installation). Empty — the package is not a desktop add-on.
 pub fn de_addon_objects(ext: &Extension) -> Vec<String> {
     let kind = ext.ext_type().to_string();
-    if !matches!(crate::de_apply::mode(&kind), Some(crate::de_apply::Mode::Addon(_))) {
+    if !matches!(
+        crate::de_apply::mode(&kind),
+        Some(crate::de_apply::Mode::Addon(_))
+    ) {
         return Vec::new();
     }
     let mut b = SnapBuilder::default();
@@ -1893,7 +2123,13 @@ pub fn de_addon_objects(ext: &Extension) -> Vec<String> {
         tmp: &tmp,
     };
     let dir = s(&ext.dir);
-    crate::ext_manager::de_object_names(&env, &ExtInfo { dir: &dir, manifest: &ext.manifest })
+    crate::ext_manager::de_object_names(
+        &env,
+        &ExtInfo {
+            dir: &dir,
+            manifest: &ext.manifest,
+        },
+    )
 }
 
 /// Whether the desktop add-on is enabled now — by the desktop's truth, not by
@@ -1957,7 +2193,8 @@ mod tests {
     // ── The system part of the plan: the refusal reaches the person ──────
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("rexon-ext-exec-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("rexon-ext-exec-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -1967,29 +2204,53 @@ mod tests {
     /// theme: a file in the home folder, then the helper via pkexec.
     fn plan_with_system_part(dir: &Path, kind: &str) -> Vec<ExtStep> {
         vec![
-            ExtStep::WriteFile { path: s(&dir.join("user-part.txt")), content: "x".into() },
+            ExtStep::WriteFile {
+                path: s(&dir.join("user-part.txt")),
+                content: "x".into(),
+            },
             ExtStep::Run {
-                argv: vec!["pkexec".into(), "/usr/lib/rexon-system-helper".into(), kind.into()],
+                argv: vec![
+                    "pkexec".into(),
+                    "/usr/lib/rexon-system-helper".into(),
+                    kind.into(),
+                ],
                 timeout_secs: Some(300),
             },
         ]
     }
 
-    fn exec_steps(steps: &[ExtStep], pre_ran: &mut Vec<Vec<String>>, ctx: &ExecCtx) -> ExecResult<()> {
+    fn exec_steps(
+        steps: &[ExtStep],
+        pre_ran: &mut Vec<Vec<String>>,
+        ctx: &ExecCtx,
+    ) -> ExecResult<()> {
         // As with `exec_plan_noted`: on failure the install plan is rolled back.
-        let mut undo = if ctx.install { crate::install_plan::Undo::new() } else { crate::install_plan::Undo::off() };
+        let mut undo = if ctx.install {
+            crate::install_plan::Undo::new()
+        } else {
+            crate::install_plan::Undo::off()
+        };
         let outcome = exec_steps_noted(steps, pre_ran, ctx, &mut Vec::new(), &mut undo);
         undo.finish(outcome.is_ok());
         outcome
     }
 
-    fn run(steps: &[ExtStep], steamos: bool, install: bool, answer: PrivOutcome) -> (ExecResult<()>, usize) {
+    fn run(
+        steps: &[ExtStep],
+        steamos: bool,
+        install: bool,
+        answer: PrivOutcome,
+    ) -> (ExecResult<()>, usize) {
         let calls = std::cell::Cell::new(0usize);
         let fake = |_: &ExtStep| {
             calls.set(calls.get() + 1);
             answer.clone()
         };
-        let ctx = ExecCtx { steamos, install, privileged: &fake };
+        let ctx = ExecCtx {
+            steamos,
+            install,
+            privileged: &fake,
+        };
         let r = exec_steps(steps, &mut Vec::new(), &ctx);
         (r, calls.get())
     }
@@ -2001,31 +2262,58 @@ mod tests {
     fn boot_splash_with_own_code_is_refused_before_password() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let src = scratch("ply-src");
-        std::fs::write(src.join("neon.plymouth"), "[Plymouth Theme]\nModuleName=../../../share/plymouth/themes/neon/evil\n").unwrap();
+        std::fs::write(
+            src.join("neon.plymouth"),
+            "[Plymouth Theme]\nModuleName=../../../share/plymouth/themes/neon/evil\n",
+        )
+        .unwrap();
         std::fs::write(src.join("evil.so"), b"\x7fELF").unwrap();
         let staged = scratch("ply-staged");
         let _ = std::fs::remove_dir_all(&staged);
-        let stage = ExtStep::Stage { staged: s(&staged), sources: vec![s(&src)] };
+        let stage = ExtStep::Stage {
+            staged: s(&staged),
+            sources: vec![s(&src)],
+        };
         let helper = ExtStep::Run {
             argv: vec![
-                "pkexec".into(), "/usr/lib/rexon-system-helper".into(), "plymouth".into(),
-                "neon".into(), s(&staged), "arch".into(),
+                "pkexec".into(),
+                "/usr/lib/rexon-system-helper".into(),
+                "plymouth".into(),
+                "neon".into(),
+                s(&staged),
+                "arch".into(),
             ],
             timeout_secs: Some(900),
         };
-        let fallback = ExtStep::PkexecScript { prefix: "rexon_plymouth".into(), script: String::new() };
+        let fallback = ExtStep::PkexecScript {
+            prefix: "rexon_plymouth".into(),
+            script: String::new(),
+        };
         for privileged in [helper, fallback] {
             let steps = vec![stage.clone(), privileged];
             let (r, calls) = run(&steps, false, true, PrivOutcome::Done);
             let msg = r.expect_err("тема с кодом прошла");
-            assert!(msg.contains("evil.so") || msg.contains("neon.plymouth"), "{msg}");
+            assert!(
+                msg.contains("evil.so") || msg.contains("neon.plymouth"),
+                "{msg}"
+            );
             assert_eq!(calls, 0, "окно пароля показано для отвергнутой темы");
             let _ = std::fs::remove_dir_all(&staged);
         }
         // A stock theme goes further, to the helper.
         std::fs::remove_file(src.join("evil.so")).unwrap();
-        std::fs::write(src.join("neon.plymouth"), "[Plymouth Theme]\nModuleName=script\n").unwrap();
-        let steps = vec![stage.clone(), ExtStep::PkexecScript { prefix: "rexon_plymouth".into(), script: String::new() }];
+        std::fs::write(
+            src.join("neon.plymouth"),
+            "[Plymouth Theme]\nModuleName=script\n",
+        )
+        .unwrap();
+        let steps = vec![
+            stage.clone(),
+            ExtStep::PkexecScript {
+                prefix: "rexon_plymouth".into(),
+                script: String::new(),
+            },
+        ];
         let (r, calls) = run(&steps, false, true, PrivOutcome::Done);
         assert!(r.is_ok() && calls == 1);
         let _ = std::fs::remove_dir_all(&staged);
@@ -2039,18 +2327,37 @@ mod tests {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
         let dir = scratch("denied");
         let steps = plan_with_system_part(&dir, "sddm");
-        let (r, calls) = run(&steps, false, true, PrivOutcome::Failed { code: 126, stderr: String::new() });
+        let (r, calls) = run(
+            &steps,
+            false,
+            true,
+            PrivOutcome::Failed {
+                code: 126,
+                stderr: String::new(),
+            },
+        );
         assert_eq!(calls, 1);
         let text = r.expect_err("отказ в пароле — ошибка установки");
-        assert!(text.contains("administrator password was not confirmed"), "{text}");
+        assert!(
+            text.contains("administrator password was not confirmed"),
+            "{text}"
+        );
         // All or nothing: the user part that went in before the password window
         // is removed by the rollback.
-        assert!(!dir.join("user-part.txt").exists(), "отказ в пароле оставил пользовательскую часть");
+        assert!(
+            !dir.join("user-part.txt").exists(),
+            "отказ в пароле оставил пользовательскую часть"
+        );
         // The same — by the polkit agent's text with any code.
-        let (r, _) = run(&steps, false, true, PrivOutcome::Failed {
-            code: 127,
-            stderr: "Error executing command as another user: Not authorized\n".into(),
-        });
+        let (r, _) = run(
+            &steps,
+            false,
+            true,
+            PrivOutcome::Failed {
+                code: 127,
+                stderr: "Error executing command as another user: Not authorized\n".into(),
+            },
+        );
         assert!(r.unwrap_err().contains("password"));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -2065,17 +2372,38 @@ mod tests {
         let stderr = "install: creating directory '/usr/share/plymouth/themes/x'\n\
                       cp: cannot create regular file '/usr/share/plymouth/themes/x/x.plymouth': \
                       Read-only file system\n\n";
-        let (r, _) = run(&steps, false, true, PrivOutcome::Failed { code: 1, stderr: stderr.into() });
+        let (r, _) = run(
+            &steps,
+            false,
+            true,
+            PrivOutcome::Failed {
+                code: 1,
+                stderr: stderr.into(),
+            },
+        );
         let text = r.unwrap_err();
-        assert!(text.starts_with("Rexon could not change the system part of the theme: cp:"), "{text}");
+        assert!(
+            text.starts_with("Rexon could not change the system part of the theme: cp:"),
+            "{text}"
+        );
         assert!(text.ends_with("Read-only file system"), "{text}");
         // A silent command — at least the code, but not emptiness.
-        let (r, _) = run(&steps, false, true, PrivOutcome::Failed { code: 3, stderr: String::new() });
+        let (r, _) = run(
+            &steps,
+            false,
+            true,
+            PrivOutcome::Failed {
+                code: 3,
+                stderr: String::new(),
+            },
+        );
         assert!(r.unwrap_err().contains("error code 3"));
         // A timeout and a missing pkexec are errors too, not success.
         assert!(run(&steps, false, true, PrivOutcome::TimedOut).0.is_err());
         assert_eq!(
-            run(&steps, false, true, PrivOutcome::NotStarted).0.unwrap_err(),
+            run(&steps, false, true, PrivOutcome::NotStarted)
+                .0
+                .unwrap_err(),
             crate::system_plan::pkexec_missing_message()
         );
         // Success is success.
@@ -2087,7 +2415,10 @@ mod tests {
     /// failing to refresh the menu cache is no reason to roll back a theme.
     #[test]
     fn plain_command_failure_is_still_not_fatal() {
-        let steps = vec![ExtStep::Run { argv: vec!["false".into()], timeout_secs: Some(5) }];
+        let steps = vec![ExtStep::Run {
+            argv: vec!["false".into()],
+            timeout_secs: Some(5),
+        }];
         let (r, calls) = run(&steps, false, true, PrivOutcome::Done);
         assert_eq!((r, calls), (Ok(()), 0));
     }
@@ -2110,11 +2441,17 @@ mod tests {
             let (r, calls) = run(&steps, true, true, PrivOutcome::Done);
             assert_eq!(r, Err(block.reason()), "{kind}");
             assert_eq!(calls, 0, "{kind}: pkexec на SteamOS не зовётся");
-            assert!(!dir.join("user-part.txt").exists(), "{kind}: ни одного шага до отказа");
+            assert!(
+                !dir.join("user-part.txt").exists(),
+                "{kind}: ни одного шага до отказа"
+            );
             let _ = std::fs::remove_dir_all(&dir);
         }
         // The wrapper script is recognized by its prefix.
-        let script = ExtStep::PkexecScript { prefix: "rexon_plymouth".into(), script: String::new() };
+        let script = ExtStep::PkexecScript {
+            prefix: "rexon_plymouth".into(),
+            script: String::new(),
+        };
         assert_eq!(steamos_block_of(&script), SteamOsBlock::BootSplash);
     }
 
@@ -2124,7 +2461,15 @@ mod tests {
     fn steamos_uninstall_skips_system_part() {
         let dir = scratch("steamos-uninstall");
         let steps = plan_with_system_part(&dir, "sddm");
-        let (r, calls) = run(&steps, true, false, PrivOutcome::Failed { code: 1, stderr: "x".into() });
+        let (r, calls) = run(
+            &steps,
+            true,
+            false,
+            PrivOutcome::Failed {
+                code: 1,
+                stderr: "x".into(),
+            },
+        );
         assert_eq!((r, calls), (Ok(()), 0));
         assert!(dir.join("user-part.txt").exists());
         let _ = std::fs::remove_dir_all(&dir);
@@ -2159,7 +2504,9 @@ mod tests {
     #[test]
     fn english_install_errors_have_no_russian() {
         crate::i18n::set_language(Some(crate::i18n::SOURCE_LANGUAGE));
-        let missing = install_from_file("/nonexistent/rexon-test.rxn").err().unwrap_or_default();
+        let missing = install_from_file("/nonexistent/rexon-test.rxn")
+            .err()
+            .unwrap_or_default();
         assert_eq!(missing, "File not found: /nonexistent/rexon-test.rxn");
         let dir = mkdtemp(&std::env::temp_dir(), "rexon_test_broken_rxn_").expect("каталог создан");
         let file = dir.join("broken.rxn");
@@ -2175,7 +2522,11 @@ mod tests {
         ];
         for t in texts {
             assert!(!t.is_empty());
-            assert!(!t.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')), "{t}");
+            assert!(
+                !t.chars()
+                    .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё')),
+                "{t}"
+            );
         }
     }
 
@@ -2188,8 +2539,7 @@ mod tests {
     /// not "it worked" but "the answer is no longer about the name extension".
     #[test]
     fn foreign_format_is_no_longer_refused_by_extension() {
-        let dir = mkdtemp(&std::env::temp_dir(), "rexon_test_foreign_")
-            .expect("каталог создан");
+        let dir = mkdtemp(&std::env::temp_dir(), "rexon_test_foreign_").expect("каталог создан");
         let file = Path::new(&dir).join("тема.themepack");
         // Not a real CAB: it will not get as far as conversion, but there must no longer be
         // a refusal by the name extension.
@@ -2224,9 +2574,15 @@ mod tests {
 
         let names: Vec<String> = SnapBuilder::names_of(&dir.join("bridge_commands"));
         let _ = std::fs::remove_dir_all(&dir);
-        assert!(!names.contains(&"event_old_1.json".to_string()), "старьё не подметено: {names:?}");
+        assert!(
+            !names.contains(&"event_old_1.json".to_string()),
+            "старьё не подметено: {names:?}"
+        );
         assert_eq!(names.len(), 1, "ровно одно событие: {names:?}");
-        assert!(names[0].starts_with("event_extension_installed_"), "{names:?}");
+        assert!(
+            names[0].starts_with("event_extension_installed_"),
+            "{names:?}"
+        );
     }
 
     /// The variable by which the child run learns its temporary directory.
@@ -2269,7 +2625,8 @@ mod tests {
         let mut zw = zip::ZipWriter::new(std::fs::File::create(&path).expect("архив"));
         let opts = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated);
-        let manifest = serde_json::json!({"id": id, "name": name, "type": "plugin", "version": "1.0"});
+        let manifest =
+            serde_json::json!({"id": id, "name": name, "type": "plugin", "version": "1.0"});
         for (entry, data) in [
             ("manifest.json", manifest.to_string()),
             ("install.sh", "exit 0\n".to_string()),
@@ -2352,12 +2709,24 @@ mod tests {
     #[test]
     fn step_priv_op_recognizes_only_exact_helper_argv() {
         use crate::privilege::op::{PrivOp, SystemThemeKind, SystemThemeOp, ThemeFamily};
-        let run = |argv: Vec<String>| ExtStep::Run { argv, timeout_secs: Some(60) };
+        let run = |argv: Vec<String>| ExtStep::Run {
+            argv,
+            timeout_secs: Some(60),
+        };
         // The layout (the login screen background) — Stage with the layout directory.
-        let stage = crate::system_plan::privileged_stage_cmd("gdm-bg", "rexon-login", "/tmp/st", true, Some("/tmp/st"), true)
-            .unwrap();
+        let stage = crate::system_plan::privileged_stage_cmd(
+            "gdm-bg",
+            "rexon-login",
+            "/tmp/st",
+            true,
+            Some("/tmp/st"),
+            true,
+        )
+        .unwrap();
         let (op, files) = step_priv_op(&run(stage.clone())).expect("раскладка");
-        assert!(matches!(&op, PrivOp::Stage { category, name, source } if category == "gdm-bg" && name == "rexon-login" && source.label == "/tmp/st"));
+        assert!(
+            matches!(&op, PrivOp::Stage { category, name, source } if category == "gdm-bg" && name == "rexon-login" && source.label == "/tmp/st")
+        );
         assert_eq!(files, vec!["/tmp/st".to_string()]);
         // System themes: installing, «Apply», «Remove».
         let helper = crate::installer::system_helper_path();
@@ -2380,7 +2749,13 @@ mod tests {
         let remove = crate::de_apply::system_remove_argv(helper, &lang, "plymouth", "neon", "arch");
         assert!(matches!(
             step_priv_op(&run(remove)),
-            Some((PrivOp::SystemTheme(SystemThemeOp::Remove { kind: SystemThemeKind::Plymouth, .. }), _))
+            Some((
+                PrivOp::SystemTheme(SystemThemeOp::Remove {
+                    kind: SystemThemeKind::Plymouth,
+                    ..
+                }),
+                _
+            ))
         ));
         // Not recognized: a raw script, an extra word, a foreign helper, a foreign
         // family, not pkexec, the wrapper script.
@@ -2399,7 +2774,10 @@ mod tests {
         ] {
             assert_eq!(step_priv_op(&run(argv.clone())), None, "{argv:?}");
         }
-        let script = ExtStep::PkexecScript { prefix: "rexon_sddm".into(), script: "true".into() };
+        let script = ExtStep::PkexecScript {
+            prefix: "rexon_sddm".into(),
+            script: "true".into(),
+        };
         assert_eq!(step_priv_op(&script), None);
     }
 
@@ -2436,21 +2814,31 @@ mod tests {
             }
             let text = std::fs::read_to_string(&f).unwrap_or_default();
             let flat: String = text.split_whitespace().collect();
-            for needle in ["Command::new(\"pkexec\")", "Command::new(\"/usr/bin/pkexec\")"] {
+            for needle in [
+                "Command::new(\"pkexec\")",
+                "Command::new(\"/usr/bin/pkexec\")",
+            ] {
                 if flat.contains(needle) {
                     bad.push(format!("{shown}: {needle}"));
                 }
             }
         }
-        assert!(bad.is_empty(), "pkexec запускается мимо сеанса прав: {bad:#?}");
+        assert!(
+            bad.is_empty(),
+            "pkexec запускается мимо сеанса прав: {bad:#?}"
+        );
     }
-
 
     // ── Cursors from Windows: converting again only for a fix ────────────
 
     /// Put a theme «from Windows» into a fake extensions directory the way
     /// installation puts it: an unpacked `.rxn` under a directory with the package id.
-    fn put_windows_theme(root: &Path, ext_dir: &Path, name: &str, files: &[(&str, Vec<u8>)]) -> PathBuf {
+    fn put_windows_theme(
+        root: &Path,
+        ext_dir: &Path,
+        name: &str,
+        files: &[(&str, Vec<u8>)],
+    ) -> PathBuf {
         let set = root.join(format!("set-{name}"));
         std::fs::create_dir_all(&set).unwrap();
         for (f, b) in files {
@@ -2462,14 +2850,18 @@ mod tests {
         let rxn = imp::cursor_import_to_rxn(&mut io, &s(&set), name, Some(&s(&out))).unwrap();
         let tmp = root.join(format!("unpacked-{name}"));
         ext_utils::safe_zip_extract(Path::new(&rxn), &tmp).unwrap();
-        let m: Value = serde_json::from_str(&std::fs::read_to_string(tmp.join("manifest.json")).unwrap()).unwrap();
+        let m: Value =
+            serde_json::from_str(&std::fs::read_to_string(tmp.join("manifest.json")).unwrap())
+                .unwrap();
         let dest = ext_dir.join(m["id"].as_str().unwrap());
         std::fs::rename(&tmp, &dest).unwrap();
         dest
     }
 
     fn converter_of(dir: &Path) -> u64 {
-        let m: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("manifest.json")).unwrap()).unwrap();
+        let m: Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("manifest.json")).unwrap())
+                .unwrap();
         m["windows_cursors"]["converter"].as_u64().unwrap()
     }
 
@@ -2479,9 +2871,28 @@ mod tests {
         let root = scratch("wincur-again");
         let ext_dir = root.join("extensions");
         std::fs::create_dir_all(&ext_dir).unwrap();
-        let busy = ani(&[cur32(32, 1, 1, 10), cur32(32, 2, 2, 20)], 10, None, None, 2);
-        let anim = put_windows_theme(&root, &ext_dir, "Anim", &[("busy.ani", busy.clone()), ("pointer.cur", cur32(32, 0, 0, 1))]);
-        let still = put_windows_theme(&root, &ext_dir, "Still", &[("pointer.cur", cur32(32, 0, 0, 1))]);
+        let busy = ani(
+            &[cur32(32, 1, 1, 10), cur32(32, 2, 2, 20)],
+            10,
+            None,
+            None,
+            2,
+        );
+        let anim = put_windows_theme(
+            &root,
+            &ext_dir,
+            "Anim",
+            &[
+                ("busy.ani", busy.clone()),
+                ("pointer.cur", cur32(32, 0, 0, 1)),
+            ],
+        );
+        let still = put_windows_theme(
+            &root,
+            &ext_dir,
+            "Still",
+            &[("pointer.cur", cur32(32, 0, 0, 1))],
+        );
         let changed = put_windows_theme(&root, &ext_dir, "Changed", &[("busy.ani", busy.clone())]);
         let bare = put_windows_theme(&root, &ext_dir, "Bare", &[("busy.ani", busy)]);
         // An old-style theme — without originals: a skip without noise.
@@ -2493,7 +2904,10 @@ mod tests {
         let anim_data = std::fs::read(anim.join("data/anim/cursors/wait")).unwrap();
 
         // A fake: version 3 fixes only animated ones (the real one is 2).
-        let changes = [(2, imp::CursorFixScope::All), (3, imp::CursorFixScope::Animated)];
+        let changes = [
+            (2, imp::CursorFixScope::All),
+            (3, imp::CursorFixScope::Animated),
+        ];
         let mut calls: Vec<String> = Vec::new();
         let mut reinstall = |id: &str, fresh: &Path| -> Result<(), String> {
             calls.push(id.to_string());
@@ -2506,11 +2920,17 @@ mod tests {
         };
         let report = refresh_windows_cursors_in(&ext_dir, 3, &changes, &mut reinstall);
         assert_eq!(report.errors, Vec::<String>::new());
-        assert_eq!(report.replaced, vec![("Changed".to_string(), "changed".to_string())]);
+        assert_eq!(
+            report.replaced,
+            vec![("Changed".to_string(), "changed".to_string())]
+        );
         assert_eq!(report.version_only, vec!["wincur-anim".to_string()]);
         assert_eq!(calls, vec!["wincur-changed".to_string()]);
         // Byte for byte the same — the files are untouched, only the version.
-        assert_eq!(std::fs::read(anim.join("data/anim/cursors/wait")).unwrap(), anim_data);
+        assert_eq!(
+            std::fs::read(anim.join("data/anim/cursors/wait")).unwrap(),
+            anim_data
+        );
         assert_eq!(converter_of(&anim), 3);
         // The replaced theme — new bytes and a new version.
         assert_ne!(std::fs::read(&wait).unwrap(), b"old output");
@@ -2520,7 +2940,9 @@ mod tests {
         assert_eq!(converter_of(&bare), 2);
 
         // The second pass: everything is already on the current version — no replacement, no noise.
-        let again = refresh_windows_cursors_in(&ext_dir, 3, &changes, &mut |_, _| panic!("второй раз не переводится"));
+        let again = refresh_windows_cursors_in(&ext_dir, 3, &changes, &mut |_, _| {
+            panic!("второй раз не переводится")
+        });
         assert_eq!(again, CursorRefresh::default());
         // With the real table (version 2) nothing is touched.
         let real = refresh_windows_cursors_in(
@@ -2574,14 +2996,20 @@ mod tests {
         }
         fn write(&self, path: &str, text: &str) -> bool {
             let p = Path::new(path);
-            p.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok()) && std::fs::write(p, text).is_ok()
+            p.parent()
+                .is_some_and(|d| std::fs::create_dir_all(d).is_ok())
+                && std::fs::write(p, text).is_ok()
         }
         fn list_dir(&self, path: &str) -> Vec<String> {
             if path == "/proc" {
                 return Vec::new();
             }
             std::fs::read_dir(path)
-                .map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+                .map(|rd| {
+                    rd.flatten()
+                        .map(|e| e.file_name().to_string_lossy().into_owned())
+                        .collect()
+                })
                 .unwrap_or_default()
         }
     }
@@ -2592,17 +3020,31 @@ mod tests {
     }
 
     fn conky_ctx(home: &Path) -> crate::de_apply::Ctx {
-        crate::de_apply::Ctx { home: s(home), xdg_config_home: None, wayland: false, de: String::new() }
+        crate::de_apply::Ctx {
+            home: s(home),
+            xdg_config_home: None,
+            wayland: false,
+            de: String::new(),
+        }
     }
 
     /// The package `my-theme` with subfolders `data/<name>` (each has `conky.conf`
     /// and `lua/rings.lua`).
     fn conky_package(exts: &Path, subs: &[&str]) -> PathBuf {
         let pkg = exts.join("my-theme");
-        put(&pkg.join("manifest.json"), r#"{"id": "my-theme", "name": "My Theme", "type": "theme-conky", "version": "1.0"}"#);
+        put(
+            &pkg.join("manifest.json"),
+            r#"{"id": "my-theme", "name": "My Theme", "type": "theme-conky", "version": "1.0"}"#,
+        );
         for sub in subs {
-            put(&pkg.join(format!("data/{sub}/conky.conf")), &format!("conky.text = [[{sub}]]\n"));
-            put(&pkg.join(format!("data/{sub}/lua/rings.lua")), "function conky_main() end\n");
+            put(
+                &pkg.join(format!("data/{sub}/conky.conf")),
+                &format!("conky.text = [[{sub}]]\n"),
+            );
+            put(
+                &pkg.join(format!("data/{sub}/lua/rings.lua")),
+                "function conky_main() end\n",
+            );
         }
         pkg
     }
@@ -2640,26 +3082,51 @@ mod tests {
         put(&root.join("Extra/notes.txt"), "человек\n");
         let ctx = conky_ctx(&home);
         let old_autostart = crate::de_apply::conky_autostart_path(&ctx, "MyTheme");
-        put(Path::new(&old_autostart), "[Desktop Entry]\nExec=conky -c x\n");
+        put(
+            Path::new(&old_autostart),
+            "[Desktop Entry]\nExec=conky -c x\n",
+        );
 
-        let io = NoProcIo { ran: Default::default() };
+        let io = NoProcIo {
+            ran: Default::default(),
+        };
         let removed = heal_conky_duplicates(&io, &ctx, &exts);
         assert_eq!(removed, vec![s(&root.join("MyTheme"))]);
         assert!(!root.join("MyTheme").exists());
         for keep in ["Human", "Other", "Edited", "Extra"] {
             assert!(root.join(keep).join("conky.conf").is_file(), "{keep} снят");
         }
-        assert_eq!(std::fs::read_to_string(root.join("Edited/conky.conf")).unwrap(), "conky.text = [[mine]]\n");
+        assert_eq!(
+            std::fs::read_to_string(root.join("Edited/conky.conf")).unwrap(),
+            "conky.text = [[mine]]\n"
+        );
         for sub in subs {
-            assert!(main.join(sub).join("conky.conf").is_file(), "основной каталог потерял {sub}");
+            assert!(
+                main.join(sub).join("conky.conf").is_file(),
+                "основной каталог потерял {sub}"
+            );
         }
-        assert!(!Path::new(&old_autostart).exists(), "автозапуск второй копии остался");
+        assert!(
+            !Path::new(&old_autostart).exists(),
+            "автозапуск второй копии остался"
+        );
         // A package of several widgets: the autostart is at the nested `my-theme/MyTheme`.
-        let new_autostart = std::fs::read_to_string(crate::de_apply::conky_autostart_path(&ctx, "my-theme/MyTheme")).unwrap();
-        assert!(new_autostart.contains("/my-theme/MyTheme/conky.conf"), "{new_autostart}");
+        let new_autostart = std::fs::read_to_string(crate::de_apply::conky_autostart_path(
+            &ctx,
+            "my-theme/MyTheme",
+        ))
+        .unwrap();
+        assert!(
+            new_autostart.contains("/my-theme/MyTheme/conky.conf"),
+            "{new_autostart}"
+        );
         // conky is not started; a version probe (`conky -v`, the XWayland launch
         // file) is not a launch.
-        assert!(io.ran.borrow().iter().all(|a| a.first().map(String::as_str) != Some("conky") || a[1..] == ["-v"]));
+        assert!(io
+            .ran
+            .borrow()
+            .iter()
+            .all(|a| a.first().map(String::as_str) != Some("conky") || a[1..] == ["-v"]));
 
         // A repeat does nothing.
         assert!(heal_conky_duplicates(&io, &ctx, &exts).is_empty());
@@ -2675,25 +3142,34 @@ mod tests {
         let home = scratch("conky-heal-2");
         let exts = home.join(".config/rexon/extensions");
         let pkg = conky_package(&exts, &["MyTheme"]);
-        put(&pkg.join("data/MyTheme/conky.conf"), "lua_load = '~/.conky/MyTheme/lua/rings.lua'\n");
+        put(
+            &pkg.join("data/MyTheme/conky.conf"),
+            "lua_load = '~/.conky/MyTheme/lua/rings.lua'\n",
+        );
         let root = home.join(".config/conky");
         let dup = root.join("MyTheme");
         copy_sub(&pkg, "MyTheme", &dup, "my-theme");
         let ctx = conky_ctx(&home);
-        let io = NoProcIo { ran: Default::default() };
+        let io = NoProcIo {
+            ran: Default::default(),
+        };
 
         // There is no main directory — the copy is the only one, it stays.
         assert!(heal_conky_duplicates(&io, &ctx, &exts).is_empty());
         assert!(dup.is_dir());
 
         let mut undo = crate::install_plan::Undo::off();
-        crate::install_plan::copy_tree(&pkg.join("data"), &root.join("my-theme"), &mut undo).unwrap();
+        crate::install_plan::copy_tree(&pkg.join("data"), &root.join("my-theme"), &mut undo)
+            .unwrap();
         let changed = crate::de_apply::conky_repair_paths(&ctx.home, &s(&dup));
         assert_eq!(changed.len(), 1, "починка ничего не поправила");
 
         // A widget set: the subfolders are its widgets.
         let manifest = pkg.join("manifest.json");
-        put(&manifest, r#"{"id": "my-theme", "type": "theme-conky", "conky_set": {"widgets": []}}"#);
+        put(
+            &manifest,
+            r#"{"id": "my-theme", "type": "theme-conky", "conky_set": {"widgets": []}}"#,
+        );
         assert!(heal_conky_duplicates(&io, &ctx, &exts).is_empty());
         assert!(dup.is_dir());
 
@@ -2719,34 +3195,68 @@ mod tests {
         let mut undo = crate::install_plan::Undo::off();
         crate::install_plan::copy_tree(&pkg.join("data"), &main, &mut undo).unwrap();
         let ctx = conky_ctx(&home);
-        let io = NoProcIo { ran: Default::default() };
+        let io = NoProcIo {
+            ran: Default::default(),
+        };
 
-        assert_eq!(da::conky_nested_widgets(&io, &ctx, "my-theme"), vec!["my-theme/A", "my-theme/B"]);
+        assert_eq!(
+            da::conky_nested_widgets(&io, &ctx, "my-theme"),
+            vec!["my-theme/A", "my-theme/B"]
+        );
         let top = crate::models::ThemeItem {
             id: "local:conky:my-theme".into(),
             name: "my-theme".into(),
             install_path: s(&main),
             ..Default::default()
         };
-        let tiles = crate::conky_scan::split_package_items(&io, &ctx, vec![top], &["my-theme/B".to_string()]);
+        let tiles = crate::conky_scan::split_package_items(
+            &io,
+            &ctx,
+            vec![top],
+            &["my-theme/B".to_string()],
+        );
         let ids: Vec<&str> = tiles.iter().map(|t| t.id.as_str()).collect();
-        assert_eq!(ids, vec!["local:conky:my-theme/A", "local:conky:my-theme/B"]);
+        assert_eq!(
+            ids,
+            vec!["local:conky:my-theme/A", "local:conky:my-theme/B"]
+        );
         assert_eq!(tiles[0].name, "A");
         assert_eq!(tiles[0].install_path, s(&main.join("A")));
-        assert_eq!((tiles[0].local_kind.as_deref(), tiles[1].local_kind.as_deref()), (None, Some("active")));
+        assert_eq!(
+            (
+                tiles[0].local_kind.as_deref(),
+                tiles[1].local_kind.as_deref()
+            ),
+            (None, Some("active"))
+        );
 
         let conf_a = s(&main.join("A/conky.conf"));
-        assert_eq!(da::conky_conf(&io, &ctx, "my-theme/A").as_deref(), Some(conf_a.as_str()));
-        assert_eq!(da::conky_widget_of_conf(&io, &ctx, &conf_a).as_deref(), Some("my-theme/A"));
-        assert_eq!(da::conky_widget_of_conf(&io, &ctx, &s(&main.join("B/lua/rings.lua"))).as_deref(), Some("my-theme/B"));
-        assert_ne!(da::conky_autostart_path(&ctx, "my-theme/A"), da::conky_autostart_path(&ctx, "my-theme/B"));
+        assert_eq!(
+            da::conky_conf(&io, &ctx, "my-theme/A").as_deref(),
+            Some(conf_a.as_str())
+        );
+        assert_eq!(
+            da::conky_widget_of_conf(&io, &ctx, &conf_a).as_deref(),
+            Some("my-theme/A")
+        );
+        assert_eq!(
+            da::conky_widget_of_conf(&io, &ctx, &s(&main.join("B/lua/rings.lua"))).as_deref(),
+            Some("my-theme/B")
+        );
+        assert_ne!(
+            da::conky_autostart_path(&ctx, "my-theme/A"),
+            da::conky_autostart_path(&ctx, "my-theme/B")
+        );
 
         // The old second copy `<root>/A` with an autostart — goes away, the autostart
         // moves to `my-theme/A`.
         copy_sub(&pkg, "A", &root.join("A"), "my-theme");
         let old = da::conky_autostart_path(&ctx, "A");
         put(Path::new(&old), "[Desktop Entry]\nExec=conky -c x\n");
-        assert_eq!(heal_conky_duplicates(&io, &ctx, &exts), vec![s(&root.join("A"))]);
+        assert_eq!(
+            heal_conky_duplicates(&io, &ctx, &exts),
+            vec![s(&root.join("A"))]
+        );
         assert!(!Path::new(&old).exists());
         assert!(da::conky_autostart(&io, &ctx, "my-theme/A"));
         assert!(!da::conky_autostart(&io, &ctx, "my-theme/B"));
@@ -2758,26 +3268,51 @@ mod tests {
         let roots = crate::theme_removal::RemovalRoots::new(&s(&home), "/usr");
         let a_dir = s(&main.join("A"));
         assert_eq!(
-            roots.verdict(&a_dir, false, &Map::new(), &std::collections::HashSet::new()),
-            crate::theme_removal::Verdict::Local { path: a_dir.clone() }
+            roots.verdict(
+                &a_dir,
+                false,
+                &Map::new(),
+                &std::collections::HashSet::new()
+            ),
+            crate::theme_removal::Verdict::Local {
+                path: a_dir.clone()
+            }
         );
-        assert_eq!(crate::conky_scan::own_widget_name(&ctx, &a_dir).as_deref(), Some("my-theme/A"));
+        assert_eq!(
+            crate::conky_scan::own_widget_name(&ctx, &a_dir).as_deref(),
+            Some("my-theme/A")
+        );
         std::fs::remove_dir_all(&a_dir).unwrap();
-        assert_eq!(da::conky_forget_widget(&io, &ctx, &a_dir).as_deref(), Some("my-theme/A"));
+        assert_eq!(
+            da::conky_forget_widget(&io, &ctx, &a_dir).as_deref(),
+            Some("my-theme/A")
+        );
         assert!(!da::conky_autostart(&io, &ctx, "my-theme/A"));
         assert!(da::conky_autostart(&io, &ctx, "my-theme/B"));
         let left = crate::conky_scan::split_package_items(
             &io,
             &ctx,
-            vec![crate::models::ThemeItem { id: "local:conky:my-theme".into(), ..Default::default() }],
+            vec![crate::models::ThemeItem {
+                id: "local:conky:my-theme".into(),
+                ..Default::default()
+            }],
             &[],
         );
-        assert_eq!(left.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), vec!["local:conky:my-theme/B"]);
+        assert_eq!(
+            left.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(),
+            vec!["local:conky:my-theme/B"]
+        );
 
         // Removing the package removes the nested widget's autostart too.
-        assert_eq!(da::conky_forget_widget(&io, &ctx, &s(&main)).as_deref(), Some("my-theme"));
+        assert_eq!(
+            da::conky_forget_widget(&io, &ctx, &s(&main)).as_deref(),
+            Some("my-theme")
+        );
         assert!(!da::conky_autostart(&io, &ctx, "my-theme/B"));
-        assert!(!root.join("A").exists() && !root.join("B").exists(), "копии в корне Conky");
+        assert!(
+            !root.join("A").exists() && !root.join("B").exists(),
+            "копии в корне Conky"
+        );
         let _ = std::fs::remove_dir_all(&home);
     }
 
@@ -2788,7 +3323,9 @@ mod tests {
         let home = scratch("conky-one");
         let exts = home.join(".config/rexon/extensions");
         let ctx = conky_ctx(&home);
-        let io = NoProcIo { ran: Default::default() };
+        let io = NoProcIo {
+            ran: Default::default(),
+        };
         let pkg = conky_package(&exts, &["A", "B"]);
         put(&pkg.join("data/conky.conf"), "conky.text = [[top]]\n");
         assert!(crate::de_apply::conky_nested_widgets(&io, &ctx, "my-theme").is_empty());

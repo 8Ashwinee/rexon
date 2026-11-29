@@ -503,12 +503,16 @@ fn gpu_list_ignores_frames_that_are_not_its_answer() {
     let refused = frame(pb::Status::Internal as i32, "нет".into(), None);
     assert_eq!(q::gpu_list_from_frame(&refused), None);
     // OK, but a foreign payload.
-    let other = ok_frame(pb::response::Payload::TagList(pb::TagListResponse::default()));
+    let other = ok_frame(pb::response::Payload::TagList(
+        pb::TagListResponse::default(),
+    ));
     assert_eq!(q::gpu_list_from_frame(&other), None);
     // Garbage instead of a frame.
     assert_eq!(q::gpu_list_from_frame(&[0xff, 0xff, 0xff]), None);
     // An empty list is the answer «no cards», not «no answer».
-    let empty = ok_frame(pb::response::Payload::GpuList(pb::GpuListResponse::default()));
+    let empty = ok_frame(pb::response::Payload::GpuList(
+        pb::GpuListResponse::default(),
+    ));
     assert_eq!(q::gpu_list_from_frame(&empty), Some(Vec::new()));
 }
 
@@ -569,16 +573,23 @@ fn wallpaper_lookup_answer_keeps_daemon_order_and_ignores_foreign_frames() {
         name: format!("имя {id}"),
         ..Default::default()
     };
-    let answer = ok_frame(pb::response::Payload::WallpaperLookup(pb::WallpaperLookupResponse {
-        wallpapers: vec![entry("b"), entry("a")],
-    }));
+    let answer = ok_frame(pb::response::Payload::WallpaperLookup(
+        pb::WallpaperLookupResponse {
+            wallpapers: vec![entry("b"), entry("a")],
+        },
+    ));
     let found = q::wallpaper_lookup_from_frame(&answer).expect("ответ wallpaper_lookup");
-    assert_eq!(found.iter().map(|w| w.id.as_str()).collect::<Vec<_>>(), ["b", "a"]);
+    assert_eq!(
+        found.iter().map(|w| w.id.as_str()).collect::<Vec<_>>(),
+        ["b", "a"]
+    );
 
     // A connection-drop frame (status not OK) and a foreign payload are not a response.
     let refused = frame(pb::Status::Internal as i32, "нет".into(), None);
     assert_eq!(q::wallpaper_lookup_from_frame(&refused), None);
-    let other = ok_frame(pb::response::Payload::TagList(pb::TagListResponse::default()));
+    let other = ok_frame(pb::response::Payload::TagList(
+        pb::TagListResponse::default(),
+    ));
     assert_eq!(q::wallpaper_lookup_from_frame(&other), None);
 }
 

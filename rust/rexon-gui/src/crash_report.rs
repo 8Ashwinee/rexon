@@ -147,7 +147,9 @@ fn report_panic(info: &PanicHookInfo) {
         // The reports directory is unavailable (no space, foreign permissions) —
         // the window still needs a report, and it goes through a temporary file.
         let p = qt_app::crash_transport_path(&runtime_dir(), std::process::id());
-        qt_app::atomic_write(&p, &format!("{header}{body}")).ok().map(|_| p)
+        qt_app::atomic_write(&p, &format!("{header}{body}"))
+            .ok()
+            .map(|_| p)
     });
     // One line to the shared log (`applog`): the panic, where, and where the
     // report went. The standard panic printing has already gone to the error
@@ -155,7 +157,10 @@ fn report_panic(info: &PanicHookInfo) {
     rexon_core::log_error!(
         "crash",
         "паника в потоке «{thread_name}»{}: {message}; отчёт: {}",
-        location.as_deref().map(|l| format!(" ({l})")).unwrap_or_default(),
+        location
+            .as_deref()
+            .map(|l| format!(" ({l})"))
+            .unwrap_or_default(),
         path.as_deref().unwrap_or("не записан")
     );
 
@@ -353,8 +358,11 @@ fn load_dialog(req: &cli::CrashDialogRequest) -> qt_app::CrashDialog {
     let report = std::fs::read(&req.report_path)
         .map(|b| String::from_utf8_lossy(&b).into_owned())
         .unwrap_or_else(|e| {
-            // TRANSLATORS: %1 is the report file path, %2 the system's error text.
-            rexon_core::i18n::trf("(the report file can't be read: %1: %2)", &[&req.report_path, &e])
+            rexon_core::i18n::trf(
+                // TRANSLATORS: %1 is the report file path, %2 the system's error text.
+                "(the report file can't be read: %1: %2)",
+                &[&req.report_path, &e],
+            )
         });
     qt_app::crash_dialog_for_report(&report, &req.report_path, &crash_dir(), req.fatal)
 }
@@ -363,21 +371,36 @@ fn load_dialog(req: &cli::CrashDialogRequest) -> qt_app::CrashDialog {
 /// fallbacks.
 fn supervise(req: &cli::CrashDialogRequest, args: &[String]) -> i32 {
     if !can_show() {
-        rexon_core::log_warn!("crash", "окно о крахе показать негде (нет дисплея); отчёт: {}", req.report_path);
+        rexon_core::log_warn!(
+            "crash",
+            "окно о крахе показать негде (нет дисплея); отчёт: {}",
+            req.report_path
+        );
         return 1;
     }
     match run_window_stage(args) {
         Ok(()) => return 0,
-        Err(why) => rexon_core::log_warn!("crash", "окно о крахе не поднялось ({why}) — пробую системное"),
+        Err(why) => rexon_core::log_warn!(
+            "crash",
+            "окно о крахе не поднялось ({why}) — пробую системное"
+        ),
     }
     let dialog = load_dialog(req);
     for argv in qt_app::crash_fallback_argvs(&dialog) {
-        match Command::new(&argv[0]).args(&argv[1..]).stdin(Stdio::null()).status() {
+        match Command::new(&argv[0])
+            .args(&argv[1..])
+            .stdin(Stdio::null())
+            .status()
+        {
             Ok(s) if s.success() => return 0,
             Ok(_) | Err(_) => continue,
         }
     }
-    rexon_core::log_error!("crash", "окно о крахе показать нечем; отчёт: {}", req.report_path);
+    rexon_core::log_error!(
+        "crash",
+        "окно о крахе показать нечем; отчёт: {}",
+        req.report_path
+    );
     1
 }
 
@@ -490,7 +513,10 @@ fn run_window(req: &cli::CrashDialogRequest) -> i32 {
         .and_then(|(_, argv)| argv.last())
         .map(String::as_str)
         .unwrap_or("");
-    put("reportLabel", report.as_ref().map(|(l, _)| l.as_str()).unwrap_or(""));
+    put(
+        "reportLabel",
+        report.as_ref().map(|(l, _)| l.as_str()).unwrap_or(""),
+    );
     put("reportUrl", report_url);
     put("copyLabel", &qt_app::crash_button_copy());
     put("openLabel", &qt_app::crash_button_open());
@@ -511,11 +537,13 @@ fn run_window(req: &cli::CrashDialogRequest) -> i32 {
 
     let loaded = std::sync::Arc::new(AtomicBool::new(false));
     let seen = loaded.clone();
-    let _guard = engine.as_mut().on_object_created(move |_engine, object, _url| {
-        if !object.is_null() {
-            seen.store(true, Ordering::SeqCst);
-        }
-    });
+    let _guard = engine
+        .as_mut()
+        .on_object_created(move |_engine, object, _url| {
+            if !object.is_null() {
+                seen.store(true, Ordering::SeqCst);
+            }
+        });
     engine
         .as_mut()
         .load_data(&QByteArray::from(DIALOG_QML), &QUrl::from(DIALOG_QML_URL));

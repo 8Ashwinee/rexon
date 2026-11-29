@@ -275,7 +275,9 @@ impl qobject::WindowMenuModel {
     }
 
     fn log_info(&self) -> QMap<QMapPair_QString_QVariant> {
-        let path = rexon_core::applog::log_path().to_string_lossy().into_owned();
+        let path = rexon_core::applog::log_path()
+            .to_string_lossy()
+            .into_owned();
         map(&[
             ("path", qstr(&path)),
             ("url", qstr(&format!("file://{path}"))),
@@ -380,18 +382,22 @@ impl qobject::WindowMenuModel {
         // as long as it likes, and the package transaction takes up to a minute.
         // Python hung the window for that time; here it stays alive.
         std::thread::spawn(move || {
-            let (ok, message) =
-                rexon_core::system_exec::live().remove_plasma_forks(Some(&forks));
+            let (ok, message) = rexon_core::system_exec::live().remove_plasma_forks(Some(&forks));
             flag.store(false, Ordering::SeqCst);
             let (title, text) = wm::forks_finished(ok, &message);
             let queued = handle.queue(move |mut object| {
-                object
-                    .as_mut()
-                    .forks_remove_finished(ok, QString::from(&title), QString::from(&text));
+                object.as_mut().forks_remove_finished(
+                    ok,
+                    QString::from(&title),
+                    QString::from(&text),
+                );
             });
             if let Err(e) = queued {
                 if !matches!(e, ThreadingQueueError::ObjectDestroyed) {
-                    rexon_core::log_warn!("window-menu", "итог снятия замен Plasma не доставлен: {e:?}");
+                    rexon_core::log_warn!(
+                        "window-menu",
+                        "итог снятия замен Plasma не доставлен: {e:?}"
+                    );
                 }
             }
         });
@@ -433,7 +439,14 @@ impl qobject::WindowMenuModel {
         map(&[
             ("title", qstr(&wm::uninstall_title())),
             ("text", qstr(&wm::uninstall_text())),
-            ("informative", qstr(&wm::uninstall_informative(&listing.program, &listing.user_data, &listing.kept_fixes))),
+            (
+                "informative",
+                qstr(&wm::uninstall_informative(
+                    &listing.program,
+                    &listing.user_data,
+                    &listing.kept_fixes,
+                )),
+            ),
             ("files", QVariant::from(&list)),
             ("keepLabel", qstr(&wm::uninstall_keep_label())),
             ("deleteLabel", qstr(&wm::uninstall_delete_label())),
@@ -460,7 +473,10 @@ impl qobject::WindowMenuModel {
             let (ok, message) = (result.ok(), result.message);
             flag.store(false, Ordering::SeqCst);
             let (title, text) = if ok {
-                (wm::uninstall_done_title(), wm::uninstall_done_text(&message))
+                (
+                    wm::uninstall_done_title(),
+                    wm::uninstall_done_text(&message),
+                )
             } else {
                 (wm::uninstall_failed_title(), message)
             };
@@ -613,9 +629,18 @@ mod tests {
                 .filter(|l| l.contains(own))
                 .filter(|l| !l.trim_start().starts_with("//"))
                 .collect();
-            assert!(hits.is_empty(), "окно снова исполняет удаление само («{own}»): {hits:?}");
+            assert!(
+                hits.is_empty(),
+                "окно снова исполняет удаление само («{own}»): {hits:?}"
+            );
         }
-        assert!(src.contains("iexec::uninstall(&io"), "окно не зовёт исполнитель ядра");
-        assert!(src.contains("iexec::uninstall_files(&io"), "перечень удаляемого берётся не у ядра");
+        assert!(
+            src.contains("iexec::uninstall(&io"),
+            "окно не зовёт исполнитель ядра"
+        );
+        assert!(
+            src.contains("iexec::uninstall_files(&io"),
+            "перечень удаляемого берётся не у ядра"
+        );
     }
 }

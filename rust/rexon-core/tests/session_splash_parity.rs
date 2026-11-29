@@ -55,7 +55,10 @@ const SOCK: &str = "/HOME/run/rexon-splash-mpv.sock";
 // ============================================================================
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn constants_and_paths() {
     let _lang = i18n_pin::ru();
     let g = fx();
@@ -64,7 +67,10 @@ fn constants_and_paths() {
     assert_eq!(ss::KSPLASH_THEME_ID, s(&g["ksplash_theme_id"]));
     assert_eq!(ss::lnf_theme_dir(HOME), s(&g["lnf_theme_dir"]));
     assert_eq!(ss::SYSTEMD_UNIT_NAME, s(&g["systemd_unit_name"]));
-    assert_eq!(ss::systemd_unit_path(None, HOME), s(&g["systemd_unit_path"]));
+    assert_eq!(
+        ss::systemd_unit_path(None, HOME),
+        s(&g["systemd_unit_path"])
+    );
     assert_eq!(ss::KWIN_APP_ID, s(&g["kwin_app_id"]));
     assert_eq!(ss::runtime_dir(Some(RUN)), s(&g["runtime_dir"]));
     assert_eq!(ss::runtime_dir(None), "/tmp");
@@ -80,7 +86,10 @@ fn constants_and_paths() {
     );
     for (key, name) in ss::BUILTIN_NAMES {
         // The name is a msgid; the Python golden value is Russian, we compare the translation from ru.po.
-        assert_eq!(g["builtin_names"][*key], Value::from(rexon_core::i18n::tr(name)));
+        assert_eq!(
+            g["builtin_names"][*key],
+            Value::from(rexon_core::i18n::tr(name))
+        );
     }
     assert_eq!(
         ss::BUILTIN_NAMES.len(),
@@ -88,12 +97,18 @@ fn constants_and_paths() {
     );
     // derived runtime paths
     assert_eq!(ss::ipc_sock_path(RUN), SOCK);
-    assert_eq!(ss::play_lock_path(RUN), "/HOME/run/rexon-session-splash.lock");
+    assert_eq!(
+        ss::play_lock_path(RUN),
+        "/HOME/run/rexon-session-splash.lock"
+    );
     assert_eq!(ss::runtime_poster_path(RUN), s(&g["poster_runtime"]));
     assert_eq!(ss::theme_poster_path(HOME), s(&g["poster_theme_hit"]));
     assert_eq!(ss::ksplashrc_path(None, HOME), "/HOME/.config/ksplashrc");
     assert_eq!(ss::ksplashrc_path(Some("/xdg"), HOME), "/xdg/ksplashrc");
-    assert_eq!(ss::kwinrulesrc_path(None, HOME), "/HOME/.config/kwinrulesrc");
+    assert_eq!(
+        ss::kwinrulesrc_path(None, HOME),
+        "/HOME/.config/kwinrulesrc"
+    );
     assert_eq!(
         ss::systemd_wants_link(None, HOME),
         format!(
@@ -134,7 +149,10 @@ fn fix_paths_honor_xdg_config_home() {
             ss::SYSTEMD_UNIT_NAME
         )
     );
-    assert_eq!(ss::kwinrulesrc_path(Some(XDG), HOME), "/xdg/cfg/kwinrulesrc");
+    assert_eq!(
+        ss::kwinrulesrc_path(Some(XDG), HOME),
+        "/xdg/cfg/kwinrulesrc"
+    );
     assert_eq!(ss::ksplashrc_path(Some(XDG), HOME), "/xdg/cfg/ksplashrc");
     // An empty variable = unset (Python truthiness), a trailing slash
     // does not give a double separator — the root is shared with we_client::config_home.
@@ -146,7 +164,10 @@ fn fix_paths_honor_xdg_config_home() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn launcher_and_unit_texts() {
     let _lang = i18n_pin::ru();
     let g = fx();
@@ -207,7 +228,10 @@ fn vdf_names() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn scan_startup_movies() {
     let _lang = i18n_pin::ru();
     let g = fx();
@@ -286,7 +310,10 @@ fn hybrid_flags() {
 // ============================================================================
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn lnf_theme_texts() {
     let _lang = i18n_pin::ru();
     let g = fx();
@@ -294,7 +321,10 @@ fn lnf_theme_texts() {
     assert_eq!(ss::SPLASH_QML, s(&g["lnf_splash_qml"]));
     // Retaken 30.09.2026: the theme description in English + `Description[<code>]`
     // from the catalog (previously only Russian, without a language key).
-    assert_eq!(i18n_pin::ru_only(&ss::lnf_metadata_json()), s(&g["lnf_metadata_json"]));
+    assert_eq!(
+        i18n_pin::ru_only(&ss::lnf_metadata_json()),
+        s(&g["lnf_metadata_json"])
+    );
     assert_eq!(
         [true.into(), Value::from(ss::msg_lnf_updated())],
         g["write_lnf_msg"].as_array().unwrap()[..]
@@ -305,7 +335,11 @@ fn lnf_theme_texts() {
 fn ffmpeg_poster() {
     let g = fx();
     assert_eq!(
-        ss::poster_ffmpeg_argv("/usr/bin/ffmpeg", "/usr/local/share/movie.webm", "/HOME/poster.png"),
+        ss::poster_ffmpeg_argv(
+            "/usr/bin/ffmpeg",
+            "/usr/local/share/movie.webm",
+            "/HOME/poster.png"
+        ),
         str_vec(&g["ffmpeg_poster_argv"])
     );
 }
@@ -317,7 +351,10 @@ fn ksplashrc_read() {
     for (key, expected) in g["ksplashrc_get"].as_object().unwrap() {
         assert_eq!(ss::ksplashrc_get(text, key), s(expected), "ksplashrc {key}");
     }
-    assert_eq!(ss::ksplashrc_get("", "Theme"), s(&g["ksplashrc_get_nofile"]));
+    assert_eq!(
+        ss::ksplashrc_get("", "Theme"),
+        s(&g["ksplashrc_get_nofile"])
+    );
 }
 
 #[test]
@@ -332,7 +369,10 @@ fn kwriteconfig_and_systemctl_argv() {
         str_vec(&g["kwriteconfig_delete_argv"])
     );
     assert_eq!(
-        ss::systemctl_user_argv("/usr/bin/systemctl", &["is-active", "plasma-workspace.target"]),
+        ss::systemctl_user_argv(
+            "/usr/bin/systemctl",
+            &["is-active", "plasma-workspace.target"]
+        ),
         str_vec(&g["systemctl_is_active_argv"])
     );
 }
@@ -354,7 +394,13 @@ fn hybrid_supported_cases() {
     }
     assert_eq!(
         ss::HYBRID_REQUIRED_BINARIES,
-        ["ffmpeg", "kwriteconfig6", "kreadconfig6", "ksplashqml", "systemctl"]
+        [
+            "ffmpeg",
+            "kwriteconfig6",
+            "kreadconfig6",
+            "ksplashqml",
+            "systemctl"
+        ]
     );
 }
 
@@ -372,7 +418,10 @@ fn backup_rollback_decisions() {
 // ============================================================================
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn kwin_rule_texts() {
     // The golden data was taken with the Russian rule name.
     let _lang = i18n_pin::ru();
@@ -383,7 +432,10 @@ fn kwin_rule_texts() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn kwin_rule_create_empty() {
     // The golden data was taken with the Russian rule name.
     let _lang = i18n_pin::ru();
@@ -395,7 +447,10 @@ fn kwin_rule_create_empty() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn kwin_rule_append_to_existing() {
     // The golden data was taken with the Russian rule name.
     let _lang = i18n_pin::ru();
@@ -407,7 +462,10 @@ fn kwin_rule_append_to_existing() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn kwin_rule_uptodate_untouched() {
     // The golden data was taken with the Russian rule name.
     let _lang = i18n_pin::ru();
@@ -421,7 +479,10 @@ fn kwin_rule_uptodate_untouched() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn kwin_rule_migrate_old() {
     // The golden data was taken with the Russian rule name.
     let _lang = i18n_pin::ru();
@@ -433,7 +494,10 @@ fn kwin_rule_migrate_old() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn kwin_rule_number_gaps() {
     // The golden data was taken with the Russian rule name.
     let _lang = i18n_pin::ru();
@@ -445,7 +509,10 @@ fn kwin_rule_number_gaps() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn kwin_rule_broken_general_fixed() {
     // The golden data was taken with the Russian rule name.
     let _lang = i18n_pin::ru();
@@ -475,7 +542,11 @@ fn kwin_rule_broken_general_fixed() {
 fn our_rule(n: &str, title: &str, with_fsp: bool) -> String {
     let body = ss::kwin_rule_body();
     let tail = body.split_once('\n').unwrap().1; // everything after the Description= line
-    let tail = if with_fsp { tail.to_string() } else { tail.replacen(ss::KWIN_RULE_FSP, "", 1) };
+    let tail = if with_fsp {
+        tail.to_string()
+    } else {
+        tail.replacen(ss::KWIN_RULE_FSP, "", 1)
+    };
     format!("[{n}]\nDescription={title}\n{tail}")
 }
 
@@ -486,15 +557,26 @@ fn general(rules: &str, count: usize) -> String {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn kwin_rule_title_follows_language() {
     {
         let _lang = i18n_pin::en();
-        assert_eq!(ss::kwin_rule_desc_line(), "Description=Rexon: startup movie on top of everything\n");
-        assert!(ss::kwin_rule_body().starts_with("Description=Rexon: startup movie on top of everything\nfsplevel=0\n"));
+        assert_eq!(
+            ss::kwin_rule_desc_line(),
+            "Description=Rexon: startup movie on top of everything\n"
+        );
+        assert!(ss::kwin_rule_body()
+            .starts_with("Description=Rexon: startup movie on top of everything\nfsplevel=0\n"));
     }
     let _lang = i18n_pin::ru();
-    assert_eq!(ss::kwin_rule_desc_line(), ss::KWIN_RULE_DESC, "по-русски — как писал оригинал");
+    assert_eq!(
+        ss::kwin_rule_desc_line(),
+        ss::KWIN_RULE_DESC,
+        "по-русски — как писал оригинал"
+    );
 }
 
 /// An old Russian rule of a person who switched to English:
@@ -506,7 +588,10 @@ fn kwin_rule_old_russian_found_and_renamed() {
     let ru = "Rexon: заставка входа поверх всего";
     let before = format!("{FOREIGN}{}{}", our_rule("2", ru, true), general("1,2", 2));
     let after = ss::ensure_kwin_rule_text(Some(&before)).expect("название переписывается");
-    assert_eq!(after, format!("{FOREIGN}{}{}", our_rule("2", en, true), general("1,2", 2)));
+    assert_eq!(
+        after,
+        format!("{FOREIGN}{}{}", our_rule("2", en, true), general("1,2", 2))
+    );
     // A repeat run changes nothing — the file is not rewritten every time.
     assert_eq!(ss::ensure_kwin_rule_text(Some(&after)), None);
 
@@ -520,13 +605,23 @@ fn kwin_rule_old_russian_found_and_renamed() {
 
 /// A rule with an English name for a person with the Russian language.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn kwin_rule_english_found_under_russian() {
     let _lang = i18n_pin::ru();
     let en = "Rexon: startup movie on top of everything";
     let before = format!("{}{}", our_rule("7", en, true), general("7", 1));
     let after = ss::ensure_kwin_rule_text(Some(&before)).unwrap();
-    assert_eq!(after, format!("{}{}", our_rule("7", "Rexon: заставка входа поверх всего", true), general("7", 1)));
+    assert_eq!(
+        after,
+        format!(
+            "{}{}",
+            our_rule("7", "Rexon: заставка входа поверх всего", true),
+            general("7", 1)
+        )
+    );
     assert_eq!(ss::ensure_kwin_rule_text(Some(&after)), None);
 }
 
@@ -534,30 +629,53 @@ fn kwin_rule_english_found_under_russian() {
 /// is found by the translation even without `wmclass` (edited by hand), no second
 /// block appears.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/de.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/de.po with the real msgfmt"
+)]
 fn kwin_rule_german_found_by_title() {
     let dir = std::env::temp_dir().join(format!("rexon-kwin-de-{}", std::process::id()));
     let mo = rexon_core::i18n::catalog_file(&dir, "de", "mo");
     std::fs::create_dir_all(mo.parent().unwrap()).unwrap();
     let po = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../po/de.po");
-    let ok = std::process::Command::new("msgfmt").arg("-o").arg(&mo).arg(&po).status().unwrap();
+    let ok = std::process::Command::new("msgfmt")
+        .arg("-o")
+        .arg(&mo)
+        .arg(&po)
+        .status()
+        .unwrap();
     assert!(ok.success(), "msgfmt отверг po/de.po");
-    let de = rexon_core::i18n::translations_in(ss::KWIN_RULE_TITLE, &["de".to_string()], &[dir.clone()]);
+    let de =
+        rexon_core::i18n::translations_in(ss::KWIN_RULE_TITLE, &["de".to_string()], &[dir.clone()]);
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(de.len(), 1, "в po/de.po нет перевода названия правила");
     let de = de[0].clone();
-    assert!(!de.contains("Rexon: startup"), "немецкое название не переведено: {de}");
+    assert!(
+        !de.contains("Rexon: startup"),
+        "немецкое название не переведено: {de}"
+    );
 
     let mut known = vec![ss::KWIN_RULE_TITLE.to_string()];
     known.push(de.clone());
     let en = ss::KWIN_RULE_TITLE;
     // wmclass removed by hand — we recognize it by the name.
-    let rule = our_rule("3", &de, true).replace("wmclass=rexon-session-splash\nwmclassmatch=1\n", "");
+    let rule =
+        our_rule("3", &de, true).replace("wmclass=rexon-session-splash\nwmclassmatch=1\n", "");
     let before = format!("{FOREIGN}{rule}{}", general("1,3", 2));
     let after = ss::ensure_kwin_rule_text_with(Some(&before), en, &known).unwrap();
-    assert_eq!(after, before.replace(&format!("Description={de}\n"), &format!("Description={en}\n")));
+    assert_eq!(
+        after,
+        before.replace(
+            &format!("Description={de}\n"),
+            &format!("Description={en}\n")
+        )
+    );
     assert_eq!(after.matches("[General]").count(), 1);
-    assert_eq!(after.matches("\n[").count(), before.matches("\n[").count(), "второго правила нет");
+    assert_eq!(
+        after.matches("\n[").count(),
+        before.matches("\n[").count(),
+        "второго правила нет"
+    );
 }
 
 /// Other rules are not touched: neither a similar `wmclass` nor a custom name
@@ -570,7 +688,10 @@ fn kwin_rule_foreign_untouched() {
     let lookalike = "[2]\nDescription=Чужое\nwmclass=rexon-session-splash-x\nwmclassmatch=1\n";
     let before = format!("{FOREIGN}{lookalike}{}", general("1,2", 2));
     let after = ss::ensure_kwin_rule_text(Some(&before)).expect("наше правило добавляется");
-    assert!(after.starts_with(&format!("{FOREIGN}{lookalike}")), "чужие секции изменены:\n{after}");
+    assert!(
+        after.starts_with(&format!("{FOREIGN}{lookalike}")),
+        "чужие секции изменены:\n{after}"
+    );
     assert!(after.contains(&format!("Description={en}\n")));
 
     // Our rule renamed by the person: the name is theirs, we do not touch it.
@@ -719,11 +840,23 @@ fn overlay_binary_candidates() {
 fn overlay_helper_argv() {
     let g = fx();
     assert_eq!(
-        ss::splash_overlay_argv("/usr/local/bin/rexon-splash-overlay", VIDEO, SOCK, false, true),
+        ss::splash_overlay_argv(
+            "/usr/local/bin/rexon-splash-overlay",
+            VIDEO,
+            SOCK,
+            false,
+            true
+        ),
         str_vec(&g["play"]["helper_argv_mute_paused"]["argv"])
     );
     assert_eq!(
-        ss::splash_overlay_argv("/usr/local/bin/rexon-splash-overlay", VIDEO, SOCK, true, false),
+        ss::splash_overlay_argv(
+            "/usr/local/bin/rexon-splash-overlay",
+            VIDEO,
+            SOCK,
+            true,
+            false
+        ),
         str_vec(&g["play"]["helper_argv_sound"]["argv"])
     );
 }
@@ -732,11 +865,23 @@ fn overlay_helper_argv() {
 fn mpv_argv_wayland_window() {
     let g = fx();
     assert_eq!(
-        ss::mpv_argv(VIDEO, true, false, &ss::MpvTarget::Window { wayland: true }, SOCK),
+        ss::mpv_argv(
+            VIDEO,
+            true,
+            false,
+            &ss::MpvTarget::Window { wayland: true },
+            SOCK
+        ),
         str_vec(&g["play"]["wayland_window_test"]["argv"])
     );
     assert_eq!(
-        ss::mpv_argv(VIDEO, false, true, &ss::MpvTarget::Window { wayland: true }, SOCK),
+        ss::mpv_argv(
+            VIDEO,
+            false,
+            true,
+            &ss::MpvTarget::Window { wayland: true },
+            SOCK
+        ),
         str_vec(&g["play"]["wayland_window_hybrid_mute"]["argv"])
     );
 }
@@ -745,13 +890,22 @@ fn mpv_argv_wayland_window() {
 fn mpv_argv_x11_window() {
     let g = fx();
     assert_eq!(
-        ss::mpv_argv(VIDEO, true, false, &ss::MpvTarget::Window { wayland: false }, SOCK),
+        ss::mpv_argv(
+            VIDEO,
+            true,
+            false,
+            &ss::MpvTarget::Window { wayland: false },
+            SOCK
+        ),
         str_vec(&g["play"]["x11_window_test"]["argv"])
     );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn mpv_argv_x11_overlay() {
     let _lang = i18n_pin::ru();
     let g = fx();
@@ -760,7 +914,9 @@ fn mpv_argv_x11_overlay() {
             VIDEO,
             true,
             false,
-            &ss::MpvTarget::X11Overlay { window_id: 77000001 },
+            &ss::MpvTarget::X11Overlay {
+                window_id: 77000001
+            },
             SOCK
         ),
         str_vec(&g["play"]["x11_overlay_blocking"]["argv"])
@@ -772,37 +928,64 @@ fn mpv_argv_x11_overlay() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn helper_fallback_chain() {
     let _lang = i18n_pin::ru();
     let g = fx();
     let case = &g["play"]["wayland_helper_then_fallback"];
     // the helper starts without --mute/--paused (sound on, hybrid auto-off)
     assert_eq!(
-        ss::splash_overlay_argv("/usr/local/bin/rexon-splash-overlay", VIDEO, SOCK, true, false),
+        ss::splash_overlay_argv(
+            "/usr/local/bin/rexon-splash-overlay",
+            VIDEO,
+            SOCK,
+            true,
+            false
+        ),
         str_vec(&case["helper_argv"])
     );
     // died before the IPC socket → fallback to windowed mpv (a Wayland window, no hybrid)
     assert_eq!(
-        ss::mpv_argv(VIDEO, true, false, &ss::MpvTarget::Window { wayland: true }, SOCK),
+        ss::mpv_argv(
+            VIDEO,
+            true,
+            false,
+            &ss::MpvTarget::Window { wayland: true },
+            SOCK
+        ),
         str_vec(&case["mpv_argv"])
     );
     assert_eq!(case["result"], json!([true, ss::msg_played()]));
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn play_messages() {
     let _lang = i18n_pin::ru();
     let g = fx();
-    assert_eq!(g["play"]["no_file"]["result"], json!([false, ss::msg_no_file()]));
-    assert_eq!(g["play"]["no_mpv"]["result"], json!([false, ss::msg_no_mpv()]));
+    assert_eq!(
+        g["play"]["no_file"]["result"],
+        json!([false, ss::msg_no_file()])
+    );
+    assert_eq!(
+        g["play"]["no_mpv"]["result"],
+        json!([false, ss::msg_no_mpv()])
+    );
     assert_eq!(
         g["play"]["wayland_window_test"]["result"],
         json!([true, ss::msg_launched()])
     );
     assert_eq!(ss::mpv_exit_message(3), "mpv вернул код 3");
-    assert_eq!(ss::helper_exit_message(1), "rexon-splash-overlay вернул код 1");
+    assert_eq!(
+        ss::helper_exit_message(1),
+        "rexon-splash-overlay вернул код 1"
+    );
 }
 
 #[test]
@@ -814,7 +997,11 @@ fn play_route_decisions() {
     assert!(!ss::effective_hybrid(Some(false), true, true));
     assert!(ss::effective_hybrid(Some(true), false, false));
     // the helper — only a real run on Wayland
-    assert!(ss::wants_wayland_helper(true, Some(":0"), Some("wayland-0")));
+    assert!(ss::wants_wayland_helper(
+        true,
+        Some(":0"),
+        Some("wayland-0")
+    ));
     assert!(ss::wants_wayland_helper(true, None, Some("wayland-0")));
     assert!(!ss::wants_wayland_helper(false, None, Some("wayland-0")));
     assert!(!ss::wants_wayland_helper(true, Some(":0"), None));
@@ -830,18 +1017,30 @@ fn play_route_decisions() {
 // ============================================================================
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn autostart_routes() {
     let _lang = i18n_pin::ru();
     let g = fx();
     let r = &g["autostart_routes"];
     // no path → refusal
-    assert_eq!(ss::autostart_route(&json!({}), true), ss::AutostartRoute::NoPath);
-    assert_eq!(r["no_path"]["result"], json!([false, ss::msg_choose_first()]));
+    assert_eq!(
+        ss::autostart_route(&json!({}), true),
+        ss::AutostartRoute::NoPath
+    );
+    assert_eq!(
+        r["no_path"]["result"],
+        json!([false, ss::msg_choose_first()])
+    );
     // a path exists, the checkbox at its default, hybrid supported → hybrid
     let cfg = json!({"path": VIDEO, "sound": true});
     assert_eq!(ss::autostart_route(&cfg, true), ss::AutostartRoute::Hybrid);
-    assert_eq!(r["hybrid_ok"]["result"], json!([true, ss::msg_hybrid_route_ok()]));
+    assert_eq!(
+        r["hybrid_ok"]["result"],
+        json!([true, ss::msg_hybrid_route_ok()])
+    );
     assert_eq!(
         r["hybrid_ok"]["calls"],
         json!(["supported", "install_hybrid", "rm_desktop"])
@@ -866,7 +1065,9 @@ fn autostart_routes() {
     let cfg2 = json!({"path": VIDEO, "hybrid": false, "hybrid_installed": true});
     assert_eq!(
         ss::autostart_route(&cfg2, true),
-        ss::AutostartRoute::Plain { rollback_hybrid: true }
+        ss::AutostartRoute::Plain {
+            rollback_hybrid: true
+        }
     );
     assert_eq!(
         r["hybrid_disabled_leftovers"]["result"],
@@ -879,14 +1080,19 @@ fn autostart_routes() {
     // hybrid not supported, no leftovers → just phase 1
     assert_eq!(
         ss::autostart_route(&cfg, false),
-        ss::AutostartRoute::Plain { rollback_hybrid: false }
+        ss::AutostartRoute::Plain {
+            rollback_hybrid: false
+        }
     );
     // uninstall: one message for both paths
     assert_eq!(
         r["uninstall_with_hybrid"]["result"],
         json!([true, ss::msg_autostart_disabled()])
     );
-    assert_eq!(r["uninstall_with_hybrid"]["calls"], json!(["uninstall_hybrid"]));
+    assert_eq!(
+        r["uninstall_with_hybrid"]["calls"],
+        json!(["uninstall_hybrid"])
+    );
     assert_eq!(
         r["uninstall_plain"]["result"],
         json!([true, ss::msg_autostart_disabled()])
@@ -940,10 +1146,7 @@ fn startup_movie_items_full_records() {
     let g = sc();
     // The record is returned IN FULL (cover, item_class, localized
     // title) — the showcase needs all the fields, unlike the scan route.
-    assert_eq!(
-        ss::parse_startup_movie_items(s(&g["vdf_text"])),
-        g["items"]
-    );
+    assert_eq!(ss::parse_startup_movie_items(s(&g["vdf_text"])), g["items"]);
     // A numeric communityitemid becomes a string key, like str() in Python.
     let items = ss::parse_startup_movie_items(s(&g["vdf_text"]));
     assert!(items.get("991").is_some());
@@ -952,7 +1155,10 @@ fn startup_movie_items_full_records() {
     assert!(items.get("None").is_none());
     assert!(items.get("none").is_none());
     // No GetStartupMovies key / broken JSON → empty.
-    assert_eq!(ss::parse_startup_movie_items("\"Other\"\t\"1\"\n"), json!({}));
+    assert_eq!(
+        ss::parse_startup_movie_items("\"Other\"\t\"1\"\n"),
+        json!({})
+    );
     assert_eq!(
         ss::parse_startup_movie_items("\"GetStartupMovies\"\t\"[не json\"\n"),
         json!({})
@@ -990,7 +1196,10 @@ fn appinfo_names_binary_vdf() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn enrich_movies_showcase_fields() {
     let _lang = i18n_pin::ru();
     let g = sc();
@@ -1017,7 +1226,10 @@ fn enrich_movies_showcase_fields() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn describe_custom_record() {
     let _lang = i18n_pin::ru();
     let g = sc();
@@ -1057,7 +1269,10 @@ fn favorites_toggle() {
             !tag.starts_with("remove"),
         );
         assert_eq!(fav, str_vec(&case["list"]), "{tag}: список");
-        assert_eq!(cfg["favorites"], case["config"]["favorites"], "{tag}: конфиг");
+        assert_eq!(
+            cfg["favorites"], case["config"]["favorites"],
+            "{tag}: конфиг"
+        );
     }
     // Non-strings in favorites are dropped, like Python's isinstance filter.
     assert_eq!(
@@ -1080,7 +1295,11 @@ fn rotation_rules() {
             "truthy_str" => json!({"rotate": "y"}),
             _ => json!({"rotate": 0}),
         };
-        assert_eq!(ss::rotation_enabled(&cfg), expect.as_bool().unwrap(), "{tag}");
+        assert_eq!(
+            ss::rotation_enabled(&cfg),
+            expect.as_bool().unwrap(),
+            "{tag}"
+        );
     }
     assert_eq!(
         ss::config_with_rotation(&json!({"path": "/p"}), true),
@@ -1095,15 +1314,24 @@ fn rotation_rules() {
     // a single star must not give "the same video at every login").
     let p = &g["rotation_pool"];
     assert_eq!(
-        ss::rotation_pool(&["/a".into(), "/b".into()], &["/a".into(), "/b".into(), "/c".into()]),
+        ss::rotation_pool(
+            &["/a".into(), "/b".into()],
+            &["/a".into(), "/b".into(), "/c".into()]
+        ),
         str_vec(&p["fav_two"])
     );
     assert_eq!(
         ss::rotation_pool(&["/a".into()], &["/a".into(), "/b".into(), "/c".into()]),
         str_vec(&p["fav_one"])
     );
-    assert_eq!(ss::rotation_pool(&[], &["/a".into()]), str_vec(&p["fav_none"]));
-    assert_eq!(ss::rotation_pool(&["/a".into()], &[]), str_vec(&p["all_empty"]));
+    assert_eq!(
+        ss::rotation_pool(&[], &["/a".into()]),
+        str_vec(&p["fav_none"])
+    );
+    assert_eq!(
+        ss::rotation_pool(&["/a".into()], &[]),
+        str_vec(&p["all_empty"])
+    );
 
     // Draw candidates: without the current one, and if empty after filtering — the whole pool.
     let c = &g["rotation_choices"];
@@ -1162,12 +1390,18 @@ fn preview_frame_argv_and_cache() {
 
     // The cache directory respects $XDG_CACHE_HOME.
     let rel = s(&g["preview_cache_dir_rel"]);
-    assert_eq!(ss::preview_cache_dir(None, HOME), format!("/HOME/.cache/{rel}"));
+    assert_eq!(
+        ss::preview_cache_dir(None, HOME),
+        format!("/HOME/.cache/{rel}")
+    );
     assert_eq!(
         ss::preview_cache_dir(Some("/tmp/c"), HOME),
         format!("/tmp/c/{rel}")
     );
-    assert_eq!(ss::preview_cache_dir(Some(""), HOME), format!("/HOME/.cache/{rel}"));
+    assert_eq!(
+        ss::preview_cache_dir(Some(""), HOME),
+        format!("/HOME/.cache/{rel}")
+    );
 }
 
 #[test]
@@ -1552,7 +1786,11 @@ fn flow_play_no_file_stops_before_any_effect() {
     assert!(!ok);
     assert_eq!(msg, ss::msg_no_file());
     // neither a lock nor processes: a refusal BEFORE the first side action
-    assert!(io.journal.iter().all(|l| !l.starts_with("spawn")), "{:?}", io.journal);
+    assert!(
+        io.journal.iter().all(|l| !l.starts_with("spawn")),
+        "{:?}",
+        io.journal
+    );
     assert!(!io.has("lock "));
 }
 
@@ -1597,14 +1835,20 @@ fn flow_play_wayland_helper_relay_order() {
     let i_ready = io.index_of("notify /run/systemd/notify READY=1");
     let i_unpause = io.index_of("ipc {\"command\": [\"set_property\", \"pause\", false]}");
     let i_quit = io.index_of("ipc {\"command\": [\"quit\"]}");
-    assert!(i_lock < i_spawn && i_spawn < i_ready && i_ready < i_unpause && i_unpause < i_quit,
-            "{:#?}", io.journal);
+    assert!(
+        i_lock < i_spawn && i_spawn < i_ready && i_ready < i_unpause && i_unpause < i_quit,
+        "{:#?}",
+        io.journal
+    );
     // Windowed mpv was not started — the helper managed by itself.
     assert!(!io.has("spawn[false] mpv"), "{:#?}", io.journal);
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_play_helper_dead_falls_back_to_window_mpv() {
     let _lang = i18n_pin::ru();
     // The helper died before the IPC socket → a transparent fallback to windowed mpv + the KWin rule.
@@ -1627,7 +1871,10 @@ fn flow_play_helper_dead_falls_back_to_window_mpv() {
         .iter()
         .find(|l| l.starts_with("spawn[false] mpv"))
         .expect("оконный mpv не запущен");
-    assert!(cmd.contains("--wayland-app-id=rexon-session-splash"), "{cmd}");
+    assert!(
+        cmd.contains("--wayland-app-id=rexon-session-splash"),
+        "{cmd}"
+    );
     // the KWin rule is set BEFORE the window starts
     assert!(io.index_of("write /HOME/.config/kwinrulesrc") < io.index_of("spawn[false] mpv"));
 }
@@ -1666,7 +1913,10 @@ fn flow_play_x11_overlay_poster_before_map() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_play_x11_cold_start_waits_for_compositor() {
     let _lang = i18n_pin::ru();
     // A cold login: there is no compositor yet — we wait for it under a black layer.
@@ -1687,7 +1937,10 @@ fn flow_play_x11_cold_start_waits_for_compositor() {
     assert!(ok);
     let probes = io.steps_of("x11_compositor?").len();
     assert!(probes > 1, "композитор не опрашивался повторно: {probes}");
-    assert!(io.now - t0 >= ss::COMPOSITOR_WAIT_SEC, "ожидание короче потолка");
+    assert!(
+        io.now - t0 >= ss::COMPOSITOR_WAIT_SEC,
+        "ожидание короче потолка"
+    );
 }
 
 /// The path of the user's ksplashrc in the fake HOME.
@@ -1735,9 +1988,15 @@ fn heal_ksplashrc_decision() {
     // hybrid installed, the theme is already ours → leave it
     assert!(!ss::should_heal_ksplashrc(&on, ss::KSPLASH_THEME_ID));
     // no hybrid → someone else's ksplashrc is none of our business, whatever the value
-    assert!(!ss::should_heal_ksplashrc(&off, "org.kde.breezedark.desktop"));
+    assert!(!ss::should_heal_ksplashrc(
+        &off,
+        "org.kde.breezedark.desktop"
+    ));
     assert!(!ss::should_heal_ksplashrc(&off, ""));
-    assert!(!ss::should_heal_ksplashrc(&empty, "org.kde.breezedark.desktop"));
+    assert!(!ss::should_heal_ksplashrc(
+        &empty,
+        "org.kde.breezedark.desktop"
+    ));
     assert!(!ss::should_heal_ksplashrc(&empty, ss::KSPLASH_THEME_ID));
 }
 
@@ -1745,16 +2004,30 @@ fn heal_ksplashrc_decision() {
 /// the customer must choose. We check ALL branches of the decision: silence in either
 /// direction is exactly the defect here.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn splash_slot_conflict_branches() {
     let _lang = i18n_pin::ru();
     // No hybrid — the slot is free, nothing to ask about, whatever the kind.
     assert!(ss::splash_slot_conflict("splash", "Breeze", false).is_none());
     assert!(ss::splash_slot_conflict("global", "Breeze", false).is_none());
     // The appearance kind does not concern the slot — also applied silently.
-    for kind in ["colors", "cursor", "icons", "gtk", "lockscreen", "wallpapers", "none"] {
+    for kind in [
+        "colors",
+        "cursor",
+        "icons",
+        "gtk",
+        "lockscreen",
+        "wallpapers",
+        "none",
+    ] {
         assert!(!ss::apply_kind_takes_ksplash_slot(kind), "{kind}");
-        assert!(ss::splash_slot_conflict(kind, "Breeze", true).is_none(), "{kind}");
+        assert!(
+            ss::splash_slot_conflict(kind, "Breeze", true).is_none(),
+            "{kind}"
+        );
     }
     // Our own poster theme: there is nobody to take the place from.
     assert!(ss::splash_slot_conflict("splash", ss::KSPLASH_THEME_ID, true).is_none());
@@ -1768,7 +2041,11 @@ fn splash_slot_conflict_branches() {
     assert!(!c.keep_applies_rest);
     assert!(c.question.contains("Breeze"), "{}", c.question);
     // Both outcomes are named in the text in plain words, otherwise «Yes»/«No» is a lottery.
-    assert!(c.question.contains("«Да»") && c.question.contains("«Нет»"), "{}", c.question);
+    assert!(
+        c.question.contains("«Да»") && c.question.contains("«Нет»"),
+        "{}",
+        c.question
+    );
     assert_eq!(c.kept, ss::msg_slot_kept_instead_of("Breeze"));
     assert!(c.kept.contains("не применена"), "{}", c.kept);
 
@@ -1779,21 +2056,35 @@ fn splash_slot_conflict_branches() {
     assert_eq!(g.title, ss::slot_question_title());
     assert!(g.keep_applies_rest);
     assert!(g.question.contains("Nordic"), "{}", g.question);
-    assert!(g.question.contains("«Да»") && g.question.contains("«Нет»"), "{}", g.question);
+    assert!(
+        g.question.contains("«Да»") && g.question.contains("«Нет»"),
+        "{}",
+        g.question
+    );
     assert_eq!(g.kept, ss::msg_slot_kept_video());
 }
 
 /// The texts of both outcomes are human and jargon-free: technology names
 /// in Latin letters, "KSplash hybrid" is not shown to the customer.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn splash_slot_texts_are_human() {
     let _lang = i18n_pin::ru();
     let c = ss::splash_slot_conflict("splash", "Breeze", true).unwrap();
     let g = ss::splash_slot_conflict("global", "Nordic", true).unwrap();
     let released = ss::msg_slot_released();
     let failed = ss::msg_slot_release_failed("юнит не снялся");
-    for text in [&c.question, &c.kept, &g.question, &g.kept.to_string(), &released, &failed] {
+    for text in [
+        &c.question,
+        &c.kept,
+        &g.question,
+        &g.kept.to_string(),
+        &released,
+        &failed,
+    ] {
         assert!(!text.contains("гибрид"), "{text}");
         assert!(!text.contains("ksplashrc"), "{text}");
         assert!(!text.contains("КДЕ") && !text.contains("Плазма"), "{text}");
@@ -1809,10 +2100,15 @@ fn splash_slot_texts_are_human() {
 /// only then the video jumped out. The real run must restore the binding
 /// ITSELF, before showing, and move the foreign theme into a backup for an honest rollback.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_play_heals_foreign_ksplashrc_theme() {
     let _lang = i18n_pin::ru();
-    let mut io = heal_fixture(Some("[KSplash]\nTheme=org.kde.breezedark.desktop\nEngine=KSplashQML\n"));
+    let mut io = heal_fixture(Some(
+        "[KSplash]\nTheme=org.kde.breezedark.desktop\nEngine=KSplashQML\n",
+    ));
     let (ok, msg) = Splash::new(&mut io, HOME).play(None, None, true, None, "/repo");
     assert!(ok, "{msg}");
     // the binding is restored with our theme and our engine
@@ -1828,7 +2124,10 @@ fn flow_play_heals_foreign_ksplashrc_theme() {
             .expect("конфиг с бэкапом не записан"),
     )
     .unwrap();
-    assert_eq!(cfg["prev_ksplash_theme"], json!("org.kde.breezedark.desktop"));
+    assert_eq!(
+        cfg["prev_ksplash_theme"],
+        json!("org.kde.breezedark.desktop")
+    );
     assert_eq!(cfg["prev_ksplash_engine"], json!("KSplashQML"));
     // the theme directory was in place — no regeneration was started
     assert!(!io.has("-frames:v"), "{:#?}", io.journal);
@@ -1837,13 +2136,20 @@ fn flow_play_heals_foreign_ksplashrc_theme() {
 /// The key was lost entirely (a live case: ksplashrc turned out EMPTY) — then an
 /// empty string goes into the backup, and rollback restores the "there was no key" state.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_play_heals_empty_ksplashrc() {
     let _lang = i18n_pin::ru();
     let mut io = heal_fixture(Some(""));
     let (ok, msg) = Splash::new(&mut io, HOME).play(None, None, true, None, "/repo");
     assert!(ok, "{msg}");
-    assert!(io.has("--key Theme org.rexon.sessionsplash"), "{:#?}", io.journal);
+    assert!(
+        io.has("--key Theme org.rexon.sessionsplash"),
+        "{:#?}",
+        io.journal
+    );
     let cfg: Value = serde_json::from_str(
         io.written
             .get("/HOME/.config/rexon/session_splash.json")
@@ -1863,7 +2169,9 @@ fn flow_play_healthy_ksplashrc_untouched() {
     let (ok, msg) = Splash::new(&mut io, HOME).play(None, None, true, None, "/repo");
     assert!(ok, "{msg}");
     assert!(!io.has("kwriteconfig6"), "{:#?}", io.journal);
-    assert!(!io.written.contains_key("/HOME/.config/rexon/session_splash.json"));
+    assert!(!io
+        .written
+        .contains_key("/HOME/.config/rexon/session_splash.json"));
 }
 
 /// The poster theme directory disappeared (`~/.local/share` was wiped) — we regenerate
@@ -1876,7 +2184,8 @@ fn flow_play_rebuilds_missing_theme_dir() {
     ));
     io.dirs.remove(THEME_DIR);
     io.bins.insert("ffmpeg".into(), "/usr/bin/ffmpeg".into());
-    io.runs.push(("-frames:v".into(), 0, String::new(), String::new()));
+    io.runs
+        .push(("-frames:v".into(), 0, String::new(), String::new()));
     let (ok, msg) = Splash::new(&mut io, HOME).play(None, None, true, None, "/repo");
     assert!(ok, "{msg}");
     let poster = format!("{THEME_DIR}/contents/splash/images/poster.png");
@@ -1910,7 +2219,10 @@ fn flow_play_nonblocking_does_not_touch_ksplashrc() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_install_hybrid_writes_theme_unit_and_config() {
     let _lang = i18n_pin::ru();
     let mut io = with_config(
@@ -1930,7 +2242,9 @@ fn flow_install_hybrid_writes_theme_unit_and_config() {
     assert_eq!(msg, ss::msg_hybrid_installed());
     let theme = "/HOME/.local/share/plasma/look-and-feel/org.rexon.sessionsplash";
     assert!(io.written.contains_key(&format!("{theme}/metadata.json")));
-    assert!(io.written.contains_key(&format!("{theme}/contents/splash/Splash.qml")));
+    assert!(io
+        .written
+        .contains_key(&format!("{theme}/contents/splash/Splash.qml")));
     let unit = "/HOME/.config/systemd/user/rexon-session-splash.service";
     let text = io.written.get(unit).expect("юнит не записан");
     // ⚠️ the threshold that caused the panel over the splash on a cold login
@@ -1942,8 +2256,10 @@ fn flow_install_hybrid_writes_theme_unit_and_config() {
         .get("/HOME/.config/rexon/session_splash.json")
         .expect("конфиг не записан");
     assert!(cfg.contains("hybrid_installed"), "{cfg}");
-    assert!(io.index_of("write_atomic /HOME/.config/rexon/session_splash.json")
-        < io.index_of("run /usr/bin/kwriteconfig6"));
+    assert!(
+        io.index_of("write_atomic /HOME/.config/rexon/session_splash.json")
+            < io.index_of("run /usr/bin/kwriteconfig6")
+    );
     assert!(io.has("run /usr/bin/systemctl --user enable rexon-session-splash.service"));
 }
 
@@ -1964,11 +2280,18 @@ fn flow_install_hybrid_without_kwriteconfig_stops_with_reason() {
     assert!(!ok);
     assert_eq!(msg, ss::msg_ksplashrc_failed());
     // the unit is not written if ksplashrc did not give in — there is no such thing as half a hybrid
-    assert!(!io.has("systemd/user/rexon-session-splash.service"), "{:#?}", io.journal);
+    assert!(
+        !io.has("systemd/user/rexon-session-splash.service"),
+        "{:#?}",
+        io.journal
+    );
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_uninstall_hybrid_restores_previous_theme() {
     let _lang = i18n_pin::ru();
     let unit = "/HOME/.config/systemd/user/rexon-session-splash.service";
@@ -1991,21 +2314,31 @@ fn flow_uninstall_hybrid_restores_previous_theme() {
     assert!(ok, "{msg}");
     assert_eq!(msg, ss::msg_hybrid_uninstalled());
     assert!(io.has("run /usr/bin/kwriteconfig6"));
-    assert!(io.has("--group KSplash --key Theme org.kde.breeze.desktop"), "{:#?}", io.journal);
+    assert!(
+        io.has("--group KSplash --key Theme org.kde.breeze.desktop"),
+        "{:#?}",
+        io.journal
+    );
     assert!(io.has(&format!("rmtree {theme}")));
     assert!(io.has(&format!("rm {unit}")));
     let cfg = io
         .written
         .get("/HOME/.config/rexon/session_splash.json")
         .expect("конфиг не записан");
-    assert!(!cfg.contains("hybrid_installed") && !cfg.contains("prev_ksplash"), "{cfg}");
+    assert!(
+        !cfg.contains("hybrid_installed") && !cfg.contains("prev_ksplash"),
+        "{cfg}"
+    );
 }
 
 /// Login hooks follow the product's chosen entry: with the Rust entry both the hybrid unit
 /// and the autostart `.desktop` call the window binary — without an interpreter, even when
 /// the `rexon` launcher is in PATH. With the Python entry — the old lines.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_login_hooks_follow_launch_entry() {
     let _lang = i18n_pin::ru();
     use rexon_core::installer::LaunchEntry;
@@ -2045,8 +2378,14 @@ fn flow_login_hooks_follow_launch_entry() {
     };
 
     let (unit, desk) = run(Some(LaunchEntry::MainWindow(WIN.into())));
-    assert!(unit.contains(&format!("\nExecStart=\"{WIN}\" --session-splash\n")), "{unit}");
-    assert!(desk.contains(&format!("\nExec=\"{WIN}\" --session-splash\n")), "{desk}");
+    assert!(
+        unit.contains(&format!("\nExecStart=\"{WIN}\" --session-splash\n")),
+        "{unit}"
+    );
+    assert!(
+        desk.contains(&format!("\nExec=\"{WIN}\" --session-splash\n")),
+        "{desk}"
+    );
     for text in [&unit, &desk] {
         for mark in ["python", "-m rexon", "/usr/bin/rexon"] {
             assert!(!text.contains(mark), "«{mark}» при Rust-входе:\n{text}");
@@ -2054,8 +2393,14 @@ fn flow_login_hooks_follow_launch_entry() {
     }
 
     let (unit, desk) = run(None);
-    assert!(unit.contains("\nExecStart=/usr/bin/rexon --session-splash\n"), "{unit}");
-    assert!(desk.contains("\nExec=/usr/bin/rexon --session-splash\n"), "{desk}");
+    assert!(
+        unit.contains("\nExecStart=/usr/bin/rexon --session-splash\n"),
+        "{unit}"
+    );
+    assert!(
+        desk.contains("\nExec=/usr/bin/rexon --session-splash\n"),
+        "{desk}"
+    );
 }
 
 /// ⛔ There is nothing to start the splash with — a refusal OUT LOUD, not a write into the void.
@@ -2067,7 +2412,10 @@ fn flow_login_hooks_follow_launch_entry() {
 /// has no `rexon` package: nothing was shown at login, and
 /// there was no way to find out.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_login_hooks_refuse_when_nothing_to_launch() {
     let _lang = i18n_pin::ru();
     // There is NO `rexon` launcher in PATH (`with_bin("rexon")` not called).
@@ -2086,7 +2434,9 @@ fn flow_login_hooks_refuse_when_nothing_to_launch() {
     assert!(!ok, "гибрид встал без единого способа запуститься");
     assert_eq!(msg, rexon_core::app::MSG_NOTHING_TO_LAUNCH);
     assert!(
-        !io.written.keys().any(|p| p.contains("rexon-session-splash.service")),
+        !io.written
+            .keys()
+            .any(|p| p.contains("rexon-session-splash.service")),
         "юнит записан мёртвой строкой: {:?}",
         io.written.keys().collect::<Vec<_>>()
     );
@@ -2103,7 +2453,10 @@ fn flow_login_hooks_refuse_when_nothing_to_launch() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_install_autostart_routes_through_steps() {
     let _lang = i18n_pin::ru();
     // Hybrid possible and installed → the .desktop is removed.
@@ -2111,18 +2464,26 @@ fn flow_install_autostart_routes_through_steps() {
     io.steps.insert("supported".into(), (true, String::new()));
     let (ok, msg) = Splash::new(&mut io, HOME).install_autostart();
     assert!(ok && msg == ss::msg_hybrid_route_ok(), "{msg}");
-    assert_eq!(io.steps_of("step "), vec![format!("step hyb {FLOW_VIDEO}"), "step rmdesk".to_string()]);
+    assert_eq!(
+        io.steps_of("step "),
+        vec![format!("step hyb {FLOW_VIDEO}"), "step rmdesk".to_string()]
+    );
 
     // Hybrid failed → a full rollback of the leftovers and an honest phase 1.
     let mut io = with_config(FakeIo::new(), "");
     io.steps.insert("supported".into(), (true, String::new()));
-    io.steps.insert("hyb".into(), (false, "нет kwriteconfig6".into()));
+    io.steps
+        .insert("hyb".into(), (false, "нет kwriteconfig6".into()));
     let (ok, msg) = Splash::new(&mut io, HOME).install_autostart();
     assert!(ok, "{msg}");
     assert!(msg.starts_with("Гибрид не удался"), "{msg}");
     assert_eq!(
         io.steps_of("step "),
-        vec![format!("step hyb {FLOW_VIDEO}"), "step unhyb".to_string(), "step desk".to_string()]
+        vec![
+            format!("step hyb {FLOW_VIDEO}"),
+            "step unhyb".to_string(),
+            "step desk".to_string()
+        ]
     );
 
     // No video chosen — not a single step.
@@ -2159,7 +2520,10 @@ fn flow_hybrid_supported_short_circuits() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_scan_reads_steam_tree() {
     let _lang = i18n_pin::ru();
     let root = "/HOME/.local/share/Steam";
@@ -2169,7 +2533,9 @@ fn flow_scan_reads_steam_tree() {
         .with_dir(&format!("{root}/steamui/movies"))
         .with_file(&format!("{root}/steamui/movies/deck_startup.webm"))
         .with_dir(&format!("{root}/config/communityitemscache/startupmovies"))
-        .with_file(&format!("{root}/config/communityitemscache/startupmovies/34806_ab.webm"))
+        .with_file(&format!(
+            "{root}/config/communityitemscache/startupmovies/34806_ab.webm"
+        ))
         .with_dir(&format!("{root}/userdata"))
         .with_dir(&format!("{root}/userdata/123"))
         .with_file(&format!("{root}/userdata/123/config/localconfig.vdf"));
@@ -2256,7 +2622,10 @@ fn flow_scan_keeps_owned_movies_steam_has_not_downloaded() {
     }
     let movies = Splash::new(&mut io, HOME).scan_startup_movies();
     let ids: Vec<&str> = movies.iter().map(|m| m["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, vec!["deck_startup", "oled_startup", "34806265960", "35846018303"]);
+    assert_eq!(
+        ids,
+        vec!["deck_startup", "oled_startup", "34806265960", "35846018303"]
+    );
     assert_eq!(movies[2]["origin"], "shop");
     assert_eq!(movies[2]["title"], "Специальная доставка");
     assert_eq!(movies[2]["appid"], 2861720);
@@ -2267,7 +2636,10 @@ fn flow_scan_keeps_owned_movies_steam_has_not_downloaded() {
     );
     assert_eq!(movies[3]["title"], "Days Gone");
     // Not the person's own clips: no delete button.
-    assert!(movies.iter().all(|m| m["deletable"] == false), "{movies:#?}");
+    assert!(
+        movies.iter().all(|m| m["deletable"] == false),
+        "{movies:#?}"
+    );
     // Nothing is left to download.
     assert!(Splash::new(&mut io, HOME).shop_movie_downloads().is_empty());
 
@@ -2275,7 +2647,9 @@ fn flow_scan_keeps_owned_movies_steam_has_not_downloaded() {
     let sm = format!("{root}/config/communityitemscache/startupmovies");
     let mut io = base()
         .with_dir(&sm)
-        .with_file(&format!("{sm}/34806265960_3d2d86bc3fc5928f4a6bfdd061c8107e6be1faa9.webm"))
+        .with_file(&format!(
+            "{sm}/34806265960_3d2d86bc3fc5928f4a6bfdd061c8107e6be1faa9.webm"
+        ))
         .with_dir(shop)
         .with_file(&jobs[0].1);
     let jobs2 = Splash::new(&mut io, HOME).shop_movie_downloads();
@@ -2287,10 +2661,14 @@ fn flow_scan_keeps_owned_movies_steam_has_not_downloaded() {
         .map(|m| m["id"].as_str().unwrap())
         .collect();
     assert_eq!(shop_ids, vec!["34806265960"]);
-    assert!(movies.iter().any(|m| m["path"].as_str().unwrap().starts_with(&sm)));
+    assert!(movies
+        .iter()
+        .any(|m| m["path"].as_str().unwrap().starts_with(&sm)));
 
     // A copy of an item the Steam profiles no longer list is not shown.
-    let mut io = base().with_dir(shop).with_file(&format!("{shop}/999_abc.webm"));
+    let mut io = base()
+        .with_dir(shop)
+        .with_file(&format!("{shop}/999_abc.webm"));
     let movies = Splash::new(&mut io, HOME).scan_startup_movies();
     assert!(movies.iter().all(|m| m["id"] != "999"), "{movies:#?}");
 }
@@ -2301,7 +2679,10 @@ fn shop_movie_file_name_is_safe() {
         ss::shop_movie_file_name("1", "items/2/abc.webM").as_deref(),
         Some("1_abc.webm")
     );
-    assert_eq!(ss::shop_movie_file_name("1", "items/2/abc.mp4?x=1").as_deref(), Some("1_abc.mp4"));
+    assert_eq!(
+        ss::shop_movie_file_name("1", "items/2/abc.mp4?x=1").as_deref(),
+        Some("1_abc.mp4")
+    );
     assert_eq!(ss::shop_movie_file_name("", "items/2/abc.webm"), None);
     assert_eq!(ss::shop_movie_file_name("1/..", "items/2/abc.webm"), None);
     assert_eq!(ss::shop_movie_file_name("1", "items/2/abc.png"), None);
@@ -2310,7 +2691,10 @@ fn shop_movie_file_name_is_safe() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_preview_frame_retries_first_frame_and_caches() {
     let _lang = i18n_pin::ru();
     let video = "/видео.webm";
@@ -2343,7 +2727,10 @@ fn flow_preview_frame_retries_first_frame_and_caches() {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_rotation_picks_next_and_saves() {
     let _lang = i18n_pin::ru();
     let a = "/a.webm";
@@ -2368,11 +2755,20 @@ fn flow_rotation_picks_next_and_saves() {
 #[test]
 fn letterbox_rect_matches_mpv_fullscreen() {
     // A wide video on a 16:10 screen: bars at the top and bottom.
-    assert_eq!(ss::letterbox_rect(1920, 1080, 2560, 1600), (0, 80, 2560, 1440));
+    assert_eq!(
+        ss::letterbox_rect(1920, 1080, 2560, 1600),
+        (0, 80, 2560, 1440)
+    );
     // A vertical video: bars on the left and right.
-    assert_eq!(ss::letterbox_rect(1080, 1920, 2560, 1600), (830, 0, 900, 1600));
+    assert_eq!(
+        ss::letterbox_rect(1080, 1920, 2560, 1600),
+        (830, 0, 900, 1600)
+    );
     // An exact aspect match — no bars.
-    assert_eq!(ss::letterbox_rect(1280, 800, 2560, 1600), (0, 0, 2560, 1600));
+    assert_eq!(
+        ss::letterbox_rect(1280, 800, 2560, 1600),
+        (0, 0, 2560, 1600)
+    );
     // A broken image (zero size) does not crash the layer — we fill it entirely.
     assert_eq!(ss::letterbox_rect(0, 0, 640, 480), (0, 0, 640, 480));
 }
@@ -2397,7 +2793,10 @@ fn slot_fixture() -> FakeIo {
 /// (the Rust window and the Python owner of the live product): the branching "Yes/No → what
 /// to do" lives in the core, and every branch is checked here.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_resolve_splash_slot_all_answers() {
     let _lang = i18n_pin::ru();
     let unit_rm = "rm /HOME/.config/systemd/user/rexon-session-splash.service";
@@ -2423,7 +2822,10 @@ fn flow_resolve_splash_slot_all_answers() {
         false
     });
     assert_eq!(asked, Some(ss::slot_question_title()));
-    assert_eq!(plan, ss::SplashSlotPlan::Stop(ss::msg_slot_kept_instead_of("Breeze")));
+    assert_eq!(
+        plan,
+        ss::SplashSlotPlan::Stop(ss::msg_slot_kept_instead_of("Breeze"))
+    );
     assert!(!io.has(unit_rm), "{:#?}", io.journal);
 
     // A whole appearance, «No» — apply everything and give the slot back to the video.
@@ -2443,19 +2845,34 @@ fn flow_resolve_splash_slot_all_answers() {
     let plan = Splash::new(&mut io, HOME).resolve_splash_slot("splash", "Breeze", |_| true);
     assert_eq!(
         plan,
-        ss::SplashSlotPlan::Apply { keep_video: None, note: ss::msg_slot_released() }
+        ss::SplashSlotPlan::Apply {
+            keep_video: None,
+            note: ss::msg_slot_released()
+        }
     );
     assert!(io.has(unit_rm), "{:#?}", io.journal);
 }
 
 /// Finishing the plan: the slot goes back to the video, the note is only added on success.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_finish_splash_slot_heals_and_notes() {
     let _lang = i18n_pin::ru();
-    assert_eq!(ss::msg_with_slot_note("Готово.", "Ролик на месте.", true), "Готово. Ролик на месте.");
-    assert_eq!(ss::msg_with_slot_note("", "Ролик на месте.", true), "Ролик на месте.");
-    assert_eq!(ss::msg_with_slot_note("Сбой.", "Ролик на месте.", false), "Сбой.");
+    assert_eq!(
+        ss::msg_with_slot_note("Готово.", "Ролик на месте.", true),
+        "Готово. Ролик на месте."
+    );
+    assert_eq!(
+        ss::msg_with_slot_note("", "Ролик на месте.", true),
+        "Ролик на месте."
+    );
+    assert_eq!(
+        ss::msg_with_slot_note("Сбой.", "Ролик на месте.", false),
+        "Сбой."
+    );
 
     // Without a video — nothing to heal.
     let mut io = heal_fixture(Some("[KSplash]\nTheme=org.kde.breezedark.desktop\n"));
@@ -2472,7 +2889,11 @@ fn flow_finish_splash_slot_heals_and_notes() {
         "Сбой.",
     );
     assert_eq!(out, "Сбой.");
-    assert!(io.has("--key Theme org.rexon.sessionsplash"), "{:#?}", io.journal);
+    assert!(
+        io.has("--key Theme org.rexon.sessionsplash"),
+        "{:#?}",
+        io.journal
+    );
 }
 
 // ============================================================================
@@ -2480,7 +2901,8 @@ fn flow_finish_splash_slot_heals_and_notes() {
 // ============================================================================
 
 fn has_cyrillic(s: &str) -> bool {
-    s.chars().any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
+    s.chars()
+        .any(|c| matches!(c, 'а'..='я' | 'А'..='Я' | 'ё' | 'Ё'))
 }
 
 /// All splash messages in English — without a single Russian letter.
@@ -2544,7 +2966,10 @@ fn english_splash_texts_have_no_russian() {
     }
     for text in &all {
         assert!(!text.is_empty());
-        assert!(!has_cyrillic(text), "русское в английском интерфейсе: {text}");
+        assert!(
+            !has_cyrillic(text),
+            "русское в английском интерфейсе: {text}"
+        );
     }
 }
 
@@ -2566,13 +2991,21 @@ fn english_phrases_read_naturally() {
     );
     assert_eq!(ss::slot_question_title(), "One Splash Screen at a Time");
     let c = ss::splash_slot_conflict("splash", "Breeze", true).unwrap();
-    assert!(c.question.contains("“Yes” — apply the “Breeze” splash screen."), "{}", c.question);
+    assert!(
+        c.question
+            .contains("“Yes” — apply the “Breeze” splash screen."),
+        "{}",
+        c.question
+    );
 }
 
 /// The same texts in Russian — verbatim as before moving to the catalog (snapshot
 /// `ca42e74^`), with «guillemets».
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn russian_slot_texts_as_before() {
     let _lang = i18n_pin::ru();
     assert_eq!(ss::origin_label(ss::ORIGIN_BUILTIN), "Встроенная в Steam");
@@ -2585,8 +3018,16 @@ fn russian_slot_texts_as_before() {
         "Заставка «Breeze» не применена — при входе остаётся видеозаставка Rexon."
     );
     let c = ss::splash_slot_conflict("splash", "Breeze", true).unwrap();
-    assert!(c.question.contains("«Да» — поставить заставку «Breeze»."), "{}", c.question);
-    assert!(!c.question.contains('“') && !c.question.contains('”'), "{}", c.question);
+    assert!(
+        c.question.contains("«Да» — поставить заставку «Breeze»."),
+        "{}",
+        c.question
+    );
+    assert!(
+        !c.question.contains('“') && !c.question.contains('”'),
+        "{}",
+        c.question
+    );
 }
 
 /// The «None» tile in the «Splash Screen» section with a video enabled: the question is its own —
@@ -2607,7 +3048,10 @@ fn splash_none_tile_asks_in_own_words() {
 /// Built-in videos — exactly those lying in the client's `steamui/movies`
 /// (November 2026), in the old order and with Valve's new devices at the end.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn builtin_names_cover_new_steam_devices() {
     let keys: Vec<&str> = ss::BUILTIN_NAMES.iter().map(|(k, _)| *k).collect();
     assert_eq!(
@@ -2634,12 +3078,18 @@ fn builtin_names_cover_new_steam_devices() {
         assert_eq!(name("steam_os_startup"), "SteamOS");
         assert_eq!(name("startup_machine"), "Steam Machine");
         assert_eq!(name("steamframe_startup_450x450"), "Steam Frame");
-        assert_eq!(name("steam_os_family_startup"), "Steam Deck (Factory Image)");
+        assert_eq!(
+            name("steam_os_family_startup"),
+            "Steam Deck (Factory Image)"
+        );
     }
     let _lang = i18n_pin::ru();
     let movies = ss::scan_movies(
         "/S",
-        &["steam_os_family_startup.webm".to_string(), "startup_machine.webm".to_string()],
+        &[
+            "steam_os_family_startup.webm".to_string(),
+            "startup_machine.webm".to_string(),
+        ],
         &[],
         &json!({}),
         &[],
@@ -2653,7 +3103,10 @@ fn builtin_names_cover_new_steam_devices() {
 /// `config/uioverrides/movies/*.webm` — as in Steam itself: only `.webm`
 /// (case-sensitive), hidden ones are skipped, a `.jpg` thumbnail next to it.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn scan_reads_custom_movies_like_steam() {
     let _lang = i18n_pin::ru();
     let custom: Vec<String> = [
@@ -2695,7 +3148,10 @@ fn scan_reads_custom_movies_like_steam() {
     assert_eq!(mine["builtin"], false);
     assert_eq!(mine["origin"], ss::ORIGIN_CUSTOM);
     assert_eq!(mine["origin_label"], "Свой ролик");
-    assert_eq!(mine["thumb"], "/S/config/uioverrides/movies/моя заставка.jpg");
+    assert_eq!(
+        mine["thumb"],
+        "/S/config/uioverrides/movies/моя заставка.jpg"
+    );
     assert_eq!(out[3]["thumb"], "/S/config/uioverrides/movies/b.webm.jpg");
     assert_eq!(out[2]["thumb"], "");
     // Enrichment does not turn our own video into "Points Shop".
@@ -2711,7 +3167,10 @@ fn scan_reads_custom_movies_like_steam() {
 
 /// The live scan route: the executor lists `uioverrides/movies`.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_scan_reads_custom_movies_dir() {
     let _lang = i18n_pin::ru();
     let root = "/HOME/.local/share/Steam";
@@ -2752,40 +3211,95 @@ fn astream(codec: &str) -> Value {
 }
 
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn movie_probe_verdicts() {
     let _lang = i18n_pin::ru();
     use ss::MovieVerdict::{AsIs, Reject, Transcode};
     let webm = "matroska,webm";
     let mp4 = "mov,mp4,m4a,3gp,3g2,mj2";
-    let check = |fmt: &str, d: Option<&str>, st: Value| ss::check_movie_probe(&probe_json(fmt, d, st));
+    let check =
+        |fmt: &str, d: Option<&str>, st: Value| ss::check_movie_probe(&probe_json(fmt, d, st));
 
     // As is: webm VP9/VP8/AV1 + Opus/Vorbis or without sound.
-    let c = check(webm, Some("5.000000"), json!([vstream("vp9", 1920, 1200), astream("opus")]));
+    let c = check(
+        webm,
+        Some("5.000000"),
+        json!([vstream("vp9", 1920, 1200), astream("opus")]),
+    );
     assert_eq!(c.verdict, AsIs, "{c:?}");
     assert_eq!((c.width, c.height, c.duration), (1920, 1200, 5.0));
-    assert_eq!((c.video_codec.as_str(), c.audio_codec.as_str()), ("vp9", "opus"));
+    assert_eq!(
+        (c.video_codec.as_str(), c.audio_codec.as_str()),
+        ("vp9", "opus")
+    );
     assert!(c.reason.is_empty() && c.warnings.is_empty());
-    assert_eq!(check(webm, Some("3.1"), json!([vstream("vp8", 1280, 720), astream("vorbis")])).verdict, AsIs);
-    assert_eq!(check(webm, Some("3.1"), json!([vstream("av1", 1280, 800)])).verdict, AsIs);
+    assert_eq!(
+        check(
+            webm,
+            Some("3.1"),
+            json!([vstream("vp8", 1280, 720), astream("vorbis")])
+        )
+        .verdict,
+        AsIs
+    );
+    assert_eq!(
+        check(webm, Some("3.1"), json!([vstream("av1", 1280, 800)])).verdict,
+        AsIs
+    );
     // A vertical video from a phone — acceptable.
-    assert_eq!(check(webm, Some("3"), json!([vstream("vp9", 720, 1280)])).verdict, AsIs);
+    assert_eq!(
+        check(webm, Some("3"), json!([vstream("vp9", 720, 1280)])).verdict,
+        AsIs
+    );
     // Duration as a number rather than a string — also readable.
     let num = json!({"streams": [vstream("vp9", 1280, 720)],
-                     "format": {"format_name": webm, "duration": 4.5}}).to_string();
+                     "format": {"format_name": webm, "duration": 4.5}})
+    .to_string();
     assert_eq!(ss::check_movie_probe(&num).duration, 4.5);
 
     // Re-encode: another container/codec, extra tracks, no duration.
-    assert_eq!(check(mp4, Some("5"), json!([vstream("h264", 1920, 1080), astream("aac")])).verdict, Transcode);
-    assert_eq!(check(webm, Some("5"), json!([vstream("h264", 1920, 1080)])).verdict, Transcode);
-    assert_eq!(check(webm, Some("5"), json!([vstream("vp9", 1920, 1080), astream("aac")])).verdict, Transcode);
     assert_eq!(
-        check(webm, Some("5"), json!([vstream("vp9", 1920, 1080), astream("opus"),
-                                      {"codec_type": "subtitle", "codec_name": "ass"}])).verdict,
+        check(
+            mp4,
+            Some("5"),
+            json!([vstream("h264", 1920, 1080), astream("aac")])
+        )
+        .verdict,
         Transcode
     );
     assert_eq!(
-        check(webm, Some("5"), json!([vstream("vp9", 1920, 1080), astream("opus"), astream("opus")])).verdict,
+        check(webm, Some("5"), json!([vstream("h264", 1920, 1080)])).verdict,
+        Transcode
+    );
+    assert_eq!(
+        check(
+            webm,
+            Some("5"),
+            json!([vstream("vp9", 1920, 1080), astream("aac")])
+        )
+        .verdict,
+        Transcode
+    );
+    assert_eq!(
+        check(
+            webm,
+            Some("5"),
+            json!([vstream("vp9", 1920, 1080), astream("opus"),
+                                      {"codec_type": "subtitle", "codec_name": "ass"}])
+        )
+        .verdict,
+        Transcode
+    );
+    assert_eq!(
+        check(
+            webm,
+            Some("5"),
+            json!([vstream("vp9", 1920, 1080), astream("opus"), astream("opus")])
+        )
+        .verdict,
         Transcode
     );
     let c = check(webm, None, json!([vstream("vp9", 1920, 1080)]));
@@ -2794,30 +3308,48 @@ fn movie_probe_verdicts() {
     // Refusals in human language.
     let c = ss::check_movie_probe("не json");
     assert_eq!(c.verdict, Reject);
-    assert_eq!(c.reason, "Не удалось прочитать файл — возможно, он повреждён или это не видео.");
+    assert_eq!(
+        c.reason,
+        "Не удалось прочитать файл — возможно, он повреждён или это не видео."
+    );
     assert_eq!(ss::check_movie_probe("{}").verdict, Reject);
     // An mp3 with album art: there is a "video stream", but no video.
     let cover = json!({"codec_type": "video", "codec_name": "mjpeg", "width": 1000, "height": 1000,
                        "disposition": {"attached_pic": 1}});
     let c = check("mp3", Some("200"), json!([astream("mp3"), cover]));
     assert_eq!(c.verdict, Reject);
-    assert_eq!(c.reason, "В этом файле нет изображения — выберите видеофайл.");
+    assert_eq!(
+        c.reason,
+        "В этом файле нет изображения — выберите видеофайл."
+    );
     let c = check(webm, Some("0.5"), json!([vstream("vp9", 1920, 1080)]));
     assert_eq!(c.verdict, Reject);
-    assert_eq!(c.reason, "Ролик короче секунды — он мелькнёт незаметно. Выберите ролик подлиннее.");
+    assert_eq!(
+        c.reason,
+        "Ролик короче секунды — он мелькнёт незаметно. Выберите ролик подлиннее."
+    );
     let c = check(mp4, Some("60.5"), json!([vstream("h264", 1920, 1080)]));
     assert_eq!(c.verdict, Reject);
-    assert_eq!(c.reason, "Ролик длиннее минуты — заставка должна быть короткой. Обрежьте его или выберите другой.");
+    assert_eq!(
+        c.reason,
+        "Ролик длиннее минуты — заставка должна быть короткой. Обрежьте его или выберите другой."
+    );
     let c = check(webm, Some("4"), json!([vstream("vp9", 450, 450)]));
     assert_eq!(c.verdict, Reject);
     assert_eq!(
         c.reason,
         "Картинка слишком маленькая (450×450) — на экране она будет мутной. Выберите ролик не меньше 640×360."
     );
-    assert_eq!(check(webm, Some("4"), json!([vstream("vp9", 640, 359)])).verdict, Reject);
+    assert_eq!(
+        check(webm, Some("4"), json!([vstream("vp9", 640, 359)])).verdict,
+        Reject
+    );
 
     // Boundaries: exactly 1 s, exactly 60 s and 640×360 are accepted.
-    assert_eq!(check(webm, Some("1"), json!([vstream("vp9", 640, 360)])).verdict, AsIs);
+    assert_eq!(
+        check(webm, Some("1"), json!([vstream("vp9", 640, 360)])).verdict,
+        AsIs
+    );
     let c = check(webm, Some("60"), json!([vstream("vp9", 640, 360)]));
     assert_eq!(c.verdict, AsIs);
     // Longer than 30 s — a warning, but not a refusal.
@@ -2825,7 +3357,9 @@ fn movie_probe_verdicts() {
         c.warnings,
         vec!["Ролик длиннее 30 секунд — это заставка, а не фильм: ждать её придётся при каждом входе.".to_string()]
     );
-    assert!(check(webm, Some("30"), json!([vstream("vp9", 640, 360)])).warnings.is_empty());
+    assert!(check(webm, Some("30"), json!([vstream("vp9", 640, 360)]))
+        .warnings
+        .is_empty());
     let c = check(mp4, Some("45"), json!([vstream("h264", 1920, 1080)]));
     assert_eq!((c.verdict, c.warnings.len()), (Transcode, 1));
     assert_eq!(
@@ -2836,10 +3370,17 @@ fn movie_probe_verdicts() {
 
 /// The video is checked by the same ffprobe as the duration for the showcase.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_probe_movie_runs_ffprobe() {
     let _lang = i18n_pin::ru();
-    let out = probe_json("matroska,webm", Some("4.0"), json!([vstream("vp9", 1280, 720)]));
+    let out = probe_json(
+        "matroska,webm",
+        Some("4.0"),
+        json!([vstream("vp9", 1280, 720)]),
+    );
     let mut io = FakeIo::new()
         .with_bin("ffprobe")
         .with_run("-show_streams", 0, &out, "");
@@ -2848,18 +3389,35 @@ fn flow_probe_movie_runs_ffprobe() {
     assert!(io.has("run /usr/bin/ffprobe -v error -show_streams -show_format -of json /v.webm"));
     // No ffprobe or it crashed — a refusal, not a silent acceptance.
     let mut io = FakeIo::new();
-    assert_eq!(Splash::new(&mut io, HOME).probe_movie("/v.webm").verdict, ss::MovieVerdict::Reject);
-    let mut io = FakeIo::new().with_bin("ffprobe").with_run("-show_streams", 1, "", "Invalid data");
-    assert_eq!(Splash::new(&mut io, HOME).probe_movie("/v.webm").verdict, ss::MovieVerdict::Reject);
+    assert_eq!(
+        Splash::new(&mut io, HOME).probe_movie("/v.webm").verdict,
+        ss::MovieVerdict::Reject
+    );
+    let mut io = FakeIo::new()
+        .with_bin("ffprobe")
+        .with_run("-show_streams", 1, "", "Invalid data");
+    assert_eq!(
+        Splash::new(&mut io, HOME).probe_movie("/v.webm").verdict,
+        ss::MovieVerdict::Reject
+    );
 }
 
 /// Real small videos made by ffmpeg in a temporary directory — parsing
 /// live ffprobe output, not only samples.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: ffmpeg and ffprobe")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: ffmpeg and ffprobe"
+)]
 fn movie_probe_on_real_clips() {
     use std::process::Command;
-    let have = |b: &str| Command::new(b).arg("-version").output().map(|o| o.status.success()).unwrap_or(false);
+    let have = |b: &str| {
+        Command::new(b)
+            .arg("-version")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    };
     if !have("ffmpeg") || !have("ffprobe") {
         eprintln!("ffmpeg/ffprobe нет — проверка пропущена");
         return;
@@ -2878,19 +3436,37 @@ fn movie_probe_on_real_clips() {
         args.extend(codec.iter().map(|s| s.to_string()));
         args.push("-shortest".into());
         args.push(path.to_string_lossy().into_owned());
-        let ok = Command::new("ffmpeg").args(&args).status().map(|s| s.success()).unwrap_or(false);
+        let ok = Command::new("ffmpeg")
+            .args(&args)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
         assert!(ok, "ffmpeg не сделал {name}");
         let argv = ss::ffprobe_streams_argv("ffprobe", &path.to_string_lossy());
         let out = Command::new(&argv[0]).args(&argv[1..]).output().unwrap();
         ss::check_movie_probe(&String::from_utf8_lossy(&out.stdout))
     };
-    let vp9 = ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-c:a", "libopus"];
+    let vp9 = [
+        "-c:v",
+        "libvpx-vp9",
+        "-deadline",
+        "realtime",
+        "-cpu-used",
+        "8",
+        "-c:a",
+        "libopus",
+    ];
     let c = make("ok.webm", "640x360", "2", &vp9);
     assert_eq!(c.verdict, ss::MovieVerdict::AsIs, "{c:?}");
     assert!((c.duration - 2.0).abs() < 0.2, "{c:?}");
     let c = make("small.webm", "320x240", "2", &vp9);
     assert_eq!(c.verdict, ss::MovieVerdict::Reject, "{c:?}");
-    let c = make("other.mkv", "640x360", "2", &["-c:v", "mpeg4", "-c:a", "mp2"]);
+    let c = make(
+        "other.mkv",
+        "640x360",
+        "2",
+        &["-c:v", "mpeg4", "-c:a", "mp2"],
+    );
     assert_eq!(c.verdict, ss::MovieVerdict::Transcode, "{c:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -2926,19 +3502,41 @@ fn own_movie_names_are_safe_latin() {
     assert_eq!(ss::safe_movie_stem("Days Gone — Intro!"), "days-gone-intro");
     assert_eq!(ss::safe_movie_stem("Щедрий вечір"), "shchedriy-vechir");
     let cjk = ss::safe_movie_stem("和风");
-    assert!(cjk.starts_with("movie-") && cjk.len() == "movie-".len() + 8, "{cjk}");
-    assert_eq!(cjk, ss::safe_movie_stem("和风"), "the same name — the same file name");
+    assert!(
+        cjk.starts_with("movie-") && cjk.len() == "movie-".len() + 8,
+        "{cjk}"
+    );
+    assert_eq!(
+        cjk,
+        ss::safe_movie_stem("和风"),
+        "the same name — the same file name"
+    );
     assert_eq!(ss::safe_movie_stem("   "), "startup-movie");
     assert!(ss::safe_movie_stem("Мой ролик")
         .chars()
         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'));
 
-    let existing: Vec<String> = ["intro.webm", "Intro-2.webm", "x.jpg"].iter().map(|s| s.to_string()).collect();
-    assert_eq!(ss::unique_movie_file_name("new", ".webm", &existing), "new.webm");
-    assert_eq!(ss::unique_movie_file_name("intro", ".webm", &existing), "intro-3.webm");
+    let existing: Vec<String> = ["intro.webm", "Intro-2.webm", "x.jpg"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    assert_eq!(
+        ss::unique_movie_file_name("new", ".webm", &existing),
+        "new.webm"
+    );
+    assert_eq!(
+        ss::unique_movie_file_name("intro", ".webm", &existing),
+        "intro-3.webm"
+    );
     assert_eq!(ss::movie_part_name("intro.webm"), ".intro.webm.part");
-    assert_eq!(ss::split_name("/a/Мой ролик.WebM"), ("Мой ролик.WebM".to_string(), "Мой ролик".to_string()));
-    assert_eq!(ss::split_name("/a/.hidden"), (".hidden".to_string(), ".hidden".to_string()));
+    assert_eq!(
+        ss::split_name("/a/Мой ролик.WebM"),
+        ("Мой ролик.WebM".to_string(), "Мой ролик".to_string())
+    );
+    assert_eq!(
+        ss::split_name("/a/.hidden"),
+        (".hidden".to_string(), ".hidden".to_string())
+    );
 }
 
 /// `-progress pipe:1` lines → seconds done; the share needs a known duration.
@@ -2946,7 +3544,10 @@ fn own_movie_names_are_safe_latin() {
 fn ffmpeg_progress_lines() {
     assert_eq!(ss::parse_ffmpeg_progress("out_time_us=2500000"), Some(2.5));
     assert_eq!(ss::parse_ffmpeg_progress("out_time_ms=1000000"), Some(1.0));
-    assert_eq!(ss::parse_ffmpeg_progress("out_time=00:01:02.500000"), Some(62.5));
+    assert_eq!(
+        ss::parse_ffmpeg_progress("out_time=00:01:02.500000"),
+        Some(62.5)
+    );
     assert_eq!(ss::parse_ffmpeg_progress("out_time_us=N/A"), None);
     assert_eq!(ss::parse_ffmpeg_progress("progress=continue"), None);
     assert_eq!(ss::progress_fraction(2.0, 4.0), Some(0.5));
@@ -2954,7 +3555,13 @@ fn ffmpeg_progress_lines() {
     assert_eq!(ss::progress_fraction(1.0, 0.0), None);
     let argv = ss::transcode_argv("/usr/bin/ffmpeg", "/in.mp4", "/out/.a.webm.part");
     let line = argv.join(" ");
-    for needle in ["libvpx-vp9", "libopus", "-progress pipe:1", "-f webm", "-map 0:a:0?"] {
+    for needle in [
+        "libvpx-vp9",
+        "libopus",
+        "-progress pipe:1",
+        "-f webm",
+        "-map 0:a:0?",
+    ] {
         assert!(line.contains(needle), "{needle}: {line}");
     }
     assert_eq!(argv.last().map(String::as_str), Some("/out/.a.webm.part"));
@@ -2967,54 +3574,115 @@ fn steam_choice_from_config_vdf() {
                \t\t\t\t\"Customization\"\n\t\t\t\t{\n\t\t\t\t\t\"StartupMovie\"\n\t\t\t\t\t{\n\
                \t\t\t\t\t\t\"MovieID\"\t\t\"0\"\n\t\t\t\t\t\t\"LocalPath\"\t\t\"/uioverrides/movies/intro.webm\"\n\
                \t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n";
-    assert_eq!(ss::parse_steam_startup_movie(vdf).as_deref(), Some("/uioverrides/movies/intro.webm"));
+    assert_eq!(
+        ss::parse_steam_startup_movie(vdf).as_deref(),
+        Some("/uioverrides/movies/intro.webm")
+    );
     let top = "\"Customization\" { \"StartupMovie\" { \"LocalPath\" \"/communityitemscache/startupmovies/1_a.webM\" } }";
     assert_eq!(
         ss::parse_steam_startup_movie(top).as_deref(),
         Some("/communityitemscache/startupmovies/1_a.webM")
     );
-    let shuffle = "\"Customization\" { \"StartupMovie\" { \"LocalPath\" \"/x.webm\" \"Shuffle\" \"1\" } }";
+    let shuffle =
+        "\"Customization\" { \"StartupMovie\" { \"LocalPath\" \"/x.webm\" \"Shuffle\" \"1\" } }";
     assert_eq!(ss::parse_steam_startup_movie(shuffle), None);
-    assert_eq!(ss::parse_steam_startup_movie("\"InstallConfigStore\" { }"), None);
+    assert_eq!(
+        ss::parse_steam_startup_movie("\"InstallConfigStore\" { }"),
+        None
+    );
     assert_eq!(ss::parse_steam_startup_movie(""), None);
     assert_eq!(
         ss::steam_choice_path("/S/", "/uioverrides/movies/intro.webm"),
         "/S/config/uioverrides/movies/intro.webm"
     );
 
-    let own = vec!["/S/config/uioverrides/movies".to_string(), "/H/.local/share/rexon/startup-movies".to_string()];
+    let own = vec![
+        "/S/config/uioverrides/movies".to_string(),
+        "/H/.local/share/rexon/startup-movies".to_string(),
+    ];
     let mut movies = vec![
         json!({"path": "/S/steamui/movies/deck_startup.webm"}),
         json!({"path": "/S/config/communityitemscache/startupmovies/1_a.webm"}),
         json!({"path": "/S/config/uioverrides/movies/intro.webm"}),
         json!({"path": "/H/.local/share/rexon/startup-movies/old.mp4"}),
     ];
-    ss::mark_movies(&mut movies, Some("/S/config/communityitemscache/startupmovies/1_a.webM"), &own);
+    ss::mark_movies(
+        &mut movies,
+        Some("/S/config/communityitemscache/startupmovies/1_a.webM"),
+        &own,
+    );
     let flags: Vec<(bool, bool)> = movies
         .iter()
-        .map(|m| (m["steam_selected"].as_bool().unwrap(), m["deletable"].as_bool().unwrap()))
+        .map(|m| {
+            (
+                m["steam_selected"].as_bool().unwrap(),
+                m["deletable"].as_bool().unwrap(),
+            )
+        })
         .collect();
-    assert_eq!(flags, vec![(false, false), (true, false), (false, true), (false, true)]);
+    assert_eq!(
+        flags,
+        vec![(false, false), (true, false), (false, true), (false, true)]
+    );
 }
 
 /// Only clips lying directly in our folders are «own»; an old selection
 /// outside them (and outside Steam) must be copied.
 #[test]
 fn own_movie_paths_and_migration() {
-    let own = vec!["/S/config/uioverrides/movies".to_string(), "/H/.local/share/rexon/startup-movies".to_string()];
-    assert!(ss::is_own_movie_path("/S/config/uioverrides/movies/a.webm", &own));
-    assert!(ss::is_own_movie_path("/H/.local/share/rexon/startup-movies/b.mp4", &own));
-    assert!(!ss::is_own_movie_path("/S/steamui/movies/deck_startup.webm", &own));
-    assert!(!ss::is_own_movie_path("/S/config/uioverrides/movies/sub/a.webm", &own));
-    assert!(!ss::is_own_movie_path("/S/config/uioverrides/movies/../../steamui/movies/a.webm", &own));
-    assert!(!ss::is_own_movie_path("/S/config/uioverrides/movies/.a.webm.part", &own));
+    let own = vec![
+        "/S/config/uioverrides/movies".to_string(),
+        "/H/.local/share/rexon/startup-movies".to_string(),
+    ];
+    assert!(ss::is_own_movie_path(
+        "/S/config/uioverrides/movies/a.webm",
+        &own
+    ));
+    assert!(ss::is_own_movie_path(
+        "/H/.local/share/rexon/startup-movies/b.mp4",
+        &own
+    ));
+    assert!(!ss::is_own_movie_path(
+        "/S/steamui/movies/deck_startup.webm",
+        &own
+    ));
+    assert!(!ss::is_own_movie_path(
+        "/S/config/uioverrides/movies/sub/a.webm",
+        &own
+    ));
+    assert!(!ss::is_own_movie_path(
+        "/S/config/uioverrides/movies/../../steamui/movies/a.webm",
+        &own
+    ));
+    assert!(!ss::is_own_movie_path(
+        "/S/config/uioverrides/movies/.a.webm.part",
+        &own
+    ));
     assert!(!ss::is_own_movie_path("a.webm", &own));
 
-    assert!(ss::needs_migration("/H/Видео/мой.mp4", true, &own, Some("/S")));
+    assert!(ss::needs_migration(
+        "/H/Видео/мой.mp4",
+        true,
+        &own,
+        Some("/S")
+    ));
     assert!(ss::needs_migration("/H/Видео/мой.mp4", true, &own, None));
-    assert!(!ss::needs_migration("/H/Видео/мой.mp4", false, &own, Some("/S")), "no file — nothing to copy");
-    assert!(!ss::needs_migration("/S/steamui/movies/deck_startup.webm", true, &own, Some("/S")));
-    assert!(!ss::needs_migration("/S/config/uioverrides/movies/a.webm", true, &own, Some("/S")));
+    assert!(
+        !ss::needs_migration("/H/Видео/мой.mp4", false, &own, Some("/S")),
+        "no file — nothing to copy"
+    );
+    assert!(!ss::needs_migration(
+        "/S/steamui/movies/deck_startup.webm",
+        true,
+        &own,
+        Some("/S")
+    ));
+    assert!(!ss::needs_migration(
+        "/S/config/uioverrides/movies/a.webm",
+        true,
+        &own,
+        Some("/S")
+    ));
     assert!(!ss::needs_migration("", true, &own, Some("/S")));
 }
 
@@ -3025,13 +3693,19 @@ fn config_after_move_and_delete() {
     let moved = ss::config_with_replaced_movie(&cfg, "/old.mp4", "/new.mp4");
     assert_eq!(moved["path"], "/new.mp4");
     assert_eq!(moved["favorites"], json!(["/new.mp4", "/b.webm"]));
-    assert_eq!((moved["sound"].clone(), moved["hybrid"].clone()), (json!(false), json!(true)));
+    assert_eq!(
+        (moved["sound"].clone(), moved["hybrid"].clone()),
+        (json!(false), json!(true))
+    );
 
     let gone = ss::config_without_movie(&cfg, "/old.mp4", Some("/b.webm"));
     assert_eq!(gone["path"], "/b.webm");
     assert_eq!(gone["favorites"], json!(["/b.webm"]));
     let other = ss::config_without_movie(&cfg, "/b.webm", None);
-    assert_eq!(other["path"], "/old.mp4", "deleting another clip keeps the choice");
+    assert_eq!(
+        other["path"], "/old.mp4",
+        "deleting another clip keeps the choice"
+    );
     assert_eq!(other["favorites"], json!(["/old.mp4"]));
     assert_eq!(ss::config_without_movie(&cfg, "/old.mp4", None)["path"], "");
 }
@@ -3041,15 +3715,33 @@ fn config_after_move_and_delete() {
 fn import_action_by_verdict_and_steam() {
     let check = |fmt: &str, st: Value| ss::check_movie_probe(&probe_json(fmt, Some("4"), st));
     let webm = check("matroska,webm", json!([vstream("vp9", 1280, 720)]));
-    let mp4 = check("mov,mp4,m4a,3gp,3g2,mj2", json!([vstream("h264", 1280, 720)]));
+    let mp4 = check(
+        "mov,mp4,m4a,3gp,3g2,mj2",
+        json!([vstream("h264", 1280, 720)]),
+    );
     let small = check("matroska,webm", json!([vstream("vp9", 320, 240)]));
     assert_eq!(ss::import_action(&webm, true, true), ss::ImportAction::Copy);
     // An .mkv with VP9 inside: Matroska doctype — converted for Steam.
-    assert_eq!(ss::import_action(&webm, true, false), ss::ImportAction::Transcode);
-    assert_eq!(ss::import_action(&webm, false, false), ss::ImportAction::Copy);
-    assert_eq!(ss::import_action(&mp4, true, false), ss::ImportAction::Transcode);
-    assert_eq!(ss::import_action(&mp4, false, false), ss::ImportAction::Copy);
-    assert!(matches!(ss::import_action(&small, true, true), ss::ImportAction::Refuse(_)));
+    assert_eq!(
+        ss::import_action(&webm, true, false),
+        ss::ImportAction::Transcode
+    );
+    assert_eq!(
+        ss::import_action(&webm, false, false),
+        ss::ImportAction::Copy
+    );
+    assert_eq!(
+        ss::import_action(&mp4, true, false),
+        ss::ImportAction::Transcode
+    );
+    assert_eq!(
+        ss::import_action(&mp4, false, false),
+        ss::ImportAction::Copy
+    );
+    assert!(matches!(
+        ss::import_action(&small, true, true),
+        ss::ImportAction::Refuse(_)
+    ));
 }
 
 const STEAM: &str = "/HOME/.local/share/Steam";
@@ -3058,7 +3750,9 @@ const OWN_REXON: &str = "/HOME/.local/share/rexon/startup-movies";
 const SPLASH_CFG: &str = "/HOME/.config/rexon/session_splash.json";
 
 fn steam_io() -> FakeIo {
-    FakeIo::new().with_dir(STEAM).with_dir(&format!("{STEAM}/config"))
+    FakeIo::new()
+        .with_dir(STEAM)
+        .with_dir(&format!("{STEAM}/config"))
 }
 
 fn import(io: &mut FakeIo, src: &str, cancel: bool) -> (ss::ImportOutcome, Vec<ss::ImportStage>) {
@@ -3074,18 +3768,39 @@ fn import(io: &mut FakeIo, src: &str, cancel: bool) -> (ss::ImportOutcome, Vec<s
 fn flow_import_copies_webm_into_steam_folder() {
     let _lang = i18n_pin::en();
     let src = "/HOME/Видео/Мой ролик.webm";
-    let out = probe_json("matroska,webm", Some("4.0"), json!([vstream("vp9", 1280, 720)]));
-    let mut io = steam_io().with_file(src).with_bin("ffprobe").with_run("-show_streams", 0, &out, "");
+    let out = probe_json(
+        "matroska,webm",
+        Some("4.0"),
+        json!([vstream("vp9", 1280, 720)]),
+    );
+    let mut io =
+        steam_io()
+            .with_file(src)
+            .with_bin("ffprobe")
+            .with_run("-show_streams", 0, &out, "");
     let (res, stages) = import(&mut io, src, false);
     assert!(res.ok, "{res:?}");
     assert_eq!(res.path, format!("{OWN_STEAM}/moy-rolik.webm"));
-    assert!(io.has(&format!("copy {src} → {OWN_STEAM}/.moy-rolik.webm.part")), "{:#?}", io.journal);
-    assert!(io.has(&format!("replace {OWN_STEAM}/.moy-rolik.webm.part → {OWN_STEAM}/moy-rolik.webm")));
+    assert!(
+        io.has(&format!("copy {src} → {OWN_STEAM}/.moy-rolik.webm.part")),
+        "{:#?}",
+        io.journal
+    );
+    assert!(io.has(&format!(
+        "replace {OWN_STEAM}/.moy-rolik.webm.part → {OWN_STEAM}/moy-rolik.webm"
+    )));
     assert!(!io.has("libvpx-vp9"), "nothing to convert");
-    assert_eq!(stages, vec![ss::ImportStage::Checking, ss::ImportStage::Copying]);
+    assert_eq!(
+        stages,
+        vec![ss::ImportStage::Checking, ss::ImportStage::Copying]
+    );
     let cfg = ss::parse_config(io.written.get(SPLASH_CFG).map(String::as_str));
     assert_eq!(cfg["path"], res.path.as_str());
-    assert!(res.message.contains("moy-rolik") && res.message.contains("Steam"), "{}", res.message);
+    assert!(
+        res.message.contains("moy-rolik") && res.message.contains("Steam"),
+        "{}",
+        res.message
+    );
 }
 
 /// An mp4 is converted (VP9 + Opus) with progress; the original is untouched.
@@ -3093,18 +3808,33 @@ fn flow_import_copies_webm_into_steam_folder() {
 fn flow_import_transcodes_for_steam() {
     let _lang = i18n_pin::en();
     let src = "/HOME/clip.mp4";
-    let out = probe_json("mov,mp4,m4a,3gp,3g2,mj2", Some("4.0"), json!([vstream("h264", 1920, 1080)]));
+    let out = probe_json(
+        "mov,mp4,m4a,3gp,3g2,mj2",
+        Some("4.0"),
+        json!([vstream("h264", 1920, 1080)]),
+    );
     let mut io = steam_io()
         .with_file(src)
         .with_bin("ffprobe")
         .with_bin("ffmpeg")
         .with_run("-show_streams", 0, &out, "")
-        .with_run("libvpx-vp9", 0, "out_time_us=1000000\nprogress=continue\nout_time_us=4000000\nprogress=end\n", "");
+        .with_run(
+            "libvpx-vp9",
+            0,
+            "out_time_us=1000000\nprogress=continue\nout_time_us=4000000\nprogress=end\n",
+            "",
+        );
     let (res, stages) = import(&mut io, src, false);
     assert!(res.ok, "{res:?}");
     assert_eq!(res.path, format!("{OWN_STEAM}/clip.webm"));
-    assert!(stages.contains(&ss::ImportStage::Converting(Some(0.25))), "{stages:?}");
-    assert!(stages.contains(&ss::ImportStage::Converting(Some(1.0))), "{stages:?}");
+    assert!(
+        stages.contains(&ss::ImportStage::Converting(Some(0.25))),
+        "{stages:?}"
+    );
+    assert!(
+        stages.contains(&ss::ImportStage::Converting(Some(1.0))),
+        "{stages:?}"
+    );
     assert!(!io.has(&format!("rm {src}")) && !io.has(&format!("copy {src}")));
 }
 
@@ -3113,7 +3843,11 @@ fn flow_import_transcodes_for_steam() {
 fn flow_import_cancel_removes_partial_file() {
     let _lang = i18n_pin::en();
     let src = "/HOME/clip.mp4";
-    let out = probe_json("mov,mp4,m4a,3gp,3g2,mj2", Some("4.0"), json!([vstream("h264", 1920, 1080)]));
+    let out = probe_json(
+        "mov,mp4,m4a,3gp,3g2,mj2",
+        Some("4.0"),
+        json!([vstream("h264", 1920, 1080)]),
+    );
     let mut io = steam_io()
         .with_file(src)
         .with_bin("ffprobe")
@@ -3131,8 +3865,16 @@ fn flow_import_cancel_removes_partial_file() {
 fn flow_import_without_steam_keeps_format() {
     let _lang = i18n_pin::en();
     let src = "/HOME/clip.MP4";
-    let out = probe_json("mov,mp4,m4a,3gp,3g2,mj2", Some("4.0"), json!([vstream("h264", 1920, 1080)]));
-    let mut io = FakeIo::new().with_file(src).with_bin("ffprobe").with_run("-show_streams", 0, &out, "");
+    let out = probe_json(
+        "mov,mp4,m4a,3gp,3g2,mj2",
+        Some("4.0"),
+        json!([vstream("h264", 1920, 1080)]),
+    );
+    let mut io =
+        FakeIo::new()
+            .with_file(src)
+            .with_bin("ffprobe")
+            .with_run("-show_streams", 0, &out, "");
     let (res, _) = import(&mut io, src, false);
     assert!(res.ok, "{res:?}");
     assert_eq!(res.path, format!("{OWN_REXON}/clip.mp4"));
@@ -3149,7 +3891,11 @@ fn flow_import_needs_ffprobe() {
     assert!(!res.ok);
     assert_eq!(stages, vec![ss::ImportStage::Installing]);
     assert!(res.message.contains("ffmpeg"), "{}", res.message);
-    assert!(!io.has("copy ") && !io.has("makedirs"), "all or nothing: {:#?}", io.journal);
+    assert!(
+        !io.has("copy ") && !io.has("makedirs"),
+        "all or nothing: {:#?}",
+        io.journal
+    );
 }
 
 /// A refused clip is not copied, the reason is the check's.
@@ -3157,8 +3903,16 @@ fn flow_import_needs_ffprobe() {
 fn flow_import_refuses_unfit_clip() {
     let _lang = i18n_pin::en();
     let src = "/HOME/tiny.webm";
-    let out = probe_json("matroska,webm", Some("4.0"), json!([vstream("vp9", 320, 240)]));
-    let mut io = steam_io().with_file(src).with_bin("ffprobe").with_run("-show_streams", 0, &out, "");
+    let out = probe_json(
+        "matroska,webm",
+        Some("4.0"),
+        json!([vstream("vp9", 320, 240)]),
+    );
+    let mut io =
+        steam_io()
+            .with_file(src)
+            .with_bin("ffprobe")
+            .with_run("-show_streams", 0, &out, "");
     let (res, _) = import(&mut io, src, false);
     assert!(!res.ok);
     assert_eq!(res.message, ss::msg_movie_too_small(320, 240));
@@ -3168,7 +3922,10 @@ fn flow_import_refuses_unfit_clip() {
 /// Steam's choice and the «own» mark reach the showcase; Rexon's folder is
 /// scanned too.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: builds po/ru.po with the real msgfmt")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: builds po/ru.po with the real msgfmt"
+)]
 fn flow_scan_marks_own_and_steam_choice() {
     let _lang = i18n_pin::ru();
     let mut io = steam_io()
@@ -3189,7 +3946,13 @@ fn flow_scan_marks_own_and_steam_choice() {
         .iter()
         .map(|m| {
             (
-                m["path"].as_str().unwrap().rsplit('/').next().unwrap().to_string(),
+                m["path"]
+                    .as_str()
+                    .unwrap()
+                    .rsplit('/')
+                    .next()
+                    .unwrap()
+                    .to_string(),
                 m["steam_selected"].as_bool().unwrap(),
                 m["deletable"].as_bool().unwrap(),
             )
@@ -3204,7 +3967,10 @@ fn flow_scan_marks_own_and_steam_choice() {
         ]
     );
     assert_eq!(movies[2]["origin"], "custom");
-    assert_eq!(movies[2]["origin_label"], ss::origin_label(ss::ORIGIN_CUSTOM).as_str());
+    assert_eq!(
+        movies[2]["origin_label"],
+        ss::origin_label(ss::ORIGIN_CUSTOM).as_str()
+    );
 }
 
 /// Deleting: only own clips; the selection moves to another found clip.
@@ -3220,7 +3986,10 @@ fn flow_delete_only_own_and_reselect() {
         .with_file(&own)
         .with_file(&format!("{OWN_STEAM}/intro.jpg"))
         .with_file(SPLASH_CFG);
-    io.texts.insert(SPLASH_CFG.into(), json!({"path": own, "sound": true, "favorites": [own]}).to_string());
+    io.texts.insert(
+        SPLASH_CFG.into(),
+        json!({"path": own, "sound": true, "favorites": [own]}).to_string(),
+    );
     let refused = Splash::new(&mut io, HOME).delete_own_movie(&builtin);
     assert_eq!(refused, Err(ss::msg_delete_not_own()));
     assert!(!io.has(&format!("rm {builtin}")));
@@ -3229,7 +3998,11 @@ fn flow_delete_only_own_and_reselect() {
     assert_eq!(done, Ok(ss::msg_deleted("intro")));
     assert!(io.has(&format!("rm {own}")) && io.has(&format!("rm {OWN_STEAM}/intro.jpg")));
     let cfg = ss::parse_config(io.texts.get(SPLASH_CFG).map(String::as_str));
-    assert_eq!(cfg["path"], builtin.as_str(), "the splash is not left without a clip");
+    assert_eq!(
+        cfg["path"],
+        builtin.as_str(),
+        "the splash is not left without a clip"
+    );
     assert_eq!(cfg["favorites"], json!([]));
 }
 
@@ -3256,8 +4029,14 @@ fn flow_migrate_old_selection() {
     let _lang = i18n_pin::en();
     let old = "/HOME/Видео/старый.mp4";
     let mut io = steam_io().with_file(old).with_file(SPLASH_CFG);
-    io.texts.insert(SPLASH_CFG.into(), json!({"path": old, "sound": false, "favorites": [old]}).to_string());
-    assert_eq!(Splash::new(&mut io, HOME).migration_candidate().as_deref(), Some(old));
+    io.texts.insert(
+        SPLASH_CFG.into(),
+        json!({"path": old, "sound": false, "favorites": [old]}).to_string(),
+    );
+    assert_eq!(
+        Splash::new(&mut io, HOME).migration_candidate().as_deref(),
+        Some(old)
+    );
     let res = Splash::new(&mut io, HOME).migrate_movie(old);
     assert!(res.ok, "{res:?}");
     // An mp4 is not for Steam: it goes into Rexon's own folder, without conversion.
@@ -3267,7 +4046,11 @@ fn flow_migrate_old_selection() {
     assert_eq!(cfg["path"], res.path.as_str());
     assert_eq!(cfg["favorites"], json!([res.path]));
     assert_eq!(cfg["sound"], false);
-    assert_eq!(Splash::new(&mut io, HOME).migration_candidate(), None, "nothing left to move");
+    assert_eq!(
+        Splash::new(&mut io, HOME).migration_candidate(),
+        None,
+        "nothing left to move"
+    );
 }
 
 /// New captions in English — without Russian.
@@ -3300,10 +4083,19 @@ fn own_movie_import_texts_in_english() {
 /// nothing behind, deletion removes the copy. The real Steam and the real
 /// config are not touched: `XDG_*` are overridden.
 #[test]
-#[cfg_attr(feature = "isolated-checks", ignore = "needs a live machine: ffmpeg and ffprobe")]
+#[cfg_attr(
+    feature = "isolated-checks",
+    ignore = "needs a live machine: ffmpeg and ffprobe"
+)]
 fn live_import_on_temporary_home() {
     use std::process::Command;
-    let have = |b: &str| Command::new(b).arg("-version").output().map(|o| o.status.success()).unwrap_or(false);
+    let have = |b: &str| {
+        Command::new(b)
+            .arg("-version")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    };
     if !have("ffmpeg") || !have("ffprobe") {
         eprintln!("ffmpeg/ffprobe нет — проверка пропущена");
         return;
@@ -3315,8 +4107,22 @@ fn live_import_on_temporary_home() {
     let src = home.join("Видео/Мой ролик.mkv");
     let ok = Command::new("ffmpeg")
         .args([
-            "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=10:duration=2", "-f", "lavfi",
-            "-i", "sine=duration=2", "-c:v", "mpeg4", "-c:a", "mp2", "-shortest",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=640x360:rate=10:duration=2",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=duration=2",
+            "-c:v",
+            "mpeg4",
+            "-c:a",
+            "mp2",
+            "-shortest",
         ])
         .arg(&src)
         .status()
@@ -3337,17 +4143,25 @@ fn live_import_on_temporary_home() {
     let mut io = live();
     let res = Splash::new(&mut io, &home_s).import_movie(&src_s, &|| true, &mut |_| {});
     assert!(!res.ok);
-    let left: Vec<_> = std::fs::read_dir(&dir).map(|r| r.filter_map(|e| e.ok()).collect()).unwrap_or_default();
+    let left: Vec<_> = std::fs::read_dir(&dir)
+        .map(|r| r.filter_map(|e| e.ok()).collect())
+        .unwrap_or_default();
     assert!(left.is_empty(), "после отмены осталось: {left:?}");
 
     // A full import.
     let mut io = live();
     let mut stages = Vec::new();
-    let res = Splash::new(&mut io, &home_s).import_movie(&src_s, &|| false, &mut |s| stages.push(s));
+    let res =
+        Splash::new(&mut io, &home_s).import_movie(&src_s, &|| false, &mut |s| stages.push(s));
     assert!(res.ok, "{res:?}");
     assert_eq!(res.path, dir.join("moy-rolik.webm").to_string_lossy());
     assert!(src.is_file(), "оригинал не тронут");
-    assert!(stages.iter().any(|s| matches!(s, ss::ImportStage::Converting(_))), "{stages:?}");
+    assert!(
+        stages
+            .iter()
+            .any(|s| matches!(s, ss::ImportStage::Converting(_))),
+        "{stages:?}"
+    );
     let argv = ss::ffprobe_streams_argv("ffprobe", &res.path);
     let out = Command::new(&argv[0]).args(&argv[1..]).output().unwrap();
     let check = ss::check_movie_probe(&String::from_utf8_lossy(&out.stdout));
@@ -3358,10 +4172,15 @@ fn live_import_on_temporary_home() {
     // The showcase sees it as own; deletion removes it.
     let mut io = live();
     let movies = Splash::new(&mut io, &home_s).scan_startup_movies();
-    let mine = movies.iter().find(|m| m["path"] == res.path.as_str()).expect("ролик в витрине");
+    let mine = movies
+        .iter()
+        .find(|m| m["path"] == res.path.as_str())
+        .expect("ролик в витрине");
     assert_eq!(mine["deletable"], true);
     let mut io = live();
-    assert!(Splash::new(&mut io, &home_s).delete_own_movie(&res.path).is_ok());
+    assert!(Splash::new(&mut io, &home_s)
+        .delete_own_movie(&res.path)
+        .is_ok());
     assert!(!std::path::Path::new(&res.path).exists());
     let _ = std::fs::remove_dir_all(&home);
 }

@@ -132,7 +132,6 @@ pub mod qobject {
         // Placeholder text when the vendored interface's plugins are not built.
         #[qproperty(QString, no_qml_modules_text, cxx_name = "noQmlModulesText",
                     READ = no_qml_modules_text, CONSTANT)]
-
         // ── Start states of the tab: "connecting…", "no daemon", "pages". The
         // state numbers, labels, icon and reason text come from the core
         // (`we_window::STATE_*`, `TEXT_*`, `no_daemon_text`). There is not a single
@@ -164,7 +163,6 @@ pub mod qobject {
         // core (`we_window::CONNECT_TIMEOUT_MS`).
         #[qproperty(i32, connect_timeout_ms, cxx_name = "connectTimeoutMs",
                     READ = connect_timeout_ms, CONSTANT)]
-
         // ── The environment the tab opened in. Answered once when the object
         // is created: neither the plugins nor the dev mode marker appear or
         // disappear while Rexon is running.
@@ -172,7 +170,6 @@ pub mod qobject {
                     READ = qml_available, CONSTANT)]
         #[qproperty(bool, dev_mode, cxx_name = "devMode",
                     READ = dev_mode, CONSTANT)]
-
         // ── The rail itself. The items change together with the parity
         // divergence marker: it lives right in the label of the "Dev." button.
         #[qproperty(QList_QVariant, rail_items, cxx_name = "railItems",
@@ -187,7 +184,6 @@ pub mod qobject {
         #[qproperty(i32, current_index, cxx_name = "currentIndex",
                     READ = current_index, WRITE = set_current_index,
                     NOTIFY = current_index_changed)]
-
         // Directory of waywallen's vendored interface (`qml_ui/` of the package).
         //
         // Warning: the value comes from the page host rather than being computed
@@ -198,19 +194,16 @@ pub mod qobject {
         #[qproperty(QString, vendor_qml_dir, cxx_name = "vendorQmlDir",
                     READ = vendor_qml_dir, WRITE = set_vendor_qml_dir,
                     NOTIFY = vendor_qml_dir_changed)]
-
         // Address of the shell around the vendored page (`PageHost.qml`) — OUR
         // file next to the vendored interface. Empty until the host names the
         // directory.
         #[qproperty(QUrl, page_host_url, cxx_name = "pageHostUrl",
                     READ = page_host_url, NOTIFY = vendor_qml_dir_changed)]
-
         // Palette of the active skin (rule #17). Not CONSTANT: the skin is changed
         // on the fly, and without a signal an open tab would stay in the previous
         // colours.
         #[qproperty(QMap_QString_QVariant, palette, READ = palette,
                     NOTIFY = palette_changed)]
-
         // ── "Whose background": the strip above the page when a third-party shell
         // is alive (Noctalia, DankMaterialShell). The decision, text and labels
         // are the core's (`rexon_core::desktop_shell`); here there is only laying
@@ -971,7 +964,10 @@ impl qobject::WallpaperEngineModel {
         if reason.is_empty() {
             return QString::from(&ww::text_no_daemon());
         }
-        QString::from(&ww::no_daemon_text_in(reason, crate::we_env::rexon_packaged()))
+        QString::from(&ww::no_daemon_text_in(
+            reason,
+            crate::we_env::rexon_packaged(),
+        ))
     }
 
     /// Switch to a screen. One entry for all transitions: the signal is sent
@@ -1026,9 +1022,7 @@ impl qobject::WallpaperEngineModel {
     /// trust it.
     fn apply_health(self: Pin<&mut Self>, state: &QString) {
         match ww::health_verdict(&state.to_string()) {
-            ww::HealthVerdict::Ready => {
-                self.switch_state(ww::STATE_PAGES as i32, String::new())
-            }
+            ww::HealthVerdict::Ready => self.switch_state(ww::STATE_PAGES as i32, String::new()),
             ww::HealthVerdict::NotReady(reason) => self.fail(reason),
         }
     }
@@ -1138,7 +1132,10 @@ impl qobject::WallpaperEngineModel {
 
 /// Shell by the strip identifier (`noctalia` | `dms`).
 fn shell_from_id(id: &str) -> Option<rexon_core::system::DesktopShell> {
-    rexon_core::system::DesktopShell::all().iter().copied().find(|s| s.as_str() == id)
+    rexon_core::system::DesktopShell::all()
+        .iter()
+        .copied()
+        .find(|s| s.as_str() == id)
 }
 
 impl cxx_qt::Initialize for qobject::WallpaperEngineModel {

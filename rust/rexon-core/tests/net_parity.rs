@@ -97,7 +97,10 @@ struct FakeNet {
 
 impl FakeNet {
     fn with(replies: Vec<Reply>) -> Self {
-        FakeNet { replies: replies.into_iter().rev().collect(), ..Default::default() }
+        FakeNet {
+            replies: replies.into_iter().rev().collect(),
+            ..Default::default()
+        }
     }
 
     /// One and the same transient failure for ALL of the core's attempts: this checks
@@ -105,13 +108,18 @@ impl FakeNet {
     fn always_failing(detail: &str) -> Self {
         Self::with(
             (0..ATTEMPTS)
-                .map(|_| Reply::Fail(NetError::Transport { detail: detail.into() }))
+                .map(|_| {
+                    Reply::Fail(NetError::Transport {
+                        detail: detail.into(),
+                    })
+                })
                 .collect(),
         )
     }
 
     fn next(&mut self, url: &str, ua: &str, timeout: u64) -> Reply {
-        self.requests.push((url.to_string(), ua.to_string(), timeout));
+        self.requests
+            .push((url.to_string(), ua.to_string(), timeout));
         self.replies.pop().expect("лишний сетевой запрос")
     }
 
@@ -218,7 +226,11 @@ impl NetIo for FakeNet {
 
 impl OcsCacheIo for FakeNet {
     fn cache_get_list(&mut self, key: &str) -> Option<(Vec<ThemeItem>, i64)> {
-        let out = if self.lists.is_empty() { None } else { self.lists.remove(0) };
+        let out = if self.lists.is_empty() {
+            None
+        } else {
+            self.lists.remove(0)
+        };
         self.cache
             .push(json!({"call": "get_list", "key": key, "hit": out.is_some()}));
         out
@@ -231,7 +243,11 @@ impl OcsCacheIo for FakeNet {
     }
 
     fn cache_get_item(&mut self, content_id: &str) -> Option<ThemeItem> {
-        let out = if self.items.is_empty() { None } else { self.items.remove(0) };
+        let out = if self.items.is_empty() {
+            None
+        } else {
+            self.items.remove(0)
+        };
         self.cache
             .push(json!({"call": "get_item", "id": content_id, "hit": out.is_some()}));
         out
@@ -242,7 +258,11 @@ impl OcsCacheIo for FakeNet {
     }
 
     fn cache_get_item_detail(&mut self, content_id: &str, max_age_secs: u64) -> Option<ThemeItem> {
-        let out = if self.details.is_empty() { None } else { self.details.remove(0) };
+        let out = if self.details.is_empty() {
+            None
+        } else {
+            self.details.remove(0)
+        };
         self.cache.push(json!({
             "call": "get_item_detail", "id": content_id,
             "max_age": max_age_secs, "hit": out.is_some()
@@ -251,7 +271,11 @@ impl OcsCacheIo for FakeNet {
     }
 
     fn cache_get_preview(&mut self, url: &str) -> Option<String> {
-        let out = if self.previews.is_empty() { None } else { self.previews.remove(0) };
+        let out = if self.previews.is_empty() {
+            None
+        } else {
+            self.previews.remove(0)
+        };
         self.cache.push(json!({
             "call": "get_preview", "url": url,
             "hit": out.as_deref().map(|s| !s.is_empty()).unwrap_or(false)
@@ -305,7 +329,11 @@ fn assert_requests_retried(io: &FakeNet, want: &Value, ctx: &str, attempts: usiz
             w["headers"]["User-agent"].as_str().unwrap(),
             "{ctx}: User-Agent"
         );
-        assert_eq!(got.2 as i64, w["timeout"].as_i64().unwrap(), "{ctx}: таймаут");
+        assert_eq!(
+            got.2 as i64,
+            w["timeout"].as_i64().unwrap(),
+            "{ctx}: таймаут"
+        );
     }
 }
 
@@ -314,7 +342,11 @@ fn assert_requests_retried(io: &FakeNet, want: &Value, ctx: &str, attempts: usiz
 fn assert_retries(io: &FakeNet, ctx: &str, retries: usize) {
     let notices = io.logs.iter().filter(|l| is_retry_notice(&l.1)).count();
     assert_eq!(notices, retries, "{ctx}: извещений о повторе");
-    assert_eq!(io.slept, WAITS[..retries].to_vec(), "{ctx}: паузы между попытками");
+    assert_eq!(
+        io.slept,
+        WAITS[..retries].to_vec(),
+        "{ctx}: паузы между попытками"
+    );
 }
 
 fn assert_cache(io: &FakeNet, want: &Value, ctx: &str) {
@@ -503,7 +535,10 @@ fn search_broken_xml_matches_python() {
     assert_eq!(io.logs.len(), 1);
     assert_eq!(io.logs[0].0, LogLevel::Error);
     let prefix = "OCS XML parse error: ";
-    assert!(want["logs"][0]["message"].as_str().unwrap().starts_with(prefix));
+    assert!(want["logs"][0]["message"]
+        .as_str()
+        .unwrap()
+        .starts_with(prefix));
     assert!(io.logs[0].1.starts_with(prefix), "{}", io.logs[0].1);
 }
 
@@ -535,7 +570,10 @@ fn cached_search_never_touches_network() {
     io.lists = vec![Some((vec![cached_item("777", "из кеша", 104)], 42))];
     let mut c = client(io);
     let got = c.cached_search("104", 0, "new", "");
-    assert_eq!(got.as_ref().map(|(i, t)| (ids(i), *t)), Some((vec!["777"], 42)));
+    assert_eq!(
+        got.as_ref().map(|(i, t)| (ids(i), *t)),
+        Some((vec!["777"], 42))
+    );
     let io = c.into_io();
     assert!(io.requests.is_empty(), "cached_search не ходит в сеть");
     assert_eq!(io.cache.len(), 1);
@@ -553,7 +591,10 @@ fn get_item_ok_matches_python() {
 
     assert_eq!(got.item.id, want["item"]["id"].as_str().unwrap());
     assert_eq!(got.item.name, want["item"]["name"].as_str().unwrap());
-    assert_eq!(got.comment_count, want["item"]["comment_count"].as_i64().unwrap());
+    assert_eq!(
+        got.comment_count,
+        want["item"]["comment_count"].as_i64().unwrap()
+    );
     assert_trace(&c.into_io(), &want, "get_item_ok");
 }
 
@@ -581,7 +622,10 @@ fn get_item_net_fail_falls_back_to_cache() {
 #[test]
 fn get_item_keeps_the_list_download_count() {
     let mut io = FakeNet::with(vec![Reply::Ok(LIST_XML.to_vec(), None)]);
-    io.items = vec![Some(ThemeItem { downloads: 3_118_105, ..cached_item("1352754", "плитка", 104) })];
+    io.items = vec![Some(ThemeItem {
+        downloads: 3_118_105,
+        ..cached_item("1352754", "плитка", 104)
+    })];
     let mut c = client(io);
     let got = c.get_item("1352754").expect("элемент");
     assert_eq!(got.item.downloads, 3_118_105);
@@ -602,7 +646,9 @@ fn get_item_cached_uses_fresh_detail_and_skips_network() {
     let mut io = FakeNet::with(Vec::new());
     io.details = vec![Some(cached_item("2358391", "свежие детали", 0))];
     let mut c = client(io);
-    let got = c.get_item_cached("2358391", DETAIL_TTL_SECS).expect("из кеша");
+    let got = c
+        .get_item_cached("2358391", DETAIL_TTL_SECS)
+        .expect("из кеша");
     assert_eq!(got.item.name, "свежие детали");
     let io = c.into_io();
     assert!(io.requests.is_empty(), "свежие детали не ходят в сеть");
@@ -615,7 +661,9 @@ fn get_item_cached_uses_fresh_detail_and_skips_network() {
     let mut io = FakeNet::with(vec![Reply::Ok(LIST_XML.to_vec(), None)]);
     io.details = vec![None];
     let mut c = client(io);
-    let got = c.get_item_cached("2358391", DETAIL_TTL_SECS).expect("из сети");
+    let got = c
+        .get_item_cached("2358391", DETAIL_TTL_SECS)
+        .expect("из сети");
     // The fixture is a list answer: details parsing takes the first item of the answer.
     assert_eq!(got.item.id, "1352754");
     let io = c.into_io();
@@ -807,7 +855,12 @@ fn download_explicit_link_matches_python() {
     let b = body();
     let io = FakeNet::with(vec![Reply::Ok(b.clone(), Some(b.len() as i64))]);
     let mut c = client(io);
-    assert!(c.download(&theme_with_links(), "/tmp/rexon-test/sub/theme2.zip", 0, false));
+    assert!(c.download(
+        &theme_with_links(),
+        "/tmp/rexon-test/sub/theme2.zip",
+        0,
+        false
+    ));
     let io = c.into_io();
     assert_trace(&io, &want, "download_explicit_link");
     assert!(io.progress.is_empty(), "без колбэка прогресс не зовётся");
@@ -832,7 +885,10 @@ fn download_takes_the_file_chosen_by_name() {
     let mut c = client(io);
     let idx = ocs::file_index_for(&item, "");
     assert!(c.download(&item, "/tmp/rexon-test/sub/auto.tar.xz", idx, false));
-    assert_eq!(c.into_io().requests[0].0, "https://pling.com/p/1/Bibata%20Modern%20Ice.tar.xz");
+    assert_eq!(
+        c.into_io().requests[0].0,
+        "https://pling.com/p/1/Bibata%20Modern%20Ice.tar.xz"
+    );
 }
 
 /// No links — download_url is taken.
@@ -856,7 +912,11 @@ fn download_falls_back_to_download_url() {
 #[test]
 fn download_without_url_is_false() {
     let want = cases()["download_no_url"].clone();
-    let item = ThemeItem { id: "2".into(), name: "X".into(), ..ThemeItem::default() };
+    let item = ThemeItem {
+        id: "2".into(),
+        name: "X".into(),
+        ..ThemeItem::default()
+    };
     let mut c = client(FakeNet::with(vec![]));
     assert!(!c.download(&item, "/tmp/rexon-test/none.zip", -1, false));
     assert!(!want["ok"].as_bool().unwrap());
@@ -914,13 +974,22 @@ fn download_broken_stream_removes_file() {
                 Reply::BrokenRead(
                     Vec::new(),
                     Some(10),
-                    NetError::Transport { detail: "соединение разорвано".into() },
+                    NetError::Transport {
+                        detail: "соединение разорвано".into(),
+                    },
                 )
             })
             .collect(),
     );
     let dest = "/tmp/rexon-test/broken.bin";
-    let ok = ocs::http_download(&mut io, "https://pling.com/p/1/x.tar.gz", dest, false, 120, 0);
+    let ok = ocs::http_download(
+        &mut io,
+        "https://pling.com/p/1/x.tar.gz",
+        dest,
+        false,
+        120,
+        0,
+    );
     assert!(!ok);
     assert_requests_retried(&io, &want, "download_broken_stream", ATTEMPTS);
     assert_retries(&io, "download_broken_stream", ATTEMPTS - 1);
@@ -939,7 +1008,9 @@ fn download_retries_whole_file_after_broken_stream() {
         Reply::BrokenRead(
             b[..b.len() / 2].to_vec(),
             Some(b.len() as i64),
-            NetError::Transport { detail: "соединение разорвано".into() },
+            NetError::Transport {
+                detail: "соединение разорвано".into(),
+            },
         ),
         // Second: the server sends everything.
         Reply::Ok(b.clone(), Some(b.len() as i64)),
@@ -980,7 +1051,10 @@ fn cancelled_request_is_not_retried() {
     })]);
     assert!(ocs::http_get(&mut io, "https://api.opendesktop.org/x", 25).is_none());
     assert_eq!(io.requests.len(), 1, "отменённый запрос повторять нельзя");
-    assert!(io.slept.is_empty(), "и ждать перед несделанным повтором тоже");
+    assert!(
+        io.slept.is_empty(),
+        "и ждать перед несделанным повтором тоже"
+    );
 }
 
 /// The shape of the text that reaches the buyer: the `<urlopen error …>` brackets are added by
@@ -988,9 +1062,14 @@ fn cancelled_request_is_not_retried() {
 #[test]
 fn error_texts_match_python() {
     let want = cases()["exception_texts"].clone();
-    let transport = NetError::Transport { detail: "<urlopen error boom>".into() };
+    let transport = NetError::Transport {
+        detail: "<urlopen error boom>".into(),
+    };
     assert_eq!(transport.to_string(), want["url_error"].as_str().unwrap());
-    let status = NetError::Status { code: 404, reason: "Not Found".into() };
+    let status = NetError::Status {
+        code: 404,
+        reason: "Not Found".into(),
+    };
     assert_eq!(status.to_string(), want["http_error"].as_str().unwrap());
 }
 
@@ -999,11 +1078,22 @@ fn error_texts_match_python() {
 #[test]
 fn russian_human_errors_read_as_before() {
     let _lang = i18n_pin::ru();
-    let status = NetError::Status { code: 404, reason: "Not Found".into() };
-    assert_eq!(status.human(), "Сервер каталога ответил ошибкой 404 (Not Found)");
-    let bare = NetError::Status { code: 503, reason: String::new() };
+    let status = NetError::Status {
+        code: 404,
+        reason: "Not Found".into(),
+    };
+    assert_eq!(
+        status.human(),
+        "Сервер каталога ответил ошибкой 404 (Not Found)"
+    );
+    let bare = NetError::Status {
+        code: 503,
+        reason: String::new(),
+    };
     assert_eq!(bare.human(), "Сервер каталога ответил ошибкой 503");
-    let transport = NetError::Transport { detail: "<urlopen error boom>".into() };
+    let transport = NetError::Transport {
+        detail: "<urlopen error boom>".into(),
+    };
     assert_eq!(
         transport.human(),
         "Не удалось связаться с сервером каталога — проверьте подключение к интернету"
@@ -1014,15 +1104,32 @@ fn russian_human_errors_read_as_before() {
 #[test]
 fn english_human_errors_have_no_russian() {
     let _lang = i18n_pin::en();
-    let status = NetError::Status { code: 404, reason: "Not Found".into() };
-    assert_eq!(status.human(), "The catalog server returned error 404 (Not Found)");
-    let bare = NetError::Status { code: 503, reason: String::new() };
+    let status = NetError::Status {
+        code: 404,
+        reason: "Not Found".into(),
+    };
+    assert_eq!(
+        status.human(),
+        "The catalog server returned error 404 (Not Found)"
+    );
+    let bare = NetError::Status {
+        code: 503,
+        reason: String::new(),
+    };
     assert_eq!(bare.human(), "The catalog server returned error 503");
-    let transport = NetError::Transport { detail: "<urlopen error boom>".into() };
+    let transport = NetError::Transport {
+        detail: "<urlopen error boom>".into(),
+    };
     let text = transport.human();
-    assert_eq!(text, "Couldn't reach the catalog server — check your internet connection");
+    assert_eq!(
+        text,
+        "Couldn't reach the catalog server — check your internet connection"
+    );
     for t in [status.human(), bare.human(), text] {
-        assert!(!t.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)), "{t}");
+        assert!(
+            !t.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)),
+            "{t}"
+        );
     }
 }
 
@@ -1039,7 +1146,12 @@ fn names(pkgs: &[aur::AurPackage]) -> Vec<&str> {
 }
 
 fn want_names(want: &Value) -> Vec<&str> {
-    want["names"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect()
+    want["names"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n.as_str().unwrap())
+        .collect()
 }
 
 #[test]
@@ -1078,7 +1190,12 @@ fn aur_category_matches_python() {
     let mut io = aur_io(3);
     let got = aur::fetch_for_category(&mut io, "cursor").unwrap();
     assert_eq!(names(&got), want_names(&want));
-    let cats: Vec<&str> = want["categories"].as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
+    let cats: Vec<&str> = want["categories"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c.as_str().unwrap())
+        .collect();
     assert!(got.iter().all(|p| cats.contains(&p.category.as_str())));
     assert_requests(&io, &want, "aur_category_cursor");
 }
@@ -1087,7 +1204,9 @@ fn aur_category_matches_python() {
 fn aur_unknown_category_skips_network() {
     let want = cases()["aur_category_unknown"].clone();
     let mut io = aur_io(0);
-    assert!(aur::fetch_for_category(&mut io, "нет-такой").unwrap().is_empty());
+    assert!(aur::fetch_for_category(&mut io, "нет-такой")
+        .unwrap()
+        .is_empty());
     assert_requests(&io, &want, "aur_category_unknown");
 }
 
@@ -1114,10 +1233,19 @@ fn aur_category_pins_curated_of_its_section() {
         Reply::Ok(info.clone(), None),
     ]);
     let got = aur::fetch_category_with_curated(&mut io, "sounds").unwrap();
-    assert_eq!(names(&got), ["aerothemeplasma-sounds-git", "ocean-sound-theme"]);
+    assert_eq!(
+        names(&got),
+        ["aerothemeplasma-sounds-git", "ocean-sound-theme"]
+    );
     let last = &io.requests.last().unwrap().0;
-    assert!(last.contains("/info?") && last.contains("aerothemeplasma-sounds-git"), "{last}");
-    assert!(!last.contains("icons"), "в /info только пакеты своего раздела: {last}");
+    assert!(
+        last.contains("/info?") && last.contains("aerothemeplasma-sounds-git"),
+        "{last}"
+    );
+    assert!(
+        !last.contains("icons"),
+        "в /info только пакеты своего раздела: {last}"
+    );
 
     // /info failed — the section's results without the selection.
     let mut io = FakeNet::with(
@@ -1131,7 +1259,9 @@ fn aur_category_pins_curated_of_its_section() {
 
     // A section without a selection does not go to /info.
     let mut io = FakeNet::with((0..2).map(|_| Reply::Ok(search(&[]), None)).collect());
-    assert!(aur::fetch_category_with_curated(&mut io, "colors").unwrap().is_empty());
+    assert!(aur::fetch_category_with_curated(&mut io, "colors")
+        .unwrap()
+        .is_empty());
     assert_eq!(io.requests.len(), 2);
 }
 
@@ -1145,14 +1275,28 @@ fn aur_global_shelf_on_mate_starts_with_metathemes() {
     let answer = |kind: &str, results: Vec<Value>| -> Vec<u8> {
         serde_json::to_vec(&serde_json::json!({"type": kind, "results": results})).unwrap()
     };
-    let info = answer("multiinfo", vec![
-        pkg("mint-themes", "A collection of Mint themes.", 88),
-        pkg("greybird-gtk-theme", "A grey theme for GNOME, Xfce, GTK+ 2 and 3", 287),
-    ]);
-    let plasma = answer("search", vec![
-        pkg("aerothemeplasma-desktop-git", "Windows 7 look and feel for Plasma", 50),
-        pkg("mint-themes", "A collection of Mint themes.", 88),
-    ]);
+    let info = answer(
+        "multiinfo",
+        vec![
+            pkg("mint-themes", "A collection of Mint themes.", 88),
+            pkg(
+                "greybird-gtk-theme",
+                "A grey theme for GNOME, Xfce, GTK+ 2 and 3",
+                287,
+            ),
+        ],
+    );
+    let plasma = answer(
+        "search",
+        vec![
+            pkg(
+                "aerothemeplasma-desktop-git",
+                "Windows 7 look and feel for Plasma",
+                50,
+            ),
+            pkg("mint-themes", "A collection of Mint themes.", 88),
+        ],
+    );
     let empty = answer("search", vec![]);
     let mut io = FakeNet::with(vec![
         Reply::Ok(info.clone(), None),
@@ -1163,13 +1307,26 @@ fn aur_global_shelf_on_mate_starts_with_metathemes() {
         Reply::Ok(empty.clone(), None),
     ]);
     let got = aur::fetch_category_for_de(&mut io, "global", "mate").unwrap();
-    assert_eq!(names(&got), ["greybird-gtk-theme", "mint-themes", "aerothemeplasma-desktop-git"]);
+    assert_eq!(
+        names(&got),
+        [
+            "greybird-gtk-theme",
+            "mint-themes",
+            "aerothemeplasma-desktop-git"
+        ]
+    );
     assert!(got.iter().all(|p| p.category == "global"));
     let first = &io.requests[0].0;
-    assert!(first.contains("/info?") && first.contains("ubuntu-mate-themes"), "{first}");
+    assert!(
+        first.contains("/info?") && first.contains("ubuntu-mate-themes"),
+        "{first}"
+    );
 
     // The search: only the matching MATE packages, then the section's search.
-    let mut io = FakeNet::with(vec![Reply::Ok(info.clone(), None), Reply::Ok(empty.clone(), None)]);
+    let mut io = FakeNet::with(vec![
+        Reply::Ok(info.clone(), None),
+        Reply::Ok(empty.clone(), None),
+    ]);
     let got = aur::search_in_category_for_de(&mut io, "grey", "global", "mate").unwrap();
     assert_eq!(names(&got), ["greybird-gtk-theme"]);
 
@@ -1183,7 +1340,10 @@ fn aur_global_shelf_on_mate_starts_with_metathemes() {
 /// order, dedup and different sort orders.
 #[test]
 fn aur_virtual_categories_match_python() {
-    for (key, case) in [("popular", "aur_category_popular"), ("new", "aur_category_new")] {
+    for (key, case) in [
+        ("popular", "aur_category_popular"),
+        ("new", "aur_category_new"),
+    ] {
         let want = cases()[case].clone();
         let mut io = aur_io(want["requests"].as_array().unwrap().len());
         let got = aur::fetch_for_category(&mut io, key).unwrap();
@@ -1239,17 +1399,27 @@ fn aur_shape_errors_in_english() {
     let _lang = i18n_pin::en();
     let mut io = FakeNet::with(vec![Reply::Ok(b"[1,2]".to_vec(), None)]);
     let err = aur::search_aur(&mut io, "plasma", None).unwrap_err();
-    assert_eq!(err.to_string(), "AUR RPC returned a list instead of an object");
+    assert_eq!(
+        err.to_string(),
+        "AUR RPC returned a list instead of an object"
+    );
     let mut io = FakeNet::with(vec![Reply::Ok(b"<html>503</html>".to_vec(), None)]);
     let err = aur::search_aur(&mut io, "plasma", None).unwrap_err();
-    assert!(err.to_string().starts_with("AUR RPC returned something other than JSON: "), "{err}");
+    assert!(
+        err.to_string()
+            .starts_with("AUR RPC returned something other than JSON: "),
+        "{err}"
+    );
 }
 
 /// An RPC-level error is passed upward with the server's text (or a placeholder).
 #[test]
 fn aur_rpc_error_messages_match_python() {
     for (case, body) in [
-        ("aur_rpc_error", r#"{"type":"error","error":"too many results"}"#),
+        (
+            "aur_rpc_error",
+            r#"{"type":"error","error":"too many results"}"#,
+        ),
         ("aur_rpc_error_no_text", r#"{"type":"error"}"#),
     ] {
         let want = cases()[case].clone();
@@ -1286,7 +1456,8 @@ fn aur_net_fail_propagates() {
 // `format=json`).
 
 const FAILED_999_XML: &[u8] = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ocs><meta><status>failed</status><statuscode>999</statuscode><message>unknown request</message></meta></ocs>\n";
-const FAILED_999_JSON: &[u8] = br#"{"status":"failed","statuscode":999,"message":"unknown request"}"#;
+const FAILED_999_JSON: &[u8] =
+    br#"{"status":"failed","statuscode":999,"message":"unknown request"}"#;
 
 /// Not a single page entry in the cache — an error answer does not overwrite a good cache.
 fn assert_no_list_written(io: &FakeNet, ctx: &str) {
@@ -1306,7 +1477,10 @@ fn store_refusal_999_is_an_error_not_an_empty_page() {
         let got = c.search_checked("104", 0, 20, "new", "Nordic", true);
         assert_eq!(
             got.unwrap_err(),
-            ocs::StoreFailure::Refused { code: "999".into(), message: "unknown request".into() },
+            ocs::StoreFailure::Refused {
+                code: "999".into(),
+                message: "unknown request".into()
+            },
             "{what}"
         );
         assert_no_list_written(&c.into_io(), what);
@@ -1353,7 +1527,10 @@ fn store_ok_empty_is_not_an_error() {
 #[test]
 fn store_refusal_text_in_russian() {
     let _lang = i18n_pin::ru();
-    let f = ocs::StoreFailure::Refused { code: "999".into(), message: "unknown request".into() };
+    let f = ocs::StoreFailure::Refused {
+        code: "999".into(),
+        message: "unknown request".into(),
+    };
     assert_eq!(
         rexon_core::appearance_page::store_failure_text(&f),
         "Магазин KDE сейчас не отвечает (ошибка 999: unknown request). Попробуйте позже."

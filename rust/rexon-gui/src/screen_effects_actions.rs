@@ -44,13 +44,27 @@ pub mod qobject {
         /// apply; "restore", "revert") and comes back in `finished`.
         /// Does not wait: the result comes with the `finished` signal.
         #[qinvokable]
-        fn request(self: Pin<&mut ScreenEffectsActions>, tag: &QString, de: &QString, preset: &QString, strength: f64, speed: f64);
+        fn request(
+            self: Pin<&mut ScreenEffectsActions>,
+            tag: &QString,
+            de: &QString,
+            preset: &QString,
+            strength: f64,
+            speed: f64,
+        );
 
         /// Action result: the request's `tag`, the phrase for the banner, whether
         /// anything was written, whether the effect is on (confirmed by the
         /// extension), the new section snapshot (JSON, as for `state`).
         #[qsignal]
-        fn finished(self: Pin<&mut ScreenEffectsActions>, tag: QString, text: QString, changed: bool, shown: bool, state: QString);
+        fn finished(
+            self: Pin<&mut ScreenEffectsActions>,
+            tag: QString,
+            text: QString,
+            changed: bool,
+            shown: bool,
+            state: QString,
+        );
     }
 
     impl cxx_qt::Threading for ScreenEffectsActions {}
@@ -81,7 +95,11 @@ pub struct ScreenEffectsActionsRust {
 
 fn snapshot(de: &str) -> String {
     let family = se::live_install_family();
-    let state = se::read_state_for(&SystemIo, &se::ctx_for(LookCtx::from_env(), de), family.as_deref());
+    let state = se::read_state_for(
+        &SystemIo,
+        &se::ctx_for(LookCtx::from_env(), de),
+        family.as_deref(),
+    );
     serde_json::to_string(&state).unwrap_or_default()
 }
 
@@ -90,8 +108,21 @@ impl qobject::ScreenEffectsActions {
         QString::from(&snapshot(&de.to_string()))
     }
 
-    fn request(mut self: Pin<&mut Self>, tag: &QString, de: &QString, preset: &QString, strength: f64, speed: f64) {
-        let req = Request { tag: tag.to_string(), de: de.to_string(), preset: preset.to_string(), strength, speed };
+    fn request(
+        mut self: Pin<&mut Self>,
+        tag: &QString,
+        de: &QString,
+        preset: &QString,
+        strength: f64,
+        speed: f64,
+    ) {
+        let req = Request {
+            tag: tag.to_string(),
+            de: de.to_string(),
+            preset: preset.to_string(),
+            strength,
+            speed,
+        };
         let queue = self.rust().queue.clone();
         let start = queue.push(req);
         self.as_mut().set_busy(true);
@@ -108,7 +139,14 @@ impl qobject::ScreenEffectsActions {
                     // the password window, no «Yes/No» — and then the effect goes on.
                     let family = se::live_install_family();
                     let packages = se::install_packages(&SystemIo, &ctx, family.as_deref());
-                    se::install_then_apply(&SystemIo, &ctx, &new, &packages, &se::live_install, &std::thread::sleep)
+                    se::install_then_apply(
+                        &SystemIo,
+                        &ctx,
+                        &new,
+                        &packages,
+                        &se::live_install,
+                        &std::thread::sleep,
+                    )
                 } else {
                     se::apply_confirmed(&SystemIo, &ctx, &new, &std::thread::sleep)
                 };

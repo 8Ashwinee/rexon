@@ -45,8 +45,8 @@ use std::os::fd::OwnedFd;
 
 use crate::i18n::tr;
 use crate::system_plan::{
-    greeter_clock_view, greeter_preview_view, login_image_filter, DesktopLook, SddmBackgroundView, SddmGreeterView,
-    SddmLookView,
+    greeter_clock_view, greeter_preview_view, login_image_filter, DesktopLook, SddmBackgroundView,
+    SddmGreeterView, SddmLookView,
 };
 
 /// PLM helper service on the system bus (also the `helperId` of the actions).
@@ -58,7 +58,8 @@ pub const ACTION_SAVE: &str = "org.kde.kcontrol.kcmplasmalogin.save";
 pub const ACTION_SYNC: &str = "org.kde.kcontrol.kcmplasmalogin.sync";
 pub const ACTION_RESET: &str = "org.kde.kcontrol.kcmplasmalogin.reset";
 /// The helper's activation file: without it there is no one to call.
-pub const HELPER_SERVICE_FILE: &str = "/usr/share/dbus-1/system-services/org.kde.kcontrol.kcmplasmalogin.service";
+pub const HELPER_SERVICE_FILE: &str =
+    "/usr/share/dbus-1/system-services/org.kde.kcontrol.kcmplasmalogin.service";
 
 /// The file that `save` writes (`PLASMALOGIN_CONFIG_FILE`).
 pub const CONFIG_FILE: &str = "/etc/plasmalogin.conf";
@@ -230,7 +231,11 @@ struct QReader<'a> {
 
 impl QReader<'_> {
     fn take(&mut self, n: usize) -> Result<&[u8], String> {
-        let end = self.pos.checked_add(n).filter(|e| *e <= self.data.len()).ok_or("обрыв данных")?;
+        let end = self
+            .pos
+            .checked_add(n)
+            .filter(|e| *e <= self.data.len())
+            .ok_or("обрыв данных")?;
         let s = &self.data[self.pos..end];
         self.pos = end;
         Ok(s)
@@ -253,7 +258,10 @@ impl QReader<'_> {
             return Err("нечётная длина QString".into());
         }
         let raw = self.take(len as usize)?;
-        let units: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+        let units: Vec<u16> = raw
+            .chunks_exact(2)
+            .map(|c| u16::from_be_bytes([c[0], c[1]]))
+            .collect();
         Ok(Some(String::from_utf16_lossy(&units)))
     }
     fn count(&mut self) -> Result<usize, String> {
@@ -353,7 +361,10 @@ pub struct KauthReply {
 
 /// Parsing `ActionReply::serialized()`.
 pub fn decode_reply(bytes: &[u8]) -> Result<KauthReply, String> {
-    let mut r = QReader { data: bytes, pos: 0 };
+    let mut r = QReader {
+        data: bytes,
+        pos: 0,
+    };
     let data = r.map(0)?;
     let code = r.u32()? as i32;
     let kind = r.u32()?;
@@ -361,7 +372,12 @@ pub fn decode_reply(bytes: &[u8]) -> Result<KauthReply, String> {
     if r.pos != bytes.len() {
         return Err("лишние байты после ActionReply".into());
     }
-    Ok(KauthReply { data, code, kind, description })
+    Ok(KauthReply {
+        data,
+        code,
+        kind,
+        description,
+    })
 }
 
 /// Bytes of `ActionReply::serialized()` (for the substitute bus and references).
@@ -369,7 +385,10 @@ pub fn encode_reply(reply: &KauthReply) -> Vec<u8> {
     let mut out = encode_qvariant_map(&reply.data);
     out.extend_from_slice(&reply.code.to_be_bytes());
     put_u32(&mut out, reply.kind);
-    put_qstring(&mut out, (!reply.description.is_empty()).then_some(reply.description.as_str()));
+    put_qstring(
+        &mut out,
+        (!reply.description.is_empty()).then_some(reply.description.as_str()),
+    );
     out
 }
 
@@ -429,7 +448,8 @@ pub trait KauthBus {
 pub fn run_action(bus: &mut dyn KauthBus, call: KauthCall) -> Result<(), String> {
     let action = call.action.clone();
     let bytes = bus.perform(call).map_err(|e| {
-        let mut text = tr("Rexon couldn't reach Plasma Login Manager's helper. Nothing was changed.");
+        let mut text =
+            tr("Rexon couldn't reach Plasma Login Manager's helper. Nothing was changed.");
         if !e.trim().is_empty() {
             text.push('\n');
             text.push_str(e.trim());
@@ -462,13 +482,22 @@ impl KauthBus for SystemKauth {
         use zbus::zvariant;
         let conn = match &self.address {
             None => zbus::blocking::Connection::system(),
-            Some(a) => zbus::blocking::connection::Builder::address(a.as_str()).and_then(|b| b.build()),
+            Some(a) => {
+                zbus::blocking::connection::Builder::address(a.as_str()).and_then(|b| b.build())
+            }
         }
         .map_err(|e| e.to_string())?;
         // KAuth puts the name of its connection here; the helper does not look at it.
-        let caller: Vec<u8> = conn.unique_name().map(|n| n.as_str().as_bytes().to_vec()).unwrap_or_default();
+        let caller: Vec<u8> = conn
+            .unique_name()
+            .map(|n| n.as_str().as_bytes().to_vec())
+            .unwrap_or_default();
         let details: HashMap<String, zvariant::Value<'_>> = HashMap::new();
-        let fds: HashMap<String, zvariant::OwnedFd> = call.fds.into_iter().map(|(k, fd)| (k, zvariant::OwnedFd::from(fd))).collect();
+        let fds: HashMap<String, zvariant::OwnedFd> = call
+            .fds
+            .into_iter()
+            .map(|(k, fd)| (k, zvariant::OwnedFd::from(fd)))
+            .collect();
         let reply = conn
             .call_method(
                 Some(HELPER_ID),
@@ -478,7 +507,10 @@ impl KauthBus for SystemKauth {
                 &(call.action.as_str(), caller, details, call.arguments, fds),
             )
             .map_err(|e| e.to_string())?;
-        reply.body().deserialize::<Vec<u8>>().map_err(|e| e.to_string())
+        reply
+            .body()
+            .deserialize::<Vec<u8>>()
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -515,7 +547,9 @@ impl PlmFacts {
 
     /// The login screen's wallpaper module.
     pub fn plugin(&self) -> String {
-        self.value(GREETER_GROUP, PLUGIN_KEY).filter(|v| !v.is_empty()).unwrap_or_else(|| IMAGE_PLUGIN.to_string())
+        self.value(GREETER_GROUP, PLUGIN_KEY)
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| IMAGE_PLUGIN.to_string())
     }
 
     fn own_value(&self, group: &str, key: &str) -> Option<String> {
@@ -564,20 +598,41 @@ pub fn blocked_reason(facts: &PlmFacts, steamos_block: &str) -> String {
 pub fn background_config(facts: &PlmFacts, image: Option<&str>) -> String {
     use crate::system_plan::{drop_ini_keys, ini_put, SessionKey};
     let mut text = facts.config.clone().unwrap_or_default();
-    let preview = [SessionKey { group: IMAGE_GROUP, key: "PreviewImage" }];
+    let preview = [SessionKey {
+        group: IMAGE_GROUP,
+        key: "PreviewImage",
+    }];
     if let Some(t) = drop_ini_keys(&text, &preview) {
         text = t;
     }
     match image {
         Some(name) => {
-            let home = facts.home.as_deref().unwrap_or("/var/lib/plasmalogin").trim_end_matches('/');
+            let home = facts
+                .home
+                .as_deref()
+                .unwrap_or("/var/lib/plasmalogin")
+                .trim_end_matches('/');
             if facts.plugin() != IMAGE_PLUGIN {
                 text = ini_put(Some(&text), GREETER_GROUP, PLUGIN_KEY, IMAGE_PLUGIN);
             }
-            text = ini_put(Some(&text), IMAGE_GROUP, "Image", &format!("file://{home}/wallpapers/{name}"));
+            text = ini_put(
+                Some(&text),
+                IMAGE_GROUP,
+                "Image",
+                &format!("file://{home}/wallpapers/{name}"),
+            );
         }
         None => {
-            let keys = [SessionKey { group: IMAGE_GROUP, key: "Image" }, SessionKey { group: GREETER_GROUP, key: PLUGIN_KEY }];
+            let keys = [
+                SessionKey {
+                    group: IMAGE_GROUP,
+                    key: "Image",
+                },
+                SessionKey {
+                    group: GREETER_GROUP,
+                    key: PLUGIN_KEY,
+                },
+            ];
             if let Some(t) = drop_ini_keys(&text, &keys) {
                 text = t;
             }
@@ -589,8 +644,12 @@ pub fn background_config(facts: &PlmFacts, image: Option<&str>) -> String {
 /// Whether the background is custom now and can be restored: [`CONFIG_FILE`]
 /// sets a picture or another wallpaper module.
 pub fn background_custom(facts: &PlmFacts) -> bool {
-    facts.own_value(IMAGE_GROUP, "Image").is_some_and(|v| !v.is_empty())
-        || facts.own_value(GREETER_GROUP, PLUGIN_KEY).is_some_and(|v| !v.is_empty())
+    facts
+        .own_value(IMAGE_GROUP, "Image")
+        .is_some_and(|v| !v.is_empty())
+        || facts
+            .own_value(GREETER_GROUP, PLUGIN_KEY)
+            .is_some_and(|v| !v.is_empty())
 }
 
 /// Change the background (`image` — the picture path, `None` — the standard
@@ -614,14 +673,19 @@ pub fn background_with(
         Some(path) => {
             let bytes = head(path).unwrap_or_default();
             let Some(ext) = crate::system_plan::login_image_ext_with(&bytes, facts.webp) else {
-                return Err(crate::system_plan::login_image_refusal(&bytes, facts.webp, 6));
+                return Err(crate::system_plan::login_image_refusal(
+                    &bytes, facts.webp, 6,
+                ));
             };
             let Some(fd) = open(path) else {
                 return Err(tr("Rexon couldn't read this picture. Nothing was changed."));
             };
             let name = format!("{BACKGROUND_STEM}.{ext}");
             fds.push((format!("_fd_{name}"), fd));
-            args.push(("wallpapers".into(), QVariant::StringList(vec![name.clone()])));
+            args.push((
+                "wallpapers".into(),
+                QVariant::StringList(vec![name.clone()]),
+            ));
             Some(name)
         }
         None => None,
@@ -631,7 +695,14 @@ pub fn background_with(
         return Err(tr("The login screen settings file is too large for Plasma Login Manager's helper. Nothing was changed."));
     }
     args.push(("config".into(), QVariant::String(Some(config))));
-    run_action(bus, KauthCall { action: ACTION_SAVE.into(), arguments: encode_qvariant_map(&args), fds })?;
+    run_action(
+        bus,
+        KauthCall {
+            action: ACTION_SAVE.into(),
+            arguments: encode_qvariant_map(&args),
+            fds,
+        },
+    )?;
     Ok(if image.is_some() {
         tr("Done. The new background will show the next time the login screen appears.")
     } else {
@@ -646,7 +717,10 @@ pub const CLOCK_KEY: &str = "ShowClock";
 
 /// The "Show clock" value as PLM will read it (none — yes).
 pub fn show_clock(facts: &PlmFacts) -> bool {
-    facts.value(GREETER_GROUP, CLOCK_KEY).and_then(|v| crate::system_plan::kconfig_bool(&v)).unwrap_or(true)
+    facts
+        .value(GREETER_GROUP, CLOCK_KEY)
+        .and_then(|v| crate::system_plan::kconfig_bool(&v))
+        .unwrap_or(true)
 }
 
 /// Text of [`CONFIG_FILE`] with "Show clock" = `show`. As the module's
@@ -660,9 +734,21 @@ pub fn clock_config(facts: &PlmFacts, show: bool) -> String {
         .and_then(|v| crate::system_plan::kconfig_bool(&v))
         .unwrap_or(true);
     if show == default {
-        drop_ini_keys(&text, &[SessionKey { group: GREETER_GROUP, key: CLOCK_KEY }]).unwrap_or(text)
+        drop_ini_keys(
+            &text,
+            &[SessionKey {
+                group: GREETER_GROUP,
+                key: CLOCK_KEY,
+            }],
+        )
+        .unwrap_or(text)
     } else {
-        ini_put(Some(&text), GREETER_GROUP, CLOCK_KEY, if show { "true" } else { "false" })
+        ini_put(
+            Some(&text),
+            GREETER_GROUP,
+            CLOCK_KEY,
+            if show { "true" } else { "false" },
+        )
     }
 }
 
@@ -692,15 +778,26 @@ pub fn clock_with(
         .and_then(|v| image_path(&v));
     if let Some(path) = own_image {
         let name = path.rsplit('/').next().unwrap_or("").to_string();
-        let keep = || tr("Rexon couldn't read the current login screen background, so it would be lost. Nothing was changed.");
+        let keep = || {
+            tr("Rexon couldn't read the current login screen background, so it would be lost. Nothing was changed.")
+        };
         if name.is_empty() || name.contains("..") {
             return Err(keep());
         }
         let Some(fd) = open(&path) else {
             return Err(keep());
         };
-        let home = facts.home.as_deref().unwrap_or("/var/lib/plasmalogin").trim_end_matches('/');
-        config = ini_put(Some(&config), IMAGE_GROUP, "Image", &format!("file://{home}/wallpapers/{name}"));
+        let home = facts
+            .home
+            .as_deref()
+            .unwrap_or("/var/lib/plasmalogin")
+            .trim_end_matches('/');
+        config = ini_put(
+            Some(&config),
+            IMAGE_GROUP,
+            "Image",
+            &format!("file://{home}/wallpapers/{name}"),
+        );
         fds.push((format!("_fd_{name}"), fd));
         args.push(("wallpapers".into(), QVariant::StringList(vec![name])));
     }
@@ -708,7 +805,14 @@ pub fn clock_with(
         return Err(tr("The login screen settings file is too large for Plasma Login Manager's helper. Nothing was changed."));
     }
     args.push(("config".into(), QVariant::String(Some(config))));
-    run_action(bus, KauthCall { action: ACTION_SAVE.into(), arguments: encode_qvariant_map(&args), fds })?;
+    run_action(
+        bus,
+        KauthCall {
+            action: ACTION_SAVE.into(),
+            arguments: encode_qvariant_map(&args),
+            fds,
+        },
+    )?;
     Ok(if show {
         tr("Done. The login screen will show the clock.")
     } else {
@@ -745,7 +849,9 @@ pub fn preview_argv(executable: &dyn Fn(&str) -> bool) -> Result<Vec<String>, St
         .iter()
         .find(|p| executable(p))
         .map(|p| vec![p.to_string(), "--test".to_string()])
-        .ok_or_else(|| tr("Can't show the preview: Plasma Login Manager's greeter isn't installed."))
+        .ok_or_else(|| {
+            tr("Can't show the preview: Plasma Login Manager's greeter isn't installed.")
+        })
 }
 
 // ── Carrying over the appearance ─────────────────────────────────────────
@@ -779,10 +885,22 @@ pub struct PlmLook {
 /// the kcm; outside Plasma — Qt colors and `fontconfig`, the cursor and font as
 /// values (the helper will get them as the `kcminputrc` and `kdeglobals`
 /// files).
-pub fn plm_look(plasma: bool, config_home: &str, desktop: &DesktopLook, exists: &dyn Fn(&str) -> bool) -> PlmLook {
+pub fn plm_look(
+    plasma: bool,
+    config_home: &str,
+    desktop: &DesktopLook,
+    exists: &dyn Fn(&str) -> bool,
+) -> PlmLook {
     let cfg = config_home.trim_end_matches('/');
-    let mut out = PlmLook { plasma, ..PlmLook::default() };
-    let wanted: &[&str] = if plasma { SYNC_FILES } else { &["kdeglobals", "fontconfig/fonts.conf"] };
+    let mut out = PlmLook {
+        plasma,
+        ..PlmLook::default()
+    };
+    let wanted: &[&str] = if plasma {
+        SYNC_FILES
+    } else {
+        &["kdeglobals", "fontconfig/fonts.conf"]
+    };
     for name in wanted {
         let path = format!("{cfg}/{name}");
         if exists(&path) {
@@ -795,8 +913,16 @@ pub fn plm_look(plasma: bool, config_home: &str, desktop: &DesktopLook, exists: 
         out.font = desktop.look.font.clone();
     }
     let has = |n: &str| out.files.iter().any(|(f, _)| f == n);
-    let font = if plasma { desktop.look.font.is_some() } else { out.font.is_some() };
-    let cursor = if plasma { desktop.look.cursor_theme.is_some() } else { out.cursor_theme.is_some() };
+    let font = if plasma {
+        desktop.look.font.is_some()
+    } else {
+        out.font.is_some()
+    };
+    let cursor = if plasma {
+        desktop.look.cursor_theme.is_some()
+    } else {
+        out.cursor_theme.is_some()
+    };
     let numlock = plasma && desktop.look.numlock.is_some();
     // Order — as in the kcm's "Apply Plasma Settings" dialog.
     let rows: Vec<(String, bool)> = vec![
@@ -843,7 +969,8 @@ pub fn sync_args(
     }
     if let Some(font) = &look.font {
         let base = out.iter().position(|(n, _)| n == "kdeglobals");
-        let text = crate::system_plan::ini_put(base.map(|i| out[i].1.as_str()), "General", "font", font);
+        let text =
+            crate::system_plan::ini_put(base.map(|i| out[i].1.as_str()), "General", "font", font);
         match base {
             Some(i) => out[i].1 = text,
             None => out.push(("kdeglobals".into(), text)),
@@ -873,13 +1000,31 @@ pub fn look_with(
     }
     match look {
         Some(look) => {
-            let args: Vec<(String, QVariant)> =
-                sync_args(look, read, size).into_iter().map(|(k, v)| (k, QVariant::String(Some(v)))).collect();
-            run_action(bus, KauthCall { action: ACTION_SYNC.into(), arguments: encode_qvariant_map(&args), fds: Vec::new() })?;
-            Ok(tr("Done. The login screen will use these settings the next time it appears."))
+            let args: Vec<(String, QVariant)> = sync_args(look, read, size)
+                .into_iter()
+                .map(|(k, v)| (k, QVariant::String(Some(v))))
+                .collect();
+            run_action(
+                bus,
+                KauthCall {
+                    action: ACTION_SYNC.into(),
+                    arguments: encode_qvariant_map(&args),
+                    fds: Vec::new(),
+                },
+            )?;
+            Ok(tr(
+                "Done. The login screen will use these settings the next time it appears.",
+            ))
         }
         None => {
-            run_action(bus, KauthCall { action: ACTION_RESET.into(), arguments: encode_qvariant_map(&[]), fds: Vec::new() })?;
+            run_action(
+                bus,
+                KauthCall {
+                    action: ACTION_RESET.into(),
+                    arguments: encode_qvariant_map(&[]),
+                    fds: Vec::new(),
+                },
+            )?;
             Ok(tr("Done. The login screen settings are back to default."))
         }
     }
@@ -890,7 +1035,12 @@ pub fn look_with(
 /// The "Login screen background and appearance" section with PLM — in the same
 /// form as for SDDM ([`SddmGreeterView`]); `standard` — the picture of the
 /// standard Plasma background for the preview (empty — none).
-pub fn greeter_view(facts: &PlmFacts, look: &PlmLook, standard: &str, steamos_block: &str) -> SddmGreeterView {
+pub fn greeter_view(
+    facts: &PlmFacts,
+    look: &PlmLook,
+    standard: &str,
+    steamos_block: &str,
+) -> SddmGreeterView {
     let blocked = blocked_reason(facts, steamos_block);
     let plugin = facts.plugin();
     let own_image = (plugin == IMAGE_PLUGIN)
@@ -898,14 +1048,25 @@ pub fn greeter_view(facts: &PlmFacts, look: &PlmLook, standard: &str, steamos_bl
         .flatten()
         .and_then(|v| image_path(&v));
     let (image, state) = if plugin != IMAGE_PLUGIN {
-        (String::new(), tr("Background: not a picture — set in the login screen's own settings"))
+        (
+            String::new(),
+            tr("Background: not a picture — set in the login screen's own settings"),
+        )
     } else if let Some(p) = own_image {
         let ours = is_own_background(p.rsplit('/').next().unwrap_or(""));
-        crate::system_plan::custom_background_preview(ours, &p, facts.kept.as_deref(), &|_| facts.image_readable)
+        crate::system_plan::custom_background_preview(ours, &p, facts.kept.as_deref(), &|_| {
+            facts.image_readable
+        })
     } else {
         (standard.to_string(), tr("Background: the standard one"))
     };
-    let list = |items: &[String]| items.iter().map(|i| format!("• {i}")).collect::<Vec<_>>().join("\n");
+    let list = |items: &[String]| {
+        items
+            .iter()
+            .map(|i| format!("• {i}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
     let mut confirm = if look.plasma {
         tr("The login screen will reflect your customizations to the following Plasma settings:")
     } else {
@@ -924,7 +1085,9 @@ pub fn greeter_view(facts: &PlmFacts, look: &PlmLook, standard: &str, steamos_bl
         confirm.push_str(&list(&look.missing));
     }
     confirm.push_str("\n\n");
-    confirm.push_str(&tr("Themes and fonts show on the login screen only if they are installed for all users."));
+    confirm.push_str(&tr(
+        "Themes and fonts show on the login screen only if they are installed for all users.",
+    ));
     SddmGreeterView {
         visible: true,
         title: tr("Login screen background and look"),
@@ -966,12 +1129,22 @@ pub fn user_home_live(user: &str) -> Option<String> {
     let mut buf = vec![0 as libc::c_char; 16 * 1024];
     let mut result: *mut libc::passwd = std::ptr::null_mut();
     // SAFETY: the buffers live until the end of the call; the result is read only on success.
-    let rc = unsafe { libc::getpwnam_r(name.as_ptr(), &mut pwd, buf.as_mut_ptr(), buf.len(), &mut result) };
+    let rc = unsafe {
+        libc::getpwnam_r(
+            name.as_ptr(),
+            &mut pwd,
+            buf.as_mut_ptr(),
+            buf.len(),
+            &mut result,
+        )
+    };
     if rc != 0 || result.is_null() || pwd.pw_dir.is_null() {
         return None;
     }
     // SAFETY: pw_dir points into `buf`, a NUL-terminated string.
-    let dir = unsafe { std::ffi::CStr::from_ptr(pwd.pw_dir) }.to_string_lossy().into_owned();
+    let dir = unsafe { std::ffi::CStr::from_ptr(pwd.pw_dir) }
+        .to_string_lossy()
+        .into_owned();
     (!dir.is_empty()).then_some(dir)
 }
 
@@ -985,12 +1158,18 @@ fn conf_dir_texts(dir: &str) -> Vec<String> {
         })
         .unwrap_or_default();
     names.sort();
-    names.iter().filter_map(|n| std::fs::read_to_string(format!("{dir}/{n}")).ok()).collect()
+    names
+        .iter()
+        .filter_map(|n| std::fs::read_to_string(format!("{dir}/{n}")).ok())
+        .collect()
 }
 
 /// [`PlmFacts`] on the live machine.
 pub fn facts_live() -> PlmFacts {
-    let mut layers: Vec<String> = std::fs::read_to_string(SYSTEM_DEFAULTS_FILE).ok().into_iter().collect();
+    let mut layers: Vec<String> = std::fs::read_to_string(SYSTEM_DEFAULTS_FILE)
+        .ok()
+        .into_iter()
+        .collect();
     layers.extend(conf_dir_texts(SYSTEM_CONF_DIR));
     layers.extend(conf_dir_texts(CONF_DIR));
     PlmFacts {
@@ -1008,7 +1187,8 @@ pub fn facts_live() -> PlmFacts {
 impl PlmFacts {
     /// Mark whether the picture from the settings is readable by this user.
     fn with_image_readable_live(mut self) -> Self {
-        self.image_readable = self.value(IMAGE_GROUP, "Image")
+        self.image_readable = self
+            .value(IMAGE_GROUP, "Image")
             .and_then(|v| image_path(&v))
             .is_some_and(|p| std::fs::File::open(p).is_ok());
         self
@@ -1023,16 +1203,29 @@ pub fn standard_background_live() -> String {
         return preferred;
     }
     let mut names: Vec<String> = std::fs::read_dir(dir)
-        .map(|it| it.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .map(|it| {
+            it.filter_map(|e| e.ok())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
         .unwrap_or_default();
     names.sort();
-    names.into_iter().find(|n| n.ends_with(".png") || n.ends_with(".jpg")).map(|n| format!("{dir}/{n}")).unwrap_or_default()
+    names
+        .into_iter()
+        .find(|n| n.ends_with(".png") || n.ends_with(".jpg"))
+        .map(|n| format!("{dir}/{n}"))
+        .unwrap_or_default()
 }
 
 /// [`plm_look`] on the live machine for desktop `de` (`kde` — Plasma).
 pub fn plm_look_live(de: &str) -> PlmLook {
     let desktop = crate::system_plan::desktop_greeter_look_live(de);
-    plm_look(de == "kde", &crate::utils::config_home_env(), &desktop, &|p| std::path::Path::new(p).is_file())
+    plm_look(
+        de == "kde",
+        &crate::utils::config_home_env(),
+        &desktop,
+        &|p| std::path::Path::new(p).is_file(),
+    )
 }
 
 /// [`greeter_view`] on the live machine.
@@ -1042,8 +1235,16 @@ pub fn greeter_view_live(de: &str) -> SddmGreeterView {
     } else {
         String::new()
     };
-    let mut view = greeter_view(&facts_live(), &plm_look_live(de), &standard_background_live(), &steamos);
-    view.preview = greeter_preview_view(true, preview_argv(&crate::system_plan::is_executable_live).err());
+    let mut view = greeter_view(
+        &facts_live(),
+        &plm_look_live(de),
+        &standard_background_live(),
+        &steamos,
+    );
+    view.preview = greeter_preview_view(
+        true,
+        preview_argv(&crate::system_plan::is_executable_live).err(),
+    );
     view
 }
 
@@ -1059,7 +1260,11 @@ pub fn clock_live(show: bool) -> Result<String, String> {
             open_regular(p).or_else(|| {
                 let name = p.rsplit('/').next().unwrap_or("");
                 is_own_background(name)
-                    .then(|| crate::system_plan::kept_login_background_live(crate::system_plan::LOGIN_BG_PLM))
+                    .then(|| {
+                        crate::system_plan::kept_login_background_live(
+                            crate::system_plan::LOGIN_BG_PLM,
+                        )
+                    })
                     .flatten()
                     .and_then(|k| open_regular(&k))
             })
@@ -1073,21 +1278,36 @@ pub fn background_live(image: Option<&str>) -> Result<String, String> {
     use std::io::Read;
     let head = |p: &str| {
         let mut buf = [0u8; 16];
-        let n = std::fs::File::open(p).and_then(|mut f| f.read(&mut buf)).ok()?;
+        let n = std::fs::File::open(p)
+            .and_then(|mut f| f.read(&mut buf))
+            .ok()?;
         Some(buf[..n].to_vec())
     };
     let facts = facts_live();
-    let done = background_with(&facts, image, &head, &open_regular, &mut SystemKauth::system())?;
+    let done = background_with(
+        &facts,
+        image,
+        &head,
+        &open_regular,
+        &mut SystemKauth::system(),
+    )?;
     // Our own copy of the picture: the `plasmalogin` home is closed for reading,
     // and the preview and the helper's `save` (clock, [`clock_with`]) take it from
     // here.
-    crate::system_plan::sync_kept_login_background_live(crate::system_plan::LOGIN_BG_PLM, image, facts.webp);
+    crate::system_plan::sync_kept_login_background_live(
+        crate::system_plan::LOGIN_BG_PLM,
+        image,
+        facts.webp,
+    );
     Ok(done)
 }
 
 /// A regular file for reading (not a directory, not a device).
 fn open_regular(p: &str) -> Option<OwnedFd> {
-    std::fs::File::open(p).ok().filter(|f| f.metadata().is_ok_and(|m| m.is_file())).map(OwnedFd::from)
+    std::fs::File::open(p)
+        .ok()
+        .filter(|f| f.metadata().is_ok_and(|m| m.is_file()))
+        .map(OwnedFd::from)
 }
 
 /// The file name is a background picture put by Rexon (`rexon-background.<ext>`).
@@ -1104,8 +1324,17 @@ pub fn look_live(de: Option<&str>) -> Result<String, String> {
     look_with(
         &facts_live(),
         look.as_ref(),
-        &|p| std::fs::read(p).ok().map(|b| String::from_utf8_lossy(&b).into_owned()),
-        &|p| std::fs::metadata(p).ok().filter(|m| m.is_file()).map(|m| m.len()),
+        &|p| {
+            std::fs::read(p)
+                .ok()
+                .map(|b| String::from_utf8_lossy(&b).into_owned())
+        },
+        &|p| {
+            std::fs::metadata(p)
+                .ok()
+                .filter(|m| m.is_file())
+                .map(|m| m.len())
+        },
         &mut SystemKauth::system(),
     )
 }

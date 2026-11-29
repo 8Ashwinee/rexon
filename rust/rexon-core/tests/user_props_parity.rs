@@ -119,8 +119,8 @@ fn matching_cases_are_identical_to_python() {
             case["exception"].is_null(),
             "сценарий «{name}» помечен как совпадающий, но Python на нём падал"
         );
-        let project = parse(case)
-            .unwrap_or_else(|e| panic!("сценарий «{name}» не разобрался: {e}"));
+        let project =
+            parse(case).unwrap_or_else(|e| panic!("сценарий «{name}» не разобрался: {e}"));
         assert_eq!(
             project_json(&project),
             case["project"],
@@ -186,7 +186,11 @@ fn broken_order_no_longer_kills_the_whole_file() {
     assert_eq!(p.property("p").unwrap().order, 0);
     assert_eq!(p.r#type, "scene", "остальные поля обязаны уцелеть");
     let p = parse(&g["cases"]["index_garbage"]).unwrap();
-    assert_eq!(p.property("p").unwrap().index, 3, "«3.5» усекается, как int()");
+    assert_eq!(
+        p.property("p").unwrap().index,
+        3,
+        "«3.5» усекается, как int()"
+    );
 }
 
 #[test]
@@ -229,7 +233,10 @@ fn tags_are_taken_only_from_arrays() {
         g["cases"]["tags_string"]["project"]["tags"],
         json!(["a", "b", "c"])
     );
-    assert_eq!(g["cases"]["tags_dict"]["project"]["tags"], json!(["a", "b"]));
+    assert_eq!(
+        g["cases"]["tags_dict"]["project"]["tags"],
+        json!(["a", "b"])
+    );
 
     assert!(parse(&g["cases"]["tags_string"]).unwrap().tags.is_empty());
     assert!(parse(&g["cases"]["tags_dict"]).unwrap().tags.is_empty());
@@ -247,9 +254,17 @@ fn string_false_no_longer_enables_audio() {
         json!(true),
         "эталон обязан фиксировать ошибку оригинала"
     );
-    assert!(!parse(&g["cases"]["audio_string_false"]).unwrap().supports_audio);
+    assert!(
+        !parse(&g["cases"]["audio_string_false"])
+            .unwrap()
+            .supports_audio
+    );
     // Values where the original was right anyway did not break.
-    assert!(!parse(&g["cases"]["audio_string_empty"]).unwrap().supports_audio);
+    assert!(
+        !parse(&g["cases"]["audio_string_empty"])
+            .unwrap()
+            .supports_audio
+    );
     assert!(!parse(&g["cases"]["audio_zero"]).unwrap().supports_audio);
     assert!(parse(&g["cases"]["full_web"]).unwrap().supports_audio);
 }
@@ -258,10 +273,22 @@ fn string_false_no_longer_enables_audio() {
 fn version_and_localization_match_their_declared_types() {
     // ⚠ rule #16 (6) and (7): fields went to the calling code «as is».
     let g = fx();
-    assert_eq!(g["cases"]["version_string"]["project"]["version"], json!("3"));
-    assert_eq!(g["cases"]["version_float"]["project"]["version"], json!(3.9));
-    assert_eq!(parse(&g["cases"]["version_string"]).unwrap().version, Some(3));
-    assert_eq!(parse(&g["cases"]["version_float"]).unwrap().version, Some(3));
+    assert_eq!(
+        g["cases"]["version_string"]["project"]["version"],
+        json!("3")
+    );
+    assert_eq!(
+        g["cases"]["version_float"]["project"]["version"],
+        json!(3.9)
+    );
+    assert_eq!(
+        parse(&g["cases"]["version_string"]).unwrap().version,
+        Some(3)
+    );
+    assert_eq!(
+        parse(&g["cases"]["version_float"]).unwrap().version,
+        Some(3)
+    );
 
     assert_eq!(
         g["cases"]["localization_not_dict"]["project"]["localization"],
@@ -329,8 +356,8 @@ fn warning_on_missing_type_like_original() {
     let g = fx();
     // The original wrote log.warning and went on; the port returns the same
     // warning to the caller.
-    let (_, warns) = up::parse_project_text(g["cases"]["missing_type"]["json"].as_str().unwrap())
-        .unwrap();
+    let (_, warns) =
+        up::parse_project_text(g["cases"]["missing_type"]["json"].as_str().unwrap()).unwrap();
     assert_eq!(warns.len(), 1);
     assert!(warns[0].contains("type"), "предупреждение: {}", warns[0]);
     // Type present — no warning.
